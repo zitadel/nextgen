@@ -167,7 +167,8 @@ func TestOAuthToken(t *testing.T) {
 	}
 
 	// The token names the app's origin as its issuer, and comes to the
-	// server's own base, which is none of the project's issuers.
+	// server's own base, which is none of the project's issuers. Userinfo
+	// finds the client in the newest deployment to that issuer.
 	t.Run("userinfo answers who the access token is for", func(t *testing.T) {
 		code, userID := issue(t, false)
 		resp, body := exchange(t, url.Values{"code": {code}, "redirect_uri": {redirectURI}}, true, web.Secret)
@@ -179,12 +180,6 @@ func TestOAuthToken(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 		assert.Equal(t, map[string]any{"sub": userID}, body)
-
-		resp, body = userinfo(t, token+"x")
-
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-		assert.Equal(t, "invalid_token", body["error"])
-		assert.Equal(t, `Bearer realm="oauth", error="invalid_token"`, resp.Header.Get("WWW-Authenticate"))
 	})
 
 	t.Run("a wrong secret is refused without using up the code", func(t *testing.T) {

@@ -65,6 +65,8 @@ type server struct {
 	platformEnabled bool
 	publicBase      *url.URL
 	admission       Admission
+	// servesUserinfo is whether userinfo answers, rather than 404.
+	servesUserinfo bool
 }
 
 // opServer is the OP behind the endpoints. It answers 404, with the error
@@ -90,7 +92,12 @@ type opServer struct {
 // issuer middleware, so a request to an issuer's well-known path and one
 // to its endpoints derive the same issuer.
 func New(cfg Config) *Handlers {
-	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
+	s := &server{
+		platformEnabled: cfg.PlatformEnabled,
+		publicBase:      cfg.PublicBase,
+		admission:       cfg.Admission,
+		servesUserinfo:  cfg.AccessTokens != nil,
+	}
 	metadata := op.RegisterMetadataServer(
 		metadataServer{
 			settings:        cfg.Settings,
@@ -122,7 +129,7 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, s.withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	handlers := &Handlers{Metadata: metadata, OP: opHandler}

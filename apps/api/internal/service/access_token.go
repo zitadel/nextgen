@@ -35,9 +35,11 @@ type AccessToken struct {
 	// ProjectID is the project whose issuer signed the token: the person's
 	// home project.
 	ProjectID string
-	TokenID   string
-	UserID    string
-	ClientID  string
+	// Issuer is the `iss` the token carries: one of the project's issuers.
+	Issuer   string
+	TokenID  string
+	UserID   string
+	ClientID string
 	// Audience is what the token was issued for. The verifier does not judge
 	// it: which audience a request needs depends on where it arrived.
 	Audience []string
@@ -81,14 +83,15 @@ func (t *AccessToken) SessionToken() *domain.Token {
 	}
 }
 
-// AccessTokenVerifier verifies the access tokens of one issuer.
+// AccessTokenVerifier verifies the access tokens of one issuer, or of any
+// issuer of one project ([NewAccessTokenVerifier]).
 type AccessTokenVerifier interface {
-	// Verify checks token's signature, type, issuer and expiry, and that the
-	// grant it names still stands and its subject is active, or, for a token
-	// issued without a grant, that the session it names is active and belongs
-	// to its subject. A token it refuses is [domain.ErrInvalidToken], and one
-	// whose grant or session ended is [domain.ErrTokenRevoked]. Any other error is a server fault: the
-	// verifier could not decide.
+	// Verify checks token's signature, type, issuer and expiry, that its
+	// subject is active, and that the grant it names still stands, or, for a
+	// token issued without a grant, that the session it names is active and
+	// belongs to its subject. A token it refuses is [domain.ErrInvalidToken],
+	// and one whose grant, session or user ended is [domain.ErrTokenRevoked].
+	// Any other error is a server fault: the verifier could not decide.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
 }
 
@@ -193,6 +196,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 
 	return &AccessToken{
 		ProjectID: v.projectID,
+		Issuer:    claims.Issuer,
 		TokenID:   claims.ID,
 		UserID:    claims.Subject,
 		ClientID:  claims.ClientID,
@@ -204,9 +208,11 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 }
 
 // session checks the session a token issued without a grant names: it ends
-// the token when it ends.
+// the token when it ends. Its user must be active too, since deactivating a
+// user ends none of their sessions.
 func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
-	session, err := v.db.Statements().GetSessionByID(ctx, v.projectID, claims.SessionID)
+	stmts := v.db.Statements()
+	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
 		return nil, domain.ErrTokenRevoked()
 	}
@@ -217,6 +223,13 @@ func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenCla
 		return nil, verifierFault(err, "failed to read the token's session")
 	}
 	if !sessionLasts(session, claims.Subject, now) {
+		return nil, domain.ErrTokenRevoked()
+	}
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
 		return nil, domain.ErrTokenRevoked()
 	}
 	return session, nil

@@ -119,8 +119,12 @@
 > the URL ([RFC 6750 §2](https://www.rfc-editor.org/rfc/rfc6750#section-2)),
 > and refuses a token for an API with `invalid_token`. Every access token
 > names its session in `sid`, and its grant when it has one, so userinfo
-> checks them as an API does. The RFC 8414 metadata names
-> `userinfo_endpoint`; `openid-configuration` still answers 404.
+> checks them as an API does. A token issued without a grant also checks
+> that its user is active, since deactivating a user ends no session. As
+> ADR 081 §10 asks, userinfo resolves the newest deployment to the token's
+> issuer and refuses the token once OAuth is off there or its client is
+> gone. The RFC 8414 metadata names `userinfo_endpoint`;
+> `openid-configuration` still answers 404.
 
 ## TL;DR
 
@@ -227,8 +231,8 @@ writes. Each path has one writer: a declared resource is read-only outside
 only:
 
 - It issues no ID token, and userinfo answers `sub` alone (amendment of
-  2026-12-08). `/.well-known/openid-configuration` stays reserved (ADR 081 §7) and answers
-  404, while `/.well-known/oauth-authorization-server`
+  2026-12-08). `/.well-known/openid-configuration` stays reserved
+  (ADR 081 §7) and answers 404, while `/.well-known/oauth-authorization-server`
   ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) answers from step 2.
 - `openid` is not in `scopes_supported`. A standard scope the server does not
   serve yet is ignored. The token response returns the granted `scope`

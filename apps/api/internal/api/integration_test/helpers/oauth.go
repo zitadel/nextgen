@@ -39,6 +39,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 	if h.oauthHandlers.value == nil {
 		publicBase, err := url.Parse(ConsoleOrigin)
 		require.NoError(t, err)
+		keys, db := h.EnsureKeyService(t), h.EnsureServiceDB(t)
 		h.oauthHandlers.value = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: true,
@@ -49,7 +50,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
-				return service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), projectID, issuer)
+				return service.NewAccessTokenVerifier(keys, db, projectID, issuer)
 			},
 			SigningKeys: h.EnsureKeyService(t),
 			JWKSMaxAge:  5 * time.Minute,

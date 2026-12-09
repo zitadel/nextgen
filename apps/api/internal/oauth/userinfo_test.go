@@ -50,10 +50,27 @@ func (f verifierFunc) Verify(ctx context.Context, token string) (*service.Access
 	return f(ctx, token)
 }
 
+// clientLookups is a ClientResolver over clients that records the deployment
+// each lookup names.
+type clientLookups struct {
+	clients
+	deploymentIDs []string
+}
+
+func (c *clientLookups) Client(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error) {
+	c.deploymentIDs = append(c.deploymentIDs, deploymentID)
+	return c.clients.Client(ctx, projectID, deploymentID, clientID)
+}
+
+// servedAt is the settings of an issuer whose authorization server is on,
+// served by deployment dep_1.
+var servedAt = settings{settings: Settings{Enabled: true, DeploymentID: "dep_1"}}
+
 // forClient is an access token issued without a resource: its audience is
 // its client.
 var forClient = &service.AccessToken{
 	ProjectID: "proj_123",
+	Issuer:    "https://app.example.com/oauth/proj_123",
 	UserID:    "user_1",
 	ClientID:  "web",
 	Audience:  []string{"web"},
@@ -79,7 +96,8 @@ func askUserinfo(t *testing.T, h http.Handler, method, path, authorization strin
 // A client learns who its access token is for: `sub`, and nothing else
 // while the server releases no claim. The token comes in the header or in
 // the form, and a customer project's token may name any of its issuers,
-// since the back channel is none of them.
+// since the back channel is none of them. Its client is looked up in the
+// newest deployment to the token's issuer (ADR 081 §10).
 func TestUserinfoAnswersTheSubject(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -88,6 +106,7 @@ func TestUserinfoAnswersTheSubject(t *testing.T) {
 		authorization string
 		form          url.Values
 		wantCall      verifierCall
+		platform      bool
 	}{
 		{
 			name:          "header_get",
@@ -111,19 +130,32 @@ func TestUserinfoAnswersTheSubject(t *testing.T) {
 			wantCall: verifierCall{ProjectID: "proj_123", Token: "the-token"},
 		},
 		{
+			// The library reads the header only for the Bearer scheme, so
+			// the token still came one way.
+			name:          "basic_header_and_form_body",
+			method:        http.MethodPost,
+			path:          userinfoPath,
+			authorization: "Basic d2ViOnNlY3JldA==",
+			form:          url.Values{"access_token": {"the-token"}},
+			wantCall:      verifierCall{ProjectID: "proj_123", Token: "the-token"},
+		},
+		{
 			// The platform project has one issuer, and its token names it.
 			name:          "platform",
 			method:        http.MethodGet,
 			path:          "/oauth/userinfo",
 			authorization: "Bearer the-token",
 			wantCall:      verifierCall{ProjectID: domain.PlatformProjectID, Issuer: "https://api.example.com/oauth", Token: "the-token"},
+			platform:      true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			tokens := &accessTokens{token: forClient}
-			mux := newMux(t, Config{PlatformEnabled: true, AccessTokens: tokens.verifiers})
+			issuers := &issuerSettings{settings: servedAt}
+			lookups := &clientLookups{clients: clients{"web": {}}}
+			mux := newMux(t, Config{PlatformEnabled: true, Settings: issuers, Clients: lookups, AccessTokens: tokens.verifiers})
 
 			rec := askUserinfo(t, mux, tt.method, tt.path, tt.authorization, tt.form)
 
@@ -133,6 +165,8 @@ func TestUserinfoAnswersTheSubject(t *testing.T) {
 			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 			assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 			assert.Equal(t, []verifierCall{tt.wantCall}, tokens.calls)
+			assert.Equal(t, []Issuer{{ProjectID: tt.wantCall.ProjectID, URL: mustParseURL(t, forClient.Issuer), Platform: tt.platform}}, issuers.issuers)
+			assert.Equal(t, []string{"dep_1"}, lookups.deploymentIDs)
 		})
 	}
 }
@@ -155,6 +189,10 @@ func TestUserinfoRefusals(t *testing.T) {
 		form          url.Values
 		token         *service.AccessToken
 		verifyErr     error
+		// settings and clients answer for the token's issuer: servedAt and
+		// a client web when nil.
+		settings      SettingsSource
+		clients       ClientResolver
 		wantStatus    int
 		want          tokenError
 		wantChallenge string
@@ -199,6 +237,34 @@ func TestUserinfoRefusals(t *testing.T) {
 			wantVerified:  true,
 		},
 		{
+			// ADR 081 §10: the token's issuer no longer serves it.
+			name:          "authorization_server_off",
+			authorization: "Bearer the-token",
+			settings:      settings{settings: Settings{Enabled: false}},
+			wantStatus:    http.StatusUnauthorized,
+			want:          tokenError{Error: "invalid_token", Description: refusal},
+			wantChallenge: challenge,
+			wantVerified:  true,
+		},
+		{
+			name:          "client_gone",
+			authorization: "Bearer the-token",
+			clients:       clients{},
+			wantStatus:    http.StatusUnauthorized,
+			want:          tokenError{Error: "invalid_token", Description: refusal},
+			wantChallenge: challenge,
+			wantVerified:  true,
+		},
+		{
+			name:          "client_document_not_admitted",
+			authorization: "Bearer the-token",
+			clients:       failing{err: domain.ErrClientDocumentNotAdmitted()},
+			wantStatus:    http.StatusUnauthorized,
+			want:          tokenError{Error: "invalid_token", Description: refusal},
+			wantChallenge: challenge,
+			wantVerified:  true,
+		},
+		{
 			// Answered as an unknown token, so the endpoint tells nobody
 			// which projects exist.
 			name:          "malformed_project",
@@ -233,6 +299,15 @@ func TestUserinfoRefusals(t *testing.T) {
 			wantChallenge: requestChallenge,
 		},
 		{
+			// The library reads a parameter's name in any case.
+			name:          "token_in_the_url_in_another_case",
+			path:          userinfoPath + "?ACCESS_TOKEN=the-token",
+			authorization: "Bearer the-token",
+			wantStatus:    http.StatusBadRequest,
+			want:          tokenError{Error: "invalid_request", Description: "the access token must not be in the URL"},
+			wantChallenge: requestChallenge,
+		},
+		{
 			name:          "token_in_header_and_body",
 			method:        http.MethodPost,
 			authorization: "Bearer the-token",
@@ -245,6 +320,14 @@ func TestUserinfoRefusals(t *testing.T) {
 			name:          "token_repeated",
 			method:        http.MethodPost,
 			form:          url.Values{"access_token": {"the-token", "another"}},
+			wantStatus:    http.StatusBadRequest,
+			want:          tokenError{Error: "invalid_request", Description: "a parameter is repeated"},
+			wantChallenge: requestChallenge,
+		},
+		{
+			name:          "token_repeated_in_another_case",
+			method:        http.MethodPost,
+			form:          url.Values{"access_token": {"the-token"}, "ACCESS_TOKEN": {"another"}},
 			wantStatus:    http.StatusBadRequest,
 			want:          tokenError{Error: "invalid_request", Description: "a parameter is repeated"},
 			wantChallenge: requestChallenge,
@@ -265,6 +348,31 @@ func TestUserinfoRefusals(t *testing.T) {
 			want:          tokenError{Error: "server_error"},
 			wantVerified:  true,
 		},
+		{
+			name:          "settings_unavailable",
+			authorization: "Bearer the-token",
+			settings:      settings{err: domain.ErrUnavailable()},
+			wantStatus:    http.StatusServiceUnavailable,
+			want:          tokenError{Error: "temporarily_unavailable"},
+			wantVerified:  true,
+		},
+		{
+			name:          "settings_fail",
+			authorization: "Bearer the-token",
+			settings:      settings{err: errors.New("boom")},
+			wantStatus:    http.StatusInternalServerError,
+			want:          tokenError{Error: "server_error"},
+			wantVerified:  true,
+		},
+		{
+			// The host of the client's document does not answer.
+			name:          "client_document_unavailable",
+			authorization: "Bearer the-token",
+			clients:       failing{err: domain.ErrClientDocumentUnavailable("")},
+			wantStatus:    http.StatusServiceUnavailable,
+			want:          tokenError{Error: "temporarily_unavailable"},
+			wantVerified:  true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -273,7 +381,14 @@ func TestUserinfoRefusals(t *testing.T) {
 			if tt.token == nil && tt.verifyErr == nil {
 				tokens.token = forClient
 			}
-			mux := newMux(t, Config{AccessTokens: tokens.verifiers})
+			cfg := Config{Settings: tt.settings, Clients: tt.clients, AccessTokens: tokens.verifiers}
+			if cfg.Settings == nil {
+				cfg.Settings = servedAt
+			}
+			if cfg.Clients == nil {
+				cfg.Clients = clients{"web": {}}
+			}
+			mux := newMux(t, cfg)
 			method, path := tt.method, tt.path
 			if method == "" {
 				method = http.MethodGet
@@ -291,6 +406,18 @@ func TestUserinfoRefusals(t *testing.T) {
 			assert.Equal(t, tt.wantVerified, len(tokens.calls) > 0)
 		})
 	}
+}
+
+// Where the server does not serve userinfo, a request without a token names
+// no challenge: no scheme is offered there.
+func TestUnservedUserinfoNamesNoChallenge(t *testing.T) {
+	t.Parallel()
+	mux := newMux(t, Config{Clients: shop, AuthRequests: &codes{}})
+
+	rec := send(t, mux, http.MethodGet, userinfoPath, "api.example.com", nil)
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 }
 
 // The metadata names userinfo where the server serves it, and only there.

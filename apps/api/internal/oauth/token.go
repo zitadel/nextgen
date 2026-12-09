@@ -143,36 +143,9 @@ func (s opServer) tokenClientDocument(
 	projectID, deploymentID, clientID, secret string,
 	refused func(error) error,
 ) (domain.ApplicationClientDocument, error) {
-	// fault is the answer to a lookup the server could not complete, or nil
-	// when err is none or means "no such client here".
-	fault := func(err error) error {
-		switch {
-		case err == nil,
-			errors.Is(err, domain.ErrApplicationClientNotFound()),
-			errors.Is(err, domain.ErrApplicationNotFound()),
-			errors.Is(err, domain.ErrApplicationClientSecretInvalid()),
-			// A document that describes no client is no client, and neither
-			// is one the project's policy does not, or no longer, admit.
-			errors.Is(err, domain.ErrClientDocumentInvalid("")),
-			errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
-			return nil
-		// The request names no deployment that serves a declared client:
-		// none, one the project does not have, or one whose release was
-		// revoked, as at the authorization endpoint.
-		case errors.Is(err, domain.ErrReleaseNotDeployed(nil)),
-			errors.Is(err, domain.ErrDeploymentNotFound()),
-			errors.Is(err, domain.ErrReleaseRevoked()):
-			return nil
-		// The host of the client's document does not answer: the client
-		// must not read that as its own refusal and drop its grant.
-		case errors.Is(err, domain.ErrUnavailable()), errors.Is(err, domain.ErrClientDocumentUnavailable("")):
-			return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
-		}
-		return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
-	}
 	if secret == "" {
 		doc, err := s.clients.Client(ctx, projectID, deploymentID, clientID)
-		if answer := fault(err); answer != nil {
+		if answer := clientLookupFault(err); answer != nil {
 			return domain.ApplicationClientDocument{}, answer
 		}
 		// A client with a document has no secret to send, so one whose
@@ -189,13 +162,41 @@ func (s opServer) tokenClientDocument(
 		return doc, nil
 	}
 	served, err := s.clients.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
-	if answer := fault(err); answer != nil {
+	if answer := clientLookupFault(err); answer != nil {
 		return domain.ApplicationClientDocument{}, answer
 	}
 	if err != nil {
 		return domain.ApplicationClientDocument{}, refused(err)
 	}
 	return served.Document, nil
+}
+
+// clientLookupFault is the answer to a client lookup the server could not
+// complete, or nil when err is none or means "no such client here".
+func clientLookupFault(err error) error {
+	switch {
+	case err == nil,
+		errors.Is(err, domain.ErrApplicationClientNotFound()),
+		errors.Is(err, domain.ErrApplicationNotFound()),
+		errors.Is(err, domain.ErrApplicationClientSecretInvalid()),
+		// A document that describes no client is no client, and neither is
+		// one the project's policy does not, or no longer, admit.
+		errors.Is(err, domain.ErrClientDocumentInvalid("")),
+		errors.Is(err, domain.ErrClientDocumentNotAdmitted()):
+		return nil
+	// The request names no deployment that serves a declared client: none,
+	// one the project does not have, or one whose release was revoked, as at
+	// the authorization endpoint.
+	case errors.Is(err, domain.ErrReleaseNotDeployed(nil)),
+		errors.Is(err, domain.ErrDeploymentNotFound()),
+		errors.Is(err, domain.ErrReleaseRevoked()):
+		return nil
+	// The host of the client's document does not answer: the client must not
+	// read that as its own refusal and drop its grant.
+	case errors.Is(err, domain.ErrUnavailable()), errors.Is(err, domain.ErrClientDocumentUnavailable("")):
+		return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	}
+	return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 }
 
 // refreshDeployment opens the refresh token of a refresh request and finds

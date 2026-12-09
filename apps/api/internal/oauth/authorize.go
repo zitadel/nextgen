@@ -69,8 +69,9 @@ type AuthRequestStore interface {
 type answeredErrorKey struct{}
 
 // errorWriter records an error status and the body the library writes after
-// it. With page or token set it holds both back, so the error page can take
-// their place, or the token endpoint can answer an invalid_client as a 401.
+// it. With page, token or bearer set it holds both back, so the error page
+// can take their place, the token endpoint can answer an invalid_client as a
+// 401, or userinfo can name its challenge.
 type errorWriter struct {
 	http.ResponseWriter
 	page bool
@@ -590,8 +591,9 @@ func withoutLoggedState(next http.Handler) http.Handler {
 // withErrorPages answers a browser navigation's error with the error page
 // instead of the library's JSON (ADR 076). A program keeps the JSON. The
 // Accept header decides, and Vary says so to caches. Either way logError
-// logs the error.
-func withErrorPages(next http.Handler) http.Handler {
+// logs the error. Userinfo's refusals name the Bearer challenge where the
+// server serves it.
+func (s *server) withErrorPages(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept")
 		var answered error
@@ -599,7 +601,7 @@ func withErrorPages(next http.Handler) http.Handler {
 			ResponseWriter: w,
 			page:           errorpage.Wants(r),
 			token:          strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath),
-			bearer:         strings.HasSuffix(r.URL.Path, UserinfoPath),
+			bearer:         s.servesUserinfo && strings.HasSuffix(r.URL.Path, UserinfoPath),
 		}
 		next.ServeHTTP(ew, r.WithContext(context.WithValue(r.Context(), answeredErrorKey{}, &answered)))
 		refusal := new(oidc.Error)
