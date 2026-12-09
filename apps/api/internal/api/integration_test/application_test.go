@@ -79,7 +79,7 @@ func TestPublishApplication(t *testing.T) {
 
 		resp := f.put(t, shopApplication(webClient("web", "")))
 		require.IsType(t, &api.PublishApplicationBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationFieldImmutable(nil).Code), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationFieldImmutable(nil).Code), api.ErrorCode(resp.(*api.PublishApplicationBadRequest).Type))
 
 		after := f.get(t, created.ID).(*api.ApplicationResponse)
 		assert.Equal(t, before.RevisionID, after.RevisionID)
@@ -88,7 +88,7 @@ func TestPublishApplication(t *testing.T) {
 	t.Run("a client_id another application holds is client_id_taken", func(t *testing.T) {
 		resp := f.put(t, api.Application{Slug: "blog", Name: "Blog", Clients: []api.ApplicationClient{webClient("web", "shop-admin")}})
 		require.IsType(t, &api.PublishApplicationConflict{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationClientIDTaken().Code), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationClientIDTaken().Code), api.ErrorCode(resp.(*api.PublishApplicationConflict).Type))
 	})
 
 	t.Run("an unknown id is app.not_found", func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestPublishApplication(t *testing.T) {
 		noRedirect.RedirectUris = nil
 		resp := f.put(t, api.Application{Slug: "cli", Name: "CLI", Clients: []api.ApplicationClient{noRedirect}})
 		require.IsType(t, &api.PublishApplicationBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), api.ErrorCode(resp.(*api.PublishApplicationBadRequest).Type))
 	})
 }
 
@@ -132,7 +132,7 @@ func TestApplicationAccess(t *testing.T) {
 
 		denied := viewer.put(t, shopApplication(webClient("web", "")))
 		require.IsType(t, &api.PublishApplicationForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationPermissionDenied().Code), errorOf(t, denied).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishApplicationForbidden).Type))
 	})
 
 	// The Console holds only its session cookie: the grant on the project is
@@ -349,7 +349,7 @@ func TestPublishApplicationIdempotencyKey(t *testing.T) {
 
 		resp := keyed.put(t, app)
 		require.IsType(t, &api.PublishApplicationUnprocessableEntity{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationIdempotencyKeyReused().Code), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationIdempotencyKeyReused().Code), api.ErrorCode(resp.(*api.PublishApplicationUnprocessableEntity).Type))
 		got := f.get(t, first.ID).(*api.ApplicationResponse)
 		assert.Equal(t, first.RevisionID, got.RevisionID)
 	})

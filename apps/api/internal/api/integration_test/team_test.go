@@ -100,8 +100,8 @@ func TestCreateTeam(t *testing.T) {
 				require.NoError(t, err)
 
 				require.IsType(t, &api.CreateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := errorOf(t, resp)
-				assert.Equal(t, api.ErrorCode("team.already_exists"), conflict.Code)
+				conflict := resp.(*api.CreateTeamConflict)
+				assert.Equal(t, api.ErrorCode("team.already_exists"), api.ErrorCode(conflict.Type))
 			})
 		}
 
@@ -115,8 +115,8 @@ func TestCreateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("req.invalid"), badRequest.Code)
+			badRequest := resp.(*api.CreateTeamBadRequest)
+			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(badRequest.Type))
 		})
 
 		// The contract carries minLength/maxLength, so the generated client
@@ -149,8 +149,8 @@ func TestCreateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
+			badRequest := resp.(*api.CreateTeamBadRequest)
+			assert.Equal(t, api.ErrorCode("team.name_invalid"), api.ErrorCode(badRequest.Type))
 		})
 	})
 }
@@ -273,8 +273,8 @@ func TestGetTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.GetTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+			notFound := resp.(*api.GetTeamNotFound)
+			assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 		})
 	})
 }
@@ -390,8 +390,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
+			badRequest := resp.(*api.UpdateTeamBadRequest)
+			assert.Equal(t, api.ErrorCode("team.name_invalid"), api.ErrorCode(badRequest.Type))
 		})
 
 		t.Run("omitted name", func(t *testing.T) {
@@ -411,8 +411,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
+			badRequest := resp.(*api.UpdateTeamBadRequest)
+			assert.Equal(t, api.ErrorCode("team.name_invalid"), api.ErrorCode(badRequest.Type))
 		})
 
 		t.Run("non existing team", func(t *testing.T) {
@@ -426,8 +426,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+			notFound := resp.(*api.UpdateTeamNotFound)
+			assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 		})
 
 		// A deactivated team is indistinguishable from a missing one.
@@ -450,8 +450,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := errorOf(t, resp)
-			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+			notFound := resp.(*api.UpdateTeamNotFound)
+			assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 		})
 
 		taken := helpers.TeamName()
@@ -485,8 +485,8 @@ func TestUpdateTeam(t *testing.T) {
 				require.NoError(t, err)
 
 				require.IsType(t, &api.UpdateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := errorOf(t, resp)
-				assert.Equal(t, api.ErrorCode("team.already_exists"), conflict.Code)
+				conflict := resp.(*api.UpdateTeamConflict)
+				assert.Equal(t, api.ErrorCode("team.already_exists"), api.ErrorCode(conflict.Type))
 			})
 		}
 
@@ -649,7 +649,7 @@ func TestDeleteTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		require.IsType(t, &api.DeactivateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.permission_denied"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("team.permission_denied"), api.ErrorCode(resp.(*api.DeactivateTeamForbidden).Type))
 	})
 
 	// The cascade itself is proven per dialect by the storage suite; this only
@@ -703,9 +703,9 @@ func TestDeleteTeam(t *testing.T) {
 
 		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.DeactivateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-		conflict := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
+		conflict, ok := resp.(*api.DeactivateTeamConflict)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("team.owns_project"), api.ErrorCode(conflict.Type))
 
 		// The refusal rolls back: the team is untouched, not half-deleted.
 		assert.Equal(t, api.TeamStatusActive, teamStatus(t, team.ID),
@@ -1039,7 +1039,7 @@ func TestQueryTeams(t *testing.T) {
 				resp, err := client.QueryTeams(t.Context(), tc.req, params)
 				require.NoError(t, err)
 				require.IsType(t, &api.BadRequestResponse{}, resp, helpers.MustMarshal(t, resp))
-				assert.Equal(t, api.ErrorCode(requestInvalid.Code), errorOf(t, resp).Code)
+				assert.Equal(t, api.ErrorCode(requestInvalid.Code), api.ErrorCode(resp.(*api.BadRequestResponse).Type))
 			})
 		}
 	})
@@ -1148,8 +1148,8 @@ func TestQueryTeamsPageTokenRequiresMatchingSorting(t *testing.T) {
 	}, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.BadRequestResponse{}, mismatch, helpers.MustMarshal(t, mismatch))
-	bad := errorOf(t, mismatch)
-	assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), bad.Code)
+	bad := mismatch.(*api.BadRequestResponse)
+	assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(bad.Type))
 	assert.Contains(t, string(helpers.MustMarshal(t, bad)), "page token does not match the requested sorting")
 
 	matched, err := client.QueryTeams(t.Context(), &api.QueryTeamsRequest{

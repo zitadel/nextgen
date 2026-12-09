@@ -109,9 +109,7 @@ func TestPostCreateUserPasskeyUpsell(t *testing.T) {
 	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepForbidden{}, replay, helpers.MustMarshal(t, replay))
-	rejected := errorOf(t, replay)
-	require.Equal(t, 403, rejected.StatusCode)
-	require.EqualValues(t, "flow.proof_invalid", rejected.Code)
+	require.EqualValues(t, "flow.proof_invalid", replay.(*api.SubmitFlowStepForbidden).FlowProofInvalid.Code)
 	zflow = mustExtractZflow(t, pwOK.SetCookie)
 
 	// User is now in the DB (create_user fired).

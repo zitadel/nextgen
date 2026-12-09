@@ -161,7 +161,7 @@ func TestInvitationCreate_UnclaimedProject(t *testing.T) {
 	require.NoError(t, err)
 	conflict, ok := resp.(*api.CreateInvitationConflict)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.Equal(t, "inv.project_unclaimed", string(errorOf(t, conflict).Code))
+	assert.Equal(t, "inv.project_unclaimed", string(conflict.Type))
 }
 
 // TestInvitationAdminLimits covers what #2852's review checked by hand: the
@@ -222,7 +222,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 
 		limited, ok := create(t, client, projectID, "").(*api.CreateInvitationConflict)
 		require.True(t, ok)
-		assert.Equal(t, "inv.pending_limit", string(errorOf(t, limited).Code))
+		assert.Equal(t, "inv.pending_limit", string(limited.Type))
 		// A replace frees its original's place before the count.
 		createdID(t, create(t, client, projectID, last))
 
@@ -595,18 +595,18 @@ func TestInvitationRedeem(t *testing.T) {
 
 		self, ok := accept(t, owner, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.self_accept", string(errorOf(t, self).Code))
+		assert.Equal(t, "inv.self_accept", string(self.Type))
 		declined, err := owner.RejectInvitation(t.Context(), &api.InvitationTokenRequest{Token: token})
 		require.NoError(t, err)
 		selfReject, ok := declined.(*api.RejectInvitationForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, declined))
-		assert.Equal(t, "inv.self_reject", string(errorOf(t, selfReject).Code))
+		assert.Equal(t, "inv.self_reject", string(selfReject.Type))
 
 		_, colleague := newColleague(t)
 		colleague.SetOmitCSRF(true)
 		csrf, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "auth.csrf_invalid", string(errorOf(t, csrf).Code))
+		assert.Equal(t, "auth.csrf_invalid", string(csrf.Type))
 		// Lookup is a read: it needs no CSRF token.
 		require.IsType(t, &api.InvitationLookupResponse{}, lookup(t, colleague, token))
 
@@ -641,7 +641,7 @@ func TestInvitationRedeem(t *testing.T) {
 		_, colleague := newColleague(t)
 		refused, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.inviter_not_admin", string(errorOf(t, refused).Code))
+		assert.Equal(t, "inv.inviter_not_admin", string(refused.Type))
 	})
 
 	t.Run("accept renews an expired grant", func(t *testing.T) {
@@ -676,16 +676,11 @@ func TestInvitationRedeem(t *testing.T) {
 
 		conflict, ok := accept(t, client, token).(*api.AcceptInvitationConflict)
 		require.True(t, ok, "accept")
-		conflictError := errorOf(t, conflict)
-		assert.Equal(t, "inv.already_member", string(conflictError.Code))
-		var conflictDetails struct {
-			Details json.RawMessage `json:"details"`
-		}
-		conflictError.detailsAs(t, &conflictDetails)
-		assert.JSONEq(t, `{"relation":"`+held+`"}`, string(conflictDetails.Details), "the error names the role held")
+		assert.Equal(t, "inv.already_member", string(conflict.Type))
+		assert.JSONEq(t, `{"relation":"`+held+`"}`, string(conflict.InvAlreadyMember.Details.Value["details"]), "the error names the role held")
 		declined, ok := reject(t, client, token).(*api.RejectInvitationConflict)
 		require.True(t, ok, "decline")
-		assert.Equal(t, "inv.already_member", string(errorOf(t, declined).Code))
+		assert.Equal(t, "inv.already_member", string(declined.Type))
 	}
 
 	t.Run("a user with access can't redeem, whatever gives it", func(t *testing.T) {
@@ -827,7 +822,7 @@ func TestInvitationRedeem(t *testing.T) {
 			case *api.Invitation:
 				won++
 			case *api.AcceptInvitationConflict:
-				assert.Equal(t, "inv.already_member", string(errorOf(t, resp).Code))
+				assert.Equal(t, "inv.already_member", string(resp.Type))
 				refused++
 			default:
 				t.Errorf("unexpected answer: %s", helpers.MustMarshal(t, resp))
@@ -863,7 +858,7 @@ func TestInvitationRedeem(t *testing.T) {
 		switch resp := acceptResp.(type) {
 		case *api.Invitation:
 		case *api.AcceptInvitationConflict:
-			assert.Equal(t, "inv.already_member", string(errorOf(t, resp).Code))
+			assert.Equal(t, "inv.already_member", string(resp.Type))
 		default:
 			t.Errorf("unexpected accept answer: %s", helpers.MustMarshal(t, acceptResp))
 		}

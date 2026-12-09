@@ -5,7 +5,6 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -120,7 +119,7 @@ func TestCreateSchema(t *testing.T) {
 
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
-			assert.Equal(t, http.StatusBadRequest, errorOf(t, resp).StatusCode)
+			require.IsType(t, &api.PublishSchemaBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		})
 
 		t.Run("duplicates are not allowed", func(t *testing.T) {
@@ -167,7 +166,7 @@ func TestCreateSchema(t *testing.T) {
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
 
-			assert.Equal(t, http.StatusConflict, errorOf(t, resp).StatusCode)
+			require.IsType(t, &api.PublishSchemaConflict{}, resp, helpers.MustMarshal(t, resp))
 		})
 
 		t.Run("password without a designated identifier is rejected with the rule named", func(t *testing.T) {
@@ -197,7 +196,7 @@ func TestCreateSchema(t *testing.T) {
 				UserSchema: apiSchema,
 			}, api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)})
 			assert.NoError(t, err)
-			assert.Equal(t, http.StatusBadRequest, errorOf(t, resp).StatusCode)
+			require.IsType(t, &api.PublishSchemaBadRequest{}, resp, helpers.MustMarshal(t, resp))
 			// The rule text must reach the client, not vanish into an
 			// unserialized Parent.
 			assert.Contains(t, helpers.MustMarshal(t, resp), "x-identifier")
@@ -283,7 +282,7 @@ func TestGetSchema(t *testing.T) {
 				ProjectID: api.NewOptProjectID(api.ProjectID(other.ID)),
 			})
 			assert.NoError(t, err)
-			assert.Equal(t, http.StatusNotFound, errorOf(t, resp).StatusCode)
+			require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
 		})
 
 		t.Run("schema not found", func(t *testing.T) {
@@ -294,7 +293,7 @@ func TestGetSchema(t *testing.T) {
 			})
 			assert.NoError(t, err)
 
-			assert.Equal(t, http.StatusNotFound, errorOf(t, resp).StatusCode)
+			require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
 		})
 	})
 }

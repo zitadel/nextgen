@@ -5,7 +5,6 @@ package integration_test
 import (
 	"cmp"
 	"context"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -282,7 +281,7 @@ func TestGetProject(t *testing.T) {
 		name string
 		// projectID targets a project other than the caller's own.
 		projectID api.ProjectID
-		want      any
+		want      api.GetProjectRes
 	}{
 		{
 			name: "ok",
@@ -294,7 +293,7 @@ func TestGetProject(t *testing.T) {
 		{
 			name:      "not found",
 			projectID: "does_not_exist",
-			want:      &expectedError{StatusCode: http.StatusNotFound, Response: api.ErrorDetails{Code: api.ErrorCode(notFound.Code), Message: notFound.Message}},
+			want:      &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 	}
 
@@ -364,9 +363,8 @@ func TestProjectSessionCaller(t *testing.T) {
 		patchResp, err := viewer.UpdateProject(t.Context(), &api.PatchProjectRequest{Name: api.NewOptNilString("viewer rename")}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateProjectForbidden{}, patchResp, helpers.MustMarshal(t, patchResp))
-		denied := errorOf(t, patchResp)
-		assert.Equal(t, http.StatusForbidden, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode(domain.ErrProjectPermissionDenied().Code), denied.Code)
+		denied := patchResp.(*api.UpdateProjectForbidden)
+		assert.Equal(t, api.UpdateProjectForbiddenType(domain.ErrProjectPermissionDenied().Code), denied.Type)
 	})
 
 	t.Run("no foothold is not found", func(t *testing.T) {
@@ -378,7 +376,7 @@ func TestProjectSessionCaller(t *testing.T) {
 		notFound := domain.ErrProjectNotFound()
 		resp, err := stranger.GetProject(t.Context(), params)
 		require.NoError(t, err)
-		assertProjectResponse(t, &expectedError{StatusCode: http.StatusNotFound, Response: api.ErrorDetails{Code: api.ErrorCode(notFound.Code), Message: notFound.Message}}, resp)
+		assertProjectResponse(t, &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}}, resp)
 
 		patchResp, err := stranger.UpdateProject(t.Context(), &api.PatchProjectRequest{Name: api.NewOptNilString("taken")}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
@@ -409,7 +407,7 @@ func TestPatchProject(t *testing.T) {
 		origins   []domain.Origin
 		projectID api.ProjectID
 		req       *api.PatchProjectRequest
-		want      any
+		want      api.UpdateProjectRes
 	}{
 		{
 			name: "rename",
@@ -428,29 +426,29 @@ func TestPatchProject(t *testing.T) {
 		{
 			name: "absent name",
 			req:  &api.PatchProjectRequest{},
-			want: &expectedError{StatusCode: http.StatusBadRequest, Response: api.ErrorDetails{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message}},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name: "null name",
 			req:  &api.PatchProjectRequest{Name: api.OptNilString{Set: true, Null: true}},
-			want: &expectedError{StatusCode: http.StatusBadRequest, Response: api.ErrorDetails{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message}},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name: "empty name",
 			req:  &api.PatchProjectRequest{Name: api.NewOptNilString("")},
-			want: &expectedError{StatusCode: http.StatusBadRequest, Response: api.ErrorDetails{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message}},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name:      "nonexistent project",
 			projectID: "does_not_exist",
 			req:       validRenameTo,
-			want:      &expectedError{StatusCode: http.StatusNotFound, Response: api.ErrorDetails{Code: api.ErrorCode(notFound.Code), Message: notFound.Message}},
+			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 		{
 			name:      "foreign project",
 			projectID: api.ProjectID(foreign.ID),
 			req:       validRenameTo,
-			want:      &expectedError{StatusCode: http.StatusNotFound, Response: api.ErrorDetails{Code: api.ErrorCode(notFound.Code), Message: notFound.Message}},
+			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 	}
 
@@ -570,8 +568,9 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 					PasswordHash: api.NewOptNilPasswordHashPolicy(policy),
 				}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 				require.NoError(t, err)
-				require.IsType(t, &api.UpdateProjectBadRequest{}, got, helpers.MustMarshal(t, got))
-				assert.Equal(t, api.ErrorCode(invalid.Code), errorOf(t, got).Code)
+				bad, ok := got.(*api.UpdateProjectBadRequest)
+				require.True(t, ok, helpers.MustMarshal(t, got))
+				assert.Equal(t, invalid.Code, string(bad.Type))
 			})
 		}
 	})
@@ -716,13 +715,13 @@ func TestQueryProjects(t *testing.T) {
 		}}
 	}
 
-	badRequest := func(details string) *expectedError {
-		return &expectedError{
-			StatusCode: http.StatusBadRequest,
-			Response: api.ErrorDetails{
-				Code:    api.ErrorCode(requestInvalid.Code),
+	badRequest := func(details string) *api.QueryProjectsBadRequest {
+		return &api.QueryProjectsBadRequest{
+			Type: api.ReqInvalidQueryProjectsBadRequest,
+			ReqInvalid: api.ReqInvalid{
+				Code:    requestInvalid.Code,
 				Message: requestInvalid.Message,
-				Details: api.NewOptErrorDetailsDetails(api.ErrorDetailsDetails{
+				Details: api.NewOptReqInvalidDetails(api.ReqInvalidDetails{
 					"details": jx.Raw(helpers.MustMarshal(t, details)),
 				}),
 			},
@@ -732,7 +731,7 @@ func TestQueryProjects(t *testing.T) {
 	tcs := []struct {
 		name string
 		req  *api.QueryProjectsRequest
-		want any
+		want api.QueryProjectsRes
 	}{
 		{
 			name: "empty request returns the caller's project",
@@ -800,17 +799,6 @@ func TestQueryProjects(t *testing.T) {
 // queryProjects.
 func assertProjectResponse(t *testing.T, want, got any) {
 	t.Helper()
-	if expected, isError := want.(*expectedError); isError {
-		actual := errorOf(t, got)
-
-		assert.Equal(t, expected.StatusCode, actual.StatusCode, helpers.MustMarshal(t, got))
-		assert.Equal(t, expected.Response.Code, actual.Code)
-		assert.Equal(t, expected.Response.Message, actual.Message)
-		if expected.Response.Details.Set {
-			assert.JSONEq(t, helpers.MustMarshal(t, expected.Response.Details.Value), string(actual.Details))
-		}
-		return
-	}
 	if !assert.IsType(t, want, got, helpers.MustMarshal(t, got)) {
 		return
 	}
@@ -848,6 +836,26 @@ func assertProjectResponse(t *testing.T, want, got any) {
 		// The token is an opaque cursor; only whether a next page exists is
 		// worth pinning.
 		assert.Equal(t, expected.NextPageToken.IsSet(), actual.NextPageToken.IsSet())
+	case *api.QueryProjectsBadRequest:
+		require.IsType(t, &api.QueryProjectsBadRequest{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.QueryProjectsBadRequest)
+
+		assert.Equal(t, expected, actual)
+	case *api.GetProjectNotFound:
+		require.IsType(t, &api.GetProjectNotFound{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.GetProjectNotFound)
+
+		assert.Equal(t, expected, actual)
+	case *api.UpdateProjectBadRequest:
+		require.IsType(t, &api.UpdateProjectBadRequest{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.UpdateProjectBadRequest)
+
+		assert.Equal(t, expected, actual)
+	case *api.UpdateProjectNotFound:
+		require.IsType(t, &api.UpdateProjectNotFound{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.UpdateProjectNotFound)
+
+		assert.Equal(t, expected, actual)
 	default:
 		assert.Fail(t, "unexpected response type", helpers.MustMarshal(t, got))
 	}

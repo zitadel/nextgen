@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,8 +74,9 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 		// createFlow declares its 400 explicitly, so the refusal decodes as
 		// CreateFlowBadRequest (ErrorDetails) rather than the default error union.
 		resp := startFlow(t, string(own.Session.SessionID), nil)
-		require.IsType(t, &api.CreateFlowBadRequest{}, resp, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
-		require.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code, helpers.MustMarshal(t, resp))
+		refused, ok := resp.(*api.CreateFlowBadRequest)
+		require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
+		require.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(refused.Type), helpers.MustMarshal(t, refused))
 	})
 	t.Run("flow: the session's own token starts the flow", func(t *testing.T) {
 		resp := startFlow(t, string(own.Session.SessionID), &own.SessionToken)
@@ -101,8 +101,7 @@ func newAnonymousSession(t *testing.T, client *helpers.ApiClient, project *domai
 // or another validation error cannot pass for it.
 func requireAttemptRefused(t *testing.T, resp api.CreateAuthAttemptRes) {
 	t.Helper()
-	require.IsType(t, &api.CreateAuthAttemptBadRequest{}, resp, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
-	refused := errorOf(t, resp)
-	require.Equal(t, http.StatusBadRequest, refused.StatusCode, helpers.MustMarshal(t, resp))
-	require.Equal(t, api.ErrorCode("att.invalid_request"), refused.Code, helpers.MustMarshal(t, resp))
+	refused, ok := resp.(*api.CreateAuthAttemptBadRequest)
+	require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
+	require.Equal(t, api.AttInvalidRequestCreateAuthAttemptBadRequest, refused.Type, helpers.MustMarshal(t, refused))
 }

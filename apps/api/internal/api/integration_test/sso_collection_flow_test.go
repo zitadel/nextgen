@@ -192,7 +192,7 @@ func TestSSOCollectionSubmitCreatesUserAndLinkAtomically(t *testing.T) {
 	// flow restarts instead of creating a second user.
 	again := f.submit(t, flow, map[string]string{"email": "alice@example.com", "username": "alice"})
 	require.IsType(t, &api.SubmitFlowStepConflict{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, "flow.restart_required", string(errorOf(t, again).Code))
+	assert.Equal(t, "flow.restart_required", string(again.(*api.SubmitFlowStepConflict).Type))
 }
 
 // An edited address the provider did not verify would get an account linked

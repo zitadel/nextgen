@@ -76,9 +76,9 @@ func TestTeamMembershipRefusals(t *testing.T) {
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(platformMember(t, f.platform.ID))},
 			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.CreateTeamMembershipNotFound{}, resp, helpers.MustMarshal(t, resp))
-		notFound := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+		notFound, ok := resp.(*api.CreateTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 
 		removeTeamMember(t, f.platformClient, team.ID, userID)
 	})
@@ -94,15 +94,15 @@ func TestTeamMembershipRefusals(t *testing.T) {
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
 			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.CreateTeamMembershipNotFound{}, added, helpers.MustMarshal(t, added))
-		addNotFound := errorOf(t, added)
-		assert.Equal(t, api.ErrorCode("user.not_found"), addNotFound.Code)
+		addNotFound, ok := added.(*api.CreateTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, added))
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(addNotFound.Type))
 
 		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.DeleteTeamMembershipNotFound{}, removed, helpers.MustMarshal(t, removed))
-		removeNotFound := errorOf(t, removed)
-		assert.Equal(t, api.ErrorCode("user.not_found"), removeNotFound.Code)
+		removeNotFound, ok := removed.(*api.DeleteTeamMembershipNotFound)
+		require.True(t, ok, helpers.MustMarshal(t, removed))
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(removeNotFound.Type))
 	})
 
 	t.Run("a user who is not active is refused", func(t *testing.T) {
@@ -117,9 +117,9 @@ func TestTeamMembershipRefusals(t *testing.T) {
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
 			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.CreateTeamMembershipConflict{}, resp, helpers.MustMarshal(t, resp))
-		conflict := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("team.user_not_active"), conflict.Code)
+		conflict, ok := resp.(*api.CreateTeamMembershipConflict)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("team.user_not_active"), api.ErrorCode(conflict.Type))
 	})
 }
 

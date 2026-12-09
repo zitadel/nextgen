@@ -108,16 +108,12 @@ func TestPatchUserMigration(t *testing.T) {
 	assertRefused := func(t *testing.T, resp api.UpdateUserRes, userID api.UserID, wantSchema string, wantAttributes map[string]any) {
 		t.Helper()
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		invalid := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), invalid.Code)
+		invalid := resp.(*api.UpdateUserBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(invalid.Type))
 		var details struct {
 			Fields []string `json:"fields"`
 		}
-		var invalidDetails struct {
-			Details json.RawMessage `json:"details"`
-		}
-		invalid.detailsAs(t, &invalidDetails)
-		require.NoError(t, json.Unmarshal(invalidDetails.Details, &details), helpers.MustMarshal(t, resp))
+		require.NoError(t, json.Unmarshal(invalid.ReqInvalid.Details.Value["details"], &details), helpers.MustMarshal(t, resp))
 		require.NotEmpty(t, details.Fields, helpers.MustMarshal(t, resp))
 		for _, field := range details.Fields {
 			assert.True(t, strings.HasPrefix(field, "attributes"), "field %q is not an attribute", field)
@@ -321,18 +317,14 @@ func TestPatchUserMigration(t *testing.T) {
 
 		resp := patch(t, userID, to, nil)
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		invalid := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), invalid.Code)
-		var invalidDetails struct {
-			Details json.RawMessage `json:"details"`
-		}
-		invalid.detailsAs(t, &invalidDetails)
+		invalid := resp.(*api.UpdateUserBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), api.ErrorCode(invalid.Type))
 		assert.JSONEq(t, `{
 			"schema": "`+to+`",
 			"object_type": "migration-cross-type-to",
 			"current_schema": "`+from+`",
 			"current_object_type": "migration-cross-type-from"
-		}`, string(invalidDetails.Details))
+		}`, string(invalid.UserInvalid.Details.Value["details"]))
 
 		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: userID})
 		require.NoError(t, err)
@@ -678,18 +670,10 @@ func TestPatchUserDryRun(t *testing.T) {
 		// own database error, which a dry run never meets.
 		require.IsType(t, &api.UpdateUserConflict{}, dry, helpers.MustMarshal(t, dry))
 		require.IsType(t, &api.UpdateUserConflict{}, real, helpers.MustMarshal(t, real))
-		dryConflict, realConflict := errorOf(t, dry), errorOf(t, real)
-		assert.Equal(t, realConflict.Code, dryConflict.Code)
-		var realConflictDetails struct {
-			Details json.RawMessage `json:"details"`
-		}
-		realConflict.detailsAs(t, &realConflictDetails)
-		var dryConflictDetails struct {
-			Details json.RawMessage `json:"details"`
-		}
-		dryConflict.detailsAs(t, &dryConflictDetails)
-		assert.JSONEq(t, string(realConflictDetails.Details), string(dryConflictDetails.Details))
-		assert.Contains(t, string(dryConflictDetails.Details), "attributes.email")
+		dryConflict, realConflict := dry.(*api.UpdateUserConflict), real.(*api.UpdateUserConflict)
+		assert.Equal(t, api.ErrorCode(realConflict.Type), api.ErrorCode(dryConflict.Type))
+		assert.JSONEq(t, string(realConflict.UserAlreadyExists.Details.Value["details"]), string(dryConflict.UserAlreadyExists.Details.Value["details"]))
+		assert.Contains(t, string(dryConflict.UserAlreadyExists.Details.Value["details"]), "attributes.email")
 	})
 
 	t.Run("an unknown user answers the real 404", func(t *testing.T) {

@@ -62,7 +62,7 @@ func TestDeclaredApplication(t *testing.T) {
 		missing, err := f.client.GetApplicationRevision(t.Context(), api.GetApplicationRevisionParams{ProjectID: api.ProjectID(f.project), RevisionID: "apprev_unknown"})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetApplicationRevisionNotFound{}, missing, helpers.MustMarshal(t, missing))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationNotFound().Code), errorOf(t, missing).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationNotFound().Code), api.ErrorCode(missing.(*api.GetApplicationRevisionNotFound).Type))
 	})
 
 	t.Run("the same files build the same release", func(t *testing.T) {
@@ -76,7 +76,7 @@ func TestDeclaredApplication(t *testing.T) {
 			api.PublishApplicationParams{ProjectID: api.ProjectID(f.project)})
 		require.NoError(t, err)
 		require.IsType(t, &api.PublishApplicationConflict{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationDeclared().Code), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationDeclared().Code), api.ErrorCode(resp.(*api.PublishApplicationConflict).Type))
 	})
 
 	t.Run("a deploy is refused while the secret's variable has no value", func(t *testing.T) {

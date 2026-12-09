@@ -269,8 +269,9 @@ func TestListMyProjects(t *testing.T) {
 				PageToken: api.NewOptPageToken(page1.NextPageToken.Value),
 			})
 			require.NoError(t, err, name)
-			require.IsType(t, &api.BadRequestResponse{}, resp, "%s: %s", name, helpers.MustMarshal(t, resp))
-			assert.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code, name)
+			bad, ok := resp.(*api.BadRequestResponse)
+			require.True(t, ok, "%s: %s", name, helpers.MustMarshal(t, resp))
+			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(bad.Type), name)
 		}
 	})
 

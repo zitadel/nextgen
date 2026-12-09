@@ -64,8 +64,9 @@ func TestBranding(t *testing.T) {
 			BrandingID: "brnd_does_not_exist",
 		})
 		require.NoError(t, err)
-		errResp := errorOf(t, getResp)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), errResp.Code)
+		require.IsType(t, &api.GetBrandingNotFound{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
+		errResp := getResp.(*api.GetBrandingNotFound)
+		assert.Equal(t, api.ErrorCode("brnd.not_found"), api.ErrorCode(errResp.Type))
 	})
 
 	t.Run("lexical gate rejects a hostile template", func(t *testing.T) {
@@ -73,8 +74,9 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(`<img src=x onerror="alert(1)">`),
 		}, params)
 		require.NoError(t, err)
-		errResp := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
+		errResp := resp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
 	})
 
 	t.Run("management API is bound to the token's project", func(t *testing.T) {
@@ -93,22 +95,23 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		createErr := errorOf(t, createResp)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), createErr.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, createResp, "cross-project create: %s", helpers.MustMarshal(t, createResp))
+		createErr := createResp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(createErr.Type))
 
 		getResp, err := foreign.GetBranding(t.Context(), api.GetBrandingParams{
 			BrandingID: "brnd_irrelevant",
 		})
 		require.NoError(t, err)
-		getErr := errorOf(t, getResp)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), getErr.Code)
+		require.IsType(t, &api.GetBrandingNotFound{}, getResp, "cross-project get: %s", helpers.MustMarshal(t, getResp))
+		getErr := getResp.(*api.GetBrandingNotFound)
+		assert.Equal(t, api.ErrorCode("brnd.not_found"), api.ErrorCode(getErr.Type))
 
 		listResp, err := foreign.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		listErr := errorOf(t, listResp)
-		assert.Equal(t, 404, listErr.StatusCode, "cross-project list: %s", helpers.MustMarshal(t, listResp))
+		require.IsType(t, &api.ListBrandingNotFound{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
 	})
 
 	t.Run("preview secret cannot touch the management API", func(t *testing.T) {
@@ -124,16 +127,15 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		createErr := errorOf(t, createResp)
-		assert.Equal(t, 403, createErr.StatusCode, "preview create: %s", helpers.MustMarshal(t, createResp))
-		assert.Equal(t, api.ErrorCode("brnd.permission_denied"), createErr.Code, helpers.MustMarshal(t, createResp))
+		require.IsType(t, &api.PublishBrandingForbidden{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
+		createErr := createResp.(*api.PublishBrandingForbidden)
+		assert.True(t, createErr.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
 
 		listResp, err := preview.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		listErr := errorOf(t, listResp)
-		assert.Equal(t, 403, listErr.StatusCode, "preview list: %s", helpers.MustMarshal(t, listResp))
+		require.IsType(t, &api.ListBrandingForbidden{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
 	})
 
 	t.Run("unknown project is a 400, not a 500", func(t *testing.T) {
@@ -141,8 +143,9 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_does_not_exist")})
 		require.NoError(t, err)
-		errResp := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
+		errResp := resp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
 	})
 
 	t.Run("font_url without a font family is rejected", func(t *testing.T) {
@@ -154,8 +157,9 @@ func TestBranding(t *testing.T) {
 			}),
 		}, params)
 		require.NoError(t, err)
-		errResp := errorOf(t, resp)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
+		errResp := resp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
 	})
 
 	// Two gates sit in front of an appearance value, and a caller can tell them
@@ -361,7 +365,7 @@ func TestBranding(t *testing.T) {
 				PageToken: api.NewOptPageToken("not-a-cursor"),
 			})
 			require.NoError(t, err)
-			assert.Equal(t, 400, errorOf(t, resp).StatusCode, "bad token: %s", helpers.MustMarshal(t, resp))
+			require.IsType(t, &api.BadRequestResponse{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
 		})
 	})
 

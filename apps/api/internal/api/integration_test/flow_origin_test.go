@@ -93,11 +93,9 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 	password, err := fixture.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a-long-enough-password"}, api.SetUserPasswordParams{UserID: api.UserID(user.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.SetUserPasswordConflict{}, password, helpers.MustMarshal(t, password))
-	assert.Equal(t, http.StatusConflict, errorOf(t, password).StatusCode)
 	attempt, err := fixture.client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{ProjectID: api.ProjectID(fixture.project)})
 	require.NoError(t, err)
 	require.IsType(t, &api.CreateAuthAttemptConflict{}, attempt, helpers.MustMarshal(t, attempt))
-	assert.Equal(t, http.StatusConflict, errorOf(t, attempt).StatusCode)
 
 	listResp, err := fixture.client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
 		ProjectID: api.ProjectID(fixture.project),

@@ -375,33 +375,33 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 	t.Run("cannot list another project's schemas", func(t *testing.T) {
 		resp, err := session.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: otherID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("sch.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ListSchemasNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.ListSchemasNotFound)
+		assert.True(t, denied.IsSchNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot list another project's flow definitions", func(t *testing.T) {
 		resp, err := session.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: otherID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("flowdef.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ListFlowDefinitionsNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.ListFlowDefinitionsNotFound)
+		assert.True(t, denied.IsFlowdefNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot list another project's branding", func(t *testing.T) {
 		resp, err := session.ListBranding(t.Context(), api.ListBrandingParams{ProjectID: otherID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ListBrandingNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.ListBrandingNotFound)
+		assert.True(t, denied.IsBrndNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot list or read another project's events", func(t *testing.T) {
 		resp, err := session.ListEvents(t.Context(), api.ListEventsParams{ProjectID: otherID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("evt.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ListEventsNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.ListEventsNotFound)
+		assert.True(t, denied.IsEvtNotFound(), helpers.MustMarshal(t, resp))
 
 		got, err := session.GetEvent(t.Context(), api.GetEventParams{EventID: "evt_missing", ProjectID: otherID})
 		require.NoError(t, err)
@@ -413,7 +413,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 			api.CreateTeamParams{ProjectID: otherID})
 		require.NoError(t, err)
 		require.IsType(t, &api.CreateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.project_not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("team.project_not_found"), api.ErrorCode(resp.(*api.CreateTeamNotFound).Type))
 	})
 
 	t.Run("cannot read another project's user", func(t *testing.T) {
@@ -421,7 +421,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		resp, err := session.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(foreignUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.GetUserNotFound).Type))
 
 		passkeys, err := session.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{UserID: api.UserID(foreignUserID)})
 		require.NoError(t, err)
@@ -430,12 +430,12 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		password, err := session.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: api.UserID(foreignUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserPasswordStateNotFound{}, password, helpers.MustMarshal(t, password))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, password).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(password.(*api.GetUserPasswordStateNotFound).Type))
 
 		links, err := session.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(foreignUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksNotFound{}, links, helpers.MustMarshal(t, links))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, links).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(links.(*api.ListUserIdentityLinksNotFound).Type))
 	})
 
 	// The by-id operations resolve the path id before authorizing, so each is
@@ -449,7 +449,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		resp, err := session.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(foreignUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.DeleteUserNotFound).Type))
 	})
 
 	t.Run("cannot patch another project's user", func(t *testing.T) {
@@ -460,7 +460,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		}), api.UpdateUserParams{UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.UpdateUserNotFound).Type))
 	})
 
 	// A viewer finds the user, so the refusal is the write check, not not-found.
@@ -475,7 +475,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		}), api.UpdateUserParams{UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.UpdateUserForbidden).Type))
 	})
 
 	t.Run("cannot update another project's team", func(t *testing.T) {
@@ -483,7 +483,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 			api.UpdateTeamParams{TeamID: api.TeamID(foreignTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.team_not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(resp.(*api.UpdateTeamNotFound).Type))
 	})
 
 	t.Run("cannot query or read another project's identity providers", func(t *testing.T) {
@@ -494,10 +494,10 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		stranger := idpFixture{project: other, client: session}
 		listed := stranger.query(t, &api.QueryIdpsRequest{})
 		require.IsType(t, &api.QueryIdpsNotFound{}, listed, helpers.MustMarshal(t, listed))
-		assert.Equal(t, notFound, errorOf(t, listed).Code)
+		assert.Equal(t, notFound, api.ErrorCode(listed.(*api.QueryIdpsNotFound).Type))
 		got := stranger.get(t, connection.ID)
 		require.IsType(t, &api.GetIdpNotFound{}, got, helpers.MustMarshal(t, got))
-		assert.Equal(t, notFound, errorOf(t, got).Code)
+		assert.Equal(t, notFound, api.ErrorCode(got.(*api.GetIdpNotFound).Type))
 	})
 
 	t.Run("cannot list or read another project's releases", func(t *testing.T) {
@@ -526,7 +526,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		}, api.CreateDeploymentParams{ProjectID: otherID})
 		require.NoError(t, err)
 		require.IsType(t, &api.CreateDeploymentNotFound{}, deployed, helpers.MustMarshal(t, deployed))
-		assert.Equal(t, api.ErrorCode(domain.ErrEnvironmentProjectNotFound().Code), errorOf(t, deployed).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrEnvironmentProjectNotFound().Code), api.ErrorCode(deployed.(*api.CreateDeploymentNotFound).Type))
 
 		// Nor roll back or revoke there.
 		rolledBack, err := session.RollbackDeployment(t.Context(), api.OptRollbackDeploymentRequest{},
@@ -571,9 +571,9 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 		resp, err := session.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: schemaID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("sch.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.GetSchemaNotFound)
+		assert.True(t, denied.IsSchNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot read another project's flow definition", func(t *testing.T) {
@@ -585,9 +585,9 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 		resp, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: flows.FlowDefinitions[0].ID})
 		require.NoError(t, err)
-		denied := errorOf(t, resp)
-		assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-		assert.Equal(t, api.ErrorCode("flowdef.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.GetFlowDefinitionNotFound{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.GetFlowDefinitionNotFound)
+		assert.True(t, denied.IsFlowdefNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot read another project's branding", func(t *testing.T) {
@@ -600,7 +600,8 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 		resp, err := session.GetBranding(t.Context(), api.GetBrandingParams{BrandingID: revision.ID})
 		require.NoError(t, err)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), errorOf(t, resp).Code, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.GetBrandingNotFound{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("brnd.not_found"), api.ErrorCode(resp.(*api.GetBrandingNotFound).Type))
 	})
 }
 
@@ -977,7 +978,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 			resp, err := session.QueryUsers(t.Context(), req, params)
 			require.NoError(t, err)
 			require.IsType(t, &api.QueryUsersForbidden{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), errorOf(t, resp).Code)
+			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.QueryUsersForbidden).Type))
 		})
 	}
 	// A user's RSI row names no team, so the user is outside a team-scoped
@@ -987,7 +988,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.ListUserTeamsNotFound).Type))
 	})
 }
 
@@ -1089,15 +1090,15 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 		TeamID: api.NewOptTeamID(api.TeamID(teamID)),
 	})
 	require.NoError(t, err)
-	refused := errorOf(t, byTeam)
-	assert.Equal(t, http.StatusForbidden, refused.StatusCode)
-	assert.Equal(t, api.ErrorCode("user.permission_denied"), refused.Code, helpers.MustMarshal(t, byTeam))
+	require.IsType(t, &api.GetUserForbidden{}, byTeam, helpers.MustMarshal(t, byTeam))
+	refused := byTeam.(*api.GetUserForbidden)
+	assert.True(t, refused.IsUserPermissionDenied(), helpers.MustMarshal(t, byTeam))
 
 	// The roster reads the same memberships by its own route.
 	roster, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListUserTeamsForbidden{}, roster, helpers.MustMarshal(t, roster))
-	assert.Equal(t, api.ErrorCode("user.permission_denied"), errorOf(t, roster).Code)
+	assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(roster.(*api.ListUserTeamsForbidden).Type))
 }
 
 // TestConsoleSessionProjectViewerReadsMemberships is the allowed side of the
@@ -1277,9 +1278,9 @@ func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 // user.not_found, the same answer as a project that does not exist.
 func requireUsersNotFound(t *testing.T, resp api.QueryUsersRes) {
 	t.Helper()
-	denied := errorOf(t, resp)
-	assert.Equal(t, http.StatusNotFound, denied.StatusCode)
-	assert.Equal(t, api.ErrorCode("user.not_found"), denied.Code, helpers.MustMarshal(t, resp))
+	require.IsType(t, &api.QueryUsersNotFound{}, resp, helpers.MustMarshal(t, resp))
+	denied := resp.(*api.QueryUsersNotFound)
+	assert.True(t, denied.IsUserNotFound(), helpers.MustMarshal(t, resp))
 }
 
 // TestConsoleSessionReadsUserTeams: GET /users/{id}/teams takes the session
@@ -1316,7 +1317,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.ListUserTeamsNotFound).Type))
 	})
 }
 
