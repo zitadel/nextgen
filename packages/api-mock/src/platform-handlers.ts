@@ -187,7 +187,9 @@ import { schemaFileIssues } from "@zitadel/config/meta-schemas";
 import {
   createFlowDefinitionRequestSchema,
   flowConfigSchema,
+  authenticationPolicyFileSchema,
   clientAdmitPolicyFileSchema,
+  factorEnrollmentPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
 } from "@zitadel/config/schemas";
@@ -1026,7 +1028,9 @@ function publishPolicyRevision(
  * `$schema`) is ignored.
  */
 const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
+  authenticationPolicyFileSchema.loose(),
   clientAdmitPolicyFileSchema.loose(),
+  factorEnrollmentPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
 ]);
