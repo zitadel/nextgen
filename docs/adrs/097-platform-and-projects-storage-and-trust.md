@@ -193,10 +193,16 @@ concerns. That includes the platform accounts' emails and profiles, the
 email addresses invitations are sent to, and each registry entry's project
 name and origins.
 
-This is the position as built. Whether it is acceptable for EU customers is
-open (see Open questions). The recommendation is to accept it for now, say
-so in the residency statement customers read, and keep what cells may read
-narrow (ADR 098).
+Decided on 2026-12-09: the platform makes no residency promise for its own
+data. Residency covers the end-user data inside projects, which is what a
+project's cell stores. What cells may read of the platform stays narrow
+(ADR 098). Where customers read about residency, it should say that it
+covers end-user data in projects and not the platform's data.
+
+The control plane stays in Frankfurt with its current copies. A second EU
+region (Paris, or another region close to both Vercel and Aurora) may be
+added later as its failover target; until then a failover of the control
+plane leaves the EU.
 
 ### 8. One server stays the simple case
 
@@ -217,7 +223,8 @@ that shape, never a fork of it.
   who could administer the project. Until the open question below is
   settled, that record is the platform's events.
 - EU customers' administrative data is stored outside the EU, in the
-  control plane's copies. Customers need to be told.
+  control plane's copies, since residency covers end-user data in
+  projects and not the platform's data.
 - Until secrets are scoped per component in the hosted cloud, a compromise
   of one region's function exposes every region's secrets.
 
@@ -226,13 +233,11 @@ that shape, never a fork of it.
 - **Audit of platform access in the project's cell.** Recommended: the
   control plane writes the event in its own database and also into the
   project's cell, so the project's event list is complete. Not built.
-- **EU customers' administrative data in other regions' copies.**
-  Recommended: accept for now and state it. If not acceptable, replicate a
-  projection of platform access into the cells logically instead of
-  copying the whole control plane.
-- **Failover target of the control plane.** Recommended: a second EU region
-  instead of a US one, so the control plane's function and writer stay in
-  the EU after a failover.
+- **Caching of sessions, tokens and authorization.** Deferred on
+  2026-12-09 and kept as a proposal: the edge cache policy a project already
+  has (none, jurisdiction, global) extended to object kinds, only positive
+  answers cached, revocation by expiry, invalidation and an epoch. One
+  independent Valkey per region comes with it.
 - **When per-component secret scopes are enforced.** Recommended: as a gate
   for production cells.
 
