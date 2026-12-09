@@ -71,16 +71,19 @@ func TestSecretOf(t *testing.T) {
 	}
 }
 
-func TestRequestProject(t *testing.T) {
+func TestCellProject(t *testing.T) {
 	for path, want := range map[string]string{
 		"/api/v1/projects/proj_01ABC/origins":  "proj_01ABC",
 		"/api/v1/projects/proj_01ABC/users/me": "proj_01ABC",
 		"/api/v1/projects/proj_01ABC":          "",
 		"/api/v1/projects/proj_01ABC/members":  "proj_01ABC",
+		"/api/v1/projects/proj_01ABC//":        "",
+		"/api/v1/projects/not-a-project/users": "",
+		"/api/v1/platform/me/projects":         "",
 		"/oauth/proj_01ABC/x":                  "",
 		"/livez":                               "",
 	} {
-		got, ok := requestProject(path)
+		got, ok := cellProject(path)
 		assert.Equal(t, want != "", ok, path)
 		assert.Equal(t, want, got, path)
 	}

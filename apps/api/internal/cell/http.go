@@ -270,7 +270,7 @@ func (c *cellRouter) route(w http.ResponseWriter, r *http.Request, span trace.Sp
 	projectID := publicRoute(r)
 	named := projectID != ""
 	if !named {
-		projectID, named = requestProject(r.URL.Path)
+		projectID, named = cellProject(r.URL.Path)
 		// A project's lifecycle and access are the control plane's,
 		// whatever cell holds the project.
 		if named && controlPlaneServes(r.Method, strings.TrimPrefix(r.URL.Path, apiPrefix)) {
@@ -476,13 +476,12 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
-	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
+	if isProjectCreate(r) {
 		c.create(w, r)
 		return
 	}
-	projectID, ok := cellProjectOf(rest)
-	if !ok || c.dir == nil || controlPlaneServes(r.Method, rest) {
+	projectID, ok := cellProject(r.URL.Path)
+	if !ok || c.dir == nil || controlPlaneServes(r.Method, strings.TrimPrefix(r.URL.Path, apiPrefix)) {
 		c.next.ServeHTTP(w, r)
 		return
 	}
@@ -559,17 +558,6 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(ctx)
 	r.URL.RawQuery = q.Encode()
 	c.next.ServeHTTP(w, r)
-}
-
-// cellProjectOf is the project of a path under /api/v1 that a cell serves:
-// /projects/{project_id}/... and nothing else. The platform's own surface
-// (/platform/...) is the control plane's.
-func cellProjectOf(rest string) (string, bool) {
-	segs := strings.Split(strings.Trim(rest, "/"), "/")
-	if len(segs) >= 3 && segs[0] == "projects" && domain.ValidCellSecretProject(segs[1]) {
-		return segs[1], true
-	}
-	return "", false
 }
 
 // subStatusError is a sub-request that answered other than OK: a refusal
@@ -754,17 +742,30 @@ func boundPath(u *url.URL) string {
 }
 
 // ProjectOfPath is the project a path under /api/v1/projects/ names: the
-// project's own resource (/api/v1/projects/{id}) or one below it.
+// project's own record (/api/v1/projects/{id}) or one below it.
 func ProjectOfPath(path string) (string, bool) {
+	id, _, ok := projectPath(path)
+	return id, ok
+}
+
+// cellProject is the project of a path below a project's own record
+// (/api/v1/projects/{id}/...), which the project's cell serves.
+func cellProject(path string) (string, bool) {
+	if id, below, ok := projectPath(path); ok && strings.Trim(below, "/") != "" {
+		return id, true
+	}
+	return "", false
+}
+
+// projectPath splits a path under /api/v1/projects/ into its project and
+// what follows the project's id ("" for the project's own record).
+func projectPath(path string) (id, below string, ok bool) {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/projects/")
 	if !ok {
-		return "", false
+		return "", "", false
 	}
-	id, _, _ := strings.Cut(rest, "/")
-	if !domain.ValidCellSecretProject(id) {
-		return "", false
-	}
-	return id, true
+	id, below, _ = strings.Cut(rest, "/")
+	return id, below, domain.ValidCellSecretProject(id)
 }
 
 // bufferBody reads the body of a request that may carry one (not GET or
@@ -1154,18 +1155,8 @@ func servedProject(r *http.Request, secretProject string) string {
 	if p := publicRoute(r); p != "" {
 		return p
 	}
-	p, _ := requestProject(r.URL.Path)
+	p, _ := cellProject(r.URL.Path)
 	return p
-}
-
-// requestProject is the project a request to a cell names by its path: a
-// project's resources (/api/v1/projects/{id}/...).
-func requestProject(path string) (string, bool) {
-	rest, ok := strings.CutPrefix(path, apiPrefix)
-	if !ok {
-		return "", false
-	}
-	return cellProjectOf(rest)
 }
 
 // secretOf is the project a request's bearer names when it is a cell's
