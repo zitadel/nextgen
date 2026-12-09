@@ -317,7 +317,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
             )
           : previousIssuer;
       const staleOrigin = replacing ? removal : undefined;
-      if ((await new Folder(this.deps.cwd).stat(RECOVERY_ENV_FILE)) === undefined) {
+      if ((await Folder.of(this.deps.cwd).stat(RECOVERY_ENV_FILE)) === undefined) {
         this.deps.recoverAt(source);
       }
       const cleanup =

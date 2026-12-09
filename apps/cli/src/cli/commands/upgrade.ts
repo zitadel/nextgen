@@ -5,7 +5,7 @@ import { errorMessage, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { painted } from "@/lib/oclif/rendering";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { Skills } from "@/lib/skills";
 import { style } from "@/lib/ui";
 import { Spelling, type SuggestedCommand, suggestedCommandOf } from "@/lib/suggestion";
@@ -219,7 +219,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     }
     if (
       result.installed &&
-      (await Folder.file(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
+      (await File.of(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
     ) {
       commands.push(atTarget({ id: "skills:add" }));
     }

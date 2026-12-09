@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Folder } from "@/lib/folder";
 
-const RULE_DIR = new Folder(`${process.cwd()}/src/lib/orca/patchers/rule`);
+const RULE_DIR = Folder.of(`${process.cwd()}/src/lib/orca/patchers/rule`);
 
 const FULL_VIEWPORT_WRAPPER = /position:\s*"?fixed"?[\s\S]*?color-?[sS]cheme/g;
 

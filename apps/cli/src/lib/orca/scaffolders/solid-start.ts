@@ -37,7 +37,7 @@ export class SolidStartScaffolder extends AbstractCLIScaffolder {
 
   protected async create(cwd: string, _framework: string): Promise<void> {
     this.runCommand("npx", ["-y", CREATE_SOLID, ".", "basic", "--solidstart", "--ts", "--v2"], cwd);
-    await new Folder(cwd).remove("src/routes/index.tsx", { force: true });
+    await Folder.of(cwd).remove("src/routes/index.tsx", { force: true });
     // `create-solid` installs with pnpm, leaving a pnpm-lock.yaml that pins the
     // public registry. Remove the install so setup picks npm (no lockfile) and
     // installs the workspace packages from the detected registry instead.

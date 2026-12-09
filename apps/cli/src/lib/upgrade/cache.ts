@@ -1,6 +1,6 @@
 import { basename, dirname } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 
 /**
  * One remembered answer, kept so a caller can tell how old it is and what it said
@@ -169,7 +169,7 @@ export class Cache {
       return {};
     }
     try {
-      const text = await Folder.file(this.file).readIfExists();
+      const text = await File.of(this.file).readIfExists();
       const parsed: unknown = JSON.parse(text ?? "");
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
         return {};

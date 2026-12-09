@@ -1337,10 +1337,12 @@ export class LocalRuntime extends ZitadelRuntime {
       const discovery = await this.directory.servers.current();
       if (
         !discovery.supported &&
-        (await new Folder(this.cwd).readIfExists(LOCAL_RUNTIME_FILE).catch(() => {
-          // A record that cannot be read is treated as no record, as before.
-          return undefined;
-        })) !== undefined
+        (await Folder.of(this.cwd)
+          .readIfExists(LOCAL_RUNTIME_FILE)
+          .catch(() => {
+            // A record that cannot be read is treated as no record, as before.
+            return undefined;
+          })) !== undefined
       ) {
         throw new LocalServerError(
           "processes-unlistable",

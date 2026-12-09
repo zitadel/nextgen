@@ -47,7 +47,7 @@ export class SvelteKitScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await new Folder(cwd).remove("src/routes/+page.svelte", { force: true });
-    await new Folder(cwd).remove("src/routes/+layout.svelte", { force: true });
+    await Folder.of(cwd).remove("src/routes/+page.svelte", { force: true });
+    await Folder.of(cwd).remove("src/routes/+layout.svelte", { force: true });
   }
 }

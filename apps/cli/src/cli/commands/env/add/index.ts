@@ -542,7 +542,7 @@ export default class EnvAdd extends Telemetered(
   private async gathered({ args, flags }: Pick<Admitted<typeof EnvAdd>, "args" | "flags">) {
     const { cwd, nonInteractive } = this.meta;
     const file = Project.envFileName(args.name);
-    const exists = (await new Folder(cwd).stat(file)) !== undefined;
+    const exists = (await Folder.of(cwd).stat(file)) !== undefined;
     if (exists && !flags.force) {
       throw refusalError(FILE_EXISTS_REFUSAL, {
         file,

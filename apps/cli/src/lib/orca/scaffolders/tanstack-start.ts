@@ -69,6 +69,6 @@ export class TanStackStartScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await new Folder(cwd).remove("src/routes/index.tsx", { force: true });
+    await Folder.of(cwd).remove("src/routes/index.tsx", { force: true });
   }
 }

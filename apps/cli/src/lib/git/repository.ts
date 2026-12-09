@@ -137,7 +137,7 @@ export class Repository {
    */
   static async create(dir: string): Promise<Repository> {
     const real = await realpath(dir);
-    const folder = new Folder(real);
+    const folder = Folder.of(real);
     const hadOne = ((await folder.list(".")) ?? []).includes(".git");
     try {
       await new Git(real).run(["init", "--quiet"]);

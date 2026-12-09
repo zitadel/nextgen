@@ -137,7 +137,7 @@ describe("tests add", () => {
 
       await testsAdd(dir);
 
-      expect(await new Folder(dir).stat(TestKit.CONFIG)).toBeUndefined();
+      expect(await Folder.of(dir).stat(TestKit.CONFIG)).toBeUndefined();
     });
   });
 
@@ -213,7 +213,7 @@ describe("tests add", () => {
 
       await testsAdd(dir, "--dry-run");
 
-      expect(await new Folder(dir).stat(TestKit.CONFIG)).toBeUndefined();
+      expect(await Folder.of(dir).stat(TestKit.CONFIG)).toBeUndefined();
     });
   });
 });

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { execa } from "execa";
 
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
@@ -213,7 +213,7 @@ export class Git {
       return false;
     }
     try {
-      return (await Folder.file(resolve(this.dir, path)).stat()) !== undefined;
+      return (await File.of(resolve(this.dir, path)).stat()) !== undefined;
     } catch {
       return false;
     }

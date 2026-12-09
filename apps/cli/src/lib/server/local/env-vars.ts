@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { errorMessage } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { LocalServerError } from "./local-server-error";
 import { isObject } from "@/lib/json";
 
@@ -94,7 +94,7 @@ export const loadEnvFiles = async (
 };
 
 const readEnvFile = async (path: string): Promise<Readonly<Record<string, string>>> => {
-  const contents = await Folder.file(path)
+  const contents = await File.of(path)
     .readIfExists()
     .catch((error: unknown) => {
       throw new LocalServerError("env-unreadable", "E_VALIDATION", `Cannot read ${path}`, {

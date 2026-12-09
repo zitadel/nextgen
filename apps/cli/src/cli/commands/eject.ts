@@ -93,7 +93,7 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
     Consent.assert(permit);
   }
   const [actions, packageManager] = await Promise.all([resolveEjectActions(cwd), PM.detect(cwd)]);
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   const present = async (rel: string) => {
     return folder.stat(rel).catch(() => {
       return undefined;

@@ -22,7 +22,7 @@ export class SvelteScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "svelte-ts"],
       cwd,
     );
-    await new Folder(cwd).remove("src/App.svelte", { force: true });
-    await new Folder(cwd).remove("src/lib/Counter.svelte", { force: true });
+    await Folder.of(cwd).remove("src/App.svelte", { force: true });
+    await Folder.of(cwd).remove("src/lib/Counter.svelte", { force: true });
   }
 }

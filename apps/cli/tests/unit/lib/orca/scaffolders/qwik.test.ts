@@ -24,7 +24,7 @@ const mockSpawn = vi.mocked(execaSync);
  * @returns The file's text.
  */
 async function written(cwd: string, name: string): Promise<string> {
-  return (await new Folder(cwd).readIfExists(name)) ?? "";
+  return (await Folder.of(cwd).readIfExists(name)) ?? "";
 }
 
 function spawnOk(): ReturnType<typeof execaSync> {
@@ -80,8 +80,8 @@ describe("QwikScaffolder", () => {
       "qwik-ts",
     ]);
     expect(opts).toMatchObject({ cwd });
-    expect(await new Folder(cwd).stat("src/app.tsx")).toBeUndefined();
-    expect(await new Folder(cwd).stat("src/app.css")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app.tsx")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app.css")).toBeUndefined();
   });
 
   it("migrates the generated app to Qwik 2 and never pins vite to v7", async ({ dir }) => {

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { SecretFile } from "@/lib/project/secret-file";
 
 import { AbstractSanityCheck, type CheckContext } from "./types";
@@ -21,7 +21,7 @@ export class SecretPermissionsCheck extends AbstractSanityCheck {
   protected async verify(ctx: CheckContext): Promise<void> {
     const file = join(ctx.cwd, this.path);
     if (!(await SecretFile.isSecure(file))) {
-      const entry = await Folder.file(file).stat();
+      const entry = await File.of(file).stat();
       throw new Error(`expected 0600, got ${(entry?.mode ?? 0).toString(8)}`);
     }
   }

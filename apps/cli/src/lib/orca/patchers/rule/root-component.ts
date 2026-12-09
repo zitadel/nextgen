@@ -77,7 +77,7 @@ export async function assertMountsRootComponent(
   if (entry === undefined) {
     return;
   }
-  const source = await new Folder(cwd).readIfReadable(entry);
+  const source = await Folder.of(cwd).readIfReadable(entry);
   if (source === undefined) {
     return;
   }
@@ -122,7 +122,7 @@ export async function assertMountsRootComponent(
  * no `index.html` or it loads no local module.
  */
 export async function viteEntry(cwd: string): Promise<string | undefined> {
-  const html = await new Folder(cwd).readIfReadable("index.html");
+  const html = await Folder.of(cwd).readIfReadable("index.html");
   if (html === undefined) {
     return undefined;
   }
@@ -177,7 +177,7 @@ function withoutComments(html: string): string {
  */
 export async function angularEntry(cwd: string): Promise<string> {
   const fallback = "src/main.ts";
-  const text = await new Folder(cwd).readIfReadable("angular.json");
+  const text = await Folder.of(cwd).readIfReadable("angular.json");
   if (text === undefined) {
     return fallback;
   }
@@ -380,9 +380,11 @@ async function resolveLocalModule(
     }),
   ];
   for (const candidate of candidates) {
-    const found = await new Folder(cwd).stat(candidate).catch(() => {
-      return undefined;
-    });
+    const found = await Folder.of(cwd)
+      .stat(candidate)
+      .catch(() => {
+        return undefined;
+      });
     if (candidate === managed || found?.isFile === true) {
       return candidate;
     }

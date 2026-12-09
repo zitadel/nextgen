@@ -256,7 +256,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     });
     const { branding, template } = getDefaultBrandingConfig(design);
 
-    const folder = new Folder(this.cwd);
+    const folder = Folder.of(this.cwd);
     const filesWritten: string[] = [];
     /**
      * Writes one file of the design, or notes that it would be written on a dry run.

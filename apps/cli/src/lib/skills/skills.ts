@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import * as rosie from "rosie-skills";
 
 import { isCI } from "@/lib/ci";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import type { BoxAction } from "@/lib/ui";
 import { log } from "@/lib/ui";
 import { style } from "@/lib/ui";
@@ -50,7 +50,7 @@ export class Skills {
    * @throws When the bundle is missing.
    */
   static async bundled(packageRoot: string): Promise<string[]> {
-    const bundle = new Folder(Skills.bundleDir(packageRoot));
+    const bundle = Folder.of(Skills.bundleDir(packageRoot));
     const names = await bundle.list(".");
     if (names === undefined) {
       throw new Error(`The skills bundle was not found at ${Skills.bundleDir(packageRoot)}`);
@@ -82,7 +82,7 @@ export class Skills {
    */
   static async dirs(projectDir: string): Promise<string[]> {
     const withClaude = [Skills.SHARED_DIR, Skills.CLAUDE_DIR];
-    if ((await new Folder(projectDir).stat(".claude")) !== undefined) {
+    if ((await Folder.of(projectDir).stat(".claude")) !== undefined) {
       return withClaude;
     }
     return (await Skills.claudeCodeInstalled()) ? withClaude : [Skills.SHARED_DIR];
@@ -116,7 +116,7 @@ export class Skills {
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
-    const bundle = new Folder(Skills.bundleDir(options.packageRoot));
+    const bundle = Folder.of(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
       const skills = await Folder.create(join(options.projectDir, dir));
       for (const skill of options.skills) {
@@ -240,7 +240,7 @@ export class Skills {
     if (shownPath === undefined) {
       return undefined;
     }
-    if ((await Folder.file(shownPath).stat()) !== undefined) {
+    if ((await File.of(shownPath).stat()) !== undefined) {
       return undefined;
     }
     return (await rosie.agents()).some((agent) => {

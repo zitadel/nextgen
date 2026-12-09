@@ -26,7 +26,7 @@ const STATE_PATH = ".zitadel/state.json";
  *   hold an object.
  */
 export async function readState(cwd: string): Promise<StoredState> {
-  const raw = await new Folder(cwd).readIfExists(STATE_PATH);
+  const raw = await Folder.of(cwd).readIfExists(STATE_PATH);
   if (raw === undefined) {
     throw Object.assign(new Error(`ENOENT: no such file or directory, open '${STATE_PATH}'`), {
       code: "ENOENT",
@@ -56,7 +56,7 @@ export async function readState(cwd: string): Promise<StoredState> {
 export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): Promise<void> {
   const current = await readState(cwd);
   const updated: StoredState = { ...current, scaffold };
-  await new Folder(cwd).writeText(STATE_PATH, JSON.stringify(updated, null, 2));
+  await Folder.of(cwd).writeText(STATE_PATH, JSON.stringify(updated, null, 2));
 }
 
 /**

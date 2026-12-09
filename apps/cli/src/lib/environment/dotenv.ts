@@ -1,6 +1,6 @@
 import { parseEnv } from "node:util";
 
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 import { ENVIRONMENT_KEYS } from "./keys";
 import type { Values } from "./types";
@@ -54,7 +54,7 @@ export class Dotenv {
    * @throws Any read error other than a missing file.
    */
   async read(): Promise<Values | undefined> {
-    const text = await Folder.file(this.path).readIfExists();
+    const text = await File.of(this.path).readIfExists();
     return text === undefined ? undefined : Dotenv.pick(parseEnv(text));
   }
 }

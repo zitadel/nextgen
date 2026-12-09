@@ -89,7 +89,7 @@ export abstract class AbstractCLIScaffolder implements Scaffolder {
         .replace(/[^a-z0-9]+/g, "-")
         .slice(0, 214)
         .replace(/^-+|-+$/g, "") || "app";
-    const folder = new Folder(cwd);
+    const folder = Folder.of(cwd);
     const moving = `.${name}.moving`;
     await folder.mkdir(name);
     await this.create(join(cwd, name), framework);

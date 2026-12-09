@@ -53,7 +53,7 @@ export class Manifest {
    */
   static async read(dir: string): Promise<Manifest> {
     const path = join(dir, "package.json");
-    const text = await new Folder(dir).readIfExists("package.json");
+    const text = await Folder.of(dir).readIfExists("package.json");
     if (text === undefined) {
       throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
         code: "ENOENT",
@@ -81,7 +81,7 @@ export class Manifest {
    */
   static async readIfExists(dir: string): Promise<Manifest | undefined> {
     const path = join(dir, "package.json");
-    const text = await new Folder(dir).readIfExists("package.json");
+    const text = await Folder.of(dir).readIfExists("package.json");
     return text === undefined
       ? undefined
       : new Manifest(parseJsonObject(text, path) as PackageJson);

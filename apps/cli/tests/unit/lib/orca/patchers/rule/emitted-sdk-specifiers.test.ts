@@ -164,7 +164,7 @@ function emittedCorpus(): string[] {
  */
 async function exportedSubpaths(packageDir: string): Promise<Set<string> | undefined> {
   const manifest = JSON.parse(
-    (await new Folder(WORKSPACE_ROOT).readIfExists(`${packageDir}/package.json`)) ?? "",
+    (await Folder.of(WORKSPACE_ROOT).readIfExists(`${packageDir}/package.json`)) ?? "",
   ) as { exports?: unknown };
   if (typeof manifest.exports === "string") {
     return new Set(["."]);
@@ -177,7 +177,7 @@ async function exportedSubpaths(packageDir: string): Promise<Set<string> | undef
 
 describe("emitted @zitadel specifiers", () => {
   it("resolve in the workspace packages' export maps", async () => {
-    expect(await new Folder(WORKSPACE_ROOT).stat("pnpm-workspace.yaml")).toBeDefined();
+    expect(await Folder.of(WORKSPACE_ROOT).stat("pnpm-workspace.yaml")).toBeDefined();
     const specifiers = new Set(
       emittedCorpus().flatMap((text) => text.match(SPECIFIER_PATTERN) ?? []),
     );

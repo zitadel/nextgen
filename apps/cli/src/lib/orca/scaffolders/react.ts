@@ -21,7 +21,7 @@ export class ReactScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "react-ts"],
       cwd,
     );
-    await new Folder(cwd).remove("src/App.tsx", { force: true });
-    await new Folder(cwd).remove("src/App.css", { force: true });
+    await Folder.of(cwd).remove("src/App.tsx", { force: true });
+    await Folder.of(cwd).remove("src/App.css", { force: true });
   }
 }

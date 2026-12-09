@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { errorMessage } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type GitignoreRule } from "@/lib/project";
@@ -40,7 +40,7 @@ export class GitignoreCheck implements SanityCheck {
    * and holds no value, so a repair never puts a secret within git's reach.
    */
   async fix(ctx: CheckContext): Promise<void> {
-    const existing = (await Folder.file(join(ctx.cwd, this.path)).readIfExists()) ?? "";
+    const existing = (await File.of(join(ctx.cwd, this.path)).readIfExists()) ?? "";
     const safe = await holdsNamesOnly(ctx.cwd, Project.gitignore().rules);
     const missing = Project.gitignore(
       Project.gitignore().rules.filter((rule) => {
@@ -51,12 +51,12 @@ export class GitignoreCheck implements SanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await new Folder(ctx.cwd).writeText(this.path, `${existing}${prefix}${missing.join("\n")}\n`);
+    await Folder.of(ctx.cwd).writeText(this.path, `${existing}${prefix}${missing.join("\n")}\n`);
   }
 
   private async evaluate(ctx: CheckContext): Promise<CheckOutcome> {
     const base = { name: this.name, path: this.path };
-    const text = await Folder.file(join(ctx.cwd, this.path)).readIfExists();
+    const text = await File.of(join(ctx.cwd, this.path)).readIfExists();
     if (text === undefined) {
       return {
         ...base,
@@ -119,7 +119,7 @@ async function holdsNamesOnly(cwd: string, rules: ReadonlyArray<GitignoreRule>):
         return !rule.ignored;
       })
       .map((rule) => {
-        return Folder.file(join(cwd, rule.path)).readIfExists();
+        return File.of(join(cwd, rule.path)).readIfExists();
       }),
   );
   return kept.every((text) => {

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -66,7 +66,7 @@ async function detectSrcDir(cwd: string): Promise<string> {
  * @returns Whether a folder is there.
  */
 async function dirExists(path: string): Promise<boolean> {
-  return Folder.file(path)
+  return File.of(path)
     .stat()
     .then(
       (entry) => {

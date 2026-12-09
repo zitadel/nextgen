@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import { type Run, systemRun } from "./ports";
 
 import { errorMessage } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 export type ManagedRuntimeProcess = Readonly<{
   command: string;
@@ -255,7 +255,7 @@ async function isOnePath(words: readonly string[], end: number): Promise<boolean
   })) {
     const candidate = words.slice(0, length).join(" ");
     try {
-      const entry = await Folder.file(candidate).stat();
+      const entry = await File.of(candidate).stat();
       if (entry?.isFile === true) {
         return length === end + 1;
       }

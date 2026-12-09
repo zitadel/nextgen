@@ -123,7 +123,7 @@ export class ScaffoldManifestFile {
       .filter(({ key }) => {
         return touched.has(key);
       });
-    const folder = new Folder(cwd);
+    const folder = Folder.of(cwd);
     const read = await Promise.all(
       marked.map(async ({ path, key }) => {
         return {

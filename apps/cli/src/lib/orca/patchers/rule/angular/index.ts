@@ -138,7 +138,7 @@ export class AngularPatcher extends AbstractRulePatcher {
    */
   override async repair(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     // An app whose scripts run `ng` gets neither file (see `verify`).
-    return runsLauncher(await new Folder(opts.cwd).readIfReadable("package.json"))
+    return runsLauncher(await Folder.of(opts.cwd).readIfReadable("package.json"))
       ? super.repair(ctx, opts)
       : super.repair(ctx, {
           ...opts,
@@ -165,8 +165,8 @@ export class AngularPatcher extends AbstractRulePatcher {
   ): Promise<ReadonlyArray<ConfigWiringStatus>> {
     const statuses = await super.verify(ctx, opts);
     const missing =
-      (await new Folder(opts.cwd).readIfReadable(ROOT.path)) === undefined &&
-      !runsLauncher(await new Folder(opts.cwd).readIfReadable("package.json"));
+      (await Folder.of(opts.cwd).readIfReadable(ROOT.path)) === undefined &&
+      !runsLauncher(await Folder.of(opts.cwd).readIfReadable("package.json"));
     return missing
       ? [
           ...statuses,

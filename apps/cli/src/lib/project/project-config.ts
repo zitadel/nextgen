@@ -26,7 +26,7 @@ export class ProjectConfig {
    * @returns `true` when the file exists.
    */
   static async exists(cwd: string): Promise<boolean> {
-    return (await new Folder(cwd).stat("zitadel.json")) !== undefined;
+    return (await Folder.of(cwd).stat("zitadel.json")) !== undefined;
   }
 
   /**
@@ -39,7 +39,7 @@ export class ProjectConfig {
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
    */
   static async read(cwd: string): Promise<ProjectConfig> {
-    const text = await new Folder(cwd).readIfExists("zitadel.json");
+    const text = await Folder.of(cwd).readIfExists("zitadel.json");
     if (text === undefined) {
       throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
         hint: "Set the project up first.",

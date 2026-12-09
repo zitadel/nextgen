@@ -108,7 +108,7 @@ export class SchemaWriter {
       ),
     ];
     const existing = await mapBounded(directories, 1, async (directory) => {
-      return (await new Folder(cwd).stat(directory)) !== undefined;
+      return (await Folder.of(cwd).stat(directory)) !== undefined;
     });
     const created = new Set(
       directories.filter((_directory, index) => {
@@ -132,7 +132,7 @@ export class SchemaWriter {
     });
     if (!options.dryRun) {
       await mapBounded(stale, 1, async (entry) => {
-        await new Folder(cwd).writeText(entry.file.path, entry.file.contents);
+        await Folder.of(cwd).writeText(entry.file.path, entry.file.contents);
       });
     }
     return {

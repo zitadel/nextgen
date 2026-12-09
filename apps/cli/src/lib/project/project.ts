@@ -3,7 +3,7 @@ import { parseEnv } from "node:util";
 
 import { SERVER } from "@/constants";
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
@@ -183,7 +183,7 @@ export class Project {
   async server(): Promise<string> {
     const configured = (await this.config()).server ?? SERVER;
     const file = EnvFile.nameFor("development");
-    const text = await Folder.file(join(this.cwd, file)).readIfExists();
+    const text = await File.of(join(this.cwd, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
     if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
       throw new ZitadelError(

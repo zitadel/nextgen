@@ -323,7 +323,7 @@ export class PM {
    */
   private static async holds(dir: string, name: string): Promise<boolean> {
     try {
-      return (await new Folder(dir).stat(name)) !== undefined;
+      return (await Folder.of(dir).stat(name)) !== undefined;
     } catch {
       return false;
     }

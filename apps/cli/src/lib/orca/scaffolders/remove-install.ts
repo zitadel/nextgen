@@ -12,7 +12,7 @@ import { Folder } from "@/lib/folder";
  * @param cwd - The scaffolded project's folder.
  */
 export async function removeInstall(cwd: string): Promise<void> {
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   await Promise.all(
     ["node_modules", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"].map(
       (entry) => {

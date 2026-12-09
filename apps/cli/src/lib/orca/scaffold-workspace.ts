@@ -35,7 +35,7 @@ export class ScaffoldWorkspace {
       `.${basename(project).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
     );
     const work = join(dir, "work", basename(project));
-    await new Folder(dirname(project)).mkdir(join(basename(dir), "work", basename(project)), {
+    await Folder.of(dirname(project)).mkdir(join(basename(dir), "work", basename(project)), {
       private: true,
     });
     return new ScaffoldWorkspace(dir, work, basename(project));
@@ -68,7 +68,7 @@ export class ScaffoldWorkspace {
    */
   private constructor(dir: string, work: string, project: string) {
     this.work = work;
-    this.parent = new Folder(dirname(dir));
+    this.parent = Folder.of(dirname(dir));
     this.name = basename(dir);
     this.project = project;
   }

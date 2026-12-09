@@ -53,8 +53,8 @@ describe("NuxtScaffolder", () => {
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
     // Nuxt 4 puts app.vue under app/; older Nuxt at the root — both removed.
-    expect(await new Folder(cwd).stat("app/app.vue")).toBeUndefined();
-    expect(await new Folder(cwd).stat("app.vue")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("app/app.vue")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("app.vue")).toBeUndefined();
   });
 
   describeNodeEngines({

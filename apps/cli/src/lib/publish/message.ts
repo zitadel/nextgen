@@ -1,4 +1,4 @@
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
 import { headSubject, worktreeIsDirty } from "./git";
@@ -70,7 +70,7 @@ async function pullRequestTitle(path: string | undefined): Promise<string | unde
     return undefined;
   }
   try {
-    const text = await Folder.file(path).readIfExists();
+    const text = await File.of(path).readIfExists();
     const event: unknown = JSON.parse(text ?? "");
     if (!isObject(event) || !isObject(event.pull_request)) {
       return undefined;

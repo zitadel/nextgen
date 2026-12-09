@@ -6,7 +6,7 @@ import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -238,7 +238,7 @@ export function defaultLocalServerImageForCliVersion(cliVersion: string): string
  */
 export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> {
   const paths = localRuntimePaths(cwd);
-  await new Folder(cwd).mkdir(LOCAL_DATA_DIR, { private: true });
+  await Folder.of(cwd).mkdir(LOCAL_DATA_DIR, { private: true });
   await appendGitignoreEntry(cwd, `${LOCAL_RUNTIME_DIR}/`);
   return paths;
 }
@@ -254,7 +254,7 @@ export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> 
 export async function assertLocalStateWritable(cwd: string): Promise<WritablePathProbe> {
   const paths = localRuntimePaths(cwd);
   const checkedPath = await nearestExistingDirectory(paths.dataDir);
-  await new Folder(checkedPath).assertWritable(".");
+  await Folder.of(checkedPath).assertWritable(".");
   return { targetPath: paths.dataDir, checkedPath };
 }
 
@@ -334,7 +334,7 @@ export async function findUpward(
  */
 async function isOwnFile(path: string): Promise<boolean> {
   try {
-    const entry = await Folder.file(path).stat();
+    const entry = await File.of(path).stat();
     if (entry === undefined) {
       return false;
     }
@@ -444,7 +444,7 @@ export async function peekRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
  * @throws When the record cannot be read or is malformed.
  */
 export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata | undefined> {
-  const raw = await new Folder(cwd).readIfExists(LOCAL_RUNTIME_FILE);
+  const raw = await Folder.of(cwd).readIfExists(LOCAL_RUNTIME_FILE);
   if (raw === undefined) {
     return undefined;
   }
@@ -463,11 +463,11 @@ export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadat
 }
 
 export async function removeRuntimeMetadata(cwd: string): Promise<void> {
-  await new Folder(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
+  await Folder.of(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
 }
 
 export async function removeLocalData(cwd: string): Promise<void> {
-  await new Folder(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
+  await Folder.of(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
 }
 
 /**
@@ -547,7 +547,7 @@ export function localServerNotRunning(
  * @param entry - The line to add.
  */
 async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   const existing = (await folder.readIfExists(".gitignore")) ?? "";
 
   const lines = existing.split(/\r?\n/).map((line) => {
@@ -617,7 +617,7 @@ async function normalizeRuntimeMetadata(
   const moved =
     movedFrom !== undefined &&
     recordedDataDir !== ownDataDir &&
-    (await Folder.file(movedFrom)
+    (await File.of(movedFrom)
       .stat()
       .then(
         (entry) => {
@@ -693,7 +693,7 @@ async function normalizeRuntimeMetadata(
  */
 async function nearestExistingDirectory(path: string): Promise<string> {
   for (const current of ancestors(path)) {
-    const info = await Folder.file(current).stat();
+    const info = await File.of(current).stat();
     if (info === undefined) {
       continue;
     }

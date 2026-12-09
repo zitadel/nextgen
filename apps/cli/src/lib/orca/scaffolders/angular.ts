@@ -69,8 +69,8 @@ export class AngularScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await new Folder(cwd).remove("src/app/app.ts", { force: true });
-    await new Folder(cwd).remove("src/app/app.html", { force: true });
-    await new Folder(cwd).remove("src/app/app.css", { force: true });
+    await Folder.of(cwd).remove("src/app/app.ts", { force: true });
+    await Folder.of(cwd).remove("src/app/app.html", { force: true });
+    await Folder.of(cwd).remove("src/app/app.css", { force: true });
   }
 }

@@ -59,7 +59,7 @@ export class NuxtScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await new Folder(cwd).remove("app/app.vue", { force: true });
-    await new Folder(cwd).remove("app.vue", { force: true });
+    await Folder.of(cwd).remove("app/app.vue", { force: true });
+    await Folder.of(cwd).remove("app.vue", { force: true });
   }
 }

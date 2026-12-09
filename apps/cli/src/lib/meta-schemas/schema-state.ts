@@ -152,7 +152,7 @@ export class SchemaState {
    * @throws Any read error other than a missing file.
    */
   private async content(file: ProjectMetaSchema): Promise<ContentState> {
-    const text = await new Folder(this.cwd).readIfExists(file.path);
+    const text = await Folder.of(this.cwd).readIfExists(file.path);
     if (text === undefined) {
       return "missing";
     }

@@ -197,9 +197,9 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * The file-access policy this class and {@link File} implement (OWASP A01:2021 Broken Access
  * Control, Path Traversal). Three link modes cover every caller:
  *
- * - Within the folder, `new Folder(dir)`: for a path built from data. Links are followed only
+ * - Within the folder, `Folder.of(dir)`: for a path built from data. Links are followed only
  *   while they stay inside the folder.
- * - Follow, {@link Folder.file}: for the user's own file, named by the user. Every link is
+ * - Follow, {@link File.of}: for the user's own file, named by the user. Every link is
  *   followed, wherever it points.
  * - Reject, the `credential` option: for a file holding a secret the CLI writes. No link is
  *   followed, not even one that stays inside the folder.
@@ -217,7 +217,7 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  *   read-only in a folder the user owns is replaced: the folder is the user's, and so is the
  *   decision.
  * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project,
- *   through {@link Folder.file}.
+ *   through {@link File.of}.
  * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a credential the CLI writes is never read, written
  *   or given a mode through a link. It is written to a temporary file in the same folder that
  *   has its mode, 0600 unless the caller names another, before it holds anything, then moved
@@ -250,8 +250,18 @@ export class Folder {
    *
    * @param rootDir - The folder to confine every path to. It must already exist.
    */
-  constructor(rootDir: string) {
+  private constructor(rootDir: string) {
     this.rootDir = resolve(rootDir);
+  }
+
+  /**
+   * A folder that every path is confined to.
+   *
+   * @param rootDir - The folder to confine every path to. It must already exist.
+   * @returns A {@link Folder} for the folder.
+   */
+  static of(rootDir: string): Folder {
+    return new Folder(rootDir);
   }
 
   /**
@@ -268,16 +278,6 @@ export class Folder {
       mode: options.private === true ? 0o700 : 0o777,
     });
     return new Folder(dir);
-  }
-
-  /**
-   * The user's own file at a full path. Every link on the path is followed, wherever it points.
-   *
-   * @param path - The file's full path.
-   * @returns The file.
-   */
-  static file(path: string): File {
-    return new File(path);
   }
 
   /**
@@ -894,7 +894,7 @@ export class Folder {
 }
 
 /**
- * The user's own file, named by its full path, as {@link Folder.file} gives it. The path is the
+ * The user's own file, named by its full path, as {@link File.of} gives it. The path is the
  * user's, so every link on it is followed, wherever it points: the follow mode of the policy on
  * {@link Folder}. A credential is the exception, and is never read, written or given a mode
  * through a link.
@@ -914,10 +914,20 @@ export class File {
    *
    * @param path - The file's full path.
    */
-  constructor(path: string) {
-    this.folder = new Folder(dirname(path));
+  private constructor(path: string) {
+    this.folder = Folder.of(dirname(path));
     this.name = basename(path);
     this.path = path;
+  }
+
+  /**
+   * The user's own file at a full path. Every link on the path is followed, wherever it points.
+   *
+   * @param path - The file's full path.
+   * @returns The file.
+   */
+  static of(path: string): File {
+    return new File(path);
   }
 
   /**
@@ -977,7 +987,7 @@ export class File {
       await this.folder.writeText(this.name, text, options);
       return;
     }
-    await new Folder(dirname(reached)).writeText(basename(reached), text, options);
+    await Folder.of(dirname(reached)).writeText(basename(reached), text, options);
   }
 
   /**

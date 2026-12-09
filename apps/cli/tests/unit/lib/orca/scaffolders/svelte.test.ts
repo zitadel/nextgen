@@ -46,8 +46,8 @@ describe("SvelteScaffolder", () => {
       "svelte-ts",
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await new Folder(cwd).stat("src/App.svelte")).toBeUndefined();
-    expect(await new Folder(cwd).stat("src/lib/Counter.svelte")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/App.svelte")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/lib/Counter.svelte")).toBeUndefined();
   });
 
   describeNodeEngines({

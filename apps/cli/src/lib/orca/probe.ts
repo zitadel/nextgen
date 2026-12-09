@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { isErrno } from "@/lib/errno";
-import { Folder, type FolderEntry } from "@/lib/folder";
+import { File, type FolderEntry } from "@/lib/folder";
 
 /** The failures that mean a path may not be looked at, which a probe reads as nothing there. */
 const UNREADABLE: ReadonlyArray<string> = ["ELINK", "EACCES", "EPERM", "ELOOP"];
@@ -19,7 +19,7 @@ const UNREADABLE: ReadonlyArray<string> = ["ELINK", "EACCES", "EPERM", "ELOOP"];
  */
 export async function probe(cwd: string, path: string): Promise<FolderEntry | undefined> {
   try {
-    return await Folder.file(join(cwd, path)).stat();
+    return await File.of(join(cwd, path)).stat();
   } catch (error) {
     if (
       UNREADABLE.some((code) => {

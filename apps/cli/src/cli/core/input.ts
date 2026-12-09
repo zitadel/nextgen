@@ -5,7 +5,7 @@ import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
 
 import { ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { parseJsonObject, wordOf } from "@/lib/json";
 import { kebab } from "@/lib/names";
 import { environmentFlags } from "./environment-flags";
@@ -517,7 +517,7 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const content = await Folder.file(resolve(path))
+      const content = await File.of(resolve(path))
         .readIfExists({ maxBytes: 8_000_000 })
         .catch((error: unknown) => {
           if (isErrno(error, "EFBIG") || isErrno(error, "EISDIR") || isErrno(error, "ENOTFILE")) {

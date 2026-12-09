@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { dirname, relative } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
 
 /** A file that may carry a credential is owner read/write only. */
@@ -53,7 +53,7 @@ export class SecretFile {
     options: { credential?: boolean } = {},
   ): Promise<void> {
     try {
-      await Folder.file(path).chmod(mode, options);
+      await File.of(path).chmod(mode, options);
     } catch (error) {
       warnings.report(
         `Wrote ${path} but could not set it to ${mode.toString(8).padStart(4, "0")} (${(error as NodeJS.ErrnoException).code ?? "unknown"}); its permissions may be broader than intended.`,
@@ -70,7 +70,7 @@ export class SecretFile {
    * @throws Any `stat` error, such as the file being missing.
    */
   static async isSecure(path: string): Promise<boolean> {
-    const entry = await Folder.file(path).stat();
+    const entry = await File.of(path).stat();
     if (entry === undefined) {
       throw Object.assign(new Error(`${path} does not exist`), { code: "ENOENT" });
     }
@@ -97,7 +97,7 @@ export class SecretFile {
    * @returns `true` when the mode a file is given is the mode it reads back.
    */
   private static async keepsModes(dir: string): Promise<boolean> {
-    const folder = new Folder(dir);
+    const folder = Folder.of(dir);
     // A name nobody can guess, created only where nothing is, so a link a repository planted
     // under a predictable name never leads the probe to the secret.
     const probe = `.modes-probe-${randomUUID()}`;
@@ -127,7 +127,7 @@ export class SecretFile {
    * @throws `ELINK` when a link between the root and the file points outside the root.
    */
   async write(contents: string): Promise<void> {
-    await new Folder(this.root).writeText(relative(this.root, this.path), contents, {
+    await Folder.of(this.root).writeText(relative(this.root, this.path), contents, {
       mode: SECRET_MODE,
       credential: true,
       atomic: true,

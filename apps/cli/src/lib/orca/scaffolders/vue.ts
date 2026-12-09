@@ -20,7 +20,7 @@ export class VueScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "vue-ts"],
       cwd,
     );
-    await new Folder(cwd).remove("src/App.vue", { force: true });
-    await new Folder(cwd).remove("src/components/HelloWorld.vue", { force: true });
+    await Folder.of(cwd).remove("src/App.vue", { force: true });
+    await Folder.of(cwd).remove("src/components/HelloWorld.vue", { force: true });
   }
 }

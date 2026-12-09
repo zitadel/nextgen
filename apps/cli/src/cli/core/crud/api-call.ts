@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -105,7 +105,7 @@ export class ApiCall {
     if (found !== undefined && !found.isFile() && !found.isDirectory()) {
       return text(createReadStream(typed));
     }
-    const contents = await Folder.file(typed).readIfExists();
+    const contents = await File.of(typed).readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
         code: "ENOENT",

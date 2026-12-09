@@ -117,7 +117,7 @@ describe("NextPatcher.plan", () => {
 
   it("pre-paints the page surface the design tokens give the dark theme", async () => {
     const tokensCss =
-      (await new Folder(
+      (await Folder.of(
         fileURLToPath(
           new URL(
             "../../../../../../../../../packages/design-tokens/src/generated",

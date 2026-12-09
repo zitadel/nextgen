@@ -245,7 +245,7 @@ export class ManagedFilesCheck implements SanityCheck {
     if (!ctx.dryRun) {
       for (const boundary of boundaries) {
         if (boundary.disposition === "removable") {
-          await new Folder(ctx.cwd).remove(boundary.retired, { force: true });
+          await Folder.of(ctx.cwd).remove(boundary.retired, { force: true });
           removed.push(boundary.retired);
         }
       }
@@ -253,7 +253,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const conditional = new Set(actions.conditionalFiles ?? []);
     const conditionalAbsent: string[] = [];
     for (const path of conditional) {
-      if ((await new Folder(ctx.cwd).readIfReadable(path)) === undefined) {
+      if ((await Folder.of(ctx.cwd).readIfReadable(path)) === undefined) {
         conditionalAbsent.push(path);
       }
     }
@@ -273,7 +273,7 @@ export class ManagedFilesCheck implements SanityCheck {
     }
     const conditionalWritten = new Set<string>();
     for (const path of conditionalAbsent) {
-      if ((await new Folder(ctx.cwd).readIfReadable(path)) !== undefined) {
+      if ((await Folder.of(ctx.cwd).readIfReadable(path)) !== undefined) {
         conditionalWritten.add(path);
       }
     }
@@ -283,7 +283,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const current = new Set(actions.markedFiles);
     const files: Record<string, ScaffoldFileEntry> = {};
     for (const [path, entry] of Object.entries(manifest.files)) {
-      const contents = await new Folder(ctx.cwd).readIfReadable(path);
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       const retiredAndGone =
         contents === undefined && (!current.has(path) || conditional.has(path));
       if (retiredAndGone) {
@@ -301,7 +301,7 @@ export class ManagedFilesCheck implements SanityCheck {
       if (files[path] || (conditional.has(path) && !conditionalWritten.has(path))) {
         continue;
       }
-      const contents = await new Folder(ctx.cwd).readIfReadable(path);
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         files[path] = {
           hash: Orca.scaffoldHash(contents),
@@ -349,7 +349,7 @@ async function detectBoundaryConflicts(
   const conflicts: BoundaryConflict[] = [];
   for (const [current, retiredPaths] of Object.entries(actions.retiredAlternates ?? {})) {
     for (const retired of retiredPaths) {
-      const contents = await new Folder(cwd).readIfReadable(retired);
+      const contents = await Folder.of(cwd).readIfReadable(retired);
       if (contents === undefined) {
         continue;
       }
@@ -419,7 +419,7 @@ async function materializeManifest(
       if (conditional.has(path)) {
         continue;
       }
-      const contents = await new Folder(ctx.cwd).readIfReadable(path);
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         marked.push(path);
       }
@@ -460,7 +460,7 @@ async function evaluateManifest(
 ): Promise<{ mode: "manifest"; rows: ScaffoldFileRow[] }> {
   const rows: ScaffoldFileRow[] = [];
   for (const [path, entry] of Object.entries(manifest.files)) {
-    const contents = await new Folder(cwd).readIfReadable(path);
+    const contents = await Folder.of(cwd).readIfReadable(path);
     rows.push({
       path,
       class: entry.class,
@@ -500,7 +500,7 @@ async function evaluateTemplates(
     if (conditional.has(path)) {
       continue;
     }
-    const contents = await new Folder(ctx.cwd).readIfReadable(path);
+    const contents = await Folder.of(ctx.cwd).readIfReadable(path);
     rows.push({
       path,
       class: actions.fileClasses?.[path] ?? "presentation",
@@ -561,7 +561,7 @@ function stateFor(contents: string | undefined, hash: string | undefined): Scaff
 async function missingManifestPaths(cwd: string, manifest: ScaffoldManifest): Promise<string[]> {
   const missing: string[] = [];
   for (const path of Object.keys(manifest.files)) {
-    if ((await new Folder(cwd).readIfReadable(path)) === undefined) {
+    if ((await Folder.of(cwd).readIfReadable(path)) === undefined) {
       missing.push(path);
     }
   }

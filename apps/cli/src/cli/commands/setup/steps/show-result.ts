@@ -338,9 +338,11 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
     const projectFacts = this.deps.isJson
       ? undefined
       : await Promise.all([
-          new Folder(this.deps.cwd).stat("tsconfig.json").then((entry) => {
-            return entry !== undefined;
-          }),
+          Folder.of(this.deps.cwd)
+            .stat("tsconfig.json")
+            .then((entry) => {
+              return entry !== undefined;
+            }),
           PM.detect(this.deps.cwd),
           PM.manifest(this.deps.cwd).catch(() => {
             return undefined;

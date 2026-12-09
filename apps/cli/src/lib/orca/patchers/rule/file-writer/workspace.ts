@@ -59,7 +59,7 @@ export class Workspace {
     this.cwd = options.cwd;
     this.dryRun = options.dryRun;
     this.force = options.force;
-    this.files = new Folder(options.cwd);
+    this.files = Folder.of(options.cwd);
 
     Object.freeze(this);
   }

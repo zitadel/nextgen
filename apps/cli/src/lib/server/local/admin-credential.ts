@@ -85,7 +85,7 @@ export async function findLocalAdminFor(
 
 /** Reads the local admin credential, or `undefined` when `start` never wrote one. */
 export async function readLocalAdmin(cwd: string): Promise<LocalAdmin | undefined> {
-  const raw = await new Folder(cwd)
+  const raw = await Folder.of(cwd)
     .readIfExists(LOCAL_ADMIN_FILE, { credential: true })
     .catch((error: unknown) => {
       // Only a missing file means `start` never created the admin. A file that
@@ -165,7 +165,7 @@ export async function ensureLocalAdmin(
   cwd: string,
   builtinSchemaBase?: string,
 ): Promise<{ admin: LocalAdmin; userFile: string }> {
-  await new Folder(cwd).mkdir(LOCAL_RUNTIME_DIR, { private: true });
+  await Folder.of(cwd).mkdir(LOCAL_RUNTIME_DIR, { private: true });
 
   const admin = (await readLocalAdmin(cwd)) ?? (await createLocalAdmin(cwd));
 
@@ -177,7 +177,7 @@ export async function ensureLocalAdmin(
   // an in-place rewrite is not.
   const userFile = join(cwd, LOCAL_ADMIN_USER_FILE);
   const schemaUrl = defaultHumanUserSchemaUrl(builtinSchemaBase || undefined);
-  await new Folder(cwd).writeText(
+  await Folder.of(cwd).writeText(
     LOCAL_ADMIN_USER_FILE,
     `${JSON.stringify(bootstrapUserDocument({ ...admin, project_id: PLATFORM_PROJECT_ID, schema_url: schemaUrl }), null, 2)}\n`,
     { mode: 0o644, atomic: true, credential: true },
@@ -222,7 +222,7 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
  */
 async function writePrivateIfAbsent(cwd: string, content: string): Promise<boolean> {
   try {
-    await new Folder(cwd).writeText(LOCAL_ADMIN_FILE, content, {
+    await Folder.of(cwd).writeText(LOCAL_ADMIN_FILE, content, {
       mode: 0o600,
       exclusive: true,
       credential: true,

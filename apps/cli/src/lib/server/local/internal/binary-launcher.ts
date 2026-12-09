@@ -13,7 +13,7 @@ import pWaitFor from "p-wait-for";
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
 import type { BinaryRuntimeMetadata } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -448,7 +448,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    */
   static async readLog(logPath: string): Promise<string> {
     return (
-      (await new Folder(dirname(logPath)).readIfExists(basename(logPath), { credential: true })) ??
+      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { credential: true })) ??
       ""
     );
   }
@@ -673,7 +673,7 @@ async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
     return undefined;
   });
   if (command === undefined) {
-    const environ = await Folder.file(`/proc/${String(pid)}/environ`)
+    const environ = await File.of(`/proc/${String(pid)}/environ`)
       .readIfExists()
       .catch(() => {
         return undefined;

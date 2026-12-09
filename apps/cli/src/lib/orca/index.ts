@@ -1,7 +1,7 @@
 import { basename, dirname, relative, resolve } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 
 import { detectors } from "./detectors";
 import { detectDevPort } from "./detectors/port";
@@ -262,14 +262,14 @@ export class Orca {
     // parent it took to create it.
     const created = await this.topmostMissing(resolve(cwd));
     if (created !== undefined) {
-      await new Folder(dirname(created)).mkdir(relative(dirname(created), resolve(cwd)));
+      await Folder.of(dirname(created)).mkdir(relative(dirname(created), resolve(cwd)));
     }
     const before = await listEntries(cwd);
     const workspace = await ScaffoldWorkspace.open(cwd, target.entries);
     const undo = () => {
       return created === undefined
         ? undoScaffold(cwd, before, workspace)
-        : new Folder(dirname(created)).remove(basename(created), { recursive: true, force: true });
+        : Folder.of(dirname(created)).remove(basename(created), { recursive: true, force: true });
     };
     // Starting from a resolved promise puts the scaffolder lookup, which throws
     // for an unknown framework, under the same undo as the scaffold itself.
@@ -308,10 +308,10 @@ export class Orca {
    */
   private async topmostMissing(path: string): Promise<string | undefined> {
     const parent = dirname(path);
-    if (parent === path || (await Folder.file(path).stat()) !== undefined) {
+    if (parent === path || (await File.of(path).stat()) !== undefined) {
       return undefined;
     }
-    if ((await new Folder(parent).list("."))?.includes(basename(path)) === true) {
+    if ((await Folder.of(parent).list("."))?.includes(basename(path)) === true) {
       throw new ZitadelError(
         "E_CONFLICT",
         `Cannot scaffold: ${path} is a link that points nowhere`,
@@ -432,7 +432,7 @@ export async function inspectScaffoldTarget(
   // A scaffold target that does not exist yet has no entries: the scaffold
   // creates it, as a framework's own generator creates `my-app`, so a `--cwd`
   // naming the new app's directory works before that directory does.
-  const names = [...((await new Folder(cwd).list(".")) ?? [])].sort();
+  const names = [...((await Folder.of(cwd).list(".")) ?? [])].sort();
   const others: string[] = [];
   for (const name of names) {
     if (!(await isLocalRuntimeEntry(cwd, name, localDirectory))) {
@@ -463,7 +463,7 @@ export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
   if (parent === path) {
     return true;
   }
-  const entry = await Folder.file(path).stat();
+  const entry = await File.of(path).stat();
   return entry === undefined ? isDirectoryOrMissing(parent) : entry.isDirectory;
 }
 
@@ -483,7 +483,7 @@ async function isLocalRuntimeEntry(
   name: string,
   localDirectory: string,
 ): Promise<boolean> {
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   try {
     if (name === dirname(localDirectory)) {
       const inside = await folder.list(name);
@@ -521,7 +521,7 @@ type DirectoryListing = ReadonlyMap<string, ReadonlySet<string> | undefined>;
  * @returns The listing to undo against.
  */
 async function listEntries(cwd: string): Promise<DirectoryListing> {
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   const listing = new Map<string, ReadonlySet<string> | undefined>();
   for (const name of (await folder.list(".")) ?? []) {
     const entry = await folder.stat(name);
@@ -549,7 +549,7 @@ async function undoScaffold(
   workspace: ScaffoldWorkspace | undefined,
 ): Promise<void> {
   const replaced = new Set(await workspace?.replaced());
-  const folder = new Folder(cwd);
+  const folder = Folder.of(cwd);
   for (const entry of (await folder.list(".")) ?? []) {
     const inside = before.get(entry);
     if (!before.has(entry) || replaced.has(entry)) {

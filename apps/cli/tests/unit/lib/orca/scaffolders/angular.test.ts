@@ -56,9 +56,9 @@ describe("AngularScaffolder", () => {
       "--skip-install",
     ]);
     expect(opts).toMatchObject({ cwd });
-    expect(await new Folder(cwd).stat("src/app/app.ts")).toBeUndefined();
-    expect(await new Folder(cwd).stat("src/app/app.html")).toBeUndefined();
-    expect(await new Folder(cwd).stat("src/app/app.css")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app/app.ts")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app/app.html")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app/app.css")).toBeUndefined();
   });
 
   describeNodeEngines({

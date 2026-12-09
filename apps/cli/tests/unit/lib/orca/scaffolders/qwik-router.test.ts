@@ -36,7 +36,7 @@ describe("QwikRouterScaffolder", () => {
     expect(command).toBe("npx");
     expect(args).toEqual(["-y", frameworkCli("create-qwik"), "empty", ".", "--installDeps=false"]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await new Folder(cwd).stat("src/routes/index.tsx")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/routes/index.tsx")).toBeUndefined();
   });
 
   describeNodeEngines({

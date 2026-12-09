@@ -86,7 +86,7 @@ export class PatchApp extends WizardStep<
    */
   async run(needs: Needs): Promise<Fact<"patched" | "envFilesBefore" | "patching">> {
     const { framework, patchContext, patcher, project } = needs;
-    const folder = new Folder(this.deps.cwd);
+    const folder = Folder.of(this.deps.cwd);
     const envFilesBefore: ReadonlyMap<string, Buffer | undefined> = new Map(
       await Promise.all(
         CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, Buffer | undefined]> => {
@@ -173,7 +173,7 @@ export class PatchApp extends WizardStep<
    */
   private async rollBack(envFilesBefore: ReadonlyMap<string, Buffer | undefined>): Promise<void> {
     if (!this.deps.dryRun) {
-      const folder = new Folder(this.deps.cwd);
+      const folder = Folder.of(this.deps.cwd);
       for (const marker of SETUP_MARKERS) {
         try {
           await folder.remove(marker, { force: true });

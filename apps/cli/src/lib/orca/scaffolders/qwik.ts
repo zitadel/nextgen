@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -34,8 +34,8 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "qwik-ts"],
       cwd,
     );
-    await new Folder(cwd).remove("src/app.tsx", { force: true });
-    await new Folder(cwd).remove("src/app.css", { force: true });
+    await Folder.of(cwd).remove("src/app.tsx", { force: true });
+    await Folder.of(cwd).remove("src/app.css", { force: true });
     await this.migrateToQwik2(cwd);
   }
 
@@ -49,7 +49,7 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
    * `@qwik.dev/core`). No-ops cleanly if a future template already ships Qwik 2.
    */
   private async migrateToQwik2(cwd: string): Promise<void> {
-    const folder = new Folder(cwd);
+    const folder = Folder.of(cwd);
     const pkgText = await folder.readIfExists("package.json");
     if (pkgText === undefined) {
       throw new Error("package.json is missing from the generated Qwik app");
@@ -80,10 +80,10 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
    * @throws Any failure to read the file other than its absence.
    */
   private async repointQwikRefs(file: string): Promise<void> {
-    const source = await Folder.file(file).readIfExists();
+    const source = await File.of(file).readIfExists();
     if (source === undefined || !source.includes("@builder.io/qwik")) {
       return;
     }
-    await Folder.file(file).writeText(source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
+    await File.of(file).writeText(source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
   }
 }

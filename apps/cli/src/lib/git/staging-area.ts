@@ -3,7 +3,7 @@ import { copyFile, realpath, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { Git } from "./git";
 import type { Check } from "./operation";
 import { CurrentCommit } from "./operations/current-commit";
@@ -43,7 +43,7 @@ export class StagingArea {
    * @throws Whatever `work` throws, and the failure to make the staging area.
    */
   static async temporary<T>(git: Git, work: (staging: StagingArea) => Promise<T>): Promise<T> {
-    const temporaries = new Folder(await realpath(tmpdir()));
+    const temporaries = Folder.of(await realpath(tmpdir()));
     const scratch = `git-staging-${randomUUID()}`;
     await temporaries.mkdir(scratch, { private: true });
     try {
@@ -96,7 +96,7 @@ export class StagingArea {
       developers.dir,
       (await developers.run(["rev-parse", "--git-path", "index"])).text(),
     );
-    if ((await Folder.file(index).stat()) !== undefined) {
+    if ((await File.of(index).stat()) !== undefined) {
       await copyFile(index, this.index);
       const { atime, mtime } = await stat(index);
       await utimes(this.index, atime, mtime);

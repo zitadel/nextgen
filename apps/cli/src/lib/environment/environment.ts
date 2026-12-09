@@ -194,7 +194,7 @@ export class Environment {
    */
   static async bound(cwd: string): Promise<BoundEnvironment[]> {
     const bound: BoundEnvironment[] = [];
-    for (const file of ((await new Folder(cwd).list(".")) ?? []).sort()) {
+    for (const file of ((await Folder.of(cwd).list(".")) ?? []).sort()) {
       const name = /^\.env\.(.+)\.local$/.exec(file)?.[1];
       const values = name === undefined ? undefined : await Dotenv.at(join(cwd, file)).read();
       if (name !== undefined && values?.ZITADEL_PROJECT_ID) {

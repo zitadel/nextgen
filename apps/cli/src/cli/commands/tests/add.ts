@@ -324,7 +324,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       });
     }
     for (const config of TestKit.CONFIG_NAMES) {
-      if (config !== TestKit.CONFIG && (await new Folder(this.cwd).stat(config)) !== undefined) {
+      if (config !== TestKit.CONFIG && (await Folder.of(this.cwd).stat(config)) !== undefined) {
         throw refusalError(PLAYWRIGHT_CONFIG_REFUSAL, { config });
       }
     }

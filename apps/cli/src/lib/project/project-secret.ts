@@ -65,7 +65,7 @@ export class ProjectSecret {
    * @returns `true` when the file exists.
    */
   static async exists(cwd: string): Promise<boolean> {
-    return (await new Folder(cwd).stat(PATH)) !== undefined;
+    return (await Folder.of(cwd).stat(PATH)) !== undefined;
   }
 
   /**
@@ -79,7 +79,7 @@ export class ProjectSecret {
    * @throws {Error} When the file lacks a required field.
    */
   static async read(cwd: string): Promise<ProjectSecret> {
-    const text = await new Folder(cwd).readIfExists(PATH, { credential: true });
+    const text = await Folder.of(cwd).readIfExists(PATH, { credential: true });
     if (text === undefined) {
       throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
         hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
@@ -131,7 +131,7 @@ export class ProjectSecret {
    * @throws `ELINK` when `.zitadel/secret` or a folder on its path is a link.
    */
   async write(): Promise<void> {
-    await new Folder(this.cwd).mkdir(dirname(PATH), { private: true });
+    await Folder.of(this.cwd).mkdir(dirname(PATH), { private: true });
     await new SecretFile(join(this.cwd, PATH), this.cwd).write(`${stableStringify(this.data)}\n`);
   }
 }
