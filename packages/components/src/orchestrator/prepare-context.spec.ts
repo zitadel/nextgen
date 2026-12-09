@@ -993,6 +993,20 @@ describe("prepareContext: identifier", () => {
 });
 
 describe("prepareContext: consent", () => {
+  it("fills a placeholder in a consent word, like the t filter does", async () => {
+    const prepared = await prepare(
+      contextOf({
+        consent: acme,
+      }),
+      {
+        ...en,
+        "consent.details": "Review permissions for {client}",
+      },
+    );
+
+    expect(prepared.consent?.props.details_label).toBe("Review permissions for Acme Notes");
+  });
+
   it("gives the consent its test hook", async () => {
     const prepared = await prepare(
       contextOf({

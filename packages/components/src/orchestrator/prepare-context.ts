@@ -285,6 +285,17 @@ function identifierProps(identifier: CreateFlow201StepIdentifier, env: Env): Pro
   return props;
 }
 
+// The consent props that are words, and the text key each one reads.
+const CONSENT_CHOICE_WORDS = {
+  view_label: "consent.access.read",
+  edit_label: "consent.access.change",
+  delete_label: "consent.access.delete",
+  count_label: "consent.count",
+  details_label: "consent.details",
+  offline_hint: "consent.offline_hint",
+  required_label: "consent.required",
+};
+
 // The summary of what an OAuth client asks for, from the step's consent.
 function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
   const client = consent.client;
@@ -307,6 +318,12 @@ function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
   }
   for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, env.locale))) {
     props[name.replaceAll("-", "_")] = value;
+  }
+  // The words go through `t`, so a placeholder such as {client} is filled in.
+  for (const [name, key] of Object.entries(CONSENT_CHOICE_WORDS)) {
+    if (env.locale[key] !== undefined) {
+      props[name] = translate(env, key);
+    }
   }
   return props;
 }

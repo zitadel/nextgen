@@ -141,6 +141,14 @@ describe("literal", () => {
 });
 
 describe("writeAttribute", () => {
+  it.each(["data-x onclick", 'a"b', "a=b", "a>b", "", "1a"])(
+    "writes nothing for the name %j",
+    (name) => {
+      expect(writeAttribute(name, "x")).toBe("");
+      expect(writeAttribute(name, true)).toBe("");
+    },
+  );
+
   it("writes nothing for undefined", () => {
     expect(writeAttribute("heading", undefined)).toBe("");
   });

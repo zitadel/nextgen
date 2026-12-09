@@ -50,8 +50,15 @@ export function literal(value: unknown): AtomValue {
   return text(plain);
 }
 
-// One attribute as markup, or "" when the value leaves it off.
+// A name that cannot break out of the tag: no spaces, quotes, "=" or ">".
+const ATTRIBUTE_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/;
+
+// One attribute as markup, or "" when the value leaves it off or the name
+// is not a plain attribute name.
 export function writeAttribute(name: string, value: AtomValue): string {
+  if (!ATTRIBUTE_NAME.test(name)) {
+    return "";
+  }
   if (value === undefined || value === null || value === false) {
     return "";
   }
