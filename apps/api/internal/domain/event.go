@@ -20,6 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom, and what was decided (agent-authority contracts §5).
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +37,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -185,6 +189,13 @@ const (
 
 	EventTypeAuthzGranted EventType = "authz.granted"
 	EventTypeAuthzRevoked EventType = "authz.revoked"
+
+	// A client may now act for a user: a person consented to it, or it
+	// exchanged their token (agent-authority contracts §2, §5).
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired, with every delegation its chain
+	// leads to.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"

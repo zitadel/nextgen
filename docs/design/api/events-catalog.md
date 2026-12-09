@@ -169,6 +169,8 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A delegation of a user's authority: `authz.delegation.created`,
+  `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -303,6 +305,8 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A consent the login flow stores that names no live delegation yet, in the transaction of its `auth.consent.granted`; a token exchange (RFC 8693) at the token endpoint, with its `auth.token.issued` ([agent-authority contracts](agent-authority.md) §2). The envelope fills `user_id`, `client_id` (who acts), `delegation_id` and `grantor` | `authz.delegation.created` | `authz` | `delegation` | `type` (`consent`, `exchange`), `resource`, `scopes`, `parent_id`, `expires_at` |
+| `revokeDelegation` (one event per delegation it revoked: the one named, `admin_revoked`, and each below it, `parent_revoked`); a person revoking a consent, `consent_revoked` | `authz.delegation.revoked` | `authz` | `delegation` | `reason`, `revoked_children` (on the one named; 0 below it) |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

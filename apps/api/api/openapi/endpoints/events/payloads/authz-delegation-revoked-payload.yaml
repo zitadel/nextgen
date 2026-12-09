@@ -1,0 +1,23 @@
+title: AuthzDelegationRevokedPayload
+type: object
+description: |
+  Payload for `authz.delegation.revoked` events: why the delegation ended,
+  and how many delegations below it ended with it.
+required:
+  - reason
+  - revoked_children
+properties:
+  reason:
+    type: string
+    enum:
+      - admin_revoked
+      - parent_revoked
+      - consent_revoked
+    description: |
+      `admin_revoked` when `revokeDelegation` ended it, `parent_revoked` when
+      a delegation its chain leads to was revoked, `consent_revoked` when the
+      user revoked the consent it is.
+  revoked_children:
+    type: integer
+    minimum: 0
+    description: How many delegations below this one were revoked with it.
