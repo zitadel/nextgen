@@ -50,19 +50,19 @@ export function liquidRaw(): Plugin {
       }
     },
     load(id) {
-      const requested = id.slice(PREFIX.length);
-      const real =
-        id.startsWith(PREFIX) && requested.endsWith(".liquid")
-          ? realpathSync(requested)
-          : undefined;
-      const fromRoot = real === undefined ? undefined : relative(REPOSITORY_ROOT, real);
-      if (
-        real !== undefined &&
-        fromRoot !== undefined &&
-        !fromRoot.startsWith("..") &&
-        !isAbsolute(fromRoot)
-      ) {
-        return `export default ${JSON.stringify(readFileSync(real, "utf-8"))};`;
+      if (id.startsWith(PREFIX)) {
+        const requestedPath = id.slice(PREFIX.length);
+        if (requestedPath.endsWith(".liquid")) {
+          const realPath = realpathSync(requestedPath);
+          const pathFromRoot = relative(REPOSITORY_ROOT, realPath);
+          if (pathFromRoot.startsWith("..") || isAbsolute(pathFromRoot)) {
+            return null;
+          } else {
+            return `export default ${JSON.stringify(readFileSync(realPath, "utf-8"))};`;
+          }
+        } else {
+          return null;
+        }
       } else {
         return null;
       }
