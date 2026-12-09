@@ -358,17 +358,16 @@ export class PM {
    *   manifest or it names none.
    */
   private static async declaredIn(dir: string): Promise<PMName | undefined> {
-    try {
-      const declared = (await Manifest.read(dir)).json.packageManager;
-      if (typeof declared !== "string") {
-        return undefined;
-      }
-      const name = declared.split("@")[0];
-      return name === "npm" || name === "pnpm" || name === "yarn" || name === "bun"
-        ? name
-        : undefined;
-    } catch {
+    const manifest = await Manifest.read(dir).catch(() => {
+      return undefined;
+    });
+    const declared = manifest?.json.packageManager;
+    if (typeof declared !== "string") {
       return undefined;
     }
+    const name = declared.split("@")[0];
+    return name === "npm" || name === "pnpm" || name === "yarn" || name === "bun"
+      ? name
+      : undefined;
   }
 }

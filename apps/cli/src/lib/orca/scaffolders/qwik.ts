@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
@@ -62,7 +64,7 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
     pkg.dependencies = { ...pkg.dependencies, "@qwik.dev/core": QWIK2_VERSION };
     await folder.writeText("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
     for (const file of ["vite.config.ts", "src/main.tsx", "tsconfig.app.json"]) {
-      await this.repointQwikRefs(folder, file);
+      await this.repointQwikRefs(join(cwd, file));
     }
   }
 
@@ -73,16 +75,15 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
    * rethrows any other read error (e.g. `EACCES`) rather than silently leaving a
    * half-migrated app that reports success but cannot build.
    *
-   * @param folder - The generated app's folder.
-   * @param file - The file to rewrite, relative to `folder`.
+   * @param file - The file to rewrite.
    * @returns Once the file is rewritten or skipped.
    * @throws Any failure to read the file other than its absence.
    */
-  private async repointQwikRefs(folder: Folder, file: string): Promise<void> {
-    const source = await folder.readIfExists(file);
+  private async repointQwikRefs(file: string): Promise<void> {
+    const source = await Folder.file(file).readIfExists();
     if (source === undefined || !source.includes("@builder.io/qwik")) {
       return;
     }
-    await folder.writeText(file, source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
+    await Folder.file(file).writeText(source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
   }
 }

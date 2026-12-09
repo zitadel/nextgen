@@ -1,5 +1,7 @@
 import { ZitadelError } from "@/lib/errors";
-import { probe } from "@/lib/orca/probe";
+import { join } from "node:path";
+
+import { Folder } from "@/lib/folder";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -36,9 +38,9 @@ export class NextDetector implements Detector {
 
     await enforceVersionFloor(this, pkg, cwd);
 
-    const appDir = (await dirExists(cwd, "app"))
+    const appDir = (await dirExists(join(cwd, "app")))
       ? "app"
-      : (await dirExists(cwd, "src/app"))
+      : (await dirExists(join(cwd, "src/app")))
         ? "src/app"
         : undefined;
     if (!appDir) {
@@ -62,12 +64,11 @@ export class NextDetector implements Detector {
 }
 
 /**
- * Whether `path` is a folder inside `cwd`.
+ * Whether `path` is a folder.
  *
- * @param cwd - The project folder.
- * @param path - A path relative to `cwd`.
+ * @param path - The path to look at.
  * @returns Whether a folder is there.
  */
-async function dirExists(cwd: string, path: string): Promise<boolean> {
-  return (await probe(cwd, path))?.isDirectory === true;
+async function dirExists(path: string): Promise<boolean> {
+  return (await Folder.file(path).stat())?.isDirectory === true;
 }

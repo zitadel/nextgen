@@ -1,4 +1,6 @@
-import { probe } from "@/lib/orca/probe";
+import { join } from "node:path";
+
+import { Folder } from "@/lib/folder";
 
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -46,11 +48,11 @@ export class NuxtDetector implements Detector {
  * @returns The source folder, relative to `cwd`.
  */
 async function detectSrcDir(cwd: string): Promise<string> {
-  if (await dirExists(cwd, "app")) {
+  if (await dirExists(join(cwd, "app"))) {
     return "app";
   }
   for (const dir of ["assets", "layouts", "middleware", "pages", "plugins"]) {
-    if (await dirExists(cwd, dir)) {
+    if (await dirExists(join(cwd, dir))) {
       return ".";
     }
   }
@@ -58,12 +60,20 @@ async function detectSrcDir(cwd: string): Promise<string> {
 }
 
 /**
- * Whether `path` is a folder inside `cwd`.
+ * Whether `path` is a folder.
  *
- * @param cwd - The project folder.
- * @param path - A path relative to `cwd`.
+ * @param path - The path to look at.
  * @returns Whether a folder is there.
  */
-async function dirExists(cwd: string, path: string): Promise<boolean> {
-  return (await probe(cwd, path))?.isDirectory === true;
+async function dirExists(path: string): Promise<boolean> {
+  return Folder.file(path)
+    .stat()
+    .then(
+      (entry) => {
+        return entry?.isDirectory === true;
+      },
+      () => {
+        return false;
+      },
+    );
 }

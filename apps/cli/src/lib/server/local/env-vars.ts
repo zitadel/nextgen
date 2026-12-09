@@ -85,7 +85,7 @@ export const loadEnvFiles = async (
 ): Promise<Readonly<Record<string, string>>> => {
   const parsed = await Promise.all(
     files.map((file) => {
-      return readEnvFile(cwd, file);
+      return readEnvFile(join(cwd, file));
     }),
   );
   return parsed.reduceRight<Record<string, string>>((merged, source) => {
@@ -93,11 +93,7 @@ export const loadEnvFiles = async (
   }, {});
 };
 
-const readEnvFile = async (
-  cwd: string,
-  file: string,
-): Promise<Readonly<Record<string, string>>> => {
-  const path = join(cwd, file);
+const readEnvFile = async (path: string): Promise<Readonly<Record<string, string>>> => {
   const contents = await Folder.file(path)
     .readIfExists()
     .catch((error: unknown) => {

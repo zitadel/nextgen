@@ -112,12 +112,23 @@ export class Cache {
    * @param entry - The answer.
    */
   async set(key: string, entry: CacheEntry): Promise<void> {
-    this.entries = this.retain(key, entry);
+    this.entries = this.load().then((entries) => {
+      const kept: Record<string, CacheEntry> = {};
+      for (const [name, held] of Object.entries(entries)) {
+        const age = Date.now() - held.checked_at;
+        if (age >= 0 && age < RETENTION_MS) {
+          kept[name] = held;
+        }
+      }
+      return { ...kept, [key]: entry };
+    });
     const { file } = this;
     if (file === undefined) {
       return;
     }
-    this.writing = this.persistAfter(this.writing, file);
+    this.writing = this.writing.then(() => {
+      return this.persist(file);
+    });
     await this.writing;
   }
 
@@ -134,36 +145,6 @@ export class Cache {
     } catch {
       // The cache is only an optimisation: a file that cannot be written costs one more question.
     }
-  }
-
-  /**
-   * The remembered entries that are still fresh, with one more.
-   *
-   * @param key - What the answer is for.
-   * @param entry - The answer.
-   * @returns The entries by key.
-   */
-  private async retain(key: string, entry: CacheEntry): Promise<Record<string, CacheEntry>> {
-    const entries = await this.load();
-    const kept: Record<string, CacheEntry> = {};
-    for (const [name, held] of Object.entries(entries)) {
-      const age = Date.now() - held.checked_at;
-      if (age >= 0 && age < RETENTION_MS) {
-        kept[name] = held;
-      }
-    }
-    return { ...kept, [key]: entry };
-  }
-
-  /**
-   * Writes the remembered state once the write before it has finished.
-   *
-   * @param previous - The write in flight. It never rejects.
-   * @param file - Where entries are kept.
-   */
-  private async persistAfter(previous: Promise<void>, file: string): Promise<void> {
-    await previous;
-    await this.persist(file);
   }
 
   /**
