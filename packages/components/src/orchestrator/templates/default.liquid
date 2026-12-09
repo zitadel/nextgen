@@ -64,76 +64,18 @@
       first button: nobody is asked to allow a client they are not shown.
     {% endcomment %}
     {% if consent %}
-      <zl-consent
-        data-testid="zitadel-consent"
-        client="{{ consent.client.name }}"
-        {% if consent.client.document_host and consent.client.document_host != blank %}document-host="{{ consent.client.document_host }}"{% endif %}
-        redirect-host="{{ consent.client.redirect_host }}"
-        {% if consent.client.loopback %}loopback-warning="{{ 'consent.loopback_warning' | t }}"{% endif %}
-        {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
-        name="scopes"
-        choices='{{ consent.scopes | consentChoices | json }}'
-        view-label="{{ 'consent.access.read' | t }}"
-        edit-label="{{ 'consent.access.change' | t }}"
-        delete-label="{{ 'consent.access.delete' | t }}"
-        count-label="{{ 'consent.count' | t }}"
-        details-label="{{ 'consent.details' | t }}"
-        offline-hint="{{ 'consent.offline_hint' | t }}"
-        required-label="{{ 'consent.required' | t }}"
-        client-label="{{ 'consent.client' | t }}"
-        document-label="{{ 'consent.document' | t }}"
-        redirect-label="{{ 'consent.redirect' | t }}"
-        resource-label="{{ 'consent.resource' | t }}"
-        scopes-label="{{ 'consent.scopes' | t }}"
-        no-scopes-label="{{ 'consent.no_scopes' | t }}"
-      ></zl-consent>
+      {% atom tag: "zl-consent", from: consent %}
     {% endif %}
 
     <div class="zl-field-group">
     {% for f in fields %}
-      {% assign field_placeholder = f.text_key | fieldPlaceholder %}
-      {% assign field_help = f.text_key | fieldHelp | fieldRuleHint: f %}
-      {% assign field_err = f.name | fieldError: errors %}
       {% case f.type %}
       {% when 'checkbox' %}
-        <zl-checkbox
-          name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
-          value="true"
-          {% if f.value %}checked{% endif %}
-          {% if f.validation.const == true %}required{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
-        ></zl-checkbox>
+        {% atom tag: "zl-checkbox", from: f %}
       {% when 'select' %}
-        <zl-select
-          name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
-          value="{{ f.value }}"
-          options='{{ f.validation.enum | selectOptions | json }}'
-          {% if f.required %}required{% endif %}
-          {% if field_placeholder != "" %}placeholder="{{ field_placeholder }}"{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
-        ></zl-select>
+        {% atom tag: "zl-select", from: f %}
       {% else %}
-        <zl-field
-          name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
-          type="{{ f.type }}"
-          value="{{ f.value }}"
-          {% if f.autocomplete %}autocomplete="{{ f.autocomplete }}"{% endif %}
-          {% if f.read_only %}readonly{% endif %}
-          {% if f.required %}required{% endif %}
-          {% if field_placeholder != "" %}placeholder="{{ field_placeholder }}"{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
-          {% if recover and f.type == 'password' %}forgot-password-href="#" forgot-password-action="{{ recover.name }}" forgot-password-label="{{ recover.text_key | t }}"{% endif %}
-        >
-          {% if field_help != "" %}
-            <span slot="help">{{ field_help }}</span>
-          {% endif %}
-        </zl-field>
+        {% atom tag: "zl-field", from: f %}
       {% endcase %}
     {% endfor %}
 

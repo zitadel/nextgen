@@ -8,8 +8,15 @@
 export const MANDATORY_GATES_TAG = "mandatory_gates";
 
 /**
+ * The `{% atom %}` tag, which draws one `<zl-*>` atom from a step's data
+ * (`tag: "zl-consent", from: consent`) instead of the template writing each
+ * attribute.
+ */
+export const ATOM_TAG = "atom";
+
+/**
  * Custom Liquid tags the login orchestrator registers beyond the standard
  * set. Validators must register them (as no-ops) or parsing valid templates
  * fails; `@zitadel/components` registers the real implementations.
  */
-export const TEMPLATE_TAGS = [MANDATORY_GATES_TAG] as const;
+export const TEMPLATE_TAGS = [MANDATORY_GATES_TAG, ATOM_TAG] as const;
