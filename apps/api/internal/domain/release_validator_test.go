@@ -225,12 +225,6 @@ func TestValidateReleaseMFA(t *testing.T) {
 		message, details string
 	}{
 		{
-			name:     "row 2: mfa_enabled without a factor_enrollment policy",
-			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`)},
-			schemas:  []*domain.JSONSchema{withPasskey},
-			message:  enrollmentInvalid, details: "first_enrollment",
-		},
-		{
 			name:     "row 2: mfa_enabled with a factor_enrollment policy without first_enrollment",
 			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"factor_enrollment_link_seconds": 86400}`)},
 			schemas:  []*domain.JSONSchema{withPasskey},
@@ -341,7 +335,7 @@ func TestValidateReleaseMFA(t *testing.T) {
 			message:  "schema other-user: invalid", details: "passkey",
 		},
 		{
-			name:     "the policy error comes before a schema error",
+			name:     "row 2: mfa_enabled without a factor_enrollment policy, reported before a schema error",
 			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`)},
 			schemas:  []*domain.JSONSchema{passwordOnly},
 			message:  enrollmentInvalid, details: "first_enrollment",

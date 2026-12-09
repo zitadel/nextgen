@@ -29,14 +29,14 @@ settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
 accepts and deploys both files, but does not evaluate them yet. They do not
 change a sign-in or an enrollment in your project.
 
-With `"mfa_enabled": true`, Zitadel refuses a release unless all of these
-hold:
+With `"mfa_enabled": true`, Zitadel refuses a
+[release](/docs/concepts/releases-and-deployments) unless all of these hold:
 
 - The `factor_enrollment` policy sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` also enables
-  `passkey`. Only a passkey meets `mfa_enabled` so far. A schema that enables
-  none of the three is checked only when one of its flow definitions offers an
-  SSO provider.
+  `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
+  meets `mfa_enabled` so far. A schema that enables none of the three is
+  checked only when one of its flow definitions offers an SSO provider.
 - Every flow of a checked schema offers a passkey. Its `login` purpose reaches
   a step with a `passkey` action, and its `register` purpose, if it has one,
   reaches a step with a `passkey_register` action. A step that the purpose
