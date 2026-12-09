@@ -159,8 +159,8 @@ those users skip the passkey step. To send them to it, change the target
 each step with `sso_providers`, `submit` on `register-sso` (a new user the
 provider supplied profile fields for), and `submit` and `sso_authenticated`
 on `sso-conflict` (an existing account matched by email, signed in with its
-password or a provider). A user who has no passkey and signed in with a
-provider does not see "Use a passkey"; the server hides it.
+password or a provider). After such a match, a user who has no passkey does
+not see "Use a passkey"; the server hides it. Other provider users see it.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next
