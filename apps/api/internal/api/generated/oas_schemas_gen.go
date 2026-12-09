@@ -22501,6 +22501,7 @@ type CreateInvitationErrorResponse struct {
 	InvLoginURLInvalid    InvLoginURLInvalid
 	InvLoginURLRequired   InvLoginURLRequired
 	InvNotFound           InvNotFound
+	InvPendingExists      InvPendingExists
 	InvPendingLimit       InvPendingLimit
 	InvPermissionDenied   InvPermissionDenied
 	InvPlatformRequired   InvPlatformRequired
@@ -22510,6 +22511,7 @@ type CreateInvitationErrorResponse struct {
 	ReqInvalid            ReqInvalid
 	EncKeyUnknownAlg      EncKeyUnknownAlg
 	Unavailable           Unavailable
+	UserNotFound          UserNotFound
 	UserPermissionDenied  UserPermissionDenied
 }
 
@@ -22531,6 +22533,7 @@ const (
 	InvLoginURLInvalidCreateInvitationErrorResponse    CreateInvitationErrorResponseType = "inv.login_url_invalid"
 	InvLoginURLRequiredCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.login_url_required"
 	InvNotFoundCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "inv.not_found"
+	InvPendingExistsCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "inv.pending_exists"
 	InvPendingLimitCreateInvitationErrorResponse       CreateInvitationErrorResponseType = "inv.pending_limit"
 	InvPermissionDeniedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.permission_denied"
 	InvPlatformRequiredCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.platform_required"
@@ -22540,6 +22543,7 @@ const (
 	ReqInvalidCreateInvitationErrorResponse            CreateInvitationErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "unavailable"
+	UserNotFoundCreateInvitationErrorResponse          CreateInvitationErrorResponseType = "user.not_found"
 	UserPermissionDeniedCreateInvitationErrorResponse  CreateInvitationErrorResponseType = "user.permission_denied"
 )
 
@@ -22608,6 +22612,11 @@ func (s CreateInvitationErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundCreateInvitationErrorResponse
 }
 
+// IsInvPendingExists reports whether CreateInvitationErrorResponse is InvPendingExists.
+func (s CreateInvitationErrorResponse) IsInvPendingExists() bool {
+	return s.Type == InvPendingExistsCreateInvitationErrorResponse
+}
+
 // IsInvPendingLimit reports whether CreateInvitationErrorResponse is InvPendingLimit.
 func (s CreateInvitationErrorResponse) IsInvPendingLimit() bool {
 	return s.Type == InvPendingLimitCreateInvitationErrorResponse
@@ -22651,6 +22660,11 @@ func (s CreateInvitationErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateInvitationErrorResponse is Unavailable.
 func (s CreateInvitationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateInvitationErrorResponse
+}
+
+// IsUserNotFound reports whether CreateInvitationErrorResponse is UserNotFound.
+func (s CreateInvitationErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateInvitationErrorResponse
 }
 
 // IsUserPermissionDenied reports whether CreateInvitationErrorResponse is UserPermissionDenied.
@@ -22931,6 +22945,27 @@ func NewInvNotFoundCreateInvitationErrorResponse(v InvNotFound) CreateInvitation
 	return s
 }
 
+// SetInvPendingExists sets CreateInvitationErrorResponse to InvPendingExists.
+func (s *CreateInvitationErrorResponse) SetInvPendingExists(v InvPendingExists) {
+	s.Type = InvPendingExistsCreateInvitationErrorResponse
+	s.InvPendingExists = v
+}
+
+// GetInvPendingExists returns InvPendingExists and true boolean if CreateInvitationErrorResponse is InvPendingExists.
+func (s CreateInvitationErrorResponse) GetInvPendingExists() (v InvPendingExists, ok bool) {
+	if !s.IsInvPendingExists() {
+		return v, false
+	}
+	return s.InvPendingExists, true
+}
+
+// NewInvPendingExistsCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvPendingExists.
+func NewInvPendingExistsCreateInvitationErrorResponse(v InvPendingExists) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvPendingExists(v)
+	return s
+}
+
 // SetInvPendingLimit sets CreateInvitationErrorResponse to InvPendingLimit.
 func (s *CreateInvitationErrorResponse) SetInvPendingLimit(v InvPendingLimit) {
 	s.Type = InvPendingLimitCreateInvitationErrorResponse
@@ -23117,6 +23152,27 @@ func (s CreateInvitationErrorResponse) GetUnavailable() (v Unavailable, ok bool)
 func NewUnavailableCreateInvitationErrorResponse(v Unavailable) CreateInvitationErrorResponse {
 	var s CreateInvitationErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserNotFound sets CreateInvitationErrorResponse to UserNotFound.
+func (s *CreateInvitationErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateInvitationErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateInvitationErrorResponse is UserNotFound.
+func (s CreateInvitationErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from UserNotFound.
+func NewUserNotFoundCreateInvitationErrorResponse(v UserNotFound) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetUserNotFound(v)
 	return s
 }
 
@@ -56150,6 +56206,59 @@ func (s *InvNotFoundDetails) init() InvNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type InvPendingExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvPendingExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvPendingExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvPendingExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvPendingExists) GetDetails() OptInvPendingExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvPendingExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvPendingExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvPendingExists) SetDetails(val OptInvPendingExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvPendingExistsDetails map[string]jx.Raw
+
+func (s *InvPendingExistsDetails) init() InvPendingExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type InvPendingLimit struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -79271,6 +79380,52 @@ func (o OptInvNotFoundDetails) Get() (v InvNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInvNotFoundDetails) Or(d InvNotFoundDetails) InvNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvPendingExistsDetails returns new OptInvPendingExistsDetails with value set to v.
+func NewOptInvPendingExistsDetails(v InvPendingExistsDetails) OptInvPendingExistsDetails {
+	return OptInvPendingExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvPendingExistsDetails is optional InvPendingExistsDetails.
+type OptInvPendingExistsDetails struct {
+	Value InvPendingExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvPendingExistsDetails was set.
+func (o OptInvPendingExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvPendingExistsDetails) Reset() {
+	var v InvPendingExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvPendingExistsDetails) SetTo(v InvPendingExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvPendingExistsDetails) Get() (v InvPendingExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvPendingExistsDetails) Or(d InvPendingExistsDetails) InvPendingExistsDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}

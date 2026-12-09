@@ -967,6 +967,10 @@ type InvitationStatements interface {
 	// invitations. The cap holds only when the count and the create run in
 	// one transaction under LockProject.
 	CountPendingInvitations(ctx context.Context, projectID string, now time.Time) (int64, error)
+	// HasPendingUserActivation reports whether the project already has a
+	// pending, unexpired user_activation invitation for userID. Call it under
+	// LockProject with the create so the one-per-user rule holds.
+	HasPendingUserActivation(ctx context.Context, projectID, userID string, now time.Time) (bool, error)
 }
 
 type ClaimStatements interface {

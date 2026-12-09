@@ -25547,6 +25547,26 @@
           }
         ]
       },
+      "inv-pending_exists": {
+        "description": "A pending user_activation invitation already exists for this user\n\nError code: inv.pending_exists\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.pending_exists"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "inv-pending_limit": {
         "description": "The project has reached its pending invitation limit\n\nError code: inv.pending_limit\n",
         "allOf": [
@@ -31147,6 +31167,13 @@
         "value": {
           "code": "inv.login_url_required",
           "message": "set the project's invitation_login_url before inviting a user to activate"
+        }
+      },
+      "inv-pending_exists": {
+        "summary": "inv.pending_exists",
+        "value": {
+          "code": "inv.pending_exists",
+          "message": "a pending user_activation invitation already exists for this user"
         }
       },
       "inv-pending_limit": {
@@ -41423,6 +41450,9 @@
                   "$ref": "#/components/schemas/inv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-pending_exists"
+                },
+                {
                   "$ref": "#/components/schemas/inv-pending_limit"
                 },
                 {
@@ -41450,6 +41480,9 @@
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
@@ -41469,6 +41502,7 @@
                   "inv.login_url_invalid": "#/components/schemas/inv-login_url_invalid",
                   "inv.login_url_required": "#/components/schemas/inv-login_url_required",
                   "inv.not_found": "#/components/schemas/inv-not_found",
+                  "inv.pending_exists": "#/components/schemas/inv-pending_exists",
                   "inv.pending_limit": "#/components/schemas/inv-pending_limit",
                   "inv.permission_denied": "#/components/schemas/inv-permission_denied",
                   "inv.platform_required": "#/components/schemas/inv-platform_required",
@@ -41478,6 +41512,7 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable",
+                  "user.not_found": "#/components/schemas/user-not_found",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
@@ -41522,6 +41557,9 @@
               "inv.not_found": {
                 "$ref": "#/components/examples/inv-not_found"
               },
+              "inv.pending_exists": {
+                "$ref": "#/components/examples/inv-pending_exists"
+              },
               "inv.pending_limit": {
                 "$ref": "#/components/examples/inv-pending_limit"
               },
@@ -41548,6 +41586,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"

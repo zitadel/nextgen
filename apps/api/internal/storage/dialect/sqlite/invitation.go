@@ -28,6 +28,11 @@ const (
 		` WHERE project_id = ? AND id = ? AND status <> 'accepted'`
 	countPendingInvitationsStmt = `SELECT count(*) FROM invitations` +
 		` WHERE project_id = ? AND status = 'pending' AND expires_at > ?`
+	// Uses idx_invitations_project_type_user (project_id, type, json_extract user_id).
+	hasPendingUserActivationStmt = `SELECT EXISTS (` +
+		`SELECT 1 FROM invitations` +
+		` WHERE project_id = ? AND type = 'user_activation' AND status = 'pending'` +
+		` AND expires_at > ? AND json_extract(payload, '$.user_id') = ?)`
 )
 
 type invitationStatements struct{ statement }
@@ -132,6 +137,15 @@ func (s invitationStatements) CountPendingInvitations(ctx context.Context, proje
 		return 0, wrapError(err)
 	}
 	return count, nil
+}
+
+// HasPendingUserActivation implements [service.InvitationStatements].
+func (s invitationStatements) HasPendingUserActivation(ctx context.Context, projectID, userID string, now time.Time) (bool, error) {
+	var found bool
+	if err := s.client.QueryRow(ctx, hasPendingUserActivationStmt, projectID, now.UnixNano(), userID).Scan(&found); err != nil {
+		return false, wrapError(err)
+	}
+	return found, nil
 }
 
 func (s invitationStatements) queryOne(ctx context.Context, query string, args ...any) (*domain.Invitation, error) {

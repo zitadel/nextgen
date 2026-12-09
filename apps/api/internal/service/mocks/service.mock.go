@@ -5969,6 +5969,45 @@ func (c *MockAllStatementsHasAuthzProjectFootholdCall) DoAndReturn(f func(contex
 	return c
 }
 
+// HasPendingUserActivation mocks base method.
+func (m *MockAllStatements) HasPendingUserActivation(ctx context.Context, projectID, userID string, now time.Time) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasPendingUserActivation", ctx, projectID, userID, now)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasPendingUserActivation indicates an expected call of HasPendingUserActivation.
+func (mr *MockAllStatementsMockRecorder) HasPendingUserActivation(ctx, projectID, userID, now any) *MockAllStatementsHasPendingUserActivationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPendingUserActivation", reflect.TypeOf((*MockAllStatements)(nil).HasPendingUserActivation), ctx, projectID, userID, now)
+	return &MockAllStatementsHasPendingUserActivationCall{Call: call}
+}
+
+// MockAllStatementsHasPendingUserActivationCall wrap *gomock.Call
+type MockAllStatementsHasPendingUserActivationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsHasPendingUserActivationCall) Return(arg0 bool, arg1 error) *MockAllStatementsHasPendingUserActivationCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsHasPendingUserActivationCall) Do(f func(context.Context, string, string, time.Time) (bool, error)) *MockAllStatementsHasPendingUserActivationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsHasPendingUserActivationCall) DoAndReturn(f func(context.Context, string, string, time.Time) (bool, error)) *MockAllStatementsHasPendingUserActivationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Heartbeat mocks base method.
 func (m *MockAllStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
 	m.ctrl.T.Helper()

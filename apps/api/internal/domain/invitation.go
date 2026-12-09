@@ -95,6 +95,12 @@ func ErrInvitationUserAlreadyActive() Error {
 	return newError(PrefixInvitation.ErrorCodePrefix("user_already_active"), "the user already has a sign-in method", nil, nil)
 }
 
+// ErrInvitationPendingExists refuses a second live user_activation link for
+// the same user (one pending, unexpired activation invite per user).
+func ErrInvitationPendingExists() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("pending_exists"), "a pending user_activation invitation already exists for this user", nil, nil)
+}
+
 // ErrInvitationRedeemViaFlow refuses accept/reject for user_activation: those
 // invitations are redeemed in the login flow, not on the accept page.
 func ErrInvitationRedeemViaFlow() Error {
