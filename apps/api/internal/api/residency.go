@@ -26,10 +26,7 @@ func (h *Handler) GetResidencies(_ context.Context) (api.GetResidenciesRes, erro
 // cell (?cell=) is for platform operators only, so cells stay an operator's
 // concern and can be split or moved without any client noticing.
 func (h *Handler) placeProject(ctx context.Context, residency api.OptResidencyID) (string, error) {
-	return h.placeProjectIn(ctx, h.cell.Config(), residency)
-}
-
-func (h *Handler) placeProjectIn(ctx context.Context, cfg cell.Config, residency api.OptResidencyID) (string, error) {
+	cfg := h.cell.Config()
 	if cellID := cell.RequestedCell(ctx); cellID != "" {
 		ok, err := h.createdByOperator(ctx)
 		if err != nil {

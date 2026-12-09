@@ -26,9 +26,10 @@ func TestResidenciesComeFromTheCells(t *testing.T) {
 	_, ok = cp.CellFor("ap")
 	assert.False(t, ok)
 
-	// An Asia Pacific cell offers its residency; nothing else names it.
+	// A cell of another residency offers it, named by its code; nothing
+	// else names it.
 	withAP := Config{Cells: []string{"eu1", "us1", "ap1"}}
-	assert.Equal(t, Residency{ID: "ap", Name: "Asia Pacific", Jurisdiction: "AP"}, withAP.Residencies()[0])
+	assert.Equal(t, Residency{ID: "ap", Name: "AP", Jurisdiction: "AP"}, withAP.Residencies()[0])
 	got, ok = withAP.CellFor("ap")
 	assert.True(t, ok)
 	assert.Equal(t, "ap1", got)

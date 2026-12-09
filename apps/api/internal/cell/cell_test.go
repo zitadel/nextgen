@@ -70,13 +70,12 @@ func TestSecretOf(t *testing.T) {
 
 func TestRequestProject(t *testing.T) {
 	for path, want := range map[string]string{
-		"/oauth/proj_01ABC/.well-known/openid-configuration": "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/users/me":               "proj_01ABC",
-		"/api/v1/projects/proj_01ABC":                        "",
-		"/api/v1/projects/proj_01ABC/members":                "proj_01ABC",
-		"/oauth/not-a-project/x":                             "",
-		"/livez":                                             "",
+		"/api/v1/projects/proj_01ABC/origins":  "proj_01ABC",
+		"/api/v1/projects/proj_01ABC/users/me": "proj_01ABC",
+		"/api/v1/projects/proj_01ABC":          "",
+		"/api/v1/projects/proj_01ABC/members":  "proj_01ABC",
+		"/oauth/proj_01ABC/x":                  "",
+		"/livez":                               "",
 	} {
 		got, ok := requestProject(path)
 		assert.Equal(t, want != "", ok, path)

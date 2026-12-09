@@ -315,17 +315,13 @@ type resourceAccessStmts interface {
 	service.ResourceScopeStatements
 }
 
-// requireResourceAccess resolves path.id via resource_scope_index (project-scoped
-// when the credential carries project_id), then runs the project-scoped Check.
-// RSI miss on read/write → resource 404; on delete → errResourceGone for
-// operators (handlers map to 204), else readMiss. Returns project_id for DAL calls.
-func (h *Handler) requireResourceAccess(ctx context.Context, resourceID string, res resourceAccess, op accessOp) (projectID string, err error) {
-	return h.requireResourceAccessInProject(ctx, "", resourceID, res, op)
-}
-
-// requireResourceAccessInProject is requireResourceAccess for ids that are unique only
-// within a project (schemas): projectHint, when set, names the project to
-// resolve the id in instead of the credential's own. A schema id under one of
+// requireResourceAccessInProject resolves path.id via resource_scope_index
+// (project-scoped when the credential carries project_id), then runs the
+// project-scoped Check. RSI miss on read/write → resource 404; on delete →
+// errResourceGone for operators (handlers map to 204), else readMiss. Returns
+// project_id for DAL calls. projectHint, when set, names the project to
+// resolve the id in instead of the credential's own (schema ids are unique
+// only within a project). A schema id under one of
 // the built-in bases is looked up under every base the namespace knows,
 // because the index holds the row's own spelling only.
 func (h *Handler) requireResourceAccessInProject(ctx context.Context, projectHint, resourceID string, res resourceAccess, op accessOp) (projectID string, err error) {
@@ -394,8 +390,8 @@ func requireResourceAccess(ctx context.Context, stmts resourceAccessStmts, proje
 	return requireResourceAccessAmong(ctx, stmts, projectHint, []string{resourceID}, res, op)
 }
 
-// requireResourceAccessAmong is requireResourceAccess for a resource that may
-// be indexed under any of several ids (a built-in schema's `$id` under each
+// requireResourceAccessAmong checks access to a resource that may be indexed
+// under any of several ids (a built-in schema's `$id` under each
 // of its bases): the first id with an index row is the resource; the first
 // id names it in a miss.
 func requireResourceAccessAmong(ctx context.Context, stmts resourceAccessStmts, projectHint string, ids []string, res resourceAccess, op accessOp) (string, error) {

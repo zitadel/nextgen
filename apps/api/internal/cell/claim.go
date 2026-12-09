@@ -214,10 +214,5 @@ func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte
 	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), purpose+cellID+"."+ts+"."+bodyHash(question)))) {
 		return "", errors.New("cell: check signature does not hold")
 	}
-	for _, known := range c.Cells {
-		if known == cellID {
-			return known, nil
-		}
-	}
-	return "", errors.New("cell: check bearer names no known cell")
+	return cellID, nil
 }

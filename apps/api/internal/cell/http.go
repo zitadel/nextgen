@@ -20,6 +20,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 const (
@@ -826,7 +827,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		}
 	}
 	out.Header.Set(RelayedHeader, cfg.signRelayed(cellID, time.Now()))
-	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {
+	if v := cfg.signClientIP(cellID, httputil.ClientIP(r), time.Now()); v != "" {
 		out.Header.Set(ClientIPHeader, v)
 	}
 	if cfg.Bypass != "" {
@@ -1008,7 +1009,7 @@ func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, ove
 		// here signed it, signed again for the control plane: past the
 		// edge the request comes from this function.
 		out.Header.Del(ClientIPHeader)
-		if v := cfg.signClientIP(ControlPlanePath, requestClientIP(cfg.trustClientIP(r, ControlPlanePath, now)), now); v != "" {
+		if v := cfg.signClientIP(ControlPlanePath, httputil.ClientIP(cfg.trustClientIP(r, ControlPlanePath, now)), now); v != "" {
 			out.Header.Set(ClientIPHeader, v)
 		}
 	} else {
@@ -1095,16 +1096,8 @@ func servedProject(r *http.Request, secretProject string) string {
 }
 
 // requestProject is the project a request to a cell names by its path: a
-// project's resources (/api/v1/projects/{id}/...), or a project's OAuth
-// endpoints (/oauth/{id}/...), which carry no credential.
+// project's resources (/api/v1/projects/{id}/...).
 func requestProject(path string) (string, bool) {
-	if rest, ok := strings.CutPrefix(path, "/oauth/"); ok {
-		id, _, _ := strings.Cut(rest, "/")
-		if !domain.ValidCellSecretProject(id) {
-			return "", false
-		}
-		return id, true
-	}
 	rest, ok := strings.CutPrefix(path, apiPrefix)
 	if !ok {
 		return "", false

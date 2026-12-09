@@ -40,12 +40,6 @@ func isPlatformProcess() bool {
 	return role == platformRole || role == platformAloneRole
 }
 
-// besideCell reports whether this launcher is the control plane a lead's
-// launcher started beside its cell, sharing its function.
-func besideCell() bool {
-	return strings.TrimSpace(os.Getenv(launcherRoleVar)) == platformRole
-}
-
 // validLead is a cell id the lead can name: it becomes a path segment.
 var validLead = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}$`)
 

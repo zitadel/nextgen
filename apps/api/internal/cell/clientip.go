@@ -59,12 +59,6 @@ func (c Config) trustClientIP(r *http.Request, self string, now time.Time) *http
 	return r.WithContext(httputil.WithVerifiedClientIP(r.Context(), parts[0]))
 }
 
-// requestClientIP is the caller's address as the server reads it
-// (httputil.ClientIP).
-func requestClientIP(r *http.Request) string {
-	return httputil.ClientIP(r)
-}
-
 // signRelayed is the RelayedHeader value for a relay to target: a time and
 // its signature, keyed for the receiver. Without the hop secret it is a bare
 // marker no receiver believes.

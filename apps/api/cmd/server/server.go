@@ -1909,20 +1909,13 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	if !applyMigrations {
 		return pool, nil
 	}
-	rt := cfg.cellRuntime()
-	// The control plane's read views would hold on to the columns a migration
-	// changes; Migrate below makes them again.
-	if err := rt.BeforeMigrate(ctx); err != nil {
-		_ = pool.Close(ctx)
-		return nil, err
-	}
 	if err := pool.Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}
 	// The control plane's cell tables, in the database its cell
 	// configuration names (nothing outside a control plane).
-	if err := rt.Migrate(ctx); err != nil {
+	if err := cfg.cellRuntime().Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}

@@ -186,9 +186,6 @@ func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, 
 // Migrate creates the control plane's cell tables (see migrate).
 func (rt *Runtime) Migrate(ctx context.Context) error { return migrate(ctx, rt.Config()) }
 
-// BeforeMigrate drops what blocks the server's migrations (see beforeMigrate).
-func (rt *Runtime) BeforeMigrate(ctx context.Context) error { return beforeMigrate(ctx, rt.Config()) }
-
 // LogPlatformMode says at start which of the control plane's databases this
 // server reads.
 func (rt *Runtime) LogPlatformMode() { logPlatformMode(rt.Config()) }

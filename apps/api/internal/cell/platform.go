@@ -148,23 +148,6 @@ CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_platform_epoch (
 );
 INSERT INTO zitadel_nextgen.cell_platform_epoch (id) VALUES (true) ON CONFLICT (id) DO NOTHING`
 
-// readViewsDDL is the read contract cells hold the control plane to: one view
-// per control-plane table in cp_read_v1, so the control plane can change a
-// table (expand, then contract) while cells of the previous version read the
-// view. v1 covers every table, since a cell runs the control plane's own
-// read code; the cells' reader still reads the tables themselves.
-// BeforeMigrate drops the views before the server's migrations so they never
-// block one.
-const readViewsDDL = `CREATE SCHEMA IF NOT EXISTS cp_read_v1;
-DO $$
-DECLARE t text;
-BEGIN
-	FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'zitadel_nextgen' LOOP
-		EXECUTE format('DROP VIEW IF EXISTS cp_read_v1.%I', t);
-		EXECUTE format('CREATE VIEW cp_read_v1.%I AS SELECT * FROM zitadel_nextgen.%I', t, t);
-	END LOOP;
-END $$`
-
 // Platform is a cell's reader of the control plane's database: its region's
 // copy, and the primary for what the copy
 // does not have or when it falls behind.
@@ -447,13 +430,6 @@ func (p *Platform) loop() {
 	}
 }
 
-// probe reads the primary, then the copy: the state both give. Called with
-// probeMu held (the tests, a first read).
-func (p *Platform) probe(ctx context.Context) platformState {
-	p.storePrimary(p.readBeat(ctx, p.primaryPool, primaryProbeTimeout))
-	return p.probeReplica(ctx)
-}
-
 // refreshPrimary starts a read of the primary when the last is older than
 // primaryProbeEvery and none runs.
 func (p *Platform) refreshPrimary() {
@@ -648,11 +624,6 @@ func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmV
 	}
 	b.tokens--
 	return ConfirmAsk
-}
-
-// allow is decide for tests: true only for ConfirmAsk.
-func (c *confirmer) allow(key string, now time.Time) bool {
-	return c.decide(ConfirmCredential, key, now) == ConfirmAsk
 }
 
 func (c *confirmer) negative(key string, now time.Time) {

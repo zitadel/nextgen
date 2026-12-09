@@ -71,7 +71,7 @@ func TestALeadWithoutItsCellRunsTheControlPlaneAlone(t *testing.T) {
 	stampCell(t, "eu1")
 	require.NoError(t, settleCell())
 	assert.True(t, isPlatformProcess())
-	assert.False(t, besideCell())
+	assert.NotEqual(t, platformRole, os.Getenv(launcherRoleVar))
 	assert.Equal(t, "", cellID())
 	assert.Equal(t, "eu1", os.Getenv(platformLeadVar), "the control plane strips the lead's path")
 	assert.Empty(t, os.Getenv("NEXTGEN_CELL_ID"))
