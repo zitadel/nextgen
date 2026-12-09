@@ -55,10 +55,30 @@ reads need an image built for one cell (`NEXTGEN_CELL` at build, as
 `NEXTGEN_CELL_ID` at runtime serves that cell only, like the bare server
 above.
 
+The Go server is the whole API, but not the whole hosted cloud: the bot
+check (BotID) in front of the sign-in widget's calls, the billing and CRM
+workflows (Workflow SDK) and the hourly usage report live in
+`apps/cloud-functions`, which runs only on Vercel. When the API moves to
+AWS, keep that app on Vercel with `CLOUD_ZITADEL_URL` naming the API, or
+replace those parts; without that app none of them runs.
+
 ## Environment
 
 Every server reads its database and master key as a single server does
-([configuration](../quick-start/configuration.md)). The cell layer adds:
+([configuration](../quick-start/configuration.md)). For a deployment people
+can sign in to, every server, the control plane and each cell, also needs:
+
+| Variable | Why |
+| --- | --- |
+| a master key | `server.master_keys` in the config file (`--config`), or a key file in `<server.data_dir>/master-keys/`; no environment variable sets it ([Encryption keys](../quick-start/configuration.md#encryption-keys)). Set `NEXTGEN_SERVER_GENERATE_MASTER_KEY=false`, so a server without one fails instead of minting one in its container (`nextgen seed` never mints one) |
+| `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true` | the platform project people sign in to. A cell checks personal access tokens and the platform's access tokens only with it |
+| `NEXTGEN_SERVER_PUBLIC_BASE` | the edge's origin, `https://auth.example.com`, the same on every server: the platform's issuer is derived from it, and a cell checks access tokens against that issuer |
+| `NEXTGEN_OAUTH_ENABLED=true` | the platform's OAuth issuer, which the CLI and MCP clients sign in with; a cell needs it to check the access tokens it signs |
+| `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED=true` | only where people use personal access tokens |
+| `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` | how many `X-Forwarded-For` entries the proxies in front append ([Edge routing](#edge-routing)) |
+
+The control plane also takes `NEXTGEN_PLATFORM_OPERATORS`, the user ids
+that administer every project, which its seeding grants. The cell layer adds:
 
 | Variable | Control plane | Cell |
 | --- | --- | --- |
@@ -135,9 +155,15 @@ Every server reads its database and master key as a single server does
 1. Migrate the control plane: `nextgen migrate` with the control plane's
    environment. Besides the server's tables it makes the registry and the
    heartbeat. Run it before any new control plane serves.
-2. Seed it once: `nextgen seed`.
+2. Seed it: `nextgen seed --config <file>`, with `--user-file` for the
+   bootstrap admin, whom `NEXTGEN_PLATFORM_OPERATORS` names. It creates the
+   platform project and the admin, and changes nothing on a second run.
 3. Migrate each cell: `nextgen migrate` with the cell's environment. It makes
-   the cell's tables and its event queue in its own database.
+   the cell's tables and its event queue in its own database. Then seed it
+   with its environment and no `--user-file`: a server with
+   `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT` that starts with `--seed=false`
+   does not start where its database has no platform project. The platform's
+   people, sessions and tokens stay in the control plane.
 4. Start the control plane, then the cells: `nextgen server --seed=false`.
    A cell started first serves its projects, but platform calls through it
    fail until the control plane is up. A cell whose own database is down
@@ -175,6 +201,18 @@ control plane saves that hop per asset.
 - Keep the `Host` and `Origin` headers as the browser sent them, and pass the
   client address in `X-Forwarded-For`. A cookie request whose origin is not
   the host it reached is refused (`cell.origin`).
+- Set `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` on every server to the number of
+  `X-Forwarded-For` entries the proxies in front append, counted from the
+  right: `1` behind an AWS ALB, `2` with CloudFront in front of it. The
+  default, `0`, takes the first entry, which is right only behind an edge
+  that overwrites the header (Vercel); behind one that appends, the caller
+  chooses the address that rate limits and audit events record, and that a
+  relay signs onward.
+- A CDN in front (CloudFront) may cache only what a project's edge cache
+  policy allows: an answer it keeps out of shared caches says
+  `Cache-Control: private` (`private, no-store` where the server set none)
+  and `CDN-Cache-Control: no-store`. Give the CDN a cache policy that
+  honours the origin's `Cache-Control`.
 - The edge needs no rule for the `zitadel_fresh` cookie: on Vercel the cell
   reads it to send a browser's reads to the lead for 5 s after it wrote. With
   the control plane as its own server every platform read goes to it
