@@ -80,7 +80,7 @@ type ProjectStatus =
  * A record that says unclaimed is checked with that server
  * ({@link Claim.confirmed}), so a claim made from another machine shows.
  *
- * @param cwd - The directory whose project is read.
+ * @param folder - The folder whose project is read.
  * @param issuer - The issuer to report for a configured project.
  * @param resolvedProjectId - The project the environment resolved to, if any.
  * @param named - Set when the run named an environment other than the default
@@ -90,13 +90,13 @@ type ProjectStatus =
  * @returns The project's lifecycle and what the status shows for it.
  */
 async function projectStatus(
-  cwd: string,
+  folder: Folder,
   issuer: string | undefined,
   resolvedProjectId: string | undefined,
   named: { name: string; envFile?: string } | undefined,
   signal: AbortSignal,
 ): Promise<ProjectStatus> {
-  if (!(await Project.at(Folder.of(cwd)).hasConfig())) {
+  if (!(await Project.at(folder).hasConfig())) {
     return {
       lifecycle: "not-configured",
       message: "zitadel.json has not been created yet.",
@@ -116,9 +116,9 @@ async function projectStatus(
         };
   }
 
-  const config = await Project.at(Folder.of(cwd)).config();
-  const secret = (await Project.at(Folder.of(cwd)).hasSecret())
-    ? await Project.at(Folder.of(cwd)).secret()
+  const config = await Project.at(folder).config();
+  const secret = (await Project.at(folder).hasSecret())
+    ? await Project.at(folder).secret()
     : undefined;
   if (secret === undefined && resolvedProjectId === undefined) {
     return {
@@ -425,7 +425,7 @@ export default class Status extends Telemetered(ProjectCommand) {
     const serverLifecycle = server.lifecycle;
 
     const project = await projectStatus(
-      this.cwd,
+      this.folder,
       this.environment.values.ZITADEL_ISSUER?.value,
       this.environment.values.ZITADEL_PROJECT_ID?.value,
       this.environment.envFile !== undefined || this.environment.name.value !== "development"

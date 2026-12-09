@@ -1,7 +1,6 @@
 import { relative, sep } from "node:path";
 import { Flags } from "@oclif/core";
 
-import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 import { log } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -308,7 +307,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
     plan: ScaffoldPlan;
     planned: ScaffoldResult;
   }> {
-    await refuseOutsideProject(this.cwd, NEEDS_A_PROJECT);
+    await refuseOutsideProject(this.folder, NEEDS_A_PROJECT);
     const framework = (await Project.at(this.folder).config()).frameworkId;
     if (framework === undefined) {
       throw refusalError(NOT_A_PROJECT_REFUSAL, { why: NEEDS_A_PROJECT });
@@ -324,7 +323,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       });
     }
     for (const config of TestKit.CONFIG_NAMES) {
-      if (config !== TestKit.CONFIG && (await Folder.of(this.cwd).stat(config)) !== undefined) {
+      if (config !== TestKit.CONFIG && (await this.folder.stat(config)) !== undefined) {
         throw refusalError(PLAYWRIGHT_CONFIG_REFUSAL, { config });
       }
     }

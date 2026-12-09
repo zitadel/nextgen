@@ -1,6 +1,6 @@
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Project } from "@/lib/project";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 
 /**
  * How a command that needs a project refuses a directory `setup` has not made
@@ -13,19 +13,19 @@ export const NOT_A_PROJECT_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * Refuses `cwd` unless `setup` made it a project, that is, it holds a
+ * Refuses a folder unless `setup` made it a project, that is, it holds a
  * `zitadel.json`.
  *
  * @remarks
  * For a command that creates files under `.zitadel/`. One that edits an
  * existing file already fails on the missing file.
  *
- * @param cwd - The directory the command runs in.
+ * @param folder - The folder the command runs in.
  * @param why - What the command needs the project for, for the hint.
  * @throws {@link ZitadelError} `E_VALIDATION` when it is not a project.
  */
-export async function refuseOutsideProject(cwd: string, why: string): Promise<void> {
-  if (!(await Project.at(Folder.of(cwd)).hasConfig())) {
+export async function refuseOutsideProject(folder: Folder, why: string): Promise<void> {
+  if (!(await Project.at(folder).hasConfig())) {
     throw refusalError(NOT_A_PROJECT_REFUSAL, { why });
   }
 }

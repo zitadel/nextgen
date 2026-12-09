@@ -863,7 +863,7 @@ export default class Doctor extends Telemetered(
     const developmentEnvFile = join(this.cwd, ".env.development.local");
     const namesProject =
       projectId !== undefined &&
-      (await Folder.of(this.cwd).stat(".env.development.local")) !== undefined &&
+      (await this.folder.stat(".env.development.local")) !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
         cwd: dirname(developmentEnvFile),

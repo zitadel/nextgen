@@ -136,7 +136,7 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
     readonly switched: boolean;
     readonly written: readonly string[];
   }> {
-    await refuseOutsideProject(this.cwd, "the OAuth settings live under .zitadel/.");
+    await refuseOutsideProject(this.folder, "the OAuth settings live under .zitadel/.");
     const store = new DiskStore(this.cwd);
     const config = (await ZitadelConfig.loadKinds(store, ["oauth"]))
       .refuseBroken(store)

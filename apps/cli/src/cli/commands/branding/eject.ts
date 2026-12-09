@@ -14,7 +14,6 @@ import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-
 
 import { ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
@@ -233,7 +232,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     if (flags.design !== undefined && !isBrandingDesign(flags.design)) {
       throw refusalError(RETIRED_DESIGN_REFUSAL, { design: flags.design });
     }
-    await refuseOutsideProject(this.cwd, "branding files live under .zitadel/.");
+    await refuseOutsideProject(this.folder, "branding files live under .zitadel/.");
     const design =
       flags.design ??
       (this.nonInteractive
@@ -256,7 +255,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     });
     const { branding, template } = getDefaultBrandingConfig(design);
 
-    const folder = Folder.of(this.cwd);
+    const folder = this.folder;
     const filesWritten: string[] = [];
     /**
      * Writes one file of the design, or notes that it would be written on a dry run.

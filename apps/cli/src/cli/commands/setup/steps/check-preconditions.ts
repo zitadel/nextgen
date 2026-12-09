@@ -174,8 +174,9 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
         cwd: meta.cwd,
       });
     }
-    const configured = await Project.at(Folder.of(meta.cwd)).hasConfig();
-    if (!configured && (await Project.at(Folder.of(meta.cwd)).hasSecret())) {
+    const project = Project.at(Folder.of(meta.cwd));
+    const configured = await project.hasConfig();
+    if (!configured && (await project.hasSecret())) {
       throw refusalError(SECRET_WITHOUT_CONFIG_REFUSAL, {});
     }
     if (!configured && flags.git !== false) {
