@@ -499,6 +499,19 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("keeps the sign-out error once a read that began before it answers", async ({ heldRead }) => {
+    revokeStatus = 500;
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    heldRead.release();
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent).toContain("Sign-out failed");
+  });
+
   it("drops the answer of a read that began before the sign-out", async ({ heldRead }) => {
     const element = mount();
     await element.updateComplete;

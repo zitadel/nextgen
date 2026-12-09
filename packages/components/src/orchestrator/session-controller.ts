@@ -87,11 +87,12 @@ export class SessionController implements ReactiveController {
   private currentRead?: AbortController;
 
   /**
-   * Reads the identity again once another tab has changed the session.
+   * Drops the error shown and reads the identity again once another tab has changed the session.
    *
    * @returns Nothing; the read runs in the background.
    */
   private readonly onSessionChanged = (): void => {
+    this.errorMessage = "";
     this.restartRead();
   };
 
@@ -264,7 +265,9 @@ export class SessionController implements ReactiveController {
       if (signal.aborted) {
         return;
       }
-      this.errorMessage = "";
+      if (this.errorMessage === FAILURE_MESSAGE.load) {
+        this.errorMessage = "";
+      }
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
         this.clearIdentity();
