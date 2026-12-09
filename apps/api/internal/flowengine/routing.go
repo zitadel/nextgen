@@ -248,8 +248,7 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 			})
 			if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) ||
 				errors.Is(err, domain.ErrInvitationNotFound()) ||
-				errors.Is(err, domain.ErrInvitationNotPending()) ||
-				errors.Is(err, domain.ErrInvitationRedeemViaFlow()) {
+				errors.Is(err, domain.ErrInvitationNotPending()) {
 				clearUserBoundState(state)
 				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorInvalidInvitation, err)}, nil
 			}

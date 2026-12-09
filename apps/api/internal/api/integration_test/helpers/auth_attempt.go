@@ -5,7 +5,6 @@ package helpers
 import (
 	"testing"
 
-	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -15,15 +14,13 @@ func (h *Harness) EnsureAuthAttemptService(t testing.TB) service.AuthAttemptServ
 	defer h.authAttemptService.mutex.Unlock()
 
 	if h.authAttemptService.value == nil {
-		platformID := h.platformProjectID(t)
 		h.authAttemptService.value = service.NewAuthAttemptService(
 			h.EnsureServiceDB(t),
 			service.SessionStatementsResolver{Pool: h.EnsureServiceDB(t)},
 			service.UserStatementsLookup{Pool: h.EnsureServiceDB(t)},
 			h.EnsureProjectHashers(t),
 			h.ensureHasher(t),
-			api.ProjectRoleCheck(platformID),
-			platformID,
+			h.EnsureInvitationService(t),
 		)
 	}
 	return h.authAttemptService.value

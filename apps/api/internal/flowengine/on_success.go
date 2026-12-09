@@ -30,7 +30,8 @@ func (createUserHandler) run(r *Runtime, pc *processCtx, resolved domain.FlowRes
 }
 
 // resetCredentialHandler handles reset_credential: the service sets a
-// password on the resolved user and records the password factor.
+// password on the resolved invitee and records the password factor.
+// Invite-only until recovery ships.
 type resetCredentialHandler struct{}
 
 func (resetCredentialHandler) run(r *Runtime, pc *processCtx, resolved domain.FlowResolvedFields) (StepResult, error) {

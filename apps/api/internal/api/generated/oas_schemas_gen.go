@@ -42116,8 +42116,9 @@ type FlowDefinitionStep struct {
 	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
 	//    the values the step collected, and links it to that identity. A unique value another user holds
 	//    binds that user and routes user_already_exists instead.
-	//  - reset_credential: sets a password on the resolved user (invite / recovery) and records the
-	//    password factor on the auth attempt.
+	//  - reset_credential: sets a password on the resolved user and records the password factor on the
+	//    auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+	//    (recovery is not shipped yet).
 	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
 	// Marks this as a terminal step. Tells the frontend what to do:
 	//
@@ -42291,8 +42292,9 @@ func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
 //   - create_user_with_sso: creates the user record from the identity an external provider returned and
 //     the values the step collected, and links it to that identity. A unique value another user holds
 //     binds that user and routes user_already_exists instead.
-//   - reset_credential: sets a password on the resolved user (invite / recovery) and records the
-//     password factor on the auth attempt.
+//   - reset_credential: sets a password on the resolved user and records the password factor on the
+//     auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+//     (recovery is not shipped yet).
 type FlowDefinitionStepOnSuccess string
 
 const (
@@ -49662,6 +49664,7 @@ type GetFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInvalid                  InvInvalid
 	InvInviterNotAdmin          InvInviterNotAdmin
 	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
@@ -49721,6 +49724,7 @@ const (
 	IdpScopesMissingOpenidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "internal"
 	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
+	InvInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "inv.invalid"
 	InvInviterNotAdminGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "inv.inviter_not_admin"
 	InvProjectUnclaimedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
@@ -49909,6 +49913,11 @@ func (s GetFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether GetFlowStepErrorResponse is TknInvalid.
 func (s GetFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidGetFlowStepErrorResponse
+}
+
+// IsInvInvalid reports whether GetFlowStepErrorResponse is InvInvalid.
+func (s GetFlowStepErrorResponse) IsInvInvalid() bool {
+	return s.Type == InvInvalidGetFlowStepErrorResponse
 }
 
 // IsInvInviterNotAdmin reports whether GetFlowStepErrorResponse is InvInviterNotAdmin.
@@ -50712,6 +50721,27 @@ func (s GetFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidGetFlowStepErrorResponse(v TknInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvInvalid sets GetFlowStepErrorResponse to InvInvalid.
+func (s *GetFlowStepErrorResponse) SetInvInvalid(v InvInvalid) {
+	s.Type = InvInvalidGetFlowStepErrorResponse
+	s.InvInvalid = v
+}
+
+// GetInvInvalid returns InvInvalid and true boolean if GetFlowStepErrorResponse is InvInvalid.
+func (s GetFlowStepErrorResponse) GetInvInvalid() (v InvInvalid, ok bool) {
+	if !s.IsInvInvalid() {
+		return v, false
+	}
+	return s.InvInvalid, true
+}
+
+// NewInvInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvInvalid.
+func NewInvInvalidGetFlowStepErrorResponse(v InvInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvInvalid(v)
 	return s
 }
 
@@ -129549,6 +129579,7 @@ type SubmitFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInvalid                  InvInvalid
 	InvInviterNotAdmin          InvInviterNotAdmin
 	InvNotFound                 InvNotFound
 	InvProjectUnclaimed         InvProjectUnclaimed
@@ -129612,6 +129643,7 @@ const (
 	IdpScopesMissingOpenidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "internal"
 	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
+	InvInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "inv.invalid"
 	InvInviterNotAdminSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "inv.inviter_not_admin"
 	InvNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "inv.not_found"
 	InvProjectUnclaimedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "inv.project_unclaimed"
@@ -129808,6 +129840,11 @@ func (s SubmitFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether SubmitFlowStepErrorResponse is TknInvalid.
 func (s SubmitFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidSubmitFlowStepErrorResponse
+}
+
+// IsInvInvalid reports whether SubmitFlowStepErrorResponse is InvInvalid.
+func (s SubmitFlowStepErrorResponse) IsInvInvalid() bool {
+	return s.Type == InvInvalidSubmitFlowStepErrorResponse
 }
 
 // IsInvInviterNotAdmin reports whether SubmitFlowStepErrorResponse is InvInviterNotAdmin.
@@ -130647,6 +130684,27 @@ func (s SubmitFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidSubmitFlowStepErrorResponse(v TknInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvInvalid sets SubmitFlowStepErrorResponse to InvInvalid.
+func (s *SubmitFlowStepErrorResponse) SetInvInvalid(v InvInvalid) {
+	s.Type = InvInvalidSubmitFlowStepErrorResponse
+	s.InvInvalid = v
+}
+
+// GetInvInvalid returns InvInvalid and true boolean if SubmitFlowStepErrorResponse is InvInvalid.
+func (s SubmitFlowStepErrorResponse) GetInvInvalid() (v InvInvalid, ok bool) {
+	if !s.IsInvInvalid() {
+		return v, false
+	}
+	return s.InvInvalid, true
+}
+
+// NewInvInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvInvalid.
+func NewInvInvalidSubmitFlowStepErrorResponse(v InvInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvInvalid(v)
 	return s
 }
 

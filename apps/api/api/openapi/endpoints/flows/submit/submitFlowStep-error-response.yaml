@@ -39,6 +39,7 @@ content:
         - $ref: '../../../components/schemas/errors/idp-scopes_missing_openid.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/tkn-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/inv-invalid.yaml'
         - $ref: '../../../components/schemas/errors/inv-inviter_not_admin.yaml'
         - $ref: '../../../components/schemas/errors/inv-not_found.yaml'
         - $ref: '../../../components/schemas/errors/inv-project_unclaimed.yaml'
@@ -98,6 +99,7 @@ content:
           idp.scopes_missing_openid: '../../../components/schemas/errors/idp-scopes_missing_openid.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           tkn.invalid: '../../../components/schemas/errors/tkn-invalid.yaml'
+          inv.invalid: '../../../components/schemas/errors/inv-invalid.yaml'
           inv.inviter_not_admin: '../../../components/schemas/errors/inv-inviter_not_admin.yaml'
           inv.not_found: '../../../components/schemas/errors/inv-not_found.yaml'
           inv.project_unclaimed: '../../../components/schemas/errors/inv-project_unclaimed.yaml'
@@ -190,6 +192,8 @@ content:
         $ref: '../../../components/examples/errors/internal.yaml'
       tkn.invalid:
         $ref: '../../../components/examples/errors/tkn-invalid.yaml'
+      inv.invalid:
+        $ref: '../../../components/examples/errors/inv-invalid.yaml'
       inv.inviter_not_admin:
         $ref: '../../../components/examples/errors/inv-inviter_not_admin.yaml'
       inv.not_found:

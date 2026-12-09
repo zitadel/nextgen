@@ -328,15 +328,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
-	authAttemptSvc := service.NewAuthAttemptService(
-		serviceDBPool,
-		sessionResolver,
-		userLookup,
-		projectHashers,
-		passwordHasher,
-		api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
-		cfg.Platform.ResolvedProjectID(),
-	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
@@ -370,7 +361,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	// InvitationService owns accept adminz; auth attempts and reset_credential
+	// call its AcceptUserActivation completer instead of holding ProjectRoleCheck.
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	authAttemptSvc := service.NewAuthAttemptService(
+		serviceDBPool,
+		sessionResolver,
+		userLookup,
+		projectHashers,
+		passwordHasher,
+		invitationService,
+	)
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -524,24 +525,23 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:      secretScopes,
-		NoConsentSkip:     !cfg.OAuth.ConsentSkip,
-		DB:                serviceDBPool,
-		Schemas:           storageSchemaResolver,
-		SchemaStore:       schemaStore,
-		AuthAttempts:      authAttemptSvc,
-		AuthRequests:      authRequestService,
-		Clients:           clientDirectory,
-		Users:             userService,
-		IDPConnections:    idpConnectionService,
-		Keys:              keyService,
-		Variables:         variableService,
-		Hashers:           projectHashers,
-		Passwords:         passwordPolicy,
-		Protection:        signupProtection,
-		HTTPClient:        egressClient,
-		ProjectRole:       api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
-		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
+		SecretScopes:   secretScopes,
+		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
+		DB:             serviceDBPool,
+		Schemas:        storageSchemaResolver,
+		SchemaStore:    schemaStore,
+		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Clients:        clientDirectory,
+		Users:          userService,
+		IDPConnections: idpConnectionService,
+		Keys:           keyService,
+		Variables:      variableService,
+		Hashers:        projectHashers,
+		Passwords:      passwordPolicy,
+		Protection:     signupProtection,
+		HTTPClient:     egressClient,
+		Invitations:    invitationService,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
