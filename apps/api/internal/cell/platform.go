@@ -640,7 +640,9 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, c
 		return zero, ErrPlatformUnavailable()
 	}
 	if src.Primary {
-		return read(ctx, true)
+		pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+		defer cancel()
+		return read(pctx, true)
 	}
 	got, err := read(ctx, false)
 	if err == nil && !refused(got, err) {

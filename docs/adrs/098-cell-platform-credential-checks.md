@@ -104,7 +104,8 @@ answer is 503. An access token that fails on a signing key the copy has is
 refused without a confirmation: only an unknown key, grant or session may
 be newer than the copy. A check the copy cannot answer goes to the writer within the
 same limit, and neither goes to a writer the last probe found down: 503. A
-confirmation waits at most 800 ms for the writer, and a
+confirmation, and any check read on the writer while the copy is behind,
+waits at most 800 ms for the writer, and a
 cell's lookup of which cell holds a project at most 800 ms for both
 databases together; one that fails is not tried again for 5 s, and the
 placement read before is served meanwhile. A project this instance never

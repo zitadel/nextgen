@@ -336,3 +336,19 @@ func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
 	assert.Equal(t, Placement{}, pl)
 	assert.True(t, p.confirm.allow("placement:"+domain.PlatformProjectID, time.Now()), "no second look was spent")
 }
+
+// TestAReadOnTheWriterHasTheConfirmationsDeadline: with the copy behind or
+// unreachable, a read on a writer that hangs waits PlatformReadTimeout, as a
+// confirmation does, not until the probe marks the writer down.
+func TestAReadOnTheWriterHasTheConfirmationsDeadline(t *testing.T) {
+	p := platformAt(platformState{primaryOK: true, primaryKnown: true})
+	require.True(t, p.Source(t.Context()).Primary)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := ReadConfirmed(ctx, p, ConfirmCheck, "", "k",
+		func(ctx context.Context, _ bool) (bool, error) { <-ctx.Done(); return false, ctx.Err() },
+		func(found bool, err error) bool { return err == nil && !found })
+	assert.Error(t, err)
+	assert.Less(t, time.Since(start), PlatformReadTimeout+500*time.Millisecond)
+}
