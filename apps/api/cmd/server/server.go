@@ -87,6 +87,11 @@ const flagSeed = "seed"
 // handful; the bound is for the URLs anyone can make it fetch.
 const clientDocumentCacheSize = 1024
 
+// policyRevisionCacheSize bounds the pinned policy revisions kept in memory.
+// A project's release pins a handful, so this covers many projects per
+// instance; an evicted revision is read again on its next use.
+const policyRevisionCacheSize = 4096
+
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
@@ -387,7 +392,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to compile the policy catalog: %w", err)
 	}
-	policyService := service.NewPolicyService(serviceDBPool, policyEngine)
+	// Pinned policy revisions never change, so the cache needs no
+	// invalidation; its size only bounds memory.
+	policyRevisionCache, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy](cache.NamePolicyRevision, policyRevisionCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build policy revision cache: %w", err)
+	}
+	policyService := service.NewPolicyService(serviceDBPool, policyEngine, service.WithPolicyRevisionCache(policyRevisionCache))
 	// A release build publishes the policies its bundle carries.
 	releaseService := service.NewReleaseService(
 		serviceDBPool,
