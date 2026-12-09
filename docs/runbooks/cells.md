@@ -8,7 +8,7 @@ binary (`nextgen`) directly: on Kubernetes, Cloud Run, VMs or a laptop. The
 design is in [ADR 097](../adrs/097-platform-and-projects-storage-and-trust.md),
 [ADR 098](../adrs/098-cell-platform-credential-checks.md) and
 [ADR 099](../adrs/099-platform-paths.md); the code is
-`apps/api/internal/cell`, whose package comment lists every variable.
+`apps/api/internal/cell`, and its variables are in [Environment](#environment).
 
 Most deployments need none of this. A single server with no `NEXTGEN_CELL*`
 variable serves the platform and every project from one database, and that is
@@ -145,13 +145,16 @@ these rules in order:
 | --- | --- |
 | `/<cell>/...` (`/eu1/...`, `/us1/...`) | that cell. The cell strips the prefix |
 | `/cp/...` | the control plane. It strips the prefix |
-| everything else the server serves (`/api/...`, `/oauth/...`, `/.well-known/...`, `/console/...`, the IdP callbacks, `/livez`, `/readyz`) | the nearest cell |
+| everything else the server serves (`/api/...`, `/oauth/...`, `/.well-known/...`, the console at `/ui/console/...` (`/console/...` under the launcher), the IdP callbacks, `/livez`, `/readyz`) | the nearest cell |
 
 The entry cell routes the rest itself: a project's request goes to the
 project's cell (read from the registry on its copy), a platform request or
 a project create to the control plane, each relayed at most once with the
 hop secret. So the
 edge needs no rule per project, and a cell in any region can be the entry.
+What names no project, the console's assets included, is relayed to the
+control plane; an edge rule that sends `/ui/console/...` straight to the
+control plane saves that hop per asset.
 
 - Keep the `Host` and `Origin` headers as the browser sent them, and pass the
   client address in `X-Forwarded-For`. A cookie request whose origin is not
@@ -194,29 +197,36 @@ round trip between the regions; through an EU edge, `Cell-Route: edge`.
 
 ## Errors
 
-A caller sees the API's `unavailable` (503) or `auth.unauthorized` (401),
-with what happened between the servers in `details.reason`. A 503 carries
-`Retry-After`; the API clients retry an idempotent read once after it.
+A caller sees one of the API's own codes, with what happened between the
+servers in `details.reason`. A 502 and every 503 but `cell.not_provisioned`
+carry `Retry-After`. The TypeScript clients (`@zitadel/api`, the console,
+the CLI) send a `GET` or `HEAD` once more after a 429, 502 or 503 whose
+`Retry-After` is 5 s or less, and never a write; the Go client never
+retries, and hands the caller the status and its `RetryAfter`.
 
-| `details.reason` | Status | Means | Do |
+| `details.reason` | Status, code | Means | Do |
 | --- | --- | --- | --- |
-| `cell.starting` | 503 | the cell that holds the project is starting; a request waits up to 10 s for it first | wait; if it stays, the cell cannot reach its own database |
-| `cell.platform_unavailable` | 503 | the control plane beside the lead's cell is starting (launcher) | wait; if it stays, the control plane cannot reach its database |
-| `cell.platform_elsewhere` | 503 | a platform request reached a server that runs no control plane and has no lead to send it to | check the edge's `/cp/` rule and `NEXTGEN_CELL_BASE(S)` |
-| `cell.platform_loop` | 508 | a platform request crossed the edge twice: the lead runs no control plane | unset `NEXTGEN_PLATFORM_LEAD`, or point it at the cell whose process runs the control plane |
-| `cell.directory_unavailable` | 503 | the control plane could not read its registry | the control plane's database, `NEXTGEN_CELL_DIRECTORY_DSN` |
-| `cell.session_unavailable` | 503 | a cell could check a session against neither the copy nor the writer | the cell's `NEXTGEN_CELL_PLATFORM_DSN` / `_PRIMARY_DSN`, the copy's lag |
-| `cell.hop_unavailable` | 503 | the control plane could not name the person to the cell | the control plane's database |
-| `cell.forward_failed` | 502 | the project's cell did not answer a relay (25 s) | that cell's health, and the base the relay used |
-| `cell.not_provisioned` | 503 | a cell with no databases and not in `NEXTGEN_CELLS` (launcher) | finish setting the cell up, or remove its route |
-| `cell.misdirected` | 421 | an old secret (`zsk_<cell>_...`) reached a cell that is not its own | route `/<cell>/` to the right server; the secret's project may be gone |
-| `cell.not_forwarded` | 403 | a project secret called a path only a person may call across regions | none: the caller's mistake |
-| `cell.origin` | 403 | a cookie request came from another origin | the edge must keep `Host` and `Origin` |
-| `cell.hop_project`, `cell.hop_request` | 403 | a hop was used for another project or request | something between the servers rewrote the path, query or body; otherwise a replay attempt |
-| `cell.unknown` | 400 | a create named a cell the control plane does not know | add it to `NEXTGEN_CELLS`, or name a residency |
-| `cell.path` | 400 | the path after a prefix started with `//` | none |
-| `cell.body_too_large` | 413 | a relayed body over 4 MiB | none |
-| `cell.session`, `cell.unauthenticated` | 401 | the credential signs no one in any more | none: the client signs in again |
+| `cell.starting` | 503 `unavailable` | the cell that holds the project is starting; a request waits up to 10 s for it first | wait; if it stays, the cell cannot reach its own database |
+| `cell.platform_unavailable` | 503 `unavailable` | the control plane beside the lead's cell is starting (launcher) | wait; if it stays, the control plane cannot reach its database |
+| `cell.platform_elsewhere` | 503 `unavailable` | a platform request reached a server that runs no control plane and has no lead to send it to | check the edge's `/cp/` rule and `NEXTGEN_CELL_BASE(S)` |
+| `cell.platform_loop` | 508 `unavailable` | a platform request crossed the edge twice: the lead runs no control plane | unset `NEXTGEN_PLATFORM_LEAD`, or point it at the cell whose process runs the control plane |
+| `cell.directory_unavailable` | 503 `unavailable` | no server could say which cell holds the project: the control plane could not read its registry, or a cell could read neither the copy nor the writer of the control plane's database for a project it had not placed before and does not hold itself (`Retry-After: 5`, the time the cell keeps that answer) | on the control plane, `NEXTGEN_CELL_DIRECTORY_DSN`; on a cell, its `NEXTGEN_CELL_PLATFORM_DSN` / `_PRIMARY_DSN` |
+| `cell.session_unavailable` | 503 `unavailable` | a cell could check a session against neither the copy nor the writer | the cell's `NEXTGEN_CELL_PLATFORM_DSN` / `_PRIMARY_DSN`, the copy's lag |
+| `cell.hop_unavailable` | 503 `unavailable` | the control plane could not name the person to the cell or sign the hop, or a cell could not verify a hop: signed with another hop secret, or older than its 30 s | the control plane's database; the same `NEXTGEN_CELL_HOP_SECRET` on every server (change it on all at once); clocks in sync |
+| `cell.forward_failed` | 502 `unavailable` | a relay got no answer: from the project's cell within 25 s, or from the control plane within 5 min | that server's health, and the base the relay used (`NEXTGEN_CELL_BASE(S)`) |
+| `cell.not_provisioned` | 503 `unavailable` | a cell with no databases and not in `NEXTGEN_CELLS` (launcher) | finish setting the cell up, or remove its route |
+| `cell.session`, `cell.unauthenticated` | 401 `auth.unauthorized` | the credential signs no one in any more | none: the client signs in again |
+| `cell.authorization` | 400 `req.invalid` | the request carried more than one `Authorization` header | a proxy in front that adds one |
+| `cell.path` | 400 `req.invalid` | the path after a prefix started with `//` | none |
+| `cell.unknown` | 400 `req.invalid` | a create named a cell the control plane does not know | add it to `NEXTGEN_CELLS`, or name a residency |
+| `cell.body_too_large` | 413 `req.invalid` | a body over 4 MiB on a request a server reads before it serves or relays it | none |
+| `cell.origin` | 403 `auth.csrf_invalid` | a cookie request came from another origin | the edge must keep `Host` and `Origin` |
+| `cell.create_forbidden` | 403 `proj.cell_forbidden` | a create was sent to a cell by its prefix (`/<cell>/api/v1/projects`) without the control plane's signature | send creates to the plain path; the entry cell relays them to the control plane |
+| `cell.not_forwarded` | 403 `auth.scope_insufficient` | the control plane was asked for a project in a cell with a credential that is not a person's and not that project's secret (a team key, a token short of a scope) | none: a person's session or token makes this call |
+| `cell.hop_project`, `cell.hop_request` | 403 `auth.scope_insufficient` | a hop was used for another project or request | something between the servers rewrote the path, query or body; otherwise a replay attempt |
+
+The claim, events and abandon answers (`/.well-known/zitadel/cell/...`)
+pass only between servers; their codes are in the asking server's log.
 
 ## Adding a cell
 
