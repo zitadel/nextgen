@@ -41,7 +41,7 @@ jobs:
       - run: tofu fmt -check -recursive infra
       - name: validate every root
         run: |
-          for root in infra/aws/bootstrap infra/aws/org infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/prod; do
+          for root in infra/aws/bootstrap infra/aws/org infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/org infra/datadog/prod; do
             tofu -chdir="$root" init -backend=false -input=false >/dev/null
             tofu -chdir="$root" validate
           done
@@ -122,6 +122,8 @@ jobs:
             environment: infra-preview
           - root: aws/org
             environment: infra-org
+          - root: datadog/org
+            environment: infra-org
           - root: aws/prod
             environment: infra-prod
           - root: datadog/prod
@@ -134,9 +136,15 @@ jobs:
         env:
           ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ startsWith(matrix.root, 'datadog/') }}" = "true" ] && [ -z "$DD_APP_KEY" ]; then
+            # Skip rather than fail, so a missing key does not hold up the
+            # roots after this one.
+            echo "::warning::${{ matrix.environment }} has no DD_APP_KEY secret; skipping ${{ matrix.root }}."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           elif [ -z "$DD_API_KEY" ]; then
             # The AWS roots' log forwarders read it from Secrets Manager; the

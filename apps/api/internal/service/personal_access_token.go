@@ -330,8 +330,12 @@ func (s *personalAccessTokenService) Revoke(ctx context.Context, projectID, user
 		if record.Type != domain.TokenTypePersonalAccessToken || record.UserID != userID {
 			return domain.ErrPersonalAccessTokenNotFound()
 		}
-		if err := tx.Statements().DeleteTokenByID(ctx, s.platformProjectID, tokenID); err != nil {
+		deleted, err := tx.Statements().DeleteTokenByID(ctx, s.platformProjectID, tokenID)
+		if err != nil {
 			return err
+		}
+		if !deleted {
+			return domain.ErrPersonalAccessTokenNotFound()
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeAuthTokenRevoked,

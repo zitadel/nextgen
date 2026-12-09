@@ -61,6 +61,9 @@
       "team": {
         "description": "Create and manage teams."
       },
+      "team:member": {
+        "description": "Add and remove team members."
+      },
       "session": {
         "description": "View and revoke sessions."
       },

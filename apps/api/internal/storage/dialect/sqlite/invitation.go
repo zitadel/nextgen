@@ -38,7 +38,7 @@ const (
 type invitationStatements struct{ statement }
 
 func newInvitationStatements(client queryExecutor) invitationStatements {
-	return invitationStatements{statement: statement{client: client}}
+	return invitationStatements{client: client}
 }
 
 // CreateInvitation implements [service.InvitationStatements].

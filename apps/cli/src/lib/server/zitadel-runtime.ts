@@ -1,10 +1,11 @@
-import { readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
 
 import { ZitadelError, errorMessage } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { currentUser } from "@/lib/uidgid";
 
 import {
@@ -71,6 +72,7 @@ import {
   withStartLock,
   writeRuntimeMetadata,
 } from "./local";
+import { answersOnIpv6Loopback } from "./local/ports";
 import { PsLocalServers } from "./local/processes";
 import { isLoopbackHost } from "./host";
 
@@ -678,14 +680,53 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * The nearest admin, from a directory upward, of the server at an address.
+   * The nearest admin, from a directory upward, of the server at an address. The admin's own
+   * record must name that address and its server must be running and known to be it: a
+   * listener that took a stopped server's port, or another loopback address, gets no password.
+   * Where the machine cannot list its processes the server's identity is unknown, and it gets
+   * no password either. On Windows the pid alone is trusted, as the launchers say.
    *
    * @param cwd - Where to start looking.
    * @param serverUrl - The server.
-   * @returns The admin, or `undefined` when none belongs to that server.
+   * @returns The admin, or `undefined` when none belongs to a running server at that address.
+   * @throws {LocalServerError} When the admin found cannot be read.
    */
   static findAdminFor(cwd: string, serverUrl: string): Promise<LocalAdmin | undefined> {
-    return findLocalAdminFor(cwd, serverUrl);
+    return findLocalAdminFor(cwd, serverUrl, LocalRuntime.isRecordedServerOurs);
+  }
+
+  /**
+   * Whether a record's own server is running and known to be the one that answers at its
+   * address, so a credential may be sent there: its process, whose identity must be confirmed
+   * rather than merely not refuted, or its container, and nothing else listening on `[::1]` at
+   * its port, where `localhost` reaches first.
+   *
+   * @param runtime - The record.
+   * @returns Whether that server runs and is known to be it.
+   */
+  static async isRecordedServerOurs(runtime: RuntimeMetadata): Promise<boolean> {
+    const runs =
+      runtime.backend === "binary"
+        ? await BinaryLauncher.isRecordOurs(runtime)
+        : await LocalRuntime.isRecordedServerRunning(runtime);
+    return runs && !(await answersOnIpv6Loopback(runtime.port));
+  }
+
+  /**
+   * Whether a record's own server is running: its process, checked for identity and not by pid
+   * alone (see the launchers), or its container.
+   *
+   * @param runtime - The record.
+   * @returns Whether that server runs.
+   */
+  private static async isRecordedServerRunning(runtime: RuntimeMetadata): Promise<boolean> {
+    if (runtime.backend === "binary") {
+      return BinaryLauncher.isRecordRunning(runtime);
+    }
+    const container = await DockerLauncher.inspect(runtime.container_name).catch(() => {
+      return undefined;
+    });
+    return container?.running === true;
   }
 
   /** The levels a log line can have, from the most verbose. */
@@ -806,23 +847,11 @@ export class LocalRuntime extends ZitadelRuntime {
     // A record counts only for a server that runs, by identity and not by pid alone (see the
     // launchers), and answers.
     const { runtime } = nearest;
-    if (runtime.backend === "binary") {
-      if (
-        (await BinaryLauncher.isRecordRunning(runtime)) &&
-        (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
-      ) {
-        return runtime.server_url;
-      }
-    } else {
-      const container = await DockerLauncher.inspect(runtime.container_name).catch(() => {
-        return undefined;
-      });
-      if (
-        container?.running === true &&
-        (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
-      ) {
-        return runtime.server_url;
-      }
+    if (
+      (await LocalRuntime.isRecordedServerRunning(runtime)) &&
+      (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
+    ) {
+      return runtime.server_url;
     }
     throw localServerNotRunning({ serverUrl: runtime.server_url, directory: nearest.dir });
   }
@@ -1307,14 +1336,16 @@ export class LocalRuntime extends ZitadelRuntime {
       // stopped before the data is deleted from under them.
       const discovery = await this.directory.servers.current();
       if (!discovery.supported) {
-        const recordExists = await readFile(localRuntimePaths(this.cwd).runtimeFile, "utf8").then(
-          () => {
-            return true;
-          },
-          () => {
-            return false;
-          },
-        );
+        const recordExists = await Folder.of(this.cwd)
+          .readIfExists(LOCAL_RUNTIME_FILE)
+          .then(
+            (raw) => {
+              return raw !== undefined;
+            },
+            () => {
+              return false;
+            },
+          );
         if (recordExists) {
           throw new LocalServerError(
             "processes-unlistable",

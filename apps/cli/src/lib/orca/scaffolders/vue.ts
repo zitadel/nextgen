@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -21,7 +20,7 @@ export class VueScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "vue-ts"],
       cwd,
     );
-    await rm(join(cwd, "src/App.vue"), { force: true });
-    await rm(join(cwd, "src/components/HelloWorld.vue"), { force: true });
+    await Folder.of(cwd).remove("src/App.vue", { force: true });
+    await Folder.of(cwd).remove("src/components/HelloWorld.vue", { force: true });
   }
 }

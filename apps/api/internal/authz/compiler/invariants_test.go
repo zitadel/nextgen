@@ -225,7 +225,7 @@ func TestCompileInvariants_RandomModels(t *testing.T) {
 	t.Parallel()
 
 	const iterations = 500
-	for i := 0; i < iterations; i++ {
+	for i := range iterations {
 		model := authztest.GenerateModel(authztest.Seed(i))
 		t.Run(fmt.Sprintf("seed_%d", i), func(t *testing.T) {
 			t.Parallel()

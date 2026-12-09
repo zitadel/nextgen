@@ -454,6 +454,50 @@ func TestCreateUserAction_EventPayloadAttributeKeys(t *testing.T) {
 	assert.NotContains(t, string(gotEvent.Payload), `"user_id"`)
 }
 
+// A user created into a team is a member of it from the start, and the
+// membership is recorded after the user.
+func TestCreateUserAction_RecordsTheTeamMembership(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+
+	schemaURL := "https://example.test/schema.json"
+	schemaStore.EXPECT().
+		GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: []byte(`{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {"givenName": {"type": "string"}}
+		}`)}, nil)
+	action := service.NewCreateUserAction(service.CreateUserInput{
+		ProjectID:  "proj_1",
+		TeamID:     new("team_1"),
+		SchemaURL:  schemaURL,
+		Attributes: map[string]any{"givenName": "Alice"},
+	}, schemaStore)
+	require.NoError(t, action.Prepare(t.Context()))
+
+	stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.CreateUser) error {
+		u.ID = "user_1"
+		return nil
+	})
+	var events []*domain.Event
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		events = append(events, ev)
+		return nil
+	}).Times(2)
+
+	require.NoError(t, action.Apply(t.Context(), stmts))
+	require.Len(t, events, 2)
+	assert.Equal(t, domain.EventTypeUserCreated, events[0].EventType)
+	joined := events[1]
+	assert.Equal(t, domain.EventTypeTeamMembershipUpdated, joined.EventType)
+	assert.Equal(t, "team_1", *joined.EntityID)
+	assert.Equal(t, "user_1", *joined.UserID)
+	assert.JSONEq(t, `{"user_id":"user_1","team_id":"team_1","status":"active"}`, string(joined.Payload))
+}
+
 func TestPatchUserAction_EventPayloadAttributeKeys(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
@@ -511,6 +555,7 @@ func TestPatchUserAction_EventPayloadAttributeKeys(t *testing.T) {
 
 	var payload domain.UserUpdatedPayload
 	require.NoError(t, json.Unmarshal(gotEvent.Payload, &payload))
+	assert.Empty(t, payload.SchemaID, "the user stayed on their schema")
 	assert.Equal(t, []string{"email", "givenName"}, payload.AttributeKeys)
 	require.NotNil(t, payload.Attributes)
 	assert.Equal(t, "alice@example.com", payload.Attributes["email"])

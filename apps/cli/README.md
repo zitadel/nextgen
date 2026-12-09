@@ -218,6 +218,8 @@ which ships in this package.
 * [`zitadel team deactivate ID`](#zitadel-team-deactivate-id)
 * [`zitadel team get ID`](#zitadel-team-get-id)
 * [`zitadel team list`](#zitadel-team-list)
+* [`zitadel team member add TEAM USER`](#zitadel-team-member-add-team-user)
+* [`zitadel team member rm TEAM USER`](#zitadel-team-member-rm-team-user)
 * [`zitadel team update ID`](#zitadel-team-update-id)
 * [`zitadel tests add`](#zitadel-tests-add)
 * [`zitadel uninstall`](#zitadel-uninstall)
@@ -3967,6 +3969,89 @@ EXAMPLES
   $ zitadel team list --all --json
 
   $ zitadel team list --filter created_at=equals:<value> --sort created_at:desc
+```
+
+## `zitadel team member add TEAM USER`
+
+Add an existing user to a team.
+
+```
+USAGE
+  $ zitadel team member add TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Add an existing user to a team.
+
+EXAMPLES
+  $ zitadel team member add Support alice@acme.com
+
+  $ zitadel team member add team_01KX3RG8A7F0N9WD3P2E4YM5C1 user_01KX5N7C9D2E7F0N9WD3P2E4YM6
+```
+
+## `zitadel team member rm TEAM USER`
+
+Remove a member from a team.
+
+```
+USAGE
+  $ zitadel team member rm TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force             Remove the member without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Remove a member from a team.
+
+EXAMPLES
+  $ zitadel team member rm Support alice@acme.com
+
+  $ zitadel team member rm Support alice@acme.com --force
 ```
 
 ## `zitadel team update ID`

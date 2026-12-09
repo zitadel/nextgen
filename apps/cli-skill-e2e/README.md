@@ -131,7 +131,7 @@ records its exact model, CLI version and skill version.
 
 `out/<journey>/<with-skill|baseline>/<scenario>/r<N>/` holds `stage<N>.jsonl`
 (the agent's stream plus a `sim_user` line per simulated answer),
-`asserts-stage<N>.json` (every check with its evidence), `after-stage<N>.json`
-(schema snapshots), `run.json` (the scenario, exact model, CLI and skill
-versions), screenshots from the app checks and the container's logs. Everything
-under `out/` is gitignored.
+`asserts-stage<N>.json` (every check with its evidence), `run.json` (the
+scenario, exact model, CLI and skill versions), screenshots from the app checks
+and the container's logs. The schema snapshots, `after-stage<N>.json`, go
+beside it in `r<N>-schemas/`, a folder the container cannot reach. Everything under `out/` is gitignored.

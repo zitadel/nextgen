@@ -1,5 +1,4 @@
 import { createZitadelClient, IdpService } from "@/lib/backend";
-import { ZitadelRuntime } from "@/lib/server";
 import { isCancellation } from "@/lib/errors";
 import { DEPLOYED_DEPENDENT_RULE } from "@/lib/publish/steps/validate";
 import { Runtime } from "@/lib/runtime";
@@ -187,10 +186,9 @@ export class SchemaCheck extends AbstractSanityCheck {
   private async deployedConnections(ctx: CheckContext): Promise<ReadonlySet<string> | undefined> {
     try {
       const secret = await Project.at(ctx.cwd).secret();
-      const server = (await Project.at(ctx.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: server,
+        baseUrl: await Project.at(ctx.cwd).server(),
         token: secret.data.project_secret,
         signal: ctx.signal,
       });

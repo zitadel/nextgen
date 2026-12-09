@@ -59,7 +59,7 @@ SELECT EXISTS (
 type authzMembershipEdgeStatements struct{ statement }
 
 func newAuthzMembershipEdgeStatements(client queryExecutor) authzMembershipEdgeStatements {
-	return authzMembershipEdgeStatements{statement: statement{client: client}}
+	return authzMembershipEdgeStatements{client: client}
 }
 
 // UpsertAuthzMembershipEdge implements [service.AuthzMembershipEdgeStatements].

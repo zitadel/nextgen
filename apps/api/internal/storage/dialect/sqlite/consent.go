@@ -38,7 +38,7 @@ const (
 type consentStatements struct{ statement }
 
 func newConsentStatements(client queryExecutor) consentStatements {
-	return consentStatements{statement: statement{client: client}}
+	return consentStatements{client: client}
 }
 
 // GetConsent implements [service.ConsentStatements].

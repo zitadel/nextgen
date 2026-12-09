@@ -1,5 +1,5 @@
-import { basename, join } from "node:path";
-import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
+import { basename } from "node:path";
+import { LocalRuntime } from "@/lib/server";
 
 import { loadPatchContext } from "@/cli/commands/doctor/patch-context";
 import {
@@ -10,7 +10,7 @@ import {
 import { createZitadelClient, DeploymentService, OriginService } from "@/lib/backend";
 import { Consent } from "@/lib/consent";
 import { errorMessage, isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { callbackUriFor } from "@/lib/idp";
 import type { CommandResult } from "@/cli/core";
 import { Orca, createOrca, issuerFromPort } from "@/lib/orca";
@@ -134,7 +134,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         hint: "Pass --dev-port with the port the app should run on.",
       });
     }
-    const source = (await Project.at(this.deps.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
+    const source = await Project.at(this.deps.cwd).server();
     const moving = this.deps.ui.begin(
       `Moving the app to ${issuerFromPort(devPort)}${this.deps.dryRun ? " (dry run)" : ""}`,
     );
@@ -317,7 +317,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
             )
           : previousIssuer;
       const staleOrigin = replacing ? removal : undefined;
-      if (!(await pathExists(join(this.deps.cwd, RECOVERY_ENV_FILE)))) {
+      if ((await Folder.of(this.deps.cwd).stat(RECOVERY_ENV_FILE)) === undefined) {
         this.deps.recoverAt(source);
       }
       const cleanup =
