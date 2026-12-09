@@ -21,7 +21,7 @@
   //
   // The two experimental flags make the modules in go.work packages (named
   // after the module path's last element, a major-version suffix keeping the
-  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`,
+  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`, `terraform-provider`,
   // `defaults`, `design-tokens`) and let a task run a `command` instead of a
   // script. Each module's `go-sources` depends on its module dependencies'
   // (`^go-sources`), so a task that reads one module
