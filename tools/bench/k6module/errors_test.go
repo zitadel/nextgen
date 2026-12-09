@@ -23,7 +23,7 @@ func TestFailedOperationIsCountedAndClassified(t *testing.T) {
 
 	vu, samples := testVU(t)
 	root := &RootModule{
-		target: harness.Target{Base: srv.URL, Lane: "test", Origin: "http://origin.test", UserID: "user_1", ProjectSecret: "s"},
+		target: harness.Target{Base: srv.URL, Lane: "test", Origin: "http://origin.test", ProjectID: "p", UserID: "user_1", ProjectSecret: "s"},
 		creds:  harness.NewCredentials("s"),
 		errors: metrics.NewRegistry().MustNewMetric(harness.MetricErrors, metrics.Counter),
 	}
