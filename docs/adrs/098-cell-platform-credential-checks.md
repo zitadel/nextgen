@@ -89,7 +89,8 @@ writer is down. Recommended: keep 120 s as a recorded bound, with an alert on it
 Open until confirmed.
 
 A database that cannot be read gives 503, never 401 or 403, so an outage
-does not sign anyone out of the console.
+does not sign anyone out of the console. So does a hop a cell cannot verify
+(a secret rotating, a hop expired on its way).
 
 A refusal the copy gives is confirmed once on the writer, because the copy
 may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
@@ -99,7 +100,8 @@ same limit, and neither goes to a writer the last probe found down: 503. A
 confirmation waits at most 800 ms for the writer, and a
 cell's lookup of which cell holds a project at most 800 ms for both
 databases together; one that fails is not tried again for 5 s, and the
-placement read before is served meanwhile. A customer's end user never
+placement read before is served meanwhile, or 503 for a project this
+instance never placed. A customer's end user never
 waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
 the copy without confirming it, with a short retry hint; open.
 

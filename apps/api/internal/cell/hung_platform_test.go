@@ -67,10 +67,12 @@ func TestEndUsersDoNotWaitOnHungControlPlaneDatabases(t *testing.T) {
 	h := rt.Wrap(servedHere)
 	bound := PlatformReadTimeout + 500*time.Millisecond
 
-	took, _ := serveTimed(h, "/oauth/proj_new/authorize")
+	took, code := serveTimed(h, "/oauth/proj_new/authorize")
 	assert.Less(t, took, bound, "a placement neither database answers")
-	took, _ = serveTimed(h, "/oauth/proj_new/authorize")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
+	took, code = serveTimed(h, "/oauth/proj_new/authorize")
 	assert.Less(t, took, 100*time.Millisecond, "a placement that could not be read is not read again at once")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
 
 	pf := rt.Platform()
 	pf.plMu.Lock()

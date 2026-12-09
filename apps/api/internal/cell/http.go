@@ -149,15 +149,23 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			span := trace.SpanFromContext(r.Context())
 			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
 			// A hop serves the one project the control plane forwarded it for.
+			// One this cell cannot verify (a hop secret rotating, a hop that
+			// expired on its way) is a fault between our servers, not the
+			// person's credential: 503, which the control plane relays, never
+			// a 401 that signs the console out.
 			if bearer := bearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
-				if h, err := cfg.VerifyHop(bearer); err == nil {
-					var ok bool
-					if r, ok = admitHop(w, r, bearer, h); !ok {
-						return
-					}
-					signed = true
-					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
+				h, err := cfg.VerifyHop(bearer)
+				if err != nil {
+					slog.WarnContext(r.Context(), "cell: a hop could not be verified", slog.Any("err", err))
+					writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop could not be verified")
+					return
 				}
+				var ok bool
+				if r, ok = admitHop(w, r, bearer, h); !ok {
+					return
+				}
+				signed = true
+				span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
 			}
 			secretProject, hasSecret := secretOf(r)
 			// The platform's own paths are the control plane's, whatever
@@ -174,13 +182,16 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// A secret is its project's cell's to authenticate: relayed here,
 			// that is this cell; entered here, the one the placements say, or
 			// the control plane's to find. When nothing can say where the
-			// project is, it is served here, where it is if it is anywhere
-			// near, and a secret of another cell's project is refused as any
-			// unknown one.
+			// project is, the answer is 503: served here, a secret of another
+			// cell's project would be refused as an unknown one. A cell that
+			// reads no platform data serves everything here.
 			if hasSecret && route != "relay" {
 				pl, found, err := lookupPlacement(r.Context(), cfg, secretProject)
 				switch {
+				case errors.Is(err, errNoPlatform):
 				case err != nil:
+					placementUnknown(w, span, secretProject)
+					return
 				case !found:
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", secretProject))
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), false, attribute.String("zitadel.project_id", secretProject))
@@ -235,13 +246,14 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				if ok {
 					pl, found, err := lookupPlacement(r.Context(), cfg, projectID)
 					// Nothing could say where the project is (the control
-					// plane's databases cannot be read): serve it here
-					// rather than send it to a control plane that cannot
-					// either. This cell's own projects keep working.
-					known = found || err != nil
-					if err != nil {
-						span.SetAttributes(attribute.Bool("zitadel.cell.placement_unknown", true))
+					// plane's databases cannot be read, and this instance
+					// never placed it): 503, not a 404 for a project
+					// another cell holds.
+					if err != nil && !errors.Is(err, errNoPlatform) {
+						placementUnknown(w, span, projectID)
+						return
 					}
+					known = found || err != nil
 					if found && pl.Cell != cfg.Self {
 						span.SetAttributes(attribute.String("zitadel.cell.route", "placement_relay"), attribute.String("zitadel.project_id", projectID),
 							attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
@@ -541,6 +553,13 @@ func writeSessionError(w http.ResponseWriter, err error) {
 		return
 	}
 	writeError(w, http.StatusUnauthorized, "cell.session", "the session does not sign a person in")
+}
+
+// placementUnknown answers a request for a project whose cell neither of the
+// control plane's databases could say.
+func placementUnknown(w http.ResponseWriter, span trace.Span, projectID string) {
+	span.SetAttributes(attribute.Bool("zitadel.cell.placement_unknown", true), attribute.String("zitadel.project_id", projectID))
+	writeUnavailable(w, "cell.directory_unavailable", "the project's cell could not be looked up")
 }
 
 // writeUnavailable answers 503 with a short Retry-After.
