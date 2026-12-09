@@ -1289,6 +1289,17 @@ describe("drift audit (Go validator)", () => {
     expect(body).toContain("FlowFieldChallengeIdentifier, FlowFieldChallengePassword");
     expect(body).toContain("FlowFieldChallengePassword");
   });
+
+  it.skipIf(!inMonorepo)("on_success Requires match the Go source exactly", () => {
+    const source = readFileSync(onSuccessSource, "utf8");
+    const body = source.match(/var flowOnSuccessSpecs = [\s\S]*?\n}/)?.[0] ?? "";
+    const cases = [...body.matchAll(/^\tFlowOnSuccess(\w+): \{([\s\S]*?)^\t\},$/gm)]
+      .filter(([, , spec]) => spec?.includes("Requires:"))
+      .map(([, name]) => snake(name ?? ""));
+    // Mirrors ON_SUCCESS_REQUIRES in flow.ts.
+    expect(cases).toEqual(["reset_credential"]);
+    expect(body).toContain("FlowFieldChallengeInvitation");
+  });
 });
 
 describe("the rule id type names", () => {
