@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4/jwt"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -188,6 +189,12 @@ func (s *DecisionService) RequestDecision(ctx context.Context, in DecisionReques
 		decision.Status, decision.ExpiresAt = domain.DecisionStatusDenied, now
 	}
 
+	// A decision is a carrier: its events, and those of the requests that
+	// act on it later, share its id as their chain.
+	if decision.ID, err = s.db.Statements().NewManagedID(string(domain.PrefixDecision)); err != nil {
+		return nil, err
+	}
+	audit.JoinCorrelation(ctx, decision.ID)
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
 		if err := stmts.CreateDecision(ctx, decision); err != nil {
@@ -245,6 +252,7 @@ func (s *DecisionService) ReportOutcome(ctx context.Context, clientID, secret, d
 	}
 	decision.Status = status
 	decision.OutcomeDetail = detail
+	audit.JoinCorrelation(ctx, decision.ID)
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
 		if err := stmts.UpdateDecision(ctx, decision, domain.DecisionStatusAllowed, decision.ApprovalStatus); err != nil {

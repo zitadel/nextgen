@@ -143,6 +143,7 @@ included.
 | A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
 | An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
 | A project claim | `claim.challenge_created` at `claim/init` | `claim.completed` with its `authz.granted` |
+| A decision, named by its id | `authz.decision.allowed`, `.denied` or `.asked` at `requestDecision` | `authz.decision.denied`; `authz.outcome.reported` or `authz.outcome.unknown`; `authz.approval.closed` when declined or expired |
 
 An event of a request that reads no carrier has none: `request_id` joins the
 events of that request. A session and a token are no carriers, so what they

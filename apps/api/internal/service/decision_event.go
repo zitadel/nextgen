@@ -15,17 +15,16 @@ import (
 // client, which only asked. The decision id is the chain.
 func emitDecisionEvent(ctx context.Context, stmts EventStatements, d *domain.Decision, typ domain.EventType, entityType, entityID string, payload any, system bool) error {
 	spec := audit.EmitSpec{
-		Type:          typ,
-		Category:      domain.EventCategoryAuthz,
-		ProjectID:     d.ProjectID,
-		EntityType:    entityType,
-		EntityID:      entityID,
-		UserID:        d.Caller.UserID,
-		Payload:       payload,
-		ClientID:      d.Caller.ClientID,
-		DelegationID:  d.Caller.DelegationID,
-		Grantor:       d.Caller.Grantor,
-		CorrelationID: d.ID,
+		Type:         typ,
+		Category:     domain.EventCategoryAuthz,
+		ProjectID:    d.ProjectID,
+		EntityType:   entityType,
+		EntityID:     entityID,
+		UserID:       d.Caller.UserID,
+		Payload:      payload,
+		ClientID:     d.Caller.ClientID,
+		DelegationID: d.Caller.DelegationID,
+		Grantor:      d.Caller.Grantor,
 	}
 	if system {
 		return audit.EmitSystem(ctx, stmts, spec)

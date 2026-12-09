@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -84,10 +85,12 @@ func (j *DecisionsLapse) batch(ctx context.Context, status domain.DecisionStatus
 			if err != nil {
 				return fmt.Errorf("decisions.lapse update: %w", err)
 			}
+			// The job reads the decision as its carrier, outside a request.
+			ectx := audit.CarrierContext(ctx, d.ID)
 			if from == domain.DecisionStatusAllowed {
-				err = emitOutcomeUnknown(ctx, stmts, d, expiredAt)
+				err = emitOutcomeUnknown(ectx, stmts, d, expiredAt)
 			} else {
-				err = emitApprovalClosed(ctx, stmts, d, true)
+				err = emitApprovalClosed(ectx, stmts, d, true)
 			}
 			if err != nil {
 				return err

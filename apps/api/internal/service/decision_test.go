@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -102,6 +103,7 @@ func newDecisionService(t *testing.T, tokens fakeDecisionTokens) (*service.Decis
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().NewManagedID(string(domain.PrefixDecision)).Return("dec_1", nil).AnyTimes()
 	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -139,7 +141,7 @@ func TestDecisionService_Refund(t *testing.T) {
 		svc, stmts := newDecisionService(t, fakeDecisionTokens{token: agentToken()})
 		var stored *domain.Decision
 		stmts.EXPECT().CreateDecision(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, d *domain.Decision) error {
-			d.ID = "dec_1"
+			assert.Equal(t, "dec_1", d.ID, "the id is minted before the transaction, to name the chain")
 			if d.Decision == domain.DecideAsk {
 				d.ApprovalID = "apv_1"
 			}
@@ -152,7 +154,8 @@ func TestDecisionService_Refund(t *testing.T) {
 			return nil
 		})
 
-		got, err := svc.RequestDecision(t.Context(), refundRequest(t, tt.amount))
+		// The request carries a correlation, as every API request does.
+		got, err := svc.RequestDecision(middleware.WithCorrelation(t.Context()), refundRequest(t, tt.amount))
 		require.NoError(t, err)
 		assert.Equal(t, tt.decision, got.Decision)
 		assert.Equal(t, tt.rule, got.Rule)
@@ -330,8 +333,11 @@ func TestDecisionsLapse(t *testing.T) {
 	stmts.EXPECT().UpdateDecision(gomock.Any(), allowed, domain.DecisionStatusAllowed, domain.ApprovalStatus("")).Return(nil)
 	stmts.EXPECT().UpdateDecision(gomock.Any(), pending, domain.DecisionStatusPending, domain.ApprovalStatusPending).Return(nil)
 	var types []domain.EventType
+	var chains []string
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 		types = append(types, ev.EventType)
+		require.NotNil(t, ev.CorrelationID, "the job writes into the decision's chain")
+		chains = append(chains, *ev.CorrelationID)
 		require.NotNil(t, ev.ActorType)
 		assert.Equal(t, domain.EventActorTypeSystem, *ev.ActorType)
 		return nil
@@ -342,4 +348,5 @@ func TestDecisionsLapse(t *testing.T) {
 	assert.Equal(t, domain.DecisionStatusExpired, pending.Status)
 	assert.Equal(t, domain.ApprovalStatusExpired, pending.ApprovalStatus)
 	assert.Equal(t, []domain.EventType{domain.EventTypeAuthzOutcomeUnknown, domain.EventTypeAuthzApprovalClosed}, types)
+	assert.Equal(t, []string{allowed.ID, "dec_2"}, chains)
 }

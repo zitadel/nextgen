@@ -38,9 +38,6 @@ type EmitSpec struct {
 	// the delegation of the token it decided, not of the API that asked.
 	DelegationID string
 	Grantor      string
-	// CorrelationID, when set, is the event's chain in place of the
-	// request's: a decision's events share the decision id.
-	CorrelationID string
 }
 
 // EmitSystem is [Emit] with the system as actor: configuration, not a
@@ -85,10 +82,6 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	}
 	if spec.Grantor != "" {
 		ev.Grantor = spec.Grantor
-	}
-	if spec.CorrelationID != "" {
-		correlation := spec.CorrelationID
-		ev.CorrelationID = &correlation
 	}
 	ev, err := WithPayload(ev, spec.Payload)
 	if err != nil {
