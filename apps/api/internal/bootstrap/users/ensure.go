@@ -38,7 +38,7 @@ func ensureProject(ctx context.Context, pool service.StatementPool, projectID st
 		if err := tx.Statements().CreateProject(ctx, project); err != nil {
 			return err
 		}
-		return emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+		return audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeProjectCreated,
 			Category:   domain.EventCategoryEntity,
 			ProjectID:  project.ID,
@@ -81,7 +81,7 @@ func ensureTeam(ctx context.Context, pool service.StatementPool, projectID, team
 		if err := tx.Statements().CreateTeam(ctx, team); err != nil {
 			return err
 		}
-		return emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+		return audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  team.ProjectID,
@@ -117,7 +117,7 @@ func ensureJSONSchema(ctx context.Context, pool service.StatementPool, projectID
 		if err := tx.Statements().CreateJSONSchema(ctx, schema); err != nil {
 			return err
 		}
-		return emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+		return audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeSchemaCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  schema.ProjectID,
@@ -133,14 +133,6 @@ func ensureJSONSchema(ctx context.Context, pool service.StatementPool, projectID
 		return fmt.Errorf("ensure json_schema %q: %w", schemaURL, err)
 	}
 	return nil
-}
-
-// emitSystem writes an event with the system as its actor: configuration, not
-// a request, made the change.
-func emitSystem(ctx context.Context, stmts service.AllStatements, spec audit.EmitSpec) error {
-	system := domain.EventActorTypeSystem
-	spec.ActorType = &system
-	return audit.Emit(ctx, stmts, spec)
 }
 
 func checkDialectSupported(dialect string) error {

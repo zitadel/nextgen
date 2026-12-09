@@ -111,7 +111,7 @@ func importFile(
 			return fmt.Errorf("flatten user attributes for audit: %w", err)
 		}
 		attrKeys, attrValues := audit.UserAttributeAuditFields(attrMap, schemaJSON)
-		if err := emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeUserCreated,
 			Category:   domain.EventCategoryEntity,
 			ProjectID:  createUser.ProjectID,
@@ -127,7 +127,7 @@ func importFile(
 			return err
 		}
 		if participationTeamID != nil {
-			if err := emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+			if err := audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 				Type:       domain.EventTypeTeamMembershipUpdated,
 				Category:   domain.EventCategoryAdmin,
 				ProjectID:  createUser.ProjectID,
@@ -151,7 +151,7 @@ func importFile(
 		if err := tx.Statements().SetUserPassword(ctx, pwSet); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		return emitSystem(ctx, tx.Statements(), audit.EmitSpec{
+		return audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeAuthFactorPasswordSet,
 			Category:   domain.EventCategoryAuth,
 			ProjectID:  pwSet.ProjectID,
