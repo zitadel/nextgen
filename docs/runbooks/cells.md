@@ -106,7 +106,11 @@ Every server reads its database and master key as a single server does
   behind, it asks the writer; writer unreachable and copy older than
   `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER`, platform sign-ins fail with 503
   (`cell.session_unavailable`). A lag the cell cannot read (no beat) never
-  fails closed.
+  fails closed. With `pg_cron` the lag is the copy's age of the row by its
+  own clock, so clock skew between the clusters shifts it one to one.
+  Without it, the lag is the writer's row as last probed (every 5 s) minus
+  the copy's, understated by the probe's age: the 5 s switch acts at 5 to
+  10 s of real lag.
 - **Each cell** has its own Postgres in its region, with the same two roles a
   single server uses (one that migrates, one that serves).
 
