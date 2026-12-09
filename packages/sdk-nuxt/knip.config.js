@@ -1,6 +1,6 @@
 export default {
   entry: [
-    "tsdown.config.ts",
+    "vite.config.ts",
     "src/index.ts",
     "src/module.ts",
     "src/server.ts",

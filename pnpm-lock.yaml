@@ -236,6 +236,9 @@ catalogs:
     '@modelcontextprotocol/server':
       specifier: ^2.4.0
       version: 2.4.0
+    '@mridang/vite-plugin-nuxt-module':
+      specifier: ^0.3.14
+      version: 0.3.14
     '@mswjs/http-middleware':
       specifier: ^0.10.3
       version: 0.10.3
@@ -2527,6 +2530,9 @@ importers:
       '@babel/core':
         specifier: 'catalog:'
         version: 7.29.13(supports-color@8.1.1)
+      '@mridang/vite-plugin-nuxt-module':
+        specifier: 'catalog:'
+        version: 0.3.14(126c7f9e02d4ab6c76b81c523a8e12d0)
       '@nuxt/cli':
         specifier: 'catalog:'
         version: 4.1.1(@nuxt/schema@4.7.1)(jiti@2.7.0)(oxc-parser@0.150.0)(rolldown@1.4.0)(vite@8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -2575,12 +2581,12 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.9(@arethetypeswrong/core@0.18.5)(@tsdown/css@0.23.9)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(oxc-resolver@11.24.2)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)(unrun@0.2.37(synckit@0.11.12))(vue-tsc@3.3.14(typescript@6.0.3))
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -5278,6 +5284,37 @@ packages:
   '@modelcontextprotocol/server@2.4.0':
     resolution: {integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==}
     engines: {node: '>=20'}
+
+  '@mridang/vite-plugin-nuxt-module@0.3.14':
+    resolution: {integrity: sha512-D1oPGVIktsARU+iIRPuwJKpvtAU0fdHxPWrZM7ruRcBveorzvorkj6/hxQ5jlhHo/mozsnj44N6lr+IKgpcOLA==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@nuxt/kit': '>=3'
+      '@nuxt/schema': '>=3'
+      nuxt: '>=3'
+      sass: '>=1'
+      sass-embedded: '>=1'
+      typescript: '>=5'
+      vite: ^8.3.3
+      vue-sfc-transformer: '>=0.1'
+      vue-tsc: '>=2'
+    peerDependenciesMeta:
+      '@nuxt/kit':
+        optional: true
+      '@nuxt/schema':
+        optional: true
+      nuxt:
+        optional: true
+      sass:
+        optional: true
+      sass-embedded:
+        optional: true
+      typescript:
+        optional: true
+      vue-sfc-transformer:
+        optional: true
+      vue-tsc:
+        optional: true
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.4':
     resolution: {integrity: sha512-LCkGo6JDfaBhgST7UpPWgNgLINpcpabaHfyz5OBx75nUYxBsaEPxjnyNjWpeb/xBup/682QnBfRBy2/LvPutZQ==}
@@ -21090,6 +21127,28 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
       zod: 4.6.7
+
+  '@mridang/vite-plugin-nuxt-module@0.3.14(126c7f9e02d4ab6c76b81c523a8e12d0)':
+    dependencies:
+      picomatch: 4.0.7
+      rolldown: 1.4.0
+      rolldown-plugin-dts: 0.30.5(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(oxc-resolver@11.24.2)(rolldown@1.4.0)(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))
+      vite: 8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+    optionalDependencies:
+      '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.150.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.70.0)(vite@8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(cssnano@9.9.0(postcss@8.5.34))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(uglify-js@3.19.3)))
+      '@nuxt/schema': 4.7.1
+      nuxt: 4.7.1(6f557c5bc97fcb947866dd2016852a19)
+      sass: 1.104.1
+      sass-embedded: 1.104.1
+      typescript: 6.0.3
+      vue-sfc-transformer: 0.3.6(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/compiler-core@3.5.47)(@vue/language-core@3.3.14)(esbuild@0.28.2)(rolldown@1.4.0)(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      vue-tsc: 3.3.14(typescript@6.0.3)
+    transitivePeerDependencies:
+      - '@volar/typescript'
+      - '@vue/language-core'
+      - '@yuku-toolchain/wasm'
+      - oxc-resolver
+      - tsrs
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.4':
     optional: true
