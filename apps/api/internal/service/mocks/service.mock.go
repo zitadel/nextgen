@@ -5461,6 +5461,123 @@ func (c *MockAllStatementsGetTeamByIDCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// GetTeamConnection mocks base method.
+func (m *MockAllStatements) GetTeamConnection(ctx context.Context, projectID, teamID string) (*domain.TeamConnection, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTeamConnection", ctx, projectID, teamID)
+	ret0, _ := ret[0].(*domain.TeamConnection)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTeamConnection indicates an expected call of GetTeamConnection.
+func (mr *MockAllStatementsMockRecorder) GetTeamConnection(ctx, projectID, teamID any) *MockAllStatementsGetTeamConnectionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTeamConnection", reflect.TypeOf((*MockAllStatements)(nil).GetTeamConnection), ctx, projectID, teamID)
+	return &MockAllStatementsGetTeamConnectionCall{Call: call}
+}
+
+// MockAllStatementsGetTeamConnectionCall wrap *gomock.Call
+type MockAllStatementsGetTeamConnectionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetTeamConnectionCall) Return(arg0 *domain.TeamConnection, arg1 error) *MockAllStatementsGetTeamConnectionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetTeamConnectionCall) Do(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetTeamConnectionCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetTeamConnectionByConnectionID mocks base method.
+func (m *MockAllStatements) GetTeamConnectionByConnectionID(ctx context.Context, projectID, connectionID string) (*domain.TeamConnection, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTeamConnectionByConnectionID", ctx, projectID, connectionID)
+	ret0, _ := ret[0].(*domain.TeamConnection)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTeamConnectionByConnectionID indicates an expected call of GetTeamConnectionByConnectionID.
+func (mr *MockAllStatementsMockRecorder) GetTeamConnectionByConnectionID(ctx, projectID, connectionID any) *MockAllStatementsGetTeamConnectionByConnectionIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTeamConnectionByConnectionID", reflect.TypeOf((*MockAllStatements)(nil).GetTeamConnectionByConnectionID), ctx, projectID, connectionID)
+	return &MockAllStatementsGetTeamConnectionByConnectionIDCall{Call: call}
+}
+
+// MockAllStatementsGetTeamConnectionByConnectionIDCall wrap *gomock.Call
+type MockAllStatementsGetTeamConnectionByConnectionIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetTeamConnectionByConnectionIDCall) Return(arg0 *domain.TeamConnection, arg1 error) *MockAllStatementsGetTeamConnectionByConnectionIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetTeamConnectionByConnectionIDCall) Do(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionByConnectionIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetTeamConnectionByConnectionIDCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionByConnectionIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetTeamConnectionByDomain mocks base method.
+func (m *MockAllStatements) GetTeamConnectionByDomain(ctx context.Context, projectID, emailDomain string) (*domain.TeamConnection, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTeamConnectionByDomain", ctx, projectID, emailDomain)
+	ret0, _ := ret[0].(*domain.TeamConnection)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTeamConnectionByDomain indicates an expected call of GetTeamConnectionByDomain.
+func (mr *MockAllStatementsMockRecorder) GetTeamConnectionByDomain(ctx, projectID, emailDomain any) *MockAllStatementsGetTeamConnectionByDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTeamConnectionByDomain", reflect.TypeOf((*MockAllStatements)(nil).GetTeamConnectionByDomain), ctx, projectID, emailDomain)
+	return &MockAllStatementsGetTeamConnectionByDomainCall{Call: call}
+}
+
+// MockAllStatementsGetTeamConnectionByDomainCall wrap *gomock.Call
+type MockAllStatementsGetTeamConnectionByDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetTeamConnectionByDomainCall) Return(arg0 *domain.TeamConnection, arg1 error) *MockAllStatementsGetTeamConnectionByDomainCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetTeamConnectionByDomainCall) Do(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionByDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetTeamConnectionByDomainCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamConnection, error)) *MockAllStatementsGetTeamConnectionByDomainCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetTeamMembership mocks base method.
 func (m *MockAllStatements) GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error) {
 	m.ctrl.T.Helper()
@@ -8678,6 +8795,44 @@ func (c *MockAllStatementsPutConsentCall) Do(f func(context.Context, *domain.Con
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsPutConsentCall) DoAndReturn(f func(context.Context, *domain.Consent) error) *MockAllStatementsPutConsentCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// PutTeamConnection mocks base method.
+func (m *MockAllStatements) PutTeamConnection(ctx context.Context, connection *domain.TeamConnection) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutTeamConnection", ctx, connection)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutTeamConnection indicates an expected call of PutTeamConnection.
+func (mr *MockAllStatementsMockRecorder) PutTeamConnection(ctx, connection any) *MockAllStatementsPutTeamConnectionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutTeamConnection", reflect.TypeOf((*MockAllStatements)(nil).PutTeamConnection), ctx, connection)
+	return &MockAllStatementsPutTeamConnectionCall{Call: call}
+}
+
+// MockAllStatementsPutTeamConnectionCall wrap *gomock.Call
+type MockAllStatementsPutTeamConnectionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsPutTeamConnectionCall) Return(arg0 error) *MockAllStatementsPutTeamConnectionCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsPutTeamConnectionCall) Do(f func(context.Context, *domain.TeamConnection) error) *MockAllStatementsPutTeamConnectionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsPutTeamConnectionCall) DoAndReturn(f func(context.Context, *domain.TeamConnection) error) *MockAllStatementsPutTeamConnectionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

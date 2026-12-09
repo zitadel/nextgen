@@ -640,7 +640,13 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 		return StepResult{}, fmt.Errorf("%w: %q with sso provider on step %q", domain.ErrFlowInvalidAction(), in.Action, pc.currentStep.Name)
 	}
 	if !slices.Contains(pc.currentStep.SSOProviders, in.SSOProvider.ID) {
-		return StepResult{}, fmt.Errorf("%w: sso provider %q is not offered on step %q", domain.ErrFlowInvalidAction(), in.SSOProvider.ID, pc.currentStep.Name)
+		team, err := r.teamProvider(pc.ctx, pc.state, pc.currentStep)
+		if err != nil {
+			return StepResult{}, err
+		}
+		if team == nil || team.ID != in.SSOProvider.ID {
+			return StepResult{}, fmt.Errorf("%w: sso provider %q is not offered on step %q", domain.ErrFlowInvalidAction(), in.SSOProvider.ID, pc.currentStep.Name)
+		}
 	}
 	if in.SSOReturn == nil {
 		return StepResult{}, fmt.Errorf("%w: sso return params missing", domain.ErrFlowIntegrity())
@@ -895,17 +901,47 @@ func (r *Runtime) resolveStaleSSOSubmit(pc *processCtx, resolved domain.FlowReso
 }
 
 // resolveSSOProviders renders the step's connection slugs through the
-// resolver.
+// resolver, then the team connection the step offers, if any.
 func (r *Runtime) resolveSSOProviders(ctx context.Context, state *State, step *domain.FlowDefinitionStep) ([]domain.FlowSSOProvider, error) {
-	if len(step.SSOProviders) == 0 {
-		return nil, nil
+	var providers []domain.FlowSSOProvider
+	if len(step.SSOProviders) > 0 {
+		if r.ssoProviders == nil {
+			return nil, fmt.Errorf("%w: sso provider resolver not wired", domain.ErrFlowIntegrity())
+		}
+		var err error
+		providers, err = r.ssoProviders.Resolve(ctx, state.ProjectID, step.SSOProviders)
+		if err != nil {
+			return nil, fmt.Errorf("flow state machine: resolve sso providers on step %q: %w", step.Name, err)
+		}
 	}
-	if r.ssoProviders == nil {
-		return nil, fmt.Errorf("%w: sso provider resolver not wired", domain.ErrFlowIntegrity())
-	}
-	providers, err := r.ssoProviders.Resolve(ctx, state.ProjectID, step.SSOProviders)
+	team, err := r.teamProvider(ctx, state, step)
 	if err != nil {
-		return nil, fmt.Errorf("flow state machine: resolve sso providers on step %q: %w", step.Name, err)
+		return nil, err
+	}
+	if team != nil {
+		providers = append(providers, *team)
 	}
 	return providers, nil
+}
+
+// teamProvider is the team connection step offers: the connection of the
+// team the flow was started for, else of the team whose connection answers
+// for the email the flow knows, the one collected or the login hint. Nil
+// when the step has no team_connections or no team's connection fits.
+func (r *Runtime) teamProvider(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (*domain.FlowSSOProvider, error) {
+	if !step.TeamConnections || r.teams == nil {
+		return nil, nil
+	}
+	email, ok := collectedString(state.CollectedData.UserData, "email")
+	if !ok {
+		email = state.LoginHint
+	}
+	if state.TeamHint == "" && !strings.Contains(email, "@") {
+		return nil, nil
+	}
+	provider, err := r.teams.Resolve(ctx, state.ProjectID, state.TeamHint, email)
+	if err != nil {
+		return nil, fmt.Errorf("flow state machine: resolve team connection on step %q: %w", step.Name, err)
+	}
+	return provider, nil
 }

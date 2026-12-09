@@ -105,6 +105,11 @@ type State struct {
 	// one, and is never submitted for them (ADR 081 §8.5).
 	LoginHint string `json:",omitempty"`
 
+	// TeamHint is the team the flow was started for (`hint.team_id`). A
+	// step with team_connections offers that team's connection instead of
+	// the one the email's domain names.
+	TeamHint string `json:",omitempty"`
+
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:
 	// show` flows that end on a success screen.

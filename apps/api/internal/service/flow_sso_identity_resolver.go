@@ -22,10 +22,35 @@ type FlowSSOIdentityResolver struct {
 	schemaStore domain.JSONSchemaStore
 	hashers     ProjectHasherResolver
 	passwords   PasswordGate
+	// teams decides what a team's own connection may create; nil, a team
+	// connection creates no one.
+	teams *TeamConnectionService
 }
 
 func NewFlowSSOIdentityResolver(db StatementPool, connections IDPConnectionService, users UserService, schemaStore domain.JSONSchemaStore, hashers ProjectHasherResolver, passwords PasswordGate) *FlowSSOIdentityResolver {
 	return &FlowSSOIdentityResolver{db: db, connections: connections, users: users, schemaStore: schemaStore, hashers: hashers, passwords: passwords}
+}
+
+// WithTeamConnections lets teams' own connections create the people of
+// their domains, owned by the team.
+func (r *FlowSSOIdentityResolver) WithTeamConnections(teams *TeamConnectionService) *FlowSSOIdentityResolver {
+	r.teams = teams
+	return r
+}
+
+// teamCreationDisabled reports whether connection is a team's own one that
+// may not create the user claims describe: its email, verified by the
+// provider, is not of one of the team's domains, or the connection is not
+// live. A declared connection answers false: its document decides.
+func (r *FlowSSOIdentityResolver) teamCreationDisabled(ctx context.Context, connection *domain.IDPConnection, claims map[string]any, verified map[string]bool) (bool, error) {
+	if !domain.IsTeamConnectionSlug(connection.Slug) {
+		return false, nil
+	}
+	if r.teams == nil || !verified["email"] {
+		return true, nil
+	}
+	_, allowed, _, err := r.teams.CreatableOwner(ctx, connection.ProjectID, connection.ID, claims["email"])
+	return !allowed, err
 }
 
 var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
@@ -101,6 +126,11 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 		CreationDisabled: parsed.CreationDisabled,
 		AttemptUserID:    attemptUserID,
 	}
+	if !parked.CreationDisabled {
+		if parked.CreationDisabled, err = r.teamCreationDisabled(ctx, connection, result.Claims, result.Verified); err != nil {
+			return nil, fmt.Errorf("load parked sso identity: %w", err)
+		}
+	}
 
 	link, err := stmts.GetIDPIdentityLink(ctx, database.And(
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), in.ProjectID),
@@ -169,6 +199,13 @@ func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengi
 	// older cookie can resolve a newer row on this step. Its submit would
 	// create the user the connection refuses.
 	if parsed.CreationDisabled {
+		return nil, domain.ErrFlowRestartRequired()
+	}
+	disabled, err := r.teamCreationDisabled(ctx, connection, result.Claims, result.Verified)
+	if err != nil {
+		return nil, fmt.Errorf("load collected sso identity: %w", err)
+	}
+	if disabled {
 		return nil, domain.ErrFlowRestartRequired()
 	}
 	return &flowengine.SSOParkedIdentity{
@@ -275,12 +312,28 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 	if err != nil {
 		return "", fmt.Errorf("create sso user: mint user id: %w", err)
 	}
-	createUser := NewCreateUserAction(CreateUserInput{
+	input := CreateUserInput{
 		ProjectID:  in.ProjectID,
 		SchemaURL:  in.UserSchemaURL,
 		Attributes: in.Attributes,
 		ID:         userID,
-	}, r.schemaStore)
+	}
+	// A team's own connection creates the team's people: owned by the team,
+	// and only with an email of its domains, as collected, not only as the
+	// provider claimed it.
+	if r.teams != nil {
+		teamID, allowed, isTeam, err := r.teams.CreatableOwner(ctx, in.ProjectID, in.ConnectionID, in.Attributes["email"])
+		if err != nil {
+			return "", fmt.Errorf("create sso user: %w", err)
+		}
+		if isTeam && !allowed {
+			return "", domain.ErrFlowRestartRequired().WithParent(errors.New("the team connection may not create this user"))
+		}
+		if isTeam {
+			input.LifecycleOwnerTeamID = &teamID
+		}
+	}
+	createUser := NewCreateUserAction(input, r.schemaStore)
 	bind := flowengine.SSOBindInput{
 		ProjectID:    in.ProjectID,
 		AttemptID:    in.AttemptID,

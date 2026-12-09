@@ -68,6 +68,10 @@ func (s *FlowDefinitionStep) setDefaults() {
 		var defaultVal0 []string
 		s.SSOProviders = defaultVal0
 	}
+	{
+		val := bool(false)
+		s.TeamConnections.SetTo(val)
+	}
 }
 
 // setDefaults set default value of fields.
@@ -224,6 +228,18 @@ func (s *SearchRequest) setDefaults() {
 	{
 		val := int(5)
 		s.LimitPerType.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *SetTeamConnectionRequest) setDefaults() {
+	{
+		val := SetTeamConnectionRequestTemplate("oidc")
+		s.Template.SetTo(val)
+	}
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
 	}
 }
 

@@ -118,6 +118,15 @@ type SSOProviderResolver interface {
 	Resolve(ctx context.Context, projectID string, slugs []string) ([]domain.FlowSSOProvider, error)
 }
 
+// TeamConnectionResolver finds the team connection a step with
+// team_connections offers: the enabled connection of the team the flow was
+// started for (teamID), else of the team whose connection answers for the
+// domain of email. It returns nil, nil when there is none, or when its team
+// is not active.
+type TeamConnectionResolver interface {
+	Resolve(ctx context.Context, projectID, teamID, email string) (*domain.FlowSSOProvider, error)
+}
+
 // SSORedirectIssuer issues the redirect that begins an external sign-in
 // on an auth attempt: it pins the connection the slug names (the release's
 // revision when the request's release pins a flow, otherwise the newest),

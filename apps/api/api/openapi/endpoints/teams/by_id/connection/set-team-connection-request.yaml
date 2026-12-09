@@ -1,0 +1,100 @@
+type: object
+description: |
+  A team's own OIDC sign-in, such as a business customer's Okta. The whole
+  connection is sent each time, except `client_secret`, which is kept when it
+  is left out.
+required:
+  - issuer
+  - client_id
+  - domains
+additionalProperties: false
+properties:
+  template:
+    type: string
+    enum: [okta, entra, google, oidc]
+    default: oidc
+    description: |
+      The kind of provider. It fills `claim_mapping` and `verified_claims`
+      with the provider's standard claims when they are left out, and is a
+      hint for rendering the sign-in button.
+  display_name:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: Shown on the sign-in button. Defaults to the team's name.
+  issuer:
+    type: string
+    pattern: '^(https://[^\s/?#]+|http://(localhost|127\.0\.0\.1)(:[0-9]+)?)(/[^\s?#]*)?$'
+    x-zitadel-pattern-message: "must be an https URL (http is allowed for localhost only)"
+    description: |
+      The provider's issuer, whose discovery document names its endpoints,
+      such as `https://acme.okta.com`. Fixed for the life of the connection:
+      a change is refused with `idp.field_immutable`, since it would point
+      the people already linked at another provider's accounts.
+    example: https://acme.okta.com
+  client_id:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: The client id of the application registered at the provider.
+  client_secret:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    writeOnly: true
+    description: |
+      The client secret of that application. It is stored encrypted and never
+      returned. Required the first time; left out, the stored one is kept.
+  domains:
+    type: array
+    minItems: 1
+    maxItems: 50
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 3
+      maxLength: 253
+      pattern: '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$'
+      x-zitadel-pattern-message: "must be a domain name such as acme.com"
+    description: |
+      The email domains the connection answers for, such as `acme.com`. A
+      sign-in that knows the person's email is offered this team's
+      connection when its domain is one of these, and the connection creates
+      an account only for an email in one of them. A domain belongs to one
+      team of the project; another team's domain is refused with
+      `409 team.connection_domain_taken`. Domains are not proven by DNS yet:
+      only a caller who may write identity providers sets them.
+    example: [acme.com]
+  enabled:
+    type: boolean
+    default: true
+    description: |
+      Whether people sign in through the connection. Turned off, it is offered
+      to no one, and neither new nor returning people sign in through it;
+      their accounts and team memberships stay.
+  scopes:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+    description: Scopes asked of the provider; must contain `openid`. Defaults to `openid`, `profile` and `email`.
+  claim_mapping:
+    type: object
+    additionalProperties:
+      type: string
+      minLength: 1
+    description: |
+      Maps user schema properties to the provider's claims, as an identity
+      provider's `claim_mapping` does. The template's mapping is used when
+      left out (`email` from `email`).
+  verified_claims:
+    type: object
+    additionalProperties:
+      type: string
+      minLength: 1
+    description: |
+      Maps a verifiable user schema property to the claim that says it is
+      verified. The template's is used when left out (`email` from
+      `email_verified`).
