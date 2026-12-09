@@ -284,21 +284,33 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a, err := buildApp(ctx, proc, cfg, userFiles, do)
-	if err != nil {
-		return err
-	}
-	defer a.close()
-	if !do.serve {
-		slog.Info("database seeded")
-		return nil
-	}
 	// The lead's function: the control plane runs beside the cell in this
-	// process, and the cell hands it its requests in memory.
+	// process, and the cell hands it its requests in memory. It is built in
+	// the background, and so is the cell, unless it seeds: while the cell's
+	// database is down, the cell answers its own projects 503 and still
+	// routes the control plane's requests.
+	var handler http.Handler
 	if do.platform != nil {
 		cp := startBeside(ctx, proc, *do.platform, phases{serve: true, beside: true})
 		defer cp.close()
 		cellRT.SetLocalPlatform(cp)
+	}
+	if do.platform != nil && !do.seed {
+		own := startBeside(ctx, proc, cfg, do)
+		defer own.close()
+		handler = own.servedOr(serving(cfg, proc, cellRT.Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { own.starting(w) }))))
+	} else {
+		a, err := buildApp(ctx, proc, cfg, userFiles, do)
+		if err != nil {
+			return err
+		}
+		defer a.close()
+		if !do.serve {
+			slog.Info("database seeded")
+			return nil
+		}
+		handler = a.handler
+		go migrateKeys(ctx, a.keys)
 	}
 	// Every other cell's function: the control plane's read side runs
 	// beside the cell, over the region's copy of its database.
@@ -313,8 +325,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			outbox.Start(ctx)
 		}
 	}
-	handler := a.handler
-	keyService := a.keys
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
@@ -342,26 +352,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		slog.Debug("stopped listening")
 		close(serverErr)
-	}()
-
-	// Re-wraps what a master key that is being rotated out still wraps. With
-	// one master key configured it has nothing to look for and returns at once.
-	//
-	// TODO: on a multi-replica deployment, the migration can happen multiple
-	//       times. This is not a problem since the migration will not remove
-	//       any keys. So nothing breaks. But there is no need to recompute the
-	//       same thing multiple times.
-	//
-	// Then it stores the public half of every signing key stored before D95,
-	// so a reader without the master key (a cell, over its copy of the
-	// control plane's database) verifies with it.
-	go func() {
-		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
-			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
-		}
-		if err := keyService.FillPublicSigningKeys(ctx); err != nil {
-			slog.Error("error storing the public half of signing keys", slog.Any(slogctx.ErrKey, err))
-		}
 	}()
 
 	select {
@@ -1023,11 +1013,38 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		return nil, fmt.Errorf("failed to build http mux: %w", err)
 	}
 
-	// The idle flush wraps the server span, so the span it flushes has ended.
-	a.handler = middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, proc.telemetry.ForceFlush)(
-		withTracing(cfg.Instrumentation.Trace, proc.telemetry.TextMapPropagator(), proc.telemetry.TracerProvider(), cellRT.Wrap(mux)))
+	a.handler = serving(cfg, proc, cellRT.Wrap(mux))
 	a.keys = keyService
 	return a, nil
+}
+
+// serving is h as the server serves it: traced, and with telemetry flushed
+// once the instance falls idle. The idle flush wraps the server span, so the
+// span it flushes has ended.
+func serving(cfg Config, proc *process, h http.Handler) http.Handler {
+	return middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, proc.telemetry.ForceFlush)(
+		withTracing(cfg.Instrumentation.Trace, proc.telemetry.TextMapPropagator(), proc.telemetry.TracerProvider(), h))
+}
+
+// migrateKeys re-wraps what a master key that is being rotated out still
+// wraps. With one master key configured it has nothing to look for and
+// returns at once.
+//
+// TODO: on a multi-replica deployment, the migration can happen multiple
+// times. This is not a problem since the migration will not remove any keys.
+// So nothing breaks. But there is no need to recompute the same thing
+// multiple times.
+//
+// Then it stores the public half of every signing key stored before D95,
+// so a reader without the master key (a cell, over its copy of the
+// control plane's database) verifies with it.
+func migrateKeys(ctx context.Context, keys service.KeyService) {
+	if err := keys.MigrateToLatestMasterKey(ctx); err != nil {
+		slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
+	}
+	if err := keys.FillPublicSigningKeys(ctx); err != nil {
+		slog.Error("error storing the public half of signing keys", slog.Any(slogctx.ErrKey, err))
+	}
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
