@@ -282,3 +282,28 @@ func TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead(t *testing.T) {
 	_, code = serveTimed(h, "/oauth/proj_cellpg_elsewhere/authorize")
 	assert.Equal(t, http.StatusServiceUnavailable, code)
 }
+
+// TestACopysMissStandsWhileThePrimaryHangs: the copy names no cell for a
+// project and the primary, asked to confirm, hangs: the copy's answer stands,
+// and it is kept, so a second Placement within the window reads neither
+// database (a row added meanwhile is not seen).
+func TestACopysMissStandsWhileThePrimaryHangs(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	id := "proj_cellpg_missing"
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: hungDSN(t)})
+	p.probeLoop.Do(func() {})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
+
+	_, found, err := p.Placement(ctx, id)
+	require.NoError(t, err, "the copy's answer stands")
+	assert.False(t, found)
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'Late', 'us1', 'US')`, id)
+	require.NoError(t, err)
+	_, found, err = p.Placement(ctx, id)
+	require.NoError(t, err)
+	assert.False(t, found, "kept: not read again")
+}
