@@ -1,6 +1,7 @@
 package cell
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -103,5 +104,17 @@ func TestBasesAddressServersDirectly(t *testing.T) {
 	}
 	if got := direct.ControlPlaneBase(); got != "https://cp.run.app" {
 		t.Fatalf("direct control plane base = %q", got)
+	}
+}
+
+// TestACellAnswersItsHealthChecksItself: a load balancer that checks a cell
+// keeps it while the control plane is down.
+func TestACellAnswersItsHealthChecksItself(t *testing.T) {
+	h := wrap(Config{Self: "eu1", Secret: []byte("hop-secret"), Base: "http://127.0.0.1:1"},
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	for _, path := range []string{"/livez", "/readyz", "/api/v1/livez"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusOK, w.Code, path)
 	}
 }

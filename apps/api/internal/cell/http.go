@@ -136,6 +136,12 @@ type destination struct {
 var platformRelay = destination{target: ControlPlanePath, route: "platform_relay", asCame: true}
 
 func (c *cellRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// A health check asks after this server, not the control plane.
+	switch strings.TrimPrefix(r.URL.Path, apiPrefix) {
+	case "/livez", "/readyz":
+		c.next.ServeHTTP(w, r)
+		return
+	}
 	if len(r.Header.Values("Authorization")) > 1 {
 		writeError(w, http.StatusBadRequest, "cell.authorization", "a request carries one Authorization header at most")
 		return

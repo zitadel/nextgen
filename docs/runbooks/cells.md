@@ -148,6 +148,9 @@ edge needs no rule per project, and a cell in any region can be the entry.
   reads it to send a browser's reads to the lead for 5 s after it wrote. With
   the control plane as its own server every platform read goes to it
   anyway.
+- `/livez` and `/readyz` are answered by the server that receives them, so a
+  load balancer's health check on a cell sees that cell, also while the
+  control plane is down.
 - Send no request to `/<cell>/...` from outside unless you mean that cell:
   a cell answers what it is sent by name and does not route it further.
 
