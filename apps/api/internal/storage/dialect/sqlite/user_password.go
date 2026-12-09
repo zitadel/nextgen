@@ -50,7 +50,7 @@ LIMIT ? OFFSET 1`
 type userPasswordStatements struct{ statement }
 
 func newUserPasswordStatements(client queryExecutor) userPasswordStatements {
-	return userPasswordStatements{statement: statement{client: client}}
+	return userPasswordStatements{client: client}
 }
 
 // SetUserPassword implements [service.UserPasswordStatements].

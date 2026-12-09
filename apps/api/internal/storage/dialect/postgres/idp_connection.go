@@ -58,7 +58,7 @@ JOIN zitadel_nextgen.idp_connection_revisions r
 type idpConnectionStatements struct{ statement }
 
 func newIDPConnectionStatements(client queryExecutor) idpConnectionStatements {
-	return idpConnectionStatements{statement: statement{client: client}}
+	return idpConnectionStatements{client: client}
 }
 
 // CreateIDPConnection implements [service.IDPConnectionStatements].

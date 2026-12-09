@@ -587,7 +587,7 @@ func webhookOperationID(et string) string {
 func wrapText(s string, width int) []string {
 	var lines []string
 	var line strings.Builder
-	for _, word := range strings.Fields(s) {
+	for word := range strings.FieldsSeq(s) {
 		if line.Len() > 0 && line.Len()+1+len(word) > width {
 			lines = append(lines, line.String())
 			line.Reset()

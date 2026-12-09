@@ -275,8 +275,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		err = mapStorageError(err)
 		// Callback failures are already domain errors (create/schema/flow). Only
 		// wrap unexpected commit/infrastructure failures as commit errors.
-		var de domain.Error
-		if errors.As(err, &de) {
+		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")

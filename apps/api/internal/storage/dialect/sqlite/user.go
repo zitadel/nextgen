@@ -97,7 +97,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 type userStatements struct{ statement }
 
 func newUserStatements(client queryExecutor) userStatements {
-	return userStatements{statement: statement{client: client}}
+	return userStatements{client: client}
 }
 
 // CreateUser implements [service.UserStatements].

@@ -42,12 +42,12 @@ LEFT JOIN zitadel_nextgen.checks c ON c.project_id = s.project_id AND c.session_
 type sessionStatements struct{ statement }
 
 func newSessionStatements(client queryExecutor) sessionStatements {
-	return sessionStatements{statement: statement{client: client}}
+	return sessionStatements{client: client}
 }
 
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		inner := sessionStatements{statement: statement{client: tx}}
+		inner := sessionStatements{client: tx}
 		if err := inner.insertSession(ctx, session); err != nil {
 			return err
 		}
@@ -59,7 +59,7 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 // InsertSession implements [service.SessionStatements].
 func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{statement: statement{client: tx}}.insertSession(ctx, session)
+		return sessionStatements{client: tx}.insertSession(ctx, session)
 	})
 }
 
@@ -188,7 +188,7 @@ func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, hand
 	var out *v2session.ExchangeOutcome
 	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		var err error
-		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{statement: statement{client: tx}}}, projectID, handoffToken, ttl)
+		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{client: tx}}, projectID, handoffToken, ttl)
 		return err
 	})
 	if err != nil {

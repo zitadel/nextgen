@@ -39,7 +39,7 @@ RETURNING team_id, user_id`
 type teamStatements struct{ statement }
 
 func newTeamStatements(client queryExecutor) teamStatements {
-	return teamStatements{statement: statement{client: client}}
+	return teamStatements{client: client}
 }
 
 // CreateTeam implements [service.TeamStatements].
