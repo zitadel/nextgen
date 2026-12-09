@@ -137,7 +137,7 @@ Local server
 Users and access
   user             Create and manage users
   team             Create and manage teams
-  grant            Manage access grants
+  role-assignment  Assign roles on a project
   session          View and revoke sessions
   invitation       Invite people into the project with a link
 
@@ -281,6 +281,6 @@ Guidance is shown only when it helps the user complete or recover from the curre
 - [Flow Engine — Step Response Shape](../flowengine/flow-engine-nodes.md) — capability dicts + Liquid templates + `text_key` localization
 - [Template Security](../flowengine/template-security.md) — invariants the CLI validates on `apply`
 - [User Schema Integration](../flowengine/user-schema.md)
-- [Resource Commands](resource-commands.md) — the imperative `user` / `team` / `session` / `event` / `grant` / `project` surface and its conventions
+- [Resource Commands](resource-commands.md) — the imperative `user` / `team` / `session` / `event` / `role-assignment` / `project` surface and its conventions
 - [CLI source](../../../apps/cli)
 - [CLI agent guidance](../../../apps/cli/skills/zitadel-cli/SKILL.md)

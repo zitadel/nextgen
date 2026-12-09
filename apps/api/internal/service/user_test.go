@@ -1169,13 +1169,13 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			{"proj_a", "asgn_a", "admin"},
 			{"proj_b", "asgn_b", "viewer"},
 		} {
-			assert.Equal(t, domain.EventTypeAuthzRevoked, events[i].EventType)
+			assert.Equal(t, domain.EventTypeRoleAssignmentDeleted, events[i].EventType)
 			assert.Equal(t, want.project, events[i].ProjectID)
 			require.NotNil(t, events[i].EntityID)
 			assert.Equal(t, want.entity, *events[i].EntityID)
-			var payload domain.AuthzRevokedPayload
+			var payload domain.RoleAssignmentDeletedPayload
 			require.NoError(t, json.Unmarshal(events[i].Payload, &payload))
-			assert.Equal(t, domain.AuthzRevokedPayload{PrincipalType: "user", PrincipalID: "user_1", Relation: want.relation}, payload)
+			assert.Equal(t, domain.RoleAssignmentDeletedPayload{PrincipalType: "user", PrincipalID: "user_1", Role: want.relation}, payload)
 		}
 		assert.Equal(t, domain.EventTypeUserDeleted, events[2].EventType)
 	})

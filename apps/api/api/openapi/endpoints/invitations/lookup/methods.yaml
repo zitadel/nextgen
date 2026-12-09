@@ -15,14 +15,14 @@ post:
     or finished token answers the same opaque `404`. Authenticate as a
     platform-project user: with their session cookie (`sessionCookie`), or
     with a token issued for them or one of their personal access tokens, with
-    the `grant.read` scope. A project secret names no person and is never
+    the `role_assignment.read` scope. A project secret names no person and is never
     taken. Lookup is a read: same-origin cookie requests need no
     `X-Zitadel-CSRF` token (accept and reject still do).
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.read
+        - role_assignment.read
     - sessionCookie: []
   requestBody:
     required: true

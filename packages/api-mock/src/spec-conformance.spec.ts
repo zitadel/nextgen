@@ -1346,7 +1346,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     expect(() => new URL(secondBody.details.dashboard_url as string)).not.toThrow();
   });
 
-  // Mirrors the server: the grant is the claim source of truth, so a claim
+  // Mirrors the server: the role assignment is the claim source of truth, so a claim
   // that landed stays reported as completed even after its challenge's TTL.
   test("a completed claim stays completed on status past challenge expiry", async () => {
     const project = await createProject("claim-completed-expired");
@@ -1368,7 +1368,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     expect(typeof statusBody.team_id).toBe("string");
   });
 
-  // The grant, not the polled challenge, is the truth: a poll on a pending
+  // The role assignment, not the polled challenge, is the truth: a poll on a pending
   // challenge whose project was claimed through ANOTHER challenge reports
   // completed with the owning team, even once the claim window has closed —
   // never a false "can no longer be claimed" verdict.
@@ -4148,7 +4148,7 @@ describe("api-mock invitations", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         type: "project_member",
-        project_member: { relation: "viewer" },
+        project_member: { role: "viewer" },
         ...body,
       }),
     });
@@ -4290,7 +4290,7 @@ describe("api-mock invitations", () => {
   });
 });
 
-describe("api-mock teams, users and grants", () => {
+describe("api-mock teams, users and role assignments", () => {
   type Project = { id: string; schemaId: string; auth: Record<string, string> };
 
   /**
@@ -4522,12 +4522,12 @@ describe("api-mock teams, users and grants", () => {
     expect(res.status).toBe(400);
   });
 
-  test.each(["teams", "users", "grants"])(
+  test.each(["teams", "users", "role_assignments"])(
     "refuses a %s create without the project's secret",
     async (path) => {
       const project = await newProject(`unauthenticated-${path}`);
 
-      const prefix = path === "grants" ? "/platform" : "";
+      const prefix = path === "role_assignments" ? "/platform" : "";
       const res = await fetch(`${API}${prefix}/projects/${project.id}/${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -4541,7 +4541,7 @@ describe("api-mock teams, users and grants", () => {
   test.each([
     ["teams", "/projects/proj_missing/teams", 404],
     ["users", "/projects/proj_missing/users", 401],
-    ["grants", "/projects/proj_missing/grants", 401],
+    ["role_assignments", "/projects/proj_missing/role_assignments", 401],
   ])("refuses a %s create for a project that does not exist", async (name, path, status) => {
     const project = await newProject(`missing-${name}`);
 
@@ -4595,67 +4595,70 @@ describe("api-mock teams, users and grants", () => {
     ).toEqual([first, second].sort());
   });
 
-  test("grants a user named by an identifier, answering 202", async () => {
-    const project = await newProject("grants-identifier");
+  test("assigns a role to a user named by an identifier, answering 202", async () => {
+    const project = await newProject("role-assignments-identifier");
     const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/role_assignments`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ relation: "viewer", user: { identifier: "ADA@example.com" } }),
+      body: JSON.stringify({ role: "viewer", user: { identifier: "ADA@example.com" } }),
     });
     const listed = (await (
-      await fetch(`${API}/projects/${project.id}/grants/query`, {
+      await fetch(`${API}/projects/${project.id}/role_assignments/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
       })
-    ).json()) as { grants: { user?: { user_id: string } }[] };
+    ).json()) as { role_assignments: { user?: { user_id: string } }[] };
 
-    expect({ status: res.status, users: listed.grants.map((grant) => grant.user) }).toEqual({
+    expect({
+      status: res.status,
+      users: listed.role_assignments.map((assignment) => assignment.user),
+    }).toEqual({
       status: 202,
       users: [{ user_id: userId }],
     });
   });
 
-  test("answers 404 for a grant on another project's team", async () => {
-    const owner = await newProject("grants-owner");
-    const other = await newProject("grants-other");
+  test("answers 404 for a role assignment on another project's team", async () => {
+    const owner = await newProject("role-assignments-owner");
+    const other = await newProject("role-assignments-other");
     const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
 
-    const res = await fetch(`${API}/projects/${other.id}/grants`, {
+    const res = await fetch(`${API}/projects/${other.id}/role_assignments`, {
       method: "POST",
       headers: { "content-type": "application/json", ...other.auth },
-      body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
+      body: JSON.stringify({ role: "viewer", team: { team_id: teamId } }),
     });
 
     expect(res.status).toBe(404);
   });
 
-  test("refuses a grant the principal already holds", async () => {
-    const project = await newProject("grants-duplicate");
+  test("refuses a role assignment the principal already holds", async () => {
+    const project = await newProject("role-assignments-duplicate");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: teamId },
     });
 
-    const res = await fetch(`${API}/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/role_assignments`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
+      body: JSON.stringify({ role: "viewer", team: { team_id: teamId } }),
     });
 
     expect(res.status).toBe(409);
   });
 
-  test("answers 404 for a grant delete it does not hold", async () => {
-    const project = await newProject("grants-unknown");
+  test("answers 404 for a role assignment delete it does not hold", async () => {
+    const project = await newProject("role-assignments-unknown");
 
-    const res = await fetch(`${API}/projects/${project.id}/grants/asgn_missing`, {
+    const res = await fetch(`${API}/projects/${project.id}/role_assignments/asgn_missing`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4663,14 +4666,14 @@ describe("api-mock teams, users and grants", () => {
     expect(res.status).toBe(404);
   });
 
-  test("revokes a deleted user's grants", async () => {
-    const project = await newProject("grants-user-deleted");
+  test("revokes a deleted user's role assignments", async () => {
+    const project = await newProject("role-assignments-user-deleted");
     const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       user: { user_id: userId },
     });
 
@@ -4679,42 +4682,42 @@ describe("api-mock teams, users and grants", () => {
       headers: project.auth,
     });
     const listed = (await (
-      await fetch(`${API}/projects/${project.id}/grants/query`, {
+      await fetch(`${API}/projects/${project.id}/role_assignments/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
       })
-    ).json()) as { grants: unknown[] };
+    ).json()) as { role_assignments: unknown[] };
 
-    expect(listed.grants).toEqual([]);
+    expect(listed.role_assignments).toEqual([]);
   });
 
-  test("lists a team's grant until it is deleted", async () => {
-    const project = await newProject("grants-delete");
+  test("lists a team's role assignment until it is deleted", async () => {
+    const project = await newProject("role-assignments-delete");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    const grantId = await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    const assignmentId = await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: teamId },
     });
     const query = async () => {
-      const res = await listed<{ grants: { id: string }[] }>(
+      const res = await listed<{ role_assignments: { id: string }[] }>(
         project,
-        `/projects/${project.id}/grants/query`,
+        `/projects/${project.id}/role_assignments/query`,
         {},
       );
-      return res.body.grants.map((grant) => {
-        return grant.id;
+      return res.body.role_assignments.map((assignment) => {
+        return assignment.id;
       });
     };
     const before = await query();
 
-    const deleted = await fetch(`${API}/projects/${project.id}/grants/${grantId}`, {
+    const deleted = await fetch(`${API}/projects/${project.id}/role_assignments/${assignmentId}`, {
       method: "DELETE",
       headers: project.auth,
     });
 
     expect({ before, deleted: deleted.status, after: await query() }).toEqual({
-      before: [grantId],
+      before: [assignmentId],
       deleted: 204,
       after: [],
     });
@@ -4829,68 +4832,68 @@ describe("api-mock teams, users and grants", () => {
     ).toEqual([{ teams: [], owner: null }]);
   });
 
-  test("filters the grant list by relation", async () => {
-    const project = await newProject("grants-filter");
+  test("filters the role assignment list by role", async () => {
+    const project = await newProject("role-assignments-filter");
     const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
-    await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: support },
     });
-    const admin = await created(project, `/projects/${project.id}/grants`, {
-      relation: "admin",
+    const admin = await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "admin",
       team: { team_id: ops },
     });
 
-    const res = await listed<{ grants: { id: string }[] }>(
+    const res = await listed<{ role_assignments: { id: string }[] }>(
       project,
-      `/projects/${project.id}/grants/query`,
-      { filter: [{ field: "relation", operation: "equals", value: "admin" }] },
+      `/projects/${project.id}/role_assignments/query`,
+      { filter: [{ field: "role", operation: "equals", value: "admin" }] },
     );
 
-    expect(res.body.grants.map((grant) => grant.id)).toEqual([admin]);
+    expect(res.body.role_assignments.map((assignment) => assignment.id)).toEqual([admin]);
   });
 
-  test("sorts the grant list in the direction asked for", async () => {
-    const project = await newProject("grants-sort");
+  test("sorts the role assignment list in the direction asked for", async () => {
+    const project = await newProject("role-assignments-sort");
     const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
-    const first = await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    const first = await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: support },
     });
-    const second = await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    const second = await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: ops },
     });
 
-    const res = await listed<{ grants: { id: string }[] }>(
+    const res = await listed<{ role_assignments: { id: string }[] }>(
       project,
-      `/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/role_assignments/query`,
       { sorting: { field: "created_at", direction: "desc" } },
     );
 
-    expect(res.body.grants.map((grant) => grant.id)).toEqual([second, first]);
+    expect(res.body.role_assignments.map((assignment) => assignment.id)).toEqual([second, first]);
   });
 
-  test("expands a grant's principal when asked", async () => {
-    const project = await newProject("grants-expand");
+  test("expands a role assignment's principal when asked", async () => {
+    const project = await newProject("role-assignments-expand");
     const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       user: { user_id: userId },
     });
 
-    const res = await listed<{ grants: { user?: Record<string, unknown> }[] }>(
+    const res = await listed<{ role_assignments: { user?: Record<string, unknown> }[] }>(
       project,
-      `/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/role_assignments/query`,
       { expand: ["principal"] },
     );
 
-    expect(res.body.grants.map((grant) => grant.user)).toEqual([
+    expect(res.body.role_assignments.map((assignment) => assignment.user)).toEqual([
       {
         user_id: userId,
         schema: project.schemaId,
@@ -4900,15 +4903,15 @@ describe("api-mock teams, users and grants", () => {
     ]);
   });
 
-  test("refuses a grant list and a grant delete without the project's secret", async () => {
-    const project = await newProject("grants-unauthenticated");
+  test("refuses a role assignment list and delete without the project's secret", async () => {
+    const project = await newProject("role-assignments-unauthenticated");
 
-    const listedWithout = await fetch(`${API}/projects/${project.id}/grants/query`, {
+    const listedWithout = await fetch(`${API}/projects/${project.id}/role_assignments/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    const deletedWithout = await fetch(`${API}/projects/${project.id}/grants/asgn_1`, {
+    const deletedWithout = await fetch(`${API}/projects/${project.id}/role_assignments/asgn_1`, {
       method: "DELETE",
     });
 
@@ -4979,35 +4982,35 @@ describe("api-mock teams, users and grants", () => {
     ["two principals", { user: { user_id: "user_1" }, team: { team_id: "team_1" } }],
     ["a user by id and identifier", { user: { user_id: "user_1", identifier: "a@b.c" } }],
     ["an expiry in the past", { team: { team_id: "team_1" }, expires_at: "2000-01-01T00:00:00Z" }],
-  ])("refuses a grant with %s as grant.invalid", async (_label, locator) => {
-    const project = await newProject("grants-invalid");
+  ])("refuses a role assignment with %s as role_assignment.invalid", async (_label, locator) => {
+    const project = await newProject("role-assignments-invalid");
 
-    const res = await fetch(`${API}/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/role_assignments`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ relation: "viewer", ...locator }),
+      body: JSON.stringify({ role: "viewer", ...locator }),
     });
 
     expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
       status: 400,
-      code: "grant.invalid",
+      code: "role_assignment.invalid",
     });
   });
 
   test.each([
-    ["relation not_equals", { field: "relation", operation: "not_equals", value: "admin" }, 501],
-    ["relation starts_with", { field: "relation", operation: "starts_with", value: "ad" }, 400],
-    ["an unknown relation", { field: "relation", operation: "equals", value: "owner" }, 400],
+    ["role not_equals", { field: "role", operation: "not_equals", value: "admin" }, 501],
+    ["role starts_with", { field: "role", operation: "starts_with", value: "ad" }, 400],
+    ["an unknown role", { field: "role", operation: "equals", value: "owner" }, 400],
     ["team_id less_than", { field: "team_id", operation: "less_than", value: "team_1" }, 400],
     [
       "expires_at null not_equals",
       { field: "expires_at", operation: "not_equals", value: null },
       400,
     ],
-  ])("refuses a grant filter on %s", async (_label, filter, status) => {
-    const project = await newProject("grants-filter-refused");
+  ])("refuses a role assignment filter on %s", async (_label, filter, status) => {
+    const project = await newProject("role-assignments-filter-refused");
 
-    const res = await listed<unknown>(project, `/projects/${project.id}/grants/query`, {
+    const res = await listed<unknown>(project, `/projects/${project.id}/role_assignments/query`, {
       filter: [filter],
     });
 
@@ -5060,23 +5063,23 @@ describe("api-mock teams, users and grants", () => {
     expect(statuses).toEqual([401, 401]);
   });
 
-  test("lists the grants that never expire, and names their teams", async () => {
-    const project = await newProject("grants-never-expire");
+  test("lists the role assignments that never expire, and names their teams", async () => {
+    const project = await newProject("role-assignments-never-expire");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    await created(project, `/projects/${project.id}/grants`, {
-      relation: "viewer",
+    await created(project, `/projects/${project.id}/role_assignments`, {
+      role: "viewer",
       team: { team_id: teamId },
     });
 
-    const res = await listed<{ grants: { team?: unknown }[] }>(
+    const res = await listed<{ role_assignments: { team?: unknown }[] }>(
       project,
-      `/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/role_assignments/query`,
       { filter: [{ field: "expires_at", operation: "equals", value: null }] },
     );
 
     expect(
-      res.body.grants.map((grant) => {
-        return grant.team;
+      res.body.role_assignments.map((assignment) => {
+        return assignment.team;
       }),
     ).toEqual([{ team_id: teamId, name: "Support" }]);
   });

@@ -1,0 +1,70 @@
+post:
+  operationId: queryRoleAssignments
+  x-zitadel-cli: role-assignment list
+  x-zitadel-control-plane: true
+  x-zitadel-read-only: true
+  summary: Query role assignments
+  # Role assignments are not in `resource_scope_index`, so the project scope is required
+  # on the query, as for getRoleAssignment. The `user.read` and `team.read` scopes for
+  # `expand` cannot be ANDed onto the security block because they depend on
+  # the request body; they are documented on the expand enum instead.
+  description: |
+    Returns a page of a project's role assignments.
+
+    Only unrevoked role assignments this API manages are listed, which bind a user or team
+    to the viewer, editor or admin role. Expired role assignments are included, so a client
+    can revoke them with `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before it assigns the same binding again.
+    Project-secret setup (`sk_proj`) and owning-team (`project.team`) rows are
+    not returned. It answers a project secret, and a console session whose
+    person holds `viewer` on the project. The scope it declares is `role_assignment.read`,
+    which the server does not check yet.
+
+    `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding
+    requires read access to the principal's home project (the platform project
+    when the server has one), for project secrets and for console sessions alike.
+    A caller without it gets `403` `user.permission_denied`.
+
+    Authenticate with a project secret (`oauth2`) or a console session cookie
+    (`sessionCookie`). Cookie requests follow that scheme's CSRF rules.
+  tags:
+    - Role assignments
+  security:
+    - oauth2:
+        - role_assignment.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
+  requestBody:
+    description: Request to query the role assignments of a project.
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: query-role-assignments-request.yaml
+  responses:
+    '200':
+      description: A page of the project's role assignments.
+      content:
+        application/json:
+          schema:
+            $ref: query-role-assignments-response.yaml
+    '400':
+      description: Invalid request, for example invalid query parameters.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    default:
+      $ref: queryRoleAssignments-error-response.yaml

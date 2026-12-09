@@ -77,14 +77,6 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
-type AuthzGrantedRes interface {
-	authzGrantedRes()
-}
-
-type AuthzRevokedRes interface {
-	authzRevokedRes()
-}
-
 type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
@@ -137,10 +129,6 @@ type CreateFlowRes interface {
 	createFlowRes()
 }
 
-type CreateGrantRes interface {
-	createGrantRes()
-}
-
 type CreateInvitationRes interface {
 	createInvitationRes()
 }
@@ -169,16 +157,16 @@ type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
 }
 
-type CreatePlatformGrantRes interface {
-	createPlatformGrantRes()
-}
-
 type CreatePlatformInvitationRes interface {
 	createPlatformInvitationRes()
 }
 
 type CreatePlatformReleaseRes interface {
 	createPlatformReleaseRes()
+}
+
+type CreatePlatformRoleAssignmentRes interface {
+	createPlatformRoleAssignmentRes()
 }
 
 type CreatePlatformSessionRes interface {
@@ -213,6 +201,10 @@ type CreateReleaseRes interface {
 	createReleaseRes()
 }
 
+type CreateRoleAssignmentRes interface {
+	createRoleAssignmentRes()
+}
+
 type CreateSessionRes interface {
 	createSessionRes()
 }
@@ -241,12 +233,8 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
-type DeleteGrantRes interface {
-	deleteGrantRes()
-}
-
-type DeletePlatformGrantRes interface {
-	deletePlatformGrantRes()
+type DeletePlatformRoleAssignmentRes interface {
+	deletePlatformRoleAssignmentRes()
 }
 
 type DeletePlatformTeamMembershipRes interface {
@@ -259,6 +247,10 @@ type DeletePlatformUserRes interface {
 
 type DeletePlatformVariableRes interface {
 	deletePlatformVariableRes()
+}
+
+type DeleteRoleAssignmentRes interface {
+	deleteRoleAssignmentRes()
 }
 
 type DeleteTeamMembershipRes interface {
@@ -343,10 +335,6 @@ type GetFlowDefinitionRes interface {
 
 type GetFlowStepRes interface {
 	getFlowStepRes()
-}
-
-type GetGrantRes interface {
-	getGrantRes()
 }
 
 type GetIdpRes interface {
@@ -441,10 +429,6 @@ type GetPlatformFlowStepRes interface {
 	getPlatformFlowStepRes()
 }
 
-type GetPlatformGrantRes interface {
-	getPlatformGrantRes()
-}
-
 type GetPlatformIdpRes interface {
 	getPlatformIdpRes()
 }
@@ -475,6 +459,10 @@ type GetPlatformReleaseRes interface {
 
 type GetPlatformRes interface {
 	getPlatformRes()
+}
+
+type GetPlatformRoleAssignmentRes interface {
+	getPlatformRoleAssignmentRes()
 }
 
 type GetPlatformSchemaRes interface {
@@ -531,6 +519,10 @@ type GetReleaseRes interface {
 
 type GetResidenciesRes interface {
 	getResidenciesRes()
+}
+
+type GetRoleAssignmentRes interface {
+	getRoleAssignmentRes()
 }
 
 type GetSchemaRes interface {
@@ -869,10 +861,6 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
-type QueryGrantsRes interface {
-	queryGrantsRes()
-}
-
 type QueryIdpsRes interface {
 	queryIdpsRes()
 }
@@ -881,12 +869,12 @@ type QueryPlatformApplicationsRes interface {
 	queryPlatformApplicationsRes()
 }
 
-type QueryPlatformGrantsRes interface {
-	queryPlatformGrantsRes()
-}
-
 type QueryPlatformIdpsRes interface {
 	queryPlatformIdpsRes()
+}
+
+type QueryPlatformRoleAssignmentsRes interface {
+	queryPlatformRoleAssignmentsRes()
 }
 
 type QueryPlatformSessionsRes interface {
@@ -903,6 +891,10 @@ type QueryPlatformUsersRes interface {
 
 type QueryProjectsRes interface {
 	queryProjectsRes()
+}
+
+type QueryRoleAssignmentsRes interface {
+	queryRoleAssignmentsRes()
 }
 
 type QuerySessionsRes interface {
@@ -999,6 +991,14 @@ type RevokeSessionRes interface {
 
 type RevokeUserConsentsRes interface {
 	revokeUserConsentsRes()
+}
+
+type RoleAssignmentCreatedRes interface {
+	roleAssignmentCreatedRes()
+}
+
+type RoleAssignmentDeletedRes interface {
+	roleAssignmentDeletedRes()
 }
 
 type RollbackDeploymentRes interface {

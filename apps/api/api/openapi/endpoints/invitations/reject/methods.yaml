@@ -14,13 +14,13 @@ post:
     Authenticate as a platform-project user: with their session cookie
     (`sessionCookie`), whose requests follow that scheme's CSRF rules, or with
     a token issued for them or one of their personal access tokens, with the
-    `grant.create` scope, the scope of answering an invitation either way. A
+    `role_assignment.create` scope, the scope of answering an invitation either way. A
     project secret names no person and is never taken.
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.create
+        - role_assignment.create
     - sessionCookie: []
   requestBody:
     required: true
@@ -64,7 +64,7 @@ post:
     '409':
       description: |
         The user already has access to the project (`inv.already_member`,
-        with their strongest role as `details.details.relation`); the
+        with their strongest role as `details.details.role`); the
         invitation stays pending.
       content:
         application/json:

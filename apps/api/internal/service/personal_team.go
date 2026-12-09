@@ -127,7 +127,7 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		if err := tx.Statements().CreateAuthzAssignment(ctx, owner); err != nil {
 			return err
 		}
-		return emitAuthzGranted(ctx, tx.Statements(), owner)
+		return emitRoleAssignmentCreated(ctx, tx.Statements(), owner)
 	})
 
 	if err != nil {

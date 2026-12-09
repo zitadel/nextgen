@@ -415,22 +415,22 @@ type VariableRemovedPayload struct {
 	Kind string `json:"kind"`
 }
 
-type AuthzGrantedPayload struct {
+type RoleAssignmentCreatedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
-	Relation      string `json:"relation,omitempty"`
+	Role          string `json:"role,omitempty"`
 }
 
-type AuthzRevokedPayload struct {
+type RoleAssignmentDeletedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
-	Relation      string `json:"relation,omitempty"`
+	Role          string `json:"role,omitempty"`
 }
 
 // InvitationProjectMemberPayload is the project_member object of an
-// invitation event: the relation its link grants.
+// invitation event: the role its link gives.
 type InvitationProjectMemberPayload struct {
-	Relation string `json:"relation"`
+	Role string `json:"role"`
 }
 
 // InvitationTeamMemberPayload is the team_member object of an invitation

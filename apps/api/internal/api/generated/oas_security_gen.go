@@ -54,7 +54,7 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
 	AcceptInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	AddPlatformOriginOperation: []string{
 		"origin.write",
@@ -69,10 +69,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 	},
 	CancelInvitationOperation: []string{
-		"grant.delete",
+		"role_assignment.delete",
 	},
 	CancelPlatformInvitationOperation: []string{
-		"grant.delete",
+		"role_assignment.delete",
 	},
 	CompletePlatformUserPasskeyRegistrationOperation: []string{
 		"user.write",
@@ -92,11 +92,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateDeploymentOperation: []string{
 		"deployment.write",
 	},
-	CreateGrantOperation: []string{
-		"grant.create",
-	},
 	CreateInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
@@ -113,14 +110,14 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreatePlatformDeploymentOperation: []string{
 		"deployment.write",
 	},
-	CreatePlatformGrantOperation: []string{
-		"grant.create",
-	},
 	CreatePlatformInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	CreatePlatformReleaseOperation: []string{
 		"release.write",
+	},
+	CreatePlatformRoleAssignmentOperation: []string{
+		"role_assignment.create",
 	},
 	CreatePlatformSessionOperation: []string{
 		"session.write",
@@ -146,6 +143,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateReleaseOperation: []string{
 		"release.write",
 	},
+	CreateRoleAssignmentOperation: []string{
+		"role_assignment.create",
+	},
 	CreateSessionOperation: []string{
 		"session.write",
 	},
@@ -167,11 +167,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeactivateTeamOperation: []string{
 		"team.delete",
 	},
-	DeleteGrantOperation: []string{
-		"grant.delete",
-	},
-	DeletePlatformGrantOperation: []string{
-		"grant.delete",
+	DeletePlatformRoleAssignmentOperation: []string{
+		"role_assignment.delete",
 	},
 	DeletePlatformTeamMembershipOperation: []string{
 		"team_membership.delete",
@@ -181,6 +178,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeletePlatformVariableOperation: []string{
 		"variable.write",
+	},
+	DeleteRoleAssignmentOperation: []string{
+		"role_assignment.delete",
 	},
 	DeleteTeamMembershipOperation: []string{
 		"team_membership.delete",
@@ -224,9 +224,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetFlowDefinitionOperation: []string{
 		"flow_definition.read",
 	},
-	GetGrantOperation: []string{
-		"grant.read",
-	},
 	GetIdpOperation: []string{
 		"idp.read",
 	},
@@ -234,7 +231,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	GetInvitationOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -281,9 +278,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetPlatformFlowDefinitionOperation: []string{
 		"flow_definition.read",
 	},
-	GetPlatformGrantOperation: []string{
-		"grant.read",
-	},
 	GetPlatformIdpOperation: []string{
 		"idp.read",
 	},
@@ -291,7 +285,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	GetPlatformInvitationOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	GetPlatformOAuthSettingsOperation: []string{
 		"oauth_settings.read",
@@ -304,6 +298,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetPlatformReleaseOperation: []string{
 		"release.read",
+	},
+	GetPlatformRoleAssignmentOperation: []string{
+		"role_assignment.read",
 	},
 	GetPlatformSchemaOperation: []string{
 		"schema.read",
@@ -337,6 +334,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetReleaseOperation: []string{
 		"release.read",
+	},
+	GetRoleAssignmentOperation: []string{
+		"role_assignment.read",
 	},
 	GetSchemaOperation: []string{
 		"schema.read",
@@ -376,7 +376,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	ListInvitationsOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	ListMyConsentsOperation: []string{
 		"user.read",
@@ -434,7 +434,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	ListPlatformInvitationsOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	ListPlatformMembersOperation: []string{
 		"project.write",
@@ -499,7 +499,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"variable.read",
 	},
 	LookupInvitationOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	PublishApplicationOperation: []string{
 		"application.write",
@@ -540,20 +540,17 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryApplicationsOperation: []string{
 		"application.read",
 	},
-	QueryGrantsOperation: []string{
-		"grant.read",
-	},
 	QueryIdpsOperation: []string{
 		"idp.read",
 	},
 	QueryPlatformApplicationsOperation: []string{
 		"application.read",
 	},
-	QueryPlatformGrantsOperation: []string{
-		"grant.read",
-	},
 	QueryPlatformIdpsOperation: []string{
 		"idp.read",
+	},
+	QueryPlatformRoleAssignmentsOperation: []string{
+		"role_assignment.read",
 	},
 	QueryPlatformSessionsOperation: []string{
 		"session.read",
@@ -567,6 +564,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryProjectsOperation: []string{
 		"project.write",
 	},
+	QueryRoleAssignmentsOperation: []string{
+		"role_assignment.read",
+	},
 	QuerySessionsOperation: []string{
 		"session.read",
 	},
@@ -577,7 +577,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"user.read",
 	},
 	RejectInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	RemovePlatformOriginOperation: []string{
 		"origin.delete",
@@ -702,22 +702,22 @@ var operationRolesSessionCookie = map[string][]string{
 	CancelPlatformInvitationOperation:       []string{},
 	CompleteProjectClaimOperation:           []string{},
 	CreateDeploymentOperation:               []string{},
-	CreateGrantOperation:                    []string{},
 	CreateInvitationOperation:               []string{},
 	CreateMyPersonalAccessTokenOperation:    []string{},
 	CreatePlatformDeploymentOperation:       []string{},
-	CreatePlatformGrantOperation:            []string{},
 	CreatePlatformInvitationOperation:       []string{},
+	CreatePlatformRoleAssignmentOperation:   []string{},
 	CreatePlatformTeamOperation:             []string{},
 	CreatePlatformTeamMembershipOperation:   []string{},
 	CreatePlatformUserOperation:             []string{},
+	CreateRoleAssignmentOperation:           []string{},
 	CreateTeamOperation:                     []string{},
 	CreateTeamMembershipOperation:           []string{},
 	CreateUserOperation:                     []string{},
-	DeleteGrantOperation:                    []string{},
-	DeletePlatformGrantOperation:            []string{},
+	DeletePlatformRoleAssignmentOperation:   []string{},
 	DeletePlatformTeamMembershipOperation:   []string{},
 	DeletePlatformUserOperation:             []string{},
+	DeleteRoleAssignmentOperation:           []string{},
 	DeleteTeamMembershipOperation:           []string{},
 	DeleteUserOperation:                     []string{},
 	EvaluatePlatformPolicyOperation:         []string{},
@@ -728,7 +728,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetDeploymentOperation:                  []string{},
 	GetEventOperation:                       []string{},
 	GetFlowDefinitionOperation:              []string{},
-	GetGrantOperation:                       []string{},
 	GetIdpOperation:                         []string{},
 	GetIdpRevisionOperation:                 []string{},
 	GetInvitationOperation:                  []string{},
@@ -750,7 +749,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformDeploymentOperation:          []string{},
 	GetPlatformEventOperation:               []string{},
 	GetPlatformFlowDefinitionOperation:      []string{},
-	GetPlatformGrantOperation:               []string{},
 	GetPlatformIdpOperation:                 []string{},
 	GetPlatformIdpRevisionOperation:         []string{},
 	GetPlatformInvitationOperation:          []string{},
@@ -758,6 +756,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformPolicyOperation:              []string{},
 	GetPlatformPolicyRevisionOperation:      []string{},
 	GetPlatformReleaseOperation:             []string{},
+	GetPlatformRoleAssignmentOperation:      []string{},
 	GetPlatformSchemaOperation:              []string{},
 	GetPlatformTeamOperation:                []string{},
 	GetPlatformUserOperation:                []string{},
@@ -767,6 +766,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPolicyRevisionOperation:              []string{},
 	GetProjectOperation:                     []string{},
 	GetReleaseOperation:                     []string{},
+	GetRoleAssignmentOperation:              []string{},
 	GetSchemaOperation:                      []string{},
 	GetTeamOperation:                        []string{},
 	GetUserOperation:                        []string{},
@@ -814,13 +814,13 @@ var operationRolesSessionCookie = map[string][]string{
 	ListVariablesOperation:                  []string{},
 	LookupInvitationOperation:               []string{},
 	QueryApplicationsOperation:              []string{},
-	QueryGrantsOperation:                    []string{},
 	QueryIdpsOperation:                      []string{},
 	QueryPlatformApplicationsOperation:      []string{},
-	QueryPlatformGrantsOperation:            []string{},
 	QueryPlatformIdpsOperation:              []string{},
+	QueryPlatformRoleAssignmentsOperation:   []string{},
 	QueryPlatformTeamsOperation:             []string{},
 	QueryPlatformUsersOperation:             []string{},
+	QueryRoleAssignmentsOperation:           []string{},
 	QueryTeamsOperation:                     []string{},
 	QueryUsersOperation:                     []string{},
 	RejectInvitationOperation:               []string{},

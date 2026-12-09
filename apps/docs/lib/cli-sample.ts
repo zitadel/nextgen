@@ -209,10 +209,10 @@ function invitationFlags(verb: string, request: RequestData): string[] | undefin
   }
   const body = record(request.body);
   if (body.type !== "project_member") return undefined;
-  const { relation } = record(body.project_member);
+  const { role } = record(body.project_member);
   const { name } = record(body.metadata);
   return [
-    ...(typeof relation === "string" ? [`--relation ${word(relation)}`] : []),
+    ...(typeof role === "string" ? [`--role ${word(role)}`] : []),
     ...(typeof name === "string" ? [`--name ${word(name)}`] : []),
     ...(typeof body.replaces_invitation_id === "string"
       ? [`--replaces ${word(body.replaces_invitation_id)}`]

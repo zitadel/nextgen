@@ -286,12 +286,12 @@ var eventsAccess = resourceAccess{
 	denied:    domain.ErrEventPermissionDenied,
 }
 
-// grantAccess gates create/get/query/revoke. Grants are not in resource_scope_index;
+// roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
 // every op takes project_id from the query (same as events).
-var grantAccess = resourceAccess{
-	readMiss:  domain.ErrGrantNotFound,
-	writeMiss: domain.ErrGrantNotFound,
-	denied:    domain.ErrGrantPermissionDenied,
+var roleAssignmentAccess = resourceAccess{
+	readMiss:  domain.ErrRoleAssignmentNotFound,
+	writeMiss: domain.ErrRoleAssignmentNotFound,
+	denied:    domain.ErrRoleAssignmentPermissionDenied,
 }
 
 // invitationAccess gates invitation admin ops. Invitations are not in
@@ -768,7 +768,7 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 var expandScopes = map[string]string{
 	"deployment-expand/release":          "release.read",
 	"flow-definition-expand/user_schema": "schema.read",
-	"grant-expand/principal":             "user.read",
+	"role-assignment-expand/principal":   "user.read",
 	"invitation-expand/inviter":          "user.read",
 	"schema-expand/in_use":               "user.read",
 	"user-expand/lifecycle_owner_team":   "team.read",

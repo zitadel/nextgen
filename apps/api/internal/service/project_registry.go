@@ -122,7 +122,7 @@ func (s *projectService) Activate(ctx context.Context, id, name string, origins 
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
-		if err := emitAuthzGranted(ctx, stmts, asgn); err != nil {
+		if err := emitRoleAssignmentCreated(ctx, stmts, asgn); err != nil {
 			return err
 		}
 		project.OwningTeamID = team.ID

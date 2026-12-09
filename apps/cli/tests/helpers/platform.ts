@@ -317,7 +317,7 @@ function hostileInvitation(id: string, metadata: { name: string } | null): Recor
     id,
     project_id: "proj_1",
     type: "project_member",
-    project_member: { relation: "viewer" },
+    project_member: { role: "viewer" },
     metadata,
     status: "pending",
     created_by: null,

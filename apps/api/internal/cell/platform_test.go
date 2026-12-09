@@ -205,14 +205,14 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 // spec's (controlPlaneServes), not the path's alone.
 func TestCellProjectIsThePathPrefix(t *testing.T) {
 	for rest, want := range map[string]string{
-		"/projects/proj_1/applications":  "proj_1",
-		"/projects/proj_1/deployments/x": "proj_1",
-		"/projects/proj_1/users/me":      "proj_1",
-		"/projects/proj_1":               "",
-		"/projects/proj_1/members":       "proj_1",
-		"/projects/proj_1/grants/query":  "proj_1",
-		"/platform/me/projects":          "",
-		"/projects/not-a-project/users":  "",
+		"/projects/proj_1/applications":           "proj_1",
+		"/projects/proj_1/deployments/x":          "proj_1",
+		"/projects/proj_1/users/me":               "proj_1",
+		"/projects/proj_1":                        "",
+		"/projects/proj_1/members":                "proj_1",
+		"/projects/proj_1/role_assignments/query": "proj_1",
+		"/platform/me/projects":                   "",
+		"/projects/not-a-project/users":           "",
 	} {
 		got, ok := cellProjectOf(rest)
 		assert.Equal(t, want != "", ok, rest)

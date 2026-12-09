@@ -29,7 +29,7 @@ import {
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import {
   type Expiry,
-  type Grant,
+  type RoleAssignment,
   type Member,
   type MemberRow,
   type Person,
@@ -53,26 +53,26 @@ const TEAM_BADGE = "bg-background";
  * role on it, the role, and when it ends. A team opens to the people who hold
  * the project through it.
  *
- * The rows come from two reads (`toMemberRows`): the grants say what a person
+ * The rows come from two reads (`toMemberRows`): the role assignments say what a person
  * or team holds and until when, and the members list says who holds the
  * project through a team, including the team that owns it.
  */
 export function ProjectMembers({
   projectId,
   members,
-  grants,
+  roleAssignments,
   viewerUserId,
   onChanged,
 }: {
   projectId: string;
   members: Member[];
-  grants: Grant[];
+  roleAssignments: RoleAssignment[];
   /** The signed-in user, to mark their own row. */
   viewerUserId?: string;
   /** Called after access was removed, to reload the page's data. */
   onChanged: () => void;
 }) {
-  const rows = toMemberRows(members, grants, viewerUserId);
+  const rows = toMemberRows(members, roleAssignments, viewerUserId);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
     setOpen((current) => {
@@ -273,7 +273,7 @@ function ExpiryCell({ expiry }: { expiry: Expiry }) {
   return "—";
 }
 
-/** The row's one action, as the grants it holds allow (`toMemberRows`). */
+/** The row's one action, as the role assignments it holds allow (`toMemberRows`). */
 function RowActions({
   projectId,
   row,

@@ -274,10 +274,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
   exists refuses (`E_VALIDATION`). The plural alias `applications create` works
   the same way.
-- **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
+- **Invitations.** `zitadel invitation create --role viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--relation`.
+  `create` asks nothing and needs `--role`.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
@@ -291,7 +291,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
-    (`zitadel claim`). Existing members are read with `grant list`.
+    (`zitadel claim`). Existing role assignments are read with `role-assignment list`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need

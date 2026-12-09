@@ -170,7 +170,7 @@ func TestSecretScopes(t *testing.T) {
 	scopes, err := SecretScopes()
 	require.NoError(t, err)
 	assert.Contains(t, scopes, "application.write", "publishApplication answers with a client secret")
-	assert.Contains(t, scopes, "grant.create", "createInvitation answers with an invitation link")
+	assert.Contains(t, scopes, "role_assignment.create", "createInvitation answers with an invitation link")
 	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
 	assert.NotContains(t, scopes, "user.read")

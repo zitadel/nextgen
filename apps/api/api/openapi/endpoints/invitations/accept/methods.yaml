@@ -7,7 +7,7 @@ post:
     invitation.
 
     Send the plaintext token from the invitation link fragment. Acceptance
-    grants the invitation's role (a project grant for `project_member`) when
+    gives the invitation's role (a project role assignment for `project_member`) when
     the invitation is pending and unexpired, the project is claimed, and the
     creator still holds `admin` unless `created_by` is null. The
     inviter cannot accept their own invitation. Every unknown or finished token
@@ -16,13 +16,13 @@ post:
     Authenticate as a platform-project user: with their session cookie
     (`sessionCookie`), whose requests follow that scheme's CSRF rules, or with
     a token issued for them or one of their personal access tokens, with the
-    `grant.create` scope, since acceptance ends in a grant. A project secret
+    `role_assignment.create` scope, since acceptance ends in a role assignment. A project secret
     names no person and is never taken.
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.create
+        - role_assignment.create
     - sessionCookie: []
   requestBody:
     required: true
@@ -66,7 +66,7 @@ post:
     '409':
       description: |
         The user already has access to the project (`inv.already_member`,
-        with their strongest role as `details.details.relation`; the
+        with their strongest role as `details.details.role`; the
         invitation stays pending), the project is unclaimed, or the server has
         no platform project.
       content:

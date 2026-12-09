@@ -406,7 +406,7 @@ func NewSKProjProjectSetupAssignment(projectID string) *AuthzAssignment {
 // team principal on the seeded project.team relation at project scope, making
 // the project owned by the claiming user's personal team. Grantor columns stay
 // unset — the schema CHECK ties grantor_id to delegation_id, so claimed-by
-// provenance is carried by the authz.granted audit event's actor instead.
+// provenance is carried by the role_assignment.created audit event's actor instead.
 func NewClaimTeamAssignment(projectID, teamID string) *AuthzAssignment {
 	a := &AuthzAssignment{
 		ProjectID:     projectID,

@@ -107,7 +107,7 @@ describe("invitation get", () => {
         expect(app.envelopeOf(result).data).toMatchObject({
           id: invitation,
           status: "pending",
-          project_member: { relation: "viewer" },
+          project_member: { role: "viewer" },
         });
       });
 

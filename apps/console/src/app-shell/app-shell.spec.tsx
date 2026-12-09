@@ -617,8 +617,8 @@ describe("platform root", () => {
         HttpResponse.json({ variables: [] }),
       ),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
@@ -989,8 +989,8 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),

@@ -2,7 +2,7 @@ type: object
 title: TeamRef
 # The reference needs no gate of its own: ADR 059 rule 8.
 description: |
-  A resolved reference to a team. It carries the team's ID and name, so a grant
+  A resolved reference to a team. It carries the team's ID and name, so a role assignment
   list is readable without embedding the full team. Reading it needs only
   `project.read`, because it holds just the ID and the name. A missing or
   deleted team degrades to `team_id` only.
