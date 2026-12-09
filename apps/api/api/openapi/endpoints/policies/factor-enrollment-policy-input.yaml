@@ -1,6 +1,6 @@
 title: FactorEnrollmentPolicyInput
 type: object
-description: A publish of the factor enrollment policy, evaluated before a user enrolls a method.
+description: A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.
 required:
   - policy
   - config
