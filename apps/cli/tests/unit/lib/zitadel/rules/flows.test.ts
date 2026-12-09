@@ -624,6 +624,31 @@ describe("FLOW_RULES", () => {
       );
     });
 
+    it("names the schema to enable sso in when a step offers a provider", () => {
+      const config = aConfig({
+        schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },
+        flows: {
+          [FLOW_FILE]: withStepChanged(PASSWORD_FLOW, "identifier", {
+            sso_providers: ["acme"],
+            transitions: { submit: { target: "password" }, sso_authenticated: { target: "done" } },
+          }),
+        },
+      });
+
+      const issues = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      });
+
+      expect(issues).toMatchObject([
+        {
+          severity: "error",
+          rule: "sso/flow-enables-sso",
+          file: FLOW_PATH,
+          message: `step "identifier": offers sso_providers but "sso" is not an enabled authentication method in ${SCHEMA_PATH}. Enable it there, or remove sso_providers.`,
+        },
+      ]);
+    });
+
     it("finds nothing in a flow that agrees with the schema it pins", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },

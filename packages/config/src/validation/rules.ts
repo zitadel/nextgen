@@ -40,14 +40,14 @@ export const VALIDATION_RULES = {
   "schema/required-fields": { scope: "flow-schema", goRef: "validateRequiredUserSchemaFields" },
   "schema/fields-resolve": { scope: "flow-schema", goRef: "resolveAllStepFields" },
   "schema/passkey-actions": { scope: "flow-schema", goRef: "validatePasskeyActionsEnabled" },
+  "sso/flow-enables-sso": { scope: "flow-schema", goRef: "validateSSOProvidersEnabled" },
   "schema/on-success-manifest": { scope: "flow-schema", goRef: "validateOnSuccessManifests" },
   "warn/password-without-identifier": { scope: "flow-schema", goRef: null },
   "warn/login-without-credential": { scope: "flow-schema", goRef: null },
 
   // SSO across schemas, flows and connection files. Only the CLI holds the
-  // whole tree, so most have no server counterpart yet; #1014 is the server
-  // side of the ones that need no more than a flow and its schema.
-  "sso/flow-enables-sso": { scope: "project", goRef: "validateSSOProvidersEnabled" },
+  // whole tree, so none has a server counterpart yet; #1014 is the server side
+  // of the ones that need no more than a flow and its schema.
   "sso/provider-id": { scope: "project", goRef: null },
   "sso/connection-resolves": { scope: "project", goRef: null },
   "sso/duplicate-slug": { scope: "project", goRef: null },

@@ -9,7 +9,6 @@ import {
   FLOW_PURPOSES,
   FLOW_VALIDATION_RULES,
   PURPOSE_FLIP_TARGETS,
-  VALIDATION_RULES,
   RESERVED_OUTCOMES,
   validateFlowDefinition,
   type FlowValidationRuleId,
@@ -19,6 +18,13 @@ import {
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
 const schema = getDefaultHumanUserSchema() as unknown as Record<string, unknown>;
+
+/** The default schema with sso enabled, for a flow whose step offers a provider. */
+const ssoSchema = structuredClone(schema);
+(ssoSchema["x-auth-methods"] as Record<string, unknown>).sso = {
+  enabled: true,
+  providers: ["google"],
+};
 
 /** Mutable view over a fixture step; `step()` asserts presence. */
 type TestStep = {
@@ -825,6 +831,22 @@ describe("schema-dependent rules", () => {
     expect(issues.every((i) => i.rule === "schema/passkey-actions")).toBe(true);
   });
 
+  it("rejects a step offering sso_providers when the schema does not enable sso", () => {
+    const def = flow();
+    step(def, "identifier").sso_providers = ["google"];
+    step(def, "identifier").transitions.sso_authenticated = { target: "done" };
+
+    expect(validateFlowDefinition(def, schema)).toMatchObject([
+      {
+        rule: "sso/flow-enables-sso",
+        severity: "error",
+        message:
+          'step "identifier": offers sso_providers but "sso" is not an enabled authentication method',
+      },
+    ]);
+    expect(validateFlowDefinition(def, ssoSchema)).toEqual([]);
+  });
+
   it("rejects passkey actions when the schema has no passkey entry", () => {
     const absent = structuredClone(schema);
     delete (absent["x-auth-methods"] as Record<string, unknown>).passkey;
@@ -1048,7 +1070,7 @@ describe("warn/login-without-credential", () => {
     };
     def.purposes = { login: "identifier" };
     def.steps = def.steps.filter((s) => ["identifier", "password", "done"].includes(s.name));
-    const issues = validateFlowDefinition(def, schema);
+    const issues = validateFlowDefinition(def, ssoSchema);
     expect(errors(issues)).toEqual([]);
     expect(credentialWarnings(issues)).toEqual([]);
   });
@@ -1058,7 +1080,7 @@ describe("warn/login-without-credential", () => {
     const identifier = step(def, "identifier");
     identifier.sso_providers = ["google"];
     identifier.transitions.sso_authenticated = { target: "done" };
-    const issues = validateFlowDefinition(def, schema);
+    const issues = validateFlowDefinition(def, ssoSchema);
     expect(errors(issues)).toEqual([]);
     expect(credentialWarnings(issues).map((i) => i.step)).toEqual(["done"]);
   });
@@ -1163,7 +1185,7 @@ describe("drift audit (Go validator)", () => {
 
   it.skipIf(!inMonorepo)("every goRef function still exists in the Go source", () => {
     const source = readFileSync(goSource, "utf8");
-    for (const [rule, { goRef }] of Object.entries(VALIDATION_RULES)) {
+    for (const [rule, { goRef }] of Object.entries(FLOW_VALIDATION_RULES)) {
       if (goRef === null) continue;
       expect(source, `rule ${rule} → Go func ${goRef}`).toMatch(new RegExp(`func ${goRef}\\(`));
     }
@@ -1172,7 +1194,7 @@ describe("drift audit (Go validator)", () => {
   it.skipIf(!inMonorepo)("the Go validator gained no unported functions", () => {
     const source = readFileSync(goSource, "utf8");
     const goFuncs = [...source.matchAll(/^func (\w+)\(/gm)].map((m) => m[1]).sort();
-    const ported = Object.values(VALIDATION_RULES)
+    const ported = Object.values(FLOW_VALIDATION_RULES)
       .map((rule) => rule.goRef)
       .filter((ref) => ref !== null);
     // Traversal/aggregation helpers of already-ported rules, plus the
@@ -1202,7 +1224,7 @@ describe("drift audit (Go validator)", () => {
     expect(source).toContain(
       'offers passkey but "passkey" is not an enabled authentication method',
     );
-    // So must the sso_providers rule's, up to the schema path the CLI appends.
+    // So must the sso_providers rule's.
     expect(source).toContain(
       'offers sso_providers but "sso" is not an enabled authentication method',
     );

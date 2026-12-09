@@ -6,8 +6,8 @@
  *
  * Contract with the Go source:
  *
- * - Every rule id in `VALIDATION_RULES` that ports a Go function names it
- *   (`goRef`); a drift-audit test asserts those functions still
+ * - Every rule id in {@link FLOW_VALIDATION_RULES} names the Go function
+ *   it ports (`goRef`); a drift-audit test asserts those functions still
  *   exist and that the shared literals below still match.
  * - Error messages mirror the Go detail strings verbatim, so a user who
  *   bypasses plan sees identical text from the server.
@@ -920,6 +920,22 @@ function validateAgainstSchema(def: FlowDef, schema: object): FlowValidationIssu
             ),
           );
         }
+      }
+    }
+  }
+
+  // SSO enablement (validateSSOProvidersEnabled): sso_providers is
+  // step-shaped, so the per-field check never sees it either.
+  if (!authMethodEnabled(raw, "sso")) {
+    for (const step of def.steps) {
+      if (step.ssoProviderCount > 0) {
+        issues.push(
+          error(
+            "sso/flow-enables-sso",
+            `step ${q(step.name)}: offers sso_providers but "sso" is not an enabled authentication method`,
+            step.name,
+          ),
+        );
       }
     }
   }

@@ -37,6 +37,11 @@ type FlowFinding = {
    * What the server's rules found.
    */
   readonly issue: FlowValidationIssue;
+
+  /**
+   * Where the schema the flow pins sits, when a local one is.
+   */
+  readonly schemaPath: string | undefined;
 };
 
 /**
@@ -67,14 +72,18 @@ export const FLOW_RULES: readonly Rule[] = [
       return config.flows.all.flatMap((flow): readonly FlowFinding[] => {
         const pinned = config.flows.findSchemaOf(flow);
         return validateFlowDefinition(flow.contractBody, pinned?.contractBody).map((issue) => {
-          return { flow, issue };
+          return { flow, issue, schemaPath: pinned?.path };
         });
       });
     },
     file: (finding: FlowFinding) => {
       return finding.flow.path;
     },
+    // The server names no file, so the schema to change is added here.
     says: (finding: FlowFinding) => {
+      if (finding.issue.rule === "sso/flow-enables-sso" && finding.schemaPath !== undefined) {
+        return `${finding.issue.message} in ${finding.schemaPath}. Enable it there, or remove sso_providers.`;
+      }
       return finding.issue.message;
     },
   }),
