@@ -99,39 +99,3 @@ func policyFromAnswer(h http.Header) (policy, jurisdiction string) {
 	}
 	return policy, h.Get(JurisdictionHeader)
 }
-
-// policyWriter applies a project's edge cache policy to the answer a cell
-// gives for it, when the answer starts.
-type policyWriter struct {
-	http.ResponseWriter
-	r            *http.Request
-	policy       string
-	jurisdiction string
-	wrote        bool
-}
-
-func (w *policyWriter) WriteHeader(code int) {
-	if !w.wrote {
-		w.wrote = true
-		limitEdgeCaching(w.r, w.Header(), w.policy, w.jurisdiction)
-	}
-	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *policyWriter) Write(b []byte) (int, error) {
-	if !w.wrote {
-		w.WriteHeader(http.StatusOK)
-	}
-	return w.ResponseWriter.Write(b)
-}
-
-func (w *policyWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *policyWriter) Flush() {
-	if !w.wrote {
-		w.WriteHeader(http.StatusOK)
-	}
-	if f, ok := w.ResponseWriter.(http.Flusher); ok {
-		f.Flush()
-	}
-}

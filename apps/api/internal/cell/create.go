@@ -1,10 +1,8 @@
 package cell
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -67,9 +65,8 @@ func isProjectCreate(r *http.Request) bool {
 // admitCreate lets a project create through on a cell only with the control
 // plane's CreateHeader for its body; the header goes no further.
 func admitCreate(w http.ResponseWriter, r *http.Request, cfg Config) (*http.Request, bool) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
-	if err != nil || len(body) > maxBody {
-		writeError(w, http.StatusRequestEntityTooLarge, "cell.body_too_large", "the request body is too large")
+	r, body, ok := bufferBody(w, r)
+	if !ok {
 		return nil, false
 	}
 	projectID, err := cfg.VerifyCreate(r.Header.Get(CreateHeader), time.Now(), body)
@@ -77,9 +74,6 @@ func admitCreate(w http.ResponseWriter, r *http.Request, cfg Config) (*http.Requ
 		writeError(w, http.StatusForbidden, "cell.create_forbidden", "projects are created in a cell by the control plane only")
 		return nil, false
 	}
-	r2 := r.Clone(WithCreateID(r.Context(), projectID))
-	r2.Header.Del(CreateHeader)
-	r2.Body = io.NopCloser(bytes.NewReader(body))
-	r2.ContentLength = int64(len(body))
-	return r2, true
+	r.Header.Del(CreateHeader)
+	return r.WithContext(WithCreateID(r.Context(), projectID)), true
 }
