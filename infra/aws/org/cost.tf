@@ -88,7 +88,8 @@ resource "aws_bcmdataexports_export" "cur" {
 
     data_query {
       # Every CUR 2.0 column for these table settings (Data Exports has no
-      # SELECT *). Column list as in AWS's Cloud Intelligence Dashboards.
+      # SELECT *). Column list as in AWS's Cloud Intelligence Dashboards,
+      # plus line_item_user_identifier, which Datadog's validation requires.
       query_statement = join(", ", [
         "SELECT bill_bill_type", "bill_billing_entity", "bill_billing_period_end_date", "bill_billing_period_start_date",
         "bill_invoice_id", "bill_invoicing_entity", "bill_payer_account_id", "bill_payer_account_name",
@@ -100,7 +101,7 @@ resource "aws_bcmdataexports_export" "cur" {
         "line_item_normalized_usage_amount", "line_item_operation", "line_item_product_code", "line_item_resource_id",
         "line_item_tax_type", "line_item_unblended_cost", "line_item_unblended_rate", "line_item_usage_account_id",
         "line_item_usage_account_name", "line_item_usage_amount", "line_item_usage_end_date",
-        "line_item_usage_start_date", "line_item_usage_type",
+        "line_item_usage_start_date", "line_item_usage_type", "line_item_user_identifier",
         "pricing_currency", "pricing_lease_contract_length", "pricing_offering_class", "pricing_public_on_demand_cost",
         "pricing_public_on_demand_rate", "pricing_purchase_option", "pricing_rate_code", "pricing_rate_id",
         "pricing_term", "pricing_unit",
