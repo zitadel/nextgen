@@ -62,6 +62,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,7 +72,10 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-const hopTTL = 30 * time.Second
+// signedFor is how long anything one of our servers signs for another holds
+// (a hop, a create, a relay's markers): long enough for a request across
+// regions and a clock off by some seconds.
+const signedFor = 30 * time.Second
 
 // Config is the environment's cell configuration.
 type Config struct {
@@ -298,7 +302,7 @@ func (c Config) SignHop(projectID, cellID string, person Person, request string)
 	if request == "" {
 		return "", errors.New("cell: a hop names the request it is for")
 	}
-	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix(),
+	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(signedFor).Unix(),
 		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited, Request: request})
 	if err != nil {
 		return "", err
@@ -381,6 +385,43 @@ func sign(key []byte, body string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte(body))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// signStamp is fields, the time and their signature under key, joined by
+// sep. The signature covers purpose, then the fields, the time and bound
+// (what the value is for without carrying it, such as a body's hash),
+// joined by dots.
+func signStamp(key []byte, purpose, sep string, now time.Time, bound string, fields ...string) string {
+	parts := append(slices.Clone(fields), strconv.FormatInt(now.Unix(), 10))
+	return strings.Join(append(parts, sign(key, stampMessage(purpose, parts, bound))), sep)
+}
+
+// verifyStamp is the n fields of v when v is a signStamp value under key,
+// signed within signedFor of now.
+func verifyStamp(key []byte, purpose, sep string, now time.Time, bound, v string, n int) ([]string, bool) {
+	parts := strings.Split(v, sep)
+	if len(key) == 0 || len(parts) != n+2 {
+		return nil, false
+	}
+	unix, err := strconv.ParseInt(parts[n], 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > signedFor || d < -signedFor {
+		return nil, false
+	}
+	if !hmac.Equal([]byte(parts[n+1]), []byte(sign(key, stampMessage(purpose, parts[:n+1], bound)))) {
+		return nil, false
+	}
+	return parts[:n], true
+}
+
+func stampMessage(purpose string, parts []string, bound string) string {
+	m := purpose + strings.Join(parts, ".")
+	if bound != "" {
+		m += "." + bound
+	}
+	return m
 }
 
 type requestedCellKey struct{}

@@ -1,7 +1,6 @@
 package cell
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -242,9 +240,6 @@ func (o *Outbox) sendBatch(ctx context.Context) (int, error) {
 func askEvents(ctx context.Context, cfg Config, events []QueuedEvent) error {
 	ctx, cancel := context.WithTimeout(ctx, eventsTimeout)
 	defer cancel()
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.events", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.Int("zitadel.cell.events", len(events))))
-	defer span.End()
 	body, err := json.Marshal(eventsHandOver{Events: events})
 	if err != nil {
 		return err
@@ -256,25 +251,13 @@ func askEvents(ctx context.Context, cfg Config, events []QueuedEvent) error {
 	if cfg.ControlPlaneBase() == "" {
 		return errors.New("cell: no control plane base to hand events to")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ControlPlaneBase()+EventsPath, bytes.NewReader(body))
+	status, _, err := cfg.send(ctx, "cell.events", http.MethodPost, cfg.ControlPlaneBase()+EventsPath, body,
+		http.Header{"Authorization": {"Bearer " + bearer}}, attribute.Int("zitadel.cell.events", len(events)))
 	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+bearer)
-	req.Header.Set("Content-Type", "application/json")
-	if cfg.Bypass != "" {
-		req.Header.Set(bypassHeader, cfg.Bypass)
-	}
-	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	resp, err := client.Do(req)
-	if err != nil {
-		span.RecordError(err)
 		return fmt.Errorf("cell: events: %w", err)
 	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("cell: events answered %d", resp.StatusCode)
+	if status != http.StatusNoContent {
+		return fmt.Errorf("cell: events answered %d", status)
 	}
 	return nil
 }

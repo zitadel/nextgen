@@ -7,11 +7,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/go-jose/go-jose/v4/jwt"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -48,9 +46,7 @@ type CellPlatform struct {
 // (cell.Platform): where to read, whether a refusal may be looked at again on
 // the primary, and the platform epoch.
 type platformData interface {
-	Source(ctx context.Context) cell.PlatformSource
-	Confirm(kind cell.ConfirmKind, key string) cell.ConfirmVerdict
-	ConfirmedNegative(key string)
+	cell.Confirmer
 	EpochAt(ctx context.Context) time.Time
 }
 
@@ -97,60 +93,19 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 	return resolver.WithRemote(ctx, remote)
 }
 
-// check runs verify on the reader, then once on the primary when the reader
-// refused the credential or could not be read, and the primary may be asked
-// (cell.Platform's negative cache and rate, and the primary not known to be
-// down). A refusal the primary repeats is remembered. A credential that can
-// never be valid (not well formed, a wrong checksum) is refused before, by
-// its caller: it spends no second look.
-//
-// Only an answer refuses. A credential the primary could not be asked about
-// or could not check (it failed, the writer moving in a switchover) answers
-// 503, which clients retry, never 401: a false 401 signs the console out.
+// cellPlatformCheck runs verify on the reader, and on the primary for a
+// credential the reader refused or could not check (cell.ReadConfirmed). A
+// credential that can never be valid (not well formed, a wrong checksum) is
+// refused before, by its caller: it spends no second look.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
-	src := cp.platform.Source(ctx)
-	span := serverSpanOf(ctx)
-	src.Annotate(span)
-	var zero T
-	if src.FailClosed {
-		return zero, cell.ErrPlatformUnavailable()
-	}
-	if src.Primary {
-		return verify(ctx, cp.primary)
-	}
-	got, err := verify(ctx, cp.reader)
-	if err == nil {
-		return got, nil
-	}
-	key := "credential:" + credentialKey(credential)
-	verdict := cp.platform.Confirm(cell.ConfirmCredential, key)
-	if verdict == cell.ConfirmKnownNegative && isRejectedToken(err) {
-		// The primary refused it a moment ago: the copy's refusal stands.
-		return got, err
-	}
-	if verdict != cell.ConfirmAsk || src.PrimaryDown {
-		// Past the instance's rate of second looks (a flood of made-up
-		// credentials), or with the primary down: nobody can tell, so 503,
-		// which clients retry, never a false 401.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
-		return zero, cell.ErrPlatformUnavailable()
-	}
-	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-	pctx, cancel := context.WithTimeout(ctx, cell.PlatformReadTimeout)
-	defer cancel()
-	confirmed, cerr := verify(pctx, cp.primary)
-	switch {
-	case cerr == nil:
-		return confirmed, nil
-	case isRejectedToken(cerr):
-		cp.platform.ConfirmedNegative(key)
-		return confirmed, cerr
-	default:
-		// The primary could not say: neither can we.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
-		slog.WarnContext(ctx, "cell: a platform credential the copy could not check or refused could not be checked on the primary", slog.Any("err", cerr))
-		return zero, cell.ErrPlatformUnavailable()
-	}
+	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, "credential:"+credentialKey(credential),
+		func(ctx context.Context, primary bool) (T, error) {
+			if primary {
+				return verify(ctx, cp.primary)
+			}
+			return verify(ctx, cp.reader)
+		},
+		func(_ T, err error) bool { return isRejectedToken(err) })
 }
 
 // negativeKeySecret keys the negative cache's entries: an entry names a

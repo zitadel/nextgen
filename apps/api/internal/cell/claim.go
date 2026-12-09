@@ -3,7 +3,6 @@ package cell
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -13,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"time"
 
@@ -118,8 +116,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.claim "+q.Op, trace.WithSpanKind(trace.SpanKindClient))
+	ctx, span := startSpan(ctx, "cell.claim "+q.Op, trace.SpanKindClient)
 	defer span.End()
 	body, err := json.Marshal(q)
 	if err != nil {
@@ -172,18 +169,13 @@ func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, er
 // askPrefix starts the bearer a cell asks the control plane with (a claim).
 const askPrefix = "cellauthz."
 
-// askBearerTTL is how long an ask bearer is good for: it is signed for one
-// question (its body's hash), so a replay can only ask that again.
-const askBearerTTL = 30 * time.Second
-
-// signAsk signs a cell's question to the control plane for one purpose, so a
-// bearer for one kind of question is no bearer for another.
+// signAsk signs a cell's question to the control plane for one purpose and
+// one body, so a bearer for one question is no bearer for another.
 func (c Config) signAsk(purpose string, now time.Time, question []byte) (string, error) {
 	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
 		return "", errors.New("cell: no hop key to sign the request with")
 	}
-	body := c.Self + "." + strconv.FormatInt(now.Unix(), 10)
-	return askPrefix + body + "." + sign(c.hopKey(c.Self), purpose+body+"."+bodyHash(question)), nil
+	return askPrefix + signStamp(c.hopKey(c.Self), purpose, ".", now, bodyHash(question), c.Self), nil
 }
 
 func bodyHash(b []byte) string {
@@ -191,28 +183,15 @@ func bodyHash(b []byte) string {
 	return base64.RawURLEncoding.EncodeToString(h[:])
 }
 
+// verifyAsk is the cell that signed bearer for purpose and question.
 func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte) (string, error) {
 	rest, ok := strings.CutPrefix(bearer, askPrefix)
-	if !ok || len(c.Secret) == 0 {
-		return "", errors.New("cell: not a check bearer")
+	cellID, _, _ := strings.Cut(rest, ".")
+	if !ok || len(c.Secret) == 0 || !c.Knows(cellID) {
+		return "", errors.New("cell: not a cell's bearer")
 	}
-	cellID, rest, ok := strings.Cut(rest, ".")
-	if !ok || !c.Knows(cellID) {
-		return "", errors.New("cell: check bearer names no known cell")
-	}
-	ts, sig, ok := strings.Cut(rest, ".")
-	if !ok {
-		return "", errors.New("cell: malformed check bearer")
-	}
-	unix, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return "", errors.New("cell: malformed check bearer")
-	}
-	if d := now.Sub(time.Unix(unix, 0)); d > askBearerTTL || d < -askBearerTTL {
-		return "", errors.New("cell: check bearer expired")
-	}
-	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), purpose+cellID+"."+ts+"."+bodyHash(question)))) {
-		return "", errors.New("cell: check signature does not hold")
+	if _, ok := verifyStamp(c.hopKey(cellID), purpose, ".", now, bodyHash(question), rest, 1); !ok {
+		return "", errors.New("cell: the cell's bearer does not hold")
 	}
 	return cellID, nil
 }

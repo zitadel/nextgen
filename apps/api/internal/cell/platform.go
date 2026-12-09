@@ -592,6 +592,59 @@ func (p *Platform) ConfirmedNegative(key string) {
 	p.confirm.negative(key, time.Now())
 }
 
+// Confirmer is what ReadConfirmed asks of the platform reader.
+type Confirmer interface {
+	Source(ctx context.Context) PlatformSource
+	Confirm(kind ConfirmKind, key string) ConfirmVerdict
+	ConfirmedNegative(key string)
+}
+
+// ReadConfirmed reads on the source the platform picks. What the copy
+// refuses (refused) or could not say is read once more on the primary,
+// within the instance's budget of second looks for kind and not while the
+// primary is down; a refusal the primary repeats is remembered under key.
+// Only an answer refuses: when nobody can tell, the answer is 503, which
+// clients retry, never a 401 or 403 that would sign the console out.
+func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, key string,
+	read func(ctx context.Context, primary bool) (T, error), refused func(T, error) bool) (T, error) {
+	var zero T
+	src := pf.Source(ctx)
+	span := RequestSpan(ctx)
+	src.Annotate(span)
+	if src.FailClosed {
+		return zero, ErrPlatformUnavailable()
+	}
+	if src.Primary {
+		return read(ctx, true)
+	}
+	got, err := read(ctx, false)
+	if err == nil && !refused(got, err) {
+		return got, nil
+	}
+	verdict := pf.Confirm(kind, key)
+	if verdict == ConfirmKnownNegative && refused(got, err) {
+		return got, err
+	}
+	if verdict != ConfirmAsk || src.PrimaryDown {
+		span.SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		return zero, ErrPlatformUnavailable()
+	}
+	span.SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
+	pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	defer cancel()
+	got, err = read(pctx, true)
+	if refused(got, err) {
+		pf.ConfirmedNegative(key)
+		return got, err
+	}
+	if err != nil {
+		span.SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		slog.WarnContext(ctx, "cell: the primary could not confirm what the copy refused or could not read", slog.Any("err", err))
+		return zero, ErrPlatformUnavailable()
+	}
+	return got, nil
+}
+
 type confirmer struct {
 	mu      sync.Mutex
 	buckets [confirmKinds]bucket

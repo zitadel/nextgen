@@ -599,9 +599,7 @@ func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
 // serveSub runs an in-process sub-request in a child span of its own, so the
 // API's route naming lands on that span and not on the request's server span.
 func (c *controlPlane) serveSub(w http.ResponseWriter, sub *http.Request) {
-	parent := trace.SpanFromContext(sub.Context())
-	ctx, span := parent.TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(sub.Context(), "cell.subrequest "+sub.URL.Path, trace.WithSpanKind(trace.SpanKindInternal))
+	ctx, span := startSpan(sub.Context(), "cell.subrequest "+sub.URL.Path, trace.SpanKindInternal)
 	defer span.End()
 	c.next.ServeHTTP(w, sub.WithContext(ctx))
 }
@@ -686,7 +684,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 func admitHop(w http.ResponseWriter, r *http.Request, bearer string, h Hop) (*http.Request, bool) {
 	// The control plane signs hops for a project's own paths only, so a
 	// path that names no project is not one a hop was signed for.
-	if p, ok := hopPathProject(r.URL.Path); !ok || p != h.Project {
+	if p, ok := ProjectOfPath(r.URL.Path); !ok || p != h.Project {
 		writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
 		return r, false
 	}
@@ -701,9 +699,9 @@ func admitHop(w http.ResponseWriter, r *http.Request, bearer string, h Hop) (*ht
 	return r.WithContext(context.WithValue(r.Context(), admittedHopKey{}, bearer)), true
 }
 
-// hopPathProject is the project a path a hop may serve names: the
+// ProjectOfPath is the project a path under /api/v1/projects/ names: the
 // project's own resource (/api/v1/projects/{id}) or one below it.
-func hopPathProject(path string) (string, bool) {
+func ProjectOfPath(path string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/projects/")
 	if !ok {
 		return "", false
@@ -834,9 +832,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		out.Header.Set(bypassHeader, cfg.Bypass)
 	}
 	start := time.Now()
-	ctx, span := trace.SpanFromContext(r.Context()).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(r.Context(), "cell.forward "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(append(attrs, attribute.String("zitadel.cell.target", cellID))...))
+	ctx, span := startSpan(r.Context(), "cell.forward "+cellID, trace.SpanKindClient, append(attrs, attribute.String("zitadel.cell.target", cellID))...)
 	defer span.End()
 	out = out.WithContext(ctx)
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
@@ -1119,27 +1115,16 @@ func secretOf(r *http.Request) (projectID string, ok bool) {
 // create for the cell, the id and the body (CreateHeader); a cell refuses a
 // create without it. It returns the cell's answer as it came.
 func createIn(ctx context.Context, cfg Config, cellID, projectID string, request any) (int, []byte, error) {
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.create "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
-	defer span.End()
 	payload, err := json.Marshal(request)
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", bytes.NewReader(payload))
-	if err != nil {
-		return 0, nil, err
-	}
-	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
 	create, err := cfg.SignCreate(cellID, projectID, time.Now(), payload)
 	if err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set(CreateHeader, create)
-	return send(req, cfg, span)
+	return cfg.send(ctx, "cell.create "+cellID, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", payload,
+		http.Header{CreateHeader: {create}}, attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID))
 }
 
 // hopIn sends a request about a project the control plane makes for person
@@ -1149,10 +1134,6 @@ func createIn(ctx context.Context, cfg Config, cellID, projectID string, request
 // it keeps, from what the cell holds: its settings (password hashing among
 // them), name and origins.
 func hopIn(ctx context.Context, cfg Config, cellID, projectID string, person Person, method string, request any) (int, []byte, error) {
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell."+strings.ToLower(method)+" "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
-	defer span.End()
 	var payload []byte
 	if request != nil {
 		var err error
@@ -1165,29 +1146,35 @@ func hopIn(ctx context.Context, cfg Config, cellID, projectID string, person Per
 	if err != nil {
 		return 0, nil, err
 	}
-	var body io.Reader
-	if payload != nil {
-		body = bytes.NewReader(payload)
+	return cfg.send(ctx, "cell."+strings.ToLower(method)+" "+cellID, method, cfg.CellBase(cellID)+path, payload,
+		http.Header{"Authorization": {"Bearer " + hop}}, attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID))
+}
+
+// send sends a request this server makes for another (a cell, the control
+// plane) in a client span of its own, past the deployment's protection, and
+// reads the answer.
+func (c Config) send(ctx context.Context, spanName, method, url string, body []byte, header http.Header, attrs ...attribute.KeyValue) (int, []byte, error) {
+	ctx, span := startSpan(ctx, spanName, trace.SpanKindClient, attrs...)
+	defer span.End()
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, cfg.CellBase(cellID)+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, url, rd)
 	if err != nil {
 		return 0, nil, err
 	}
-	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	req.Header.Set("Authorization", "Bearer "+hop)
-	if payload != nil {
+	for k, v := range header {
+		req.Header[http.CanonicalHeaderKey(k)] = v
+	}
+	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
-	return send(req, cfg, span)
-}
-
-// send sends a request the control plane made for a cell, past the
-// deployment's protection, and reads the answer.
-func send(req *http.Request, cfg Config, span trace.Span) (int, []byte, error) {
-	if cfg.Bypass != "" {
-		req.Header.Set(bypassHeader, cfg.Bypass)
+	if c.Bypass != "" {
+		req.Header.Set(bypassHeader, c.Bypass)
 	}
+	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	resp, err := client.Do(req)
 	if err != nil {
 		span.RecordError(err)
@@ -1196,6 +1183,12 @@ func send(req *http.Request, cfg Config, span trace.Span) (int, []byte, error) {
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	return resp.StatusCode, b, err
+}
+
+// startSpan starts a span of this package's tracer under ctx's span.
+func startSpan(ctx context.Context, name string, kind trace.SpanKind, attrs ...attribute.KeyValue) (context.Context, trace.Span) {
+	return trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
+		Start(ctx, name, trace.WithSpanKind(kind), trace.WithAttributes(attrs...))
 }
 
 // writeError answers with the API's error shape. code and message are this
