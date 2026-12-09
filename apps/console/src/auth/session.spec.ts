@@ -268,6 +268,25 @@ describe("fetchSession", () => {
     expect(calls).toBe(2);
   });
 
+  it("reads a region's refusal as an error, not as signed out", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    stubSession("user_a");
+    stubCsrf(token("tok_a"));
+    await fetchSessionSettled();
+
+    vi.setSystemTime(Date.now() + 60_000);
+    server.use(
+      http.get("*/projects/:project_id/sessions/me", () =>
+        HttpResponse.json(
+          { code: "auth.csrf_invalid", message: "origin", details: { reason: "cell.origin" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    await expect(fetchSessionSettled()).rejects.toMatchObject({ status: 403 });
+    expect(csrf.token).toBe("tok_a");
+  });
+
   it("keeps the person when the session cannot be read", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
