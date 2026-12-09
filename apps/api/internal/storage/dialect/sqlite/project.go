@@ -257,6 +257,12 @@ func (ps projectStatements) GetProject(ctx context.Context, id string, opts serv
 	return project, nil
 }
 
+// LockAndGetProject implements [service.ProjectStatements]. The write lock
+// is held from BEGIN IMMEDIATE (see lockProjectStmt), so this is a plain read.
+func (ps projectStatements) LockAndGetProject(ctx context.Context, id string) (*domain.Project, error) {
+	return ps.GetProjectByID(ctx, id)
+}
+
 // LockProject implements [service.ProjectStatements].
 func (ps projectStatements) LockProject(ctx context.Context, id string) error {
 	var locked string

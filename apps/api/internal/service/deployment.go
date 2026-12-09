@@ -250,17 +250,16 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 		// Two primary deploys can name disjoint origins, so no origin row
 		// collides. They still replace one deployment. Origin writes take the
 		// lock too, so the primary origins read under it hold until commit.
-		if input.OriginKind == domain.DeploymentOriginKindPrimary {
-			if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
-				if isNoRowFound(err) {
-					return domain.ErrProjectNotFound()
-				}
-				return err
-			}
-		}
+		primary := input.OriginKind == domain.DeploymentOriginKindPrimary
 		origins := input.Origins
-		if input.CurrentPrimaryOrigins {
-			project, err := stmts.GetProjectByID(ctx, input.ProjectID)
+		switch {
+		case input.CurrentPrimaryOrigins:
+			// One round trip: locked (for a primary deploy) and read together.
+			read := stmts.GetProjectByID
+			if primary {
+				read = stmts.LockAndGetProject
+			}
+			project, err := read(ctx, input.ProjectID)
 			if err != nil {
 				if isNoRowFound(err) {
 					return domain.ErrProjectNotFound()
@@ -268,6 +267,13 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 				return err
 			}
 			if origins, err = domain.PrimaryOrigins(project.Origins); err != nil {
+				return err
+			}
+		case primary:
+			if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
+				if isNoRowFound(err) {
+					return domain.ErrProjectNotFound()
+				}
 				return err
 			}
 		}

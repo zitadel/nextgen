@@ -266,6 +266,18 @@ var projectSchema = database.NewSchema(map[domain.ProjectField]database.FieldBin
 	},
 })
 
+// LockAndGetProject implements [service.ProjectStatements]. It takes the
+// project lock first and reads the project in a second statement. One
+// SELECT ... FOR NO KEY UPDATE would read the origins subquery with the
+// snapshot taken when the statement started, so a deploy that waited for an
+// origin writer's lock would still see the origins from before that write.
+func (ps projectStatements) LockAndGetProject(ctx context.Context, id string) (*domain.Project, error) {
+	if err := ps.LockProject(ctx, id); err != nil {
+		return nil, err
+	}
+	return ps.GetProjectByID(ctx, id)
+}
+
 // LockProject implements [service.ProjectStatements].
 func (ps projectStatements) LockProject(ctx context.Context, id string) error {
 	var locked string
