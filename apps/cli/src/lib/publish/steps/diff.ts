@@ -7,6 +7,7 @@ import type {
   StepContext,
   StepResult,
 } from "@/lib/publish/pipeline";
+import { escapeControlCharacters } from "@/lib/terminal-text";
 import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
 
 /**
@@ -65,9 +66,9 @@ type ConfigDiff = {
  * `git diff <sha> -- .zitadel/` against the working tree. There is no diff
  * library and no server fallback: when git is missing, this is not a repo, the
  * commit is not in local history, or the live release carries no `git_sha`, it
- * prints one line saying no diff is available and carries on. Colour is
- * suppressed under `--no-color` and a non-terminal. Under `--json` nothing is
- * printed, so the envelope travels alone on stdout: the diff, split by file, or
+ * prints one line saying no diff is available and carries on. The diff is never
+ * coloured. Under `--json` nothing is printed, so the envelope travels alone on
+ * stdout: the diff, split by file, or
  * the line saying why there is none, is reported as `diff` instead.
  *
  * Whether the schemas or flows changed is handed to the steps after it as
@@ -126,7 +127,8 @@ export const diffStep: Step = {
     }
 
     const notices = note === undefined ? [] : [`${note}\n`];
-    const diff = await diffConfigAgainst(ctx.cwd, sha, ctx.color, referenced);
+    // Never coloured: a file can hide diff text with a conceal code (ESC[8m), and colour would let it through.
+    const diff = await diffConfigAgainst(ctx.cwd, sha, referenced);
     if (diff === null) {
       return { notices: [...notices, `${unknown}\n`], learned };
     }
@@ -190,9 +192,20 @@ function learnedFrom(
 }
 
 /**
+ * A carriage return before a line feed, which a file with CRLF line endings ends each line in.
+ */
+const CR_BEFORE_LF = /\r\n/g;
+
+/**
  * The diff as the terminal shows it, ending in a newline.
  *
- * @param diff - The coloured diff.
+ * The patch is the project's files as written, so a changed file can carry an
+ * escape sequence of its own, such as OSC 52, which writes the reader's
+ * clipboard, or `ESC[8m`, which hides text. Every control character in it is
+ * spelled out, ESC included, so no sequence reaches the terminal. The diff is
+ * never coloured, so none is needed.
+ *
+ * @param diff - The uncoloured diff.
  * @param short - The short sha it is against.
  * @returns The diff, or a line saying nothing changed.
  */
@@ -200,10 +213,11 @@ function shownDiff(diff: string, short: string): string {
   if (diff.trim() === "") {
     return `No changes to .zitadel/ since ${short}.\n`;
   }
-  if (diff.endsWith("\n")) {
-    return diff;
+  const spelled = escapeControlCharacters(diff.replace(CR_BEFORE_LF, "\n"));
+  if (spelled.endsWith("\n")) {
+    return spelled;
   }
-  return `${diff}\n`;
+  return `${spelled}\n`;
 }
 
 /**

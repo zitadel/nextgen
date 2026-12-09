@@ -179,9 +179,7 @@ describe("release detail", () => {
       http.get(`${RELEASES_URL}/rel_1`, () =>
         HttpResponse.json(
           release({
-            pointers: [
-              { kind: "policy", handle: "auth.factor.password.set", revision_id: "polrev_1" },
-            ],
+            pointers: [{ kind: "policy", handle: "password", revision_id: "polrev_1" }],
           }),
         ),
       ),
@@ -191,7 +189,7 @@ describe("release detail", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: { min_length: 15, history_depth: 4 },
           created_at: CREATED_AT,
           updated_at: CREATED_AT,
@@ -252,9 +250,7 @@ describe("release detail", () => {
       http.get(`${RELEASES_URL}/rel_1`, () =>
         HttpResponse.json(
           release({
-            pointers: [
-              { kind: "policy", handle: "auth.factor.password.set", revision_id: "polrev_gone" },
-            ],
+            pointers: [{ kind: "policy", handle: "password", revision_id: "polrev_gone" }],
           }),
         ),
       ),
@@ -453,7 +449,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release?" });
     expect(
       within(dialog).getByText(
         "This release will no longer be available for use after revocation.",
@@ -513,7 +509,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Revoke release" }));
     expect(
       await screen.findByRole("alertdialog", { name: "Release cannot be revoked" }),

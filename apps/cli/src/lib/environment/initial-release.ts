@@ -47,7 +47,6 @@ export class InitialRelease {
       dryRun: false,
       compare: false,
       json: input.json,
-      color: input.color,
     });
     for (const warning of prepared.warnings) {
       warnings.report(warning);

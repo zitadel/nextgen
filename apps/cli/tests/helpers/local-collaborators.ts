@@ -15,6 +15,7 @@ export function aDockerEngine(scripted: Partial<DockerEngine> = {}): DockerEngin
     inspect: async () => ({ exists: false, running: false }),
     readLogs: async () => "",
     remove: async () => false,
+    running: async () => [],
     ...scripted,
   };
 }

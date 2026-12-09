@@ -8,6 +8,8 @@ import {
   centringInset,
   clampZoom,
   fitZoom,
+  OPEN_MIN_ZOOM,
+  openZoom,
   wheelZoom,
 } from "./canvas-viewport";
 
@@ -91,6 +93,12 @@ describe("zoom", () => {
     const canvas = { width: 1340, height: 400 };
     expect(fitZoom(viewport, canvas)).toBe(0.74);
     expect(canPan(viewport, canvas, fitZoom(viewport, canvas))).toBe(false);
+  });
+
+  it("opens full screen fitted, or readable where fitting would not be", () => {
+    const canvas = { width: 1340, height: 400 };
+    expect(openZoom({ width: 1000, height: 800 }, canvas)).toBe(0.74);
+    expect(openZoom({ width: 375, height: 756 }, canvas)).toBe(OPEN_MIN_ZOOM);
   });
 
   it("pans only when the zoomed canvas overflows the viewport", () => {

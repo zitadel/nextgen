@@ -361,7 +361,7 @@ describe("ShowResult", () => {
         allFilesWritten: [
           ".zitadel/schemas/default-human-user.json",
           ".zitadel/flows/default-login.json",
-          ".zitadel/policies/auth.factor.password.set.json",
+          ".zitadel/policies/password.json",
         ].map((file) => {
           return join(dir, file);
         }),

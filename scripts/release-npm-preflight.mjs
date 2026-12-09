@@ -66,14 +66,25 @@ export async function findPublishBlockers(packages, options = {}) {
   return { unpublished: packages.filter((_, index) => versions[index].length === 0) };
 }
 
+/** `value` as one shell word: unchanged when it is plain, otherwise in single quotes. */
+function shellQuote(value) {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
 /** The one-time placeholder publish that creates `pkg` on npm. */
 function bootstrapCommand(pkg) {
-  return `dir=$(mktemp -d) && printf '{"name":"%s","version":"0.0.0-bootstrap.0","license":"%s","description":"Placeholder. Install %s."}\\n' "${pkg.name}" "${pkg.license}" "${pkg.name}" > "$dir/package.json" && (cd "$dir" && npm publish --access public --tag bootstrap)`;
+  const manifest = JSON.stringify({
+    name: pkg.name,
+    version: "0.0.0-bootstrap.0",
+    license: pkg.license,
+    description: `Placeholder. Install ${pkg.name}.`,
+  });
+  return `dir=$(mktemp -d) && printf '%s\\n' ${shellQuote(manifest)} > "$dir/package.json" && (cd "$dir" && npm publish --access public --tag bootstrap)`;
 }
 
 /** The npmjs.com trusted publisher setting for `pkg`, made from a terminal (npm 11.15 or later). */
 function trustCommand(pkg) {
-  return `npm trust github ${pkg.name} --repo zitadel/nextgen --file release-publish.yml --allow-publish --yes`;
+  return `npm trust github ${shellQuote(pkg.name)} --repo zitadel/nextgen --file release-publish.yml --allow-publish --yes`;
 }
 
 function nameList(packages) {

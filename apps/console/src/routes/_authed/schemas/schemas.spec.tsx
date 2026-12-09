@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatDate } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -152,6 +153,10 @@ describe("user schemas list", () => {
     expect(table.getByText(formatDate(CREATED_AT))).toBeInTheDocument();
     // The id lives on the detail header's identity line; the row does not repeat it.
     expect(table.queryByText("sch_business")).not.toBeInTheDocument();
+    expectPinnedMenu(
+      table.getByRole("columnheader", { name: "Actions" }),
+      table.getByRole("button", { name: "Actions for Business" }),
+    );
   });
 
   it("makes the whole row the click target, not just the name", async () => {
@@ -174,7 +179,7 @@ describe("user schemas list", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Actions for Business" }));
     const menu = within(await screen.findByRole("menu"));
-    expect(menu.getByRole("menuitem", { name: "View schema" })).toBeInTheDocument();
+    expect(menu.getByRole("menuitem", { name: "View user schema" })).toBeInTheDocument();
     expect(menu.queryByRole("menuitem", { name: /edit|delete/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
   });

@@ -83,8 +83,8 @@ function ErrorPage({
 
 /**
  * The way on from an error page: Projects, without the selected project. Not
- * the start page, which lands on Users while a project is selected, and not
- * with the project, which every link keeps (`retainSearchParams` in
+ * the start page, which is the selected project's Overview, and not with the
+ * project, which every link keeps (`retainSearchParams` in
  * `routes/_authed.tsx`): either would lead back to the screen that failed,
  * as it does for a `?project=` the server refuses. An explicit `undefined`
  * is what tells the middleware to drop it.
@@ -222,7 +222,7 @@ export function ErrorState({ error }: ErrorComponentProps) {
         requestId={error instanceof ApiError ? error.requestId : undefined}
         action={
           <Button asChild>
-            <Link to={list.to}>Back to {list.label}</Link>
+            <Link to={list.to}>Go to {list.label}</Link>
           </Button>
         }
       >

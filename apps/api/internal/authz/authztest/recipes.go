@@ -147,7 +147,7 @@ func applyRefs(
 	case refPlain:
 		count := 1 + src.Intn(2)
 		refs := make([]authz.RelationReference, 0, count)
-		for i := 0; i < count; i++ {
+		for range count {
 			refs = append(refs, authz.RelationReference{Type: pick(src, typeNames)})
 		}
 		return refs

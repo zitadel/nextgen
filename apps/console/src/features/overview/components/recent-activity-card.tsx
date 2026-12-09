@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 
 import { CARD_ACTION_BUTTON, DetailSection } from "@/components/detail-page";
+import { RESOURCE_ROW_LINK } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { EventSubject } from "@/features/events/components/event-subject";
 import { type ProjectEvent, NO_AUDIT_EVENTS } from "@/features/events/model";
 import type { CardRead } from "@/features/overview/api";
 import { formatRecent } from "@/lib/date";
+import { cn } from "@/lib/utils";
 
 /**
  * The project's newest audit events, the sign-ins and changes Events lists
@@ -53,7 +55,7 @@ function ActivityRow({ event }: { event: ProjectEvent }) {
         params={{ eventId: event.id }}
         // Opened over the audit view, which this card heads.
         search={{ view: "audit" }}
-        className="min-w-0 truncate text-sm font-medium text-foreground hover:underline sm:w-64 sm:shrink-0"
+        className={cn(RESOURCE_ROW_LINK, "block min-w-0 sm:w-64 sm:shrink-0")}
         title={event.event_type}
       >
         {event.event_type}

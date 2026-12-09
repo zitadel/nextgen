@@ -10,7 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
-const clientAdmit = "auth.client.admit"
+const clientAdmit = "client_admission"
 
 func TestClientAdmit_Evaluate(t *testing.T) {
 	e, err := policy.New()
@@ -63,7 +63,7 @@ func TestClientAdmit_Evaluate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var inst *policy.Instance
 			if tt.config != "" {
-				inst, err = policy.ParseInstance([]byte(`{"kind":"policy","operation":"auth.client.admit","config":` + tt.config + `}`))
+				inst, err = policy.ParseInstance([]byte(`{"kind":"policy","policy":"client_admission","config":` + tt.config + `}`))
 				require.NoError(t, err)
 			}
 			b, err := e.Bind(t.Context(), clientAdmit, inst)
@@ -81,7 +81,7 @@ func TestClientAdmit_Evaluate(t *testing.T) {
 func TestClientAdmit_AcceptsHosts(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"auth.client.admit","config":{"document_hosts":["claude.ai","xn--bcher-kva.example","vscode.dev:8443","a","192.0.2.7"]}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"client_admission","config":{"document_hosts":["claude.ai","xn--bcher-kva.example","vscode.dev:8443","a","192.0.2.7"]}}`))
 	require.NoError(t, err)
 	require.NoError(t, e.ValidateInstance(t.Context(), inst))
 }
@@ -100,7 +100,7 @@ func TestClientAdmit_AFullListEvaluates(t *testing.T) {
 		// Distinct, and each as long as an entry may be.
 		hosts[i] = strings.Repeat("a", int(*setting.MaxLength)-2) + string(rune('a'+i/26)) + string(rune('a'+i%26))
 	}
-	b, err := e.Bind(t.Context(), clientAdmit, &policy.Instance{Kind: policy.KindPolicy, Operation: clientAdmit, Config: map[string]any{"document_hosts": hosts}})
+	b, err := e.Bind(t.Context(), clientAdmit, &policy.Instance{Kind: policy.KindPolicy, Name: clientAdmit, Config: map[string]any{"document_hosts": hosts}})
 	require.NoError(t, err)
 
 	d, err := b.Evaluate(t.Context(), map[string]any{"document_host": hosts[len(hosts)-1]})
@@ -131,7 +131,7 @@ func TestClientAdmit_RejectsWhatIsNoHostList(t *testing.T) {
 		"an entry too long": `{"document_hosts":["` + strings.Repeat("a", 65) + `"]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"auth.client.admit","config":` + config + `}`))
+			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"client_admission","config":` + config + `}`))
 			require.NoError(t, err)
 			require.ErrorIs(t, e.ValidateInstance(t.Context(), inst), policy.ErrInvalidInstance)
 		})

@@ -35,7 +35,7 @@ FROM tokens`
 type tokenStatements struct{ statement }
 
 func newTokenStatements(client queryExecutor) tokenStatements {
-	return tokenStatements{statement: statement{client: client}}
+	return tokenStatements{client: client}
 }
 
 // CreateToken implements [service.TokenStatements].
@@ -84,9 +84,16 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 }
 
 // DeleteTokenByID implements [service.TokenStatements].
-func (ts tokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) error {
-	_, err := ts.client.Exec(ctx, deleteByIDTokenStmt, projectID, tokenID)
-	return wrapError(err)
+func (ts tokenStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) (bool, error) {
+	result, err := ts.client.Exec(ctx, deleteByIDTokenStmt, projectID, tokenID)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return affected > 0, nil
 }
 
 // DeleteTokensBySessionID implements [service.TokenStatements].
