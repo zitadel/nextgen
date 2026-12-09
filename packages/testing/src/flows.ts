@@ -189,9 +189,10 @@ export async function loginWithPassword(
  * issues the WebAuthn challenge.
  *
  * Passkey-only steps (and the passkey-first entry) may already have started
- * the ceremony via server auto-issue / `auto_action` before this helper
- * runs. When the primary is `loading`, or the login surface has already
- * navigated away, do not click — the caller asserts the signed-in surface.
+ * the ceremony via server auto-issue / `auto_action`. When the primary is
+ * already `loading`, skip the click; if a click races a completing
+ * auto-start (detached node / navigation), swallow the error — the caller
+ * asserts the signed-in surface either way.
  */
 export async function loginWithPasskey(
   page: Page,
@@ -201,16 +202,15 @@ export async function loginWithPasskey(
     await emailField(page).fill(options.email);
   }
   const passkey = flowAction(page, "passkey");
+  const loading = await passkey.getAttribute("loading").catch(() => null);
+  if (loading !== null) {
+    return;
+  }
   try {
-    await passkey.waitFor({ state: "visible", timeout: 30_000 });
+    await passkey.click({ timeout: 30_000 });
   } catch {
-    // Auto-start may have finished the flow and left /login.
-    return;
+    // Auto-start completed and tore down the login surface mid-click.
   }
-  if ((await passkey.getAttribute("loading")) !== null) {
-    return;
-  }
-  await passkey.click();
 }
 
 /**

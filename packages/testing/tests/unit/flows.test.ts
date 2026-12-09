@@ -19,6 +19,8 @@ interface Op {
 interface Harness {
   ops: Op[];
   visible: (target: string) => boolean;
+  /** When true for a target, `getAttribute("loading")` returns "". */
+  loading: (target: string) => boolean;
   page: Page;
 }
 
@@ -51,7 +53,7 @@ class FakeLocator {
   getByLabel(label: RegExp): FakeLocator {
     return new FakeLocator(this.harness, `${this.desc}>>label:${label}`);
   }
-  async click(): Promise<void> {
+  async click(_options?: { timeout?: number }): Promise<void> {
     this.harness.ops.push({ op: "click", target: this.desc });
   }
   async fill(value: string): Promise<void> {
@@ -62,6 +64,12 @@ class FakeLocator {
   }
   async setChecked(value: boolean): Promise<void> {
     this.harness.ops.push({ op: "setChecked", target: this.desc, value });
+  }
+  async getAttribute(name: string): Promise<string | null> {
+    if (name === "loading" && this.harness.loading(this.desc)) {
+      return "";
+    }
+    return null;
   }
   async isVisible(): Promise<boolean> {
     return this.harness.visible(this.desc);
@@ -74,8 +82,11 @@ class FakeLocator {
   }
 }
 
-function fakePage(visible: (target: string) => boolean = () => false): Harness {
-  const harness: Harness = { ops: [], visible, page: undefined as unknown as Page };
+function fakePage(
+  visible: (target: string) => boolean = () => false,
+  loading: (target: string) => boolean = () => false,
+): Harness {
+  const harness: Harness = { ops: [], visible, loading, page: undefined as unknown as Page };
   const make = (desc: string) => new FakeLocator(harness, desc);
   harness.page = {
     getByTestId: (id: string) => make(`testid:${id}`),
@@ -197,6 +208,16 @@ describe("loginWithPasskey", () => {
       { op: "fill", target: EMAIL, value: "a@example.test" },
       { op: "click", target: action("passkey") },
     ]);
+  });
+
+  it("skips the click when the passkey action is already loading", async () => {
+    const fake = fakePage(
+      () => false,
+      (target) => target.includes("zitadel-action-passkey"),
+    );
+    await loginWithPasskey(fake.page);
+
+    expect(fake.ops).toEqual([]);
   });
 });
 
