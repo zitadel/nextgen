@@ -680,11 +680,10 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 		// placementMissTTL on every instance.
 		return Placement{}, false, nil
 	}
-	now := time.Now()
 	p.plMu.RLock()
 	e, cached := p.pl[projectID]
 	p.plMu.RUnlock()
-	if cached && now.Before(e.until) {
+	if cached && time.Now().Before(e.until) {
 		if e.stale {
 			RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
 		}
@@ -721,7 +720,9 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 			err = perr
 		}
 	}
-	entry := placementEntry{pl: pl, found: found, until: now.Add(placementTTL)}
+	// Kept from now, after the reads: a read that took long does not shorten
+	// how long its answer is kept.
+	entry := placementEntry{pl: pl, found: found, until: time.Now().Add(placementTTL)}
 	switch {
 	case err != nil && cached && e.err == nil:
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
@@ -729,7 +730,7 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	case err != nil:
 		entry = placementEntry{err: err, until: time.Now().Add(placementRetry)}
 	case !found:
-		entry.until = now.Add(placementMissTTL)
+		entry.until = time.Now().Add(placementMissTTL)
 	}
 	p.plMu.Lock()
 	if len(p.pl) >= placementMax {
