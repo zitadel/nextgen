@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -184,5 +186,32 @@ func TestOnlyRequestEventsAreTakenFromACell(t *testing.T) {
 	failing := &writtenEvents{err: func(*domain.Event) error { return down }}
 	if err := takeQueuedEvents(failing)(context.Background(), "us1", handed); !errors.Is(err, down) {
 		t.Fatalf("err = %v; want the write's failure, so the cell hands the batch over again", err)
+	}
+}
+
+// An event the control plane's database refuses as data is dropped and the
+// rest of the batch written: it would be refused on every hand-over and
+// hold the cell's queue behind it for good.
+func TestAnEventTheControlPlaneCannotStoreDoesNotHoldTheQueue(t *testing.T) {
+	poison := requestEvent("proj_platform")
+	poison.ID = "evt_poison"
+	good := requestEvent("proj_platform")
+	good.ID = "evt_good"
+	var handed []cell.QueuedEvent
+	for _, ev := range []*domain.Event{poison, good} {
+		b, _ := json.Marshal(ev)
+		handed = append(handed, cell.QueuedEvent{Event: b})
+	}
+	written := &writtenEvents{err: func(ev *domain.Event) error {
+		if ev.ID == "evt_poison" {
+			return database.NewUnknownError(&pgconn.PgError{Code: "22001", Message: "value too long"})
+		}
+		return nil
+	}}
+	if err := takeQueuedEvents(written)(context.Background(), "us1", handed); err != nil {
+		t.Fatalf("one event the database refuses failed the hand-over: %v", err)
+	}
+	if len(written.events) != 1 || written.events[0].ID != "evt_good" {
+		t.Fatalf("wrote %d events; want the rest of the batch", len(written.events))
 	}
 }

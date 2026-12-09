@@ -45,6 +45,10 @@ const (
 	eventsEvery = 15 * time.Second
 	// maxEventsBody bounds a hand-over's body on the control plane.
 	maxEventsBody = 4 << 20
+	// outboxMax bounds the queue: past it, while the control plane takes
+	// none, the oldest events are dropped rather than fill the cell's
+	// database.
+	outboxMax = 100_000
 )
 
 // outboxDDL creates the queue in a cell's own database.
@@ -165,9 +169,18 @@ func (o *Outbox) Send(ctx context.Context) {
 	defer o.sending.Unlock()
 	for {
 		n, err := o.sendBatch(ctx)
+		if errors.Is(err, context.Canceled) {
+			return
+		}
 		if err != nil {
-			if !errors.Is(err, context.Canceled) {
-				slog.WarnContext(ctx, "cell: queued events were not handed to the control plane; they stay queued", slog.String("err", err.Error()))
+			slog.WarnContext(ctx, "cell: queued events were not handed to the control plane; they stay queued", slog.String("err", err.Error()))
+			var dropped int64
+			if pool, err := o.db(ctx); err == nil {
+				_ = pool.QueryRow(ctx, `WITH d AS (DELETE FROM zitadel_nextgen.cell_event_outbox
+					WHERE seq <= (SELECT max(seq) FROM zitadel_nextgen.cell_event_outbox) - $1 RETURNING 1) SELECT count(*) FROM d`, outboxMax).Scan(&dropped)
+			}
+			if dropped > 0 {
+				slog.ErrorContext(ctx, "cell: the event outbox is full; dropped its oldest events", slog.Int64("dropped", dropped))
 			}
 			return
 		}

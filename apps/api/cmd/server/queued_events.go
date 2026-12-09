@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/cell"
@@ -66,9 +69,10 @@ func requestStatus(ev *domain.Event) int {
 // takeQueuedEvents writes, on the control plane, the events a cell's outbox
 // hands over. A cell's word is taken for request events only: they are what
 // its read side records, and nothing else of the audit trail can come from
-// a cell. An event that is none, or that cannot be read, is skipped and
-// logged, so one bad row never holds a cell's queue. An event already
-// written (a hand-over repeated after a lost answer) is written once.
+// a cell. An event that is none, that cannot be read, or that the database
+// refuses as data is skipped and logged, so one bad row never holds a
+// cell's queue. An event already written (a hand-over repeated after a lost
+// answer) is written once.
 func takeQueuedEvents(events audit.EventBatchInserter) cell.EventAnswerer {
 	return func(ctx context.Context, cellID string, queued []cell.QueuedEvent) error {
 		skipped := 0
@@ -91,6 +95,14 @@ func takeQueuedEvents(events audit.EventBatchInserter) cell.EventAnswerer {
 			ev.OccurredAtWait += time.Duration(q.WaitedMs) * time.Millisecond
 			err := events.InsertEvents(ctx, []*domain.Event{&ev})
 			if _, duplicate := errors.AsType[*database.UniqueError](err); duplicate {
+				continue
+			}
+			// An event the database refuses as data (SQLSTATE class 22 or
+			// 23) is refused on every hand-over and would hold the cell's
+			// queue behind it for good: it is dropped, by its id in the log.
+			if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && (strings.HasPrefix(pgErr.Code, "22") || strings.HasPrefix(pgErr.Code, "23")) {
+				slog.ErrorContext(ctx, "cell: dropped a handed-over event the control plane cannot store", slog.String("cell", cellID),
+					slog.String("event_id", ev.ID), slog.String("err", err.Error()))
 				continue
 			}
 			if err != nil {

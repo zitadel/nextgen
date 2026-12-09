@@ -319,7 +319,10 @@ before it says no.**
   writes each once by its id, and dates it by when the request began. A
   queue that grows means the lead is unreachable or refuses the hand-over
   (the cell logs `cell: queued events were not handed to the control plane`); events are kept until
-  they are taken.
+  they are taken, up to the newest 100,000: older ones are dropped (`cell:
+  the event outbox is full`). An event the lead's database refuses as data
+  is dropped on the lead (`cell: dropped a handed-over event the control
+  plane cannot store`, with its `event_id`), so it never holds the queue.
 - **The platform project.** No cell holds the control plane's own project
   (`proj_platform`) and no directory names it, so a cell sends its requests
   to the control plane without looking it up on either database. Other
