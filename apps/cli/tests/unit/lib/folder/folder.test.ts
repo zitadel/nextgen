@@ -559,6 +559,19 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
+      "refuses a named pipe on an atomic write instead of replacing it",
+      async ({ dir }) => {
+        await execa("mkfifo", [join(dir, "pipe")]);
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText("pipe", "x", { atomic: true });
+        });
+
+        expect(error).toMatchObject({ code: "ENOTFILE" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
       "replaces a credential through a new file, so a hard link to the old one keeps it",
       async ({ dir, other }) => {
         await writeFile(join(dir, "secret"), "old");

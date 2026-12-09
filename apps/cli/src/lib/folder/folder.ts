@@ -359,6 +359,9 @@ export class Folder {
       await access(target, constants.W_OK);
     }
     const existing = await Folder.statIfExists(target);
+    if (existing !== undefined) {
+      refuseNonFile(target, existing, "writes");
+    }
     const temporary = `${target}.tmp-${randomUUID()}`;
     try {
       const handle = await open(
