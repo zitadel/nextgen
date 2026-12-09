@@ -37,6 +37,7 @@ properties:
     maxProperties: 32
     propertyNames:
       pattern: ^[a-z][a-z0-9_]*$
+      x-zitadel-pattern-message: "must start with a lowercase letter, followed by lowercase letters, digits or _"
       maxLength: 64
     additionalProperties:
       type: string
