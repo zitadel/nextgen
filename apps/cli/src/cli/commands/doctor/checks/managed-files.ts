@@ -1,5 +1,5 @@
 import { loadPatchContext } from "@/cli/commands/doctor/patch-context";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import type { ConfigWiringStatus, EjectActions } from "@/lib/orca/patchers/types";
 import { updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldFileClass, ScaffoldFileEntry, ScaffoldManifest } from "@/lib/sync/types";
@@ -48,7 +48,7 @@ export class ManagedFilesCheck implements SanityCheck {
   async run(ctx: CheckContext): Promise<CheckOutcome> {
     const manifest = await Orca.readManifest(ctx.folder);
     const evaluated = manifest
-      ? await evaluateManifest(ctx.folder.rootDir, manifest)
+      ? await evaluateManifest(ctx.folder, manifest)
       : await evaluateTemplates(ctx);
     if (!evaluated) {
       return {
@@ -62,9 +62,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const { mode, rows } = evaluated;
     const wiring = await probeConfigWiring(ctx);
     const actions = await resolveArtifacts(ctx);
-    const boundaries = actions
-      ? await detectBoundaryConflicts(actions, ctx.folder.rootDir, manifest)
-      : [];
+    const boundaries = actions ? await detectBoundaryConflicts(actions, ctx.folder, manifest) : [];
     const missing = rows.filter((row) => {
       return row.state === "missing";
     });
@@ -215,14 +213,14 @@ export class ManagedFilesCheck implements SanityCheck {
    */
   async fix(ctx: CheckContext): Promise<void> {
     const manifest = await Orca.readManifest(ctx.folder);
-    const missingBefore = manifest ? await missingManifestPaths(ctx.folder.rootDir, manifest) : [];
-    const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
+    const missingBefore = manifest ? await missingManifestPaths(ctx.folder, manifest) : [];
+    const patchCtx = await loadPatchContext(ctx.folder, ctx.orca, ctx.cliVersion);
     const patcher = ctx.orca.patcherFor(patchCtx.framework.id);
     const actions = patcher.artifacts({
       framework: patchCtx.framework,
       rendererId: patchCtx.rendererId,
     });
-    const boundaries = await detectBoundaryConflicts(actions, ctx.folder.rootDir, manifest);
+    const boundaries = await detectBoundaryConflicts(actions, ctx.folder, manifest);
     const excludePaths = boundaries
       .filter((b) => {
         return b.disposition === "conflict";
@@ -323,19 +321,19 @@ type BoundaryConflict = {
  * Finds the retired alternates (an old request boundary's filename) that are still on disk.
  *
  * @param actions - What the patcher says the app holds, with its retired alternates.
- * @param cwd - The project folder.
+ * @param folder - The project folder.
  * @param manifest - The scaffold manifest, or `undefined` for an app that has none.
  * @returns Each retired file found, with whether `--fix` may delete it.
  */
 async function detectBoundaryConflicts(
   actions: EjectActions,
-  cwd: string,
+  folder: Folder,
   manifest: ScaffoldManifest | undefined,
 ): Promise<BoundaryConflict[]> {
   const conflicts: BoundaryConflict[] = [];
   for (const [current, retiredPaths] of Object.entries(actions.retiredAlternates ?? {})) {
     for (const retired of retiredPaths) {
-      const contents = await Folder.of(cwd).readIfReadable(retired);
+      const contents = await folder.readIfReadable(retired);
       if (contents === undefined) {
         continue;
       }
@@ -363,7 +361,7 @@ async function detectBoundaryConflicts(
  */
 async function probeConfigWiring(ctx: CheckContext): Promise<ReadonlyArray<ConfigWiringStatus>> {
   try {
-    const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
+    const patchCtx = await loadPatchContext(ctx.folder, ctx.orca, ctx.cliVersion);
     return await ctx.orca
       .patcherFor(patchCtx.framework.id)
       .verify(patchCtx, { folder: ctx.folder });
@@ -435,17 +433,17 @@ async function materializeManifest(
 /**
  * Classifies each file the manifest records by comparing what is on disk to its recorded hash.
  *
- * @param cwd - The project folder.
+ * @param folder - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns One row per recorded file, in manifest mode.
  */
 async function evaluateManifest(
-  cwd: string,
+  folder: Folder,
   manifest: ScaffoldManifest,
 ): Promise<{ mode: "manifest"; rows: ScaffoldFileRow[] }> {
   const rows: ScaffoldFileRow[] = [];
   for (const [path, entry] of Object.entries(manifest.files)) {
-    const contents = await Folder.of(cwd).readIfReadable(path);
+    const contents = await folder.readIfReadable(path);
     rows.push({
       path,
       class: entry.class,
@@ -533,14 +531,14 @@ function stateFor(contents: string | undefined, hash: string | undefined): Scaff
 /**
  * Names the files the manifest records that are no longer on disk.
  *
- * @param cwd - The project folder.
+ * @param folder - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns The recorded paths with no file.
  */
-async function missingManifestPaths(cwd: string, manifest: ScaffoldManifest): Promise<string[]> {
+async function missingManifestPaths(folder: Folder, manifest: ScaffoldManifest): Promise<string[]> {
   const missing: string[] = [];
   for (const path of Object.keys(manifest.files)) {
-    if ((await Folder.of(cwd).readIfReadable(path)) === undefined) {
+    if ((await folder.readIfReadable(path)) === undefined) {
       missing.push(path);
     }
   }

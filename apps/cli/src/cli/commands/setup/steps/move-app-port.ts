@@ -140,7 +140,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
     );
     try {
       const orca = createOrca(LocalRuntime.DIR);
-      const context = await loadPatchContext(this.deps.cwd, orca, this.deps.cliVersion);
+      const context = await loadPatchContext(Folder.of(this.deps.cwd), orca, this.deps.cliVersion);
       const previousIssuer = context.issuer;
       const issuer = issuerFromPort(devPort);
       const secret = await Project.at(Folder.of(this.deps.cwd)).secret();

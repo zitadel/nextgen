@@ -5,7 +5,7 @@ import { issuerFromPort, Orca } from "@/lib/orca";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Project } from "@/lib/project";
 import { CliPackage } from "@/lib/upgrade";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 
 /**
  * Reconstructs a {@link PatchContext} from the on-disk project (config,
@@ -27,17 +27,16 @@ import { Folder } from "@/lib/folder";
  * it to those fallbacks rather than failing the repair.
  */
 export async function loadPatchContext(
-  cwd: string,
+  folder: Folder,
   orca: Orca,
   cliVersion: string,
 ): Promise<PatchContext> {
-  const config = await Project.at(Folder.of(cwd)).config();
-  const secret = await Project.at(Folder.of(cwd)).secret();
-  const framework = await orca.detect(Folder.of(cwd));
-  const scaffold = await Orca.readManifest(Folder.of(cwd));
-  const configured = await configuredIssuer(cwd);
-  const issuerScaffold =
-    configured === undefined ? await Orca.readManifest(Folder.of(cwd)) : undefined;
+  const config = await Project.at(folder).config();
+  const secret = await Project.at(folder).secret();
+  const framework = await orca.detect(folder);
+  const scaffold = await Orca.readManifest(folder);
+  const configured = await configuredIssuer(folder);
+  const issuerScaffold = configured === undefined ? await Orca.readManifest(folder) : undefined;
   const issuer =
     configured ??
     (typeof issuerScaffold?.dev_port === "number"
@@ -85,10 +84,10 @@ export async function loadPatchContext(
  * `ZITADEL_ENV` naming another environment, must never stand in for it.
  * `undefined` when no file sets it, or one the resolver cannot read.
  */
-export async function configuredIssuer(cwd: string): Promise<string | undefined> {
+export async function configuredIssuer(folder: Folder): Promise<string | undefined> {
   return Environment.resolve({
     servers: ZitadelRuntime,
-    cwd,
+    cwd: folder.rootDir,
     env: {},
   }).then(
     ({ values }) => {
