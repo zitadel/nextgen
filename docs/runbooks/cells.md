@@ -71,7 +71,7 @@ Every server reads its database and master key as a single server does
 | `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER` | unset | how stale the copy may be, with the writer unreachable, before platform credentials fail closed; a Go duration, default `120s` |
 | `NEXTGEN_CELL_BASE` | the origin servers reach each other at, `https://auth.example.com` | the same |
 | `NEXTGEN_CELL_BASES` | optional: a server's direct origin, `cp=http://cp.internal:8080,eu1=http://eu1.internal:8080` | the same |
-| `NEXTGEN_REGION` | where it runs, for `X-Zitadel-Served-Region` and spans | the same |
+| `NEXTGEN_REGION` | where it runs, for `X-Zitadel-Served-Region` and spans; default `VERCEL_REGION`, else `AWS_REGION` | the same |
 | `NEXTGEN_POSTGRES_TRANSACTION_REPLAY` | `on` when the writer can move between regions (Aurora Global Database) | the same |
 
 - **The hop secret** signs what servers believe of each other: a request one
@@ -199,7 +199,7 @@ curl -si -H "Authorization: Bearer $TOKEN" \
 | Header | Says |
 | --- | --- |
 | `X-Zitadel-Served-Cell` | the cell that answered |
-| `X-Zitadel-Served-Region` | its `NEXTGEN_REGION` (`VERCEL_REGION` on Vercel) |
+| `X-Zitadel-Served-Region` | its `NEXTGEN_REGION` (`VERCEL_REGION` on Vercel, `AWS_REGION` on ECS) |
 | `X-Zitadel-Cell-Route` | how it got there: `edge` (the edge sent it) or `relay` (another server did) |
 | `X-Zitadel-Hop-Ms` | the time a relay took, on the relaying server's answer |
 | `X-Zitadel-Control-Plane-Region` | set when the control plane answered |

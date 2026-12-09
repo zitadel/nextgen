@@ -143,3 +143,16 @@ func TestAServerWithNowhereToRelayToSaysSo(t *testing.T) {
 		assert.Equal(t, c.logs, logged.Load(), "%+v", c.cfg)
 	}
 }
+
+// TestTheRegionFallsBackToAWS: on ECS only AWS_REGION names the region; on
+// Vercel, whose functions have it too, VERCEL_REGION wins.
+func TestTheRegionFallsBackToAWS(t *testing.T) {
+	t.Setenv("NEXTGEN_REGION", "")
+	t.Setenv("VERCEL_REGION", "")
+	t.Setenv("AWS_REGION", "eu-central-1")
+	assert.Equal(t, "eu-central-1", servingRegion())
+	t.Setenv("VERCEL_REGION", "fra1")
+	assert.Equal(t, "fra1", servingRegion())
+	t.Setenv("NEXTGEN_REGION", "eu")
+	assert.Equal(t, "eu", servingRegion())
+}

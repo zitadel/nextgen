@@ -1379,12 +1379,15 @@ func hasSessionCookie(r *http.Request) bool {
 
 // servingRegion names where this server runs, for the region header and
 // spans: NEXTGEN_REGION where the platform says nothing (Cloud Run), else
-// Vercel's VERCEL_REGION.
+// Vercel's VERCEL_REGION, else AWS_REGION (ECS; a Vercel function has it
+// too, hence last).
 func servingRegion() string {
-	if r := strings.TrimSpace(os.Getenv("NEXTGEN_REGION")); r != "" {
-		return r
+	for _, key := range []string{"NEXTGEN_REGION", "VERCEL_REGION", "AWS_REGION"} {
+		if r := strings.TrimSpace(os.Getenv(key)); r != "" {
+			return r
+		}
 	}
-	return os.Getenv("VERCEL_REGION")
+	return ""
 }
 
 // lookupPlacement is the cell of projectID from the cell's copy of the
