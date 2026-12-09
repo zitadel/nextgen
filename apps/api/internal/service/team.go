@@ -316,10 +316,20 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 	var membership *domain.TeamMembership
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		_, err := stmts.GetTeam(ctx, activeTeamFilter(input.ProjectID, input.TeamID))
-		if err != nil {
+		// The team and then the user stay as read until the membership
+		// commits: a deactivation of either, or a deletion of the user, that
+		// overlaps waits and then removes the membership, or is waited for and
+		// refuses the add. Team first, as a team's deactivation locks the
+		// users it owns.
+		if err := stmts.LockActiveTeam(ctx, input.ProjectID, input.TeamID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamNotFound()
+			}
+			return err
+		}
+		if err := stmts.LockUser(ctx, input.ProjectID, input.UserID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
 			}
 			return err
 		}
@@ -328,9 +338,6 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 			database.Equal(database.Col(domain.UserFieldID), input.UserID),
 		), UserQueryOptions{})
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrUserNotFound()
-			}
 			return err
 		}
 		if user.Metadata.Status != domain.UserStatusActive {

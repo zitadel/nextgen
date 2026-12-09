@@ -9,7 +9,7 @@ pnpm run server -- server --migrate -c <your-config.yaml> \
   --user-file examples/bootstrap-users/demo-admin.json
 ```
 
-Repeat `--user-file` for multiple users. If a user with the same `(project_id, id)` already exists, that file is skipped (idempotent restarts).
+Repeat `--user-file` for multiple users. If a user with the same `(project_id, id)` already exists, that file is skipped (idempotent restarts). A new user whose `team_id` names a deactivated team is refused, and the server does not start until the file names an active team or the file is removed.
 
 ## Sample credentials
 
