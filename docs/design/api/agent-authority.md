@@ -1,0 +1,396 @@
+# Agents acting through Zitadel: the MVP contracts
+
+> **Status:** Contracts for the MVP lanes, 2026-12-09.
+> **Plan:** [Nextgen MVP: cut, keep, build](https://claude.ai/artifact/ET1hzo3kbN2Tn1M7Hsp14Z).
+> **Builds on:** [ADR 082](../../adrs/082-oauth-and-oidc-server.md) §5, §7, §8,
+> §10, §11, [ADR 033](../../adrs/033-internal-permission-management.md) §3,
+> §5, [ADR 048](../../adrs/048-wide-events-internal-audit-primitive.md),
+> [ADR 066](../../adrs/066-operation-policies.md),
+> [ADR 097](../../adrs/097-authentication-requirements.md).
+
+This page fixes the names, shapes, ids and events that the MVP lanes share,
+so that each lane can build its part without waiting for the others. It does
+not fix internals: storage, packages and algorithms belong to the lane that
+builds them. Where this page and an older ADR disagree on something the MVP
+needs, this page wins for the MVP, and the lane that touches the ADR adds an
+amendment.
+
+## The story the contracts serve
+
+A sample product, Shop, has a web app, an MCP server and a support agent that
+refunds orders. The MVP works when, with no person clicking:
+
+1. A coding agent adds an MCP server with sign-in and consent to Shop.
+2. It connects one of Shop's business customers' Okta to that customer's
+   team.
+3. Shop's support agent refunds an order for a user. Zitadel issues the
+   agent's authority and decides each refund: up to $500 yes, up to $5,000
+   only after a person approves, above that no. Shop reports how each
+   refund ended.
+4. An operations agent finds a delegation that looks wrong, traces who
+   allowed it, and revokes it.
+5. The person on call reads what happened and undoes a change in one step.
+
+## 1. Protected APIs and MCP servers
+
+An application's document gains `apis`: the APIs and MCP servers it serves
+([ADR 082 §5](../../adrs/082-oauth-and-oidc-server.md#5-protected-apis-and-scopes),
+§10). They are applied like every other part of the login config
+(`applyLoginConfig`), so they are live at once and undone with
+`undoLoginConfig`.
+
+```jsonc
+{
+  "slug": "shop",
+  "name": "Shop",
+  "clients": [
+    { "slug": "web", "type": "confidential", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
+    { "slug": "support-agent", "type": "confidential", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
+    { "slug": "mcp", "type": "confidential", "grant_types": ["client_credentials"] }
+  ],
+  "apis": [
+    {
+      "slug": "support",
+      "identifier": "https://shop.example/mcp",   // the resource indicator (RFC 8707) and the token's aud
+      "kind": "mcp",                               // "mcp" or "http"
+      "name": "Shop support",                      // shown on the consent screen
+      "third_party": true,                         // third-party clients (Claude, Codex, ...) may ask for it
+      "access_token_lifetime": "5m",               // at most 1h
+      "clients": ["mcp"],                          // this application's clients that may verify its tokens and ask for decisions
+      "scopes": [
+        { "name": "orders.read", "description": "See your orders" },
+        { "name": "refunds.write", "description": "Refund your orders" }
+      ],
+      "actions": [ /* section 3 */ ]
+    }
+  ]
+}
+```
+
+Rules the server enforces:
+
+- `identifier` is an absolute `https` URL (or `http://localhost`), unique in
+  the project. `slug` is unique in the application.
+- A token request with `resource` in a customer project must name a declared
+  `identifier`; anything else answers `invalid_target`. Today the server
+  passes `resource` through unchecked; that ends.
+- A scope a client asks for with `resource` must be one of that API's
+  `scopes`; anything else answers `invalid_scope`. A third-party client may
+  ask only for an API with `third_party: true`. The consent screen shows each
+  scope's `description`.
+- An access token for an API carries `iss`, `sub`, `aud` (the
+  `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `grant_id` when
+  a refresh grant exists, `delegation_id` when it was issued under a
+  delegation, and `act` when someone acts for the user (section 2). Its JOSE
+  `typ` is `at+jwt`.
+
+## 2. Agent identities and delegation
+
+**Client credentials.** A confidential client with the `client_credentials`
+grant type gets a token for one API (`resource` required) with
+`sub = client_id`, no `act`, and the API's scopes it asks for. It is the
+agent acting as itself.
+
+**Token exchange** (RFC 8693) at the token endpoint, for a confidential
+client with the grant type
+`urn:ietf:params:oauth:grant-type:token-exchange`:
+
+| Parameter | Value |
+| --- | --- |
+| `subject_token` | An access token this project issued for a user. |
+| `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
+| `resource` | One declared API `identifier`. Required. |
+| `scope` | Optional. Never more than the subject token's scopes that the API defines. |
+| `actor_token` | Not used in the MVP: the authenticated client is the actor. |
+
+The MVP allows the exchange only when the subject token's client belongs to
+the same application as the requesting client (Shop's web app hands the
+signed-in user to Shop's support agent). Across applications needs consent
+and comes later. The issued token has `sub` = the user, `client_id` = the
+requesting client, `act = { "sub": "<requesting client_id>" }`, nested
+under the subject token's own `act` when it had one, and a `delegation_id`.
+Its lifetime ends no later than the subject token's session.
+
+**Delegation.** A delegation is a consent, a token exchange, or an
+operator's act-as ([ADR 082 §7](../../adrs/082-oauth-and-oidc-server.md#7-tokens)).
+Each has one id, `dlg_<ulid>`, shared by its record, every token issued
+under it and every event. The record holds: `type` (`consent`, `exchange`),
+`user_id`, `client_id` (who acts), `grantor` (the user who consented, or for
+an exchange the user of the subject token), `parent_id` (the delegation of
+the subject token, if any), `resource`, `scopes`, `created_at`,
+`expires_at`, `revoked_at`. Existing consents get a delegation id.
+
+Management operations (MCP tools and HTTP, project admin):
+
+- `listDelegations` `POST /delegations/query`: filter by `user_id`,
+  `client_id`, `resource`, `type`, `active`.
+- `getDelegation` `GET /delegations/{delegation_id}`.
+- `revokeDelegation` `POST /delegations/{delegation_id}/revoke`: ends the
+  delegation, every delegation whose `parent_id` chain leads to it, and every
+  token and refresh grant issued under them. Destructive.
+
+**ID-JAG** (identity assertion authorization grant, the MCP
+enterprise-managed authorization) comes after token exchange in the same
+lane: a `urn:ietf:params:oauth:grant-type:jwt-bearer` request whose
+assertion is an ID-JAG issued by an identity provider the project trusts.
+It reuses the assertion checks of draft PR 3657.
+
+## 3. Decisions at use
+
+An API declares the actions it wants decided, with their rules, in its
+`actions`:
+
+```jsonc
+"actions": [
+  {
+    "name": "refund.create",                  // [a-z][a-z0-9_.-]*, unique in the API
+    "description": "Refund an order",
+    "scope": "refunds.write",                 // the caller's token must hold it
+    "context": {                              // what the API passes with each call, typed
+      "amount": "number",
+      "currency": "string",
+      "order_id": "string"
+    },
+    "rules": [                                // first match wins; no match answers deny
+      { "name": "small",  "when": "context.amount <= 500",  "decide": "allow" },
+      { "name": "medium", "when": "context.amount <= 5000", "decide": "ask", "approvals": 1 },
+      { "name": "large",  "decide": "deny" }
+    ]
+  }
+]
+```
+
+- `when` is CEL over `context`, `caller` (`user_id`, `client_id`,
+  `delegated`, `scopes`) and `action`, compiled with the limits of the
+  policy engine ([`internal/policy`](../../apps/api/internal/policy)). A
+  rule without `when` always matches.
+- `decide` is `allow`, `deny` or `ask`. `ask` needs `approvals` people
+  (default 1) who hold the `approver` relation on the API (below).
+- Context types are `string`, `number`, `boolean`. A call that sends an
+  undeclared key or a wrong type is refused with `400`.
+
+**Who may act for whom, and who may approve,** are relations, checked by the
+FGA resolver ([ADR 033](../../adrs/033-internal-permission-management.md)):
+
+- A caller acts for a user only through a live delegation (section 2). A
+  revoked or expired delegation answers `deny` with reason `delegation`.
+- The system catalog gains the object type `api` with the relation
+  `approver: [user, team#member]`. It is written and revoked as a grant
+  (`createGrant`, `deleteGrant`), so who may approve is itself recorded
+  authority.
+
+**The decision call.** The API's backend calls it with HTTP Basic
+authentication as one of the API's `clients` (as for introspection). It is
+runtime surface (`x-zitadel-surface: runtime`).
+
+`requestDecision` `POST /decisions`
+
+```jsonc
+{
+  "token": "<the access token the API received>",
+  "api": "https://shop.example/mcp",          // must equal the token's aud
+  "action": "refund.create",
+  "context": { "amount": 600, "currency": "USD", "order_id": "ord_42" },
+  "resource": "order:ord_42"                  // optional, opaque, recorded
+}
+```
+
+The server verifies the token itself, so the caller chain in the decision is
+Zitadel's, not what the API claims. Answer `200`:
+
+```jsonc
+{
+  "decision_id": "dec_01KX...",
+  "decision": "ask",                          // "allow" | "deny" | "ask"
+  "rule": "medium",                           // the rule that matched; absent when none did
+  "reason": "rule",                           // "rule" | "scope" | "delegation" | "no_rule"
+  "expires_at": "2026-12-09T23:05:00Z",
+  "caller": { "user_id": "user_...", "client_id": "client_...", "act": { "sub": "client_..." }, "delegation_id": "dlg_..." },
+  "approval": { "approval_id": "apv_01KX...", "url": "https://<zitadel>/approvals/apv_01KX...", "required": 1, "given": 0 }
+}
+```
+
+- `allow`: the API may run the action once, before `expires_at` (5 minutes),
+  and then reports the outcome.
+- `deny`: final. No outcome is expected.
+- `ask`: an approval is pending until `expires_at` (24 hours). When it is
+  granted, the decision becomes `allow` with a new `expires_at` of 5
+  minutes. The API reads it with `getDecision`.
+
+`getDecision` `GET /decisions/{decision_id}`: the same body, with `status`
+`pending`, `allowed`, `denied`, `declined`, `expired`, `succeeded`,
+`failed` or `unknown`.
+
+`reportOutcome` `POST /decisions/{decision_id}/outcome`
+
+```jsonc
+{ "outcome": "succeeded", "detail": { "refund_id": "re_9" } }   // "succeeded" | "failed"; detail: at most 2 KiB
+```
+
+It is accepted once, only for an `allowed` decision, and answers `409`
+otherwise. A decision that is allowed and has no outcome when it expires is
+marked `unknown` by a job, and that is an event like any other: a gap shows
+up, it is not silence.
+
+Every decision records the application revision whose rules decided it, so
+"which rule allowed this, and what did it say then" has one answer.
+
+**Free and paid.** The MVP builds all of it. The line, enforced later by
+entitlement: an action without any `when` and with `approvals` of at most 1
+is free; `when` conditions and `approvals` of 2 or more are paid (rules).
+
+## 4. Approvals
+
+An approval belongs to one decision. It is bound to the decision's action,
+context, caller and rule as they were asked: an approver approves exactly
+that and nothing else, once.
+
+- `getApproval` `GET /approvals/{approval_id}`: the action, the context, the
+  caller chain, the rule, `required`, `given`, the approvers who answered,
+  `expires_at`, `status` (`pending`, `granted`, `declined`, `expired`).
+- `approve` `POST /approvals/{approval_id}/approve` and `decline`
+  `POST /approvals/{approval_id}/decline`: by a user of the project who
+  holds `approver` on the API, signed in within the last 5 minutes with a
+  passkey with user verification or through the company's identity
+  provider ([ADR 097](../../adrs/097-authentication-requirements.md)
+  sensitive action). One answer per person. Neither the user the decision
+  acts for nor a person whose client acts may approve it. One decline ends
+  the approval.
+
+**The approval page** is served by Zitadel at `/approvals/{approval_id}` on
+the server's origin. It signs the approver in through the project's own
+issuer as a built-in first-party client with `max_age=0`, shows what is
+asked in plain words, and approves or declines. Approval inside the
+customer's product, through components, comes later.
+
+**Zitadel's own operations use the same machinery.** An operation that lets
+someone in or locks someone out (granting or revoking project admin,
+changing a sign-in method or identity provider of the platform project,
+revoking a delegation, creating a personal access token or project secret,
+deleting a project) answers an agent's MCP call with a decision. Out of the
+box that decision is `ask` with one approval by a project admin. The MCP
+server sends the approval page as a URL-mode elicitation, and the agent
+retries once the approval is granted. A project can set rules for its own
+operations in the same `rules` shape, keyed by `operationId`, through its
+operation policies ([ADR 066](../../adrs/066-operation-policies.md)); that
+is how "the company's rules say the agent may revoke it" is written.
+
+## 5. Events
+
+New event types. They are written in the transaction of the record they
+describe, never best-effort, in a new category `authz`. Every one fills
+`user_id` (the user acted for), `client_id` (who acts), `delegation_id` and
+`grantor` in the envelope, and `correlation_id` with the decision id where
+there is one.
+
+| Event type | Entity | Payload |
+| --- | --- | --- |
+| `authz.delegation.created` | `delegation` | `type`, `resource`, `scopes`, `parent_id`, `expires_at` |
+| `authz.delegation.revoked` | `delegation` | `reason`, `revoked_children` (count) |
+| `authz.decision.allowed` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id` |
+| `authz.decision.denied` | `decision` | as allowed, plus `reason` |
+| `authz.decision.asked` | `decision` | as allowed, plus `approval_id`, `required` |
+| `authz.approval.answered` | `approval` | `decision_id`, `answer` (`approve`, `decline`), `approver_id`, `method` (`passkey`, `sso`) |
+| `authz.approval.closed` | `approval` | `decision_id`, `status` (`granted`, `declined`, `expired`) |
+| `authz.outcome.reported` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
+| `authz.outcome.unknown` | `decision` | `expired_at` |
+
+`context` holds only the keys the action declares. A consent keeps its
+`auth.consent.granted` event and gains `delegation_id`.
+
+## 6. Destinations
+
+A destination sends a project's events to the customer's own systems. Sinks
+today are the operator's server config; a destination is the project's own
+resource, and operator sinks stay for the platform.
+
+- `createDestination` `POST /destinations`:
+  `{ "name": "siem", "type": "webhook" | "otlp", "url": "https://..." }`.
+  A webhook destination answers once with its generated `signing_secret`
+  (`x-zitadel-returns-secret`). Creating one lets data out, so it is a
+  privileged operation (section 4).
+- `listDestinations` `GET /destinations`, `getDestination`
+  `GET /destinations/{destination_id}` (with delivery status: last
+  delivered event, last error), `deleteDestination`
+  `DELETE /destinations/{destination_id}`.
+- Webhook delivery: `POST` of `{ "events": [ ... ] }`, each event in the
+  shape `getEvent` answers, in order, at least once, with
+  `Zitadel-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<body>">`.
+  Retries back off; a destination that has failed for 24 hours is paused
+  and says so in `getDestination`.
+- OTLP delivery: one log record per event over OTLP/HTTP, the envelope as
+  attributes and the payload as the body.
+
+All events, unfiltered, are free. Filters, routing, redaction and retention
+are paid and not in the MVP.
+
+## 7. Undo ends what the change let in
+
+Sessions and tokens record the login config version they were issued under.
+`undoLoginConfig` of a version that added a sign-in method, an identity
+provider, a client or an API ends the sessions and tokens issued under that
+version, with `session.ended` reason `config_undone`. Revoking a grant or a
+delegation ends the tokens issued under it.
+
+## 8. The TypeScript server SDK
+
+A new package, `@zitadel/sdk-resource`, for an API or MCP server that
+Zitadel protects. It runs on the Fetch API (`Request`, `Response`) and Node
+18+, with no framework. Python follows with the same names in its own case.
+
+```ts
+import { createZitadelResource } from "@zitadel/sdk-resource";
+
+const zitadel = createZitadelResource({
+  issuer: process.env.ZITADEL_ISSUER,             // the project's issuer
+  resource: "https://shop.example/mcp",           // the API's identifier
+  clientId: process.env.ZITADEL_CLIENT_ID,        // one of the API's clients
+  clientSecret: process.env.ZITADEL_CLIENT_SECRET,
+});
+
+const caller = await zitadel.verify(request);      // ZitadelCaller, or throws ZitadelUnauthorized
+zitadel.unauthorized({ scope: "refunds.write" });  // 401 Response with WWW-Authenticate resource_metadata
+zitadel.metadata();                                // the protected-resource metadata (RFC 9728)
+
+const refund = await zitadel.decided(caller, "refund.create", { amount, currency, order_id }, async () => {
+  return await payments.refund(order_id, amount);  // runs only on allow; its result or throw is the outcome
+});
+```
+
+- `verify` checks the token against the issuer's JWKS, `aud`, `exp` and
+  `typ`, and returns `{ userId, clientId, act, delegationId, scopes, token }`.
+- `decided(caller, action, context, run)` asks for a decision. On `allow` it
+  runs `run`, reports `succeeded` with nothing, or `failed` when `run`
+  throws, and returns `run`'s result. On `deny` it throws `ZitadelDenied`.
+  On `ask` it throws `ZitadelApprovalPending` with the `decisionId` and the
+  approval `url`; calling `decided` again with `{ decisionId }` resumes it.
+- `./mcp` exports `zitadelMcp(zitadel)`: the auth glue for the
+  TypeScript MCP SDK, which serves the metadata, answers `401` with the
+  right header, and turns `ZitadelApprovalPending` into a tool result that
+  tells the agent a person must approve, with the URL.
+
+## 9. Lanes
+
+Each lane works on its own branch and opens pull requests into the MVP
+branch `claude/project-thread-688sgh`. The review is at the end, on the MVP
+branch's pull request into `main`.
+
+| Lane | Builds | Owns | Needs first |
+| --- | --- | --- | --- |
+| Strip | Releases, deployments, previews and per-kind publishes out of the HTTP API, tests on `applyLoginConfig`, console down to sign-in, claim, consent, approval; docs and skills without the CLI | `endpoints/releases`, `endpoints/deployments`, previews, `apps/console`, `apps/docs` | nothing |
+| Attach | Section 1, and the `verify` and metadata half of section 8 | `endpoints/schemas/application*`, `internal/oauth` resource and scope checks, `packages/sdk-resource` | nothing |
+| Delegation | Section 2 | `internal/oauth` grants, `endpoints/delegations` | Attach's `identifier` check |
+| Decisions | Sections 3, 4 and 5, and `decided` in section 8 | `endpoints/decisions`, `endpoints/approvals`, `internal/authz` catalog, decision rules in `internal/policy` | Attach's `apis` schema |
+| Enterprise | A runtime OIDC connection on a team, written by an agent (epic 3354) | `endpoints/idps`, team connections | nothing |
+| Operate | Sections 6 and 7 | `endpoints/destinations`, `internal/audit`, undo | nothing |
+| Shop and harness | The sample product (web app, MCP server, support agent) and the agent eval that runs the story, restored from `apps/cli-skill-e2e` and pointed at MCP | `apps/demo-shop`, `apps/agent-e2e` | everything, against this page from day one |
+
+Generated code (the bundled spec, the Go server and client, the TypeScript
+client, the MCP tool list) is never merged by hand: a lane regenerates it
+after each merge of the MVP branch.
+
+## Not in the MVP
+
+SCIM inbound, SAML, proof (point-in-time authority, signed history),
+stream shaping, approval inside the customer's product, cross-application
+token exchange, Python SDK, entitlement checks, Terraform and CI.
