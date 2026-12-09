@@ -128,8 +128,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
 	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
 
-	"PublishApplication": {classNotImplemented, "answers 501"},
-	"GetApplication":     {classNotImplemented, "answers 501"},
+	"GetApplication": {classNotImplemented, "answers 501"},
 }
 
 // ungatedClasses maps each ungated operation to the classes it is listed in.

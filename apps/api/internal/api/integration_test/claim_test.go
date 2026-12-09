@@ -165,12 +165,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, platClient, platform)
 
-	defResp, err := platClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(platform.ID),
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, platClient, api.ProjectID(platform.ID), passwordLoginFlowDefinition(schemaURL))
 
 	deployPrimary(t, platform.ID)
 	createResp, err := platClient.CreateFlow(t.Context(), &api.CreateFlowRequest{

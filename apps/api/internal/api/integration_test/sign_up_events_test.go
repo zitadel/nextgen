@@ -40,12 +40,7 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 			passwordRegisterFlowDefinition(schemaURL),
 			passwordLoginFlowWithNotFoundFlowDefinition(schemaURL),
 		} {
-			defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-				ProjectID:      api.ProjectID(project.ID),
-				FlowDefinition: definition,
-			})
-			require.NoError(t, err)
-			require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+			helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), definition)
 		}
 		deployPrimary(t, project.ID)
 

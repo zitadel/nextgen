@@ -77,6 +77,7 @@ type Harness struct {
 	oauthSettingsService  dependency[*service.OAuthSettingsService]
 	releaseService        dependency[service.ReleaseService]
 	deploymentService     dependency[*service.DeploymentService]
+	liveConfigService     dependency[*service.LiveConfigService]
 	idpConnectionService  dependency[service.IDPConnectionService]
 	applicationService    dependency[service.ApplicationService]
 	eventService          dependency[*service.EventService]

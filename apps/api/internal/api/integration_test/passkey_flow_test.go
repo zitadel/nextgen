@@ -135,32 +135,27 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project.ID),
-		FlowDefinition: api.FlowDefinition{
-			Name:       "passkey-login",
-			UserSchema: userSchemaURL,
-			Purposes:   api.FlowDefinitionPurposes{"login": "passkey-step"},
-			Steps: []api.FlowDefinitionStep{
-				{
-					Name:   "passkey-step",
-					Fields: []string{"email"},
-					Actions: []api.StepAction{
-						{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)},
-					},
-					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-						"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-					}),
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), api.FlowDefinition{
+		Name:       "passkey-login",
+		UserSchema: userSchemaURL,
+		Purposes:   api.FlowDefinitionPurposes{"login": "passkey-step"},
+		Steps: []api.FlowDefinitionStep{
+			{
+				Name:   "passkey-step",
+				Fields: []string{"email"},
+				Actions: []api.StepAction{
+					{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)},
 				},
-				{
-					Name:     "done",
-					Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow),
-				},
+				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+				}),
+			},
+			{
+				Name:     "done",
+				Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow),
 			},
 		},
 	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition failed: %s", helpers.MustMarshal(t, defResp))
 
 	// --- Start flow -----------------------------------------------------------
 	deployPrimary(t, project.ID)

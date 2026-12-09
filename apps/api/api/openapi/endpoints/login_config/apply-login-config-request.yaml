@@ -12,7 +12,7 @@ properties:
       The resources to set, grouped by kind (`schemas`, `flow_definitions`,
       `policies`, `idps`, `applications`, `branding`, `oauth`), each in the
       shape its kind's documentation gives.
-    $ref: ../releases/build/configuration-bundle.yaml
+    $ref: configuration-bundle.yaml
   remove:
     type: array
     maxItems: 50

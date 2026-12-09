@@ -1,6 +1,6 @@
 import {
+  ApplyLoginConfigBody,
   EvaluatePolicyBody,
-  PublishPolicyBody,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { describe, expect, it } from "vitest";
 
@@ -597,7 +597,10 @@ describe("policyConfigSchema", () => {
 
   it("has a branch for every policy the publish body takes", () => {
     expect(policyConfigSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
-      PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options),
+      ApplyLoginConfigBody.shape.set
+        .unwrap()
+        .shape.policies.unwrap()
+        .element.options.flatMap((branch) => branch.shape.policy.options),
     );
   });
 

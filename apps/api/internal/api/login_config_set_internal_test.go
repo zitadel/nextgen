@@ -79,54 +79,53 @@ func TestReleaseAccessRow(t *testing.T) {
 	})
 }
 
-// Pins the request contract of POST /releases/build at the decoder: a closed
-// bundle with a single branding. A generator or schema change that loosens it
+// Pins the request contract of applyLoginConfig at the decoder: a closed
+// set with a single branding. A generator or schema change that loosens it
 // fails here rather than reaching the handler.
-func TestBuildReleaseRequestShape(t *testing.T) {
+func TestApplyLoginConfigRequestShape(t *testing.T) {
 	t.Parallel()
 
 	accepted := map[string]string{
-		"branding only": `{"bundle":{"branding":{}}}`,
+		"branding only": `{"set":{"branding":{}}}`,
 		// Every kind is optional, and a kind's array may be empty. An empty
 		// bundle as a whole is the server's to refuse, not the decoder's.
-		"empty kinds": `{"bundle":{"schemas":[],"flow_definitions":[]}}`,
-		"schema url":  `{"bundle":{"schemas":[{"kind":"schema-url","url":"https://acme.example/human.json"}]}}`,
-		"oauth only":  `{"bundle":{"oauth":{"enabled":true}}}`,
+		"empty kinds": `{"set":{"schemas":[],"flow_definitions":[]}}`,
+		"schema url":  `{"set":{"schemas":[{"kind":"schema-url","url":"https://acme.example/human.json"}]}}`,
+		"oauth only":  `{"set":{"oauth":{"enabled":true}}}`,
 	}
 	for name, body := range accepted {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := decodeBuildReleaseRequest(body)
+			_, err := decodeApplyLoginConfigRequest(body)
 			require.NoError(t, err)
 		})
 	}
 
 	refused := map[string]string{
-		"no bundle":          `{"message":"no content"}`,
-		"pointers":           `{"pointers":[{"kind":"schema","revision_id":"sch_1"}],"bundle":{"branding":{}}}`,
-		"unknown bundle key": `{"bundle":{"flowDefinitions":[{}]}}`,
+		"pointers":        `{"pointers":[{"kind":"schema","revision_id":"sch_1"}],"bundle":{"branding":{}}}`,
+		"unknown set key": `{"set":{"flowDefinitions":[{}]}}`,
 		// A project has one branding: an array of them is refused at
 		// decoding, before it can be materialised element by element.
-		"branding as an array": `{"bundle":{"branding":[{},{}]}}`,
+		"branding as an array": `{"set":{"branding":[{},{}]}}`,
 		// OAuth settings have one required field and no default for it, so an
 		// empty object says nothing and is refused; so is a second key.
-		"oauth without enabled":     `{"bundle":{"oauth":{}}}`,
-		"oauth with an unknown key": `{"bundle":{"oauth":{"enabled":true,"issuer":"https://acme.example"}}}`,
-		"oauth as an array":         `{"bundle":{"oauth":[{"enabled":true}]}}`,
+		"oauth without enabled":     `{"set":{"oauth":{}}}`,
+		"oauth with an unknown key": `{"set":{"oauth":{"enabled":true,"issuer":"https://acme.example"}}}`,
+		"oauth as an array":         `{"set":{"oauth":[{"enabled":true}]}}`,
 	}
 	for name, body := range refused {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := decodeBuildReleaseRequest(body)
+			_, err := decodeApplyLoginConfigRequest(body)
 			assert.Error(t, err)
 		})
 	}
 }
 
-// decodeBuildReleaseRequest runs what the server runs on a request body:
+// decodeApplyLoginConfigRequest runs what the server runs on a request body:
 // decode, then validate.
-func decodeBuildReleaseRequest(body string) (api.BuildReleaseRequest, error) {
-	var req api.BuildReleaseRequest
+func decodeApplyLoginConfigRequest(body string) (api.ApplyLoginConfigRequest, error) {
+	var req api.ApplyLoginConfigRequest
 	if err := req.Decode(jx.DecodeStr(body)); err != nil {
 		return req, err
 	}
@@ -139,27 +138,6 @@ func TestReleaseErrorResponseConflicts(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseNotDeployed(nil)).StatusCode)
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseNoDefault()).StatusCode)
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{})).StatusCode)
-}
-
-// The 409 names every origin still serving the release and its kind, so the
-// caller can deploy, roll back or remove the preview before revoking again.
-func TestReleaseInUseResponseCarriesOrigins(t *testing.T) {
-	resp, ok := releaseInUseResponse(t.Context(), domain.ErrReleaseInUse(domain.ReleaseInUseDetails{Origins: []domain.ReleaseInUseOrigin{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: domain.DeploymentOriginKindPrimary},
-		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: domain.DeploymentOriginKindPreview},
-	}}))
-	require.True(t, ok)
-	assert.Equal(t, api.ErrorCode(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).Code), resp.Code)
-	assert.Equal(t, []api.RevokeReleaseConflictDetailsOriginsItem{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: api.DeploymentKindPrimary},
-		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: api.DeploymentKindPreview},
-	}, resp.Details.Origins)
-}
-
-// Without the origins the 409 cannot name them, so the generic envelope answers.
-func TestReleaseInUseResponseNeedsOrigins(t *testing.T) {
-	_, ok := releaseInUseResponse(t.Context(), domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).WithDetails(nil))
-	assert.False(t, ok)
 }
 
 func TestRequireBuildKindScopes(t *testing.T) {
@@ -264,20 +242,18 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	})
 }
 
-// The bundle's oauth singleton maps onto the build input under the project
+// The set's oauth singleton maps onto the input under the project
 // the path names, so the service can validate it like branding.
-func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
+func TestMapLoginConfigSetMapsOAuth(t *testing.T) {
 	t.Parallel()
 
-	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
-	})
+	input, err := mapLoginConfigSet("proj_1", api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})})
 	require.NoError(t, err)
 	require.NotNil(t, input.OAuth)
 	assert.Equal(t, "proj_1", input.OAuth.ProjectID)
 	assert.True(t, input.OAuth.Enabled)
 
-	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
+	without, err := mapLoginConfigSet("proj_1", api.ConfigurationBundle{})
 	require.NoError(t, err)
 	assert.Nil(t, without.OAuth)
 }

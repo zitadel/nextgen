@@ -70,14 +70,16 @@ func TestManagementAuthz(t *testing.T) {
 
 		apiSchema := api.UserSchema{}
 		require.NoError(t, apiSchema.UnmarshalJSON(schemaJSON))
-		createReq := api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: apiSchema}
+		setSchema := &api.ApplyLoginConfigRequest{Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{
+			Schemas: []api.ConfigurationBundleSchemasItem{{Type: api.UserSchemaConfigurationBundleSchemasItem, UserSchema: apiSchema}},
+		})}
 
 		t.Run("bound to the token's project", func(t *testing.T) {
 			t.Parallel()
 
-			resp, err := foreign.PublishSchema(t.Context(), createReq, api.PublishSchemaParams{ProjectID: victimID})
+			resp, err := foreign.ApplyLoginConfig(t.Context(), setSchema, api.ApplyLoginConfigParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "sch.invalid_request")
+			assertAuthzError(t, resp, "rel.project_not_found")
 
 			getResp, err := foreign.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: realSchemaID})
 			require.NoError(t, err)
@@ -91,9 +93,9 @@ func TestManagementAuthz(t *testing.T) {
 		t.Run("preview secret rejected", func(t *testing.T) {
 			t.Parallel()
 
-			resp, err := preview.PublishSchema(t.Context(), createReq, api.PublishSchemaParams{ProjectID: victimID})
+			resp, err := preview.ApplyLoginConfig(t.Context(), setSchema, api.ApplyLoginConfigParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "sch.permission_denied")
+			assertAuthzStatus(t, resp, 403, "rel.permission_denied")
 
 			getResp, err := preview.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: realSchemaID})
 			require.NoError(t, err)
@@ -105,13 +107,16 @@ func TestManagementAuthz(t *testing.T) {
 		t.Parallel()
 
 		fixture := newFlowDefinitionFixture("authz-probe", helpers.BuiltinSchemaBaseURL+"/user-schema.json")
+		setFlow := &api.ApplyLoginConfigRequest{Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{
+			FlowDefinitions: []api.FlowDefinition{fixture},
+		})}
 
 		t.Run("bound to the token's project", func(t *testing.T) {
 			t.Parallel()
 
-			resp, err := foreign.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(victimID, fixture))
+			resp, err := foreign.ApplyLoginConfig(t.Context(), setFlow, api.ApplyLoginConfigParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "flowdef.invalid")
+			assertAuthzError(t, resp, "rel.project_not_found")
 
 			getResp, err := foreign.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: "flowdef_irrelevant"})
 			require.NoError(t, err)
@@ -125,9 +130,9 @@ func TestManagementAuthz(t *testing.T) {
 		t.Run("preview secret rejected", func(t *testing.T) {
 			t.Parallel()
 
-			resp, err := preview.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(victimID, fixture))
+			resp, err := preview.ApplyLoginConfig(t.Context(), setFlow, api.ApplyLoginConfigParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "flowdef.permission_denied")
+			assertAuthzStatus(t, resp, 403, "rel.permission_denied")
 
 			listResp, err := preview.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: victimID})
 			require.NoError(t, err)
@@ -440,30 +445,22 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	const template = `<zl-page-shell data-rev="1">{% mandatory_gates %}</zl-page-shell>`
-	createBranding := func(t *testing.T) string {
+	createBranding := func(t *testing.T, rev string) string {
 		t.Helper()
-		resp, err := client.PublishBranding(t.Context(), &api.Branding{
+		return helpers.ApplyBranding(t, client, api.ProjectID(project.ID), api.Branding{
 			Layout:         api.NewOptBrandingLayout(api.BrandingLayoutSplit),
-			LiquidTemplate: api.NewOptString(template),
-		}, api.PublishBrandingParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.BrandingRevisionResponse{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.BrandingRevisionResponse).ID
+			LiquidTemplate: api.NewOptString(`<zl-page-shell data-rev="` + rev + `">{% mandatory_gates %}</zl-page-shell>`),
+		})
 	}
-	brandIn := createBranding(t)
-	brandOut := createBranding(t)
+	brandIn := createBranding(t, "1")
+	brandOut := createBranding(t, "2")
 
 	schemaURI := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 	createFlow := func(t *testing.T, name, purpose string) string {
 		t.Helper()
 		def := newFlowDefinitionFixture(name, schemaURI)
 		def.Purposes = map[string]string{purpose: "step_1"}
-		resp, err := client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(
-			api.ProjectID(project.ID), def))
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.FlowDefinitionResponse).ID
+		return helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), def)
 	}
 	flowIn := createFlow(t, "authz-list-in-"+helpers.RandString(6), "login")
 	flowOut := createFlow(t, "authz-list-out-"+helpers.RandString(6), "profiling")

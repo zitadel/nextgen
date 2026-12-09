@@ -52,9 +52,9 @@ paths:
         "400":
           description: bad request
     post:
-      operationId: publishThing
-      summary: Publish a thing
-      description: Publishes a thing.
+      operationId: applyThing
+      summary: Apply a thing
+      description: Applies a thing.
       tags:
         - Fixture
       responses:

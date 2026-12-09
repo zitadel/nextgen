@@ -116,8 +116,8 @@ export type ZitadelApiHooks = Readonly<{
  * @returns The frozen convenience client.
  * @example
  * const api = createZitadelApi(new ZitadelClient({ baseUrl, token }));
- * await api.publishSchema(body, { project_id });
- * for await (const deployment of api.listDeployments.items({ project_id })) { … }
+ * await api.applyLoginConfig({ set: { schemas: [schema] } }, { project_id });
+ * for await (const event of api.listEvents.items({ project_id })) { … }
  */
 export function createZitadelApi(client: ZitadelClient, hooks: ZitadelApiHooks = {}): ZitadelApi {
   const respond = (body: unknown) => (hooks.onResponse ? hooks.onResponse(body) : body);

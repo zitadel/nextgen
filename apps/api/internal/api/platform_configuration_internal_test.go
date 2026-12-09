@@ -61,26 +61,12 @@ func deniedCodes(resources map[string]resourceAccess) []string {
 	return codes
 }
 
-// PublishApplication is gated, and the contract's table has no row for it: it
-// still lists the operation as not implemented. This row holds it to the
-// platform project's admins until the table has one.
-var platformUnlistedWrites = []gateRow{
-	{op: "PublishApplication", relation: editor, target: onProject, denied: domain.ErrApplicationPermissionDenied().Code},
-}
-
 // The configuration writes that ask editor on a project, and so ask admin on
 // top of it on the reserved platform project. RemoveProjectOrigin asks admin anywhere.
 var platformAdminOnlyOperations = []string{
-	"PublishApplication", "RotateApplicationClientSecret",
-	"PublishBranding",
-	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
-	"PublishFlowDefinition",
-	"PublishIdp",
-	"PublishPolicy",
+	"RotateApplicationClientSecret",
 	"AddProjectOrigin",
-	"CreateRelease", "BuildRelease", "RevokeRelease",
 	"ApplyLoginConfig", "UndoLoginConfig",
-	"PublishSchema",
 	"SetVariables", "DeleteVariable",
 }
 
@@ -193,7 +179,7 @@ func TestPlatformProjectConfigurationWritesRefuseAnEditor(t *testing.T) {
 	configurationDenied := deniedCodes(platformConfigurationAccess)
 	var held []string
 
-	for _, row := range slices.Concat(gateRows, platformUnlistedWrites) {
+	for _, row := range gateRows {
 		if row.relation == viewer || !slices.Contains(configurationDenied, row.denied) {
 			continue
 		}

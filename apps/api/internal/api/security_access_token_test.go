@@ -323,7 +323,7 @@ func TestASecretsCredentialCoversByItsScopes(t *testing.T) {
 	t.Parallel()
 	full := BearerCredential{granted: []string{"project.write", "project.read"}}
 	assert.True(t, full.Covers("deleteUser", []string{"user.delete"}))
-	assert.True(t, full.Covers("publishApplication", []string{"application.write"}))
+	assert.True(t, full.Covers("rotateApplicationClientSecret", []string{"application.write"}))
 	preview := BearerCredential{granted: []string{"project.read"}}
 	assert.False(t, preview.Covers("getProject", []string{"project.write"}), "the read scope is a person's way in, not the preview secret's")
 	assert.False(t, preview.Covers("queryUsers", []string{"user.read"}))

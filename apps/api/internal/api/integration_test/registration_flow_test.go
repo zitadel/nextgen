@@ -97,38 +97,33 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	// Two-step flow: passkey auth → passkey_register → done.
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project.ID),
-		FlowDefinition: api.FlowDefinition{
-			Name:       "passkey-auth-then-register",
-			UserSchema: userSchemaURL,
-			Purposes:   api.FlowDefinitionPurposes{"login": "auth-step"},
-			Steps: []api.FlowDefinitionStep{
-				{
-					Name:   "auth-step",
-					Fields: []string{"email"},
-					Actions: []api.StepAction{
-						{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)},
-					},
-					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-						"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("register-step")},
-					}),
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), api.FlowDefinition{
+		Name:       "passkey-auth-then-register",
+		UserSchema: userSchemaURL,
+		Purposes:   api.FlowDefinitionPurposes{"login": "auth-step"},
+		Steps: []api.FlowDefinitionStep{
+			{
+				Name:   "auth-step",
+				Fields: []string{"email"},
+				Actions: []api.StepAction{
+					{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)},
 				},
-				{
-					Name: "register-step",
-					Actions: []api.StepAction{
-						{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister, Primary: api.NewOptBool(true)},
-					},
-					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-						"passkey_register": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-					}),
-				},
-				{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
+				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("register-step")},
+				}),
 			},
+			{
+				Name: "register-step",
+				Actions: []api.StepAction{
+					{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister, Primary: api.NewOptBool(true)},
+				},
+				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+					"passkey_register": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+				}),
+			},
+			{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
 		},
 	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition failed: %s", helpers.MustMarshal(t, defResp))
 
 	// --- Start flow ---
 	deployPrimary(t, project.ID)

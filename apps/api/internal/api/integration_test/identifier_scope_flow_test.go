@@ -93,12 +93,7 @@ func (f *identifierScopeFixture) createUser(t *testing.T, schemaURL, email strin
 // identifier step. It returns the flow id and the response.
 func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.FlowDefinition, email string) (string, *api.FlowResponseHeaders) {
 	t.Helper()
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(f.project.ID),
-		FlowDefinition: definition,
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, f.client, api.ProjectID(f.project.ID), definition)
 
 	deployPrimary(t, f.project.ID)
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{

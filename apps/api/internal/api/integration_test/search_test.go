@@ -398,11 +398,8 @@ func TestSearchConfiguration(t *testing.T) {
 	}`)
 
 	flowSchema := harness.CreateUserSchema(t, f.project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
-	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(
-		f.projectID(), newFlowDefinitionFixture("partner-sign-in", flowSchema)))
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, flowResp, helpers.MustMarshal(t, flowResp))
-	flowID := flowResp.(*api.FlowDefinitionResponse).ID
+	flowRespID := helpers.ApplyFlowDefinition(t, f.client, f.projectID(), newFlowDefinitionFixture("partner-sign-in", flowSchema))
+	flowID := flowRespID
 
 	connection := helpers.OIDCConnection("partner-sso")
 	connection.DisplayName = "Partner Portal"
@@ -505,7 +502,7 @@ func TestSearchApplications(t *testing.T) {
 	assert.Equal(t, []string{appID}, searchResultIDs(search(t, "checkout").Results))
 	assert.Equal(t, []string{appID}, searchResultIDs(search(t, appID).Results))
 
-	f.revise(t, api.Application{Slug: "partner-shop", Name: "Storefront", Clients: []api.ApplicationClient{webClient("web", "")}})
+	f.create(t, api.Application{Slug: "partner-shop", Name: "Storefront", Clients: []api.ApplicationClient{webClient("web", "")}})
 	assert.Empty(t, search(t, "checkout").Results, "the old name is no longer the application's")
 	got = search(t, "storefront")
 	require.Equal(t, []string{appID}, searchResultIDs(got.Results))
