@@ -1,4 +1,4 @@
-# ADR 097: Team Connections
+# ADR 098: Team Connections
 
 > **Status:** Proposed
 > **Date:** 2026-12-07

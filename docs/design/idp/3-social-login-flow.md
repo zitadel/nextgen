@@ -3,7 +3,7 @@
 > **Status:** Planning notes  
 > **Area:** 3 of 4 (see [`README.md`](README.md))
 >
-> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 097](../../adrs/097-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 098](../../adrs/098-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This document defines how a user signs up and signs in using external identity
 providers like Google or a company's own OIDC provider, detailing the OIDC redirect ceremony,

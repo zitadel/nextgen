@@ -3,7 +3,7 @@
 > **Status:** Planning notes  
 > **Area:** 2 of 4 (see [`README.md`](README.md))
 >
-> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 097](../../adrs/097-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 098](../../adrs/098-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This document defines how a user schema declares which external identity
 providers (like Google or a company's own OIDC provider) its users are permitted to sign in with, and
@@ -134,10 +134,10 @@ offers it in a step.
 
 These four states describe a project connection. A team connection is not
 listed by a schema, so "Inert Connection" does not apply to it. Its states are
-in ADR 097
-([§2](../../adrs/097-team-connections.md#2-enabled-switches-a-team-connection-off),
-[§6](../../adrs/097-team-connections.md#6-the-team-context-is-hintteam_id-kept-for-the-whole-flow),
-[§7](../../adrs/097-team-connections.md#7-a-team-connection-follows-the-release)).
+in ADR 098
+([§2](../../adrs/098-team-connections.md#2-enabled-switches-a-team-connection-off),
+[§6](../../adrs/098-team-connections.md#6-the-team-context-is-hintteam_id-kept-for-the-whole-flow),
+[§7](../../adrs/098-team-connections.md#7-a-team-connection-follows-the-release)).
 
 A disabled authentication slot must be written exactly as `{"enabled": false}`
 and must drop its `providers` array.
@@ -164,9 +164,9 @@ This approach was rejected for two structural reasons:
   True removal avoids this entirely by failing validation *before* the
   configuration is applied, guaranteeing the engine never encounters an
   unrenderable step.
-  For the team connection switch, ADR 097 accepts this state: the engine
+  For the team connection switch, ADR 098 accepts this state: the engine
   returns the step without a button, and `deploy` warns
-  ([§5](../../adrs/097-team-connections.md#5-a-step-with-only-the-switch-is-valid)).
+  ([§5](../../adrs/098-team-connections.md#5-a-step-with-only-the-switch-is-valid)).
 - **Semantic inconsistency:** Currently, `password.enabled: false` strictly
   means *removed*.
   A flow that requests a password field against a disabled password slot fails
@@ -207,7 +207,7 @@ Same split as `user-property.json` / `property-name.json`.
 
 When SSO is enabled, the slot has a non-empty `providers` array, or
 `team_connections: true`, or both
-([ADR 097 §4](../../adrs/097-team-connections.md#4-one-switch-in-the-user-schema-and-one-on-the-sso-step)).
+([ADR 098 §4](../../adrs/098-team-connections.md#4-one-switch-in-the-user-schema-and-one-on-the-sso-step)).
 
 - **Avoiding the "Absent-Means-All" Footgun:** If an omitted array defaulted to
   "allow all," adding a new company SSO connection for one specific schema would
