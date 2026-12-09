@@ -1,4 +1,7 @@
-// gen_openapi_errors generates OpenAPI default responses for each operation.
+// gen_openapi_errors generates each operation's OpenAPI error responses, one per
+// HTTP status code the server answers its errors with, and the responses every
+// operation shares. The status of each error code is read from the error
+// mappings in internal/api ([errorstatus]).
 //
 // The error set of a service method is inferred from the implementation by
 // [erroranalysis], which follows the error value through the call graph. The
