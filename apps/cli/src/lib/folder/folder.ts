@@ -233,8 +233,9 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  *   equivalence (CWE-41: trailing dots or spaces, 8.3 short names, `:` streams) and junctions
  *   (CWE-1386) are not handled yet.
  *
- * Out of scope (CWE-363, CWE-367 for everything but credentials): another process of the same
- * user that swaps a folder on the path for a link between the check and the open. Node has no
+ * Out of scope (CWE-363, CWE-367), credentials included: another process of the same user that
+ * swaps a folder on the path for a link between the check and the open. `O_EXCL` and
+ * `O_NOFOLLOW` guard only the last part of a path. Node has no
  * call that opens a path only while it stays inside a folder (`openat2` with
  * `RESOLVE_BENEATH`), and this CLI takes no native dependency, so that race is accepted. What a
  * cloned repository can hold, which is where the risk is, is refused: links out of the project,
