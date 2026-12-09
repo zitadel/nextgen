@@ -345,7 +345,7 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 	base := os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE")
 	if base == "" {
 		cleanup()
-		return nil, nil, errors.New("the build does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or enable access to System Environment Variables on the Vercel project (VERCEL_PROJECT_PRODUCTION_URL, VERCEL_BRANCH_URL, VERCEL_URL)")
+		return nil, nil, errors.New("the build does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or on Vercel enable access to the project's System Environment Variables (VERCEL_PROJECT_PRODUCTION_URL, VERCEL_BRANCH_URL, VERCEL_URL)")
 	}
 	fmt.Fprintf(os.Stderr, "launcher: seeding the %s database%s for %s\n", describeEnv(r.env), r.database, base)
 	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil

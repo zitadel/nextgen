@@ -1676,7 +1676,7 @@ func TestRunSeedRefusesABuildThatDoesNotKnowItsURL(t *testing.T) {
 
 	err := runSeed()
 	require.ErrorIs(t, err, errPrepareFailed)
-	assert.ErrorContains(t, err, "does not know the deployment's URL")
+	assert.ErrorContains(t, err, "does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or on Vercel")
 	assert.Empty(t, *executed)
 	assert.Empty(t, *locked)
 	assert.NoFileExists(t, filepath.Join(dataDir, configFile))
