@@ -368,15 +368,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
-	authAttemptSvc := service.NewAuthAttemptService(
-		serviceDBPool,
-		sessionResolver,
-		userLookup,
-		projectHashers,
-		passwordHasher,
-		api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
-		cfg.Platform.ResolvedProjectID(),
-	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
@@ -413,7 +404,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	// InvitationService owns accept adminz; auth attempts and reset_credential
+	// call its AcceptUserActivation completer instead of holding ProjectRoleCheck.
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	authAttemptSvc := service.NewAuthAttemptService(
+		serviceDBPool,
+		sessionResolver,
+		userLookup,
+		projectHashers,
+		passwordHasher,
+		invitationService,
+	)
 	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
 	if err != nil {
 		return fmt.Errorf("failed to build branding revision cache: %w", err)
@@ -587,25 +588,24 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:      secretScopes,
-		NoConsentSkip:     !cfg.OAuth.ConsentSkip,
-		DB:                serviceDBPool,
-		Schemas:           storageSchemaResolver,
-		SchemaStore:       schemaStore,
-		AuthAttempts:      authAttemptSvc,
-		AuthRequests:      authRequestService,
-		Clients:           clientDirectory,
-		Users:             userService,
-		IDPConnections:    idpConnectionService,
-		Keys:              keyService,
-		Variables:         variableService,
-		Hashers:           projectHashers,
-		Passwords:         passwordPolicy,
-		Protection:        signupProtection,
-		HTTPClient:        egressClient,
-		Root:              cfg.Platform.RootAccount(),
-		ProjectRole:       api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
-		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
+		SecretScopes:   secretScopes,
+		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
+		DB:             serviceDBPool,
+		Schemas:        storageSchemaResolver,
+		SchemaStore:    schemaStore,
+		AuthAttempts:   authAttemptSvc,
+		AuthRequests:   authRequestService,
+		Clients:        clientDirectory,
+		Users:          userService,
+		IDPConnections: idpConnectionService,
+		Keys:           keyService,
+		Variables:      variableService,
+		Hashers:        projectHashers,
+		Passwords:      passwordPolicy,
+		Protection:     signupProtection,
+		HTTPClient:     egressClient,
+		Root:           cfg.Platform.RootAccount(),
+		Invitations:    invitationService,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 

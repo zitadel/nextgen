@@ -38,10 +38,10 @@ type FlowEngineDeps struct {
 	// Root is the deployment's root account, which no flow enrolls a
 	// passkey for (ADR 098 §2).
 	Root domain.RootAccount
-	// ProjectRole and PlatformProjectID recheck invitation accept authority
-	// (ADR 086 §10) when invite flows establish credentials.
-	ProjectRole       ProjectRoleCheck
-	PlatformProjectID string
+	// Invitations marks a pending user_activation invitation accepted when
+	// invite reset_credential establishes a password (ADR 086 §10). Adminz
+	// for that check lives on InvitationService.
+	Invitations *InvitationService
 }
 
 // NewFlowEngine builds the flow engine with the collaborators the service provides.
@@ -71,8 +71,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.Passwords,
 			deps.Users,
 			deps.DB,
-			deps.ProjectRole,
-			deps.PlatformProjectID),
+			deps.Invitations),
 		AuthAttempts: flowAttempts,
 		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),

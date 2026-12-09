@@ -4,27 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 // FlowResetCredentialHandler implements the `reset_credential` on_success:
-// set a password on the resolved user, record the password factor, and when
-// the attempt redeemed a user_activation invitation, mark it accepted in the
-// same transaction.
+// set a password on the resolved user, record the password factor, and mark
+// the verified user_activation invitation accepted in the same transaction.
 //
-// Ownership: recovery is not shipped yet, so reset_credential requires a
-// verified invitation factor on the attempt bound to the same user. A flow
-// that only collected an identifier must not replace that user's password.
+// Invite-only: recovery is not shipped. The handler refuses to mutate a
+// password without a verified invitation factor bound to the same user, and
+// FlowOnSuccessSpec.Requires publishes that invitation must be collected
+// upstream. Do not add a recovery branch here until recovery owns its own
+// proof and on_success contract.
 type FlowResetCredentialHandler struct {
-	hashers           ProjectHasherResolver
-	passwords         PasswordGate
-	userService       UserService
-	db                StatementPool
-	projectRole       ProjectRoleCheck
-	platformProjectID string
+	hashers     ProjectHasherResolver
+	passwords   PasswordGate
+	userService UserService
+	db          StatementPool
+	invitations *InvitationService
 }
 
 func NewFlowResetCredentialHandler(
@@ -32,16 +31,14 @@ func NewFlowResetCredentialHandler(
 	passwords PasswordGate,
 	userService UserService,
 	db StatementPool,
-	projectRole ProjectRoleCheck,
-	platformProjectID string,
+	invitations *InvitationService,
 ) *FlowResetCredentialHandler {
 	return &FlowResetCredentialHandler{
-		hashers:           hashers,
-		passwords:         passwords,
-		userService:       userService,
-		db:                db,
-		projectRole:       projectRole,
-		platformProjectID: platformProjectID,
+		hashers:     hashers,
+		passwords:   passwords,
+		userService: userService,
+		db:          db,
+		invitations: invitations,
 	}
 }
 
@@ -73,6 +70,9 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 	userFactor, hasUser := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
 	if !hasUser || userFactor.UserID == "" || userFactor.UserID != userID {
 		return flowengine.OnSuccessResult{}, fmt.Errorf("%w: reset_credential invitation is not bound to the resolved user", domain.ErrFlowIntegrity())
+	}
+	if h.invitations == nil {
+		return flowengine.OnSuccessResult{}, domain.ErrInternal(fmt.Errorf("reset_credential: invitation service is not configured"))
 	}
 
 	// Cheap policy check before hashing; SetUserPasswordAction still checks again.
@@ -112,13 +112,7 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 	actions := []UserAction{
 		setPasswordAction,
 		recordFactorsAction,
-		&acceptInvitationAction{
-			projectID:         in.ProjectID,
-			invitationID:      invitation.InvitationID,
-			userID:            userID,
-			projectRole:       h.projectRole,
-			platformProjectID: h.platformProjectID,
-		},
+		NewAcceptUserActivationAction(h.invitations, in.ProjectID, invitation.InvitationID, userID),
 	}
 
 	err = h.userService.ApplyActions(ctx, actions...)
@@ -138,34 +132,3 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 		Irreversible: true,
 	}, nil
 }
-
-// acceptInvitationAction marks a pending invitation accepted inside a user
-// mutation transaction (invite password / passkey establishment), rechecking
-// creator admin authority and project eligibility (ADR 086 §10).
-type acceptInvitationAction struct {
-	projectID         string
-	invitationID      string
-	userID            string
-	projectRole       ProjectRoleCheck
-	platformProjectID string
-}
-
-func (a *acceptInvitationAction) Prepare(context.Context) error { return nil }
-
-func (a *acceptInvitationAction) Apply(ctx context.Context, stmts AllStatements) error {
-	entity, err := stmts.GetInvitationByID(ctx, a.projectID, a.invitationID)
-	if err != nil {
-		return fmt.Errorf("accept invitation: load: %w", notPendingOnMiss(err))
-	}
-	if err := ensureInvitationAcceptAuthority(ctx, stmts, a.platformProjectID, a.projectRole, entity); err != nil {
-		return err
-	}
-	now := time.Now().UTC()
-	accepted, err := stmts.ChangeInvitationStatus(ctx, a.projectID, a.invitationID, domain.InvitationStatusAccepted, a.userID, now)
-	if err != nil {
-		return fmt.Errorf("accept invitation: %w", notPendingOnMiss(err))
-	}
-	return emitInvitationAccepted(ctx, stmts, accepted, a.userID)
-}
-
-var _ UserAction = (*acceptInvitationAction)(nil)
