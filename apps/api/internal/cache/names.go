@@ -9,4 +9,5 @@ const (
 	NameSigningKey       = "signing_key"
 	NamePublicSigningKey = "public_signing_key"
 	NameClientDocument   = "client_document"
+	NamePolicyRevision   = "policy_revision"
 )

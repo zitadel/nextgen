@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -27,12 +28,35 @@ type PublishPolicyInput struct {
 // operation is evaluated against (ADR 066). A project has one policy per
 // name; every publish appends an immutable revision (ADR 063).
 type PolicyService struct {
-	v2Pool *DB
-	engine *policy.Engine
+	v2Pool    *DB
+	engine    *policy.Engine
+	revisions cache.Cache[PolicyRevisionKey, *domain.Policy]
 }
 
-func NewPolicyService(v2Pool *DB, engine *policy.Engine) *PolicyService {
-	return &PolicyService{v2Pool: v2Pool, engine: engine}
+// PolicyRevisionKey names one stored policy revision.
+type PolicyRevisionKey struct {
+	ProjectID  string
+	RevisionID string
+}
+
+// PolicyServiceOption configures a PolicyService.
+type PolicyServiceOption func(*PolicyService)
+
+// WithPolicyRevisionCache keeps the policy revisions releases pin in
+// revisions. A revision is never changed or deleted on its own (a revise
+// inserts a new one; only deleting the project removes them), so an entry
+// needs no invalidation. Without it every ResolvePolicy reads the revision
+// again.
+func WithPolicyRevisionCache(revisions cache.Cache[PolicyRevisionKey, *domain.Policy]) PolicyServiceOption {
+	return func(s *PolicyService) { s.revisions = revisions }
+}
+
+func NewPolicyService(v2Pool *DB, engine *policy.Engine, opts ...PolicyServiceOption) *PolicyService {
+	s := &PolicyService{v2Pool: v2Pool, engine: engine, revisions: cache.Disabled[PolicyRevisionKey, *domain.Policy]{}}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 var (
@@ -382,7 +406,7 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, name strin
 	if !ok {
 		return ResolvedPolicy{}, nil
 	}
-	entity, err := s.v2Pool.Statements().GetPolicyRevision(ctx, projectID, pin.RevisionID)
+	entity, err := s.pinnedRevision(ctx, projectID, pin.RevisionID)
 	if isNoRowFound(err) {
 		return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", name))
 	}
@@ -394,6 +418,21 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, name strin
 		return ResolvedPolicy{}, err
 	}
 	return ResolvedPolicy{Instance: inst, PolicyID: entity.ID, RevisionID: entity.RevisionID}, nil
+}
+
+// pinnedRevision reads one policy revision through the revision cache. The
+// entry is shared: callers read it and never change it.
+func (s *PolicyService) pinnedRevision(ctx context.Context, projectID, revisionID string) (*domain.Policy, error) {
+	key := PolicyRevisionKey{ProjectID: projectID, RevisionID: revisionID}
+	if entity, ok := s.revisions.Get(key); ok {
+		return entity, nil
+	}
+	entity, err := s.v2Pool.Statements().GetPolicyRevision(ctx, projectID, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	s.revisions.Add(key, entity)
+	return entity, nil
 }
 
 // ResolveDeploymentPolicy implements [DeploymentPolicyResolver]: the revision
