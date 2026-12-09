@@ -134,7 +134,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         hint: "Pass --dev-port with the port the app should run on.",
       });
     }
-    const source = await Project.at(this.deps.cwd).server();
+    const source = await Project.at(Folder.of(this.deps.cwd)).server();
     const moving = this.deps.ui.begin(
       `Moving the app to ${issuerFromPort(devPort)}${this.deps.dryRun ? " (dry run)" : ""}`,
     );
@@ -143,7 +143,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
       const context = await loadPatchContext(this.deps.cwd, orca, this.deps.cliVersion);
       const previousIssuer = context.issuer;
       const issuer = issuerFromPort(devPort);
-      const secret = await Project.at(this.deps.cwd).secret();
+      const secret = await Project.at(Folder.of(this.deps.cwd)).secret();
       const moved = previousIssuer !== issuer;
       const ssoProviders = moved
         ? await ZitadelConfig.loadKinds(new DiskStore(this.deps.cwd), ["connections"]).then(

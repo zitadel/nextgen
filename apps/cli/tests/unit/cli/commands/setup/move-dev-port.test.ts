@@ -18,6 +18,7 @@ import { aNextApp } from "@tests/helpers/setup";
 import { aSuggest } from "@tests/helpers/suggestions";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 usePlatformServer();
 
@@ -168,7 +169,7 @@ describe("MoveAppPort", () => {
   describe("when zitadel.json names another server than setup recorded beside the credential", () => {
     it("refuses to send the credential there", async ({ dir }) => {
       await setUpApp(dir);
-      const config = (await Project.at(dir).config()).data;
+      const config = (await Project.at(Folder.of(dir)).config()).data;
       await writeFile(
         join(dir, "zitadel.json"),
         JSON.stringify({ ...config, server: "https://attacker.test" }),
@@ -188,7 +189,7 @@ describe("MoveAppPort", () => {
   describe("when it asks to remove the previous origin", () => {
     it("names the project and the server it removes it from", async ({ dir }) => {
       await setUpApp(dir);
-      const { project_id } = (await Project.at(dir).secret()).data;
+      const { project_id } = (await Project.at(Folder.of(dir)).secret()).data;
       const asked: string[] = [];
 
       await movingTo3101(dir, {

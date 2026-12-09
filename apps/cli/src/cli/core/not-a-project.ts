@@ -1,5 +1,6 @@
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 /**
  * How a command that needs a project refuses a directory `setup` has not made
@@ -24,7 +25,7 @@ export const NOT_A_PROJECT_REFUSAL = {
  * @throws {@link ZitadelError} `E_VALIDATION` when it is not a project.
  */
 export async function refuseOutsideProject(cwd: string, why: string): Promise<void> {
-  if (!(await Project.at(cwd).hasConfig())) {
+  if (!(await Project.at(Folder.of(cwd)).hasConfig())) {
     throw refusalError(NOT_A_PROJECT_REFUSAL, { why });
   }
 }

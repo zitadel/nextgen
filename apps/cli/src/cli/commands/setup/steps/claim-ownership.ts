@@ -7,6 +7,7 @@ import { WizardStep } from "@/lib/wizard";
 
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 /**
  * How long to wait for the runtime document that says whether the server hosts the platform.
@@ -127,7 +128,7 @@ export class ClaimOwnership extends WizardStep<
         projectId: project.id,
         projectSecret: project.project_secret,
       });
-      const secret = await Project.at(this.deps.cwd).secret();
+      const secret = await Project.at(Folder.of(this.deps.cwd)).secret();
       await secret.with({ team_id: owner.team_id, claimed_at: owner.claimed_at }).write();
       this.deps.ui
         .begin("Attaching the project to the local admin")

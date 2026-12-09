@@ -7,6 +7,7 @@ import { CONFIG_DIRECTORIES, DiskStore, type Issue, ZitadelConfig } from "@/lib/
 
 import { AbstractSanityCheck, type CheckContext, type CheckOutcome } from "./types";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 /**
  * What one read of the configuration found.
@@ -186,10 +187,13 @@ export class SchemaCheck extends AbstractSanityCheck {
    */
   private async deployedConnections(ctx: CheckContext): Promise<ReadonlySet<string> | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
+      const secret = await Project.at(Folder.of(ctx.cwd)).secret();
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: await LocalRuntime.addressFor(ctx.cwd, await Project.at(ctx.cwd).server()),
+        baseUrl: await LocalRuntime.addressFor(
+          ctx.cwd,
+          await Project.at(Folder.of(ctx.cwd)).server(),
+        ),
         token: secret.data.project_secret,
         signal: ctx.signal,
       });

@@ -132,7 +132,7 @@ export class Environment {
       }
     }
     if (setupFiles) {
-      const project = Project.at(input.cwd);
+      const project = Project.at(Folder.of(input.cwd));
       const secret = (await project.hasSecret()) ? await project.secret() : undefined;
       sources.push({
         source: ".zitadel/secret",

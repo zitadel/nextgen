@@ -47,7 +47,7 @@ async function resolveEjectActions(cwd: string): Promise<EjectActions> {
     return fallback;
   }
   try {
-    const config = await Project.at(cwd).configOrEmpty();
+    const config = await Project.at(Folder.of(cwd)).configOrEmpty();
     return orca.patcherFor(framework.id).artifacts({
       framework,
       rendererId: config.rendererId,

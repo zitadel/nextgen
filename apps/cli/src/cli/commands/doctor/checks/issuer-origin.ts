@@ -13,6 +13,7 @@ import { warnings } from "@/lib/ui";
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type ProjectSecret } from "@/lib/project";
 import { LocalRuntime } from "@/lib/server";
+import { Folder } from "@/lib/folder";
 
 /** What {@link inspect} found: a pass, or the preview issuer `fix` makes primary. */
 type Finding =
@@ -140,12 +141,12 @@ export class IssuerOriginCheck implements SanityCheck {
  * @throws The cancellation, when the person stopped the run.
  */
 async function inspect(cwd: string, signal: AbortSignal): Promise<Finding> {
-  const records = await Project.at(cwd)
+  const records = await Project.at(Folder.of(cwd))
     .secret()
     .then(async (secret) => {
       return {
         secret,
-        server: await LocalRuntime.addressFor(cwd, await Project.at(cwd).server()),
+        server: await LocalRuntime.addressFor(cwd, await Project.at(Folder.of(cwd)).server()),
       };
     })
     .catch(() => {

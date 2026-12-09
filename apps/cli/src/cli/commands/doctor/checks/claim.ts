@@ -4,6 +4,7 @@ import { ZitadelRuntime } from "@/lib/server";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type ProjectSecret } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 /**
  * What a project on a local or self-hosted server is told: it has no team to
@@ -144,8 +145,9 @@ export class ClaimCheck implements SanityCheck {
     ctx: CheckContext,
   ): Promise<{ secret: ProjectSecret; state: ClaimState } | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
-      const server = (await Project.at(ctx.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
+      const secret = await Project.at(Folder.of(ctx.cwd)).secret();
+      const server =
+        (await Project.at(Folder.of(ctx.cwd)).config()).server ?? ZitadelRuntime.DEFAULT;
       const state = await Claim.confirmed({
         secret: secret.data,
         server,

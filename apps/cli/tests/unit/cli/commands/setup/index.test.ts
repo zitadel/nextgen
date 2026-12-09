@@ -826,7 +826,7 @@ async function readJsonAt(cwd: string, path: string): Promise<unknown> {
  * @returns The client and the project's id.
  */
 async function aClientOf(cwd: string) {
-  const secret = await Project.at(cwd).secret();
+  const secret = await Project.at(Folder.of(cwd)).secret();
   const client = createZitadelClient({
     signal: new AbortController().signal,
     baseUrl: CLOUD,
@@ -1977,7 +1977,9 @@ describe("setup", () => {
 
         await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
-        expect((await Project.at(cwd).secret()).data).toMatchObject({ team_id: "team_localadmin" });
+        expect((await Project.at(Folder.of(cwd)).secret()).data).toMatchObject({
+          team_id: "team_localadmin",
+        });
       });
 
       it.for([
@@ -2068,7 +2070,7 @@ describe("setup", () => {
 
         await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
-        expect((await Project.at(dir).secret()).data).not.toHaveProperty("team_id");
+        expect((await Project.at(Folder.of(dir)).secret()).data).not.toHaveProperty("team_id");
       });
 
       it("ends its suggestions with claim", async ({ dir, daemon }) => {

@@ -768,7 +768,7 @@ export default class Doctor extends Telemetered(
             parentRuntimeDir,
           ).run()
         : [];
-    const hasConfig = await Project.at(this.cwd).hasConfig();
+    const hasConfig = await Project.at(this.folder).hasConfig();
 
     if (hasConfig && flags.fix) {
       const before = await Promise.all(
@@ -823,12 +823,12 @@ export default class Doctor extends Telemetered(
     const warnings = checks.filter((check) => {
       return check.status === "warn";
     });
-    const projectId = (await Project.at(this.cwd)
+    const projectId = (await Project.at(this.folder)
       .hasSecret()
       .catch(() => {
         return false;
       }))
-      ? await Project.at(this.cwd)
+      ? await Project.at(this.folder)
           .secret()
           .then(
             (secret) => {
@@ -840,7 +840,7 @@ export default class Doctor extends Telemetered(
           )
       : undefined;
     const projectServer = hasConfig
-      ? await Project.at(this.cwd)
+      ? await Project.at(this.folder)
           .server()
           .catch(() => {
             return flags.server;
@@ -1128,11 +1128,11 @@ export default class Doctor extends Telemetered(
     }
     if (
       (await LocalRuntime.findUpward(cwd, LocalRuntime.FILE)) !== undefined ||
-      !(await Project.at(cwd).hasConfig())
+      !(await Project.at(Folder.of(cwd)).hasConfig())
     ) {
       return undefined;
     }
-    const server = await Project.at(cwd)
+    const server = await Project.at(Folder.of(cwd))
       .config()
       .then(
         (config) => {

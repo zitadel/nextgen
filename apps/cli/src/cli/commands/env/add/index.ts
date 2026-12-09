@@ -555,7 +555,7 @@ export default class EnvAdd extends Telemetered(
       path,
     };
     const givenServer = await this.givenServer();
-    const config = await Project.at(cwd).config();
+    const config = await Project.at(Folder.of(cwd)).config();
     const frameworkId = config.frameworkId;
     const publicVariable =
       typeof frameworkId === "string"

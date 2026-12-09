@@ -309,7 +309,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
     planned: ScaffoldResult;
   }> {
     await refuseOutsideProject(this.cwd, NEEDS_A_PROJECT);
-    const framework = (await Project.at(this.cwd).config()).frameworkId;
+    const framework = (await Project.at(this.folder).config()).frameworkId;
     if (framework === undefined) {
       throw refusalError(NOT_A_PROJECT_REFUSAL, { why: NEEDS_A_PROJECT });
     }

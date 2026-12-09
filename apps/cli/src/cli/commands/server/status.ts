@@ -96,7 +96,7 @@ async function projectStatus(
   named: { name: string; envFile?: string } | undefined,
   signal: AbortSignal,
 ): Promise<ProjectStatus> {
-  if (!(await Project.at(cwd).hasConfig())) {
+  if (!(await Project.at(Folder.of(cwd)).hasConfig())) {
     return {
       lifecycle: "not-configured",
       message: "zitadel.json has not been created yet.",
@@ -116,8 +116,10 @@ async function projectStatus(
         };
   }
 
-  const config = await Project.at(cwd).config();
-  const secret = (await Project.at(cwd).hasSecret()) ? await Project.at(cwd).secret() : undefined;
+  const config = await Project.at(Folder.of(cwd)).config();
+  const secret = (await Project.at(Folder.of(cwd)).hasSecret())
+    ? await Project.at(Folder.of(cwd)).secret()
+    : undefined;
   if (secret === undefined && resolvedProjectId === undefined) {
     return {
       lifecycle: "orphaned-config",
@@ -469,7 +471,7 @@ export default class Status extends Telemetered(ProjectCommand) {
 
     const framework =
       project.lifecycle === "configured"
-        ? (await Project.at(this.cwd).configOrEmpty()).frameworkId
+        ? (await Project.at(this.folder).configOrEmpty()).frameworkId
         : undefined;
     const offersTests = framework !== undefined && new TestKit(framework).supported();
 

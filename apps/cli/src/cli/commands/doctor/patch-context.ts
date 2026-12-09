@@ -5,6 +5,7 @@ import { issuerFromPort, Orca } from "@/lib/orca";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Project } from "@/lib/project";
 import { CliPackage } from "@/lib/upgrade";
+import { Folder } from "@/lib/folder";
 
 /**
  * Reconstructs a {@link PatchContext} from the on-disk project (config,
@@ -30,8 +31,8 @@ export async function loadPatchContext(
   orca: Orca,
   cliVersion: string,
 ): Promise<PatchContext> {
-  const config = await Project.at(cwd).config();
-  const secret = await Project.at(cwd).secret();
+  const config = await Project.at(Folder.of(cwd)).config();
+  const secret = await Project.at(Folder.of(cwd)).secret();
   const framework = await orca.detect(cwd);
   const scaffold = await Orca.readManifest(cwd);
   const configured = await configuredIssuer(cwd);

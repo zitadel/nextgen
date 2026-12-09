@@ -503,7 +503,7 @@ export async function resolveArtifacts(ctx: CheckContext): Promise<EjectActions 
     return undefined;
   }
   try {
-    const config = await Project.at(ctx.cwd).configOrEmpty();
+    const config = await Project.at(Folder.of(ctx.cwd)).configOrEmpty();
     return ctx.orca.patcherFor(framework.id).artifacts({
       framework,
       rendererId: config.rendererId,
