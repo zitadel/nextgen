@@ -1,8 +1,9 @@
 package middleware
 
-import "slices"
-
-import "net/http"
+import (
+	"net/http"
+	"slices"
+)
 
 // Chain applies mws to h so the first listed runs outermost — first to see the
 // request, last to see the response — matching the top-to-bottom reading order

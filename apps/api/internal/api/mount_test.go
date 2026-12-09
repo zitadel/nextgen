@@ -13,7 +13,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -228,7 +227,7 @@ func TestMountAPIMarksRootPathTraffic(t *testing.T) {
 	marked := map[string]int{}
 	unmarked := map[string]int{}
 	for _, span := range m.spans.GetSpans() {
-		if hasRootPathAttribute(span.Attributes) {
+		if slices.Contains(span.Attributes, RootPathAttribute) {
 			marked[span.Name]++
 		} else {
 			unmarked[span.Name]++
@@ -249,7 +248,7 @@ func TestMountAPIMarksRootPathTraffic(t *testing.T) {
 			require.True(t, ok, "request count is a sum, got %T", metric.Data)
 			for _, point := range sum.DataPoints {
 				requests += point.Value
-				if hasRootPathAttribute(point.Attributes.ToSlice()) {
+				if slices.Contains(point.Attributes.ToSlice(), RootPathAttribute) {
 					markedRequests += point.Value
 				}
 			}
@@ -257,8 +256,4 @@ func TestMountAPIMarksRootPathTraffic(t *testing.T) {
 	}
 	assert.Equal(t, int64(4), requests, "every request to an operation is counted")
 	assert.Equal(t, int64(1), markedRequests, "only the root path's is marked")
-}
-
-func hasRootPathAttribute(attributes []attribute.KeyValue) bool {
-	return slices.Contains(attributes, RootPathAttribute)
 }
