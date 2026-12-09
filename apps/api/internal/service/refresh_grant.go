@@ -455,8 +455,7 @@ func activeUser(ctx context.Context, stmts AllStatements, projectID, userID stri
 
 // userActive reports whether userID is an active user of projectID, reading
 // the user's row and none of its attributes: a credential check needs no
-// profile, and a cell's role on the control plane's database may not read
-// one (D95, cell.ReadContract).
+// profile (D95).
 func userActive(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
 	_, err := stmts.GetUser(ctx, database.And(
 		database.Equal(database.Col(domain.UserFieldProjectID), projectID),

@@ -10,7 +10,7 @@
 > a platform-homed principal is written) and §8 (where its audit event is
 > written); decision
 > D42 in the [design decisions log](../design/decisions.md) (the platform project in a deployment with cells).
-> **Related:** [ADR 098](098-cell-auth-read-contract.md) (what a cell reads),
+> **Related:** [ADR 098](098-cell-platform-credential-checks.md) (how a cell checks platform credentials),
 > [ADR 099](099-platform-paths.md) (the platform's own paths),
 > [ADR 029](029-cryptography-secrets-and-key-lifecycle.md), amendment of
 > 2026-12-08 (keys per component),
@@ -74,7 +74,7 @@ around it:
 | Storage | The control plane's database holds the platform and a registry; a cell holds customer projects only    | §2        |
 | Access  | Platform access and project authorization are two things, with two names and two owners                | §3, §4    |
 | Process | The control plane is an app of its own; a cell serves its projects when the control plane is down      | §5        |
-| Trust   | A cell reads a fixed list, holds no platform key, and signs and verifies with keys of its own           | §6, ADR 098, ADR 029 |
+| Trust   | A cell holds no platform key, and signs and verifies with keys of its own                              | §6, ADR 098, ADR 029 |
 
 ### 2. Storage: the control plane holds the platform and a registry
 
@@ -165,10 +165,11 @@ writer, wait for production cells.
 
 The boundary between the control plane and a cell is:
 
-- **Reads.** A cell's checks read the control plane's database through a
-  role that is granted a fixed list of tables and nothing else
-  (ADR 098). Profiles, attributes, password hashes, passkeys, sealed keys,
-  invitations, events and other projects' configuration are not on it.
+- **Reads.** A cell's checks read only what a credential and access check
+  needs, but its login on the control plane's copy is not restricted to
+  that: a role limited to those tables was removed, since the same process
+  answers the platform's reads with the same login (ADR 098 §2). A
+  restricted read is part of per-component secrets below.
 - **Keys.** A cell's platform side holds no platform key. A platform
   session token is opaque and checked by its row, and a signing key's public
   half is stored in the clear, so a cell verifies without unsealing anything
@@ -193,16 +194,22 @@ concerns. That includes the platform accounts' emails and profiles, the
 email addresses invitations are sent to, and each registry entry's project
 name and origins.
 
-This is the position as built. Whether it is acceptable for EU customers is
-open (see Open questions). The recommendation is to accept it for now, say
-so in the residency statement customers read, and keep what cells may read
-narrow (ADR 098).
+Decided on 2026-12-09: the platform makes no residency promise for its own
+data. Residency covers the end-user data inside projects, which is what a
+project's cell stores. What cells may read of the platform stays narrow
+(ADR 098). Where customers read about residency, it should say that it
+covers end-user data in projects and not the platform's data.
+
+The control plane stays in Frankfurt with its current copies. A second EU
+region (Paris, or another region close to both Vercel and Aurora) may be
+added later as its failover target; until then a failover of the control
+plane leaves the EU.
 
 ### 8. One server stays the simple case
 
 Everything above degrades to one process and one database: the registry's
-entries are local, a create is one transaction, there is no copy, no
-contract role, no hop and no second key. The test suite's run without any
+entries are local, a create is one transaction, there is no copy, no hop
+and no second key. The test suite's run without any
 cell configuration is the one that gates a release. Cells are an add-on to
 that shape, never a fork of it.
 
@@ -217,7 +224,8 @@ that shape, never a fork of it.
   who could administer the project. Until the open question below is
   settled, that record is the platform's events.
 - EU customers' administrative data is stored outside the EU, in the
-  control plane's copies. Customers need to be told.
+  control plane's copies, since residency covers end-user data in
+  projects and not the platform's data.
 - Until secrets are scoped per component in the hosted cloud, a compromise
   of one region's function exposes every region's secrets.
 
@@ -226,13 +234,11 @@ that shape, never a fork of it.
 - **Audit of platform access in the project's cell.** Recommended: the
   control plane writes the event in its own database and also into the
   project's cell, so the project's event list is complete. Not built.
-- **EU customers' administrative data in other regions' copies.**
-  Recommended: accept for now and state it. If not acceptable, replicate a
-  projection of platform access into the cells logically instead of
-  copying the whole control plane.
-- **Failover target of the control plane.** Recommended: a second EU region
-  instead of a US one, so the control plane's function and writer stay in
-  the EU after a failover.
+- **Caching of sessions, tokens and authorization.** Deferred on
+  2026-12-09 and kept as a proposal: the edge cache policy a project already
+  has (none, jurisdiction, global) extended to object kinds, only positive
+  answers cached, revocation by expiry, invalidation and an epoch. One
+  independent Valkey per region comes with it.
 - **When per-component secret scopes are enforced.** Recommended: as a gate
   for production cells.
 
