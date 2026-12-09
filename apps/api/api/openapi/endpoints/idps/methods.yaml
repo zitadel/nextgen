@@ -218,10 +218,13 @@ post:
             $ref: ../../components/error-details.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/publishIdp-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/publishIdp-not-found.yaml
+      description: Project not found.
     '409':
       $ref: errors/publishIdp-conflict.yaml
     '500':

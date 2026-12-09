@@ -49,10 +49,13 @@ post:
             $ref: query-grants-response.yaml
     '400':
       $ref: errors/queryGrants-bad-request.yaml
+      description: Invalid request, for example invalid query parameters.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/queryGrants-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/queryGrants-not-found.yaml
     '500':

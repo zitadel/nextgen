@@ -40,14 +40,19 @@ delete:
       description: The user is not a member of the team.
     '400':
       $ref: errors/deleteTeamMembership-bad-request.yaml
+      description: The provided input was not valid.
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/deleteTeamMembership-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/deleteTeamMembership-not-found.yaml
+      description: The team is unknown, or the user is unknown or belongs to another project.
     '409':
       $ref: errors/deleteTeamMembership-conflict.yaml
+      description: The user is the last active member of a team that owns a project.
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

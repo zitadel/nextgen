@@ -33,10 +33,13 @@ post:
             $ref: query-sessions-response.yaml
     '400':
       $ref: errors/querySessions-bad-request.yaml
+      description: Invalid request, for example invalid query parameters.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/querySessions-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/querySessions-not-found.yaml
     '500':

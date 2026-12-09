@@ -282,22 +282,27 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createUser-bad-request"
+            "$ref": "#/components/responses/createUser-bad-request",
+            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/createUser-forbidden"
+            "$ref": "#/components/responses/createUser-forbidden",
+            "description": "You do not have permission to create a user."
           },
           "404": {
             "$ref": "#/components/responses/createUser-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/createUser-conflict"
+            "$ref": "#/components/responses/createUser-conflict",
+            "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -366,13 +371,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The request was not valid, for example an unknown filter field or an unusable value."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryUsers-forbidden"
+            "$ref": "#/components/responses/queryUsers-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
@@ -446,13 +454,15 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
             "$ref": "#/components/responses/getUser-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/getUser-not-found"
+            "$ref": "#/components/responses/getUser-not-found",
+            "description": "No user has this ID, or `team_id` is set and the user is not an active\nmember of that team.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -521,19 +531,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateUser-bad-request"
+            "$ref": "#/components/responses/updateUser-bad-request",
+            "description": "Invalid request body, empty patch, unknown schema, or merged attributes\nfailing schema validation.\n\nMerged attributes that fail the target schema answer `req.invalid`,\nthe same way a malformed body does and the same way a create does:\n`details.details.fields` lists the dotted path of every failing field\nfrom the request body, such as `attributes.country` or\n`attributes.address.zip`, and a failure inside an array item by the\nitem's index, such as `attributes.phones.0.fax`. A field the patch did\nnot touch is named too when the merged document fails on it, as after a move to a schema\nthat requires it. Only the field names are reported, never the\nrejected values. Fix the fields listed and send the patch again.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/updateUser-forbidden"
+            "$ref": "#/components/responses/updateUser-forbidden",
+            "description": "The credential may not manage users in this project."
           },
           "404": {
-            "$ref": "#/components/responses/updateUser-not-found"
+            "$ref": "#/components/responses/updateUser-not-found",
+            "description": "User not found."
           },
           "409": {
-            "$ref": "#/components/responses/updateUser-conflict"
+            "$ref": "#/components/responses/updateUser-conflict",
+            "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -587,16 +602,19 @@
             "$ref": "#/components/responses/deleteUser-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
             "$ref": "#/components/responses/deleteUser-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/deleteUser-not-found"
+            "$ref": "#/components/responses/deleteUser-not-found",
+            "description": "User not found."
           },
           "409": {
-            "$ref": "#/components/responses/deleteUser-conflict"
+            "$ref": "#/components/responses/deleteUser-conflict",
+            "description": "The user is the last active member of a project's owning team\n(`proj.last_owner`). Add another member to that team, then retry.\n`details.details.project_ids` names the projects.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -650,16 +668,20 @@
             "$ref": "#/components/responses/revokeUserConsents-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/revokeUserConsents-forbidden"
+            "$ref": "#/components/responses/revokeUserConsents-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/revokeUserConsents-not-found"
+            "$ref": "#/components/responses/revokeUserConsents-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -721,19 +743,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/listUserIdentityLinks-forbidden"
+            "$ref": "#/components/responses/listUserIdentityLinks-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/listUserIdentityLinks-not-found"
+            "$ref": "#/components/responses/listUserIdentityLinks-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -795,19 +822,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/listUserPasskeys-forbidden"
+            "$ref": "#/components/responses/listUserPasskeys-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/listUserPasskeys-not-found"
+            "$ref": "#/components/responses/listUserPasskeys-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -871,22 +903,27 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createUserPasskeyRegistration-bad-request"
+            "$ref": "#/components/responses/createUserPasskeyRegistration-bad-request",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/createUserPasskeyRegistration-forbidden"
+            "$ref": "#/components/responses/createUserPasskeyRegistration-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/createUserPasskeyRegistration-not-found"
+            "$ref": "#/components/responses/createUserPasskeyRegistration-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -953,16 +990,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/completeUserPasskeyRegistration-bad-request"
+            "$ref": "#/components/responses/completeUserPasskeyRegistration-bad-request",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/completeUserPasskeyRegistration-forbidden"
+            "$ref": "#/components/responses/completeUserPasskeyRegistration-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/completeUserPasskeyRegistration-not-found"
+            "$ref": "#/components/responses/completeUserPasskeyRegistration-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
@@ -983,7 +1024,8 @@
             }
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -1042,16 +1084,20 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/getUserPasswordState-forbidden"
+            "$ref": "#/components/responses/getUserPasswordState-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/getUserPasswordState-not-found"
+            "$ref": "#/components/responses/getUserPasswordState-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -1118,7 +1164,8 @@
             "description": "The password was set."
           },
           "400": {
-            "$ref": "#/components/responses/setUserPassword-bad-request"
+            "$ref": "#/components/responses/setUserPassword-bad-request",
+            "description": "The provided input was not valid."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
@@ -1127,7 +1174,8 @@
             "$ref": "#/components/responses/setUserPassword-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/setUserPassword-not-found"
+            "$ref": "#/components/responses/setUserPassword-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
@@ -1148,7 +1196,8 @@
             }
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -1211,19 +1260,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/listUserTeams-forbidden"
+            "$ref": "#/components/responses/listUserTeams-forbidden",
+            "description": "Client does not have the permissions to perform this action."
           },
           "404": {
-            "$ref": "#/components/responses/listUserTeams-not-found"
+            "$ref": "#/components/responses/listUserTeams-not-found",
+            "description": "No user was found for the provided user ID."
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -1283,10 +1337,12 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/getMyUser-forbidden"
+            "$ref": "#/components/responses/getMyUser-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
           "404": {
             "description": "The user the session refers to was not found.",
@@ -1365,13 +1421,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateMyUser-bad-request"
+            "$ref": "#/components/responses/updateMyUser-bad-request",
+            "description": "Invalid request body, empty patch, or merged attributes failing schema\nvalidation.\n\nMerged attributes that fail the schema answer `req.invalid`, as on\n`updateUser` (`PATCH /users/{user_id}`): `details.details.fields`\nlists the dotted path of every failing field from the request body,\nsuch as `attributes.address.zip` or `attributes.phones.0.fax`, never the\nrejected values. Fix the fields listed and send the patch again.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
           },
           "403": {
-            "$ref": "#/components/responses/updateMyUser-forbidden"
+            "$ref": "#/components/responses/updateMyUser-forbidden",
+            "description": "`sess.project_mismatch`: the session belongs to a different project than\n`project_id`. The user is not changed.\n\n`auth.csrf_invalid`: the request came from another site, or did not carry\nthe session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).\nIt is refused before the session is looked at.\n"
           },
           "404": {
             "description": "The user the session refers to was not found.",
@@ -1384,7 +1443,8 @@
             }
           },
           "409": {
-            "$ref": "#/components/responses/updateMyUser-conflict"
+            "$ref": "#/components/responses/updateMyUser-conflict",
+            "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1455,7 +1515,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -1468,7 +1529,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMyConsents-forbidden"
+            "$ref": "#/components/responses/listMyConsents-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1527,7 +1589,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/revokeMyConsents-forbidden"
+            "$ref": "#/components/responses/revokeMyConsents-forbidden",
+            "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1591,7 +1654,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/revokeMyConsent-forbidden"
+            "$ref": "#/components/responses/revokeMyConsent-forbidden",
+            "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n"
           },
           "404": {
             "description": "The user has no consent with this ID.",
@@ -1672,7 +1736,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -1685,7 +1750,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMyIdentityLinks-forbidden"
+            "$ref": "#/components/responses/listMyIdentityLinks-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
           "404": {
             "$ref": "#/components/responses/listMyIdentityLinks-not-found"
@@ -1759,7 +1825,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -1772,7 +1839,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMyPasskeys-forbidden"
+            "$ref": "#/components/responses/listMyPasskeys-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
           "404": {
             "$ref": "#/components/responses/listMyPasskeys-not-found"
@@ -1853,7 +1921,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/getMyPasswordState-forbidden"
+            "$ref": "#/components/responses/getMyPasswordState-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
@@ -1943,13 +2012,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createMyPersonalAccessToken-bad-request"
+            "$ref": "#/components/responses/createMyPersonalAccessToken-bad-request",
+            "description": "The name, a scope or `expires_at` was not acceptable: a scope no\naccess token for a person can use, one the creating token lacks, or\nan expiry in the past or more than 90 days away.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials, or a personal access token, which\nnever creates another.\n"
           },
           "403": {
-            "$ref": "#/components/responses/createMyPersonalAccessToken-forbidden"
+            "$ref": "#/components/responses/createMyPersonalAccessToken-forbidden",
+            "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: sign in again,\nthen repeat the request. The `reason` in the error's details says\nwhy: `sign_in_too_old`, the session's last sign-in is longer ago than\n`max_age_seconds`; or `password_set_after_sign_in`, the session the\ncookie or the access token belongs to signed in before the person's\ncurrent password was set.\n"
           },
           "500": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-internal-server-error"
@@ -2017,13 +2089,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/listMyPersonalAccessTokens-forbidden"
+            "$ref": "#/components/responses/listMyPersonalAccessTokens-forbidden",
+            "description": "The token was not issued with `personal_access_token.read`, or the\ncredential belongs to no person who can hold one.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2082,13 +2157,16 @@
             "$ref": "#/components/responses/revokeMyPersonalAccessToken-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/revokeMyPersonalAccessToken-forbidden"
+            "$ref": "#/components/responses/revokeMyPersonalAccessToken-forbidden",
+            "description": "The token was not issued with `personal_access_token.delete`, the\nrequest did not carry the session's CSRF token, or the credential\nbelongs to no person who can hold one.\n"
           },
           "404": {
-            "$ref": "#/components/responses/revokeMyPersonalAccessToken-not-found"
+            "$ref": "#/components/responses/revokeMyPersonalAccessToken-not-found",
+            "description": "The caller has no personal access token with this ID."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2189,7 +2267,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid, or the token was issued under another `order`."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -2202,10 +2281,12 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMyProjects-forbidden"
+            "$ref": "#/components/responses/listMyProjects-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `project.read`.\nAsk the person for it.\n"
           },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/internal-server-error-response",
+            "description": "Something went wrong on the server. This was not your fault."
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -2280,7 +2361,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/getMyUserSchema-forbidden"
+            "$ref": "#/components/responses/getMyUserSchema-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `schema.read`.\nAsk the person for it.\n"
           },
           "404": {
             "description": "User referenced by the current session was not found.",
@@ -2361,7 +2443,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/listMySessions-bad-request"
+            "$ref": "#/components/responses/listMySessions-bad-request",
+            "description": "The page token or limit was not valid."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -2374,7 +2457,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMySessions-forbidden"
+            "$ref": "#/components/responses/listMySessions-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `session.read`.\nAsk the person for it.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2445,7 +2529,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token or limit was not valid."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -2458,7 +2543,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/listMyTeams-forbidden"
+            "$ref": "#/components/responses/listMyTeams-forbidden",
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `team.read`.\nAsk the person for it.\n"
           },
           "404": {
             "$ref": "#/components/responses/listMyTeams-not-found"
@@ -2538,16 +2624,19 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createFlow-bad-request"
+            "$ref": "#/components/responses/createFlow-bad-request",
+            "description": "The request was not valid, for example it names an unknown purpose."
           },
           "403": {
-            "$ref": "#/components/responses/createFlow-forbidden"
+            "$ref": "#/components/responses/createFlow-forbidden",
+            "description": "The `Origin` is not admitted: `proj.origin_not_allowed` when it matches\nno pattern of the project, or `proj.preview_not_live` when it matches a\npreview pattern with no live preview for that exact URL.\n"
           },
           "404": {
             "$ref": "#/components/responses/createFlow-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/createFlow-conflict"
+            "$ref": "#/components/responses/createFlow-conflict",
+            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
           },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
@@ -2779,7 +2868,8 @@
             "$ref": "#/components/responses/submitFlowStep-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/submitFlowStep-conflict"
+            "$ref": "#/components/responses/submitFlowStep-conflict",
+            "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -2862,7 +2952,8 @@
             "$ref": "#/components/responses/unauthorized-response"
           },
           "403": {
-            "$ref": "#/components/responses/createAuthAttempt-forbidden"
+            "$ref": "#/components/responses/createAuthAttempt-forbidden",
+            "description": "The body `project_id` does not match the project the credential\nbelongs to (`proj.mismatch`).\n"
           },
           "404": {
             "$ref": "#/components/responses/createAuthAttempt-not-found"
@@ -3090,7 +3181,8 @@
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict"
+            "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
+            "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -3176,7 +3268,8 @@
             "$ref": "#/components/responses/createAuthAttemptHandoff-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/createAuthAttemptHandoff-conflict"
+            "$ref": "#/components/responses/createAuthAttemptHandoff-conflict",
+            "description": "The attempt is not complete (`att.not_completed`). Verify the\nremaining required factors, then call again.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3323,13 +3416,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/queryProjects-bad-request"
+            "$ref": "#/components/responses/queryProjects-bad-request",
+            "description": "Invalid request, for example invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryProjects-forbidden"
+            "$ref": "#/components/responses/queryProjects-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/queryProjects-not-found"
@@ -3405,13 +3501,15 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
             "$ref": "#/components/responses/getProject-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/getProject-not-found"
+            "$ref": "#/components/responses/getProject-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3480,16 +3578,19 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateProject-bad-request"
+            "$ref": "#/components/responses/updateProject-bad-request",
+            "description": "Invalid request body."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
             "$ref": "#/components/responses/updateProject-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/updateProject-not-found"
+            "$ref": "#/components/responses/updateProject-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3574,16 +3675,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/listProjectMembers-bad-request"
+            "$ref": "#/components/responses/listProjectMembers-bad-request",
+            "description": "The page token is not valid. Send the `next_page_token` from the previous response unchanged."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/listProjectMembers-forbidden"
+            "$ref": "#/components/responses/listProjectMembers-forbidden",
+            "description": "The caller cannot read the project's members."
           },
           "404": {
-            "$ref": "#/components/responses/listProjectMembers-not-found"
+            "$ref": "#/components/responses/listProjectMembers-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3644,7 +3749,8 @@
             "$ref": "#/components/responses/createProjectClaim-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
             "$ref": "#/components/responses/createProjectClaim-forbidden"
@@ -3740,7 +3846,8 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
             "description": "The presented project secret did not initiate this challenge.",
@@ -3753,7 +3860,8 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/getProjectClaimStatus-not-found"
+            "$ref": "#/components/responses/getProjectClaimStatus-not-found",
+            "description": "Challenge not found. Use the `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returned."
           },
           "410": {
             "description": "Gone, for one of two reasons told apart by `code`.\n`proj.claim_expired` means this challenge lapsed and a fresh claim\ninit recovers. `proj.claim_window_expired` means the project itself is\npast its 14-day claim window; that refusal is final and no new\nchallenge can help.\n",
@@ -3851,7 +3959,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/completeProjectClaim-bad-request"
+            "$ref": "#/components/responses/completeProjectClaim-bad-request",
+            "description": "Invalid request body."
           },
           "401": {
             "description": "Missing or invalid session token.",
@@ -3892,7 +4001,8 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/completeProjectClaim-not-found"
+            "$ref": "#/components/responses/completeProjectClaim-not-found",
+            "description": "Challenge not found. Use the `challenge_id` from the claim URL."
           },
           "409": {
             "description": "A team already claimed the project, so this challenge cannot be spent\nagain: claims are single-use and first-claim-wins.\n",
@@ -3992,7 +4102,8 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "404": {
-            "$ref": "#/components/responses/getProjectClaimWindow-not-found"
+            "$ref": "#/components/responses/getProjectClaimWindow-not-found",
+            "description": "No such project, or the challenge does not belong to it. One response\nfor both: a caller without a valid challenge learns nothing about\nwhether the project exists.\n"
           },
           "429": {
             "description": "Too many requests. Wait and retry.",
@@ -4400,7 +4511,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createSession-bad-request"
+            "$ref": "#/components/responses/createSession-bad-request",
+            "description": "Invalid request."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
@@ -4475,13 +4587,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/querySessions-bad-request"
+            "$ref": "#/components/responses/querySessions-bad-request",
+            "description": "Invalid request, for example invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/querySessions-forbidden"
+            "$ref": "#/components/responses/querySessions-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
@@ -4561,19 +4676,23 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/exchangeHandoff-bad-request"
+            "$ref": "#/components/responses/exchangeHandoff-bad-request",
+            "description": "Invalid request. A handoff token that is unknown, already exchanged, or\nexpired is refused with `sess.invalid_handoff_token`. The response does\nnot say which, and in each case the caller starts a new sign-in.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid project credentials."
           },
           "403": {
-            "$ref": "#/components/responses/exchangeHandoff-forbidden"
+            "$ref": "#/components/responses/exchangeHandoff-forbidden",
+            "description": "The `project_id` does not match the project the credential belongs to\n(`proj.mismatch`).\n"
           },
           "404": {
             "$ref": "#/components/responses/exchangeHandoff-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/exchangeHandoff-conflict"
+            "$ref": "#/components/responses/exchangeHandoff-conflict",
+            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -4633,13 +4752,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getSession-forbidden"
+            "$ref": "#/components/responses/getSession-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getSession-not-found"
+            "$ref": "#/components/responses/getSession-not-found",
+            "description": "Session not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -4690,10 +4812,12 @@
             "$ref": "#/components/responses/revokeSession-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/revokeSession-forbidden"
+            "$ref": "#/components/responses/revokeSession-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/revokeSession-not-found"
@@ -4865,7 +4989,8 @@
             }
           },
           "403": {
-            "$ref": "#/components/responses/revokeMySession-forbidden"
+            "$ref": "#/components/responses/revokeMySession-forbidden",
+            "description": "`sess.project_mismatch`: the session belongs to a different project than\n`project_id`. It is not revoked, and its cookie is not cleared.\n\n`auth.csrf_invalid`: the request came from another site, or did not carry\nthe session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).\nIt is refused before the session is looked at. Fetch the token from\n`GET /sessions/me/csrf` and send it.\n"
           },
           "404": {
             "$ref": "#/components/responses/revokeMySession-not-found"
@@ -6068,7 +6193,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/publishFlowDefinition-bad-request"
+            "$ref": "#/components/responses/publishFlowDefinition-bad-request",
+            "description": "The request is invalid, for example because required fields are missing or a step configuration is invalid."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
@@ -6197,7 +6323,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/listFlowDefinitions-bad-request"
+            "$ref": "#/components/responses/listFlowDefinitions-bad-request",
+            "description": "A query parameter or the page token is invalid."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
@@ -6345,19 +6472,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createTeam-bad-request"
+            "$ref": "#/components/responses/createTeam-bad-request",
+            "description": "The provided parameters were not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/createTeam-forbidden"
+            "$ref": "#/components/responses/createTeam-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/createTeam-not-found"
+            "$ref": "#/components/responses/createTeam-not-found",
+            "description": "Project not found."
           },
           "409": {
-            "$ref": "#/components/responses/createTeam-conflict"
+            "$ref": "#/components/responses/createTeam-conflict",
+            "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -6439,16 +6571,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "Invalid request, for example invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryTeams-forbidden"
+            "$ref": "#/components/responses/queryTeams-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/queryTeams-not-found"
+            "$ref": "#/components/responses/queryTeams-not-found",
+            "description": "Project not found."
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -6521,13 +6657,15 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
             "$ref": "#/components/responses/getTeam-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/getTeam-not-found"
+            "$ref": "#/components/responses/getTeam-not-found",
+            "description": "Team not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6575,19 +6713,23 @@
             "description": "The team is deactivated."
           },
           "400": {
-            "$ref": "#/components/responses/deactivateTeam-bad-request"
+            "$ref": "#/components/responses/deactivateTeam-bad-request",
+            "description": "Invalid request."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/deactivateTeam-forbidden"
+            "$ref": "#/components/responses/deactivateTeam-forbidden",
+            "description": "Insufficient permissions, or the credentials are not bound to the\nproject.\n"
           },
           "404": {
             "$ref": "#/components/responses/deactivateTeam-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/deactivateTeam-conflict"
+            "$ref": "#/components/responses/deactivateTeam-conflict",
+            "description": "The team still owns a project and cannot be deactivated."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6656,19 +6798,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateTeam-bad-request"
+            "$ref": "#/components/responses/updateTeam-bad-request",
+            "description": "Invalid request."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/updateTeam-forbidden"
+            "$ref": "#/components/responses/updateTeam-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/updateTeam-not-found"
+            "$ref": "#/components/responses/updateTeam-not-found",
+            "description": "Team not found or not active, or the project does not exist."
           },
           "409": {
-            "$ref": "#/components/responses/updateTeam-conflict"
+            "$ref": "#/components/responses/updateTeam-conflict",
+            "description": "A team with the same name already exists."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6738,19 +6885,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createTeamMembership-bad-request"
+            "$ref": "#/components/responses/createTeamMembership-bad-request",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/createTeamMembership-forbidden"
+            "$ref": "#/components/responses/createTeamMembership-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/createTeamMembership-not-found"
+            "$ref": "#/components/responses/createTeamMembership-not-found",
+            "description": "The team is unknown or deactivated, or the user is unknown or belongs\nto another project.\n"
           },
           "409": {
-            "$ref": "#/components/responses/createTeamMembership-conflict"
+            "$ref": "#/components/responses/createTeamMembership-conflict",
+            "description": "The user is not active."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6806,19 +6958,24 @@
             "description": "The user is not a member of the team."
           },
           "400": {
-            "$ref": "#/components/responses/deleteTeamMembership-bad-request"
+            "$ref": "#/components/responses/deleteTeamMembership-bad-request",
+            "description": "The provided input was not valid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/deleteTeamMembership-forbidden"
+            "$ref": "#/components/responses/deleteTeamMembership-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/deleteTeamMembership-not-found"
+            "$ref": "#/components/responses/deleteTeamMembership-not-found",
+            "description": "The team is unknown, or the user is unknown or belongs to another project."
           },
           "409": {
-            "$ref": "#/components/responses/deleteTeamMembership-conflict"
+            "$ref": "#/components/responses/deleteTeamMembership-conflict",
+            "description": "The user is the last active member of a team that owns a project."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6898,16 +7055,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/search-bad-request"
+            "$ref": "#/components/responses/search-bad-request",
+            "description": "Invalid request, for example no `types`."
           },
           "401": {
-            "$ref": "#/components/responses/search-unauthorized"
+            "$ref": "#/components/responses/search-unauthorized",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/search-forbidden"
+            "$ref": "#/components/responses/search-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/search-not-found"
+            "$ref": "#/components/responses/search-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6973,7 +7134,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/publishBranding-bad-request"
+            "$ref": "#/components/responses/publishBranding-bad-request",
+            "description": "The branding configuration is not valid. Fix what the error reports and publish again."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
@@ -7153,7 +7315,8 @@
             "$ref": "#/components/responses/getBranding-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/getBranding-not-found"
+            "$ref": "#/components/responses/getBranding-not-found",
+            "description": "No branding revision was found with the given ID."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7221,7 +7384,8 @@
             "$ref": "#/components/responses/getOAuthSettings-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/getOAuthSettings-not-found"
+            "$ref": "#/components/responses/getOAuthSettings-not-found",
+            "description": "No OAuth settings revision was found with the given ID."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7478,13 +7642,16 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/publishIdp-forbidden"
+            "$ref": "#/components/responses/publishIdp-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/publishIdp-not-found"
+            "$ref": "#/components/responses/publishIdp-not-found",
+            "description": "Project not found."
           },
           "409": {
             "$ref": "#/components/responses/publishIdp-conflict"
@@ -7713,16 +7880,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The request was not valid, for example it has invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryIdps-forbidden"
+            "$ref": "#/components/responses/queryIdps-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/queryIdps-not-found"
+            "$ref": "#/components/responses/queryIdps-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7834,13 +8005,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getIdp-forbidden"
+            "$ref": "#/components/responses/getIdp-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getIdp-not-found"
+            "$ref": "#/components/responses/getIdp-not-found",
+            "description": "No identity provider with this ID exists in the given project.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8001,13 +8175,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/listIdpRevisions-forbidden"
+            "$ref": "#/components/responses/listIdpRevisions-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/listIdpRevisions-not-found"
+            "$ref": "#/components/responses/listIdpRevisions-not-found",
+            "description": "No identity provider with this ID exists in the given project.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8118,13 +8295,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getIdpRevision-forbidden"
+            "$ref": "#/components/responses/getIdpRevision-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getIdpRevision-not-found"
+            "$ref": "#/components/responses/getIdpRevision-not-found",
+            "description": "No revision with this ID exists in the given project.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8344,22 +8524,28 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/publishApplication-bad-request"
+            "$ref": "#/components/responses/publishApplication-bad-request",
+            "description": "The document failed schema validation, breaks a rule of the\nauthorization server, or revises an existing application and changes\na field that is fixed for its life. The details identify the setting.\nFix the document and send it again.\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/publishApplication-forbidden"
+            "$ref": "#/components/responses/publishApplication-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/publishApplication-not-found"
+            "$ref": "#/components/responses/publishApplication-not-found",
+            "description": "Project not found."
           },
           "409": {
-            "$ref": "#/components/responses/publishApplication-conflict"
+            "$ref": "#/components/responses/publishApplication-conflict",
+            "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
           "422": {
-            "$ref": "#/components/responses/publishApplication-unprocessable-entity"
+            "$ref": "#/components/responses/publishApplication-unprocessable-entity",
+            "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8552,16 +8738,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The request was not valid, for example it has invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryApplications-forbidden"
+            "$ref": "#/components/responses/queryApplications-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/queryApplications-not-found"
+            "$ref": "#/components/responses/queryApplications-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8659,13 +8849,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getApplication-forbidden"
+            "$ref": "#/components/responses/getApplication-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getApplication-not-found"
+            "$ref": "#/components/responses/getApplication-not-found",
+            "description": "No application with this ID exists in the given project\n(`app.not_found`).\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8766,19 +8959,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/rotateApplicationClientSecret-bad-request"
+            "$ref": "#/components/responses/rotateApplicationClientSecret-bad-request",
+            "description": "The body is not valid, or the client is public and holds no secret\n(`app.invalid`).\n"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/rotateApplicationClientSecret-forbidden"
+            "$ref": "#/components/responses/rotateApplicationClientSecret-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/rotateApplicationClientSecret-not-found"
+            "$ref": "#/components/responses/rotateApplicationClientSecret-not-found",
+            "description": "No application with this ID exists in the project (`app.not_found`),\nor none of its clients has the slug in `client`\n(`app.client_not_found`).\n"
           },
           "409": {
-            "$ref": "#/components/responses/rotateApplicationClientSecret-conflict"
+            "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
+            "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8875,13 +9073,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getApplicationRevision-forbidden"
+            "$ref": "#/components/responses/getApplicationRevision-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getApplicationRevision-not-found"
+            "$ref": "#/components/responses/getApplicationRevision-not-found",
+            "description": "No revision with this ID exists in the given project\n(`app.not_found`).\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10609,19 +10810,24 @@
             "description": "Accepted. Returned only for the `user.identifier` locator, on\nevery outcome. The server does not disclose whether a grant was\nwritten, whether one already existed, or whether the identifier\nmatched a user. Read the grant list to see the result.\n"
           },
           "400": {
-            "$ref": "#/components/responses/createGrant-bad-request"
+            "$ref": "#/components/responses/createGrant-bad-request",
+            "description": "The provided parameters were not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/createGrant-forbidden"
+            "$ref": "#/components/responses/createGrant-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/createGrant-not-found"
+            "$ref": "#/components/responses/createGrant-not-found",
+            "description": "Project not found, or an id or team-name locator could not be\nresolved. Identifier create answers 202 instead.\n"
           },
           "409": {
-            "$ref": "#/components/responses/createGrant-conflict"
+            "$ref": "#/components/responses/createGrant-conflict",
+            "description": "An unrevoked grant with this principal and relation already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing grant first if you need to replace it.\n"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -10703,13 +10909,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/queryGrants-bad-request"
+            "$ref": "#/components/responses/queryGrants-bad-request",
+            "description": "Invalid request, for example invalid query parameters."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/queryGrants-forbidden"
+            "$ref": "#/components/responses/queryGrants-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/queryGrants-not-found"
@@ -10791,13 +11000,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getGrant-forbidden"
+            "$ref": "#/components/responses/getGrant-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getGrant-not-found"
+            "$ref": "#/components/responses/getGrant-not-found",
+            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10854,13 +11066,16 @@
             "$ref": "#/components/responses/deleteGrant-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/deleteGrant-forbidden"
+            "$ref": "#/components/responses/deleteGrant-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/deleteGrant-not-found"
+            "$ref": "#/components/responses/deleteGrant-not-found",
+            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10968,19 +11183,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/createInvitation-bad-request"
+            "$ref": "#/components/responses/createInvitation-bad-request",
+            "description": "The request body or parameters were not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/createInvitation-forbidden"
+            "$ref": "#/components/responses/createInvitation-forbidden",
+            "description": "The caller is not a project administrator."
           },
           "404": {
-            "$ref": "#/components/responses/createInvitation-not-found"
+            "$ref": "#/components/responses/createInvitation-not-found",
+            "description": "Project not found, or the invitation to replace was not found or was\nalready accepted.\n"
           },
           "409": {
-            "$ref": "#/components/responses/createInvitation-conflict"
+            "$ref": "#/components/responses/createInvitation-conflict",
+            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n"
           },
           "500": {
             "$ref": "#/components/responses/createInvitation-internal-server-error"
@@ -11094,16 +11314,20 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token is not valid. Send the `next_page_token` from the previous response unchanged."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/listInvitations-forbidden"
+            "$ref": "#/components/responses/listInvitations-forbidden",
+            "description": "The caller is not a project administrator."
           },
           "404": {
-            "$ref": "#/components/responses/listInvitations-not-found"
+            "$ref": "#/components/responses/listInvitations-not-found",
+            "description": "Project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11169,16 +11393,19 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The request body was not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
           },
           "403": {
             "$ref": "#/components/responses/lookupInvitation-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/lookupInvitation-not-found"
+            "$ref": "#/components/responses/lookupInvitation-not-found",
+            "description": "Unknown or finished invitation token."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11243,19 +11470,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/acceptInvitation-bad-request"
+            "$ref": "#/components/responses/acceptInvitation-bad-request",
+            "description": "The request body was not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
           },
           "403": {
-            "$ref": "#/components/responses/acceptInvitation-forbidden"
+            "$ref": "#/components/responses/acceptInvitation-forbidden",
+            "description": "The inviter cannot accept their own invitation, the creator no longer\nholds admin, or CSRF failed (`auth.csrf_invalid`).\n"
           },
           "404": {
-            "$ref": "#/components/responses/acceptInvitation-not-found"
+            "$ref": "#/components/responses/acceptInvitation-not-found",
+            "description": "Unknown or finished invitation token."
           },
           "409": {
-            "$ref": "#/components/responses/acceptInvitation-conflict"
+            "$ref": "#/components/responses/acceptInvitation-conflict",
+            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.relation`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11320,19 +11552,24 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/rejectInvitation-bad-request"
+            "$ref": "#/components/responses/rejectInvitation-bad-request",
+            "description": "The request body was not acceptable."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
           },
           "403": {
-            "$ref": "#/components/responses/rejectInvitation-forbidden"
+            "$ref": "#/components/responses/rejectInvitation-forbidden",
+            "description": "The inviter cannot decline their own invitation, or CSRF failed\n(`auth.csrf_invalid`).\n"
           },
           "404": {
-            "$ref": "#/components/responses/rejectInvitation-not-found"
+            "$ref": "#/components/responses/rejectInvitation-not-found",
+            "description": "Unknown or finished invitation token."
           },
           "409": {
-            "$ref": "#/components/responses/rejectInvitation-conflict"
+            "$ref": "#/components/responses/rejectInvitation-conflict",
+            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.relation`); the\ninvitation stays pending.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11398,13 +11635,16 @@
             "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getInvitation-forbidden"
+            "$ref": "#/components/responses/getInvitation-forbidden",
+            "description": "The caller is not a project administrator."
           },
           "404": {
-            "$ref": "#/components/responses/getInvitation-not-found"
+            "$ref": "#/components/responses/getInvitation-not-found",
+            "description": "Invitation or project not found."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11462,13 +11702,16 @@
             "$ref": "#/components/responses/cancelInvitation-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/cancelInvitation-forbidden"
+            "$ref": "#/components/responses/cancelInvitation-forbidden",
+            "description": "The caller is not a project administrator."
           },
           "404": {
-            "$ref": "#/components/responses/cancelInvitation-not-found"
+            "$ref": "#/components/responses/cancelInvitation-not-found",
+            "description": "Invitation or project not found, or the invitation was accepted.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11723,13 +11966,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/listEvents-bad-request"
+            "$ref": "#/components/responses/listEvents-bad-request",
+            "description": "A query parameter or the page token is invalid."
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/listEvents-forbidden"
+            "$ref": "#/components/responses/listEvents-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
             "$ref": "#/components/responses/listEvents-not-found"
@@ -11798,13 +12044,16 @@
             "$ref": "#/components/responses/getEvent-bad-request"
           },
           "401": {
-            "$ref": "#/components/responses/unauthorized-response"
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
           },
           "403": {
-            "$ref": "#/components/responses/getEvent-forbidden"
+            "$ref": "#/components/responses/getEvent-forbidden",
+            "description": "Insufficient permissions."
           },
           "404": {
-            "$ref": "#/components/responses/getEvent-not-found"
+            "$ref": "#/components/responses/getEvent-not-found",
+            "description": "No event was found for the given project and ID, or the project is not claimed yet."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12346,10 +12595,12 @@
             "$ref": "#/components/responses/unauthorized-response"
           },
           "403": {
-            "$ref": "#/components/responses/createDeployment-forbidden"
+            "$ref": "#/components/responses/createDeployment-forbidden",
+            "description": "A preview URL matches no preview pattern, or is a loopback URL: `proj.origin_not_allowed`."
           },
           "404": {
-            "$ref": "#/components/responses/createDeployment-not-found"
+            "$ref": "#/components/responses/createDeployment-not-found",
+            "description": "The release ID or digest names no release of the project: `rel.not_found`."
           },
           "409": {
             "description": "`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).",
@@ -12934,7 +13185,8 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/rollbackDeployment-bad-request"
+            "$ref": "#/components/responses/rollbackDeployment-bad-request",
+            "description": "The deployment cannot be rolled back: `dep.invalid`."
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"

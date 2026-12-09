@@ -30,14 +30,16 @@ get:
         application/json:
           schema:
             $ref: ../project-detail-response.yaml
-    '400':
-      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/getProject-forbidden.yaml
+      description: Missing or invalid credentials.
     '404':
       $ref: errors/getProject-not-found.yaml
+      description: Project not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/getProject-forbidden.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -91,12 +93,15 @@ patch:
             $ref: ../project-detail-response.yaml
     '400':
       $ref: errors/updateProject-bad-request.yaml
+      description: Invalid request body.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/updateProject-forbidden.yaml
+      description: Missing or invalid credentials.
     '404':
       $ref: errors/updateProject-not-found.yaml
+      description: Project not found.
+    '403':
+      $ref: errors/updateProject-forbidden.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

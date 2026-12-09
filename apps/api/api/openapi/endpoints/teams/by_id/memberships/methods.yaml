@@ -54,14 +54,21 @@ post:
             $ref: team-membership.yaml
     '400':
       $ref: errors/createTeamMembership-bad-request.yaml
+      description: The provided input was not valid.
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/createTeamMembership-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/createTeamMembership-not-found.yaml
+      description: |
+        The team is unknown or deactivated, or the user is unknown or belongs
+        to another project.
     '409':
       $ref: errors/createTeamMembership-conflict.yaml
+      description: The user is not active.
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

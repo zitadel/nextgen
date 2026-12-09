@@ -39,12 +39,15 @@ post:
             $ref: invitation-lookup-response.yaml
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
+      description: The request body was not acceptable.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/lookupInvitation-forbidden.yaml
+      description: Missing or invalid session.
     '404':
       $ref: errors/lookupInvitation-not-found.yaml
+      description: Unknown or finished invitation token.
+    '403':
+      $ref: errors/lookupInvitation-forbidden.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

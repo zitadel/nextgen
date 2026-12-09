@@ -27,6 +27,12 @@ get:
         application/json:
           schema:
             $ref: claim-window-response.yaml
+    '404':
+      $ref: errors/getProjectClaimWindow-not-found.yaml
+      description: |
+        No such project, or the challenge does not belong to it. One response
+        for both: a caller without a valid challenge learns nothing about
+        whether the project exists.
     '429':
       description: Too many requests. Wait and retry.
       content:
@@ -35,8 +41,6 @@ get:
             $ref: ../../../../../components/error-details.yaml
     '400':
       $ref: ../../../../../components/responses/bad-request-response.yaml
-    '404':
-      $ref: errors/getProjectClaimWindow-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     default:

@@ -29,6 +29,17 @@ get:
         application/json:
           schema:
             $ref: ../user.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Client was not authorized or the session is anonymous.
+    '403':
+      $ref: errors/getMyUser-forbidden.yaml
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `user.read`.
+        Ask the person for it.
     '404':
       description: The user the session refers to was not found.
       content:
@@ -37,10 +48,6 @@ get:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
-    '401':
-      $ref: ../../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/getMyUser-forbidden.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -90,20 +97,46 @@ patch:
         application/json:
           schema:
             $ref: ../user.yaml
+    '400':
+      $ref: errors/updateMyUser-bad-request.yaml
+      description: |
+        Invalid request body, empty patch, or merged attributes failing schema
+        validation.
+
+        Merged attributes that fail the schema answer `req.invalid`, as on
+        `updateUser` (`PATCH /users/{user_id}`): `details.details.fields`
+        lists the dotted path of every failing field from the request body,
+        such as `attributes.address.zip` or `attributes.phones.0.fax`, never the
+        rejected values. Fix the fields listed and send the patch again.
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Client was not authorized or the session is anonymous.
+    '403':
+      $ref: errors/updateMyUser-forbidden.yaml
+      description: |
+        `sess.project_mismatch`: the session belongs to a different project than
+        `project_id`. The user is not changed.
+
+        `auth.csrf_invalid`: the request came from another site, or did not carry
+        the session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).
+        It is refused before the session is looked at.
     '404':
       description: The user the session refers to was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
-    '400':
-      $ref: errors/updateMyUser-bad-request.yaml
-    '401':
-      $ref: ../../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/updateMyUser-forbidden.yaml
     '409':
       $ref: errors/updateMyUser-conflict.yaml
+      description: |
+        A patched value is unique and already taken by another user, or
+        concurrent writes kept the user changing under the patch; retry.
+
+        A taken value answers `user.already_exists`, with
+        `details.details.fields` naming the attributes whose value is taken,
+        such as `attributes.email`. The user holding the value is not named.
+        Send a different value for each attribute named. After a concurrent-write
+        conflict, send the patch again.
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

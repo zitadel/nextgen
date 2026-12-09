@@ -48,10 +48,13 @@ post:
             $ref: query-users-response.yaml
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
+      description: The request was not valid, for example an unknown filter field or an unusable value.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/queryUsers-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/queryUsers-not-found.yaml
     '500':

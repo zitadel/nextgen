@@ -27,14 +27,17 @@ get:
         application/json:
           schema:
             $ref: ../session-response.yaml
-    '400':
-      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/getSession-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/getSession-not-found.yaml
+      description: Session not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -74,12 +77,14 @@ delete:
   responses:
     '204':
       description: The session was revoked. Also returned when the session was already absent.
-    '400':
-      $ref: errors/revokeSession-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/revokeSession-forbidden.yaml
+      description: Insufficient permissions.
+    '400':
+      $ref: errors/revokeSession-bad-request.yaml
     '404':
       $ref: errors/revokeSession-not-found.yaml
     '500':

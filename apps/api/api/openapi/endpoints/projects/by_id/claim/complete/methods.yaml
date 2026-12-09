@@ -33,6 +33,9 @@ post:
         application/json:
           schema:
             $ref: complete-claim-response.yaml
+    '400':
+      $ref: errors/completeProjectClaim-bad-request.yaml
+      description: Invalid request body.
     '401':
       description: Missing or invalid session token.
       content:
@@ -79,6 +82,9 @@ post:
                 claim.no_personal_team: ../../../../../components/schemas/errors/claim-no_personal_team.yaml
                 claim.personal_team_not_active: ../../../../../components/schemas/errors/claim-personal_team_not_active.yaml
                 auth.csrf_invalid: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
+    '404':
+      $ref: errors/completeProjectClaim-not-found.yaml
+      description: Challenge not found. Use the `challenge_id` from the claim URL.
     '409':
       description: |
         A team already claimed the project, so this challenge cannot be spent
@@ -117,10 +123,6 @@ post:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    '400':
-      $ref: errors/completeProjectClaim-bad-request.yaml
-    '404':
-      $ref: errors/completeProjectClaim-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

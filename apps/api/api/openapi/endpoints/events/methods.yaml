@@ -212,10 +212,13 @@ get:
             $ref: list-events-response.yaml
     '400':
       $ref: errors/listEvents-bad-request.yaml
+      description: A query parameter or the page token is invalid.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/listEvents-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/listEvents-not-found.yaml
     '500':

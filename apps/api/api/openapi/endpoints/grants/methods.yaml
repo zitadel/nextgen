@@ -57,6 +57,26 @@ post:
         every outcome. The server does not disclose whether a grant was
         written, whether one already existed, or whether the identifier
         matched a user. Read the grant list to see the result.
+    '400':
+      $ref: errors/createGrant-bad-request.yaml
+      description: The provided parameters were not acceptable.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/createGrant-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/createGrant-not-found.yaml
+      description: |
+        Project not found, or an id or team-name locator could not be
+        resolved. Identifier create answers 202 instead.
+    '409':
+      $ref: errors/createGrant-conflict.yaml
+      description: |
+        An unrevoked grant with this principal and relation already
+        exists on the project. Identifier create answers 202 instead. Revoke
+        the existing grant first if you need to replace it.
     '429':
       description: |
         Too many requests: the client sent too many in a given amount of time.
@@ -65,16 +85,6 @@ post:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    '400':
-      $ref: errors/createGrant-bad-request.yaml
-    '401':
-      $ref: ../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/createGrant-forbidden.yaml
-    '404':
-      $ref: errors/createGrant-not-found.yaml
-    '409':
-      $ref: errors/createGrant-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

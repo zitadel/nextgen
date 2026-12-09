@@ -98,6 +98,9 @@ post:
                   rollback_to: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
                   deployed_by: user_01KWH3B72K7M7F0N9WD3P2E4YM
                   deployed_by_type: human
+    '400':
+      $ref: errors/rollbackDeployment-bad-request.yaml
+      description: 'The deployment cannot be rolled back: `dep.invalid`.'
     '409':
       description: '`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).'
       content:
@@ -132,8 +135,6 @@ post:
               value:
                 code: rel.revoked
                 message: 'release: revoked'
-    '400':
-      $ref: errors/rollbackDeployment-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':

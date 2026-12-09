@@ -200,6 +200,12 @@ post:
               value:
                 code: dep.invalid
                 message: ttl must be positive and at most 365 days
+    '403':
+      $ref: errors/createDeployment-forbidden.yaml
+      description: 'A preview URL matches no preview pattern, or is a loopback URL: `proj.origin_not_allowed`.'
+    '404':
+      $ref: errors/createDeployment-not-found.yaml
+      description: 'The release ID or digest names no release of the project: `rel.not_found`.'
     '409':
       description: '`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).'
       content:
@@ -239,10 +245,6 @@ post:
                 message: 'release: revoked'
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/createDeployment-forbidden.yaml
-    '404':
-      $ref: errors/createDeployment-not-found.yaml
     '500':
       $ref: errors/createDeployment-internal-server-error.yaml
     '501':

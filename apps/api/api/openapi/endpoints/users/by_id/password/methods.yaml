@@ -20,16 +20,20 @@ get:
         application/json:
           schema:
             $ref: user-password-state.yaml
-    '400':
-      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Client was not authorized or the session is anonymous.
     '403':
       $ref: errors/getUserPasswordState-forbidden.yaml
+      description: Client does not have the permissions to perform this action.
     '404':
       $ref: errors/getUserPasswordState-not-found.yaml
+      description: No user was found for the provided user ID.
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
+      description: Something went wrong on the server. This was not your fault.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '501':
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
@@ -120,6 +124,12 @@ put:
   responses:
     '204':
       description: The password was set.
+    '400':
+      $ref: errors/setUserPassword-bad-request.yaml
+      description: The provided input was not valid.
+    '404':
+      $ref: errors/setUserPassword-not-found.yaml
+      description: No user was found for the provided user ID.
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
@@ -132,18 +142,15 @@ put:
         application/json:
           schema:
             $ref: ../../../../components/schemas/too-many-requests.yaml
-    '400':
-      $ref: errors/setUserPassword-bad-request.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+      description: Something went wrong on the server. This was not your fault.
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: errors/setUserPassword-forbidden.yaml
-    '404':
-      $ref: errors/setUserPassword-not-found.yaml
     '409':
       $ref: errors/setUserPassword-conflict.yaml
-    '500':
-      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':

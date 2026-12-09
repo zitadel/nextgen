@@ -75,6 +75,25 @@ post:
         application/json:
           schema:
             $ref: create-invitation-response.yaml
+    '400':
+      $ref: errors/createInvitation-bad-request.yaml
+      description: The request body or parameters were not acceptable.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/createInvitation-forbidden.yaml
+      description: The caller is not a project administrator.
+    '404':
+      $ref: errors/createInvitation-not-found.yaml
+      description: |
+        Project not found, or the invitation to replace was not found or was
+        already accepted.
+    '409':
+      $ref: errors/createInvitation-conflict.yaml
+      description: |
+        The project cannot accept invitations yet (unclaimed), the pending
+        invitation cap was reached, or the server has no platform project.
     '501':
       description: |
         `type` is `team_member`, which is declared but not implemented yet.
@@ -82,16 +101,6 @@ post:
         application/json:
           schema:
             $ref: ../../components/schemas/errors/not_implemented.yaml
-    '400':
-      $ref: errors/createInvitation-bad-request.yaml
-    '401':
-      $ref: ../../components/responses/unauthorized-response.yaml
-    '403':
-      $ref: errors/createInvitation-forbidden.yaml
-    '404':
-      $ref: errors/createInvitation-not-found.yaml
-    '409':
-      $ref: errors/createInvitation-conflict.yaml
     '500':
       $ref: errors/createInvitation-internal-server-error.yaml
     '503':
@@ -171,12 +180,16 @@ get:
             $ref: list-invitations-response.yaml
     '400':
       $ref: ../../components/responses/bad-request-response.yaml
+      description: The page token is not valid. Send the `next_page_token` from the previous response unchanged.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/listInvitations-forbidden.yaml
+      description: The caller is not a project administrator.
     '404':
       $ref: errors/listInvitations-not-found.yaml
+      description: Project not found.
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

@@ -97,12 +97,22 @@ post:
             $ref: ../../components/flows/flow-response.yaml
     '400':
       $ref: errors/createFlow-bad-request.yaml
+      description: The request was not valid, for example it names an unknown purpose.
     '403':
       $ref: errors/createFlow-forbidden.yaml
-    '404':
-      $ref: errors/createFlow-not-found.yaml
+      description: |
+        The `Origin` is not admitted: `proj.origin_not_allowed` when it matches
+        no pattern of the project, or `proj.preview_not_live` when it matches a
+        preview pattern with no live preview for that exact URL.
     '409':
       $ref: errors/createFlow-conflict.yaml
+      description: |
+        Nothing is deployed to the resolved target (`rel.not_deployed`), the
+        request needs a primary deployment and the project has none
+        (`rel.no_default`), or the release of that deployment is revoked
+        (`rel.revoked`).
+    '404':
+      $ref: errors/createFlow-not-found.yaml
     '500':
       $ref: errors/createFlow-internal-server-error.yaml
     '501':

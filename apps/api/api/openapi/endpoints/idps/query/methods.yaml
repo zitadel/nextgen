@@ -149,12 +149,16 @@ post:
                         pkce_enabled: true
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
+      description: The request was not valid, for example it has invalid query parameters.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/queryIdps-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/queryIdps-not-found.yaml
+      description: Project not found.
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

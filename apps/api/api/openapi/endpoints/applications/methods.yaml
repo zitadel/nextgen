@@ -195,16 +195,38 @@ post:
                     secret: sk_client_7Kp2mQx9vR4tL8nB3wZ5yH6jF1dS0aE2
     '400':
       $ref: errors/publishApplication-bad-request.yaml
+      description: |
+        The document failed schema validation, breaks a rule of the
+        authorization server, or revises an existing application and changes
+        a field that is fixed for its life. The details identify the setting.
+        Fix the document and send it again.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/publishApplication-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/publishApplication-not-found.yaml
+      description: Project not found.
     '409':
       $ref: errors/publishApplication-conflict.yaml
+      description: |
+        A `client_id` in the document is held, or was once held, by another
+        client of the project (`app.client_id_taken`). Pick another
+        id, or leave it out so the server generates one.
+
+        Or another revision of the same application was created at the same
+        instant (`app.revision_conflict`). Send the document again.
+
+        Or a release declares the application (`app.declared`). Change its
+        file under `.zitadel/applications/` and deploy.
     '422':
       $ref: errors/publishApplication-unprocessable-entity.yaml
+      description: |
+        The `Idempotency-Key` was sent before with another body
+        (`app.idempotency_key_reused`). Send the first body again, or use a
+        new key.
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

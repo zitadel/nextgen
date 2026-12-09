@@ -140,6 +140,17 @@ post:
             oneOf:
               - $ref: ../../../components/flows/flow-response.yaml
               - $ref: ../../../components/error-details.yaml
+    '409':
+      $ref: errors/submitFlowStep-conflict.yaml
+      description: |
+        Conflict. The flow session moved on under another request
+        (`flow.session_conflict`), the flow's authentication attempt expired or
+        was already handed off (`flow.restart_required`): start a new flow, the
+        provider's identity is linked to a user of a schema this flow does not
+        serve (`flow.sso_user_schema_mismatch`), which a new flow does not
+        fix, or the sealed release was revoked (`rel.revoked`). A submission
+        racing the request that hands the attempt off can still fail with
+        `att.already_handed_off`.
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
@@ -158,8 +169,6 @@ post:
       $ref: errors/submitFlowStep-forbidden.yaml
     '404':
       $ref: errors/submitFlowStep-not-found.yaml
-    '409':
-      $ref: errors/submitFlowStep-conflict.yaml
     '500':
       $ref: errors/submitFlowStep-internal-server-error.yaml
     '501':

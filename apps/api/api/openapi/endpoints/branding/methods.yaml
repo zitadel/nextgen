@@ -36,6 +36,7 @@ post:
             $ref: branding-revision-response.yaml
     '400':
       $ref: errors/publishBranding-bad-request.yaml
+      description: The branding configuration is not valid. Fix what the error reports and publish again.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':

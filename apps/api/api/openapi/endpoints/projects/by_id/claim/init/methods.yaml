@@ -37,6 +37,9 @@ post:
         application/json:
           schema:
             $ref: init-claim-response.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '404':
       description: Project not found.
       content:
@@ -60,8 +63,6 @@ post:
             $ref: ../../../../../components/schemas/errors/proj-claim_window_expired.yaml
     '400':
       $ref: errors/createProjectClaim-bad-request.yaml
-    '401':
-      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: errors/createProjectClaim-forbidden.yaml
     '500':

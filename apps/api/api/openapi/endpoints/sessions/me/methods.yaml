@@ -103,10 +103,18 @@ delete:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/auth-unauthorized.yaml
-    '400':
-      $ref: errors/revokeMySession-bad-request.yaml
     '403':
       $ref: errors/revokeMySession-forbidden.yaml
+      description: |
+        `sess.project_mismatch`: the session belongs to a different project than
+        `project_id`. It is not revoked, and its cookie is not cleared.
+
+        `auth.csrf_invalid`: the request came from another site, or did not carry
+        the session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).
+        It is refused before the session is looked at. Fetch the token from
+        `GET /sessions/me/csrf` and send it.
+    '400':
+      $ref: errors/revokeMySession-bad-request.yaml
     '404':
       $ref: errors/revokeMySession-not-found.yaml
     '500':

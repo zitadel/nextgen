@@ -47,6 +47,10 @@ post:
         application/json:
           schema:
             $ref: ../../../auth-attempt-response.yaml
+    '409':
+      $ref: errors/verifyAuthAttemptChallenge-conflict.yaml
+      description: |
+        The proof was rejected (`att.proof_rejected`). Check it and try again.
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
@@ -65,8 +69,6 @@ post:
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '404':
       $ref: errors/verifyAuthAttemptChallenge-not-found.yaml
-    '409':
-      $ref: errors/verifyAuthAttemptChallenge-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

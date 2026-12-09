@@ -59,6 +59,7 @@ post:
             $ref: ../../components/flows/flow-definition-response.yaml
     '400':
       $ref: errors/publishFlowDefinition-bad-request.yaml
+      description: The request is invalid, for example because required fields are missing or a step configuration is invalid.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
@@ -155,6 +156,7 @@ get:
             $ref: ../../components/flows/flow-definition-list-response.yaml
     '400':
       $ref: errors/listFlowDefinitions-bad-request.yaml
+      description: A query parameter or the page token is invalid.
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':

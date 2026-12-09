@@ -134,6 +134,41 @@ func (e responseEntry) customized(dir, operationID string) bool {
 	return false
 }
 
+// leading is the comment and blank lines written above the entry's key.
+func (e responseEntry) leading() []string {
+	for i, line := range e.lines {
+		if responseKeyLine.MatchString(line) {
+			return e.lines[:i]
+		}
+	}
+	return nil
+}
+
+// description is the entry's own description, its key line and the block
+// below it, at the given indent: OpenAPI 3.1 lets a reference carry one that overrides
+// the referenced response's, so an author's explanation of a status survives
+// the generated list of its errors.
+func (e responseEntry) description(at int) []string {
+	prefix := strings.Repeat(" ", at) + "description:"
+	for i, line := range e.lines {
+		if !strings.HasPrefix(line, prefix) {
+			continue
+		}
+		block := []string{line}
+		for _, next := range e.lines[i+1:] {
+			if strings.TrimSpace(next) != "" && indent(next) <= at {
+				break
+			}
+			block = append(block, next)
+		}
+		for len(block) > 1 && strings.TrimSpace(block[len(block)-1]) == "" {
+			block = block[:len(block)-1]
+		}
+		return block
+	}
+	return nil
+}
+
 // operationResponses locates the operation's responses block in the lines of a
 // methods.yaml: the block spans lines[start+1:end], its entries sit at
 // indent+2.
@@ -347,20 +382,51 @@ func setErrorResponses(path, operationID string, written map[int]string, default
 		generated[strconv.Itoa(status)] = true
 	}
 
+	// Entries keep their place, so an operation's responses read in the order
+	// its author wrote them; a status the operation did not answer before is
+	// added after them, and the default comes last.
+	pad := strings.Repeat(" ", base+2)
+	reference := func(key, ref string, e *responseEntry) []string {
+		var replaced []string
+		if e != nil {
+			replaced = append(replaced, e.leading()...)
+		}
+		replaced = append(replaced, fmt.Sprintf("%s%s:", pad, key), fmt.Sprintf("%s  $ref: %s", pad, ref))
+		if e != nil {
+			replaced = append(replaced, e.description(base+4)...)
+		}
+		return replaced
+	}
 	var out []string
-	for _, e := range entries {
-		if !generated[e.key] && !e.generatedRef(filepath.Dir(path), operationID) {
+	placed := map[int]bool{}
+	var previousDefault *responseEntry
+	for i := range entries {
+		e := entries[i]
+		status, isStatus := strconv.Atoi(e.key)
+		switch {
+		case e.key == "default":
+			previousDefault = &entries[i]
+		case isStatus == nil && written[status] != "":
+			out = append(out, reference(fmt.Sprintf("'%d'", status), written[status], &entries[i])...)
+			placed[status] = true
+		case generated[e.key] || e.generatedRef(filepath.Dir(path), operationID):
+			// A status the operation no longer answers with a generated file.
+		default:
 			out = append(out, e.lines...)
 		}
 	}
 	statuses := make([]int, 0, len(written))
 	for status := range written {
-		statuses = append(statuses, status)
+		if !placed[status] {
+			statuses = append(statuses, status)
+		}
 	}
 	sort.Ints(statuses)
-	pad := strings.Repeat(" ", base+2)
 	for _, status := range statuses {
-		out = append(out, fmt.Sprintf("%s'%d':", pad, status), fmt.Sprintf("%s  $ref: %s", pad, written[status]))
+		out = append(out, reference(fmt.Sprintf("'%d'", status), written[status], nil)...)
+	}
+	if previousDefault != nil {
+		out = append(out, previousDefault.leading()...)
 	}
 	out = append(out,
 		pad+"default:",

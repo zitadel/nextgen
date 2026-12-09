@@ -49,14 +49,19 @@ get:
         application/json:
           schema:
             $ref: ../grant.yaml
-    '400':
-      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/getGrant-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/getGrant-not-found.yaml
+      description: |
+        No unrevoked collaboration grant was found for the given project and
+        id (including setup and owning-team rows this API does not manage).
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -95,14 +100,19 @@ delete:
   responses:
     '204':
       description: The grant was revoked.
-    '400':
-      $ref: errors/deleteGrant-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
     '403':
       $ref: errors/deleteGrant-forbidden.yaml
+      description: Insufficient permissions.
     '404':
       $ref: errors/deleteGrant-not-found.yaml
+      description: |
+        No unrevoked collaboration grant was found for the given project and
+        id (including setup and owning-team rows this API does not manage).
+    '400':
+      $ref: errors/deleteGrant-bad-request.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -65,14 +65,26 @@ post:
             $ref: ../session-with-token-response.yaml
     '400':
       $ref: errors/exchangeHandoff-bad-request.yaml
+      description: |
+        Invalid request. A handoff token that is unknown, already exchanged, or
+        expired is refused with `sess.invalid_handoff_token`. The response does
+        not say which, and in each case the caller starts a new sign-in.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid project credentials.
     '403':
       $ref: errors/exchangeHandoff-forbidden.yaml
-    '404':
-      $ref: errors/exchangeHandoff-not-found.yaml
+      description: |
+        The `project_id` does not match the project the credential belongs to
+        (`proj.mismatch`).
     '409':
       $ref: errors/exchangeHandoff-conflict.yaml
+      description: |
+        Nothing is deployed to the resolved target (`rel.not_deployed`), or the
+        release of that deployment is revoked (`rel.revoked`). For
+        `rel.not_deployed`, run `zitadel deploy` and retry.
+    '404':
+      $ref: errors/exchangeHandoff-not-found.yaml
     '500':
       $ref: errors/exchangeHandoff-internal-server-error.yaml
     '501':

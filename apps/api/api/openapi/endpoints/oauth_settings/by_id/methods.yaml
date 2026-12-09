@@ -25,14 +25,15 @@ get:
         application/json:
           schema:
             $ref: ../oauth-settings-revision-response.yaml
+    '404':
+      $ref: errors/getOAuthSettings-not-found.yaml
+      description: No OAuth settings revision was found with the given ID.
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: errors/getOAuthSettings-forbidden.yaml
-    '404':
-      $ref: errors/getOAuthSettings-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

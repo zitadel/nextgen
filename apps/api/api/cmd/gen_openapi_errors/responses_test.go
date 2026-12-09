@@ -39,7 +39,7 @@ delete:
         $ref: deleteThing-error-response.yaml
 `
 
-func TestSetErrorResponsesReplacesOnlyWhatItOwns(t *testing.T) {
+func TestSetErrorResponsesReplacesOnlyWhatItOwnsKeepingItsDescription(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "methods.yaml")
 	if err := os.WriteFile(path, []byte(methodsFile), 0o644); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestSetErrorResponsesReplacesOnlyWhatItOwns(t *testing.T) {
 		"$ref: conflict.yaml",
 		"description: Slow down.",
 		"'400':\n      $ref: getThing-bad-request.yaml",
-		"'404':\n      $ref: getThing-not-found.yaml",
+		"'404':\n      $ref: getThing-not-found.yaml\n      description: Not found.",
 		"'500':\n      $ref: getThing-internal-server-error.yaml",
 		"$ref: ../../components/error-response.yaml",
 	} {
@@ -69,7 +69,7 @@ func TestSetErrorResponsesReplacesOnlyWhatItOwns(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
-	for _, gone := range []string{"description: Not found.", "$ref: getThing-error-response.yaml"} {
+	for _, gone := range []string{"$ref: ../../components/error-details.yaml\n    '409'", "$ref: getThing-error-response.yaml"} {
 		if strings.Contains(text, gone) {
 			t.Errorf("still has %q in:\n%s", gone, text)
 		}
