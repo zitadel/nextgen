@@ -25,7 +25,7 @@ func refundAction() domain.DecisionAction {
 		},
 		Rules: []domain.DecisionRule{
 			{Name: "small", When: "context.amount <= 500", Decide: "allow"},
-			{Name: "medium", When: "context.amount <= 5000", Decide: "ask", Approvals: gu.Ptr(1)},
+			{Name: "medium", When: "context.amount <= 5000", Decide: "ask", Approvals: new(1)},
 			{Name: "large", Decide: "deny"},
 		},
 	}
@@ -106,8 +106,8 @@ func TestCompileDecisionActions_Refuses(t *testing.T) {
 		"bad context key":    func(a *domain.DecisionAction) { a.Context["Amount"] = "number" },
 		"no rules":           func(a *domain.DecisionAction) { a.Rules = nil },
 		"bad decide":         func(a *domain.DecisionAction) { a.Rules[0].Decide = "maybe" },
-		"approvals on allow": func(a *domain.DecisionAction) { a.Rules[0].Approvals = gu.Ptr(1) },
-		"zero approvals":     func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(0) },
+		"approvals on allow": func(a *domain.DecisionAction) { a.Rules[0].Approvals = new(1) },
+		"zero approvals":     func(a *domain.DecisionAction) { a.Rules[1].Approvals = new(0) },
 		"too many approvals": func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(policy.MaxDecisionApprovals + 1) },
 		"duplicate rule":     func(a *domain.DecisionAction) { a.Rules[1].Name = "small" },
 		"unreachable rule": func(a *domain.DecisionAction) {
