@@ -1173,7 +1173,7 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 			// A refused owner writes neither the user nor an event.
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			var created *domain.CreateUser
-			var event *domain.Event
+			var events []*domain.Event
 			stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", owner).Return(tt.team)
 			if tt.wantErr == nil {
 				stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -1183,9 +1183,9 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 					})
 				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, ev *domain.Event) error {
-						event = ev
+						events = append(events, ev)
 						return nil
-					})
+					}).Times(2)
 			}
 
 			err := action.Apply(t.Context(), stmts)
@@ -1197,9 +1197,14 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 			assert.Equal(t, new(owner), created.LifecycleOwnerTeamID)
 			assert.Equal(t, new(owner), created.InitialMembershipTeamID)
 
+			// The create, then the membership it inserted.
+			require.Len(t, events, 2)
+			assert.Equal(t, domain.EventTypeUserCreated, events[0].EventType)
 			var payload domain.UserCreatedPayload
-			require.NoError(t, json.Unmarshal(event.Payload, &payload))
+			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
 			assert.Equal(t, owner, payload.LifecycleOwnerTeamID)
+			assert.Equal(t, domain.EventTypeTeamMembershipUpdated, events[1].EventType)
+			assert.Equal(t, new(owner), events[1].EntityID)
 		})
 	}
 }
