@@ -14,6 +14,10 @@
   [`src/lib/git/AGENTS.md`](src/lib/git/AGENTS.md).
 - Tests: [`tests/AGENTS.md`](tests/AGENTS.md). Read it before adding or moving
   a test.
+- File access goes through `Folder` and `File` (`src/lib/folder/folder.ts`); the
+  `Folder` class TSDoc is the policy, mapped to OWASP and CWE ids.
+  - Judge a file-access change or review finding against that policy, and test
+    it in `tests/unit/lib/folder/folder.test.ts`, not at a caller.
 - `start`, `stop`, `status`, `logs`, `reset`, `console`, `doctor` and how
   `setup` finds a local server:
   [`src/lib/server/local/AGENTS.md`](src/lib/server/local/AGENTS.md).

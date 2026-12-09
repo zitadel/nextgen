@@ -6404,6 +6404,7 @@
     "/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
+        "x-zitadel-cli": "team member add",
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -6504,6 +6505,7 @@
     "/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deleteTeamMembership",
+        "x-zitadel-cli": "team member rm",
         "summary": "Delete a team membership",
         "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
@@ -8666,7 +8668,7 @@
         "operationId": "listPolicies",
         "x-zitadel-cli": "policy list",
         "summary": "List policies",
-        "description": "Lists the project's policies, one per operation, each as its newest\nrevision.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The list is ordered by `created_at` (first publish) and then\n`id`. Filter by `operation` to read the policy of one operation; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
+        "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The list is ordered by `created_at` (first publish) and then\n`id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -8681,11 +8683,11 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "name": "operation",
+            "name": "policy",
             "in": "query",
-            "description": "Only the policy of this operation.",
+            "description": "Only the policy of this name.",
             "schema": {
-              "$ref": "#/components/schemas/policy-operation"
+              "$ref": "#/components/schemas/policy-name"
             }
           }
         ],
@@ -8716,7 +8718,7 @@
                           "id": "pol_01KXA4F3Q8R7F0N9WD3P2E4YM5",
                           "revision_id": "polrev_01KXB7C2M4N7F0N9WD3P2E4YM7",
                           "project_id": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5",
-                          "operation": "auth.factor.password.set",
+                          "policy": "password",
                           "config": {
                             "min_length": 12,
                             "history_depth": 4
@@ -8739,7 +8741,7 @@
       "post": {
         "operationId": "publishPolicy",
         "summary": "Publish a policy",
-        "description": "Publishes the project's policy for an operation as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The first publish records a `policy.created` event and every\nlater one a `policy.updated` event.\n\nThe request is typed by `operation`. An unknown operation or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe operation's template then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
+        "description": "Publishes one policy of the project as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The first publish records a `policy.created` event and every\nlater one a `policy.updated` event.\n\nThe request is typed by `policy`. An unknown policy name or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe template of the policy then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
         "tags": [
           "Policies"
         ],
@@ -8766,7 +8768,7 @@
                 "passwordPolicy": {
                   "summary": "A password policy",
                   "value": {
-                    "operation": "auth.factor.password.set",
+                    "policy": "password",
                     "config": {
                       "min_length": 12,
                       "history_depth": 4
@@ -8776,7 +8778,7 @@
                 "signupPolicy": {
                   "summary": "The default sign-up policy",
                   "value": {
-                    "operation": "user.create",
+                    "policy": "sign_up",
                     "config": {
                       "challenge": "zitadel_pow"
                     }
@@ -8785,7 +8787,7 @@
                 "clientAdmissionPolicy": {
                   "summary": "A policy that admits client documents from two hosts",
                   "value": {
-                    "operation": "auth.client.admit",
+                    "policy": "client_admission",
                     "config": {
                       "document_hosts": [
                         "client.example.com",
@@ -8813,7 +8815,7 @@
                       "id": "pol_01KXA4F3Q8R7F0N9WD3P2E4YM5",
                       "revision_id": "polrev_01KXB7C2M4N7F0N9WD3P2E4YM7",
                       "project_id": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5",
-                      "operation": "auth.factor.password.set",
+                      "policy": "password",
                       "config": {
                         "min_length": 12,
                         "history_depth": 4
@@ -8867,7 +8869,7 @@
                 "tooShort": {
                   "summary": "A password below the minimum",
                   "value": {
-                    "operation": "auth.factor.password.set",
+                    "policy": "password",
                     "config": {
                       "min_length": 12
                     },
@@ -8879,7 +8881,7 @@
                 "reused": {
                   "summary": "A user reusing their previous password",
                   "value": {
-                    "operation": "auth.factor.password.set",
+                    "policy": "password",
                     "config": {
                       "min_length": 12,
                       "history_depth": 3
@@ -8899,7 +8901,7 @@
                 "signup": {
                   "summary": "A sign-up that solved the built-in proof of work",
                   "value": {
-                    "operation": "user.create",
+                    "policy": "sign_up",
                     "config": {
                       "challenge": "zitadel_pow"
                     },
@@ -8911,7 +8913,7 @@
                 "clientAdmission": {
                   "summary": "A client whose document a host the policy names serves",
                   "value": {
-                    "operation": "auth.client.admit",
+                    "policy": "client_admission",
                     "config": {
                       "document_hosts": [
                         "client.example.com"
@@ -9570,7 +9572,7 @@
                       ],
                       "policies": [
                         {
-                          "operation": "auth.factor.password.set",
+                          "policy": "password",
                           "config": {
                             "min_length": 12
                           }
@@ -13587,7 +13589,7 @@
       "post": {
         "operationId": "policyCreated",
         "summary": "policy.created",
-        "description": "A project published the first revision of its policy for an operation. A\npolicy guards an operation, such as setting a password.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project published the first revision of a policy. A policy guards an\noperation, such as setting a password.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -13674,7 +13676,7 @@
       "post": {
         "operationId": "policyUpdated",
         "summary": "policy.updated",
-        "description": "A project published a new revision of its policy for an operation. The\npayload holds the new revision and its settings.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project published a new revision of a policy. The payload holds the\nnew revision and its settings.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -23268,14 +23270,14 @@
         "x-zitadel-pattern-message": "must be an application revision ID: apprev_ followed by letters, digits, _ or -",
         "example": "apprev_01KWH3B72K7M7F0N9WD3P2E4YN"
       },
-      "policy-operation": {
-        "title": "PolicyOperation",
+      "policy-name": {
+        "title": "PolicyName",
         "type": "string",
-        "description": "An operation a policy can guard; the policy catalog lists them.",
+        "description": "The name of a policy; the policy catalog lists them.",
         "enum": [
-          "auth.client.admit",
-          "auth.factor.password.set",
-          "user.create"
+          "client_admission",
+          "password",
+          "sign_up"
         ]
       },
       "pol-not_found": {
@@ -23332,11 +23334,19 @@
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
       },
+      "client-admission-policy-name": {
+        "title": "ClientAdmissionPolicyName",
+        "type": "string",
+        "description": "The name of the client admission policy.",
+        "enum": [
+          "client_admission"
+        ]
+      },
       "client-admit-config": {
         "title": "ClientAdmitPolicyConfig",
         "type": "object",
         "additionalProperties": false,
-        "description": "The settings of an `auth.client.admit` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
+        "description": "The settings of a `client_admission` policy, checked before the OAuth\nserver serves a client nobody registered: one that presents the URL of its\nclient ID metadata document as its client ID. Every setting is optional; a\nsetting left out switches its rule off, and `{}` switches every rule off,\nwhich admits every such client. The policy narrows admission where an\nissuer admits such clients at all, which today is the platform project's\nissuer only. It never switches off what holds for every such client:\nconsent on each request, public addresses only for the fetch, and tokens\nthat end with the session.\n",
         "properties": {
           "document_hosts": {
             "type": "array",
@@ -23356,12 +23366,12 @@
       "client-admit-policy": {
         "title": "ClientAdmitPolicy",
         "type": "object",
-        "description": "One revision of a project's `auth.client.admit` policy. `id` is shared by\nevery revision of the operation's policy; `revision_id` names this\nrevision.\n",
+        "description": "One revision of a project's `client_admission` policy. `id` is shared by\nevery revision of the policy; `revision_id` names this\nrevision.\n",
         "required": [
           "id",
           "revision_id",
           "project_id",
-          "operation",
+          "policy",
           "config",
           "created_at",
           "updated_at"
@@ -23380,13 +23390,10 @@
             "description": "The project the policy belongs to.",
             "$ref": "#/components/schemas/project-id"
           },
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.client.admit"
-            ],
+          "policy": {
             "readOnly": true,
-            "description": "The operation the policy guards."
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/client-admission-policy-name"
           },
           "config": {
             "readOnly": true,
@@ -23396,7 +23403,7 @@
             "type": "string",
             "format": "date-time",
             "readOnly": true,
-            "description": "When the operation's policy was first published."
+            "description": "When the policy was first published."
           },
           "updated_at": {
             "type": "string",
@@ -23406,11 +23413,19 @@
           }
         }
       },
+      "password-policy-name": {
+        "title": "PasswordPolicyName",
+        "type": "string",
+        "description": "The name of the password policy.",
+        "enum": [
+          "password"
+        ]
+      },
       "password-set-config": {
         "title": "PasswordSetPolicyConfig",
         "type": "object",
         "additionalProperties": false,
-        "description": "The settings of an `auth.factor.password.set` policy. Every setting is\noptional; a setting left out switches its rule off, and `{}` switches every\nrule off. There are no defaults. The bounds are technical limits, not\nrecommendations; the server's template checks the same bounds.\n",
+        "description": "The settings of a `password` policy. Every setting is\noptional; a setting left out switches its rule off, and `{}` switches every\nrule off. There are no defaults. The bounds are technical limits, not\nrecommendations; the server's template checks the same bounds.\n",
         "properties": {
           "min_length": {
             "type": "integer",
@@ -23435,12 +23450,12 @@
       "password-set-policy": {
         "title": "PasswordSetPolicy",
         "type": "object",
-        "description": "One revision of a project's `auth.factor.password.set` policy. `id` is shared\nby every revision of the operation's policy; `revision_id` names this\nrevision.\n",
+        "description": "One revision of a project's `password` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
         "required": [
           "id",
           "revision_id",
           "project_id",
-          "operation",
+          "policy",
           "config",
           "created_at",
           "updated_at"
@@ -23459,13 +23474,10 @@
             "description": "The project the policy belongs to.",
             "$ref": "#/components/schemas/project-id"
           },
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.factor.password.set"
-            ],
+          "policy": {
             "readOnly": true,
-            "description": "The operation the policy guards."
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/password-policy-name"
           },
           "config": {
             "readOnly": true,
@@ -23475,7 +23487,7 @@
             "type": "string",
             "format": "date-time",
             "readOnly": true,
-            "description": "When the operation's policy was first published."
+            "description": "When the policy was first published."
           },
           "updated_at": {
             "type": "string",
@@ -23485,11 +23497,19 @@
           }
         }
       },
+      "sign-up-policy-name": {
+        "title": "SignUpPolicyName",
+        "type": "string",
+        "description": "The name of the sign-up policy.",
+        "enum": [
+          "sign_up"
+        ]
+      },
       "user-create-config": {
         "title": "UserCreatePolicyConfig",
         "type": "object",
         "additionalProperties": false,
-        "description": "The settings of a `user.create` policy, checked before a sign-up creates a\nuser. Every setting is optional; a setting left out switches its rule off,\nand `{}` switches every rule off. Zitadel's own sign-up protection, a proof\nof work on every sign-up with a password or a passkey and limits per\nsign-up flow, applies either way: a policy chooses among challenges and\nnever switches it off. Sign-ups through a sign-in provider are not\nchallenged: each needs an account at the provider.\n",
+        "description": "The settings of a `sign_up` policy, checked before a sign-up creates a\nuser. Every setting is optional; a setting left out switches its rule off,\nand `{}` switches every rule off. Zitadel's own sign-up protection, a proof\nof work on every sign-up with a password or a passkey and limits per\nsign-up flow, applies either way: a policy chooses among challenges and\nnever switches it off. Sign-ups through a sign-in provider are not\nchallenged: each needs an account at the provider.\n",
         "properties": {
           "challenge": {
             "type": "string",
@@ -23503,12 +23523,12 @@
       "user-create-policy": {
         "title": "UserCreatePolicy",
         "type": "object",
-        "description": "One revision of a project's `user.create` policy. `id` is shared by every\nrevision of the operation's policy; `revision_id` names this revision.\n",
+        "description": "One revision of a project's `sign_up` policy. `id` is shared by every\nrevision of the policy; `revision_id` names this revision.\n",
         "required": [
           "id",
           "revision_id",
           "project_id",
-          "operation",
+          "policy",
           "config",
           "created_at",
           "updated_at"
@@ -23527,13 +23547,10 @@
             "description": "The project the policy belongs to.",
             "$ref": "#/components/schemas/project-id"
           },
-          "operation": {
-            "type": "string",
-            "enum": [
-              "user.create"
-            ],
+          "policy": {
             "readOnly": true,
-            "description": "The operation the policy guards."
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/sign-up-policy-name"
           },
           "config": {
             "readOnly": true,
@@ -23543,7 +23560,7 @@
             "type": "string",
             "format": "date-time",
             "readOnly": true,
-            "description": "When the operation's policy was first published."
+            "description": "When the policy was first published."
           },
           "updated_at": {
             "type": "string",
@@ -23555,7 +23572,7 @@
       },
       "policy": {
         "title": "Policy",
-        "description": "One revision of a project's policy for an operation, typed by `operation`.\n`id` is shared by every revision of the operation's policy; `revision_id`\nnames this revision.\n",
+        "description": "One revision of a policy of a project, typed by `policy`.\n`id` is shared by every revision of the policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/client-admit-policy"
@@ -23568,17 +23585,17 @@
           }
         ],
         "discriminator": {
-          "propertyName": "operation",
+          "propertyName": "policy",
           "mapping": {
-            "auth.client.admit": "#/components/schemas/client-admit-policy",
-            "auth.factor.password.set": "#/components/schemas/password-set-policy",
-            "user.create": "#/components/schemas/user-create-policy"
+            "client_admission": "#/components/schemas/client-admit-policy",
+            "password": "#/components/schemas/password-set-policy",
+            "sign_up": "#/components/schemas/user-create-policy"
           }
         }
       },
       "list-policies-response": {
         "type": "object",
-        "description": "A page of the project's policies, one per operation, each as its newest\nrevision.\n",
+        "description": "A page of the project's policies, one per policy name, each as its newest\nrevision.\n",
         "required": [
           "policies"
         ],
@@ -23607,16 +23624,13 @@
         "type": "object",
         "description": "A publish of the client admission policy, checked before a client that\npresents a client ID metadata document is served.\n",
         "required": [
-          "operation",
+          "policy",
           "config"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.client.admit"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/client-admission-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
@@ -23628,16 +23642,13 @@
         "type": "object",
         "description": "A publish of the password policy, checked before a password is set.",
         "required": [
-          "operation",
+          "policy",
           "config"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.factor.password.set"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/password-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/password-set-config"
@@ -23649,16 +23660,13 @@
         "type": "object",
         "description": "A publish of the sign-up policy, checked before a sign-up creates a user.",
         "required": [
-          "operation",
+          "policy",
           "config"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "user.create"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/sign-up-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/user-create-config"
@@ -23667,7 +23675,7 @@
       },
       "publish-policy-request": {
         "title": "PublishPolicyRequest",
-        "description": "One publish of the project's policy for an operation. `operation` selects\nthe operation's template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each operation accepts.\n",
+        "description": "One publish of a policy of the project. `policy` selects\nthe template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each policy accepts.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/client-admit-policy-input"
@@ -23680,11 +23688,11 @@
           }
         ],
         "discriminator": {
-          "propertyName": "operation",
+          "propertyName": "policy",
           "mapping": {
-            "auth.client.admit": "#/components/schemas/client-admit-policy-input",
-            "auth.factor.password.set": "#/components/schemas/password-set-policy-input",
-            "user.create": "#/components/schemas/user-create-policy-input"
+            "client_admission": "#/components/schemas/client-admit-policy-input",
+            "password": "#/components/schemas/password-set-policy-input",
+            "sign_up": "#/components/schemas/user-create-policy-input"
           }
         }
       },
@@ -23750,17 +23758,14 @@
         "type": "object",
         "description": "A dry run of the client admission policy for one client.",
         "required": [
-          "operation",
+          "policy",
           "config",
           "input"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.client.admit"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/client-admission-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
@@ -23815,17 +23820,14 @@
         "type": "object",
         "description": "A dry run of the password policy for one candidate password.",
         "required": [
-          "operation",
+          "policy",
           "config",
           "input"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "auth.factor.password.set"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/password-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/password-set-config"
@@ -23861,17 +23863,14 @@
         "type": "object",
         "description": "A dry run of the sign-up policy for one sign-up.",
         "required": [
-          "operation",
+          "policy",
           "config",
           "input"
         ],
         "properties": {
-          "operation": {
-            "type": "string",
-            "enum": [
-              "user.create"
-            ],
-            "description": "The operation the policy guards."
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/sign-up-policy-name"
           },
           "config": {
             "$ref": "#/components/schemas/user-create-config"
@@ -23883,7 +23882,7 @@
       },
       "evaluate-policy-request": {
         "title": "EvaluatePolicyRequest",
-        "description": "One dry run of an operation's policy. `operation` selects the operation's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. The policy catalog lists the fields each operation accepts.\n",
+        "description": "One dry run of a policy. `policy` selects the policy's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. The policy catalog lists the fields each policy accepts.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/client-admit-evaluate-request"
@@ -23896,11 +23895,11 @@
           }
         ],
         "discriminator": {
-          "propertyName": "operation",
+          "propertyName": "policy",
           "mapping": {
-            "auth.client.admit": "#/components/schemas/client-admit-evaluate-request",
-            "auth.factor.password.set": "#/components/schemas/password-set-evaluate-request",
-            "user.create": "#/components/schemas/user-create-evaluate-request"
+            "client_admission": "#/components/schemas/client-admit-evaluate-request",
+            "password": "#/components/schemas/password-set-evaluate-request",
+            "sign_up": "#/components/schemas/user-create-evaluate-request"
           }
         }
       },
@@ -23923,7 +23922,7 @@
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it is\nnamed after, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
           }
         }
       },
@@ -23956,7 +23955,7 @@
       "release-content-hash": {
         "title": "ReleaseContentHash",
         "type": "string",
-        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the release as the `bundle` of\n   `POST /releases/build` carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding and oauth, the identity\n   provider's `slug`, the policy's `operation` or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
+        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the release as the `bundle` of\n   `POST /releases/build` carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding and oauth, the identity\n   provider's `slug`, the policy's name (`policy`) or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
         "pattern": "^sha256:[0-9a-f]{64}$",
         "x-zitadel-pattern-message": "must be sha256: followed by 64 lowercase hex digits",
         "minLength": 71,
@@ -24347,7 +24346,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "description": "Which resource this pointer pins, independent of which revision of it.\n`revision_id` chooses the revision, and `handle` says what the revision\nis a revision *of*. The server determines it when the release is\nassembled; the caller does not supply it:\n\n- `schema` — the document's `objectType`, so `human-user` and\n  `machine-user` are separate resources a release pins separately\n- `flow_definition` — the definition's `name`, likewise for\n  `default-login` and `b2b-login`\n- `branding` — always `default`. A project has one branding, so there is\n  nothing to distinguish. It is revisioned like everything else, and\n  `revision_id` is what varies between releases.\n- `oauth` — always `default`, likewise: a project has one set of OAuth\n  settings, and `revision_id` is what varies between releases.\n- `idp` — the connection's `slug`, so `google` and `github` are\n  separate resources a release pins separately\n- `policy` — the policy's `operation`, so a project's password policy\n  is one resource however often it is revised\n- `application` — the application's `slug`, so `shop` and `blog` are\n  separate resources a release pins separately\n\nResources inside a release reference each other by handle, not by\nrevision ID. The same handle therefore names the same resource in every\nrelease.\n",
+            "description": "Which resource this pointer pins, independent of which revision of it.\n`revision_id` chooses the revision, and `handle` says what the revision\nis a revision *of*. The server determines it when the release is\nassembled; the caller does not supply it:\n\n- `schema` — the document's `objectType`, so `human-user` and\n  `machine-user` are separate resources a release pins separately\n- `flow_definition` — the definition's `name`, likewise for\n  `default-login` and `b2b-login`\n- `branding` — always `default`. A project has one branding, so there is\n  nothing to distinguish. It is revisioned like everything else, and\n  `revision_id` is what varies between releases.\n- `oauth` — always `default`, likewise: a project has one set of OAuth\n  settings, and `revision_id` is what varies between releases.\n- `idp` — the connection's `slug`, so `google` and `github` are\n  separate resources a release pins separately\n- `policy` — the policy's name (`policy`), so a project's password policy\n  is one resource however often it is revised\n- `application` — the application's `slug`, so `shop` and `blog` are\n  separate resources a release pins separately\n\nResources inside a release reference each other by handle, not by\nrevision ID. The same handle therefore names the same resource in every\nrelease.\n",
             "example": "human-user"
           },
           "revision_id": {
@@ -24420,7 +24419,7 @@
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
-        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies for the same `operation`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, and one that never turned on its\nOAuth authorization server omits `oauth`. `branding` and `oauth` are\nsingle objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, and one that never turned on its\nOAuth authorization server omits `oauth`. `branding` and `oauth` are\nsingle objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
         "additionalProperties": false,
         "properties": {
           "schemas": {
@@ -24472,7 +24471,7 @@
           "policies": {
             "type": "array",
             "maxItems": 50,
-            "description": "Operation policies, one per `.zitadel/policies/<operation>.json`, each\nthe body `POST /policies` takes. The handle is `operation`: a project\nhas one policy per operation. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the operation's\ntemplate refuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request served this release reads the policy revision it pins for\nthe operation, as it reads the user schema, branding and identity\nproviders. That holds once the release pins a flow. A release that pins\na flow and no policy for an operation means no policy for it.\n",
+            "description": "Operation policies, one per `.zitadel/policies/<policy>.json`, each\nthe body `POST /policies` takes. The handle is `policy`: a project\nhas one policy per policy name. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the policy template\nrefuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request served this release reads the policy revision it pins for\nthe operation, as it reads the user schema, branding and identity\nproviders. That holds once the release pins a flow. A release that pins\na flow and no policy for an operation means no policy for it.\n",
             "items": {
               "$ref": "#/components/schemas/publish-policy-request"
             }
@@ -27894,16 +27893,16 @@
       "policy-payload": {
         "title": "PolicyPayload",
         "type": "object",
-        "description": "Payload for `policy.created`, the first publish of an operation's policy,\nand `policy.updated`, every later publish. The policy ID is the event's\n`entity_id`. `config` holds the published settings, which are configuration\nvalues, never user data.\n",
+        "description": "Payload for `policy.created`, the first publish of a policy,\nand `policy.updated`, every later publish. The policy ID is the event's\n`entity_id`. `config` holds the published settings, which are configuration\nvalues, never user data.\n",
         "required": [
-          "operation",
+          "policy",
           "revision_id",
           "config"
         ],
         "properties": {
-          "operation": {
+          "policy": {
             "type": "string",
-            "description": "The operation the policy guards, for example `auth.factor.password.set`."
+            "description": "The name of the policy, for example `password`."
           },
           "revision_id": {
             "type": "string",

@@ -53,6 +53,11 @@ const SECOND_PRIMARY = { origin: "https://www.acme.com" };
 const PREVIEW = { origin: "https://pr-7.acme.com" };
 
 /**
+ * An OSC 52 sequence, which writes the reader's clipboard when a terminal prints it.
+ */
+const CLIPBOARD_WRITE = "\u001b]52;c;cHduZWQ=\u0007";
+
+/**
  * A commit that is in no repository.
  */
 const FOREIGN_SHA = "0123456789abcdef";
@@ -222,6 +227,35 @@ describe("diffStep", () => {
       expect(shown(result)).toContain('+{ "type": "string" }');
     });
 
+    it.for([false, true])(
+      "never prints an escape sequence a changed file carries, coloured: %s",
+      async (color, { dir, server }) => {
+        const sha = await aLiveCommit(dir);
+        await write(dir, { [SCHEMA]: `{ "title": "${CLIPBOARD_WRITE}" }\n` });
+
+        const result = await diffStep.run(
+          aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { color }),
+        );
+
+        expect(shown(result)).not.toContain(CLIPBOARD_WRITE);
+      },
+    );
+
+    it.for([false, true])(
+      "shows a file with CRLF line endings without escaping its carriage returns, coloured: %s",
+      async (color, { dir, server }) => {
+        const sha = await aLiveCommit(dir);
+        await git(dir, "config", "core.autocrlf", "false");
+        await write(dir, { [SCHEMA]: '{ "type": "string" }\r\n' });
+
+        const result = await diffStep.run(
+          aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { color }),
+        );
+
+        expect(shown(result)).not.toContain("\\x0d");
+      },
+    );
+
     it("says when nothing changed since the live commit", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
 
@@ -307,7 +341,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, {
         ".zitadel/policies/README.md": "notes\n",
-        ".zitadel/policies/auth.factor.password.set.test.json": "{}\n",
+        ".zitadel/policies/password.test.json": "{}\n",
       });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));

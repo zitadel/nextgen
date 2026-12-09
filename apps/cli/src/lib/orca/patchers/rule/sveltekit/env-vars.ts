@@ -51,8 +51,13 @@ interface AstNode {
   readonly end: number;
   /** An object property's key: an identifier's `name`, a string literal's `value`. */
   readonly key?: { readonly name?: string; readonly value?: unknown };
+  /** An object property's value node, or a literal's own value. */
+  readonly value?: unknown;
   readonly properties?: ReadonlyArray<AstNode>;
 }
+
+/** The setting that holds the project's service key, which must never reach a browser. */
+const SECRET_VARIABLE = "ZITADEL_PROJECT_SECRET";
 
 /**
  * Builds the `edit` transform for the app's env declarations (`src/env.ts`, or
@@ -73,6 +78,7 @@ export function envVarsEdit(): (source: string | undefined) => string {
     return withLfLineEnds(source, (text) => {
       const object = variablesObject(text);
       const properties = object.properties ?? [];
+      refusePublicSecret(properties);
       const missing = HOOK_VARIABLES.filter((variable) => {
         return !properties.some((property) => {
           return keyOf(property) === variable.name;
@@ -141,6 +147,39 @@ function variablesObject(text: string): AstNode {
     );
   }
   return object.$ast as AstNode;
+}
+
+/**
+ * Refuses a declaration of {@link SECRET_VARIABLE} that is marked `public`:
+ * SvelteKit writes a public variable into the module it serves to the browser,
+ * so the service key setup supplies would be published with the app.
+ *
+ * @param properties - The entries of the app's `defineEnvVars({ ... })` call.
+ * @throws {ZitadelError} `E_VALIDATION` when the secret's entry sets `public`
+ *   to anything but the literal `false`.
+ */
+function refusePublicSecret(properties: ReadonlyArray<AstNode>): void {
+  const declared = properties.find((property) => {
+    return keyOf(property) === SECRET_VARIABLE;
+  });
+  const options = declared?.value as AstNode | undefined;
+  const visibility = options?.properties?.find((property) => {
+    return keyOf(property) === "public";
+  });
+  if (visibility === undefined) {
+    return;
+  }
+  const value = visibility.value as AstNode | undefined;
+  if (value?.type === "BooleanLiteral" && value.value === false) {
+    return;
+  }
+  throw new ZitadelError(
+    "E_VALIDATION",
+    `${ENV_LABEL} declares ${SECRET_VARIABLE} as public, which would send the project's service key to the browser`,
+    {
+      hint: `Remove \`public\` from ${SECRET_VARIABLE} in ${ENV_LABEL}, so SvelteKit keeps it server-only.`,
+    },
+  );
 }
 
 /** The key an object literal property declares, if it is a plain one. */

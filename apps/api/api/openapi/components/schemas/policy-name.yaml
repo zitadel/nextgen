@@ -1,0 +1,7 @@
+title: PolicyName
+type: string
+description: The name of a policy; the policy catalog lists them.
+enum:
+  - client_admission
+  - password
+  - sign_up

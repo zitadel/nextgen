@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Flags } from "@oclif/core";
 import { z } from "zod";
@@ -9,6 +8,7 @@ import { Claim } from "@/lib/claim";
 import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { Environment } from "@/lib/environment";
+import { Folder } from "@/lib/folder";
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { Output, warnings as invocationWarnings } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -38,6 +38,7 @@ import {
   checkCliVersion,
   type CheckContext,
   type CheckOutcome,
+  outcomeOf,
   SANITY_CHECKS,
 } from "./checks";
 import { LocalRuntimeChecks } from "./checks/local-runtime";
@@ -772,7 +773,7 @@ export default class Doctor extends Telemetered(
     if (hasConfig && flags.fix) {
       const before = await Promise.all(
         SANITY_CHECKS.map((check) => {
-          return check.run(ctx);
+          return outcomeOf(check, ctx);
         }),
       );
       for (const [index, check] of SANITY_CHECKS.entries()) {
@@ -798,7 +799,7 @@ export default class Doctor extends Telemetered(
     const projectChecks = hasConfig
       ? await Promise.all(
           SANITY_CHECKS.map((check) => {
-            return check.run(ctx);
+            return outcomeOf(check, ctx);
           }),
         )
       : [];
@@ -822,7 +823,11 @@ export default class Doctor extends Telemetered(
     const warnings = checks.filter((check) => {
       return check.status === "warn";
     });
-    const projectId = (await Project.at(this.cwd).hasSecret())
+    const projectId = (await Project.at(this.cwd)
+      .hasSecret()
+      .catch(() => {
+        return false;
+      }))
       ? await Project.at(this.cwd)
           .secret()
           .then(
@@ -836,15 +841,10 @@ export default class Doctor extends Telemetered(
       : undefined;
     const projectServer = hasConfig
       ? await Project.at(this.cwd)
-          .config()
-          .then(
-            (config) => {
-              return config.server ?? ZitadelRuntime.DEFAULT;
-            },
-            () => {
-              return flags.server;
-            },
-          )
+          .server()
+          .catch(() => {
+            return flags.server;
+          })
       : flags.server;
     const bareResolves =
       projectId !== undefined &&
@@ -863,7 +863,7 @@ export default class Doctor extends Telemetered(
     const developmentEnvFile = join(this.cwd, ".env.development.local");
     const namesProject =
       projectId !== undefined &&
-      existsSync(developmentEnvFile) &&
+      (await Folder.of(this.cwd).stat(".env.development.local")) !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
         cwd: dirname(developmentEnvFile),

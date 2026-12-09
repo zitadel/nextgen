@@ -1,18 +1,15 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, rm, stat, writeFile } from "node:fs/promises";
-import { constants } from "node:fs";
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
-import { isErrno } from "@/lib/errno";
 
-import { readIfExists } from "@/lib/fs";
+import { File, Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
-import { isLoopbackHost } from "@/lib/server/host";
 import { Runtime } from "@/lib/runtime";
 import { CliPackage } from "@/lib/upgrade";
 
@@ -177,9 +174,43 @@ export function localRuntimePaths(cwd: string): LocalRuntimePaths {
   };
 }
 
+/**
+ * The name of the Docker container that serves a project. It is a hash of the project's real
+ * path, so every spelling of one folder (a link to it, `/tmp` and `/private/tmp` on macOS) names
+ * the same container. A folder that does not exist yet is hashed from its nearest existing
+ * ancestor's real path.
+ *
+ * @param cwd - The project folder, in any spelling.
+ * @returns The container name.
+ */
 export function localContainerName(cwd: string): string {
-  const hash = createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12);
+  const path = resolve(cwd);
+  const realPath =
+    ancestors(path)
+      .map((current) => {
+        try {
+          return join(realpathSync.native(current), relative(current, path));
+        } catch {
+          return undefined;
+        }
+      })
+      .find((resolved) => {
+        return resolved !== undefined;
+      }) ?? path;
+  const hash = createHash("sha256").update(realPath).digest("hex").slice(0, 12);
   return `zitadel-server-${hash}`;
+}
+
+/**
+ * Every name a local server's container for a project may have: the one this CLI gives it, and
+ * the one an older CLI gave it, a hash of the path as spelled rather than its real path.
+ *
+ * @param cwd - The project folder.
+ * @returns The container names.
+ */
+function containerNamesFor(cwd: string): string[] {
+  const legacy = createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12);
+  return [localContainerName(cwd), `zitadel-server-${legacy}`];
 }
 
 export function localServerUrl(port: number): string {
@@ -194,20 +225,45 @@ export function defaultLocalServerImageForCliVersion(cliVersion: string): string
   return DEFAULT_LOCAL_SERVER_IMAGE;
 }
 
+/**
+ * Creates the server's data directory, owner-only, and ignores the runtime directory in git.
+ *
+ * @param cwd - The directory the server runs from.
+ * @returns Where the server keeps its state.
+ * @throws When the data directory cannot be created.
+ */
 export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> {
   const paths = localRuntimePaths(cwd);
-  await mkdir(paths.dataDir, { recursive: true, mode: 0o700 });
+  await Folder.of(cwd).mkdir(LOCAL_DATA_DIR, { private: true });
   await appendGitignoreEntry(cwd, `${LOCAL_RUNTIME_DIR}/`);
   return paths;
 }
 
+/**
+ * Checks that the server's data directory can be created, by checking that the closest
+ * directory above it that exists can be written to.
+ *
+ * @param cwd - The directory the server runs from.
+ * @returns The directory the state goes in and the directory that was checked.
+ * @throws When that directory cannot be written, or something that is not a directory is in the way.
+ */
 export async function assertLocalStateWritable(cwd: string): Promise<WritablePathProbe> {
   const paths = localRuntimePaths(cwd);
   const checkedPath = await nearestExistingDirectory(paths.dataDir);
-  await access(checkedPath, constants.W_OK);
+  await Folder.of(checkedPath).assertWritable(".");
   return { targetPath: paths.dataDir, checkedPath };
 }
 
+/**
+ * Writes the passwd and group files that give a container the caller's user and group. They
+ * are written as credentials, never through a link, so a link a repository planted under their
+ * fixed names cannot make the CLI overwrite another file, such as `.env.local`.
+ *
+ * @param cwd - The directory the server runs from.
+ * @param user - The user and group ids to give the container.
+ * @returns The identity and the files that hold it, or `undefined` for root or an unknown user.
+ * @throws When the files cannot be written.
+ */
 export async function ensureContainerIdentity(
   cwd: string,
   user: { uid?: number; gid?: number },
@@ -217,21 +273,22 @@ export async function ensureContainerIdentity(
   }
   const gid = user.gid ?? user.uid;
   const paths = localRuntimePaths(cwd);
-  await mkdir(paths.runtimeDir, { recursive: true, mode: 0o700 });
-  await writeFile(
-    paths.containerPasswdFile,
+  const folder = await Folder.create(cwd);
+  await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
+  await folder.writeText(
+    LOCAL_CONTAINER_PASSWD_FILE,
     [
       "root:x:0:0:root:/root:/bin/sh",
       "nonroot:x:65532:65532:nonroot:/nonexistent:/usr/sbin/nologin",
       `zitadel-local:x:${String(user.uid)}:${String(gid)}:Zitadel local user:/tmp:/usr/sbin/nologin`,
       "",
     ].join("\n"),
-    { mode: 0o644 },
+    { mode: 0o644, credential: true },
   );
-  await writeFile(
-    paths.containerGroupFile,
+  await folder.writeText(
+    LOCAL_CONTAINER_GROUP_FILE,
     ["root:x:0:", "nonroot:x:65532:", `zitadel-local:x:${String(gid)}:`, ""].join("\n"),
-    { mode: 0o644 },
+    { mode: 0o644, credential: true },
   );
   return {
     uid: user.uid,
@@ -264,18 +321,25 @@ export async function findUpward(
   return undefined;
 }
 
+/**
+ * Whether a file exists and belongs to the current user.
+ *
+ * @param path - The file's absolute path.
+ * @returns `true` when the file is there and is the caller's own.
+ * @throws A {@link LocalServerError} when the file cannot be looked at for a reason other than being missing.
+ */
 async function isOwnFile(path: string): Promise<boolean> {
   try {
-    const { uid } = await stat(path);
+    const entry = await File.of(path).stat();
+    if (entry === undefined) {
+      return false;
+    }
     // Windows reports no uid; existence is all there is to check.
-    return process.getuid === undefined || uid === process.getuid();
+    return process.getuid === undefined || entry.uid === process.getuid();
   } catch (error) {
     // Only a missing path means "not here". Local state that exists but
     // cannot be read is still the nearest one, and walking past it would
     // pick a parent's server or credential instead.
-    if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
-      return false;
-    }
     throw new LocalServerError("record-unreadable", "E_VALIDATION", `${path} cannot be read`, {
       path,
       cause: errorMessage(error),
@@ -284,16 +348,26 @@ async function isOwnFile(path: string): Promise<boolean> {
 }
 
 /**
- * Whether two URLs name the same local server. `localhost` and the loopback
- * addresses are one host here: `start` records `localhost`, and a developer
- * may pass `--server http://127.0.0.1:8080` for the same process.
+ * The names a local server answers on: `start` records `localhost`, which is one of these.
+ */
+const LOCAL_SERVER_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Whether two URLs name the same local server. `localhost`, `127.0.0.1` and `[::1]` are one host
+ * here: `start` records `localhost`, and a developer may pass `--server http://127.0.0.1:8080` for
+ * the same process. Any other loopback address, such as `127.0.0.2`, is another listener, which a
+ * local admin's password must never be sent to.
+ *
+ * @param a - One URL.
+ * @param b - The other URL.
+ * @returns Whether both name the same host, protocol and port.
  */
 export function sameLocalServer(a: string, b: string): boolean {
   try {
     const [left, right] = [new URL(a), new URL(b)];
     const sameHost =
       left.hostname === right.hostname ||
-      (isLoopbackHost(left.hostname) && isLoopbackHost(right.hostname));
+      (LOCAL_SERVER_HOSTS.has(left.hostname) && LOCAL_SERVER_HOSTS.has(right.hostname));
     return sameHost && left.protocol === right.protocol && left.port === right.port;
   } catch {
     return false;
@@ -358,9 +432,15 @@ export async function peekRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
   }
 }
 
+/**
+ * Reads the record of the server started in a directory.
+ *
+ * @param cwd - The directory the server was started in.
+ * @returns The record, or `undefined` when there is none.
+ * @throws When the record cannot be read or is malformed.
+ */
 export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata | undefined> {
-  const paths = localRuntimePaths(cwd);
-  const raw = await readIfExists(paths.runtimeFile);
+  const raw = await Folder.of(cwd).readIfExists(LOCAL_RUNTIME_FILE);
   if (raw === undefined) {
     return undefined;
   }
@@ -370,17 +450,20 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-  const paths = localRuntimePaths(cwd);
-  await mkdir(paths.runtimeDir, { recursive: true, mode: 0o700 });
-  await writeFile(paths.runtimeFile, `${JSON.stringify(metadata, null, 2)}\n`, { mode: 0o600 });
+  const folder = await Folder.create(cwd);
+  await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
+  await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
+    mode: 0o600,
+    credential: true,
+  });
 }
 
 export async function removeRuntimeMetadata(cwd: string): Promise<void> {
-  await rm(localRuntimePaths(cwd).runtimeFile, { force: true });
+  await Folder.of(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
 }
 
 export async function removeLocalData(cwd: string): Promise<void> {
-  await rm(localRuntimePaths(cwd).dataDir, { recursive: true, force: true });
+  await Folder.of(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
 }
 
 /**
@@ -453,9 +536,15 @@ export function localServerNotRunning(
   }
 }
 
+/**
+ * Adds a line to the directory's `.gitignore` unless it is already there.
+ *
+ * @param cwd - The directory that holds the `.gitignore`.
+ * @param entry - The line to add.
+ */
 async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
-  const path = join(cwd, ".gitignore");
-  const existing = (await readIfExists(path)) ?? "";
+  const folder = Folder.of(cwd);
+  const existing = (await folder.readIfExists(".gitignore")) ?? "";
 
   const lines = existing.split(/\r?\n/).map((line) => {
     return line.trim();
@@ -464,23 +553,45 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
     return;
   }
   if (existing.length === 0 || existing.endsWith("\n")) {
-    await writeFile(path, `${existing}${entry}\n`);
+    await folder.writeText(".gitignore", `${existing}${entry}\n`);
   } else {
-    await writeFile(path, `${existing}\n${entry}\n`);
+    await folder.writeText(".gitignore", `${existing}\n${entry}\n`);
   }
 }
 
-function normalizeRuntimeMetadata(
+/**
+ * A runtime record as the CLI uses it, checked field by field. A binary server's log is
+ * the directory's own `.zitadel/local/server.log`, never the path the record holds.
+ *
+ * Its data directory is the directory's own, or the one the record holds when that is the
+ * `.zitadel/local/nextgen-data` of a project folder that no longer exists, as a project that was
+ * moved leaves it. The data directory is what a server's identity is checked against before it
+ * is stopped, so a record committed to a repository cannot name another project that exists.
+ *
+ * A container is the one named for the directory, by this CLI or an older one, or for the moved
+ * project the data directory names; `stop` and `reset` stop and remove it, so a record cannot
+ * name another project's container either. A pid of 1 or less is malformed: signalling the group
+ * of pid 1 reaches every process. The server's address is `localhost` on the recorded port, as
+ * `start` records it, never the host the record names: the console and `setup` send the local
+ * admin's password there.
+ *
+ * @param input - The record as parsed from the file.
+ * @param directory - The directory the record was read from.
+ * @returns The record.
+ * @throws {LocalServerError} `record-malformed` when a field is missing or has the wrong type,
+ *   or a binary record's pid is 1 or less.
+ */
+async function normalizeRuntimeMetadata(
   input: Record<string, unknown>,
   directory: string,
-): RuntimeMetadata {
+): Promise<RuntimeMetadata> {
   if (
     input.schema_version !== 1 ||
     typeof input.port !== "number" ||
     !isValidPort(input.port) ||
     typeof input.server_url !== "string" ||
     !isValidServerUrl(input.server_url, input.port) ||
-    typeof input.data_dir !== "string" ||
+    (input.data_dir !== undefined && typeof input.data_dir !== "string") ||
     typeof input.created_at !== "string" ||
     typeof input.cli_version !== "string"
   ) {
@@ -491,11 +602,32 @@ function normalizeRuntimeMetadata(
     return value !== undefined;
   });
   const env = (isEnvSummary(input.env) && input.env) || undefined;
+  const ownDataDir = localRuntimePaths(directory).dataDir;
+  const suffix = `${sep}${normalize(LOCAL_DATA_DIR)}`;
+  const recordedDataDir =
+    typeof input.data_dir === "string" ? normalize(input.data_dir) : ownDataDir;
+  const movedFrom =
+    isAbsolute(recordedDataDir) && recordedDataDir.endsWith(suffix)
+      ? recordedDataDir.slice(0, -suffix.length)
+      : undefined;
+  const moved =
+    movedFrom !== undefined &&
+    recordedDataDir !== ownDataDir &&
+    (await File.of(movedFrom)
+      .stat()
+      .then(
+        (entry) => {
+          return entry === undefined;
+        },
+        () => {
+          return false;
+        },
+      ));
   const base = {
     schema_version: 1 as const,
     port: input.port,
-    server_url: input.server_url,
-    data_dir: input.data_dir,
+    server_url: localServerUrl(input.port),
+    data_dir: moved ? recordedDataDir : ownDataDir,
     created_at: input.created_at,
     cli_version: input.cli_version,
     env,
@@ -505,7 +637,7 @@ function normalizeRuntimeMetadata(
     if (
       typeof input.pid !== "number" ||
       !Number.isInteger(input.pid) ||
-      input.pid <= 0 ||
+      input.pid <= 1 ||
       typeof input.command !== "string" ||
       typeof input.log_path !== "string" ||
       typeof input.server_package !== "string" ||
@@ -518,7 +650,7 @@ function normalizeRuntimeMetadata(
       backend: "binary",
       pid: input.pid,
       command: input.command,
-      log_path: input.log_path,
+      log_path: localRuntimePaths(directory).logFile,
       server_package: input.server_package,
       server_version: input.server_version,
     };
@@ -526,7 +658,7 @@ function normalizeRuntimeMetadata(
 
   if (
     backend !== "docker" ||
-    typeof input.container_name !== "string" ||
+    (input.container_name !== undefined && typeof input.container_name !== "string") ||
     typeof input.container_id !== "string" ||
     typeof input.image !== "string"
   ) {
@@ -535,25 +667,33 @@ function normalizeRuntimeMetadata(
   return {
     ...base,
     backend: "docker",
-    container_name: input.container_name,
+    container_name:
+      typeof input.container_name === "string" &&
+      [
+        ...containerNamesFor(directory),
+        ...(moved && movedFrom !== undefined ? containerNamesFor(movedFrom) : []),
+      ].includes(input.container_name)
+        ? input.container_name
+        : localContainerName(directory),
     container_id: input.container_id,
     image: input.image,
   };
 }
 
+/**
+ * The closest directory at or above a path that exists.
+ *
+ * @param path - The absolute path to start from.
+ * @returns The directory.
+ * @throws When the closest entry that exists is not a directory, or no directory exists above the path.
+ */
 async function nearestExistingDirectory(path: string): Promise<string> {
   for (const current of ancestors(path)) {
-    const info = await stat(current).catch((error: unknown) => {
-      // Missing is the only miss to walk past, and the root has nothing above it.
-      if (!isErrno(error, "ENOENT") || dirname(current) === current) {
-        throw error;
-      }
-      return undefined;
-    });
+    const info = await File.of(current).stat();
     if (info === undefined) {
       continue;
     }
-    if (!info.isDirectory()) {
+    if (!info.isDirectory) {
       throw new Error(`${current} exists but is not a directory`);
     }
     return current;
