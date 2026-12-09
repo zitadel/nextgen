@@ -169,6 +169,9 @@ func (h *Handler) ListInvitations(ctx context.Context, params api.ListInvitation
 	if v, ok := params.Type.Get(); ok {
 		req.Type = new(domain.InvitationType(v))
 	}
+	if v, ok := params.UserID.Get(); ok {
+		req.UserID = new(string(v))
+	}
 	req.ExpandInviter = slices.Contains(params.Expand, api.InvitationExpandInviter)
 	// The inviter is a user. A person's token reads one with user.read,
 	// whatever the person's own grants are: the token's scopes are a ceiling

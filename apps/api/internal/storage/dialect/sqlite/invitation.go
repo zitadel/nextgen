@@ -35,6 +35,9 @@ const (
 		` AND expires_at > ? AND json_extract(payload, '$.user_id') = ?)`
 )
 
+// Matches idx_invitations_project_type_user's user_id expression.
+var invitationSchema = invitation.NewSchema(`json_extract(payload, '$.user_id')`)
+
 type invitationStatements struct{ statement }
 
 func newInvitationStatements(client queryExecutor) invitationStatements {
@@ -79,7 +82,7 @@ func (s invitationStatements) GetInvitationByID(ctx context.Context, projectID, 
 			database.Equal(database.Col(domain.InvitationFieldProjectID), projectID),
 			database.Equal(database.Col(domain.InvitationFieldID), id),
 		),
-	}, invitation.Schema); err != nil {
+	}, invitationSchema); err != nil {
 		return nil, err
 	}
 	return s.queryOne(ctx, compiler.String(), compiler.args...)
@@ -92,10 +95,10 @@ func (s invitationStatements) GetInvitationByTokenHash(ctx context.Context, toke
 
 // ListInvitations implements [service.InvitationStatements].
 func (s invitationStatements) ListInvitations(ctx context.Context, filter *database.ListOptions[domain.InvitationField]) (*database.ListResult[*domain.Invitation], error) {
-	items, nextCursor, err := pagination.Page(filter.Pagination, invitation.Schema, func(limit uint32) ([]*domain.Invitation, error) {
+	items, nextCursor, err := pagination.Page(filter.Pagination, invitationSchema, func(limit uint32) ([]*domain.Invitation, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, invitationQuery, filter, invitation.Schema, "", ""); err != nil {
+		if err := compileList(ctx, &compiler, invitationQuery, filter, invitationSchema, "", ""); err != nil {
 			return nil, err
 		}
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)

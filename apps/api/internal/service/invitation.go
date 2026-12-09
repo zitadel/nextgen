@@ -75,8 +75,10 @@ type CreateInvitationInput struct {
 type ListInvitationsRequest struct {
 	ProjectID string
 	// Statuses matches any of them; empty matches all.
-	Statuses      []domain.InvitationStatus
-	Type          *domain.InvitationType
+	Statuses []domain.InvitationStatus
+	Type     *domain.InvitationType
+	// UserID matches payload.user_id (user_activation). Nil matches any.
+	UserID        *string
 	ExpandInviter bool
 	Limit         int
 	PageToken     string
@@ -294,7 +296,7 @@ func (s *InvitationService) List(ctx context.Context, req ListInvitationsRequest
 	ctx, end := startSpan(ctx, "InvitationService.List")
 	defer end(&err)
 
-	opts := invitation.ListOptions(req.ProjectID, req.Statuses, req.Type, time.Now().UTC(), uint32(normalizeLimit(req.Limit)))
+	opts := invitation.ListOptions(req.ProjectID, req.Statuses, req.Type, req.UserID, time.Now().UTC(), uint32(normalizeLimit(req.Limit)))
 	if req.PageToken != "" {
 		opts.Pagination.Cursor = []byte(req.PageToken)
 	}
