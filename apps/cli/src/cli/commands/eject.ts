@@ -92,6 +92,11 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   if (!dryRun) {
     Consent.assert(permit);
   }
+  const present = async (rel: string) => {
+    return folder.stat(rel).catch(() => {
+      return undefined;
+    });
+  };
   const [actions, packageManager] = await Promise.all([
     resolveEjectActions(folder),
     PM.detect(folder.rootDir),
@@ -101,7 +106,7 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   const backedUp: string[] = [];
 
   for (const rel of actions.markedFiles) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     const contents = (await folder.readIfReadable(rel)) ?? "";
@@ -116,7 +121,7 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   }
 
   for (const rel of actions.rootConfigFiles) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
@@ -126,7 +131,7 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   }
 
   for (const rel of actions.envBackups) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (dryRun) {
@@ -140,7 +145,7 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   }
 
   for (const rel of actions.directories) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
@@ -153,7 +158,7 @@ async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<E
   }
 
   for (const rel of actions.guidanceFiles) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     const contents = (await folder.readIfReadable(rel)) ?? "";
