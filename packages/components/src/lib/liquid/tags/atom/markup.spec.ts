@@ -99,8 +99,8 @@ describe("literal", () => {
     expect(literal(null)).toBeNull();
   });
 
-  it("returns empty for undefined", () => {
-    expect(literal(undefined)).toBe("");
+  it("keeps undefined, so the attribute is left off", () => {
+    expect(literal(undefined)).toBeUndefined();
   });
 
   it("keeps a string as it is", () => {

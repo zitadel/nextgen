@@ -460,6 +460,13 @@ describe("scope", () => {
     expect(html).toBe('<x-card heading="Ada"></x-card>');
   });
 
+  it("leaves off an attribute whose override is a variable that is not set", async () => {
+    const html = await render('{% atom tag: "x-card", from: card, required: missing %}', {
+      atoms: [CARD],
+    });
+    expect(html).toBe("<x-card></x-card>");
+  });
+
   it("returns undefined from a filter that is not registered", async () => {
     const html = await render('{% atom tag: "x-card" %}', {
       atoms: [

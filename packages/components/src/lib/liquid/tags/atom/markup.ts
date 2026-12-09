@@ -33,13 +33,18 @@ export function escapeText(value: string): string {
 }
 
 // LiquidJS hands `nil`, `blank` and `empty` over as placeholder objects.
-// Their valueOf() gives the null or "" they stand for.
+// Their valueOf() gives the null or "" they stand for. A variable that is
+// not set arrives as undefined and stays undefined, so its attribute is left
+// off instead of being written empty (which HTML reads as "on").
 export function literal(value: unknown): AtomValue {
   let plain = value;
   if (typeof value === "object" && value !== null) {
     plain = value.valueOf();
   }
-  if (plain === null || typeof plain === "string" || typeof plain === "boolean") {
+  if (plain === undefined || plain === null) {
+    return plain;
+  }
+  if (typeof plain === "string" || typeof plain === "boolean") {
     return plain;
   }
   return text(plain);
