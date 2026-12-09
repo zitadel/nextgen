@@ -158,7 +158,7 @@ func anonymous(r *http.Request) bool {
 
 // writeTo gives the held answer to w.
 func (a *readAnswer) writeTo(w http.ResponseWriter) {
-	copyAnswerHeaders(w.Header(), a.header)
+	copyHeaders(w.Header(), a.header)
 	w.WriteHeader(a.status)
 	_, _ = w.Write(a.body.Bytes())
 }

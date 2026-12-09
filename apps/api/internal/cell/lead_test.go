@@ -251,7 +251,7 @@ func TestTheControlPlaneAloneTakesTheLeadsPath(t *testing.T) {
 	// The other region's function, forwarding as the launcher makes it.
 	us := Config{Lead: "eu1", Base: srv.URL, Secret: []byte("hop-secret")}
 	fwd := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		passOn(w, r, us, us.CellBase(ControlPlanePath), true)
+		passToLead(w, r, us, us.CellBase(ControlPlanePath))
 	})
 	r := httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/projects?x=1", nil)
 	r.Header.Set("X-Forwarded-For", "198.51.100.4")
