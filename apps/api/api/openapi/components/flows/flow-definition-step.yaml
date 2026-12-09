@@ -159,8 +159,10 @@ properties:
         external provider returned and the values the step collected, and
         links it to that identity. A unique value another user holds binds
         that user and routes user_already_exists instead.
-      - reset_credential: sets a password on the resolved user (invite /
-        recovery) and records the password factor on the auth attempt.
+      - reset_credential: sets a password on the resolved user and records
+        the password factor on the auth attempt. Invite-only today: a
+        verified invitation redeem must be collected upstream (recovery is
+        not shipped yet).
     example: create_user
 
   complete:

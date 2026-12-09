@@ -38,8 +38,9 @@ const (
 	// external provider returned, with the values the step collected, and
 	// links the identity to it.
 	FlowOnSuccessCreateUserWithSso
-	// FlowOnSuccessResetCredential sets a password on the resolved user
-	// (invite / recovery) and records the password factor on the attempt.
+	// FlowOnSuccessResetCredential sets a password on the resolved user and
+	// records the password factor on the attempt. Invite-only today: recovery
+	// is not shipped, so publish-time Requires demand an upstream invitation.
 	FlowOnSuccessResetCredential
 )
 

@@ -559,12 +559,13 @@ func validateOnSuccessManifests(def FlowDefinition, resolvedByStep map[string]Fl
 
 	for i := range def.Steps {
 		step := &def.Steps[i]
-		manifest := step.OnSuccessSpec().Manifest
-		if manifest == nil {
+		spec := step.OnSuccessSpec()
+		needed := append(append([]FlowFieldChallenge{}, spec.Manifest...), spec.Requires...)
+		if len(needed) == 0 {
 			continue
 		}
 		reachable := reachableSteps(step.Name, reverse)
-		for _, kind := range manifest {
+		for _, kind := range needed {
 			if !someStepEstablishesKind(reachable, resolvedByStep, kind) {
 				return ErrFlowDefinitionInvalid(fmt.Sprintf(
 					"step %q: on_success %s requires %q to be collected upstream", step.Name, *step.OnSuccess, kind), nil)

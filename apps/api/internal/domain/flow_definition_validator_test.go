@@ -1362,6 +1362,49 @@ func TestValidator_SSOOutcomeRejectsPurposeAndAction(t *testing.T) {
 
 // ---- on_success manifest cross-check ----
 
+// reset_credential requires an invitation proof upstream (invite-only).
+func TestValidator_Requires_ResetCredentialNeedsInvitationUpstream(t *testing.T) {
+	schema := mustSchema(t, userSchemaIDAndPassword)
+	resetCredential := domain.FlowOnSuccessResetCredential
+	def := domain.FlowDefinition{
+		ProjectID:     "p",
+		Name:          "missing-invitation",
+		SchemaVersion: "1.0.0",
+		UserSchema:    "https://tenant.com/schemas/idpw-user.json",
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeLogin:  "identify",
+			domain.FlowDefinitionPurposeInvite: "set-password",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name:   "identify",
+				Fields: []domain.Field{"email"},
+				Actions: []domain.FlowStepAction{
+					{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					"submit": {Target: "done"},
+				},
+			},
+			{
+				Name:      "set-password",
+				Fields:    []domain.Field{"x-auth-methods#password"},
+				OnSuccess: &resetCredential,
+				Actions: []domain.FlowStepAction{
+					{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					"submit": {Target: "done"},
+				},
+			},
+			{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+		},
+	}
+	_, err := domain.ValidateFlowDefinition(schema, def)
+	require.Error(t, err)
+	assert.Contains(t, errorDetails(t, err), "invitation")
+}
+
 // create_user must have password collected somewhere upstream.
 func TestValidator_Manifest_CreateUserRequiresPasswordUpstream(t *testing.T) {
 	schema := mustSchema(t, userSchemaIDAndPassword)

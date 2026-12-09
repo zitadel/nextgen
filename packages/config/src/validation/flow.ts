@@ -106,6 +106,11 @@ const ON_SUCCESS_MANIFESTS: Readonly<Record<string, readonly FieldChallenge[]>> 
   reset_credential: ["password"],
 };
 
+/** Mirrors the `Requires` entries of `flowOnSuccessSpecs` in flow_on_success.go. */
+const ON_SUCCESS_REQUIRES: Readonly<Record<string, readonly FieldChallenge[]>> = {
+  reset_credential: ["invitation"],
+};
+
 type FieldChallenge = "identifier" | "password" | "invitation";
 
 /**
@@ -949,16 +954,19 @@ function validateAgainstSchema(def: FlowDef, schema: object): FlowValidationIssu
     return issues;
   }
 
-  // on_success manifests (validateOnSuccessManifests): every kind the
-  // mutation needs must be collected on the step or upstream.
+  // on_success manifests + Requires (validateOnSuccessManifests): every kind
+  // the mutation establishes or requires must be collected on the step or upstream.
   const reverse = reverseAdjacency(def);
   for (const step of def.steps) {
     if (step.onSuccess === undefined) continue;
-    const manifest = ON_SUCCESS_MANIFESTS[step.onSuccess];
-    if (manifest === undefined) continue;
+    const needed = [
+      ...(ON_SUCCESS_MANIFESTS[step.onSuccess] ?? []),
+      ...(ON_SUCCESS_REQUIRES[step.onSuccess] ?? []),
+    ];
+    if (needed.length === 0) continue;
     const upstream = new Set<string>();
     bfs(step.name, reverse, upstream);
-    for (const kind of manifest) {
+    for (const kind of needed) {
       const established = [...upstream].some((name) => challengesByStep.get(name)?.has(kind));
       if (!established) {
         issues.push(
