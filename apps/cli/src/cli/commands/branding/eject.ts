@@ -12,8 +12,8 @@ import {
 } from "@zitadel/config/defaults";
 import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
 
-import { isErrno } from "@/lib/errno";
 import { ZitadelError } from "@/lib/errors";
+import { isErrno } from "@/lib/errno";
 import { Folder } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -276,6 +276,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
       }
       try {
         await folder.writeText(relPath, content, { exclusive: !overwrite });
+        filesWritten.push(relPath);
       } catch (error) {
         if (isErrno(error, "EEXIST")) {
           throw new ZitadelError("E_CONFLICT", `${relPath} already exists`, {
@@ -284,7 +285,6 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
         }
         throw error;
       }
-      filesWritten.push(relPath);
     };
 
     const descriptor = Branding.create({

@@ -1349,12 +1349,10 @@ export class LocalRuntime extends ZitadelRuntime {
           { error: discovery.error },
         );
       }
-      const realPath = async (path: string): Promise<string> => {
-        try {
-          return await realpath(path);
-        } catch {
+      const realPath = (path: string): Promise<string> => {
+        return realpath(path).catch(() => {
           return resolve(path);
-        }
+        });
       };
       const dataDir = await realPath(localRuntimePaths(this.cwd).dataDir);
       const listed = await Promise.all(

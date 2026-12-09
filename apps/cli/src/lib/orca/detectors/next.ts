@@ -1,6 +1,6 @@
-import { ZitadelError } from "@/lib/errors";
 import { join } from "node:path";
 
+import { ZitadelError } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
