@@ -44,13 +44,13 @@ export class SecretFile {
    *
    * @param path - The file.
    * @param mode - The mode it must have.
-   * @param options - Whether the file is a credential, whose mode is never set through a link:
-   *   a credential that is a link is warned about and left as it is.
+   * @param options - Whether the file is sensitive, whose mode is never set through a link:
+   *   a sensitive file that is a link is warned about and left as it is.
    */
   static async enforceMode(
     path: string,
     mode: number,
-    options: { credential?: boolean } = {},
+    options: { sensitive?: boolean } = {},
   ): Promise<void> {
     try {
       await File.of(path).chmod(mode, options);
@@ -67,7 +67,7 @@ export class SecretFile {
    *
    * @param path - The file.
    * @returns `true` when it is as private as its filesystem lets it be.
-   * @throws Any `stat` error, such as the file being missing.
+   * @throws An `ENOENT` error when the file is missing or cannot be looked at.
    */
   static async isSecure(path: string): Promise<boolean> {
     const entry = await File.of(path).stat();
@@ -83,7 +83,7 @@ export class SecretFile {
    * @param path - The file.
    */
   static secure(path: string): Promise<void> {
-    return SecretFile.enforceMode(path, SECRET_MODE, { credential: true });
+    return SecretFile.enforceMode(path, SECRET_MODE, { sensitive: true });
   }
 
   /**
@@ -129,9 +129,8 @@ export class SecretFile {
    */
   async write(contents: string): Promise<void> {
     await Folder.of(this.root).writeText(relative(this.root, this.path), contents, {
-      mode: SECRET_MODE,
-      credential: true,
+      sensitive: true,
     });
-    await SecretFile.enforceMode(this.path, SECRET_MODE, { credential: true });
+    await SecretFile.enforceMode(this.path, SECRET_MODE, { sensitive: true });
   }
 }

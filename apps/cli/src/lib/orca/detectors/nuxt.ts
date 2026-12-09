@@ -58,14 +58,5 @@ async function detectSrcDir(cwd: string): Promise<string> {
  * @returns Whether a folder is there.
  */
 async function dirExists(path: string): Promise<boolean> {
-  return File.of(path)
-    .stat()
-    .then(
-      (entry) => {
-        return entry?.isDirectory === true;
-      },
-      () => {
-        return false;
-      },
-    );
+  return (await File.of(path).stat())?.isDirectory === true;
 }

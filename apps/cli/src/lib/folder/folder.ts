@@ -43,10 +43,6 @@ export type FolderEntry = Readonly<{
    */
   mode: number;
   /**
-   * The size in bytes.
-   */
-  size: number;
-  /**
    * When the entry was last modified, in milliseconds since the epoch.
    */
   mtimeMs: number;
@@ -57,20 +53,54 @@ export type FolderEntry = Readonly<{
 }>;
 
 /**
- * Opens a file to write it in place, creating it, without following a final link, and without
- * waiting: a named pipe opened for writing otherwise blocks until something reads from it. It
- * does not truncate the file: that waits until the open file is known to have no other name.
+ * The mode a sensitive file is written with: readable and writable by its owner only.
  */
-const WRITE_IN_PLACE =
-  constants.O_WRONLY |
-  constants.O_CREAT |
-  (constants.O_NOFOLLOW ?? 0) |
-  (constants.O_NONBLOCK ?? 0);
+const SENSITIVE_MODE = 0o600;
 
 /**
- * The mode a credential is written with when the caller names none.
+ * The mode a shared file is written with: readable by other users and by a container.
  */
-const CREDENTIAL_MODE = 0o600;
+const SHARED_MODE = 0o644;
+
+/**
+ * How a file is written. A sensitive or shared write is replaced atomically, never written
+ * through a link, and has the mode its flag names, so it takes no `mode` of its own.
+ */
+export type WriteOptions = Readonly<{
+  /**
+   * Whether an existing file is refused with `EEXIST` instead of replaced.
+   */
+  exclusive?: boolean;
+}> &
+  (
+    | Readonly<{
+        /**
+         * A secret the CLI writes: mode 0600, replaced atomically, never read or written through
+         * a link.
+         */
+        sensitive: true;
+        shared?: never;
+        mode?: never;
+      }>
+    | Readonly<{
+        /**
+         * A file meant to be read by other users or a container: mode 0644, replaced atomically,
+         * never written through a link.
+         */
+        shared: true;
+        sensitive?: never;
+        mode?: never;
+      }>
+    | Readonly<{
+        sensitive?: false;
+        shared?: false;
+        /**
+         * The mode of the file this writes, less the umask. A file already there keeps its own
+         * mode when none is given.
+         */
+        mode?: number;
+      }>
+  );
 
 /**
  * Opens a file for reading without waiting: a named pipe opened for reading otherwise blocks
@@ -187,8 +217,9 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
 /**
  * A file system confined to one folder. Every path is relative to that folder.
  *
- * Reads (`readIfExists`, `list`, `stat`) answer `undefined` when the path is missing.
- * Every other method throws when the path is missing, except `remove` with `force`.
+ * Reads (`readIfExists`, `list`) answer `undefined` when the path is missing, and `stat` answers
+ * `undefined` when the path is missing or cannot be looked at. Every other method throws when
+ * the path is missing, except `remove` with `force`.
  *
  * The folder itself may be reached through a link: the caller named it. A path inside the
  * folder is resolved with `realpath`, so every link on it is followed, and the result is
@@ -203,8 +234,8 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  *   while they stay inside the folder.
  * - Follow, {@link File.of}: for the user's own file, named by the user. Every link is
  *   followed, wherever it points.
- * - Reject, the `credential` option: for a file holding a secret the CLI writes. No link is
- *   followed, not even one that stays inside the folder.
+ * - Reject, the `sensitive` and `shared` options: for a file the CLI writes that holds a secret
+ *   or that others read. No link is followed, not even one that stays inside the folder.
  *
  * The rules, each with the weakness it answers:
  *
@@ -214,16 +245,16 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * - P2 (CWE-59, CWE-61, CWE-62, CWE-65): a write never lands outside the project. A file with
  *   another name (a hard link) is not written in place: it is replaced through a temporary file
  *   that keeps its mode, so the other name keeps the old content. A file the CLI may not write
- *   is refused with `EACCES` when it is written in place. An `atomic` or credential write
- *   replaces the file by a rename, which needs only the folder to be writable, so a file made
- *   read-only in a folder the user owns is replaced: the folder is the user's, and so is the
- *   decision.
+ *   is refused with `EACCES`. Every write replaces the file by a rename of a temporary file, so
+ *   a reader never sees half of it. A `sensitive` or `shared` write needs only the folder to be
+ *   writable, so a file made read-only in a folder the user owns is replaced: the folder is the
+ *   user's, and so is the decision.
  * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project,
  *   through {@link File.of}.
- * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a credential the CLI writes is never read, written
- *   or given a mode through a link. It is written to a temporary file in the same folder that
- *   has its mode, 0600 unless the caller names another, before it holds anything, then moved
- *   into place in one step.
+ * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a `sensitive` file the CLI writes is never read,
+ *   written or given a mode through a link. It is written to a temporary file in the same folder
+ *   that has its mode, 0600, before it holds anything, then moved into place in one step. A
+ *   `shared` file is written the same way with mode 0644.
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `ELOOP` instead of throwing.
  * - P6 (CWE-755): no raw errno reaches the user. A link loop is refused with `ELOOP` and a
@@ -235,7 +266,7 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  *   equivalence (CWE-41: trailing dots or spaces, 8.3 short names, `:` streams) and junctions
  *   (CWE-1386) are not handled yet.
  *
- * Out of scope (CWE-363, CWE-367), credentials included: another process of the same user that
+ * Out of scope (CWE-363, CWE-367), sensitive files included: another process of the same user that
  * swaps a folder on the path for a link between the check and the open. `O_EXCL` and
  * `O_NOFOLLOW` guard only the last part of a path. Node has no
  * call that opens a path only while it stays inside a folder (`openat2` with
@@ -286,16 +317,15 @@ export class Folder {
    * Reads a UTF-8 text file.
    *
    * @param path - A path relative to the folder.
-   * @param options - Whether the file is a credential, which is never read through a link, and
-   *   the largest file to read.
+   * @param options - Whether the file is sensitive, which is never read through a link.
    * @returns The file's text, or `undefined` when it does not exist.
-   * @throws A refusal when the path leaves the folder, `ELINK` for a credential on a link,
+   * @throws A refusal when the path leaves the folder, `ELINK` for a sensitive file on a link,
    *   `EISDIR` when it is a folder, and `ENOTFILE` when it is anything else that is not a
    *   regular file, such as a named pipe or a device, which could be read from without end.
    */
   async readIfExists(
     path: string,
-    options: { credential?: boolean; maxBytes?: number } = {},
+    options: { sensitive?: boolean } = {},
   ): Promise<string | undefined> {
     return (await this.readBytesIfExists(path, options))?.toString("utf8");
   }
@@ -319,26 +349,21 @@ export class Folder {
    * Reads a file's bytes as they are, for a caller that must put them back unchanged.
    *
    * @param path - A path relative to the folder.
-   * @param options - Whether the file is a credential, which is never read through a link, and
-   *   the largest file to read.
+   * @param options - Whether the file is sensitive, which is never read through a link.
    * @returns The file's bytes, or `undefined` when it does not exist.
-   * @throws A refusal when the path leaves the folder, `ELINK` for a credential on a link,
+   * @throws A refusal when the path leaves the folder, `ELINK` for a sensitive file on a link,
    *   `EISDIR` when it is a folder, and `ENOTFILE` when it is anything else that is not a
    *   regular file.
    */
   async readBytesIfExists(
     path: string,
-    options: { credential?: boolean; maxBytes?: number } = {},
+    options: { sensitive?: boolean } = {},
   ): Promise<Buffer | undefined> {
     try {
-      if (options.credential === true) {
+      if (options.sensitive === true) {
         await this.refuseLinks(path);
       }
-      return await readRegular(
-        await this.resolved(path, true),
-        READ_NOW_NO_FOLLOW,
-        options.maxBytes,
-      );
+      return await readRegular(await this.resolved(path, true), READ_NOW_NO_FOLLOW);
     } catch (error) {
       if (isMissing(error)) {
         return undefined;
@@ -351,32 +376,36 @@ export class Folder {
    * Writes a UTF-8 text file, or bytes as they are, creating its folders and the folder itself
    * when they are missing.
    *
-   * @remarks The file is written in place unless `atomic` is set. With `atomic`, it is written to
-   *   a sibling temporary file and moved into place, so a reader never sees half of it, and a file
-   *   already there keeps its mode unless `mode` is given. A `mode` is given to a file this
-   *   creates, less the umask, and never set on one written in place: a caller that needs an exact
-   *   mode sets it with {@link Folder.chmod} afterwards. A file that has another name, a hard link,
-   *   is never written in place: it is replaced through a temporary file that keeps its mode, so
-   *   the other name keeps what it held. The new file belongs to the user running the CLI.
+   * @remarks The file is written to a sibling temporary file and moved into place, so a reader
+   *   never sees half of it, and a file that has another name, a hard link, keeps what it held
+   *   under the other name. A file already there keeps its mode unless a mode is asked for, by
+   *   `mode`, `sensitive` or `shared`. Without `sensitive` or `shared`, a file the CLI may not
+   *   write is refused with `EACCES`. The new file belongs to the user running the CLI.
    * @param path - A path relative to the folder.
    * @param text - What to write: text, written as UTF-8, or bytes, written unchanged.
-   * @param options - The mode of a file this creates, whether an existing file is refused,
-   *   whether the file is replaced through a temporary file, and whether it is a credential,
-   *   which is never written through a link, not even one that stays inside the folder.
-   * @throws `EEXIST` when `exclusive` is set and the file exists, `ELINK` for a credential on a
-   *   link, `EACCES` for a file the CLI may not write, and a refusal for a path that leaves the
-   *   folder.
+   * @param options - Whether an existing file is refused, and how the file is written: a
+   *   `sensitive` file has mode 0600 and a `shared` file mode 0644, and neither is written
+   *   through a link, not even one that stays inside the folder. Without either, `mode` is the
+   *   mode of the file, less the umask.
+   * @throws `EEXIST` when `exclusive` is set and the file exists, `ELINK` for a sensitive or
+   *   shared file on a link, `EACCES` for a file the CLI may not write, and a refusal for a path
+   *   that leaves the folder.
    */
   async writeText(
     path: string,
     text: string | Uint8Array,
-    options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
+    options: WriteOptions = {},
   ): Promise<void> {
     await mkdir(this.rootDir, { recursive: true });
-    if (options.credential === true) {
+    const exact =
+      options.sensitive === true
+        ? SENSITIVE_MODE
+        : options.shared === true
+          ? SHARED_MODE
+          : undefined;
+    if (exact !== undefined) {
       await this.refuseLinks(path);
     }
-    const atomic = options.atomic === true || options.credential === true;
     if (
       options.exclusive === true &&
       (await Folder.lstatIfExists(await this.resolved(path, false))) !== undefined
@@ -392,39 +421,23 @@ export class Folder {
       }
       throw error;
     });
-    const mode = options.mode ?? (options.credential === true ? CREDENTIAL_MODE : 0o666);
-    const inPlace = options.exclusive !== true && !atomic;
-    if (inPlace) {
-      const present = await Folder.statIfExists(target);
-      if (present !== undefined) {
-        refuseNonFile(target, present, "writes");
-      }
-      if ((present?.nlink ?? 1) <= 1 && (await Folder.writeInPlace(target, text, mode))) {
-        return;
-      }
-      await access(target, constants.W_OK);
-    }
     const existing = await Folder.statIfExists(target);
     if (existing !== undefined) {
       refuseNonFile(target, existing, "writes");
+      if (exact === undefined) {
+        await access(target, constants.W_OK);
+      }
     }
+    const asked = exact ?? options.mode;
     const temporary = `${target}.tmp-${randomUUID()}`;
     try {
-      const handle = await open(
-        temporary,
-        "wx",
-        options.credential === true
-          ? mode
-          : inPlace
-            ? (existing?.mode ?? mode)
-            : (options.mode ?? existing?.mode ?? mode),
-      );
+      const handle = await open(temporary, "wx", asked ?? existing?.mode ?? 0o666);
       try {
-        // A credential gets its mode before it holds anything, so it is never readable with a
+        // An exact mode is set before the file holds anything, so it is never readable with a
         // wider one, and it is moved into place with that mode already set.
-        if (options.credential === true) {
-          await handle.chmod(mode);
-        } else if (existing !== undefined && (inPlace || options.mode === undefined)) {
+        if (exact !== undefined) {
+          await handle.chmod(exact);
+        } else if (existing !== undefined && asked === undefined) {
           await handle.chmod(existing.mode & 0o7777);
         }
         await handle.writeFile(text, "utf8");
@@ -432,7 +445,13 @@ export class Folder {
         await handle.close();
       }
       if (options.exclusive === true) {
-        await Folder.publishExclusive(temporary, target, text, mode, options.credential === true);
+        await Folder.publishExclusive(
+          temporary,
+          target,
+          text,
+          exact ?? asked ?? 0o666,
+          exact !== undefined,
+        );
       } else {
         await rename(temporary, target);
       }
@@ -467,11 +486,13 @@ export class Folder {
    * Describes what is at a path. A link that points inside the folder is followed, and
    * `isLink` says it was one. A link that points outside the folder is described itself, so
    * it is neither a file nor a folder. A link that points nowhere, or round in a loop, is
-   * missing, as `fs.stat` says.
+   * missing, as `fs.stat` says. A path that cannot be looked at, such as one below a file or
+   * in a folder that may not be searched, is missing too.
    *
    * @param path - A path relative to the folder.
-   * @returns What the entry is, or `undefined` when nothing is there.
-   * @throws A refusal when a folder on the path is a link that leaves the folder.
+   * @returns What the entry is, or `undefined` when nothing is there or it cannot be looked at.
+   * @throws `EOUTSIDE` when the path leaves the folder, and `ELINK` when a folder on the path is
+   *   a link that leaves the folder.
    */
   async stat(path: string): Promise<FolderEntry | undefined> {
     try {
@@ -485,15 +506,14 @@ export class Folder {
         isFile: entry.isFile(),
         isLink: own.isSymbolicLink(),
         mode: entry.mode & 0o777,
-        size: entry.size,
         mtimeMs: entry.mtimeMs,
         uid: entry.uid,
       };
     } catch (error) {
-      if (isMissing(error) || isErrno(error, "ELOOP")) {
-        return undefined;
+      if (isErrno(error, "EOUTSIDE") || isErrno(error, "ELINK")) {
+        throw error;
       }
-      throw error;
+      return undefined;
     }
   }
 
@@ -565,17 +585,15 @@ export class Folder {
    *
    * @param from - The current path, relative to the folder.
    * @param to - The new path, relative to the folder.
-   * @param options - Whether to replace something already at `to`.
-   * @throws `EEXIST` when something is at `to` and `overwrite` is not set, a refusal when either
-   *   path leaves the folder, and the copy's error across two file systems, after what it copied
-   *   is removed.
-   * @remarks Without `overwrite`, the check and the move are two steps: something created at `to`
-   *   in between is replaced. Callers move to names only they write, so the race is accepted.
+   * @throws `EEXIST` when something is at `to`, a refusal when either path leaves the folder,
+   *   and the copy's error across two file systems, after what it copied is removed.
+   * @remarks The check and the move are two steps: something created at `to` in between is
+   *   replaced. Callers move to names only they write, so the race is accepted.
    */
-  async move(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<void> {
+  async move(from: string, to: string): Promise<void> {
     const source = await this.resolved(from, false);
     const target = await this.resolved(to, false);
-    if (options.overwrite !== true && (await Folder.lstatIfExists(target)) !== undefined) {
+    if ((await Folder.lstatIfExists(target)) !== undefined) {
       throw Object.assign(new Error(`${to} already exists`), { code: "EEXIST" });
     }
     try {
@@ -785,34 +803,6 @@ export class Folder {
   }
 
   /**
-   * Writes a file in place, creating it. The file is truncated only once the open file is known
-   * to have no other name.
-   *
-   * @param target - The file's absolute path, with every link on it followed.
-   * @param text - What to write.
-   * @param mode - The mode of a file this creates.
-   * @returns True when the file was written, and false, with nothing changed, when it has another
-   *   name (a hard link) and so must be replaced instead.
-   */
-  private static async writeInPlace(
-    target: string,
-    text: string | Uint8Array,
-    mode: number,
-  ): Promise<boolean> {
-    const handle = await open(target, WRITE_IN_PLACE, mode);
-    try {
-      if ((await handle.stat()).nlink > 1) {
-        return false;
-      }
-      await handle.truncate(0);
-      await handle.writeFile(text, "utf8");
-      return true;
-    } finally {
-      await handle.close();
-    }
-  }
-
-  /**
    * The segments of a path relative to the folder, without empty and `.` segments.
    *
    * @param path - A path relative to the folder.
@@ -832,8 +822,8 @@ export class Folder {
 
   /**
    * Refuses a path that passes through a link anywhere below the folder, wherever the link points.
-   * A credential written through a link inside the project lands in whatever file the link names,
-   * such as a page the app serves or a file that is committed.
+   * A sensitive file written through a link inside the project lands in whatever file the link
+   * names, such as a page the app serves or a file that is committed.
    *
    * @param path - A path relative to the folder.
    * @throws `ELINK` when an entry on the path is a link, and `EOUTSIDE` when the path leaves the folder.
@@ -850,7 +840,7 @@ export class Folder {
       if (stats.isSymbolicLink()) {
         throw Object.assign(
           new Error(
-            `${candidate} is a link, and the CLI does not read or write a credential through a link. Replace the link with a real folder or file`,
+            `${candidate} is a link, and the CLI does not read or write a sensitive file through a link. Replace the link with a real folder or file`,
           ),
           { code: "ELINK" },
         );
@@ -898,7 +888,7 @@ export class Folder {
 /**
  * The user's own file, named by its full path, as {@link File.of} gives it. The path is the
  * user's, so every link on it is followed, wherever it points: the follow mode of the policy on
- * {@link Folder}. A credential is the exception, and is never read, written or given a mode
+ * {@link Folder}. A sensitive file is the exception, and is never read, written or given a mode
  * through a link.
  */
 export class File {
@@ -936,17 +926,17 @@ export class File {
    * Reads the file as UTF-8 text, following every link on its path. A device path such as
    * `/dev/stdin` reads whatever it is open to, as long as that is a regular file.
    *
-   * @param options - Whether the file is a credential, which is never read through a link, and
-   *   the largest file to read, checked on the file that was opened.
+   * @param options - Whether the file is sensitive, which is never read through a link, or the
+   *   largest file to read, checked on the file that was opened.
    * @returns The text, or `undefined` when the file does not exist.
-   * @throws `ELINK` for a credential on a link, `EISDIR` when it is a folder, `ENOTFILE`
+   * @throws `ELINK` for a sensitive file on a link, `EISDIR` when it is a folder, `ENOTFILE`
    *   when it is not a regular file, and `EFBIG` when it is larger than `maxBytes`.
    */
   async readIfExists(
-    options: { credential?: boolean; maxBytes?: number } = {},
+    options: { sensitive: true } | { sensitive?: false; maxBytes?: number } = {},
   ): Promise<string | undefined> {
-    if (options.credential === true) {
-      return this.folder.readIfExists(this.name, options);
+    if (options.sensitive === true) {
+      return this.folder.readIfExists(this.name, { sensitive: true });
     }
     try {
       return (await readRegular(this.path, READ_NOW, options.maxBytes)).toString("utf8");
@@ -960,22 +950,19 @@ export class File {
 
   /**
    * Writes the file, as {@link Folder.writeText} does. A link on the path is followed, wherever
-   * it points, and the file it reaches is written. A credential or an `exclusive` write never
-   * follows a link: it is written in the file's own directory, which refuses one. A link that
+   * it points, and the file it reaches is written. A sensitive, shared or `exclusive` write
+   * never follows a link: it is written in the file's own directory, which refuses one. A link that
    * points to nothing yet is followed only while it stays in the file's own folder, and refused
    * with `ELINK` when it leads out of it: no caller writes through such a link, and creating a
    * file wherever a link names is the one step the follow mode does not take.
    *
    * @param text - What to write.
    * @param options - As {@link Folder.writeText} takes them.
-   * @throws When `exclusive` is set and the file exists, or a credential or `exclusive` write
-   *   meets a link.
+   * @throws When `exclusive` is set and the file exists, or a sensitive, shared or `exclusive`
+   *   write meets a link.
    */
-  async writeText(
-    text: string,
-    options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
-  ): Promise<void> {
-    if (options.credential === true || options.exclusive === true) {
+  async writeText(text: string, options: WriteOptions = {}): Promise<void> {
+    if (options.sensitive === true || options.shared === true || options.exclusive === true) {
       await this.folder.writeText(this.name, text, options);
       return;
     }
@@ -994,11 +981,10 @@ export class File {
 
   /**
    * Describes what the path names, following every link on it, so `isLink` is false. A path
-   * whose links go round in a loop names nothing, so it counts as missing.
+   * whose links go round in a loop names nothing, so it counts as missing, and so does a path
+   * that cannot be looked at, such as one in a folder that may not be searched.
    *
-   * @returns What the entry is, or `undefined` when nothing is there.
-   * @throws When the path cannot be looked at for another reason, such as a folder on it that
-   *   may not be searched: a caller decides whether that counts as missing.
+   * @returns What the entry is, or `undefined` when nothing is there or it cannot be looked at.
    */
   async stat(): Promise<FolderEntry | undefined> {
     try {
@@ -1008,32 +994,28 @@ export class File {
         isFile: entry.isFile(),
         isLink: false,
         mode: entry.mode & 0o777,
-        size: entry.size,
         mtimeMs: entry.mtimeMs,
         uid: entry.uid,
       };
-    } catch (error) {
-      if (isMissing(error) || isErrno(error, "ELOOP")) {
-        return undefined;
-      }
-      throw error;
+    } catch {
+      return undefined;
     }
   }
 
   /**
    * Sets the file's permission bits, following every link on its path, as {@link File.stat}
-   * follows it. A credential is never set through a link.
+   * follows it. A sensitive file is never set through a link.
    *
    * @param mode - The permission bits to set.
-   * @param options - Whether the file is a credential, which is refused when it is a link.
-   * @throws When the file is missing, and `ELINK` when a credential is a link.
+   * @param options - Whether the file is sensitive, which is refused when it is a link.
+   * @throws When the file is missing, and `ELINK` when a sensitive file is a link.
    */
-  async chmod(mode: number, options: { credential?: boolean } = {}): Promise<void> {
-    if (options.credential === true) {
+  async chmod(mode: number, options: { sensitive?: boolean } = {}): Promise<void> {
+    if (options.sensitive === true) {
       if ((await lstat(this.path)).isSymbolicLink()) {
         throw Object.assign(
           new Error(
-            `${this.path} is a link, and the CLI does not set a credential's mode through a link. Replace the link with a real file`,
+            `${this.path} is a link, and the CLI does not set a sensitive file's mode through a link. Replace the link with a real file`,
           ),
           { code: "ELINK" },
         );

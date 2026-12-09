@@ -3,7 +3,6 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
-import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 
 import { File, Folder } from "@/lib/folder";
@@ -256,7 +255,7 @@ export async function assertLocalStateWritable(cwd: string): Promise<WritablePat
 
 /**
  * Writes the passwd and group files that give a container the caller's user and group. They
- * are written as credentials, never through a link, so a link a repository planted under their
+ * are written as shared files, never through a link, so a link a repository planted under their
  * fixed names cannot make the CLI overwrite another file, such as `.env.local`.
  *
  * @param cwd - The directory the server runs from.
@@ -283,12 +282,12 @@ export async function ensureContainerIdentity(
       `zitadel-local:x:${String(user.uid)}:${String(gid)}:Zitadel local user:/tmp:/usr/sbin/nologin`,
       "",
     ].join("\n"),
-    { mode: 0o644, credential: true },
+    { shared: true },
   );
   await folder.writeText(
     LOCAL_CONTAINER_GROUP_FILE,
     ["root:x:0:", "nonroot:x:65532:", `zitadel-local:x:${String(gid)}:`, ""].join("\n"),
-    { mode: 0o644, credential: true },
+    { shared: true },
   );
   return {
     uid: user.uid,
@@ -326,25 +325,14 @@ export async function findUpward(
  *
  * @param path - The file's absolute path.
  * @returns `true` when the file is there and is the caller's own.
- * @throws A {@link LocalServerError} when the file cannot be looked at for a reason other than being missing.
  */
 async function isOwnFile(path: string): Promise<boolean> {
-  try {
-    const entry = await File.of(path).stat();
-    if (entry === undefined) {
-      return false;
-    }
-    // Windows reports no uid; existence is all there is to check.
-    return process.getuid === undefined || entry.uid === process.getuid();
-  } catch (error) {
-    // Only a missing path means "not here". Local state that exists but
-    // cannot be read is still the nearest one, and walking past it would
-    // pick a parent's server or credential instead.
-    throw new LocalServerError("record-unreadable", "E_VALIDATION", `${path} cannot be read`, {
-      path,
-      cause: errorMessage(error),
-    });
+  const entry = await File.of(path).stat();
+  if (entry === undefined) {
+    return false;
   }
+  // Windows reports no uid; existence is all there is to check.
+  return process.getuid === undefined || entry.uid === process.getuid();
 }
 
 /**
@@ -453,8 +441,7 @@ export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadat
   const folder = await Folder.create(cwd);
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
-    mode: 0o600,
-    credential: true,
+    sensitive: true,
   });
 }
 
@@ -613,16 +600,7 @@ async function normalizeRuntimeMetadata(
   const moved =
     movedFrom !== undefined &&
     recordedDataDir !== ownDataDir &&
-    (await File.of(movedFrom)
-      .stat()
-      .then(
-        (entry) => {
-          return entry === undefined;
-        },
-        () => {
-          return false;
-        },
-      ));
+    (await File.of(movedFrom).stat()) === undefined;
   const base = {
     schema_version: 1 as const,
     port: input.port,

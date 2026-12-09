@@ -79,7 +79,7 @@ export class ProjectSecret {
    * @throws {Error} When the file lacks a required field.
    */
   static async read(cwd: string): Promise<ProjectSecret> {
-    const text = await Folder.of(cwd).readIfExists(PATH, { credential: true });
+    const text = await Folder.of(cwd).readIfExists(PATH, { sensitive: true });
     if (text === undefined) {
       throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
         hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",

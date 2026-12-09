@@ -20,12 +20,11 @@ export class EditOp extends Operation<"edit"> {
   }
 
   /**
-   * @returns The file as the edit leaves it, written atomically with its own mode.
+   * @returns The file as the edit leaves it, written with its own mode.
    */
   protected change(source: Source): Change {
     return this.file(source, this.op.edit(source.before), {
       mode: source.entry?.mode,
-      atomic: true,
     });
   }
 }

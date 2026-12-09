@@ -176,7 +176,7 @@ export class Workspace {
     const reported = isUnchanged ? undefined : dependency;
 
     if (isHealing && !this.dryRun) {
-      await SecretFile.enforceMode(path, mode, { credential: this.isSecret(path) });
+      await SecretFile.enforceMode(path, mode, { sensitive: this.isSecret(path) });
     }
     if (!isUnchanged && !this.dryRun) {
       await this.store(change);
@@ -194,11 +194,15 @@ export class Workspace {
    * Writes the file, and the directories above it that do not exist yet.
    */
   private async store(change: FileChange): Promise<void> {
-    const { path, next, mode, atomic = false } = change;
-    const credential = this.isSecret(path);
-    await this.files.writeText(relative(this.cwd, path), next, { mode, atomic, credential });
+    const { path, next, mode } = change;
+    const sensitive = this.isSecret(path);
+    await this.files.writeText(
+      relative(this.cwd, path),
+      next,
+      sensitive ? { sensitive: true } : { mode },
+    );
     if (mode !== undefined) {
-      await SecretFile.enforceMode(path, mode, { credential });
+      await SecretFile.enforceMode(path, mode, { sensitive });
     }
   }
 

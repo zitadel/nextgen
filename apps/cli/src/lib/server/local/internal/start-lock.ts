@@ -70,7 +70,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
 }
 
 /**
- * Creates the file exclusively and writes the owner into it. The file is a credential write: it
+ * Creates the file exclusively and writes the owner into it. The file is a sensitive write: it
  * is private to the user, never written through a link, and put in place whole, so a file that
  * could not be written is not left behind empty.
  *
@@ -78,7 +78,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
  * @throws `EEXIST` when the file exists.
  */
 async function createOwned(file: string): Promise<void> {
-  await File.of(file).writeText(String(process.pid), { exclusive: true, credential: true });
+  await File.of(file).writeText(String(process.pid), { exclusive: true, sensitive: true });
 }
 
 /** How long a lock may stay without an owner in it before it is taken to be abandoned: far longer than writing a pid takes. */
@@ -90,12 +90,8 @@ export const UNWRITTEN_LOCK_MS = 10_000;
  * is left alone; one that stays so is a start that died between the two.
  */
 async function isUnwritten(lockFile: string): Promise<boolean> {
-  try {
-    const entry = await File.of(lockFile).stat();
-    return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
-  } catch {
-    return false;
-  }
+  const entry = await File.of(lockFile).stat();
+  return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
 }
 
 /**
@@ -197,7 +193,7 @@ async function acquireLock(lockFile: string, options: LockOptions): Promise<() =
 async function readOwner(lockFile: string): Promise<number | undefined> {
   try {
     const pid = Number.parseInt(
-      (await File.of(lockFile).readIfExists({ credential: true })) ?? "",
+      (await File.of(lockFile).readIfExists({ sensitive: true })) ?? "",
       10,
     );
     if (Number.isInteger(pid) && pid > 0) {

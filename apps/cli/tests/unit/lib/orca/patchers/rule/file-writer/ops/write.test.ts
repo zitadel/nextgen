@@ -14,7 +14,7 @@ function workspaceIn(cwd: string, force = false) {
 }
 
 describe("WriteOp", () => {
-  it("asks for the file whole, written atomically with its mode", async ({ dir }) => {
+  it("asks for the file whole, with its mode", async ({ dir }) => {
     const change = await new WriteOp({
       kind: "write",
       path: "a.txt",
@@ -28,7 +28,6 @@ describe("WriteOp", () => {
       before: undefined,
       next: "c",
       mode: 0o600,
-      atomic: true,
     });
   });
 

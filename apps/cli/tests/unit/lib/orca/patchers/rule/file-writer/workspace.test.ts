@@ -123,20 +123,6 @@ describe("Workspace", () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it("writes atomically without leaving a temporary file behind", async ({ dir }) => {
-    const path = join(dir, "x");
-
-    await workspaceIn(dir).commit({
-      kind: "file",
-      path,
-      before: undefined,
-      next: "n",
-      atomic: true,
-    });
-
-    expect(await readdir(dir)).toEqual(["x"]);
-  });
-
   it("sets the mode of what it writes", async ({ dir }) => {
     const path = join(dir, "secret");
 

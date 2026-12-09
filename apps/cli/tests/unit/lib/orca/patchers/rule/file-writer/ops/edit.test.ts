@@ -22,7 +22,7 @@ describe("EditOp", () => {
       edit: (source) => `${source}+`,
     }).plan(workspaceIn(dir));
 
-    expect(change).toMatchObject({ before: "held", next: "held+", atomic: true });
+    expect(change).toMatchObject({ before: "held", next: "held+" });
   });
 
   it("hands the edit undefined when the file is not there", async ({ dir }) => {

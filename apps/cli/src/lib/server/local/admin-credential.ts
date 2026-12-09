@@ -85,7 +85,7 @@ export async function findLocalAdminFor(
 /** Reads the local admin credential, or `undefined` when `start` never wrote one. */
 export async function readLocalAdmin(cwd: string): Promise<LocalAdmin | undefined> {
   const raw = await Folder.of(cwd)
-    .readIfExists(LOCAL_ADMIN_FILE, { credential: true })
+    .readIfExists(LOCAL_ADMIN_FILE, { sensitive: true })
     .catch((error: unknown) => {
       // Only a missing file means `start` never created the admin. A file that
       // exists but cannot be read is still the credential the server imported,
@@ -179,9 +179,9 @@ export async function ensureLocalAdmin(
   await Folder.of(cwd).writeText(
     LOCAL_ADMIN_USER_FILE,
     `${JSON.stringify(bootstrapUserDocument({ ...admin, project_id: PLATFORM_PROJECT_ID, schema_url: schemaUrl }), null, 2)}\n`,
-    { mode: 0o644, atomic: true, credential: true },
+    { shared: true },
   );
-  await SecretFile.enforceMode(userFile, 0o644, { credential: true });
+  await SecretFile.enforceMode(userFile, 0o644, { sensitive: true });
 
   return { admin, userFile };
 }
@@ -221,9 +221,8 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
 async function writePrivateIfAbsent(cwd: string, content: string): Promise<boolean> {
   try {
     await Folder.of(cwd).writeText(LOCAL_ADMIN_FILE, content, {
-      mode: 0o600,
       exclusive: true,
-      credential: true,
+      sensitive: true,
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
@@ -231,6 +230,6 @@ async function writePrivateIfAbsent(cwd: string, content: string): Promise<boole
     }
     throw error;
   }
-  await SecretFile.enforceMode(join(cwd, LOCAL_ADMIN_FILE), 0o600, { credential: true });
+  await SecretFile.enforceMode(join(cwd, LOCAL_ADMIN_FILE), 0o600, { sensitive: true });
   return true;
 }
