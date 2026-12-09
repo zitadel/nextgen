@@ -71,18 +71,6 @@ declare module "h3" {
   }
 }
 
-declare module "@nuxt/schema" {
-  interface RequestEventContext {
-    /**
-     * The verified session of the request, as {@link H3EventContext.zitadelAuth} declares it.
-     *
-     * Nuxt types the event `useRequestEvent()` returns with its own context, not h3's, so the
-     * plugin reads the session through this declaration.
-     */
-    zitadelAuth?: ZitadelAuthResult;
-  }
-}
-
 /**
  * Builds the request headers sent to the backend.
  *

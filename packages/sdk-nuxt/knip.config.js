@@ -1,6 +1,6 @@
 export default {
   entry: [
-    "build.config.ts",
+    "tsdown.config.ts",
     "src/index.ts",
     "src/module.ts",
     "src/server.ts",

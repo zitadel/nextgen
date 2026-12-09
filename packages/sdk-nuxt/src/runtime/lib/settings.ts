@@ -1,15 +1,3 @@
-declare module "@nuxt/schema" {
-  interface RuntimeConfig {
-    /**
-     * The module's private settings, read when the server runs.
-     *
-     * Nuxt types a namespace it does not know as `unknown`, so the module declares it; the keys are
-     * read one by one, each checked before use.
-     */
-    zitadel?: Record<string, unknown>;
-  }
-}
-
 /**
  * The backend URL used when no other source names one.
  *

@@ -25,8 +25,10 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 
 ## The build
 
-- Build with `@nuxt/module-builder` (`nuxt-module-build build`): it bundles `src/module.ts` and
-  ships `src/runtime` file by file for the app to compile; the other entries are in `build.config.ts`.
-- List a new entry in `build.config.ts` and `knip.config.js`; Knip cannot read the builder's entries.
-- Keep `#imports` mapped to Nuxt's app types in `tsconfig.json`: the builder declares `src/runtime`
-  with those options only, so `src/shims.d.ts` does not reach it.
+- Build with `@nuxt/module-builder` v2 (`tsdown.config.ts`, its `builder()` plugin): it bundles
+  `src/module.ts` and ships `src/runtime` file by file for the app to compile.
+- List a new entry in `tsdown.config.ts` and `knip.config.js`; Knip cannot read the builder's entries.
+- Keep module code (`src/*.ts` and what it imports by value) loadable by Node: relative imports
+  carry `.ts`. `nuxt-module-build prepare` lists each violation.
+- `tsconfig.json` references the parts `dev:prepare` generates in `.nuxt`; a task that loads it
+  depends on `dev:prepare`. Never add a `declare module "#imports"` stub: it would replace Nuxt's.

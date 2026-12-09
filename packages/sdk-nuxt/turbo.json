@@ -13,21 +13,31 @@
     // edge specs run the cases of @zitadel/server-sdk-contract, whose
     // typecheck edge puts its source in this task's hash.
     "typecheck": {
-      "dependsOn": ["build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": ["dev:prepare", "build", "@zitadel/server-sdk-contract#typecheck"]
+    },
+    // `nuxt-module-build prepare` writes the tsconfigs that tsconfig.json
+    // references (.nuxt), so every tool that loads it reads them. Uncached:
+    // the generated files hold this checkout's absolute paths.
+    "dev:prepare": {
+      "cache": false,
+      "outputs": [".nuxt/**"]
+    },
+    "lint": {
+      "dependsOn": ["dev:prepare"]
     },
     // @zitadel/demo-nuxt#build resolves modules from this dist. This build is
     // the only one that writes the dist (the release graph packs it too), and
     // demo-nuxt's build waits for it through its edge.
     "build": {
-      "dependsOn": ["@zitadel/components#build", "@zitadel/sdk-core#build", "@zitadel/sdk-vue#build"]
+      "dependsOn": ["dev:prepare", "@zitadel/components#build", "@zitadel/sdk-core#build", "@zitadel/sdk-vue#build"]
     },
     "test": {
-      "dependsOn": ["@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": ["dev:prepare", "@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
     // The declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.
     "dev": {
-      "dependsOn": ["@zitadel/components#build", "@zitadel/sdk-core#build", "@zitadel/sdk-vue#build"]
+      "dependsOn": ["dev:prepare", "@zitadel/components#build", "@zitadel/sdk-core#build", "@zitadel/sdk-vue#build"]
     }
   }
 }

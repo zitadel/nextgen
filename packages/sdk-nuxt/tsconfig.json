@@ -1,19 +1,25 @@
 {
-  "extends": "./tsconfig.spec.json",
-  // `nuxt-module-build build` declares src/runtime with these options only: `#imports` resolves to
-  // Nuxt's app types, where src/shims.d.ts stands in for them everywhere else.
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "paths": {
-      "#imports": ["./node_modules/nuxt/dist/app/index.d.ts"]
-    }
+    // The builder emits the declarations from each part's program, which includes Nuxt's own
+    // generated .nuxt/components.plugin.mjs; its inferred default export cannot be named (TS2883),
+    // and with noEmitOnError that one error would stop every declaration. The builder fails the
+    // build on an error in any declaration it writes.
+    "noEmitOnError": false,
+    // Each part is checked as an app that installs the module sees it, which reads the workspace
+    // packages from their built dist (each package type-checks its own sources).
+    "customConditions": [],
+    "types": ["node"]
   },
-  "include": [
-    "*.config.mts",
-    "*.config.ts",
-    "scripts/**/*.ts",
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "tests/**/*.ts",
-    "tests/**/*.tsx"
-  ]
+  // The parts `nuxt-module-build prepare` generates in .nuxt type each file as an app that installs
+  // the module sees it; the build declares each file with the part that includes it.
+  "references": [
+    { "path": "./.nuxt/tsconfig.node.json" },
+    { "path": "./.nuxt/tsconfig.app.json" },
+    { "path": "./.nuxt/tsconfig.server.json" },
+    { "path": "./.nuxt/tsconfig.shared.json" },
+    { "path": "./tsconfig.test.json" }
+  ],
+  "files": [],
+  "exclude": ["dist", "node_modules", "docs", "test-output"]
 }
