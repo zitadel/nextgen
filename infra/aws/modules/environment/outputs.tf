@@ -37,3 +37,27 @@ output "datadog_secret_arns" {
   description = "Secrets the apply job fills with the Datadog API key."
   value       = [module.logs_euc1.datadog_secret_arn, module.logs_use1.datadog_secret_arn]
 }
+
+output "networks" {
+  description = "The VPC per region, for what runs beside the databases (modules/app)."
+  value = {
+    euc1 = {
+      vpc_id              = module.net_euc1.vpc_id
+      cidr                = module.net_euc1.cidr
+      internet_gateway_id = module.net_euc1.internet_gateway_id
+    }
+    use1 = {
+      vpc_id              = module.net_use1.vpc_id
+      cidr                = module.net_use1.cidr
+      internet_gateway_id = module.net_use1.internet_gateway_id
+    }
+  }
+}
+
+output "database_security_group_ids" {
+  description = "The clusters' security groups per region, which modules/app opens to its tasks."
+  value = {
+    euc1 = [module.cp_euc1.security_group_id, module.cell_eu1.security_group_id]
+    use1 = [module.cp_use1.security_group_id, module.cell_us1.security_group_id]
+  }
+}

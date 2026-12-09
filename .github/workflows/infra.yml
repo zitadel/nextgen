@@ -95,6 +95,7 @@ jobs:
         env:
           TF_VAR_account_id: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_ACCOUNT_ID || matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || matrix.root == 'aws/org' && secrets.AWS_ORG_ACCOUNT_ID || '' }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+          TF_VAR_staging_allowed_cidrs: ${{ vars.STAGING_ALLOWED_CIDRS || '[]' }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
           tofu -chdir="infra/${{ matrix.root }}" plan -lock=false -out=plan.bin >/dev/null
@@ -172,6 +173,7 @@ jobs:
         env:
           TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+          TF_VAR_staging_allowed_cidrs: ${{ vars.STAGING_ALLOWED_CIDRS || '[]' }}
           TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
