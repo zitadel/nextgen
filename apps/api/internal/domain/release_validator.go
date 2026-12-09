@@ -10,6 +10,21 @@ import (
 	"github.com/ianlancetaylor/jsonschema"
 )
 
+// mfaFlowNeeds is the passkey action each purpose needs under mfa_enabled,
+// and the outcomes the walk does not follow under the purpose. Some change
+// the purpose (applyOutcomeFlip in the flow engine). Under login, only an SSO
+// collision or a passkey registration raises user_already_exists, so a typed
+// sign-in never takes it. The engine never raises user_not_found under
+// register (dispatchChallenges).
+var mfaFlowNeeds = []struct {
+	purpose FlowDefinitionPurpose
+	kind    FlowActionKind
+	skipped []string
+}{
+	{FlowDefinitionPurposeLogin, FlowActionKindPasskey, []string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound, FlowImplicitOutcomeUserAlreadyExists}},
+	{FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister, []string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound}},
+}
+
 // ValidateRelease checks the rules that hold between a release's revisions.
 // Rules are called directly: the spec's error sets are inferred from static
 // calls only.
@@ -195,21 +210,6 @@ func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, fl
 		}
 	}
 	return nil
-}
-
-// mfaFlowNeeds is the passkey action each purpose needs under mfa_enabled,
-// and the outcomes the walk does not follow under the purpose. Some change
-// the purpose (applyOutcomeFlip in the flow engine). Under login, only an SSO
-// collision or a passkey registration raises user_already_exists, so a typed
-// sign-in never takes it. The engine never raises user_not_found under
-// register (dispatchChallenges).
-var mfaFlowNeeds = []struct {
-	purpose FlowDefinitionPurpose
-	kind    FlowActionKind
-	skipped []string
-}{
-	{FlowDefinitionPurposeLogin, FlowActionKindPasskey, []string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound, FlowImplicitOutcomeUserAlreadyExists}},
-	{FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister, []string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound}},
 }
 
 // validateReleaseMFAFlow requires each purpose in mfaFlowNeeds that the flow
