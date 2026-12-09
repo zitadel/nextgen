@@ -134,7 +134,7 @@ func main() {
 	// process: its configuration is rendered first, from the deployment's
 	// environment as it came.
 	if servingArgs(os.Args[1:]) && leadsPlatform() && !notProvisioned(cellID()) {
-		b, err := prepareBeside(startEnv)
+		b, err := prepareBeside(startEnv, "")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "launcher: the control plane beside this cell:", err)
 			os.Exit(64)
@@ -145,7 +145,7 @@ func main() {
 	// the control plane's database. A read side that cannot be set up is
 	// no reason not to serve: the lead answers those reads then.
 	if servingArgs(os.Args[1:]) && readsPlatform() && !notProvisioned(cellID()) {
-		b, err := prepareReader(startEnv, platformCopyDSN())
+		b, err := prepareBeside(startEnv, platformCopyDSN())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "launcher: platform reads go to the lead, the read side beside this cell could not be set up:", err)
 		}
