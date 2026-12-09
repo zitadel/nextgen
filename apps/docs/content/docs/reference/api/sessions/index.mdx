@@ -12,7 +12,7 @@ the lifetimes.
 A sign-in ends in a session: exchange the handoff token that an
 [authentication attempt](/docs/reference/api/authentication-attempts) returns.
 From then on the browser holds the session cookie. Your app reads the session
-with `GET /sessions/me` and signs the user out with `DELETE /sessions/me`.
+with `GET /projects/{project_id}/sessions/me` and signs the user out with `DELETE /projects/{project_id}/sessions/me`.
 Operators use the by-ID and query operations with a project secret.
 
 <Operations />

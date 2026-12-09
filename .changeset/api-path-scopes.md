@@ -11,4 +11,6 @@
 
 The generated TypeScript client takes the project as the argument after the client, `createTeam(client, projectId, body)` or `api.createTeam(projectId, body)`, in place of `{ project_id }` in the params. The SDKs' session proxy reads and signs out at `/projects/{project_id}/sessions/me`, and `zitadel api` fills the leading `project_id` from the linked project, so `zitadel api getUser usr_1` still works; give the project first to name another one.
 
+**Upgrading the Go client (`go.zitadel.com/zitadel/v5`):** most `*Params` structs gain a required `ProjectID`, and the platform's resources move to the `*Platform*` methods (`CreatePlatformUser`, `QueryPlatformTeams`, …). Code that leaves `ProjectID` out still compiles, so a client made by `api.New` refuses such a request with `api.ErrEmptyPathParam` before it is sent, rather than letting it come back as the operation's typed NotFound with no error. Set `ProjectID` on every call, and treat that error as a bug in the caller, never as a resource that is gone.
+
 Zitadel Cloud routes by the path alone: platform paths go to the control plane, project paths to the project's cell.

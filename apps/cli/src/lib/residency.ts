@@ -3,6 +3,9 @@ import { ZitadelError } from "@/lib/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { Questions } from "@/lib/ui/questions";
 
+/** The page that says what a residency covers, and that platform data is not part of it. */
+const RESIDENCY_DOCS = "https://preview.zitadel.com/docs/concepts/data-residency";
+
 /**
  * What choosing a project's residency takes.
  */
@@ -70,14 +73,14 @@ export async function chooseResidency(choice: ResidencyChoice): Promise<string |
       "E_VALIDATION",
       `${where} needs to know where to keep the project's data`,
       {
-        hint: `${retry} with --residency set to one of: ${ids.join(", ")}. It cannot be changed later.`,
+        hint: `${retry} with --residency set to one of: ${ids.join(", ")}. It cannot be changed later; ${RESIDENCY_DOCS} says what each covers.`,
         details: { residencies: ids, server },
       },
     );
   }
   return ask.select({
     name: "residency",
-    message: "Where should the project's data be kept? It cannot be changed later.",
+    message: `Where should the project's data be kept? It cannot be changed later (${RESIDENCY_DOCS}).`,
     options: offered.residencies.map((residency) => {
       return { value: residency.id, label: `${residency.name} (${residency.id})` };
     }),

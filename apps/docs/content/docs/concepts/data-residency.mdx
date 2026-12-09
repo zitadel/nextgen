@@ -1,0 +1,41 @@
+---
+title: Data residency
+description: Where Zitadel Cloud keeps a project's data, what a residency covers, and what it does not.
+---
+
+In Zitadel Cloud, every project is created in a data residency: the legal area its data is kept in. You choose it when you create the project, in the console's new-project card or with `zitadel setup --residency`, and it cannot be changed later. A self-hosted server offers no residencies. It keeps every project where it runs, and a create that names one is refused with `proj.residency_unsupported`.
+
+## The residencies
+
+| Residency | ID | Where the data is kept |
+| --- | --- | --- |
+| European Union | `eu` | Frankfurt, Germany |
+| United States | `us` | Washington, D.C. area, United States |
+
+`GET /platform/residencies` lists the residencies a server offers, and whether a create must name one. `European Union` means the EU only: the United Kingdom and Switzerland are not offered as residencies, and a project in `eu` is not kept in either.
+
+## What a residency covers
+
+A residency covers the data inside the project, which is what your applications' users create and use:
+
+- the project's users, their profiles, passkeys, passwords and identity links,
+- their sessions, consents and sign-in attempts,
+- the project's teams, role assignments, schemas, flows, policies, variables, releases and deployments,
+- the project's event log.
+
+All of it is stored, and served, in the residency's region.
+
+## What a residency does not cover
+
+Zitadel's own platform data is not part of any project's residency. It is kept in the European Union, and read-only copies of it are held in every region Zitadel Cloud runs in, so that each region can check a console sign-in or a personal access token next to the request. Platform data is:
+
+- the accounts that sign in to the console, the CLI and MCP, with their emails and profiles: your own console account and your team's,
+- who is a member of which project, and with which role,
+- the email addresses invitations to a project are sent to,
+- each project's name, ID, origins and residency, which Zitadel needs to route a request to the right region.
+
+Keep end-user data out of project names and origins for that reason.
+
+## Choosing a residency
+
+Choose by where your applications' users are and which rules their data falls under. Nothing is preselected, in the console or in the CLI, because the choice cannot be undone: a project cannot move to another residency. To keep data elsewhere, create a new project in that residency.

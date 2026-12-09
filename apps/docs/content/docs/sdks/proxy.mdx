@@ -5,7 +5,7 @@ description: Why framework SDKs proxy Zitadel requests through the app origin.
 
 The SDK proxy is a route on your app's own origin, `/__nextgen/*`, that forwards the browser's Zitadel requests to the Zitadel backend. Same-origin means the request goes to the same scheme, host and port as your app's page.
 
-For Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router and TanStack Start, the SDK middleware proxies `/__nextgen/*` requests to the Zitadel backend, validates the session token, and redirects unauthenticated users away from protected routes. Zitadel issues encrypted session tokens, so the middleware checks each one against `GET /sessions/me`.
+For Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router and TanStack Start, the SDK middleware proxies `/__nextgen/*` requests to the Zitadel backend, validates the session token, and redirects unauthenticated users away from protected routes. Zitadel issues encrypted session tokens, so the middleware checks each one against `GET /projects/{project_id}/sessions/me`.
 
 Only Zitadel's refusal signs a user out. When that check answers `401`, or `404` for a session that is gone, the middleware clears the session cookie. When it gets no answer it can act on (Zitadel answers `5xx`, does not answer in time, or cannot be reached), the middleware keeps the cookie and renders the request signed out, and a protected route answers `503 Service Unavailable` instead of sending a user who may well be signed in to the login page. The next request checks again.
 
