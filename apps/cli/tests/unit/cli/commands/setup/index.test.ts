@@ -103,7 +103,7 @@ const BUNDLED_VERSION = String(LocalRuntime.bundledVersion());
  * A server URL nothing answers on, for a runtime record of a server that is
  * not running.
  */
-const DOWN_SERVER_URL = "http://localhost:9";
+const DOWN_SERVER_URL = "http://127.0.0.1:9";
 
 /**
  * A Google client id of the shape Google issues.
