@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { copyFile, stat, utimes, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { File, Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { Git } from "./git";
 import type { Check } from "./operation";
 import { CurrentCommit } from "./operations/current-commit";
@@ -36,20 +35,13 @@ export class StagingArea {
    * A failure to remove it is dropped: by then the work is done, and a commit
    * that landed must not be reported as failed because a temporary file was
    * briefly held open (as Windows Defender does).
-   *
-   * @param git - The git whose directory the staging area is for.
-   * @param work - What to do with the staging area.
-   * @returns What `work` returns.
-   * @throws Whatever `work` throws, and the failure to make the staging area.
    */
   static async temporary<T>(git: Git, work: (staging: StagingArea) => Promise<T>): Promise<T> {
-    const temporaries = Folder.of(tmpdir());
-    const scratch = `git-staging-${randomUUID()}`;
-    await temporaries.mkdir(scratch, { private: true });
+    const scratch = await mkdtemp(join(tmpdir(), "git-staging-"));
     try {
-      return await work(new StagingArea(git, join(temporaries.rootDir, scratch, "index")));
+      return await work(new StagingArea(git, join(scratch, "index")));
     } finally {
-      await temporaries.remove(scratch, { recursive: true, force: true }).catch(() => {
+      await rm(scratch, { recursive: true, force: true }).catch(() => {
         return undefined;
       });
     }
