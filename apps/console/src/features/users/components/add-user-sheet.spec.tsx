@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { scopedPath, TEST_PROJECT_ID } from "@/test/project-scope.fixture";
+import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "@/router";
 
@@ -53,17 +53,6 @@ function stubSchemas(schemas: Record<string, Record<string, unknown>>) {
           schema: body,
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         })),
-      }),
-    ),
-    // After create the sheet reads the project for its name and invitation
-    // login URL before offering the activation step.
-    http.get(`http://localhost/api/v1/projects/${TEST_PROJECT_ID}`, () =>
-      HttpResponse.json({
-        id: TEST_PROJECT_ID,
-        name: "Test project",
-        origins: [],
-        created_at: "2026-07-01T00:00:00Z",
-        updated_at: "2026-07-01T00:00:00Z",
       }),
     ),
   );
@@ -305,6 +294,31 @@ describe("add user sheet", () => {
         givenName: "Maya",
       },
     });
+  });
+
+  it("closes after create and never offers an in-sheet activation invite", async () => {
+    // Activation mint/replace/cancel lives on the user Authentication tab
+    // (`UserActivationInvite`), not in this sheet.
+    stubSchemas({ sch_business: BUSINESS });
+    let posts = 0;
+    server.use(
+      http.post(USERS_URL, () => {
+        posts += 1;
+        return HttpResponse.json({ id: "user_1", display: "maya@acme.com" }, { status: 201 });
+      }),
+      http.post("http://localhost/api/v1/invitations", () => {
+        throw new Error("add-user sheet must not mint invitations");
+      }),
+    );
+    await openSheet();
+
+    await userEvent.type(await screen.findByLabelText("Email"), "maya@acme.com");
+    await userEvent.click(screen.getByRole("button", { name: "Add user" }));
+
+    await waitFor(() => expect(posts).toBe(1));
+    expect(screen.queryByRole("heading", { name: "Add user" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Invite to activate" })).not.toBeInTheDocument();
+    expect(await screen.findByText("maya@acme.com added")).toBeInTheDocument();
   });
 
   it("drains every schema page so the picker offers the full set", async () => {
