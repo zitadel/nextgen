@@ -271,22 +271,29 @@ export class Orca {
         ? undoScaffold(cwd, before, workspace)
         : new Folder(dirname(created)).remove(basename(created), { recursive: true, force: true });
     };
-    // The scaffolder lookup, which throws for an unknown framework, is inside
-    // the same undo as the scaffold itself.
-    try {
-      await this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
-      await workspace?.moveInto();
-      return {
-        facts: await this.detect(cwd, framework),
-        undo,
-        keep: async () => {
-          await workspace?.drop();
-        },
-      };
-    } catch (error) {
-      await undo();
-      throw error;
-    }
+    // Starting from a resolved promise puts the scaffolder lookup, which throws
+    // for an unknown framework, under the same undo as the scaffold itself.
+    const facts = await Promise.resolve()
+      .then(() => {
+        return this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
+      })
+      .then(() => {
+        return workspace?.moveInto();
+      })
+      .then(() => {
+        return this.detect(cwd, framework);
+      })
+      .catch(async (error: unknown) => {
+        await undo();
+        throw error;
+      });
+    return {
+      facts,
+      undo,
+      keep: async () => {
+        await workspace?.drop();
+      },
+    };
   }
 
   /**
@@ -448,7 +455,7 @@ export async function inspectScaffoldTarget(
  *
  * @param cwd - The project directory.
  * @returns Whether the directory can be scaffolded into, or created.
- * @throws A refusal when a link above it points outside its folder, and any other failure to look.
+ * @throws When a path on the way cannot be looked at.
  */
 export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
   const path = resolve(cwd);
@@ -515,17 +522,15 @@ type DirectoryListing = ReadonlyMap<string, ReadonlySet<string> | undefined>;
  */
 async function listEntries(cwd: string): Promise<DirectoryListing> {
   const folder = new Folder(cwd);
-  const names = (await folder.list(".")) ?? [];
-  return new Map(
-    await Promise.all(
-      names.map(async (name) => {
-        const entry = await folder.stat(name);
-        const isFolder = entry?.isDirectory === true && !entry.isLink;
-        const inside = isFolder ? await folder.list(name) : undefined;
-        return [name, inside === undefined ? undefined : new Set(inside)] as const;
-      }),
-    ),
-  );
+  const listing = new Map<string, ReadonlySet<string> | undefined>();
+  for (const name of (await folder.list(".")) ?? []) {
+    const entry = await folder.stat(name);
+    listing.set(
+      name,
+      entry?.isDirectory === true && !entry.isLink ? new Set(await folder.list(name)) : undefined,
+    );
+  }
+  return listing;
 }
 
 /**
