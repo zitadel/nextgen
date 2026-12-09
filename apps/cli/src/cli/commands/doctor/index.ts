@@ -838,14 +838,9 @@ export default class Doctor extends Telemetered(
     const projectServer = hasConfig
       ? await Project.at(this.cwd)
           .server()
-          .then(
-            (server) => {
-              return server;
-            },
-            () => {
-              return flags.server;
-            },
-          )
+          .catch(() => {
+            return flags.server;
+          })
       : flags.server;
     const bareResolves =
       projectId !== undefined &&

@@ -86,18 +86,17 @@ export class ScaffoldWorkspace {
    * @throws `E_NOT_FOUND` when the scaffold removed the folder it ran in.
    */
   async moveInto(): Promise<void> {
-    const project = this.project;
-    const made = await this.parent.list(join(this.name, "work", project));
+    const made = await this.parent.list(join(this.name, "work", this.project));
     if (made === undefined) {
       throw new ZitadelError(
         "E_NOT_FOUND",
         `The scaffold removed the folder it ran in: ${this.work}`,
       );
     }
-    await this.parent.mkdir(join(this.name, "backup"), { private: true });
-    const held = (await this.parent.list(project)) ?? [];
+    await this.parent.mkdir(this.backup, { private: true });
+    const held = (await this.parent.list(this.project)) ?? [];
     for (const name of made) {
-      const dest = join(project, name);
+      const dest = join(this.project, name);
       const existing = held.includes(name)
         ? name
         : (await this.parent.stat(dest)) === undefined
@@ -110,13 +109,22 @@ export class ScaffoldWorkspace {
         continue;
       }
       if (existing !== undefined) {
-        await this.parent.move(join(project, existing), join(this.name, "backup", existing));
+        await this.parent.move(join(this.project, existing), join(this.backup, existing));
       }
-      await this.parent.move(join(this.name, "work", project, name), dest);
+      await this.parent.move(join(this.name, "work", this.project, name), dest);
       if (replaces && name === ".gitignore") {
         await this.mergeGitignore(dest);
       }
     }
+  }
+
+  /**
+   * Where what the scaffold replaces is kept, relative to the parent folder.
+   *
+   * @returns The backup directory, which exists once something is moved in.
+   */
+  private get backup(): string {
+    return join(this.name, "backup");
   }
 
   /**
@@ -125,7 +133,7 @@ export class ScaffoldWorkspace {
    * @returns The backed-up entry names.
    */
   async replaced(): Promise<string[]> {
-    return (await this.parent.list(join(this.name, "backup"))) ?? [];
+    return (await this.parent.list(this.backup)) ?? [];
   }
 
   /**
@@ -134,10 +142,9 @@ export class ScaffoldWorkspace {
    * @returns Once every backed-up entry is back in the project.
    */
   async restoreInto(): Promise<void> {
-    const project = this.project;
     for (const name of await this.replaced()) {
-      await this.parent.remove(join(project, name), { recursive: true, force: true });
-      await this.parent.move(join(this.name, "backup", name), join(project, name));
+      await this.parent.remove(join(this.project, name), { recursive: true, force: true });
+      await this.parent.move(join(this.backup, name), join(this.project, name));
     }
   }
 
@@ -158,7 +165,7 @@ export class ScaffoldWorkspace {
    * @param dest - The scaffold's `.gitignore` in the project, relative to the parent folder, which is written.
    */
   private async mergeGitignore(dest: string): Promise<void> {
-    const backup = join(this.name, "backup", ".gitignore");
+    const backup = join(this.backup, ".gitignore");
     const entry = await this.parent.stat(backup);
     if (entry?.isFile !== true || entry.isLink) {
       return;

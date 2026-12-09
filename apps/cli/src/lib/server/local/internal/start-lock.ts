@@ -93,8 +93,12 @@ export const UNWRITTEN_LOCK_MS = 10_000;
  * is left alone; one that stays so is a start that died between the two.
  */
 async function isUnwritten(lockFile: string): Promise<boolean> {
-  const entry = await Folder.file(lockFile).stat();
-  return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
+  try {
+    const entry = await Folder.file(lockFile).stat();
+    return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
+  } catch {
+    return false;
+  }
 }
 
 /**

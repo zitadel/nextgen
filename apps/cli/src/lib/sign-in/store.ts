@@ -247,6 +247,10 @@ async function createExclusive(path: string): Promise<boolean> {
  * @returns `true` when the file is there and has not been touched for {@link STALE_LOCK_MS}.
  */
 async function isStale(path: string): Promise<boolean> {
-  const entry = await Folder.file(path).stat();
-  return entry !== undefined && Date.now() - entry.mtimeMs > STALE_LOCK_MS;
+  try {
+    const entry = await Folder.file(path).stat();
+    return entry !== undefined && Date.now() - entry.mtimeMs > STALE_LOCK_MS;
+  } catch {
+    return false;
+  }
 }

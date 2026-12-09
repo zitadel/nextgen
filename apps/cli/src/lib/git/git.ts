@@ -212,9 +212,8 @@ export class Git {
     if (path === "") {
       return false;
     }
-    const absolute = resolve(this.dir, path);
     try {
-      return (await Folder.file(absolute).stat()) !== undefined;
+      return (await Folder.file(resolve(this.dir, path)).stat()) !== undefined;
     } catch {
       return false;
     }
