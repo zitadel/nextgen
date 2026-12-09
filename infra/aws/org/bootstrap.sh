@@ -97,6 +97,17 @@ aws iam put-role-policy --role-name $NAME-tofu-plan --policy-name tofu-state --p
     ]
   }'
 )"
+# ReadOnlyAccess has no Data Exports reads, so the plan could not refresh the CUR export.
+aws iam put-role-policy --role-name $NAME-tofu-plan --policy-name cost-export-read --policy-document "$(
+  jq -n '{
+    Version: "2012-10-17",
+    Statement: [
+      { Effect: "Allow", Resource: "*",
+        Action: ["bcm-data-exports:GetExport", "bcm-data-exports:ListExports", "bcm-data-exports:GetTable",
+                 "bcm-data-exports:ListTables", "bcm-data-exports:ListTagsForResource", "cur:DescribeReportDefinitions"] }
+    ]
+  }'
+)"
 
 # --- permissions boundary for the roles aws/org makes -------------------------------
 BOUNDARY=arn:aws:iam::$ACCT:policy/$NAME-boundary
