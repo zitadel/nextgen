@@ -10,7 +10,7 @@
 > a platform-homed principal is written) and §8 (where its audit event is
 > written); decision
 > D42 in the [design decisions log](../design/decisions.md) (the platform project in a deployment with cells).
-> **Related:** [ADR 098](098-cell-auth-read-contract.md) (what a cell reads),
+> **Related:** [ADR 098](098-cell-platform-credential-checks.md) (how a cell checks platform credentials),
 > [ADR 099](099-platform-paths.md) (the platform's own paths),
 > [ADR 029](029-cryptography-secrets-and-key-lifecycle.md), amendment of
 > 2026-12-08 (keys per component),
@@ -74,7 +74,7 @@ around it:
 | Storage | The control plane's database holds the platform and a registry; a cell holds customer projects only    | §2        |
 | Access  | Platform access and project authorization are two things, with two names and two owners                | §3, §4    |
 | Process | The control plane is an app of its own; a cell serves its projects when the control plane is down      | §5        |
-| Trust   | A cell reads a fixed list, holds no platform key, and signs and verifies with keys of its own           | §6, ADR 098, ADR 029 |
+| Trust   | A cell holds no platform key, and signs and verifies with keys of its own                              | §6, ADR 098, ADR 029 |
 
 ### 2. Storage: the control plane holds the platform and a registry
 
@@ -165,10 +165,11 @@ writer, wait for production cells.
 
 The boundary between the control plane and a cell is:
 
-- **Reads.** A cell's checks read the control plane's database through a
-  role that is granted a fixed list of tables and nothing else
-  (ADR 098). Profiles, attributes, password hashes, passkeys, sealed keys,
-  invitations, events and other projects' configuration are not on it.
+- **Reads.** A cell's checks read only what a credential and access check
+  needs, but its login on the control plane's copy is not restricted to
+  that: a role limited to those tables was removed, since the same process
+  answers the platform's reads with the same login (ADR 098 §2). A
+  restricted read is part of per-component secrets below.
 - **Keys.** A cell's platform side holds no platform key. A platform
   session token is opaque and checked by its row, and a signing key's public
   half is stored in the clear, so a cell verifies without unsealing anything
@@ -207,8 +208,8 @@ plane leaves the EU.
 ### 8. One server stays the simple case
 
 Everything above degrades to one process and one database: the registry's
-entries are local, a create is one transaction, there is no copy, no
-contract role, no hop and no second key. The test suite's run without any
+entries are local, a create is one transaction, there is no copy, no hop
+and no second key. The test suite's run without any
 cell configuration is the one that gates a release. Cells are an add-on to
 that shape, never a fork of it.
 

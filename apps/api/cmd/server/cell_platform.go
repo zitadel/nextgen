@@ -31,7 +31,7 @@ const platformPoolConns = 8
 // access token are checked by the hash their record keeps, an access token
 // by the public half its signing key keeps in the clear, so nothing the cell
 // reads from the control plane's database is unsealed, and the cell can mint
-// none of the platform's credentials. What it reads is cell.ReadContract.
+// none of the platform's credentials.
 func cellPlatform(ctx context.Context, cfg Config, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
 	rt := cfg.cellRuntime()
 	pf := rt.Platform()
@@ -39,11 +39,11 @@ func cellPlatform(ctx context.Context, cfg Config, localKeys service.KeyService,
 		return nil, func() {}, nil
 	}
 	ccfg := rt.Config()
-	replica, err := openPlatformDB(ctx, ccfg.PlatformDSN, ccfg.PlatformRole)
+	replica, err := openPlatformDB(ctx, ccfg.PlatformDSN)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cell platform copy: %w", err)
 	}
-	primary, err := openPlatformDB(ctx, ccfg.PlatformPrimaryDSN, ccfg.PlatformRole)
+	primary, err := openPlatformDB(ctx, ccfg.PlatformPrimaryDSN)
 	if err != nil {
 		_ = replica.Close(ctx)
 		return nil, nil, fmt.Errorf("cell platform primary: %w", err)
@@ -90,10 +90,10 @@ func cellPlatform(ctx context.Context, cfg Config, localKeys service.KeyService,
 }
 
 // openPlatformDB opens a pool on one of the control plane's databases with
-// cell.PlatformPoolConfig's short-lived connections, in role where one is
-// named: a moved writer is found by name again within their lifetime.
-func openPlatformDB(ctx context.Context, dsn, role string) (database.Pool, error) {
-	pcfg, err := cell.PlatformPoolConfig(dsn, platformPoolConns, role)
+// cell.PlatformPoolConfig's short-lived connections: a moved writer is found
+// by name again within their lifetime.
+func openPlatformDB(ctx context.Context, dsn string) (database.Pool, error) {
+	pcfg, err := cell.PlatformPoolConfig(dsn, platformPoolConns)
 	if err != nil {
 		return nil, err
 	}
