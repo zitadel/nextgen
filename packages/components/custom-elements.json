@@ -7186,6 +7186,39 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/atom-tag.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "registerZitadelAtomTag",
+          "return": {
+            "type": {
+              "text": "void"
+            }
+          },
+          "parameters": [
+            {
+              "name": "engine",
+              "type": {
+                "text": "Liquid"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "registerZitadelAtomTag",
+          "declaration": {
+            "name": "registerZitadelAtomTag",
+            "module": "src/orchestrator/atom-tag.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/branding-to-tokens.ts",
       "declarations": [
         {
@@ -8670,6 +8703,51 @@
           "declaration": {
             "name": "patchMandatoryGates",
             "module": "src/orchestrator/mandatory-gates.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/prepare-context.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "prepareContext",
+          "return": {
+            "type": {
+              "text": "PreparedContext"
+            }
+          },
+          "parameters": [
+            {
+              "name": "engine",
+              "type": {
+                "text": "Liquid"
+              }
+            },
+            {
+              "name": "context",
+              "type": {
+                "text": "LiquidContext"
+              }
+            },
+            {
+              "name": "locale",
+              "type": {
+                "text": "Locale"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "prepareContext",
+          "declaration": {
+            "name": "prepareContext",
+            "module": "src/orchestrator/prepare-context.ts"
           }
         }
       ]
