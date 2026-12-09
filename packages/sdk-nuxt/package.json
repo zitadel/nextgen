@@ -44,7 +44,7 @@
   },
   "scripts": {
     "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
-    "dev:prepare": "nuxt-module-build prepare",
+    "dev:prepare": "nuxt-module-prepare",
     "dev": "vite build --watch --emptyOutDir=false",
     "typecheck": "vue-tsc -b --noEmit",
     "test": "playwright install chromium && vitest run --coverage",
@@ -65,9 +65,7 @@
   "devDependencies": {
     "@babel/core": "catalog:",
     "@mridang/vite-plugin-nuxt-module": "catalog:",
-    "@nuxt/cli": "catalog:",
     "@nuxt/kit": "catalog:",
-    "@nuxt/module-builder": "catalog:",
     "@nuxt/schema": "catalog:",
     "@testing-library/vue": "^8.1.0",
     "@types/node": "catalog:",

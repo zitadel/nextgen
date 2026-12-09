@@ -25,10 +25,12 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 
 ## The build
 
-- Build with `@nuxt/module-builder` v2 (`tsdown.config.ts`, its `builder()` plugin): it bundles
-  `src/module.ts` and ships `src/runtime` file by file for the app to compile.
-- List a new entry in `tsdown.config.ts` and `knip.config.js`; Knip cannot read the builder's entries.
+- Build with Vite and `@mridang/vite-plugin-nuxt-module` (`vite.config.ts`): it bundles
+  `src/module.ts` and ships `src/runtime` file by file for the app to compile, as
+  `@nuxt/module-builder` 2 does.
+- List a new entry in `vite.config.ts` and `knip.config.js`; Knip cannot read the plugin's entries.
 - Keep module code (`src/*.ts` and what it imports by value) loadable by Node: relative imports
-  carry `.ts`. `nuxt-module-build prepare` lists each violation.
-- `tsconfig.json` references the parts `dev:prepare` generates in `.nuxt`; a task that loads it
-  depends on `dev:prepare`. Never add a `declare module "#imports"` stub: it would replace Nuxt's.
+  carry `.ts`.
+- `tsconfig.json` references the parts that `dev:prepare` (`nuxt-module-prepare`) generates in
+  `.nuxt`; a task that loads it depends on `dev:prepare`. Never add a `declare module "#imports"`
+  stub: it would replace Nuxt's.
