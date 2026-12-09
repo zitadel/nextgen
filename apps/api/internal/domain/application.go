@@ -76,6 +76,8 @@ type ApplicationDocument struct {
 	Slug    string                      `json:"slug"`
 	Name    string                      `json:"name"`
 	Clients []ApplicationClientDocument `json:"clients"`
+	// APIs are the APIs and MCP servers the application serves.
+	APIs []ApplicationAPIDocument `json:"apis"`
 }
 
 type ApplicationClientDocument struct {
@@ -489,6 +491,11 @@ func ValidateRegisteredApplication(doc ApplicationDocument) error {
 			failures[fmt.Sprintf("/clients/%d/secret", i)] = "only a client declared in a release names its secret; the server generates a registered client's secret"
 		}
 	}
+	// An API is part of the login config, whose release serves it; a
+	// registered application is served outside any release.
+	if len(doc.APIs) > 0 {
+		failures["/apis"] = "only an application of the login config (applyLoginConfig) declares APIs"
+	}
 	if len(failures) > 0 {
 		return ErrApplicationInvalid(failures, nil)
 	}
@@ -548,6 +555,7 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 			}
 		}
 	}
+	validateApplicationAPIs(doc, failures)
 	return failures
 }
 
