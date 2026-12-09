@@ -1,0 +1,27 @@
+title: ApplicationAPIScope
+description: One scope an API defines.
+type: object
+required:
+  - name
+  - description
+additionalProperties: false
+properties:
+  name:
+    type: string
+    pattern: ^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$
+    x-zitadel-pattern-message: "must be dot-separated lowercase words of letters, digits, _ or -, such as orders.read"
+    maxLength: 128
+    description: |
+      The scope's name, unique in the API, by the naming rule
+      `<resource>.<verb>`: `.read` reads, `.delete` deletes, any other verb
+      changes, which decides whether the consent screen ticks it before the
+      user chooses. The OpenID Connect scopes are built in and not declared.
+    examples:
+      - orders.read
+  description:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: What the scope lets a client do, shown to the user on the consent screen.
+    examples:
+      - See your orders
