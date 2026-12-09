@@ -113,6 +113,11 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// LockAndGetProject is LockProject that also returns the locked project
+	// with its origins, in the same round trip. Use it where a transaction
+	// locks a project and then reads it. Returns [database.NoRowFoundError]
+	// when no project carries the id.
+	LockAndGetProject(ctx context.Context, id string) (*domain.Project, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key

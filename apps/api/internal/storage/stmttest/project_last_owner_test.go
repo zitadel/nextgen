@@ -143,6 +143,51 @@ func TestProjectStatements_LockProject(t *testing.T) {
 	})
 }
 
+func TestProjectStatements_LockAndGetProject(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		project.Origins = []domain.Origin{
+			{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary},
+			{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+		}
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+
+		var got *domain.Project
+		require.NoError(t, d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) (err error) {
+			got, err = tx.Statements().LockAndGetProject(ctx, project.ID)
+			return err
+		}))
+		assert.Equal(t, project.ID, got.ID)
+		assert.Equal(t, project.Name, got.Name)
+		assert.Equal(t, project.Origins, got.Origins)
+
+		err := d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().LockAndGetProject(ctx, "proj_missing_"+uniqueSuffix(t))
+			return err
+		})
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}
+
+// LockAndGetProject holds the same lock as LockProject: a second lock waits.
+func TestProjectStatements_LockAndGetProjectMakesASecondLockWait(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				_, err := stmts.LockAndGetProject(ctx, projectID)
+				return err
+			},
+			func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+					return tx.Statements().LockProject(ctx, projectID)
+				})
+			})
+		require.NoError(t, err)
+	})
+}
+
 // A second removal waits for the first to commit, so its last-owner read sees
 // what the first one changed.
 func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
