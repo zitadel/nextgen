@@ -133,7 +133,9 @@ async function readRegular(
   flags: number,
   maxBytes = Number.POSITIVE_INFINITY,
 ): Promise<Buffer> {
-  const handle = await open(target, flags);
+  // The flags never create the file. The private mode only says so to static analysis, which
+  // otherwise takes an open without one as creating a world-readable file.
+  const handle = await open(target, flags, 0o600);
   try {
     const stats = await handle.stat();
     refuseNonFile(target, stats, "reads");
