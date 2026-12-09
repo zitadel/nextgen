@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { File, Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -82,7 +82,7 @@ export class ApiCall {
 
   /**
    * Reads a UTF-8 file the user named on the command line. The path may be relative to the
-   * working directory, absolute, or climb out of the project, so a {@link Folder} is rooted at the
+   * working directory, absolute, or climb out of the project, so a `Folder` is rooted at the
    * folder that holds the file, and a link the user typed is followed, as a shell would. A pipe,
    * as `--file <(cmd)` or `--file /dev/stdin` gives, is found before any link is resolved and
    * read as a stream, as `cat` would: on Linux such a path links to `pipe:[N]`, which no
