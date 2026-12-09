@@ -62,7 +62,7 @@ func TestOnlyServingRunsTheControlPlaneBeside(t *testing.T) {
 }
 
 // TestALeadWithoutItsCellRunsTheControlPlaneAlone: a deployment without cell
-// databases (production before cells) keeps a control plane: the lead's
+// databases keeps a control plane: the lead's
 // function becomes it, and the other region's function sends it everything.
 func TestALeadWithoutItsCellRunsTheControlPlaneAlone(t *testing.T) {
 	for _, k := range []string{"CLOUD_EU1_DATABASE_URL", "CLOUD_EU1_MIGRATOR_DATABASE_URL", "CLOUD_US1_DATABASE_URL", "CLOUD_US1_MIGRATOR_DATABASE_URL", "NEXTGEN_CELLS", "NEXTGEN_CELL_ID", launcherRoleVar, platformLeadVar} {

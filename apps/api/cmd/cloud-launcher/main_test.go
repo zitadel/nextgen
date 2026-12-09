@@ -805,7 +805,7 @@ type hasCondition struct {
 }
 
 // onlyWithHeader reports whether a rule applies only to requests that carry
-// a header, such as a cell-issued secret's Authorization (cell POC). A path
+// a header, such as a cell-issued secret's Authorization. A path
 // alone never reaches it, so the path tables below skip it.
 func onlyWithHeader(has []hasCondition) bool {
 	return slices.ContainsFunc(has, func(c hasCondition) bool { return c.Type == "header" })
@@ -1638,7 +1638,7 @@ func TestPrepareMigrationCreatesAndMigratesAPreviewDatabase(t *testing.T) {
 }
 
 // TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase: the cell
-// POC's tables (cell.Migrate) are created by launcher migrate, so it names
+// tables (cell.Migrate) are created by launcher migrate, so it names
 // them the database it migrates; a fresh database otherwise serves without
 // them. Outside a cell deployment nothing is set.
 func TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase(t *testing.T) {

@@ -122,7 +122,7 @@ var errCellNotProvisioned = errors.New("cell not provisioned")
 // configured and the deployment's cell list (NEXTGEN_CELLS, which the
 // control plane places projects by) does not name it: nothing can be in it,
 // so its build skips migrate and seed and it answers 503. A cell the list
-// names still fails without its databases, as before.
+// names still fails without its databases.
 func notProvisioned(id string) bool {
 	if strings.TrimSpace(buildCell) == "" {
 		return false

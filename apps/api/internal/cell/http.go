@@ -579,9 +579,8 @@ func subFailed(code int) bool {
 }
 
 // writeSessionError answers a request whose session's person could not be
-// named: 401 when the session was refused, 503 (retried by clients, keeping
-// the console's cookies) when the control plane could not tell. A false 401
-// signs the console out.
+// named: 401 when the session was refused, 503 when the control plane could
+// not tell.
 func writeSessionError(w http.ResponseWriter, err error) {
 	if e, ok := errors.AsType[subStatusError](err); ok && subFailed(e.code) {
 		writeUnavailable(w, "cell.session_unavailable", "the session could not be checked right now; try again shortly")
@@ -656,19 +655,17 @@ func sameHost(origin, host string) bool {
 // PersonOf tells the control plane who a request signs in: the person, or
 // ok=false for anything that is not one. The server installs it
 // (SetPersonOf); this package reads no credentials itself.
-// ErrUnauthenticated is a PersonOf error for a person's credential that is
-// no longer good (an expired or revoked session): the caller is told 401, so
-// a client signs in again, not 403.
 type PersonOf func(r *http.Request) (person Person, ok bool, err error)
 
-// ErrUnauthenticated: see PersonOf.
+// ErrUnauthenticated is a PersonOf error for a person's credential that is
+// not good (an expired or revoked session): the caller is told 401, so a
+// client signs in again, not 403.
 var ErrUnauthenticated = errors.New("cell: the credential is no longer valid")
 
 // forward sends the request once to its project's cell, with a hop that
 // names the person in place of the caller's credential, and copies the
-// answer back. The hop grants nothing: the cell's Check decides what the
-// person may do. A caller who is no person
-// is refused: the control plane holds only the project's registry entry.
+// answer back. A caller who is no person is refused: the control plane holds
+// only the project's registry entry.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
 	find := c.cfg.personOf()
 	if find == nil {

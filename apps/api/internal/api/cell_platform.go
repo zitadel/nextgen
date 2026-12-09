@@ -30,15 +30,14 @@ type CellPlatformSide struct {
 
 // CellPlatform is how a cell authenticates a platform person itself
 // (cell.Platform): their session cookie, personal access token or access
-// token, checked by the control plane's own code over the cell's copy of the control plane's database. A credential the copy
-// refuses is checked once more on the primary, since the copy cannot tell
-// "not here yet" from "gone" and a false 401 signs the console out.
+// token, checked by the control plane's own code over the cell's copy of the
+// control plane's database (cell.ReadConfirmed).
 type CellPlatform struct {
 	platform          platformData
 	platformProjectID string
 	reader, primary   CellPlatformSide
 	// localKeys are the cell's own keys: a session token sealed with one of
-	// them is a project's end user's, which the cell checks as before.
+	// them is a project's end user's, which the cell checks itself.
 	localKeys service.KeyService
 }
 
@@ -204,7 +203,7 @@ func (p epochPATs) Verify(ctx context.Context, bearer string) (*domain.Token, er
 // mode. A platform session token (zst_, the platform project's) is checked by
 // its record in the control plane's database, which needs no key (D95); a
 // session token of the cell's own projects and every token sealed with one
-// of the cell's keys are checked on the cell's own database, as before.
+// of the cell's keys are checked on the cell's own database.
 type cellPlatformTokens struct {
 	service.TokenService
 	cp *CellPlatform
@@ -230,14 +229,13 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		return t.TokenService.IntrospectToken(ctx, token)
 	}
 	// Sealed with a key of the control plane's, which a cell does not hold
-	// (D95): it cannot tell such a token from a forged one, and no platform
-	// credential a cell takes is one any more.
+	// (D95): it cannot tell such a token from a forged one.
 	return nil, domain.ErrInvalidToken()
 }
 
 // isPlatformToken says whether token is sealed with a key the cell does not
 // hold: a platform key, since the cell's own projects' keys are all in its
-// database. One the cell holds is a project's, checked as before.
+// database.
 func (cp *CellPlatform) isPlatformToken(ctx context.Context, token string) bool {
 	secret, _ := domain.SplitCellSecret(token)
 	header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE)

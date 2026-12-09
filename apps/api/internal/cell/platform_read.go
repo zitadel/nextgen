@@ -7,34 +7,15 @@ import (
 	"time"
 )
 
-// Platform reads in every region. A cell that does not lead runs the control
-// plane's handlers over its region's copy of the control plane's database
-// (the reader, Runtime.SetPlatformReader), and a read it would have sent the
-// lead is answered there, in this process. The rule is one sentence: a
-// region says yes itself and asks the lead before it says no.
-//
-//   - Only a read is answered here: GET, HEAD, and a query that takes its
-//     filter in a POST body (the spec's x-zitadel-read-only, readOnlyWrite).
-//     Every write goes to the lead, as before: the copy is read-only.
-//   - A copy cannot tell "not arrived yet" from "does not exist", so an
-//     answer that refuses (401, 403, 404) or fails (5xx) is not given: the
-//     request goes to the lead, whose answer is the one the caller gets. A
-//     session a second old, a project just created and a grant just given
-//     are found there.
-//     A 401 for a request that carries no credential is the exception:
-//     nothing the lead knows changes it.
-//   - A caller that just wrote reads its own write: the answer to a write
-//     relayed to the lead sets a cookie for freshFor, and a request that
-//     carries it goes to the lead. A POST query is no write: it sets none.
-//   - A request with an Authorization header is a program's (a CLI, an
-//     infrastructure tool, an agent): it reads back what it just wrote and
-//     keeps no cookie that says it wrote, so its reads stay the lead's. What
-//     is answered here is a browser's session and what needs no credential.
-//   - A copy that is behind or unreachable (Platform's staleness fuse)
-//     answers nothing here.
-//
-// The reader writes nothing to the copy. The request event of a read it
-// answers is queued in this cell's database and sent to the lead (Outbox).
+// A cell that does not lead runs the control plane's handlers over its
+// region's copy of the control plane's database (Runtime.SetPlatformReader)
+// and answers a read it would have sent the lead itself: a region says yes
+// itself and asks the lead before it says no. The copy cannot tell "not
+// arrived yet" from "does not exist", so an answer that refuses (401, 403,
+// 404) or fails (5xx) is not given: the lead answers. A caller that just
+// wrote, a program (Authorization) and a stream read the lead too. The reader
+// writes nothing to the copy: the request event of a read it answers goes to
+// the lead through this cell's Outbox.
 
 // PlatformReadHeader names, on an answer the control plane's read side gave
 // from a region's copy, the cell whose copy it was.

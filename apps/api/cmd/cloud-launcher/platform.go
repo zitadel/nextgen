@@ -28,8 +28,7 @@ const (
 	launcherRoleVar = "NEXTGEN_LAUNCHER_ROLE"
 	platformRole    = "platform"
 	// platformAloneRole: the lead's function of a deployment that has not
-	// set the lead's cell up runs the control plane alone, as the server
-	// did before cells.
+	// set the lead's cell up runs the control plane alone.
 	platformAloneRole = "platform-alone"
 )
 
@@ -52,8 +51,8 @@ func checkLead() error {
 }
 
 // settleCell is applyCell, except that the lead's function of a deployment
-// that has not set the lead's cell up becomes the control plane alone, as
-// the server was before cells (a deployment without cells).
+// that has not set the lead's cell up becomes the control plane alone (a
+// deployment without cells).
 func settleCell() error {
 	err := applyCell()
 	if errors.Is(err, errCellNotProvisioned) && regional() && cellID() == platformLead() {
@@ -137,8 +136,7 @@ var runPlatformStep = func(base []string, args []string) error {
 var platformBeside *server.Beside
 
 // platformReadsVar says where a region's platform reads are answered:
-// "lead" sends them all to the lead, as before a region answered any;
-// anything else, or unset, answers them in the region from its copy.
+// "lead" sends them all to the lead; anything else, or unset, answers them in the region from its copy.
 const platformReadsVar = "NEXTGEN_PLATFORM_READS"
 
 // platformCopyDSN is the region's copy of the control plane's database, as

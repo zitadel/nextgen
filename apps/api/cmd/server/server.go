@@ -1030,14 +1030,14 @@ func serving(cfg Config, proc *process, h http.Handler) http.Handler {
 // wraps. With one master key configured it has nothing to look for and
 // returns at once.
 //
+// Then it stores the public half of every signing key stored before D95,
+// so a reader without the master key (a cell, over its copy of the
+// control plane's database) verifies with it.
+//
 // TODO: on a multi-replica deployment, the migration can happen multiple
 // times. This is not a problem since the migration will not remove any keys.
 // So nothing breaks. But there is no need to recompute the same thing
 // multiple times.
-//
-// Then it stores the public half of every signing key stored before D95,
-// so a reader without the master key (a cell, over its copy of the
-// control plane's database) verifies with it.
 func migrateKeys(ctx context.Context, keys service.KeyService) {
 	if err := keys.MigrateToLatestMasterKey(ctx); err != nil {
 		slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
@@ -1047,9 +1047,6 @@ func migrateKeys(ctx context.Context, keys service.KeyService) {
 	}
 }
 
-// startJobsEngine builds the shared jobs.Engine, optionally registers
-// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
-// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
 // periodicJob is a background job the server schedules beside sessions.gc.
 type periodicJob struct {
 	worker, name string
@@ -1057,8 +1054,16 @@ type periodicJob struct {
 	perform      func(context.Context) error
 }
 
+// startJobsEngine builds the shared jobs.Engine, registers the periodic jobs
+// (sessions.gc when enabled) and schedules them, and Start()s the poll loop
+// when jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+// A schedule that cannot be written is retried in the background: a
+// background sweeper must not stop sign-in.
 func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, periodic ...periodicJob) (*jobs.Engine, error) {
-	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
+	if gcCfg = service.ApplySessionsGCDefaults(gcCfg); gcCfg.Enabled {
+		periodic = append(periodic, periodicJob{worker: "sessions-gc", name: service.JobNameSessionsGC,
+			period: gcCfg.Period, perform: service.NewSessionsGC(pool, gcCfg).Perform})
+	}
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
 	for _, job := range periodic {
 		perform := job.perform
@@ -1078,23 +1083,6 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			go retrySetPeriodic(ctx, time.Second, 30*time.Second, schedule)
 		}
 	}
-	if gcCfg.Enabled {
-		reaper := service.NewSessionsGC(pool, gcCfg)
-		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
-			return reaper.Perform(ctx)
-		}, jobs.WorkerOpts{}); err != nil {
-			return nil, err
-		}
-		if err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
-			return err
-		}); err != nil {
-			// Soft-fail: a background sweeper must not stop sign-in. Retry the
-			// idempotent upsert until it lands or the server ctx ends.
-			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
-			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
-		}
-	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {
 		return engine, nil
@@ -1103,17 +1091,6 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 		return nil, err
 	}
 	return engine, nil
-}
-
-// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
-// with bounded exponential backoff until success or ctx ends (server shutdown).
-func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
-	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
-		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
-			return err
-		})
-	})
 }
 
 // retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]

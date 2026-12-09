@@ -17,43 +17,13 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// The global control plane: the control plane's database is replicated to every region (an Aurora Global Database:
-// the writer next to the control plane, a read-only secondary next to each
-// cell), and a cell reads platform data from its region's copy instead of
-// asking the control plane. Platform data is the platform project's people,
-// sessions, tokens, teams and grants, and the directory of which cell holds
-// which project.
-//
-// A copy lags the writer (typically well under a second). That lag is
-// accepted, not handled in product code: there is no revision to wait for.
-// Two things are not lag and are handled here, in one reader of the two
-// databases (Platform):
-//
-//   - A copy cannot tell "not arrived yet" from "does not exist". A negative
-//     answer about a credential, a grant or a placement is read once more on
-//     the primary (Confirm), behind a short negative cache and a rate
-//     limit. A false 401 would make the console drop every cookie of ours.
-//   - The staleness fuse. The control plane's database writes a heartbeat
-//     row every second (pg_cron; the control plane's own writer where the
-//     database has no pg_cron). A cell reads the copy's row in the request
-//     path at most once per probeFresh, and the copy computes its own lag
-//     (clock_timestamp() minus the row's time), so neither a frozen instance
-//     nor clock skew between servers fakes one. Where the app writes the
-//     heartbeat (it stops while the control plane is idle), the lag is the
-//     primary's row minus the copy's, the primary read in the background.
-//     More than staleSwitch behind, or unreachable, the reader uses the
-//     primary. With the primary unreachable too, or the copy more than
-//     PlatformFailClosedAfter old, requests a platform credential
-//     authenticates fail closed (503, retried by clients); everything else,
-//     customer sign-ins included, goes on.
-//
-// A refusal is only ever an answer: a database that could not be read (the
-// writer moving in a switchover, a copy restarting) makes a platform
-// credential or Check answer 503, never 401 or 403, which would sign the
-// console out.
-//
-// The control plane's own writes stay where they are: a platform write that
-// enters a cell is relayed to the control plane.
+// A cell reads platform data (the platform project's people, sessions,
+// tokens, teams and grants, and the directory) from its region's read-only
+// copy of the control plane's database, through one reader of the copy and
+// the writer (Platform). The copy's lag is accepted; what is not lag is
+// handled here (ADR 098): a negative the copy gives is confirmed on the
+// writer (ReadConfirmed), and the staleness fuse moves reads to the writer,
+// or fails a platform credential closed, when the copy falls behind.
 
 const (
 	heartbeatEvery = time.Second
@@ -604,7 +574,7 @@ type Confirmer interface {
 // within the instance's budget of second looks for kind and not while the
 // primary is down; a refusal the primary repeats is remembered under key.
 // Only an answer refuses: when nobody can tell, the answer is 503, which
-// clients retry, never a 401 or 403 that would sign the console out.
+// clients retry, never a 401 or 403, which would sign the console out.
 func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, key string,
 	read func(ctx context.Context, primary bool) (T, error), refused func(T, error) bool) (T, error) {
 	var zero T
@@ -701,9 +671,7 @@ func (c *confirmer) negative(key string, now time.Time) {
 func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
 	if projectID == domain.PlatformProjectID {
 		// The control plane's own project: no cell holds it and no
-		// directory names it, so neither database is asked. Confirming
-		// that miss on the primary cost a cross-region read every
-		// placementMissTTL on every instance.
+		// directory names it, so neither database is asked.
 		return Placement{}, false, nil
 	}
 	p.plMu.RLock()
