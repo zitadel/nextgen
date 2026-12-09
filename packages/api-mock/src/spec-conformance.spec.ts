@@ -3853,6 +3853,16 @@ describe("api-mock error paths — each refusal a handler names", () => {
         .replace(policy.revision_id, "polrev_missing");
       await expectRefusal(await send("GET", `${missing}?project_id=${id}`), 404, "pol.not_found");
     }
+    for (const body of [
+      { policy: "authentication", config: { mfa_enabled: true } },
+      {
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      },
+    ]) {
+      const accepted = await send("POST", `/policies?project_id=${id}`, body);
+      expect(accepted.status, body.policy).toBe(201);
+    }
   });
 
   test("deleting a variable the project does not hold is var.not_found", async () => {
