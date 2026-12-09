@@ -1272,12 +1272,12 @@ type Invoker interface {
 	//
 	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
 	//
-	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-	// (`POST /grants`).
+	// Optional `status`, `type` and `user_id` filters narrow the page. Repeat `status` to match any of
+	// several statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived
+	// on read from `expires_at`. `user_id` matches `user_activation.user_id` (and is empty for other
+	// types). `expand=inviter` adds `inviter` to each invitation; an access token issued for a person
+	// needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session cookie
+	// (`sessionCookie`). Listing needs the same project `admin` check as `createGrant` (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
@@ -14062,12 +14062,12 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 //
 // Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
 //
-// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /grants`).
+// Optional `status`, `type` and `user_id` filters narrow the page. Repeat `status` to match any of
+// several statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived
+// on read from `expires_at`. `user_id` matches `user_activation.user_id` (and is empty for other
+// types). `expand=inviter` adds `inviter` to each invitation; an access token issued for a person
+// needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session cookie
+// (`sessionCookie`). Listing needs the same project `admin` check as `createGrant` (`POST /grants`).
 //
 // GET /invitations
 func (c *Client) ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error) {
@@ -14212,6 +14212,26 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Type.Get(); ok {
 				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "user_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "user_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.UserID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
 			}
 			return nil
 		}); err != nil {

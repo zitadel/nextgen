@@ -201,4 +201,7 @@ const (
 	InvitationFieldStatus
 	InvitationFieldCreatedAt
 	InvitationFieldExpiresAt
+	// InvitationFieldUserID is payload.user_id for user_activation rows
+	// (dialect JSON path; matches idx_invitations_project_type_user).
+	InvitationFieldUserID
 )
