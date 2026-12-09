@@ -106,8 +106,9 @@ client with the grant type
 The MVP allows the exchange only when the subject token's client belongs to
 the same application as the requesting client (Shop's web app hands the
 signed-in user to Shop's support agent). So the web app signs its users in
-with the authorization code flow (client `web`, PKCE) and keeps their access
-token on its server. A session token of the SDK's sign-in widget is not a
+with the authorization code flow (client `web`, PKCE; the issuer sends the
+browser to the app's own sign-in page, where the SDK's widget still runs) and
+keeps their access token on its server. A session token of the SDK's sign-in widget is not a
 subject token in the MVP. Across applications needs consent
 and comes later. The issued token has `sub` = the user, `client_id` = the
 requesting client, `act = { "sub": "<requesting client_id>" }`, nested
