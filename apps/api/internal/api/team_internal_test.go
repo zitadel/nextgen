@@ -48,7 +48,6 @@ func TestQueryTeams_ProjectScope(t *testing.T) {
 					pool := servicemocks.NewMockPool(ctrl)
 					stmts := servicemocks.NewMockAllStatements(ctrl)
 					pool.EXPECT().Statements().Return(stmts).AnyTimes()
-					stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 					check := stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
 						func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
 							assert.Equal(t, tt.wantProject, params.ProjectID)

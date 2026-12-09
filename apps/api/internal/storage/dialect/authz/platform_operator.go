@@ -56,7 +56,7 @@ func writePlatformOperatorExists(w ArgWriter, env Env, params domain.AuthzPlatfo
           AND a.object_type = c.from_object_type
           AND a.relation    = c.from_relation
         WHERE edge.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
           AND edge.kind = 'tuple_to_userset'
           AND edge.tupleset_object_type = edge.object_type

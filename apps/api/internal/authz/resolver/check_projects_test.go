@@ -33,7 +33,6 @@ func TestCheckProjects(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthzProjects(gomock.Any(), gomock.Any(), projects).Return(results, nil)
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), gomock.Any()).Return(false, nil).Times(1)
 
@@ -47,7 +46,6 @@ func TestCheckProjects(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthzProjects(gomock.Any(), gomock.Any(), projects).Return(results, nil)
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), gomock.Any()).Return(true, nil).Times(1)
 

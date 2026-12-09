@@ -142,7 +142,6 @@ func TestSearch_Teams(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
 			// One gate for the project, whatever the search reads behind it.
-			stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, nil)
 			var previous *gomock.Call
 			for _, r := range tt.reads {
@@ -216,7 +215,6 @@ func TestSearch_ProjectOutOfReach(t *testing.T) {
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, nil)
 	db := service.NewPool(pool)
 	h := Handler{pool: db, teamService: service.NewTeamService(db)}

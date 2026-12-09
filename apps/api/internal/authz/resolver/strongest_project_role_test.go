@@ -40,7 +40,6 @@ func TestStrongestProjectRole(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-			stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil).AnyTimes()
 			var asked []string
 			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, error) {

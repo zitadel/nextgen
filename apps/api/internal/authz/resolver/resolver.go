@@ -70,8 +70,7 @@ type outcome struct {
 // Resolver evaluates checks with optional request-scoped memoization.
 // Create one per request; it is not safe for concurrent use.
 type Resolver struct {
-	catalogID string
-	memo      map[memoKey]outcome
+	memo map[memoKey]outcome
 }
 
 // New returns a request-scoped resolver.
@@ -133,12 +132,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		return o.decision, o.path, nil
 	}
 
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return DecisionUnspecified, PathNone, err
-	}
-
-	params := checkParams(catalogID, req)
+	params := checkParams(req)
 	allowed, foothold, err := stmts.CheckAuthz(ctx, params)
 	if err != nil {
 		return DecisionUnspecified, PathNone, err
@@ -192,11 +186,7 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 	if err := validateCheckRequest(req); err != nil {
 		return nil, nil, err
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return nil, nil, err
-	}
-	params := checkParams(catalogID, req)
+	params := checkParams(req)
 	results, err := stmts.CheckAuthzProjects(ctx, params, projectIDs)
 	if err != nil {
 		return nil, nil, err
@@ -240,11 +230,7 @@ func (r *Resolver) PlatformOperator(ctx context.Context, stmts service.AuthzReso
 	if !req.PlatformOperatorEligible() {
 		return false, nil
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return false, err
-	}
-	return stmts.CheckPlatformOperator(ctx, checkParams(catalogID, req).PlatformCheckParams())
+	return stmts.CheckPlatformOperator(ctx, checkParams(req).PlatformCheckParams())
 }
 
 // StrongestProjectRole returns the strongest of domain.ProjectRoles req's
@@ -272,7 +258,7 @@ func (r *Resolver) StrongestProjectRole(ctx context.Context, stmts service.Authz
 // operator relation at all (domain.AuthzCheckParams.PlatformOperatorEligible),
 // so a caller can skip the question before it has statements to ask with.
 func (req Request) PlatformOperatorEligible() bool {
-	return checkParams("", req).PlatformOperatorEligible()
+	return checkParams(req).PlatformOperatorEligible()
 }
 
 // ListObjects returns resource_scope_index ids of ResourceKind the principal may see.
@@ -292,12 +278,8 @@ func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverS
 		!skTeamPermissionAllowed(PermissionName(req.ObjectType, req.Relation)) {
 		return []string{}, nil
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return nil, err
-	}
 	return stmts.ListAuthzObjectIDs(ctx, domain.AuthzListObjectsParams{
-		AuthzCheckParams: checkParams(catalogID, req.Request),
+		AuthzCheckParams: checkParams(req.Request),
 		ResourceKind:     req.ResourceKind,
 	})
 }
@@ -310,20 +292,18 @@ func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverS
 // uses. sk_team Checks of project.viewer are DecisionNotFound, so HTTP lists
 // never take the Forbidden / filter branch for those principals. ConstraintTeamID
 // plumbing stays so a future allowlisted project relation still constrains SQL.
-func (r *Resolver) CheckParams(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (domain.AuthzCheckParams, error) {
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return domain.AuthzCheckParams{}, err
-	}
-	return checkParams(catalogID, req), nil
+func (r *Resolver) CheckParams(req Request) domain.AuthzCheckParams {
+	return checkParams(req)
 }
 
-func checkParams(catalogID string, req Request) domain.AuthzCheckParams {
+// checkParams leaves CatalogID empty: the storage SQL then reads the active
+// system catalog in the same statement as the check, so a request costs no
+// separate catalog round trip.
+func checkParams(req Request) domain.AuthzCheckParams {
 	// Home vs target: HomeProjectID is the credential project; ProjectID is
 	// the protected resource's project. Do not default home to target here
 	// (#333 / ADR 052).
 	p := domain.AuthzCheckParams{
-		CatalogID:              catalogID,
 		ProjectID:              req.ProjectID,
 		PrincipalHomeProjectID: req.HomeProjectID,
 		PrincipalType:          req.PrincipalType,
@@ -338,18 +318,6 @@ func checkParams(catalogID string, req Request) domain.AuthzCheckParams {
 		p.ConstraintTeamID = req.TeamID
 	}
 	return p
-}
-
-func (r *Resolver) ActiveCatalogID(ctx context.Context, stmts service.AuthzResolverStatements) (string, error) {
-	if r.catalogID != "" {
-		return r.catalogID, nil
-	}
-	id, err := stmts.ActiveSystemCatalogID(ctx)
-	if err != nil {
-		return "", err
-	}
-	r.catalogID = id
-	return id, nil
 }
 
 func validateCheckRequest(req Request) error {

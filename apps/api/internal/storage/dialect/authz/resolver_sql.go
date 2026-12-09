@@ -48,6 +48,21 @@ WHERE catalog_kind = `)
 	w.WriteArg(domain.AuthzCatalogStatusActive.String())
 }
 
+// writeCatalogID emits the catalog a check evaluates: catalogID when the
+// caller pinned one, else the active system catalog as a scalar subquery. The
+// resolver leaves it empty, so a check reads the catalog in its own statement
+// instead of a separate round trip first. authz_catalogs_one_active keeps the
+// subquery to at most one row; with none active it is NULL and nothing matches.
+func writeCatalogID(w ArgWriter, env Env, catalogID string) {
+	if catalogID != "" {
+		w.WriteArg(catalogID)
+		return
+	}
+	w.WriteString("(")
+	WriteActiveSystemCatalogID(w, env)
+	w.WriteString(")")
+}
+
 // WriteHasAuthzProjectFoothold emits SELECT (foothold).
 // homeProjectID is the membership-edge project (empty falls back to projectID).
 func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) {
@@ -550,7 +565,7 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	w.WriteArg(params.ProjectID)
 	w.WriteString(`
           AND a.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
           AND a.revoked_at IS NULL
           AND `)
@@ -627,7 +642,7 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	writeExpiresActive(w, env, "ts")
 	w.WriteString(`
         WHERE edge.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
           AND edge.object_type = `)
 	w.WriteArg(params.ObjectType)
@@ -662,7 +677,7 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteArg(params.ProjectID)
 	w.WriteString(`
                       AND a.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
                       AND a.revoked_at IS NULL
                       AND `)

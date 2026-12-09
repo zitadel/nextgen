@@ -651,7 +651,6 @@ func prepareGateCall(t *testing.T, f *gateFixture, row gateRow, p gatePrincipal)
 		call.project = p.scope.ProjectID
 	}
 	want := domain.AuthzCheckParams{
-		CatalogID:              domain.SystemCatalogID,
 		ProjectID:              call.project,
 		PrincipalHomeProjectID: p.scope.ProjectID,
 		PrincipalType:          p.scope.PrincipalType,

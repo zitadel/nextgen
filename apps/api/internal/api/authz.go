@@ -914,7 +914,7 @@ func decideProjectListGate(ctx context.Context, stmts service.AuthzResolverState
 		gate.allow = true
 		return gate, nil
 	case resolver.DecisionForbidden:
-		gate.params, err = authzListFilterParams(ctx, r, stmts, projectID, opRead)
+		gate.params, err = authzListFilterParams(ctx, r, projectID, opRead)
 		return gate, err
 	default:
 		return gate, res.miss(opRead)
@@ -951,7 +951,7 @@ func mapAuthzDecisionAfterRSI(dec resolver.Decision, res resourceAccess) error {
 // withAuthzListFilter attaches the EXISTS list predicate using the same
 // CheckParams builder as resolver.Check (including ConstraintTeamID).
 func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, kind domain.ResourceKind, op accessOp) (context.Context, error) {
-	params, err := authzListFilterParams(ctx, r, stmts, projectID, op)
+	params, err := authzListFilterParams(ctx, r, projectID, op)
 	if err != nil {
 		return ctx, err
 	}
@@ -963,16 +963,12 @@ func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts servic
 
 // authzListFilterParams are the check parameters a list filter narrows a
 // project's rows to the caller's grants with.
-func authzListFilterParams(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, op accessOp) (domain.AuthzCheckParams, error) {
+func authzListFilterParams(ctx context.Context, r *resolver.Resolver, projectID string, op accessOp) (domain.AuthzCheckParams, error) {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return domain.AuthzCheckParams{}, domain.ErrInternal(nil).WithMessage("authz list filter requires credential scope")
 	}
-	params, err := r.CheckParams(ctx, stmts, projectCheckRequest(scope, projectID, op, nil))
-	if err != nil {
-		return domain.AuthzCheckParams{}, domain.ErrInternal(err).WithMessage("authz catalog lookup failed")
-	}
-	return params, nil
+	return r.CheckParams(projectCheckRequest(scope, projectID, op, nil)), nil
 }
 
 // requireTeamDelete gates deactivateTeam via the team's RSI. Unknown teams are

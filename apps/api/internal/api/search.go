@@ -334,7 +334,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 			// A grant narrower than the project: its rows are read through
 			// that grant's filter, as on the type's own list. The catalog
 			// the check read is reused.
-			params, err := authzListFilterParams(ctx, r, stmts, projectID, opRead)
+			params, err := authzListFilterParams(ctx, r, projectID, opRead)
 			if err != nil {
 				return nil, false, err
 			}

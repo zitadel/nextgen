@@ -27,7 +27,6 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 		Relation:          "editor",
 	}
 	asked := domain.AuthzPlatformCheckParams{
-		CatalogID:         domain.SystemCatalogID,
 		PlatformProjectID: "proj_platform",
 		UserID:            "user_op",
 		ObjectType:        "project",
@@ -37,7 +36,6 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 	setup := func(t *testing.T, allowed, foothold bool) *mocks.MockAuthzResolverStatements {
 		t.Helper()
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(allowed, foothold, nil)
 		return stmts
 	}
@@ -121,9 +119,7 @@ func TestPlatformOperator(t *testing.T) {
 
 	t.Run("asks storage without a target project", func(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
-			CatalogID:         domain.SystemCatalogID,
 			PlatformProjectID: "proj_platform",
 			UserID:            "user_op",
 			ObjectType:        "project",

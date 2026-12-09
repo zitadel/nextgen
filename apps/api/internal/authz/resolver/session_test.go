@@ -30,7 +30,6 @@ func TestCheckPath_Session(t *testing.T) {
 	ownQuestion := domain.AuthzSessionUserParams{ProjectID: project, SessionID: session, UserID: "user_alice"}
 	adminQuestion := func(req resolver.Request) domain.AuthzCheckParams {
 		return domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
 			ProjectID:              req.ProjectID,
 			PrincipalHomeProjectID: req.HomeProjectID,
 			PrincipalType:          req.PrincipalType,
@@ -62,7 +61,6 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("an admin of the session's project reads it", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(true, true, nil)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
@@ -73,7 +71,6 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("a viewer of the project is refused with a foothold", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, true, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
@@ -83,7 +80,6 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("a stranger is not told the session exists", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, false, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
@@ -96,10 +92,8 @@ func TestCheckPath_Session(t *testing.T) {
 		operator.HomeProjectID = platform
 		operator.PlatformProjectID = platform
 		stmts := newStmts(t)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(operator)).Return(false, false, nil)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
-			CatalogID: domain.SystemCatalogID, PlatformProjectID: platform, UserID: "user_op",
+		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{PlatformProjectID: platform, UserID: "user_op",
 			ObjectType: "project", Relation: domain.ProjectRoleAdmin,
 		}).Return(true, nil)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
@@ -123,7 +117,6 @@ func TestCheckPath_Session(t *testing.T) {
 		secret.PrincipalType = domain.AuthzPrincipalTypeSKProj
 		secret.PrincipalID = project
 		stmts := newStmts(t)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(secret)).Return(true, true, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, secret)
 		require.NoError(t, err)
