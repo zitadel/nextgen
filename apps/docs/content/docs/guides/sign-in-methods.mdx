@@ -147,7 +147,7 @@ To ask for a passkey after the password, start from the `password-passkey` prese
 
 ## Disable passkeys
 
-Remove every `passkey` and `passkey_register` action, and the transition with the same name. In the `passkey-first` flow, also remove the `passkey-first` step. It is the login entry, so point `purposes.login` at the `identifier` step:
+Remove every `passkey` and `passkey_register` action, and the transition with the same name. In the `password-passkey` flow, also remove the `passkey` and `register-passkey` steps, and point `submit` of the `password` and `register-password` steps at `done`. In the `passkey-first` flow, also remove the `passkey-first` step. It is the login entry, so point `purposes.login` at the `identifier` step:
 
 ```json title=".zitadel/flows/default-login.json"
 "purposes": {

@@ -1895,7 +1895,6 @@ describe("setup", () => {
       it.each([
         { preset: "passkey-first", method: "passkey" },
         { preset: "password-first", method: "password" },
-        { preset: "password-passkey", method: "passkey" },
       ])("enables $method for the $preset preset", async ({ preset, method }) => {
         const app = await anApp();
 
@@ -1904,6 +1903,18 @@ describe("setup", () => {
         expect((await app.publishedSchema()).schema["x-auth-methods"]).toMatchObject({
           [method]: { enabled: true },
         });
+      });
+
+      it("scaffolds the passkey step for the password-passkey preset", async () => {
+        const app = await anApp();
+
+        await app.setup(["--preset", "password-passkey"]);
+
+        const { steps } = (await app.publishedFlow()).flow_definition;
+
+        expect(steps.map((step) => step.name)).toEqual(
+          expect.arrayContaining(["passkey", "register-passkey"]),
+        );
       });
 
       describe.each(PROVIDERS)("with $name", (provider) => {

@@ -156,11 +156,17 @@ both steps.
 `zitadel auth-method sso enable` ends every provider sign-in on `done`, so
 those users skip the passkey step. To send them to it, change the target
 `done` to the passkey step on these transitions: `sso_authenticated` on
-each step with `sso_providers`, `submit` on `register-sso` (a new user the
-provider supplied profile fields for), and `submit` and `sso_authenticated`
-on `sso-conflict` (an existing account matched by email, signed in with its
-password or a provider). After such a match, a user who has no passkey does
-not see "Use a passkey"; the server hides it. Other provider users see it.
+each step with `sso_providers`, `submit` on `register-sso` (a new user who
+filled in the fields the provider did not supply), and `submit` and
+`sso_authenticated` on `sso-conflict` (an existing account matched by email,
+signed in with its password or a provider). After such a match, a user who
+has no passkey does not see "Use a passkey"; the server hides it. Other
+provider users see it, including a new user, who has no passkey to use.
+
+After this change, `auth-method sso enable` treats `password`, `register-sso`
+and `sso-conflict` as edited by hand and leaves them alone. When you enable
+another provider, add it to the `sso_providers` of `password` and
+`sso-conflict` yourself, and keep `sso_authenticated` on the passkey step.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next
