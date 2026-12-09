@@ -99,20 +99,20 @@ export class SessionController implements ReactiveController {
   /**
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
-   * @param onIdentitySettled Runs after the identity fetch resolves or fails.
+   * @param onIdentityChanged Runs once a read shows a different identity than the one shown.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
-  private readonly onIdentitySettled?: () => void;
+  private readonly onIdentityChanged?: () => void;
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,
-    onIdentitySettled?: () => void,
+    onIdentityChanged?: () => void,
   ) {
     this.host = host;
     this.resolve = resolve;
-    this.onIdentitySettled = onIdentitySettled;
+    this.onIdentityChanged = onIdentityChanged;
     host.addController(this);
   }
 
@@ -268,15 +268,19 @@ export class SessionController implements ReactiveController {
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
-      // No session, or a live session of another project: nobody to show here.
-      if (session === null) {
-        this.clearIdentity();
-        return;
-      }
-      this.display = session.user?.display ?? "";
-      this.identifier = session.user?.identifier ?? "";
-      this.userId = session.user_id ?? "";
+      // No session, or a live session of another project, leaves nobody to show here.
+      const display = session?.user?.display ?? "";
+      const identifier = session?.user?.identifier ?? "";
+      const userId = session?.user_id ?? "";
+      const changed =
+        userId !== this.userId || display !== this.display || identifier !== this.identifier;
+      this.display = display;
+      this.identifier = identifier;
+      this.userId = userId;
       this.host.requestUpdate();
+      if (changed) {
+        this.onIdentityChanged?.();
+      }
     } catch (error) {
       if (signal.aborted) {
         return;
@@ -285,10 +289,6 @@ export class SessionController implements ReactiveController {
       this.errorMessage = detail.message;
       this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
-    } finally {
-      if (!signal.aborted) {
-        this.onIdentitySettled?.();
-      }
     }
   }
 }

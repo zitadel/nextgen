@@ -9379,8 +9379,8 @@
                   "name": "resolve"
                 },
                 {
-                  "description": "Runs after the identity fetch resolves or fails.",
-                  "name": "onIdentitySettled"
+                  "description": "Runs once a read shows a different identity than the one shown.",
+                  "name": "onIdentityChanged"
                 }
               ],
               "default": "host"
@@ -9397,13 +9397,13 @@
             },
             {
               "kind": "field",
-              "name": "onIdentitySettled",
+              "name": "onIdentityChanged",
               "type": {
                 "text": "() => void | undefined"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "onIdentitySettled"
+              "default": "onIdentityChanged"
             },
             {
               "kind": "method",
@@ -11969,7 +11969,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => { this.open = false; this.projectTemplate(); }, )"
             },
             {
               "kind": "field",

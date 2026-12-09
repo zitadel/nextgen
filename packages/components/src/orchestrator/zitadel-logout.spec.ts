@@ -212,6 +212,39 @@ describe("<zitadel-logout>", () => {
     );
   });
 
+  it("shows the menu closed once another tab signs in another user", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    signIn({ userId: "user_bob", display: "Bob Builder" });
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("keeps the projected template once another tab signs the same user in again", async () => {
+    signIn({ display: "Bob Builder" });
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    const button = element.querySelector("button[data-action='logout']");
+
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(button?.isConnected).toBe(true);
+  });
+
   it("renders nothing once signed out without a post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     const element = mount();

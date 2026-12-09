@@ -208,11 +208,14 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private readonly themeController = new ThemeController(this);
 
-  // Re-projects once identity settles so template-mode markup shows it.
+  // Once another user (or nobody) is shown, closes the menu and re-projects the template.
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    () => this.projectTemplate(),
+    () => {
+      this.open = false;
+      this.projectTemplate();
+    },
   );
 
   override connectedCallback(): void {
@@ -246,9 +249,6 @@ export class ZitadelLogout extends ZitadelConfigured {
       applyBrandingTokens(root, undefined);
     }
     stampTheme(this, this.themeController);
-    if (!this.session.userId) {
-      this.open = false;
-    }
   }
 
   /**
