@@ -182,7 +182,20 @@ func (b *beside) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // serveCell serves what the cell's router keeps here with the cell's own
 // app, once it runs.
 func (b *beside) serveCell(w http.ResponseWriter, r *http.Request) {
-	if !b.await(r, besideWait) {
+	wait := besideWait
+	switch strings.TrimPrefix(r.URL.Path, "/api/v1") {
+	case "/livez":
+		// The process runs: a liveness probe that waited on the start
+		// would restart it (ADR 079 §5).
+		if !b.await(r, 0) {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("ok"))
+			return
+		}
+	case "/readyz":
+		wait = 0
+	}
+	if !b.await(r, wait) {
 		starting(w, "cell.starting", "this cell is starting")
 		return
 	}

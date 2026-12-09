@@ -163,6 +163,24 @@ func TestACellRequestWaitsForTheCellToStart(t *testing.T) {
 	assert.Equal(t, http.StatusTeapot, w.Code)
 }
 
+// A starting cell is alive but not ready: its probes answer at once, so an
+// orchestrator neither restarts it nor waits on it.
+func TestAStartingCellAnswersItsProbesAtOnce(t *testing.T) {
+	b := &beside{ready: make(chan struct{})}
+	for path, want := range map[string]int{
+		"/livez":         http.StatusOK,
+		"/api/v1/livez":  http.StatusOK,
+		"/readyz":        http.StatusServiceUnavailable,
+		"/api/v1/readyz": http.StatusServiceUnavailable,
+	} {
+		start := time.Now()
+		w := httptest.NewRecorder()
+		b.serveCell(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, want, w.Code, path)
+		assert.Less(t, time.Since(start), time.Second, path)
+	}
+}
+
 // TestACellServesWhileItsDatabaseIsDown: a cell that does not lead and
 // cannot build its app (its database down) does not exit: it relays the
 // control plane's requests and answers its own projects 503.

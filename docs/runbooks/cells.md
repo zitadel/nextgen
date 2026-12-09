@@ -155,7 +155,8 @@ edge needs no rule per project, and a cell in any region can be the entry.
   anyway.
 - `/livez` and `/readyz` are answered by the server that receives them, so a
   load balancer's health check on a cell sees that cell, also while the
-  control plane is down.
+  control plane is down. While a cell starts, `/livez` answers 200 and
+  `/readyz` 503, both at once.
 - Send no request to `/<cell>/...` from outside unless you mean that cell:
   a cell answers what it is sent by name and does not route it further.
 
