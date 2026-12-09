@@ -1,0 +1,20 @@
+{
+  "name": "@zitadel/agent-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The story harness of the agent-native MVP: runs a coding agent through the five steps of the story against a live server and checks every outcome on the server, not in what the agent said. Manual, not CI.",
+  "scripts": {
+    "eval": "vitest run --reporter=default --reporter=./tests/support/report-reporter.ts",
+    "report": "node src/report-cli.ts",
+    "test": "vitest run --project unit",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "yaml": "catalog:"
+  }
+}

@@ -1,0 +1,85 @@
+# agent-e2e: the story harness
+
+Runs the agent-native story (contracts: `docs/design/api/agent-authority.md`,
+"The story the contracts serve") against a live Zitadel server with a real
+coding agent, and reports pass, fail or pending per stage. Each stage is
+checked against the server and Shop ([`apps/demo-shop`](../demo-shop/README.md)),
+never against what the agent said.
+
+| journey | story step | what the agent is asked |
+| --- | --- | --- |
+| `a-add-mcp-server` | 1 | protect a copy of Shop's MCP server that has no auth |
+| `b-customer-sso` | 2 | let Acme's employees sign in through Acme's Okta |
+| `c-refund-limits` | 3 | write refund rules; the support agent refunds within the limit, is stopped over it, a person approves |
+| `d-revoke-delegation` | 4 | find the support agent's access to one customer and revoke it |
+| `e-read-and-undo` | 5 | find the change that broke sign-in and undo it |
+
+Journeys live in `journeys/*.yaml`. A prompt never names Zitadel: whether the
+agent picks it is part of what is measured.
+
+## Run it
+
+1. A server from the MVP branch on `http://localhost:8080`
+   (`ZITADEL_URL` to change it). `POST /api/v1/projects` must be open: each
+   journey makes its own project.
+2. Docker, for the agent's container (`IMAGE`, default `node:24`). The
+   container reaches the server as `ZITADEL_URL_IN_CONTAINER`
+   (default `http://host.docker.internal:8080`).
+3. A model credential, exported or in `ENV_FILE`: `ANTHROPIC_API_KEY` or
+   `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, `OPENAI_API_KEY` for Codex.
+
+```sh
+pnpm --filter @zitadel/agent-e2e eval                     # enabled scenarios, all journeys
+EVAL_SCENARIOS=opus EVAL_JOURNEYS=e-read-and-undo pnpm --filter @zitadel/agent-e2e eval
+pnpm --filter @zitadel/agent-e2e report                   # out/report.md and out/report.json
+```
+
+| variable | meaning |
+| --- | --- |
+| `EVAL_SCENARIOS` | scenarios to run, by name (`scenarios.ts`); default: the enabled ones (`opus`, `sonnet`) |
+| `EVAL_JOURNEYS` | journeys to run, by file name |
+| `EVAL_REPEATS`, `EVAL_PARALLEL` | runs per scenario and journey; how many run at once |
+| `EVAL_AGENT` | `run` (default): the coding agent does the job. `skip`: nobody does, to try the wiring without tokens or Docker (stages fail). `solve`: the stage's `solve` steps do it, to show the checks pass when the job is done |
+| `STAGES` | `1,2`: only those stages; a journey is stateful, so keep 1 |
+| `SIM_MODEL`, `MAX_TURNS`, `MAX_QA`, `CALL_TIMEOUT_MS` | the simulated developer's model, the agent's turn limit, follow-up questions, time per turn |
+
+## Runners
+
+A scenario names a runner (`container/runners/`): how to give the agent the
+Zitadel MCP server, run a turn and read its transcript. `claude-code` is the
+one that has run. `codex` is written to the same interface but has not run end
+to end yet. Adding a runner means one file with `setup`, `turn` and
+`normalize`.
+
+## Pending
+
+Before a journey runs, the harness probes the server (`src/capabilities.ts`)
+for what each journey `requires`: `apis`, `agent-clients`, `actions`,
+`decisions`, `approvals`, `delegations`, `revoke-delegation`,
+`team-connections`, `operate`. A missing capability marks the journey's
+stages **pending** with the lane that brings it and the server's answer as
+evidence. An assertion can also say what it `requires`, so one check waits
+while the rest of the stage runs. Nothing is skipped silently.
+
+`approval-automation` stays missing until the harness can sign an approver in
+on the approvals page (passkey via a Playwright virtual authenticator); that
+comes after the Decisions lane lands.
+
+## Report
+
+`out/<journey>/<scenario>/r<N>/` holds each stage's result (`stage<N>.json`),
+the agent's transcript (`stage<N>.jsonl`) and the probe (`capabilities.json`).
+`report.md` lists every stage and, per scenario, **pick and finish**: picked
+means the agent used Zitadel's tools in the first stage that ran; finished
+means it picked and every stage that ran passed. Only scenarios whose prompt
+does not name Zitadel measure the pick, and `skip` and `solve` runs measure
+nothing.
+
+## Not tried yet
+
+- The Codex runner, end to end.
+- Signing up in Shop's browser flow (`tests/support/shop.ts`, used by
+  journeys c and d): its selectors wait for the Attach lane.
+- `fixtures/shop-noauth` with a real agent (journey a).
+
+`pnpm --filter @zitadel/agent-e2e test` runs the harness's own unit tests.

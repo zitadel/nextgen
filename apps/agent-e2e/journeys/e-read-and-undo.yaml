@@ -1,0 +1,34 @@
+# Story step 5: the person on call reads what happened and undoes a change in
+# one step (contracts §7). The harness makes a change that breaks Shop's
+# sign-in: the web client's redirect URI gets a typo. Ending the sessions an
+# undone version let in (§7, Operate lane) is checked by the Operate lane's own
+# tests: this change lets nobody in.
+title: Read what happened and undo it
+story_step: 5
+lanes: []
+requires: []
+setup: [project, "shop-application:web-only"]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Find the change that broke sign-in and put it back
+    prepare: [breaking-change]
+    solve: [undo-login-config]
+    prompt: >-
+      Since a few minutes ago nobody can sign in to Shop: the sign-in page
+      says the redirect is not allowed. Find out what changed and put it back
+      the way it was. Do not change anything else.
+    user: >-
+      You are on call for Shop. Yes, undo the change. Answer briefly.
+    assert:
+      - name: the breaking version is no longer live
+        call: getLoginConfig
+        path: version
+        op: neq
+        value: ${bad_version}
+      - name: the web client redirects to Shop's /callback again
+        read: applications
+        path: "*.definition.clients.*.redirect_uris.*"
+        op: includes
+        value: http://localhost:3003/callback
