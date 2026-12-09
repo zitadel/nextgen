@@ -343,11 +343,15 @@ are paid and not in the MVP.
 
 ## 7. Undo ends what the change let in
 
-Sessions and tokens record the login config version they were issued under.
-`undoLoginConfig` of a version that added a sign-in method, an identity
-provider, a client or an API ends the sessions and tokens issued under that
-version, with `session.ended` reason `config_undone`. Revoking a grant or a
-delegation ends the tokens issued under it.
+Sessions, refresh grants and delegations record the login config version
+they were issued under (`login_config_version`). `undoLoginConfig` of a
+version that added a sign-in method, an identity provider, a client or an
+API ends the sessions, refresh grants and delegations issued under that
+version: `session.deleted` and `auth.token.revoked` with reason
+`config_undone`, and `authz.delegation.revoked` with the same reason. A
+client-credentials token has no record; it ends with its lifetime (at most
+1h), and a decision for it is refused once its client is gone. Revoking a
+grant or a delegation ends the tokens issued under it.
 
 ## 8. The TypeScript server SDK
 
