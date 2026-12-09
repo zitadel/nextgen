@@ -126,11 +126,9 @@ func TestOracle_PlatformOperator(t *testing.T) {
 	t.Run("an operator lists every row of a project", func(t *testing.T) {
 		g := graph(operator)
 		params := domain.AuthzListObjectsParams{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				ProjectID: customer, PrincipalHomeProjectID: platform, PlatformProjectID: platform,
-				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_op",
-				ObjectType: "project", Relation: "viewer",
-			},
+			ProjectID: customer, PrincipalHomeProjectID: platform, PlatformProjectID: platform,
+			PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_op",
+			ObjectType: "project", Relation: "viewer",
 			ResourceKind: domain.ResourceKindUser,
 		}
 		assert.ElementsMatch(t, []string{"user_a", "user_b"}, g.OracleListParams(params))

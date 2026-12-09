@@ -191,7 +191,7 @@ func catalogUserEventTypes(t *testing.T, root string) map[string]bool {
 	eventType := regexp.MustCompile("`([a-z][a-z0-9_]*\\.[a-z0-9_.]+)`")
 	listed := map[string]bool{}
 	inItem := false
-	for _, line := range strings.Split(section, "\n") {
+	for line := range strings.SplitSeq(section, "\n") {
 		switch {
 		case strings.HasPrefix(line, "- "):
 			inItem = true

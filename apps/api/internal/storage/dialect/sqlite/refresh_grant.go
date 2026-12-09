@@ -25,7 +25,7 @@ const (
 type refreshGrantStatements struct{ statement }
 
 func newRefreshGrantStatements(client queryExecutor) refreshGrantStatements {
-	return refreshGrantStatements{statement: statement{client: client}}
+	return refreshGrantStatements{client: client}
 }
 
 // CreateRefreshGrant implements [service.RefreshGrantStatements].

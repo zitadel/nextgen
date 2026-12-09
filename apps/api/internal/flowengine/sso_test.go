@@ -434,16 +434,14 @@ func ssoRenderWorldWithSchema(t *testing.T, schema string) (*flowTestWorld, *dom
 		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google"}}, nil).
 		AnyTimes()
 	state := &flowengine.State{
-		ID:            "flow-1",
-		ProjectID:     testProjectID,
-		UserSchemaURL: defaultSchemaURL,
-		Progress: flowengine.Progress{
-			DefinitionID:   "def-signup",
-			Purpose:        domain.FlowDefinitionPurposeRegister,
-			CurrentPurpose: domain.FlowDefinitionPurposeRegister,
-			CurrentStep:    "credentials",
-		},
-		AuthAttemptID: "att-1",
+		ID:             "flow-1",
+		ProjectID:      testProjectID,
+		UserSchemaURL:  defaultSchemaURL,
+		DefinitionID:   "def-signup",
+		Purpose:        domain.FlowDefinitionPurposeRegister,
+		CurrentPurpose: domain.FlowDefinitionPurposeRegister,
+		CurrentStep:    "credentials",
+		AuthAttemptID:  "att-1",
 	}
 	return w, ssoStepDefinition(), state
 }

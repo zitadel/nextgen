@@ -1295,7 +1295,7 @@ func stringToWeakSliceHookFunc(sep string) mapstructure.DecodeHookFunc {
 // stringToRegexpHookFunc compiles string config values into *regexp.Regexp
 // (including map values of that type). Bad patterns fail config load.
 func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
-	regexpPtr := reflect.TypeOf((*regexp.Regexp)(nil))
+	regexpPtr := reflect.TypeFor[*regexp.Regexp]()
 	return func(f reflect.Type, t reflect.Type, data any) (any, error) {
 		if f.Kind() != reflect.String || t != regexpPtr {
 			return data, nil

@@ -31,13 +31,13 @@ LEFT JOIN checks c ON c.project_id = s.project_id AND c.session_id = s.id`
 type sessionStatements struct{ statement }
 
 func newSessionStatements(client queryExecutor) sessionStatements {
-	return sessionStatements{statement: statement{client: client}}
+	return sessionStatements{client: client}
 }
 
 // CreateSession implements [service.SessionStatements].
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{statement: statement{client: tx}}.InsertSession(ctx, session)
+		return sessionStatements{client: tx}.InsertSession(ctx, session)
 	})
 }
 
@@ -172,7 +172,7 @@ func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, hand
 	var refreshed *domain.Session
 	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		var err error
-		refreshed, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{statement: statement{client: tx}}}, projectID, handoffToken, ttl)
+		refreshed, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{client: tx}}, projectID, handoffToken, ttl)
 		return err
 	})
 	return refreshed, err

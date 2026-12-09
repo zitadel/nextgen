@@ -20,7 +20,7 @@ func Solve(t *testing.T, c *pow.PublicChallenge) string {
 	require.NoError(t, err)
 	input := make([]byte, 20)
 	copy(input, nonce)
-	for counter := uint32(0); counter < 512; counter++ {
+	for counter := range uint32(512) {
 		binary.BigEndian.PutUint32(input[16:], counter)
 		key, err := pbkdf2.Key(sha256.New, string(input), salt, 5000, 32)
 		require.NoError(t, err)

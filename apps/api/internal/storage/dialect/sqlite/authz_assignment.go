@@ -118,7 +118,7 @@ SELECT EXISTS (
 type authzAssignmentStatements struct{ statement }
 
 func newAuthzAssignmentStatements(client queryExecutor) authzAssignmentStatements {
-	return authzAssignmentStatements{statement: statement{client: client}}
+	return authzAssignmentStatements{client: client}
 }
 
 // CreateAuthzAssignment implements [service.AuthzAssignmentStatements].

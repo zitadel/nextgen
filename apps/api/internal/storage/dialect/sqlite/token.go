@@ -35,7 +35,7 @@ FROM tokens`
 type tokenStatements struct{ statement }
 
 func newTokenStatements(client queryExecutor) tokenStatements {
-	return tokenStatements{statement: statement{client: client}}
+	return tokenStatements{client: client}
 }
 
 // CreateToken implements [service.TokenStatements].

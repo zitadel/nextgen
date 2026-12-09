@@ -901,7 +901,7 @@ func TestFlowService_Submit_RefetchesDefinitionAndCallsProcess(t *testing.T) {
 	state := &flowengine.State{
 		ID:            "flow_1",
 		ProjectID:     def.ProjectID,
-		Progress:      flowengine.Progress{DefinitionID: def.ID},
+		DefinitionID:  def.ID,
 		AuthAttemptID: "att_1",
 	}
 	_, err := svc.Submit(t.Context(), service.SubmitFlowRequest{
@@ -931,7 +931,7 @@ func TestFlowService_Submit_PropagatesHandoffToken(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			Progress:      flowengine.Progress{DefinitionID: def.ID},
+			DefinitionID:  def.ID,
 			AuthAttemptID: "att_1",
 		},
 		Action: "submit",
@@ -957,7 +957,7 @@ func TestFlowService_Submit_PropagatesSSOReturnAndBindingNonce(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			Progress:      flowengine.Progress{DefinitionID: def.ID},
+			DefinitionID:  def.ID,
 			AuthAttemptID: "att_1",
 		},
 		Action:        domain.FlowActionSSO,
@@ -974,9 +974,9 @@ func TestFlowService_GetStep_CallsRender(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	repo := stubGetFlowDefinition(t, def)
 	state := &flowengine.State{
-		ID:        "flow_1",
-		ProjectID: def.ProjectID,
-		Progress:  flowengine.Progress{DefinitionID: def.ID},
+		ID:           "flow_1",
+		ProjectID:    def.ProjectID,
+		DefinitionID: def.ID,
 	}
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}}
 
@@ -993,9 +993,9 @@ func TestFlowService_GetStep_PropagatesHandoffToken(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	repo := stubGetFlowDefinition(t, def)
 	state := &flowengine.State{
-		ID:        "flow_1",
-		ProjectID: def.ProjectID,
-		Progress:  flowengine.Progress{DefinitionID: def.ID},
+		ID:           "flow_1",
+		ProjectID:    def.ProjectID,
+		DefinitionID: def.ID,
 	}
 	expiresAt := time.Date(2026, 5, 27, 12, 0, 0, 0, time.UTC)
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{
@@ -1050,7 +1050,7 @@ func (c *countingSignupProtection) Challenge(context.Context, *flowengine.State)
 func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 	for _, gated := range []bool{true, false} {
 		def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
-		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, Progress: flowengine.Progress{DefinitionID: def.ID}, AuthAttemptID: "att-1"}
+		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "att-1"}
 		sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: gated}}}
 		protection := &countingSignupProtection{}
 
@@ -1070,7 +1070,7 @@ func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 func TestFlowService_SignupIssuanceCannotDiscardTransition(t *testing.T) {
 	def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
 	def.Steps = []domain.FlowDefinitionStep{{Name: "start", OnSuccess: new(domain.FlowOnSuccessCreateUser)}}
-	state := &flowengine.State{ProjectID: def.ProjectID, Progress: flowengine.Progress{DefinitionID: def.ID}, AuthAttemptID: "attempt"}
+	state := &flowengine.State{ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "attempt"}
 	result := flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: true}}
 	sm := &fakeStateMachine{startResult: result, processResult: result, renderResult: result}
 	protection := stubSignupProtection{err: domain.ErrFlowRateLimited()}

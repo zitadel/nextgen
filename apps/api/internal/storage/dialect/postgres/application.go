@@ -84,7 +84,7 @@ var _ service.ApplicationStatements = (*applicationStatements)(nil)
 type applicationStatements struct{ statement }
 
 func newApplicationStatements(client queryExecutor) applicationStatements {
-	return applicationStatements{statement: statement{client: client}}
+	return applicationStatements{client: client}
 }
 
 // CreateApplication implements [service.ApplicationStatements].

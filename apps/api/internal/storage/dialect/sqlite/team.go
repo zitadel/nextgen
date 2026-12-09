@@ -36,7 +36,7 @@ WHERE project_id = ? AND status <> ?
 type teamStatements struct{ statement }
 
 func newTeamStatements(client queryExecutor) teamStatements {
-	return teamStatements{statement: statement{client: client}}
+	return teamStatements{client: client}
 }
 
 // CreateTeam implements [service.TeamStatements].

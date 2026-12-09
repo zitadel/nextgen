@@ -193,9 +193,7 @@ type userStatements struct{ statement }
 
 func newUserStatements(client queryExecutor) userStatements {
 	return userStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

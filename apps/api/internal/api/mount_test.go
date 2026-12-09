@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -259,10 +260,5 @@ func TestMountAPIMarksRootPathTraffic(t *testing.T) {
 }
 
 func hasRootPathAttribute(attributes []attribute.KeyValue) bool {
-	for _, kv := range attributes {
-		if kv == RootPathAttribute {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(attributes, RootPathAttribute)
 }

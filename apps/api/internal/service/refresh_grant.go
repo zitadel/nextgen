@@ -407,17 +407,15 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	}
 	// Set field by field: oidc.NewAccessTokenClaims would add nbf.
 	token, err = crypto.Sign(&oidc.AccessTokenClaims{
-		TokenClaims: oidc.TokenClaims{
-			Issuer:     grant.Issuer,
-			Subject:    grant.UserID,
-			Audience:   audience,
-			ClientID:   grant.ClientID,
-			IssuedAt:   oidc.FromTime(now),
-			Expiration: oidc.FromTime(expiresAt),
-			JWTID:      tokenID,
-		},
-		Scopes: scopes,
-		Claims: private,
+		Issuer:     grant.Issuer,
+		Subject:    grant.UserID,
+		Audience:   audience,
+		ClientID:   grant.ClientID,
+		IssuedAt:   oidc.FromTime(now),
+		Expiration: oidc.FromTime(expiresAt),
+		JWTID:      tokenID,
+		Scopes:     scopes,
+		Claims:     private,
 	}, signer)
 	if err != nil {
 		return "", "", 0, domain.ErrInternal(err).WithMessage("failed to sign the access token")
