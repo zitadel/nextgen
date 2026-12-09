@@ -122,10 +122,10 @@ type accessTokenClaims struct {
 	GrantID   string           `json:"grant_id"`
 }
 
-// accessTokenAlgorithms are the algorithms a project's token signing key may
+// AccessTokenAlgorithms are the algorithms a project's token signing key may
 // use (ADR 082 §7). A token that names another is refused before any key is
 // read.
-var accessTokenAlgorithms = []jose.SignatureAlgorithm{jose.EdDSA}
+var AccessTokenAlgorithms = []jose.SignatureAlgorithm{jose.EdDSA}
 
 // Verify implements [AccessTokenVerifier].
 func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *AccessToken, err error) {
@@ -136,7 +136,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		metrics.RecordCredentialValidation(ctx, credentialResult(err), time.Since(start))
 	}()
 
-	parsed, err := jwt.ParseSigned(token, accessTokenAlgorithms)
+	parsed, err := jwt.ParseSigned(token, AccessTokenAlgorithms)
 	if err != nil {
 		return nil, domain.ErrInvalidToken().WithParent(err)
 	}

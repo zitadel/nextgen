@@ -142,7 +142,7 @@ func TestCellPlatformTokensRouteByWhoseTokenItIs(t *testing.T) {
 
 	var asked []string
 	keys := servicemocks.NewMockKeyService(gomock.NewController(t))
-	keys.EXPECT().GetCrypter(gomock.Any(), "enc_key_platform", gomock.Any()).Return(nil, domain.ErrEncryptionKeyNotFound()).Times(1)
+	keys.EXPECT().GetCrypter(gomock.Any(), "enc_key_platform", gomock.Any()).Return(nil, domain.ErrEncryptionKeyNotFound()).Times(2)
 	cp := &CellPlatform{
 		platform:          &fakePlatformData{neg: map[string]bool{}},
 		platformProjectID: "proj_platform",
@@ -164,9 +164,30 @@ func TestCellPlatformTokensRouteByWhoseTokenItIs(t *testing.T) {
 	sealed, err := (&domain.Token{ProjectID: "proj_platform", TokenID: "tkn_3", Type: domain.TokenTypeProjectToken}).
 		JWE(op.NewAES256GCMCrypto(raw, "enc_key_platform"))
 	require.NoError(t, err)
-	for range 2 { // the second time, the remembered key id answers
+	for range 2 { // a key id a caller names is looked up, never remembered
 		_, err = tokens.IntrospectToken(t.Context(), sealed)
 		require.ErrorIs(t, err, domain.ErrInvalidToken())
 	}
 	assert.Equal(t, []string{"control plane copy", "cell"}, asked, "nothing was read for the sealed token")
+}
+
+// Bearers that can never be valid (a wrong checksum, not a token at all) are
+// refused without a second look on the primary, so a flood of them does not
+// spend the instance's confirmations that a credential newer than the copy
+// needs.
+func TestCellPlatformRefusesAMalformedCredentialWithoutConfirming(t *testing.T) {
+	pf := &fakePlatformData{neg: map[string]bool{}, overBudget: true}
+	side := CellPlatformSide{
+		Tokens:               service.NewTokenService(nil, nil),
+		PersonalAccessTokens: service.NewPersonalAccessTokenService(nil, "proj_platform", nil),
+		AccessTokens:         service.NewAccessTokenVerifier(nil, nil, "proj_platform", "https://issuer"),
+	}
+	cp := &CellPlatform{platform: pf, platformProjectID: "proj_platform", reader: side, primary: side}
+
+	_, err := cellPlatformTokens{cp: cp}.IntrospectToken(t.Context(), "zst_proj_platform.01ABC_notbase62-and-no-checksum")
+	assert.ErrorIs(t, err, domain.ErrInvalidToken())
+	_, err = cellPlatformPATs{cp: cp}.Verify(t.Context(), "zpat_garbage")
+	assert.ErrorIs(t, err, domain.ErrInvalidToken())
+	_, err = cellPlatformAccessTokens{cp: cp}.Verify(t.Context(), "a.b.c")
+	assert.ErrorIs(t, err, domain.ErrInvalidToken())
 }

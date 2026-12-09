@@ -8,9 +8,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"sync"
 	"time"
 
+	"github.com/go-jose/go-jose/v4/jwt"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -42,8 +42,6 @@ type CellPlatform struct {
 	// localKeys are the cell's own keys: a session token sealed with one of
 	// them is a project's end user's, which the cell checks as before.
 	localKeys service.KeyService
-	// platformKeys remembers the key ids that sealed platform credentials.
-	platformKeys sync.Map
 }
 
 // platformData is what CellPlatform asks the cell's platform reader
@@ -102,6 +100,8 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 // check runs verify on the reader, then once on the primary when the reader
 // refused the credential and the primary may be asked (cell.Platform's
 // negative cache and rate). A refusal the primary repeats is remembered.
+// A credential that can never be valid (not well formed, a wrong checksum)
+// is refused before, by its caller: it spends no second look.
 //
 // Only an answer refuses. A copy that could not be read is read on the
 // primary instead; a refusal the primary could not confirm (it failed, the
@@ -199,6 +199,9 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		if domain.SessionTokenProject(token) != t.cp.platformProjectID {
 			return t.TokenService.IntrospectToken(ctx, token)
 		}
+		if _, _, _, err := domain.ParseSessionToken(token); err != nil {
+			return nil, err
+		}
 		got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
 			return side.Tokens.IntrospectToken(ctx, token)
 		})
@@ -213,7 +216,6 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 	// Sealed with a key of the control plane's, which a cell does not hold
 	// (D95): it cannot tell such a token from a forged one, and no platform
 	// credential a cell takes is one any more.
-	t.cp.rememberPlatformKey(token)
 	return nil, domain.ErrInvalidToken()
 }
 
@@ -226,18 +228,8 @@ func (cp *CellPlatform) isPlatformToken(ctx context.Context, token string) bool 
 	if err != nil {
 		return false
 	}
-	if _, ok := cp.platformKeys.Load(header.KeyID); ok {
-		return true
-	}
 	_, err = cp.localKeys.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
 	return errors.Is(err, domain.ErrEncryptionKeyNotFound())
-}
-
-func (cp *CellPlatform) rememberPlatformKey(token string) {
-	secret, _ := domain.SplitCellSecret(token)
-	if header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE); err == nil {
-		cp.platformKeys.Store(header.KeyID, struct{}{})
-	}
 }
 
 // cellPlatformPATs verifies a personal access token on the control plane's
@@ -245,6 +237,9 @@ func (cp *CellPlatform) rememberPlatformKey(token string) {
 type cellPlatformPATs struct{ cp *CellPlatform }
 
 func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.Token, error) {
+	if _, _, err := domain.ParsePersonalAccessToken(bearer); err != nil {
+		return nil, err
+	}
 	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(side CellPlatformSide) (*domain.Token, error) {
 		return side.PersonalAccessTokens.Verify(ctx, bearer)
 	})
@@ -260,6 +255,9 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 type cellPlatformAccessTokens struct{ cp *CellPlatform }
 
 func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*service.AccessToken, error) {
+	if _, err := jwt.ParseSigned(token, service.AccessTokenAlgorithms); err != nil {
+		return nil, domain.ErrInvalidToken().WithParent(err)
+	}
 	return cellPlatformCheck(ctx, a.cp, token, func(side CellPlatformSide) (*service.AccessToken, error) {
 		return side.AccessTokens.Verify(ctx, token)
 	})
