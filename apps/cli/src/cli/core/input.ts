@@ -1,4 +1,3 @@
-import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -517,7 +516,7 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const file = Folder.file(await realpath(resolve(path)));
+      const file = Folder.file(resolve(path));
       const found = await file.stat();
       if (found === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);

@@ -152,7 +152,7 @@ export class SignInStore {
    */
   private async load(): Promise<CredentialsFile> {
     try {
-      const text = await Folder.file(this.path).readIfExists();
+      const text = await Folder.file(this.path).readIfExists({ credential: true });
       const parsed = JSON.parse(text ?? "") as CredentialsFile;
       if (parsed?.version === 1 && typeof parsed.servers === "object" && parsed.servers !== null) {
         return parsed;

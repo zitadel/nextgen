@@ -89,11 +89,11 @@ describe("detectDevPort", () => {
   });
 
   it.skipIf(process.platform === "win32")(
-    "falls back to DEFAULT_DEV_PORT when .env links outside the project",
+    "reads PORT from a .env that links outside the project",
     async ({ dir, other }) => {
       await writeFile(join(other, ".env"), "PORT=5900\n");
       await symlink(join(other, ".env"), join(dir, ".env"));
-      expect(await detectDevPort(dir, {})).toBe(DEFAULT_DEV_PORT);
+      expect(await detectDevPort(dir, {})).toBe(5900);
     },
   );
 

@@ -301,7 +301,7 @@ export class Orca {
    */
   private async topmostMissing(path: string): Promise<string | undefined> {
     const parent = dirname(path);
-    if (parent === path || (await new Folder(parent).stat(basename(path))) !== undefined) {
+    if (parent === path || (await Folder.file(path).stat()) !== undefined) {
       return undefined;
     }
     if ((await new Folder(parent).list("."))?.includes(basename(path)) === true) {

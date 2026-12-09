@@ -85,17 +85,19 @@ export async function findLocalAdminFor(
 
 /** Reads the local admin credential, or `undefined` when `start` never wrote one. */
 export async function readLocalAdmin(cwd: string): Promise<LocalAdmin | undefined> {
-  const raw = await new Folder(cwd).readIfExists(LOCAL_ADMIN_FILE).catch((error: unknown) => {
-    // Only a missing file means `start` never created the admin. A file that
-    // exists but cannot be read is still the credential the server imported,
-    // and minting a replacement would leave the two holding different passwords.
-    throw new LocalServerError(
-      "admin-unreadable",
-      "E_VALIDATION",
-      `${LOCAL_ADMIN_FILE} cannot be read`,
-      { path: join(cwd, LOCAL_ADMIN_FILE), cause: errorMessage(error) },
-    );
-  });
+  const raw = await new Folder(cwd)
+    .readIfExists(LOCAL_ADMIN_FILE, { credential: true })
+    .catch((error: unknown) => {
+      // Only a missing file means `start` never created the admin. A file that
+      // exists but cannot be read is still the credential the server imported,
+      // and minting a replacement would leave the two holding different passwords.
+      throw new LocalServerError(
+        "admin-unreadable",
+        "E_VALIDATION",
+        `${LOCAL_ADMIN_FILE} cannot be read`,
+        { path: join(cwd, LOCAL_ADMIN_FILE), cause: errorMessage(error) },
+      );
+    });
   if (raw === undefined) {
     return undefined;
   }

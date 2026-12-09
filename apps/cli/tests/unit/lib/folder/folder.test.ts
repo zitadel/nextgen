@@ -1,4 +1,4 @@
-import { existsSync, type Stats, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import {
   chmod,
   link,
@@ -7,8 +7,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rename,
-  rm,
   stat,
   symlink,
   writeFile,
@@ -115,6 +113,45 @@ describe("Folder", () => {
         expect(error).toBeInstanceOf(Error);
 
         expect(error).toMatchObject({ code: "ENOTFILE" });
+      },
+    );
+  });
+
+  describe("readIfExists with links that point nowhere", () => {
+    it.skipIf(process.platform === "win32")(
+      "refuses a link that names itself through a missing folder instead of waiting forever",
+      async ({ dir }) => {
+        await symlink("x/../a", join(dir, "a"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).readIfExists("a");
+        });
+
+        expect(error).toMatchObject({ code: "ELOOP" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "answers undefined for the stat of a link that names itself through a missing folder",
+      async ({ dir }) => {
+        await symlink("x/../a", join(dir, "a"));
+
+        expect(await new Folder(dir).stat("a")).toBeUndefined();
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to read a credential through a link that stays inside the folder",
+      async ({ dir }) => {
+        await mkdir(join(dir, ".zitadel"));
+        await writeFile(join(dir, "tracked.json"), "{}");
+        await symlink("../tracked.json", join(dir, ".zitadel", "secret"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).readIfExists(".zitadel/secret", { credential: true });
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
       },
     );
   });
@@ -376,6 +413,33 @@ describe("Folder", () => {
         await new Folder(dir).writeText("a.txt", "new");
 
         expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o666);
+      },
+    );
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses to replace a read-only file with a hard link elsewhere",
+      async ({ dir, other }) => {
+        await writeFile(join(dir, "a.txt"), "old");
+        await chmod(join(dir, "a.txt"), 0o444);
+        await link(join(dir, "a.txt"), join(other, "a.txt"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText("a.txt", "new");
+        });
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "keeps the mode of a file it replaces atomically, wider than the umask allows",
+      async ({ dir }) => {
+        await writeFile(join(dir, "a.txt"), "old");
+        await chmod(join(dir, "a.txt"), 0o664);
+
+        await new Folder(dir).writeText("a.txt", "new", { atomic: true });
+
+        expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o664);
       },
     );
 
@@ -1141,65 +1205,39 @@ describe("Folder", () => {
       },
     );
 
-    it("names the real path when it reads a folder", async ({ dir }) => {
+    it("names the path it was given when it reads a folder", async ({ dir }) => {
       const error = await rejectionOf(() => {
         return Folder.file(dir).readIfExists();
       });
 
-      expect(error).toMatchObject({ message: `${await realpath(dir)} is a folder, not a file` });
-    });
-  });
-
-  describe("refuseSwapped", () => {
-    it("accepts a file that is still the entry at its path", async ({ dir }) => {
-      await writeFile(join(dir, "a.txt"), "x");
-
-      const error = await rejectionOf(async () => {
-        return refuseSwapped(join(dir, "a.txt"), await stat(join(dir, "a.txt")));
-      });
-
-      expect(error).toBeUndefined();
+      expect(error).toMatchObject({ message: `${dir} is a folder, not a file` });
     });
 
-    it("refuses a file that another entry has replaced at its path", async ({ dir }) => {
-      await writeFile(join(dir, "a.txt"), "x");
-      await writeFile(join(dir, "b.txt"), "y");
-      const opened = await stat(join(dir, "a.txt"));
-      await rename(join(dir, "b.txt"), join(dir, "a.txt"));
+    it.skipIf(process.platform === "win32")(
+      "refuses to read a credential through a link",
+      async ({ dir }) => {
+        await writeFile(join(dir, "real.json"), "{}");
+        await symlink("real.json", join(dir, "credentials.json"));
 
-      const error = await rejectionOf(() => {
-        return refuseSwapped(join(dir, "a.txt"), opened);
-      });
+        const error = await rejectionOf(() => {
+          return Folder.file(join(dir, "credentials.json")).readIfExists({ credential: true });
+        });
 
-      expect(error).toMatchObject({ code: "ELINK" });
-    });
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
 
-    it("refuses a file that is no longer at its path", async ({ dir }) => {
-      await writeFile(join(dir, "a.txt"), "x");
-      const opened = await stat(join(dir, "a.txt"));
-      await rm(join(dir, "a.txt"));
+    it.skipIf(process.platform === "win32")(
+      "answers undefined for a path whose links go round in a loop",
+      async ({ dir }) => {
+        await symlink("b", join(dir, "a"));
+        await symlink("a", join(dir, "b"));
 
-      const error = await rejectionOf(() => {
-        return refuseSwapped(join(dir, "a.txt"), opened);
-      });
-
-      expect(error).toMatchObject({ code: "ELINK" });
-    });
+        expect(await Folder.file(join(dir, "a")).stat()).toBeUndefined();
+      },
+    );
   });
 });
-
-/**
- * The check that an open file is still the entry at its path. It is private, because no caller
- * needs it, and a swap between opening and checking cannot be arranged without timing, so the
- * test reaches it by name.
- *
- * @param target - The absolute path the file was opened at.
- * @param opened - The open file's own stats.
- * @returns Nothing, once the file is found to be the entry at its path.
- * @throws `ELINK` when nothing is at the path any more, or another file is.
- */
-// biome-ignore lint/complexity/useLiteralKeys: a private static is reachable only by its quoted name.
-const refuseSwapped: (target: string, opened: Stats) => Promise<void> = Folder["refuseSwapped"];
 
 /**
  * The kind of an entry, so a test compares the three flags whole.

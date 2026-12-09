@@ -176,7 +176,7 @@ export class Workspace {
     const reported = isUnchanged ? undefined : dependency;
 
     if (isHealing && !this.dryRun) {
-      await SecretFile.enforceMode(path, mode);
+      await SecretFile.enforceMode(path, mode, { credential: this.isSecret(path) });
     }
     if (!isUnchanged && !this.dryRun) {
       await this.store(change);
@@ -195,14 +195,20 @@ export class Workspace {
    */
   private async store(change: FileChange): Promise<void> {
     const { path, next, mode, atomic } = change;
-    const within = relative(this.cwd, path);
-    await this.files.writeText(within, next, {
-      mode,
-      atomic,
-      credential: Project.isSecret(within.split(sep).join("/")),
-    });
+    const credential = this.isSecret(path);
+    await this.files.writeText(relative(this.cwd, path), next, { mode, atomic, credential });
     if (mode !== undefined) {
-      await SecretFile.enforceMode(path, mode);
+      await SecretFile.enforceMode(path, mode, { credential });
     }
+  }
+
+  /**
+   * Whether a file holds a secret, which is never written or given a mode through a link.
+   *
+   * @param path - The file's absolute path.
+   * @returns True when the project counts the file as a secret.
+   */
+  private isSecret(path: string): boolean {
+    return Project.isSecret(relative(this.cwd, path).split(sep).join("/"));
   }
 }
