@@ -78,18 +78,30 @@ Rules the server enforces:
   `scopes`; anything else answers `invalid_scope`. A third-party client may
   ask only for an API with `third_party: true`. The consent screen shows each
   scope's `description`.
+- A client may ask for an API when the API has `third_party: true` or the
+  client is a first-party client of the application that declares it. A
+  first-party client of another application in the project needs
+  `third_party: true` in the MVP.
+- Only the login config declares `apis`; an application registered on its
+  own (`POST /applications`) cannot, so `identifier` uniqueness is checked
+  when the config is applied.
 - An access token for an API carries `iss`, `sub`, `aud` (the
-  `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `grant_id` when
-  a refresh grant exists, `delegation_id` when it was issued under a
-  delegation, and `act` when someone acts for the user (section 2). Its JOSE
-  `typ` is `at+jwt`.
+  `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `sid` (the
+  user's session), `grant_id` when a refresh grant exists, `delegation_id`
+  when it was issued under a delegation, and `act` when someone acts for the
+  user (section 2). Its JOSE `typ` is `at+jwt`. Every access token issued
+  for a user's session carries `sid`, also one without `resource`.
 
 ## 2. Agent identities and delegation
 
 **Client credentials.** A confidential client with the `client_credentials`
 grant type gets a token for one API (`resource` required) with
 `sub = client_id`, no `act`, and the API's scopes it asks for. It is the
-agent acting as itself.
+agent acting as itself. Its `iss` is the issuer the request derives when it
+came through an admitted origin; otherwise, the usual case at the back
+channel, it is the project's back-channel issuer
+`<public base>/oauth/<project_id>`, the base the `jwks_uri` of every one of
+the project's issuers sits under. That issuer serves no metadata of its own.
 
 **Token exchange** (RFC 8693) at the token endpoint, for a confidential
 client with the grant type
@@ -97,7 +109,7 @@ client with the grant type
 
 | Parameter | Value |
 | --- | --- |
-| `subject_token` | An access token this project issued for a user. |
+| `subject_token` | An access token this project issued for a user, carrying `sid`; one without it answers `invalid_grant`. Its session (and refresh grant, if any) must still stand. |
 | `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
 | `resource` | One declared API `identifier`. Required. |
 | `scope` | Optional. Never more than the subject token's scopes that the API defines. |
@@ -110,7 +122,7 @@ with the authorization code flow (client `web`, PKCE; the issuer sends the
 browser to the app's own sign-in page, where the SDK's widget still runs) and
 keeps their access token on its server. A session token of the SDK's sign-in widget is not a
 subject token in the MVP. Across applications needs consent
-and comes later. The issued token has `sub` = the user, `client_id` = the
+and comes later. The issued token has `iss` copied from the subject token, `sub` = the user, `client_id` = the
 requesting client, `act = { "sub": "<requesting client_id>" }`, nested
 under the subject token's own `act` when it had one, and a `delegation_id`.
 Its lifetime ends no later than the subject token's session.
@@ -200,7 +212,8 @@ runtime surface (`x-zitadel-surface: runtime`).
 ```
 
 The server verifies the token itself, so the caller chain in the decision is
-Zitadel's, not what the API claims. Answer `200`:
+Zitadel's, not what the API claims. It accepts any issuer of the API's
+project: the back-channel issuer or one on an admitted origin. Answer `200`:
 
 ```jsonc
 {
@@ -271,7 +284,7 @@ customer's product, through components, comes later.
 someone in or locks someone out (granting or revoking project admin,
 changing a sign-in method or identity provider of the platform project,
 revoking a delegation, creating a personal access token or project secret,
-deleting a project) answers an agent's MCP call with a decision. Out of the
+setting or turning off a team's connection (section 10), deleting a project) answers an agent's MCP call with a decision. Out of the
 box that decision is `ask` with one approval by a project admin. The MCP
 server sends the approval page as a URL-mode elicitation, and the agent
 retries once the approval is granted. A project can set rules for its own
@@ -361,8 +374,10 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
 });
 ```
 
-- `verify` checks the token against the issuer's JWKS, `aud`, `exp` and
-  `typ`, and returns `{ userId, clientId, act, delegationId, scopes, token }`.
+- `verify` checks the token against the issuer's JWKS, `aud`, `exp`, `typ`
+  and `iss`: the configured issuer, or the project's back-channel issuer
+  that client-credentials tokens carry (section 2), which it reads off the
+  issuer's metadata as `jwks_uri` without `/jwks`. It returns `{ userId, clientId, act, delegationId, scopes, token }`.
 - `decided(caller, action, context, run)` asks for a decision. On `allow` it
   runs `run`, reports `succeeded` with nothing, or `failed` when `run`
   throws, and returns `run`'s result. On `deny` it throws `ZitadelDenied`.
@@ -387,13 +402,44 @@ branch's pull request into `main`.
 | Attach | Section 1, and the `verify` and metadata half of section 8 | `endpoints/schemas/application*`, `internal/oauth` resource and scope checks, `packages/sdk-resource` | nothing |
 | Delegation | Section 2 | `internal/oauth` grants, `endpoints/delegations` | Attach's `identifier` check |
 | Decisions | Sections 3, 4 and 5, and `decided` in section 8 | `endpoints/decisions`, `endpoints/approvals`, `internal/authz` catalog, decision rules in `internal/policy` | Attach's `apis` schema |
-| Enterprise | A runtime OIDC connection on a team, written by an agent (epic 3354) | `endpoints/idps`, team connections | nothing |
+| Enterprise | Section 10: a runtime OIDC connection on a team, written by an agent (epic 3354) | `endpoints/idps`, team connections | nothing |
 | Operate | Sections 6 and 7 | `endpoints/destinations`, `internal/audit`, undo | nothing |
 | Shop and harness | The sample product (web app, MCP server, support agent) and the agent eval that runs the story, restored from `apps/cli-skill-e2e` and pointed at MCP | `apps/demo-shop`, `apps/agent-e2e` | everything, against this page from day one |
 
 Generated code (the bundled spec, the Go server and client, the TypeScript
 client, the MCP tool list) is never merged by hand: a lane regenerates it
 after each merge of the MVP branch.
+
+## 10. Team connections
+
+A business customer's own identity provider, on their team (story step 2,
+epic 3354). One per team in the MVP.
+
+- `setTeamConnection` `PUT /teams/{team_id}/connection` (`idp.write`):
+  `template` (`okta`, `entra`, `google`, `oidc`), `display_name`, `issuer`,
+  `client_id`, `client_secret` (write-only, stored encrypted, required the
+  first time, kept when left out), `domains` (email domains, unique in the
+  project), `enabled`, and optional `scopes`, `claim_mapping` and
+  `verified_claims`, which the template fills. It answers the connection
+  without the secret: `id`, `team_id`, `revision_id`, `client_secret_set`,
+  `redirect_uris` (one per primary origin, to register at the provider),
+  `enabled`, `domains`. `enabled: false` turns it off; there is no delete
+  yet. It is one write, so the decision of section 4 can wrap it.
+- `getTeamConnection` `GET /teams/{team_id}/connection` (`idp.read`).
+- Sign-in: a flow step opts in once with `"team_connections": true` (it
+  needs `sso_authenticated`, like `sso_providers`). It then offers the
+  enabled connection of the team the page hints (`createFlow`
+  `hint.team_id`), else of the team whose `domains` hold the email's domain
+  (`login_hint` or the typed identifier). A new user is created owned by
+  the team and made a member of it only when their email is in the
+  connection's `domains`. An existing account with the same email is never
+  linked by that match: the person proves another factor, as today.
+- Events: `idp.created` and `idp.updated` for the revision, and a new
+  `team.connection.updated` (`team_id`, `idp_id`, `enabled`, `domains`,
+  `client_secret_changed`; never the secret).
+
+Domains are not proven by DNS in the MVP; only a holder of `idp.write`
+sets them, and that write asks a project admin first.
 
 ## Not in the MVP
 
