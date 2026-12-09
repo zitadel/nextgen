@@ -417,6 +417,8 @@ webhooks:
     $ref: endpoints/events/webhooks/branding-created.yaml
   claim.challenge_created:
     $ref: endpoints/events/webhooks/claim-challenge_created.yaml
+  claim.completed:
+    $ref: endpoints/events/webhooks/claim-completed.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
   flowdef.created:

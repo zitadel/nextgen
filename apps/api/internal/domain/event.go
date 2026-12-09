@@ -197,6 +197,9 @@ const (
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).
 	EventTypeClaimChallengeCreated EventType = "claim.challenge_created"
+	// A project's claim finished: the challenge completed and the owning team
+	// grant was written (ADR 046).
+	EventTypeClaimCompleted EventType = "claim.completed"
 )
 
 // Event is one append-only wide-event row (ADR 048).

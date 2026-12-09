@@ -17377,6 +17377,506 @@ func (s *ClaimChallengeNotFoundDetails) init() ClaimChallengeNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type ClaimCompletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ClaimCompletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilClaimCompletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptClaimCompletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       ClaimCompletedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ClaimCompletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ClaimCompletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ClaimCompletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ClaimCompletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ClaimCompletedEvent) GetCategory() ClaimCompletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ClaimCompletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ClaimCompletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ClaimCompletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ClaimCompletedEvent) GetActorType() OptNilClaimCompletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ClaimCompletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ClaimCompletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ClaimCompletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ClaimCompletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ClaimCompletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ClaimCompletedEvent) GetDelegationType() OptClaimCompletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ClaimCompletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ClaimCompletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ClaimCompletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ClaimCompletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ClaimCompletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ClaimCompletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ClaimCompletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ClaimCompletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ClaimCompletedEvent) GetPayload() ClaimCompletedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ClaimCompletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ClaimCompletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ClaimCompletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ClaimCompletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ClaimCompletedEvent) SetCategory(val ClaimCompletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ClaimCompletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ClaimCompletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ClaimCompletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ClaimCompletedEvent) SetActorType(val OptNilClaimCompletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ClaimCompletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ClaimCompletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ClaimCompletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ClaimCompletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ClaimCompletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ClaimCompletedEvent) SetDelegationType(val OptClaimCompletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ClaimCompletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ClaimCompletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ClaimCompletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ClaimCompletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ClaimCompletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ClaimCompletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ClaimCompletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ClaimCompletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ClaimCompletedEvent) SetPayload(val ClaimCompletedPayload) {
+	s.Payload = val
+}
+
+type ClaimCompletedEventActorType string
+
+const (
+	ClaimCompletedEventActorTypeHuman   ClaimCompletedEventActorType = "human"
+	ClaimCompletedEventActorTypeService ClaimCompletedEventActorType = "service"
+	ClaimCompletedEventActorTypeSystem  ClaimCompletedEventActorType = "system"
+	ClaimCompletedEventActorTypeAgent   ClaimCompletedEventActorType = "agent"
+)
+
+// AllValues returns all ClaimCompletedEventActorType values.
+func (ClaimCompletedEventActorType) AllValues() []ClaimCompletedEventActorType {
+	return []ClaimCompletedEventActorType{
+		ClaimCompletedEventActorTypeHuman,
+		ClaimCompletedEventActorTypeService,
+		ClaimCompletedEventActorTypeSystem,
+		ClaimCompletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClaimCompletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ClaimCompletedEventActorTypeHuman:
+		return []byte(s), nil
+	case ClaimCompletedEventActorTypeService:
+		return []byte(s), nil
+	case ClaimCompletedEventActorTypeSystem:
+		return []byte(s), nil
+	case ClaimCompletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClaimCompletedEventActorType) UnmarshalText(data []byte) error {
+	switch ClaimCompletedEventActorType(data) {
+	case ClaimCompletedEventActorTypeHuman:
+		*s = ClaimCompletedEventActorTypeHuman
+		return nil
+	case ClaimCompletedEventActorTypeService:
+		*s = ClaimCompletedEventActorTypeService
+		return nil
+	case ClaimCompletedEventActorTypeSystem:
+		*s = ClaimCompletedEventActorTypeSystem
+		return nil
+	case ClaimCompletedEventActorTypeAgent:
+		*s = ClaimCompletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ClaimCompletedEventCategory string
+
+const (
+	ClaimCompletedEventCategoryRequest ClaimCompletedEventCategory = "request"
+	ClaimCompletedEventCategoryAuth    ClaimCompletedEventCategory = "auth"
+	ClaimCompletedEventCategorySession ClaimCompletedEventCategory = "session"
+	ClaimCompletedEventCategoryAdmin   ClaimCompletedEventCategory = "admin"
+	ClaimCompletedEventCategoryEntity  ClaimCompletedEventCategory = "entity"
+	ClaimCompletedEventCategorySignal  ClaimCompletedEventCategory = "signal"
+	ClaimCompletedEventCategoryPolicy  ClaimCompletedEventCategory = "policy"
+)
+
+// AllValues returns all ClaimCompletedEventCategory values.
+func (ClaimCompletedEventCategory) AllValues() []ClaimCompletedEventCategory {
+	return []ClaimCompletedEventCategory{
+		ClaimCompletedEventCategoryRequest,
+		ClaimCompletedEventCategoryAuth,
+		ClaimCompletedEventCategorySession,
+		ClaimCompletedEventCategoryAdmin,
+		ClaimCompletedEventCategoryEntity,
+		ClaimCompletedEventCategorySignal,
+		ClaimCompletedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClaimCompletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ClaimCompletedEventCategoryRequest:
+		return []byte(s), nil
+	case ClaimCompletedEventCategoryAuth:
+		return []byte(s), nil
+	case ClaimCompletedEventCategorySession:
+		return []byte(s), nil
+	case ClaimCompletedEventCategoryAdmin:
+		return []byte(s), nil
+	case ClaimCompletedEventCategoryEntity:
+		return []byte(s), nil
+	case ClaimCompletedEventCategorySignal:
+		return []byte(s), nil
+	case ClaimCompletedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClaimCompletedEventCategory) UnmarshalText(data []byte) error {
+	switch ClaimCompletedEventCategory(data) {
+	case ClaimCompletedEventCategoryRequest:
+		*s = ClaimCompletedEventCategoryRequest
+		return nil
+	case ClaimCompletedEventCategoryAuth:
+		*s = ClaimCompletedEventCategoryAuth
+		return nil
+	case ClaimCompletedEventCategorySession:
+		*s = ClaimCompletedEventCategorySession
+		return nil
+	case ClaimCompletedEventCategoryAdmin:
+		*s = ClaimCompletedEventCategoryAdmin
+		return nil
+	case ClaimCompletedEventCategoryEntity:
+		*s = ClaimCompletedEventCategoryEntity
+		return nil
+	case ClaimCompletedEventCategorySignal:
+		*s = ClaimCompletedEventCategorySignal
+		return nil
+	case ClaimCompletedEventCategoryPolicy:
+		*s = ClaimCompletedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ClaimCompletedEventDelegationType string
+
+const (
+	ClaimCompletedEventDelegationTypeDirect    ClaimCompletedEventDelegationType = "direct"
+	ClaimCompletedEventDelegationTypeDelegated ClaimCompletedEventDelegationType = "delegated"
+	ClaimCompletedEventDelegationTypePatShared ClaimCompletedEventDelegationType = "pat_shared"
+	ClaimCompletedEventDelegationTypeExchanged ClaimCompletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ClaimCompletedEventDelegationType values.
+func (ClaimCompletedEventDelegationType) AllValues() []ClaimCompletedEventDelegationType {
+	return []ClaimCompletedEventDelegationType{
+		ClaimCompletedEventDelegationTypeDirect,
+		ClaimCompletedEventDelegationTypeDelegated,
+		ClaimCompletedEventDelegationTypePatShared,
+		ClaimCompletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClaimCompletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ClaimCompletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ClaimCompletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ClaimCompletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ClaimCompletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClaimCompletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch ClaimCompletedEventDelegationType(data) {
+	case ClaimCompletedEventDelegationTypeDirect:
+		*s = ClaimCompletedEventDelegationTypeDirect
+		return nil
+	case ClaimCompletedEventDelegationTypeDelegated:
+		*s = ClaimCompletedEventDelegationTypeDelegated
+		return nil
+	case ClaimCompletedEventDelegationTypePatShared:
+		*s = ClaimCompletedEventDelegationTypePatShared
+		return nil
+	case ClaimCompletedEventDelegationTypeExchanged:
+		*s = ClaimCompletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `claim.completed` events.
+// Ref: #
+type ClaimCompletedPayload struct {
+	TeamID OptString `json:"team_id"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ClaimCompletedPayload) GetTeamID() OptString {
+	return s.TeamID
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ClaimCompletedPayload) SetTeamID(val OptString) {
+	s.TeamID = val
+}
+
+// Merged schema.
+// Ref: #
 type ClaimNoPersonalTeam struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -34291,6 +34791,7 @@ type Event struct {
 	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
+	ClaimCompletedEvent                 ClaimCompletedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
@@ -34362,6 +34863,7 @@ const (
 	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
+	ClaimCompletedEventEvent                 EventType = "claim.completed"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
@@ -34481,6 +34983,9 @@ func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedE
 
 // IsClaimChallengeCreatedEvent reports whether Event is ClaimChallengeCreatedEvent.
 func (s Event) IsClaimChallengeCreatedEvent() bool { return s.Type == ClaimChallengeCreatedEventEvent }
+
+// IsClaimCompletedEvent reports whether Event is ClaimCompletedEvent.
+func (s Event) IsClaimCompletedEvent() bool { return s.Type == ClaimCompletedEventEvent }
 
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
@@ -35073,6 +35578,27 @@ func (s Event) GetClaimChallengeCreatedEvent() (v ClaimChallengeCreatedEvent, ok
 func NewClaimChallengeCreatedEventEvent(v ClaimChallengeCreatedEvent) Event {
 	var s Event
 	s.SetClaimChallengeCreatedEvent(v)
+	return s
+}
+
+// SetClaimCompletedEvent sets Event to ClaimCompletedEvent.
+func (s *Event) SetClaimCompletedEvent(v ClaimCompletedEvent) {
+	s.Type = ClaimCompletedEventEvent
+	s.ClaimCompletedEvent = v
+}
+
+// GetClaimCompletedEvent returns ClaimCompletedEvent and true boolean if Event is ClaimCompletedEvent.
+func (s Event) GetClaimCompletedEvent() (v ClaimCompletedEvent, ok bool) {
+	if !s.IsClaimCompletedEvent() {
+		return v, false
+	}
+	return s.ClaimCompletedEvent, true
+}
+
+// NewClaimCompletedEventEvent returns new Event from ClaimCompletedEvent.
+func NewClaimCompletedEventEvent(v ClaimCompletedEvent) Event {
+	var s Event
+	s.SetClaimCompletedEvent(v)
 	return s
 }
 
@@ -74029,6 +74555,52 @@ func (o OptClaimChallengeNotFoundDetails) Or(d ClaimChallengeNotFoundDetails) Cl
 	return d
 }
 
+// NewOptClaimCompletedEventDelegationType returns new OptClaimCompletedEventDelegationType with value set to v.
+func NewOptClaimCompletedEventDelegationType(v ClaimCompletedEventDelegationType) OptClaimCompletedEventDelegationType {
+	return OptClaimCompletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClaimCompletedEventDelegationType is optional ClaimCompletedEventDelegationType.
+type OptClaimCompletedEventDelegationType struct {
+	Value ClaimCompletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptClaimCompletedEventDelegationType was set.
+func (o OptClaimCompletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClaimCompletedEventDelegationType) Reset() {
+	var v ClaimCompletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClaimCompletedEventDelegationType) SetTo(v ClaimCompletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClaimCompletedEventDelegationType) Get() (v ClaimCompletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClaimCompletedEventDelegationType) Or(d ClaimCompletedEventDelegationType) ClaimCompletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptClaimNoPersonalTeamDetails returns new OptClaimNoPersonalTeamDetails with value set to v.
 func NewOptClaimNoPersonalTeamDetails(v ClaimNoPersonalTeamDetails) OptClaimNoPersonalTeamDetails {
 	return OptClaimNoPersonalTeamDetails{
@@ -81959,6 +82531,74 @@ func (o OptNilClaimChallengeCreatedEventActorType) Get() (v ClaimChallengeCreate
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilClaimChallengeCreatedEventActorType) Or(d ClaimChallengeCreatedEventActorType) ClaimChallengeCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilClaimCompletedEventActorType returns new OptNilClaimCompletedEventActorType with value set to v.
+func NewOptNilClaimCompletedEventActorType(v ClaimCompletedEventActorType) OptNilClaimCompletedEventActorType {
+	return OptNilClaimCompletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilClaimCompletedEventActorType is optional nullable ClaimCompletedEventActorType.
+type OptNilClaimCompletedEventActorType struct {
+	Value ClaimCompletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilClaimCompletedEventActorType was set.
+func (o OptNilClaimCompletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilClaimCompletedEventActorType) Reset() {
+	var v ClaimCompletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilClaimCompletedEventActorType) SetTo(v ClaimCompletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilClaimCompletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilClaimCompletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ClaimCompletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilClaimCompletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilClaimCompletedEventActorType) Get() (v ClaimCompletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilClaimCompletedEventActorType) Or(d ClaimCompletedEventActorType) ClaimCompletedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -135871,6 +136511,7 @@ func (*WebhookDelivered) authzGrantedRes()                   {}
 func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
+func (*WebhookDelivered) claimCompletedRes()                 {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
@@ -135951,6 +136592,7 @@ func (*WebhookNotDelivered) authzGrantedRes()                   {}
 func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
+func (*WebhookNotDelivered) claimCompletedRes()                 {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}

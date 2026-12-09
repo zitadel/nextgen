@@ -105,6 +105,10 @@ type ClaimChallengeCreatedRes interface {
 	claimChallengeCreatedRes()
 }
 
+type ClaimCompletedRes interface {
+	claimCompletedRes()
+}
+
 type CompleteProjectClaimRes interface {
 	completeProjectClaimRes()
 }

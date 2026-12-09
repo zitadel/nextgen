@@ -5,8 +5,7 @@ post:
   description: |
     A claim of the project started: a challenge was created that the person
     claiming it answers in the console. The `entity_id` is the challenge's
-    stored hash, and the payload says when it expires. The claim completes
-    with an `authz.granted`.
+    stored hash, and the payload says when it expires.
 
     The body is the event as `GET /events` returns it.
   tags:

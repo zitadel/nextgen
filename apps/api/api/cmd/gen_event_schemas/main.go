@@ -121,6 +121,7 @@ var payloadByEventType = map[string]string{
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
+	"claim.completed":         "claim-completed-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -296,7 +297,10 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +
-		"payload says when it expires. The claim completes with an `authz.granted`."},
+		"payload says when it expires."},
+	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
+		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
+		"The grant itself is recorded as `authz.granted`."},
 }
 
 func main() {

@@ -13121,7 +13121,7 @@
       "post": {
         "operationId": "claimChallengeCreated",
         "summary": "claim.challenge_created",
-        "description": "A claim of the project started: a challenge was created that the person\nclaiming it answers in the console. The `entity_id` is the challenge's\nstored hash, and the payload says when it expires. The claim completes\nwith an `authz.granted`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A claim of the project started: a challenge was created that the person\nclaiming it answers in the console. The `entity_id` is the challenge's\nstored hash, and the payload says when it expires.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -13132,6 +13132,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/claim-challenge_created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "claim.completed": {
+      "post": {
+        "operationId": "claimCompleted",
+        "summary": "claim.completed",
+        "description": "A claim of the project finished: the challenge completed and the owning\nteam grant was written. The `entity_id` is the challenge's stored hash;\nthe payload names the team. The grant itself is recorded as\n`authz.granted`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/claim-completed-event"
               }
             }
           }
@@ -27013,6 +27042,41 @@
           }
         ]
       },
+      "claim-completed-payload": {
+        "title": "ClaimCompletedPayload",
+        "type": "object",
+        "description": "Payload for `claim.completed` events.",
+        "properties": {
+          "team_id": {
+            "type": "string"
+          }
+        }
+      },
+      "claim-completed-event": {
+        "title": "ClaimCompletedEvent",
+        "description": "An event of type claim.completed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "claim.completed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/claim-completed-payload"
+              }
+            }
+          }
+        ]
+      },
       "deployment-created-payload": {
         "title": "DeploymentCreatedPayload",
         "type": "object",
@@ -28882,6 +28946,9 @@
             "$ref": "#/components/schemas/claim-challenge_created-event"
           },
           {
+            "$ref": "#/components/schemas/claim-completed-event"
+          },
+          {
             "$ref": "#/components/schemas/deployment-created-event"
           },
           {
@@ -29033,6 +29100,7 @@
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
+            "claim.completed": "#/components/schemas/claim-completed-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",

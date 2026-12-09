@@ -351,6 +351,21 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		}); err != nil {
 			return err
 		}
+		teamID := team.ID
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeClaimCompleted,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "claim_challenge",
+			EntityID:   challengeIDHash,
+			TeamID:     &teamID,
+			UserID:     userID,
+			ActorID:    &userID,
+			ActorType:  &actorType,
+			Payload:    domain.ClaimCompletedPayload{TeamID: teamID},
+		}); err != nil {
+			return err
+		}
 		result = &ClaimCompleteResult{ProjectID: projectID, TeamID: team.ID, ClaimedAt: asgn.CreatedAt}
 		return nil
 	})
