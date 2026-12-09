@@ -3,14 +3,19 @@ import {
   Operation,
   type Source,
 } from "@/lib/orca/patchers/rule/file-writer/operation";
+import { Project } from "@/lib/project";
 import { EnvFile } from "@/lib/project/env-file";
+
+/** The mode of an env file that must never be committed: only its owner may read it. */
+const SECRET_ENV_MODE = 0o600;
 
 /**
  * Adds the entries an `.env` file does not hold yet.
  *
  * Where the file already holds one, the file's own value stands, unless
  * `overwrite` says this run's value outranks it. A secret-bearing file (`mode`
- * set) is brought back to its mode on every run, because `writeFile` applies a
+ * set, or any env file other than `.env.example`) is brought back to its mode
+ * on every run, because `writeFile` applies a
  * mode only when it creates the file and the umask masks it.
  */
 export class MergeEnvOp extends Operation<"merge-env"> {
@@ -26,7 +31,7 @@ export class MergeEnvOp extends Operation<"merge-env"> {
    */
   protected change(source: Source): Change {
     const extras = {
-      mode: this.op.mode,
+      mode: this.op.mode ?? (Project.isSecret(this.op.path) ? SECRET_ENV_MODE : undefined),
       reassertMode: true,
     };
     const assignment = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/;

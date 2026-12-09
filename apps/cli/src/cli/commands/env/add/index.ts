@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Args, Flags } from "@oclif/core";
 import type { Parsed } from "@zitadel/config/idp";
@@ -7,6 +6,7 @@ import { z } from "zod";
 import { SERVER } from "@/constants";
 import { createZitadelClient, ProjectService } from "@/lib/backend";
 import { Environment, type InitialDeployment } from "@/lib/environment";
+import { Folder } from "@/lib/folder";
 import { toZitadelError } from "@/lib/errors";
 import { warnings } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -543,14 +543,7 @@ export default class EnvAdd extends Telemetered(
     const { cwd, nonInteractive } = this.meta;
     const file = Project.envFileName(args.name);
     const path = join(cwd, file);
-    const exists = await stat(path).then(
-      () => {
-        return true;
-      },
-      () => {
-        return false;
-      },
-    );
+    const exists = (await Folder.of(cwd).stat(file)) !== undefined;
     if (exists && !flags.force) {
       throw refusalError(FILE_EXISTS_REFUSAL, {
         file,

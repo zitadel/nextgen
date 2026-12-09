@@ -169,7 +169,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
   and the files it looked in; there is no cloud default outside `setup`, and
-  the server is never read from `zitadel.json`. `zitadel env` shows what resolved and where
+  the server is never read from `zitadel.json`. `doctor` and `setup --dev-port` do use
+  `zitadel.json`'s `server` with `.zitadel/secret`, but only when `.env.development.local`
+  records no other `ZITADEL_URL`; otherwise `doctor` skips that request and `setup` refuses
+  with `E_VALIDATION`. `zitadel env` shows what resolved and where
   each value came from; `zitadel env add <name>` binds another environment to a
   project. The project it creates has never had a release, so the environment
   refuses sign-in until something is deployed to it: run the
@@ -364,6 +367,28 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `${{ NAME }}` reference to a project variable is not a secret and may stay on
   argv (a connection's `client_secret` takes nothing else); write it in single
   quotes, since inside double quotes the shell reads `${` as its own expansion.
+- **Links.** A command follows a symbolic link in the project that points
+  to another place in the project, such as `AGENTS.md` linked to `CLAUDE.md`.
+  It refuses to read or write through a link that points outside the project,
+  as `E_VALIDATION` with `details.original.code` `ELINK`: replace the link with a real file or
+  folder. It never writes a credential through any link, even one inside the
+  project: a linked `.env*` file, `.zitadel` folder or `.zitadel/secret` is
+  refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
+  `logs` reads only that log, whatever `log_path` `.zitadel/local/runtime.json` holds, and
+  `logs --follow` refuses it when it is a link.
+  `stop`, `reset` and `start` signal the process a binary record names only when `ps` shows it
+  serving that folder's own `.zitadel/local/nextgen-data`, whatever `data_dir` the record holds;
+  otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
+  malformed (`E_VALIDATION`). A Docker record's container is the one named for its folder,
+  whatever `container_name` the record holds, so `stop` and `reset` remove no other container.
+  A record's server is `http://localhost:<port>`, whatever host its `server_url` names, so
+  `console` and `setup` send the local admin's password to no other host. `setup --server` reuses
+  a saved local admin only for `localhost`, `127.0.0.1` or `[::1]` on the recorded port, and only
+  while the server beside it is running; another loopback address or a stopped server's port gets
+  no password.
+  `.env.local` and the other secret `.env*` files are written owner-only
+  (`0600`). A project file that is a named pipe or a device is refused as
+  `E_VALIDATION` with `details.original.code` `ENOTFILE`.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;
@@ -1030,7 +1055,9 @@ local server is healthy once its `/readyz` answers, which takes its database
 answering too: `start` waits for that, and the commands that read a server
 treat one whose database does not answer as unhealthy. `stop`,
 `reset` and `status` read only the working directory's
-`.zitadel/local/`, so run them where `start` ran. On a local
+`.zitadel/local/`, so run them where `start` ran. `status --server local` asks
+whether the project has users only while that server is running; otherwise it
+sends nothing and leaves `next_actions` without the user-dependent steps. On a local
 server that hosts the platform project, `setup` attaches the project to the
 local admin's team and puts `console` in `data.next_commands`; when it finds
 no local admin for that server on the way up, it says so in the envelope's
@@ -1198,9 +1225,9 @@ endpoints), even a file the command
 does not change (`E_VALIDATION`, with each file and finding in
 `details.problems`), changing nothing; fix the files named, then run the command
 again. A schema whose `x-auth-methods` is not the shape the contract expects is
-such a file. They refuse to write or remove a file under `.zitadel/` whose path,
-through a symlink, resolves outside `.zitadel/`; reading still follows
-symlinks. They refuse
+such a file. They refuse to read, write or remove a file under `.zitadel/` whose
+path, through a symlink, resolves outside `.zitadel/`, and a `.zitadel` folder
+that is a link to a place outside the project. They refuse
 to disable a method a login flow still asks for, to change a method
 while a login flow has errors that prevent checking it, to enable password on a
 schema without `x-identifier`, to edit a value that is not the shape they edit,

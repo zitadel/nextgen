@@ -1,19 +1,31 @@
 import { execaSync } from "execa";
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { describe, expect, vi, beforeEach } from "vitest";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli, frameworkCliVersion } from "@/lib/orca/scaffolders/framework-clis";
 import { QwikScaffolder } from "@/lib/orca/scaffolders/qwik";
-import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import {
+  SUPPORTED_NODE,
+  describeNodeEngines,
+  projectIn,
+  scaffoldingCalls,
+} from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
-vi.mock("node:fs/promises", () => ({ rm: vi.fn(), readFile: vi.fn(), writeFile: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const mockRm = vi.mocked(rm);
-const mockReadFile = vi.mocked(readFile);
-const mockWriteFile = vi.mocked(writeFile);
+
+/**
+ * Reads a file the scaffolder wrote.
+ *
+ * @param cwd - The project folder.
+ * @param name - A path relative to `cwd`.
+ * @returns The file's text.
+ */
+async function written(cwd: string, name: string): Promise<string> {
+  return (await Folder.of(cwd).readIfExists(name)) ?? "";
+}
 
 function spawnOk(): ReturnType<typeof execaSync> {
   return { exitCode: 0, failed: false, stderr: "", stdout: "" } as ReturnType<typeof execaSync>;
@@ -32,34 +44,30 @@ const TEMPLATE_FILES: Record<string, string> = {
   "tsconfig.app.json": `{ "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "@builder.io/qwik" } }\n`,
 };
 
-function fileFor(path: string): string | undefined {
-  return Object.entries(TEMPLATE_FILES).find(([name]) => path.endsWith(name))?.[1];
-}
-
-function writtenFor(name: string): string | undefined {
-  const call = mockWriteFile.mock.calls.find(([path]) => String(path).endsWith(name));
-  return call ? String(call[1]) : undefined;
+/**
+ * Runs the scaffolder in a folder that holds what create-vite leaves, starter demo included.
+ *
+ * @param dir - A fresh temporary directory.
+ * @returns The project folder.
+ */
+async function scaffolded(dir: string): Promise<string> {
+  const cwd = await projectIn(dir, {
+    ...TEMPLATE_FILES,
+    "src/app.tsx": "starter",
+    "src/app.css": "starter",
+  });
+  await new QwikScaffolder(SUPPORTED_NODE).scaffold(cwd, "qwik");
+  return cwd;
 }
 
 beforeEach(() => {
   mockSpawn.mockReset();
-  mockRm.mockReset();
-  mockReadFile.mockReset();
-  mockWriteFile.mockReset();
   mockSpawn.mockReturnValue(spawnOk());
-  mockRm.mockResolvedValue(undefined);
-  mockWriteFile.mockResolvedValue(undefined);
-  mockReadFile.mockImplementation((path: Parameters<typeof readFile>[0]) => {
-    const contents = fileFor(String(path));
-    return contents === undefined
-      ? Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))
-      : Promise.resolve(contents);
-  });
 });
 
 describe("QwikScaffolder", () => {
-  it("runs create-vite and removes the starter demo", async () => {
-    await new QwikScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "qwik");
+  it("runs create-vite and removes the starter demo", async ({ dir }) => {
+    const cwd = await scaffolded(dir);
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npm");
@@ -71,19 +79,19 @@ describe("QwikScaffolder", () => {
       "--template",
       "qwik-ts",
     ]);
-    expect(opts).toMatchObject({ cwd: "/tmp/proj" });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/app.tsx"), { force: true });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/app.css"), { force: true });
+    expect(opts).toMatchObject({ cwd });
+    expect(await Folder.of(cwd).stat("src/app.tsx")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("src/app.css")).toBeUndefined();
   });
 
-  it("migrates the generated app to Qwik 2 and never pins vite to v7", async () => {
-    await new QwikScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "qwik");
+  it("migrates the generated app to Qwik 2 and never pins vite to v7", async ({ dir }) => {
+    const cwd = await scaffolded(dir);
 
     // No `npm pkg` vite pin — Qwik 2 runs on the template's Vite 8.
     for (const call of mockSpawn.mock.calls) {
       expect(call[1]).not.toContain("pkg");
     }
-    const pkg = JSON.parse(writtenFor("package.json") ?? "{}") as {
+    const pkg = JSON.parse(await written(cwd, "package.json")) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
@@ -93,12 +101,12 @@ describe("QwikScaffolder", () => {
     expect(pkg.devDependencies?.vite).toBe("^8.3.1");
   });
 
-  it("repoints the generated Qwik imports at @qwik.dev/core", async () => {
-    await new QwikScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "qwik");
+  it("repoints the generated Qwik imports at @qwik.dev/core", async ({ dir }) => {
+    const cwd = await scaffolded(dir);
 
-    const viteConfig = writtenFor("vite.config.ts");
-    const mainTsx = writtenFor("src/main.tsx");
-    const tsconfigApp = writtenFor("tsconfig.app.json");
+    const viteConfig = await written(cwd, "vite.config.ts");
+    const mainTsx = await written(cwd, "src/main.tsx");
+    const tsconfigApp = await written(cwd, "tsconfig.app.json");
     expect(viteConfig).toContain("@qwik.dev/core/optimizer");
     expect(viteConfig).not.toContain("@builder.io/qwik");
     expect(mainTsx).toContain("@qwik.dev/core/qwikloader.js");
@@ -112,6 +120,7 @@ describe("QwikScaffolder", () => {
   describeNodeEngines({
     make: (node, platform) => new QwikScaffolder(node, platform),
     framework: "qwik",
+    files: TEMPLATE_FILES,
     label: "create-vite",
     spec: frameworkCli("create-vite"),
     fallback: "^20.19.0 || >=22.12.0",

@@ -71,6 +71,28 @@ describe("MergeEnvOp", () => {
     expect(change).toMatchObject({ mode: 0o600, reassertMode: true });
   });
 
+  it("holds an env file that must never be committed at 0600, though the op names no mode", async ({
+    dir,
+  }) => {
+    const change = await new MergeEnvOp({
+      kind: "merge-env",
+      path: ".env.local",
+      entries: { A: "1" },
+    }).plan(workspaceIn(dir));
+
+    expect(change).toMatchObject({ mode: 0o600, reassertMode: true });
+  });
+
+  it("leaves .env.example, which is committed, at the mode it would have", async ({ dir }) => {
+    const change = await new MergeEnvOp({
+      kind: "merge-env",
+      path: ".env.example",
+      entries: { A: "" },
+    }).plan(workspaceIn(dir));
+
+    expect(change).toMatchObject({ mode: undefined });
+  });
+
   it("does not quote a line it leaves alone, so an entry the file already holds cannot refuse the run", async ({
     dir,
   }) => {

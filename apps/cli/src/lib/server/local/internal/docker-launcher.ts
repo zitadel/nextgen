@@ -147,6 +147,17 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
   }
 
   /**
+   * Stops and removes a container this run just started: its name cannot be another's,
+   * so it is stopped the same way as a recorded one.
+   *
+   * @param server - The container `launch` returned.
+   * @returns What stopping it did: `stale` when it was already gone.
+   */
+  terminateLaunched(server: Launched<DockerRuntimeMetadata>): Promise<StopOutcome> {
+    return this.terminate(server);
+  }
+
+  /**
    * The `docker run` arguments. The container's port is published on loopback
    * only, so a local server is not reachable from the network. Project variables
    * are passed as bare `--env NAME` so Docker copies them from the client's

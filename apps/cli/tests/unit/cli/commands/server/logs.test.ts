@@ -92,7 +92,7 @@ describe("--follow beside --json", () => {
 describe("--follow off a terminal", () => {
   it("ends the stream on the last log line", async ({ dir }) => {
     await mkdir(join(dir, ".zitadel/local/data"), { recursive: true });
-    const logPath = join(dir, "server.log");
+    const logPath = LocalRuntime.paths(dir).logFile;
     await writeFile(logPath, "level=INFO msg=first\nlevel=INFO msg=last\n");
     await LocalRuntime.write(
       dir,

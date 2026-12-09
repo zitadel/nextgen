@@ -1,6 +1,4 @@
-import { join } from "node:path";
-
-import { pathExists } from "@/lib/fs";
+import { probe } from "@/lib/orca/probe";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp, ScaffoldPlan } from "./file-writer/types";
@@ -61,7 +59,7 @@ export async function withoutExistingTargets(
   const kept: FileOp[] = [];
   for (const op of ops) {
     if (op.kind === "write") {
-      if (!(await pathExists(join(cwd, op.path)))) {
+      if ((await probe(cwd, op.path)) === undefined) {
         kept.push(op);
       }
       continue;
@@ -69,8 +67,8 @@ export async function withoutExistingTargets(
     if (op.kind === "edit" && op.overwrites) {
       const candidates = typeof op.path === "string" ? [op.path] : op.path;
       const present = await Promise.all(
-        candidates.map((candidate) => {
-          return pathExists(join(cwd, candidate));
+        candidates.map(async (candidate) => {
+          return (await probe(cwd, candidate)) !== undefined;
         }),
       );
       if (!present.includes(true)) {

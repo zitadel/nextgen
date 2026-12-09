@@ -1,10 +1,10 @@
-import { constants } from "node:fs";
-import { open } from "node:fs/promises";
 import { text } from "node:stream/consumers";
 
 import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
 
 import { ZitadelError } from "@/lib/errors";
+import { isErrno } from "@/lib/errno";
+import { File } from "@/lib/folder";
 import { parseJsonObject, wordOf } from "@/lib/json";
 import { kebab } from "@/lib/names";
 import { environmentFlags } from "./environment-flags";
@@ -515,23 +515,28 @@ export class Input {
       return piped.replace(/^\uFEFF/u, "");
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
-    const unreadable = (error: unknown): never => {
+    try {
+      const content = await File.of(path)
+        .readIfExists({ maxBytes: 8_000_000 })
+        .catch((error: unknown) => {
+          if (isErrno(error, "EFBIG") || isErrno(error, "EISDIR") || isErrno(error, "ENOTFILE")) {
+            throw refusalError(NOT_A_SMALL_FILE_REFUSAL, { path });
+          }
+          throw error;
+        });
+      if (content === undefined) {
+        throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+      }
+
+      return content.replace(/^\uFEFF/u, "");
+    } catch (error) {
+      if (error instanceof ZitadelError) {
+        throw error;
+      }
       throw refusalError(UNREADABLE_REFUSAL, {
         path,
         problem: error instanceof Error ? error.message : String(error),
       });
-    };
-    const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK).catch(unreadable);
-    try {
-      const found = await handle.stat().catch(unreadable);
-      if (!found.isFile() || found.size > 8_000_000) {
-        throw refusalError(NOT_A_SMALL_FILE_REFUSAL, { path });
-      }
-      const content = await handle.readFile("utf8").catch(unreadable);
-
-      return content.replace(/^\uFEFF/u, "");
-    } finally {
-      await handle.close();
     }
   }
 
