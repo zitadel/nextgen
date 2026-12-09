@@ -25,10 +25,6 @@ export interface NavItem {
 /** A project's home, Overview. The root's home is Projects, so its list leaves this out. */
 const OVERVIEW_PATH = "/";
 
-/** The project's Users, which the root lists for the platform project as Accounts. */
-const USERS_PATH = "/users";
-const ACCOUNTS_LABEL = "Accounts";
-
 /**
  * Builds one sidebar's list from `staticData.nav` on the route tree (Console
  * ADR 0001).
@@ -65,10 +61,8 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
  * Settings.
  *
  * The platform project is the root, so its screens are a project's own, under
- * a project's names (Teams, Deployments and the rest), each drawn for the
- * platform project: the row selects it (`project`). Users is the one renamed:
- * the platform's users are the people with an account on the deployment, so
- * the root lists them as Accounts. Overview is left out,
+ * a project's names (Teams, Users, Deployments and the rest), each drawn for
+ * the platform project: the row selects it (`project`). Overview is left out,
  * since the root's home is Projects, and so is the project's Settings row,
  * whose pages join the root's Settings list (`useSettingsListItems`). Anyone
  * else sees Projects and Settings: a customer's project is reached by
@@ -86,11 +80,7 @@ export function useAccountListItems(): NavItem[] {
   const own = platform
     ? portal
         .filter(({ to }) => to !== OVERVIEW_PATH && to !== PROJECT_SETTINGS_PATH)
-        .map((item) => ({
-          ...item,
-          nav: item.to === USERS_PATH ? { ...item.nav, label: ACCOUNTS_LABEL } : item.nav,
-          project: platform,
-        }))
+        .map((item) => ({ ...item, project: platform }))
     : [];
   return [
     ...account.filter((item) => item.to !== SETTINGS_PATH),
