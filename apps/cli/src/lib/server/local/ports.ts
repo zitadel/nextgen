@@ -1,5 +1,3 @@
-import { connect } from "node:net";
-
 import { execa } from "execa";
 
 import { isLoopbackHost } from "@/lib/server/host";
@@ -147,31 +145,4 @@ function parseLsofListeners(stdout: string): ReadonlyArray<TcpListener> {
     .sort((a, b) => {
       return a.port - b.port || (a.pid ?? 0) - (b.pid ?? 0);
     });
-}
-
-/**
- * Whether something answers on `[::1]` at a port. A local server listens on `127.0.0.1` only,
- * while `localhost` resolves to `::1` first in Node, so a program that listens on `[::1]` at the
- * same port receives what the CLI sends to `http://localhost:<port>`. A machine without IPv6
- * loopback answers no.
- *
- * @param port - The port.
- * @returns Whether a connection to `[::1]` at that port is accepted.
- */
-export async function answersOnIpv6Loopback(port: number): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    const socket = connect({ host: "::1", port });
-    socket.setTimeout(1000);
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-    socket.once("error", () => {
-      resolve(false);
-    });
-  });
 }

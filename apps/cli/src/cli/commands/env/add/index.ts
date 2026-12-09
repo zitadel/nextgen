@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { SERVER } from "@/constants";
 import { createZitadelClient, ProjectService } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { Environment, type InitialDeployment } from "@/lib/environment";
 import { Folder } from "@/lib/folder";
 import { toZitadelError } from "@/lib/errors";
@@ -244,7 +245,7 @@ export default class EnvAdd extends Telemetered(
         ? await new ProjectService(
             createZitadelClient({
               userAgent: Runtime.current().userAgent(),
-              baseUrl: server,
+              baseUrl: await LocalRuntime.addressFor(cwd, server),
               signal: this.signal,
             }),
           ).create({
@@ -608,7 +609,7 @@ export default class EnvAdd extends Telemetered(
       const deployment = await Environment.deployInitialRelease({
         client: createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: opts.server,
+          baseUrl: await LocalRuntime.addressFor(opts.cwd, opts.server),
           token: opts.projectSecret,
           signal: this.signal,
         }),
