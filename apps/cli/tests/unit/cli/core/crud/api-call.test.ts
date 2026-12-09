@@ -1,7 +1,5 @@
 import { Readable } from "node:stream";
 
-import { execa } from "execa";
-
 import { describe, expect } from "vitest";
 
 import { Operation } from "@/lib/backend";
@@ -277,26 +275,4 @@ describe("ApiCall.readInput", () => {
       nextCommands: [{ id: "setup" }],
     });
   });
-});
-
-describe("ApiCall.readFile", () => {
-  it.runIf(process.platform === "linux")(
-    "reads an anonymous pipe, whose path no realpath can resolve",
-    async () => {
-      const holder = execa("sh", ["-c", `printf '{"a":1}' | sh -c 'echo $$ >&2; exec sleep 30'`]);
-      const pid = await new Promise<string>((resolved) => {
-        holder.stderr.once("data", (chunk: Buffer) => {
-          resolved(chunk.toString().trim());
-        });
-      });
-
-      const contents = await ApiCall.readFile(`/proc/${pid}/fd/0`);
-      holder.kill();
-      await holder.catch(() => {
-        return undefined;
-      });
-
-      expect(contents).toBe('{"a":1}');
-    },
-  );
 });

@@ -367,8 +367,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   no password.
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
-  `E_VALIDATION` with `details.original.code` `ENOTFILE`. `--file` follows a link the user typed, and reads a pipe, such as
-  `--file <(cmd)` or `--file /dev/stdin`, as a stream.
+  `E_VALIDATION` with `details.original.code` `ENOTFILE`.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;

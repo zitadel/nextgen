@@ -1,7 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { ApiCall } from "./api-call";
 import { parseJsonObject } from "@/lib/json";
 import type { Suggested } from "@/lib/suggestion";
 
@@ -45,7 +45,7 @@ export const readRawBody = async (flags: Json, retry: Suggested): Promise<Json |
     return parseJsonObject(await text(process.stdin), "stdin");
   }
   if (typeof flags.file === "string") {
-    return parseJsonObject(await ApiCall.readFile(flags.file), flags.file);
+    return parseJsonObject(await readFile(flags.file, "utf8"), flags.file);
   }
   return undefined;
 };

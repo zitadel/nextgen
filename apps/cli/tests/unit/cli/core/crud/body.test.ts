@@ -1,14 +1,10 @@
-import { createWriteStream } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-
-import { execa } from "execa";
 
 import { describe, expect } from "vitest";
 
 import { readRawBody } from "@/cli/core/crud/body";
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** What a refusal suggests: the run again. */
 const RETRY = { id: "setup" } as const;
@@ -24,24 +20,6 @@ describe("readRawBody", () => {
     const file = join(dir, "team.json");
     await writeFile(file, '{"name":"from-file"}');
     await expect(readRawBody({ file }, RETRY)).resolves.toEqual({ name: "from-file" });
-  });
-
-  it.skipIf(process.platform === "win32")("reads --file from a pipe", async ({ dir }) => {
-    const pipe = join(dir, "body.pipe");
-    await execa("mkfifo", [pipe]);
-    createWriteStream(pipe).end('{"name":"from-pipe"}');
-
-    const body = await readRawBody({ file: pipe }, RETRY);
-
-    expect(body).toEqual({ name: "from-pipe" });
-  });
-
-  it("says a --file that is not there does not exist", async ({ dir }) => {
-    const error = await rejectionOf(() => {
-      return readRawBody({ file: join(dir, "missing.json") }, RETRY);
-    });
-
-    expect(error).toMatchObject({ code: "ENOENT" });
   });
 
   it("rejects a non-object body", async () => {

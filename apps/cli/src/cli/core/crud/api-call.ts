@@ -1,10 +1,7 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { File } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -81,40 +78,6 @@ export class ApiCall {
   }
 
   /**
-   * Reads a UTF-8 file the user named on the command line. The path may be relative to the
-   * working directory, absolute, or climb out of the project, so a `Folder` is rooted at the
-   * folder that holds the file, and a link the user typed is followed, as a shell would. A pipe,
-   * as `--file <(cmd)` or `--file /dev/stdin` gives, is found before any link is resolved and
-   * read as a stream, as `cat` would: on Linux such a path links to `pipe:[N]`, which no
-   * `realpath` can resolve.
-   *
-   * The file is read whole, with no size limit, as `curl --data @file` or `gh api --input` read
-   * one: the path is the user's own, and a file too large to hold only costs that user's run.
-   * `--input` caps its document because the whole invocation may come from someone else.
-   *
-   * @param path - The path as typed.
-   * @returns The file's text.
-   * @throws An `ENOENT` error when the file does not exist, and the folder's refusal when the
-   *   path is not a file.
-   */
-  static async readFile(path: string): Promise<string> {
-    const typed = resolve(path);
-    const found = await stat(typed).catch(() => {
-      return undefined;
-    });
-    if (found !== undefined && !found.isFile() && !found.isDirectory()) {
-      return text(createReadStream(typed));
-    }
-    const contents = await File.of(typed).readIfExists();
-    if (contents === undefined) {
-      throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
-        code: "ENOENT",
-      });
-    }
-    return contents;
-  }
-
-  /**
    * The `--file` document: a file, or stdin with `-`. Reading a terminal to
    * its end would look like a hang, so `-` with nothing piped in is refused.
    *
@@ -143,7 +106,7 @@ export class ApiCall {
       }
     }
     const name = source === "-" ? "stdin" : source;
-    const contents = source === "-" ? await text(process.stdin) : await ApiCall.readFile(source);
+    const contents = source === "-" ? await text(process.stdin) : await readFile(source, "utf8");
     try {
       return parseJsonObject(contents, name);
     } catch (error) {
