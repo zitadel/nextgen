@@ -43,13 +43,13 @@ post:
           schema:
             $ref: ../../../components/error-details.yaml
     '400':
-      $ref: queryProjects-bad-request.yaml
+      $ref: errors/queryProjects-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: queryProjects-forbidden.yaml
+      $ref: errors/queryProjects-forbidden.yaml
     '404':
-      $ref: queryProjects-not-found.yaml
+      $ref: errors/queryProjects-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

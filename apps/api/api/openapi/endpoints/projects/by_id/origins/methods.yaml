@@ -41,15 +41,15 @@ post:
           schema:
             $ref: add-origin-response.yaml
     '400':
-      $ref: addProjectOrigin-bad-request.yaml
+      $ref: errors/addProjectOrigin-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: addProjectOrigin-forbidden.yaml
+      $ref: errors/addProjectOrigin-forbidden.yaml
     '404':
-      $ref: addProjectOrigin-not-found.yaml
+      $ref: errors/addProjectOrigin-not-found.yaml
     '409':
-      $ref: addProjectOrigin-conflict.yaml
+      $ref: errors/addProjectOrigin-conflict.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

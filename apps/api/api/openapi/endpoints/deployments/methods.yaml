@@ -240,11 +240,11 @@ post:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createDeployment-forbidden.yaml
+      $ref: errors/createDeployment-forbidden.yaml
     '404':
-      $ref: createDeployment-not-found.yaml
+      $ref: errors/createDeployment-not-found.yaml
     '500':
-      $ref: createDeployment-internal-server-error.yaml
+      $ref: errors/createDeployment-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
@@ -472,9 +472,9 @@ get:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listDeployments-forbidden.yaml
+      $ref: errors/listDeployments-forbidden.yaml
     '404':
-      $ref: listDeployments-not-found.yaml
+      $ref: errors/listDeployments-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

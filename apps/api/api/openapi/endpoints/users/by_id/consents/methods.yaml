@@ -42,13 +42,13 @@ delete:
     '204':
       description: Every consent was revoked and every refresh token ended.
     '400':
-      $ref: revokeUserConsents-bad-request.yaml
+      $ref: errors/revokeUserConsents-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: revokeUserConsents-forbidden.yaml
+      $ref: errors/revokeUserConsents-forbidden.yaml
     '404':
-      $ref: revokeUserConsents-not-found.yaml
+      $ref: errors/revokeUserConsents-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

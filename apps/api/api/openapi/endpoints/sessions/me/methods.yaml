@@ -104,11 +104,11 @@ delete:
           schema:
             $ref: ../../../components/schemas/errors/auth-unauthorized.yaml
     '400':
-      $ref: revokeMySession-bad-request.yaml
+      $ref: errors/revokeMySession-bad-request.yaml
     '403':
-      $ref: revokeMySession-forbidden.yaml
+      $ref: errors/revokeMySession-forbidden.yaml
     '404':
-      $ref: revokeMySession-not-found.yaml
+      $ref: errors/revokeMySession-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

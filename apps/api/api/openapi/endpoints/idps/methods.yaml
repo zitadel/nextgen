@@ -219,13 +219,13 @@ post:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: publishIdp-forbidden.yaml
+      $ref: errors/publishIdp-forbidden.yaml
     '404':
-      $ref: publishIdp-not-found.yaml
+      $ref: errors/publishIdp-not-found.yaml
     '409':
-      $ref: publishIdp-conflict.yaml
+      $ref: errors/publishIdp-conflict.yaml
     '500':
-      $ref: publishIdp-internal-server-error.yaml
+      $ref: errors/publishIdp-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -17,7 +18,7 @@ import (
 var (
 	operationKeyLine = regexp.MustCompile(`^(get|put|post|delete|patch|options|head|trace):\s*$`)
 	operationIDLine  = regexp.MustCompile(`^( +)operationId:\s*(\S+)\s*$`)
-	responseKeyLine  = regexp.MustCompile(`^ *'?(\d{3}|default)'?:\s*$`)
+	responseKeyLine  = regexp.MustCompile(`^ *['"]?(\d{3}|[1-5]XX|default)['"]?:\s*$`)
 )
 
 // statusSlug names a status by its reason phrase in kebab case, so the type the
@@ -28,28 +29,41 @@ func statusSlug(status int) string {
 }
 
 // removeStaleErrorResponses deletes the operation's generated response files
-// that this run did not write: those of the old layouts, and the file of a
-// status the operation no longer answers. A hand-written file is never touched.
+// that this run did not write: those of the old layouts beside methods.yaml, and
+// the file of a status the operation no longer answers. A file without the
+// generator's header is never touched.
 func removeStaleErrorResponses(dir, operationID string, written map[int]string) {
 	keep := map[string]bool{}
-	for _, name := range written {
-		keep[name] = true
+	for _, ref := range written {
+		keep[filepath.Clean(filepath.Join(dir, filepath.FromSlash(ref)))] = true
 	}
-	matches, _ := filepath.Glob(filepath.Join(dir, operationID+"-*.yaml"))
-	for _, path := range matches {
-		if keep[filepath.Base(path)] {
+	var candidates []string
+	for _, pattern := range []string{
+		filepath.Join(dir, operationID+"-*.yaml"),
+		filepath.Join(dir, errorsDir, operationID+"-*.yaml"),
+	} {
+		matches, _ := filepath.Glob(pattern)
+		candidates = append(candidates, matches...)
+	}
+	for _, candidate := range candidates {
+		if keep[filepath.Clean(candidate)] {
 			continue
 		}
-		if head, err := os.ReadFile(path); err == nil && strings.HasPrefix(string(head), generatedHeader) {
-			_ = os.Remove(path)
+		if head, err := os.ReadFile(candidate); err == nil && strings.HasPrefix(string(head), generatedHeader) {
+			_ = os.Remove(candidate)
 		}
 	}
 }
 
-// isSharedResponse reports whether ref names one of the shared error responses
-// this generator writes under components/responses.
-func isSharedResponse(ref string) bool {
-	return strings.Contains(ref, sharedResponsesDir+"/")
+// generatedFile reports whether ref, relative to dir, names a file this
+// generator writes: one that carries its header, or, when a previous pass has
+// removed it, one at a path the generator writes for operationID or shares
+// between operations. A hand-written file is never one, wherever it sits.
+func generatedFile(dir, operationID, ref string) bool {
+	if head, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(ref))); err == nil {
+		return strings.HasPrefix(string(head), generatedHeader)
+	}
+	return strings.HasPrefix(path.Base(ref), operationID+"-") || strings.Contains(ref, sharedResponsesDir+"/")
 }
 
 type responseEntry struct {
@@ -58,22 +72,17 @@ type responseEntry struct {
 }
 
 // generatedRef reports whether the response is a reference to a file this
-// generator wrote for the operation, even one a later pass has removed.
+// generator writes, even one a later pass has removed.
 func (e responseEntry) generatedRef(dir, operationID string) bool {
+	if e.key == "" {
+		return false
+	}
 	for _, line := range e.lines {
 		ref, ok := strings.CutPrefix(strings.TrimSpace(line), "$ref:")
 		if !ok {
 			continue
 		}
-		ref = strings.TrimSpace(ref)
-		if isSharedResponse(ref) {
-			return true
-		}
-		if strings.Contains(ref, "/") || !strings.HasPrefix(ref, operationID+"-") {
-			return false
-		}
-		head, err := os.ReadFile(filepath.Join(dir, ref))
-		return err != nil || strings.HasPrefix(string(head), generatedHeader)
+		return generatedFile(dir, operationID, strings.Trim(strings.TrimSpace(ref), `'"`))
 	}
 	return false
 }
@@ -107,14 +116,10 @@ func (e responseEntry) customized(dir, operationID string) bool {
 			return true
 		}
 		if response.Ref != "" {
-			if isSharedResponse(response.Ref) {
-				continue
+			if !generatedFile(dir, operationID, response.Ref) {
+				return true
 			}
-			if !strings.Contains(response.Ref, "/") && strings.HasPrefix(response.Ref, operationID+"-") {
-				head, err := os.ReadFile(filepath.Join(dir, response.Ref))
-				return err == nil && !strings.HasPrefix(string(head), generatedHeader)
-			}
-			return true
+			continue
 		}
 		for mediaType, media := range response.Content {
 			if mediaType != "application/json" {
@@ -196,6 +201,11 @@ func operationResponses(lines []string, operationID string) (start, end, base in
 		}
 		pending = append(pending, line)
 	}
+	// Comments after the last entry stay where they are, as an entry of their
+	// own that nothing replaces.
+	if len(pending) > 0 {
+		entries = append(entries, responseEntry{lines: pending})
+	}
 	return start, end, base, entries, nil
 }
 
@@ -227,7 +237,10 @@ func customizedStatuses(path, operationID string) (map[int]coverage, error) {
 	custom := map[int]coverage{}
 	for _, e := range entries {
 		status, convErr := strconv.Atoi(e.key)
-		if convErr != nil || !e.customized(dir, operationID) {
+		if convErr != nil {
+			continue
+		}
+		if !e.customized(dir, operationID) {
 			continue
 		}
 		var node any
@@ -278,9 +291,18 @@ func admitted(dir string, node any, depth int) (map[string]bool, bool) {
 		open := false
 		if properties, ok := value["properties"].(map[string]any); ok {
 			if code, ok := properties["code"].(map[string]any); ok {
-				if constant, ok := code["const"].(string); ok {
+				constant, fixed := code["const"].(string)
+				enum, listed := code["enum"].([]any)
+				switch {
+				case fixed:
 					codes[constant] = true
-				} else {
+				case listed:
+					for _, value := range enum {
+						if listedCode, ok := value.(string); ok {
+							codes[listedCode] = true
+						}
+					}
+				default:
 					open = true
 				}
 			}

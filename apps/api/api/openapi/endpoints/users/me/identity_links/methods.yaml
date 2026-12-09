@@ -42,9 +42,9 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: listMyIdentityLinks-forbidden.yaml
+      $ref: errors/listMyIdentityLinks-forbidden.yaml
     '404':
-      $ref: listMyIdentityLinks-not-found.yaml
+      $ref: errors/listMyIdentityLinks-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

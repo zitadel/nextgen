@@ -27,13 +27,13 @@ delete:
     '204':
       description: The token was revoked.
     '400':
-      $ref: revokeMyPersonalAccessToken-bad-request.yaml
+      $ref: errors/revokeMyPersonalAccessToken-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: revokeMyPersonalAccessToken-forbidden.yaml
+      $ref: errors/revokeMyPersonalAccessToken-forbidden.yaml
     '404':
-      $ref: revokeMyPersonalAccessToken-not-found.yaml
+      $ref: errors/revokeMyPersonalAccessToken-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

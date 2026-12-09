@@ -50,6 +50,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -115,6 +116,10 @@ type endpointOperation struct {
 // sharedResponsesDir is where the shared error responses are written, relative
 // to the OpenAPI root.
 const sharedResponsesDir = "components/responses"
+
+// errorsDir is the directory, beside an operation's methods.yaml, that holds the
+// error responses this generator writes for the operations in it.
+const errorsDir = "errors"
 
 // sharedResponses are the errors any operation can answer with, the same way
 // everywhere: a request the schema rejects, a missing credential, and the
@@ -232,11 +237,16 @@ func main() {
 	// this generator has written a spec. Break the cycle with a placeholder
 	// pass; see the package comment.
 	if !ogenOutputExists(moduleRoot) {
+		// The placeholder pass rewrites methods.yaml to type-check, and would
+		// leave the real pass a different starting point than a populated
+		// tree gives it: put every file back once the stubs exist.
+		originals := snapshotMethodsFiles(endpoints)
 		bootstrapOgenOutput(moduleRoot, apiDir, func() {
 			allErrorFuncs := slices.Sorted(maps.Keys(errorMapping))
-			writeErrorResponses(endpoints, tmpl, errorMapping, statuses, openapiBasePath,
+			writeErrorResponses(endpoints, tmpl, errorMapping, statuses, openapiBasePath, true,
 				func(endpointOperation) []string { return allErrorFuncs })
 		})
+		restoreMethodsFiles(originals)
 	}
 
 	// Step 4: Infer each service method's error set from its implementation,
@@ -265,7 +275,7 @@ func main() {
 	fmt.Printf("📋 Reflected %d operation-to-service mappings from API handlers\n", len(serviceMethodByOperation))
 
 	// Step 5: Generate error response files for each endpoint
-	writeErrorResponses(endpoints, tmpl, errorMapping, statuses, openapiBasePath, func(endpoint endpointOperation) []string {
+	writeErrorResponses(endpoints, tmpl, errorMapping, statuses, openapiBasePath, false, func(endpoint endpointOperation) []string {
 		// The handler method is the real entry point: it raises errors of its
 		// own — the authorization guard answers a foreign project with the
 		// resource's not-found before any service is reached — and the walk
@@ -319,8 +329,13 @@ func main() {
 	fmt.Println("\n💡 Generated operation-specific error response files")
 }
 
-// writeErrorResponses renders one <operationID>-error-response.yaml per
-// operation, for every operation — never a subset. A pass that wrote files for
+// placeholder marks the bootstrap pass, which reports nothing: it gives every
+// operation every code, so its warnings would be noise.
+//
+// writeErrorResponses renders, for every operation — never a subset — one
+// errors/<operationID>-<status>.yaml per HTTP status code its errors are
+// answered with, or a reference to the shared response for that status, and
+// points the operation's methods.yaml entries at them. A pass that wrote files for
 // some operations and left others as it found them would produce output that
 // depends on what was already on disk, which is exactly the property
 // @zitadel/server#check-generate exists to deny.
@@ -334,13 +349,16 @@ func writeErrorResponses(
 	errorMapping map[string]errorInfo,
 	statuses map[string]int,
 	openapiBasePath string,
+	placeholder bool,
 	errorFuncsFor func(endpointOperation) []string,
 ) {
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
-	defer reportFaults(faults)
 	unlisted := map[string][]string{}
-	defer reportUnlisted(unlisted)
+	if !placeholder {
+		defer reportFaults(faults)
+		defer reportUnlisted(unlisted)
+	}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -397,8 +415,9 @@ func writeErrorResponses(
 		endpointDir := filepath.Dir(endpoint.yamlPath)
 		relPath := strings.TrimPrefix(endpointDir, openapiBasePath+string(os.PathSeparator))
 		depth := strings.Count(relPath, string(os.PathSeparator)) + 1
-		refPrefix := strings.Repeat("../", depth) + "components/schemas/errors/"
-		examplePrefix := strings.Repeat("../", depth) + "components/examples/errors/"
+		// The operation's own responses sit one level down, in errorsDir.
+		refPrefix := strings.Repeat("../", depth+1) + "components/schemas/errors/"
+		examplePrefix := strings.Repeat("../", depth+1) + "components/examples/errors/"
 
 		// One response file per status, holding the errors the server answers
 		// that operation with that status.
@@ -442,24 +461,28 @@ func writeErrorResponses(
 				ExamplePrefix: examplePrefix,
 			}); err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Error generating %s: %v\n", endpoint.operationID, err)
-				continue
+				os.Exit(1)
 			}
 
-			filename := fmt.Sprintf("%s-%s.yaml", endpoint.operationID, statusSlug(status))
-			outputPath := filepath.Join(filepath.Dir(endpoint.yamlPath), filename)
+			filename := path.Join(errorsDir, fmt.Sprintf("%s-%s.yaml", endpoint.operationID, statusSlug(status)))
+			outputPath := filepath.Join(filepath.Dir(endpoint.yamlPath), filepath.FromSlash(filename))
+			if err := os.MkdirAll(filepath.Dir(outputPath), 0o755); err != nil {
+				_, _ = fmt.Fprintf(os.Stderr, "❌ Error creating %s: %v\n", filepath.Dir(outputPath), err)
+				os.Exit(1)
+			}
 			if err := os.WriteFile(outputPath, []byte(buf.String()), 0o644); err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Error writing %s: %v\n", outputPath, err)
-				continue
+				os.Exit(1)
 			}
 			written[status] = filename
 		}
 
-		removeStaleErrorResponses(filepath.Dir(endpoint.yamlPath), endpoint.operationID, written)
 		defaultRef := strings.Repeat("../", depth) + "components/error-details.yaml"
 		if err := setErrorResponses(endpoint.yamlPath, endpoint.operationID, written, defaultRef); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error updating %s: %v\n", endpoint.yamlPath, err)
 			os.Exit(1)
 		}
+		removeStaleErrorResponses(filepath.Dir(endpoint.yamlPath), endpoint.operationID, written)
 
 		fmt.Printf("✅ Generated %d error responses for %s (%d errors)\n", len(written), endpoint.operationID, len(errorCodes))
 	}
@@ -531,6 +554,33 @@ func reportUnlisted(unlisted map[string][]string) {
 	for _, key := range slices.Sorted(maps.Keys(unlisted)) {
 		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
 		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
+	}
+}
+
+// snapshotMethodsFiles reads every methods.yaml the endpoints live in.
+func snapshotMethodsFiles(endpoints []endpointOperation) map[string][]byte {
+	originals := map[string][]byte{}
+	for _, endpoint := range endpoints {
+		if _, seen := originals[endpoint.yamlPath]; seen {
+			continue
+		}
+		content, err := os.ReadFile(endpoint.yamlPath)
+		if err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "❌ Error reading %s: %v\n", endpoint.yamlPath, err)
+			os.Exit(1)
+		}
+		originals[endpoint.yamlPath] = content
+	}
+	return originals
+}
+
+// restoreMethodsFiles writes back what snapshotMethodsFiles read.
+func restoreMethodsFiles(originals map[string][]byte) {
+	for _, path := range slices.Sorted(maps.Keys(originals)) {
+		if err := os.WriteFile(path, originals[path], 0o644); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "❌ Error restoring %s: %v\n", path, err)
+			os.Exit(1)
+		}
 	}
 }
 

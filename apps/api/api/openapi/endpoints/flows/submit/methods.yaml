@@ -153,15 +153,15 @@ post:
           schema:
             $ref: ../../../components/schemas/too-many-requests.yaml
     '401':
-      $ref: submitFlowStep-unauthorized.yaml
+      $ref: errors/submitFlowStep-unauthorized.yaml
     '403':
-      $ref: submitFlowStep-forbidden.yaml
+      $ref: errors/submitFlowStep-forbidden.yaml
     '404':
-      $ref: submitFlowStep-not-found.yaml
+      $ref: errors/submitFlowStep-not-found.yaml
     '409':
-      $ref: submitFlowStep-conflict.yaml
+      $ref: errors/submitFlowStep-conflict.yaml
     '500':
-      $ref: submitFlowStep-internal-server-error.yaml
+      $ref: errors/submitFlowStep-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

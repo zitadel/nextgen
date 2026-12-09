@@ -42,13 +42,13 @@ post:
           schema:
             $ref: handoff-response.yaml
     '400':
-      $ref: createAuthAttemptHandoff-bad-request.yaml
+      $ref: errors/createAuthAttemptHandoff-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '404':
-      $ref: createAuthAttemptHandoff-not-found.yaml
+      $ref: errors/createAuthAttemptHandoff-not-found.yaml
     '409':
-      $ref: createAuthAttemptHandoff-conflict.yaml
+      $ref: errors/createAuthAttemptHandoff-conflict.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -43,7 +43,7 @@ delete:
     '400':
       $ref: ../../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: revokeMyConsent-forbidden.yaml
+      $ref: errors/revokeMyConsent-forbidden.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

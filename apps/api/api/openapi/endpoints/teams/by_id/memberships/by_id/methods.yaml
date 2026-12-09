@@ -39,15 +39,15 @@ delete:
     '204':
       description: The user is not a member of the team.
     '400':
-      $ref: deleteTeamMembership-bad-request.yaml
+      $ref: errors/deleteTeamMembership-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: deleteTeamMembership-forbidden.yaml
+      $ref: errors/deleteTeamMembership-forbidden.yaml
     '404':
-      $ref: deleteTeamMembership-not-found.yaml
+      $ref: errors/deleteTeamMembership-not-found.yaml
     '409':
-      $ref: deleteTeamMembership-conflict.yaml
+      $ref: errors/deleteTeamMembership-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

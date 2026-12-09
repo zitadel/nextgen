@@ -174,8 +174,8 @@ func TestSecretScopes(t *testing.T) {
 }
 
 // An operation that takes a person's token lists auth.scope_insufficient
-// among its errors, under the status the server answers it with: the security handler answers it when the token lacks a
-// scope the operation names. gen_openapi_errors cannot see which operations
+// among its errors, under the status the server answers it with: the security
+// handler answers it when the token lacks a scope the operation names. gen_openapi_errors cannot see which operations
 // take one, so every other bearer operation is marked, `x-zitadel-plane: app`
 // or `x-zitadel-secret-only`, and lists none; this ties both to the server's
 // list.

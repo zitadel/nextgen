@@ -25,9 +25,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getUserPasswordState-forbidden.yaml
+      $ref: errors/getUserPasswordState-forbidden.yaml
     '404':
-      $ref: getUserPasswordState-not-found.yaml
+      $ref: errors/getUserPasswordState-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -133,15 +133,15 @@ put:
           schema:
             $ref: ../../../../components/schemas/too-many-requests.yaml
     '400':
-      $ref: setUserPassword-bad-request.yaml
+      $ref: errors/setUserPassword-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: setUserPassword-forbidden.yaml
+      $ref: errors/setUserPassword-forbidden.yaml
     '404':
-      $ref: setUserPassword-not-found.yaml
+      $ref: errors/setUserPassword-not-found.yaml
     '409':
-      $ref: setUserPassword-conflict.yaml
+      $ref: errors/setUserPassword-conflict.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

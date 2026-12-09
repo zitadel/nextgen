@@ -103,9 +103,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listIdpRevisions-forbidden.yaml
+      $ref: errors/listIdpRevisions-forbidden.yaml
     '404':
-      $ref: listIdpRevisions-not-found.yaml
+      $ref: errors/listIdpRevisions-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

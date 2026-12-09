@@ -40,13 +40,13 @@ post:
     '204':
       description: The pattern was removed.
     '400':
-      $ref: removeProjectOrigin-bad-request.yaml
+      $ref: errors/removeProjectOrigin-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: removeProjectOrigin-forbidden.yaml
+      $ref: errors/removeProjectOrigin-forbidden.yaml
     '404':
-      $ref: removeProjectOrigin-not-found.yaml
+      $ref: errors/removeProjectOrigin-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -64,9 +64,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getIdpRevision-forbidden.yaml
+      $ref: errors/getIdpRevision-forbidden.yaml
     '404':
-      $ref: getIdpRevision-not-found.yaml
+      $ref: errors/getIdpRevision-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

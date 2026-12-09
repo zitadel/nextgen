@@ -44,7 +44,7 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: getMyUserSchema-forbidden.yaml
+      $ref: errors/getMyUserSchema-forbidden.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -33,9 +33,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listUserTeams-forbidden.yaml
+      $ref: errors/listUserTeams-forbidden.yaml
     '404':
-      $ref: listUserTeams-not-found.yaml
+      $ref: errors/listUserTeams-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

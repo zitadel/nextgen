@@ -30,9 +30,9 @@ get:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listVariables-forbidden.yaml
+      $ref: errors/listVariables-forbidden.yaml
     '404':
-      $ref: listVariables-not-found.yaml
+      $ref: errors/listVariables-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
@@ -108,15 +108,15 @@ patch:
           schema:
             $ref: variables-by-kind.yaml
     '400':
-      $ref: setVariables-bad-request.yaml
+      $ref: errors/setVariables-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: setVariables-forbidden.yaml
+      $ref: errors/setVariables-forbidden.yaml
     '404':
-      $ref: setVariables-not-found.yaml
+      $ref: errors/setVariables-not-found.yaml
     '500':
-      $ref: setVariables-internal-server-error.yaml
+      $ref: errors/setVariables-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

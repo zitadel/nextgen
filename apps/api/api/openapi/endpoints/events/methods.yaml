@@ -211,13 +211,13 @@ get:
           schema:
             $ref: list-events-response.yaml
     '400':
-      $ref: listEvents-bad-request.yaml
+      $ref: errors/listEvents-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listEvents-forbidden.yaml
+      $ref: errors/listEvents-forbidden.yaml
     '404':
-      $ref: listEvents-not-found.yaml
+      $ref: errors/listEvents-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

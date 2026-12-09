@@ -27,9 +27,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listUserIdentityLinks-forbidden.yaml
+      $ref: errors/listUserIdentityLinks-forbidden.yaml
     '404':
-      $ref: listUserIdentityLinks-not-found.yaml
+      $ref: errors/listUserIdentityLinks-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

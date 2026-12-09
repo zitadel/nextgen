@@ -35,9 +35,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getSchema-forbidden.yaml
+      $ref: errors/getSchema-forbidden.yaml
     '404':
-      $ref: getSchema-not-found.yaml
+      $ref: errors/getSchema-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

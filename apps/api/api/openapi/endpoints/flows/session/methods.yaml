@@ -94,11 +94,11 @@ get:
           schema:
             $ref: ../../../components/schemas/too-many-requests.yaml
     '400':
-      $ref: getFlowStep-bad-request.yaml
+      $ref: errors/getFlowStep-bad-request.yaml
     '401':
-      $ref: getFlowStep-unauthorized.yaml
+      $ref: errors/getFlowStep-unauthorized.yaml
     '500':
-      $ref: getFlowStep-internal-server-error.yaml
+      $ref: errors/getFlowStep-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

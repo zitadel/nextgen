@@ -40,7 +40,7 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getMyUser-forbidden.yaml
+      $ref: errors/getMyUser-forbidden.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -97,13 +97,13 @@ patch:
           schema:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
     '400':
-      $ref: updateMyUser-bad-request.yaml
+      $ref: errors/updateMyUser-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: updateMyUser-forbidden.yaml
+      $ref: errors/updateMyUser-forbidden.yaml
     '409':
-      $ref: updateMyUser-conflict.yaml
+      $ref: errors/updateMyUser-conflict.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -54,9 +54,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getGrant-forbidden.yaml
+      $ref: errors/getGrant-forbidden.yaml
     '404':
-      $ref: getGrant-not-found.yaml
+      $ref: errors/getGrant-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -96,13 +96,13 @@ delete:
     '204':
       description: The grant was revoked.
     '400':
-      $ref: deleteGrant-bad-request.yaml
+      $ref: errors/deleteGrant-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: deleteGrant-forbidden.yaml
+      $ref: errors/deleteGrant-forbidden.yaml
     '404':
-      $ref: deleteGrant-not-found.yaml
+      $ref: errors/deleteGrant-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

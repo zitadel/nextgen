@@ -28562,6 +28562,9 @@ func (s *ErrorDetailsStatusCode) SetResponse(val ErrorDetails) {
 	s.Response = val
 }
 
+func (*ErrorDetailsStatusCode) getLiveRes()  {}
+func (*ErrorDetailsStatusCode) getReadyRes() {}
+
 // EvaluatePolicyBadRequest represents sum type.
 type EvaluatePolicyBadRequest struct {
 	// Type selects the active sum variant, switch on this field.

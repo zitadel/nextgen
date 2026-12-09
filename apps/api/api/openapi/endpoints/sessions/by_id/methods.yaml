@@ -32,9 +32,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getSession-forbidden.yaml
+      $ref: errors/getSession-forbidden.yaml
     '404':
-      $ref: getSession-not-found.yaml
+      $ref: errors/getSession-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -75,13 +75,13 @@ delete:
     '204':
       description: The session was revoked. Also returned when the session was already absent.
     '400':
-      $ref: revokeSession-bad-request.yaml
+      $ref: errors/revokeSession-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: revokeSession-forbidden.yaml
+      $ref: errors/revokeSession-forbidden.yaml
     '404':
-      $ref: revokeSession-not-found.yaml
+      $ref: errors/revokeSession-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

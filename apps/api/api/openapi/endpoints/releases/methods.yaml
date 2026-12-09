@@ -150,15 +150,15 @@ post:
                     handle: default
                     revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
     '400':
-      $ref: createRelease-bad-request.yaml
+      $ref: errors/createRelease-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createRelease-forbidden.yaml
+      $ref: errors/createRelease-forbidden.yaml
     '404':
-      $ref: createRelease-not-found.yaml
+      $ref: errors/createRelease-not-found.yaml
     '409':
-      $ref: createRelease-conflict.yaml
+      $ref: errors/createRelease-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
@@ -283,9 +283,9 @@ get:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listReleases-forbidden.yaml
+      $ref: errors/listReleases-forbidden.yaml
     '404':
-      $ref: listReleases-not-found.yaml
+      $ref: errors/listReleases-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

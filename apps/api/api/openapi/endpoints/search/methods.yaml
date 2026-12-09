@@ -97,13 +97,13 @@ post:
           schema:
             $ref: search-response.yaml
     '400':
-      $ref: search-bad-request.yaml
+      $ref: errors/search-bad-request.yaml
     '401':
-      $ref: search-unauthorized.yaml
+      $ref: errors/search-unauthorized.yaml
     '403':
-      $ref: search-forbidden.yaml
+      $ref: errors/search-forbidden.yaml
     '404':
-      $ref: search-not-found.yaml
+      $ref: errors/search-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

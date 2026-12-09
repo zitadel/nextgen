@@ -53,9 +53,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getApplicationRevision-forbidden.yaml
+      $ref: errors/getApplicationRevision-forbidden.yaml
     '404':
-      $ref: getApplicationRevision-not-found.yaml
+      $ref: errors/getApplicationRevision-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -96,15 +96,15 @@ post:
           schema:
             $ref: ../../components/flows/flow-response.yaml
     '400':
-      $ref: createFlow-bad-request.yaml
+      $ref: errors/createFlow-bad-request.yaml
     '403':
-      $ref: createFlow-forbidden.yaml
+      $ref: errors/createFlow-forbidden.yaml
     '404':
-      $ref: createFlow-not-found.yaml
+      $ref: errors/createFlow-not-found.yaml
     '409':
-      $ref: createFlow-conflict.yaml
+      $ref: errors/createFlow-conflict.yaml
     '500':
-      $ref: createFlow-internal-server-error.yaml
+      $ref: errors/createFlow-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

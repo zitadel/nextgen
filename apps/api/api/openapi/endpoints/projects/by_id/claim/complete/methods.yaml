@@ -118,9 +118,9 @@ post:
           schema:
             $ref: ../../../../../components/error-details.yaml
     '400':
-      $ref: completeProjectClaim-bad-request.yaml
+      $ref: errors/completeProjectClaim-bad-request.yaml
     '404':
-      $ref: completeProjectClaim-not-found.yaml
+      $ref: errors/completeProjectClaim-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

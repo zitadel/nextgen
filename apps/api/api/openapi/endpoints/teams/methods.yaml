@@ -38,15 +38,15 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     '400':
-      $ref: createTeam-bad-request.yaml
+      $ref: errors/createTeam-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createTeam-forbidden.yaml
+      $ref: errors/createTeam-forbidden.yaml
     '404':
-      $ref: createTeam-not-found.yaml
+      $ref: errors/createTeam-not-found.yaml
     '409':
-      $ref: createTeam-conflict.yaml
+      $ref: errors/createTeam-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

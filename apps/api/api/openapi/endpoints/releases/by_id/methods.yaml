@@ -111,9 +111,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getRelease-forbidden.yaml
+      $ref: errors/getRelease-forbidden.yaml
     '404':
-      $ref: getRelease-not-found.yaml
+      $ref: errors/getRelease-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -57,15 +57,15 @@ post:
           schema:
             $ref: user.yaml
     '400':
-      $ref: createUser-bad-request.yaml
+      $ref: errors/createUser-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createUser-forbidden.yaml
+      $ref: errors/createUser-forbidden.yaml
     '404':
-      $ref: createUser-not-found.yaml
+      $ref: errors/createUser-not-found.yaml
     '409':
-      $ref: createUser-conflict.yaml
+      $ref: errors/createUser-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

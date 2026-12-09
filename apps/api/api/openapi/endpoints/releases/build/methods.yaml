@@ -267,13 +267,13 @@ post:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: buildRelease-forbidden.yaml
+      $ref: errors/buildRelease-forbidden.yaml
     '404':
-      $ref: buildRelease-not-found.yaml
+      $ref: errors/buildRelease-not-found.yaml
     '409':
-      $ref: buildRelease-conflict.yaml
+      $ref: errors/buildRelease-conflict.yaml
     '500':
-      $ref: buildRelease-internal-server-error.yaml
+      $ref: errors/buildRelease-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

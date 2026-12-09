@@ -63,15 +63,15 @@ post:
                 An example of the response to publishing a user schema.
               externalValue: examples/published-schema-example.yaml
     '400':
-      $ref: publishSchema-bad-request.yaml
+      $ref: errors/publishSchema-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: publishSchema-forbidden.yaml
+      $ref: errors/publishSchema-forbidden.yaml
     '404':
-      $ref: publishSchema-not-found.yaml
+      $ref: errors/publishSchema-not-found.yaml
     '409':
-      $ref: publishSchema-conflict.yaml
+      $ref: errors/publishSchema-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
@@ -171,9 +171,9 @@ get:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listSchemas-forbidden.yaml
+      $ref: errors/listSchemas-forbidden.yaml
     '404':
-      $ref: listSchemas-not-found.yaml
+      $ref: errors/listSchemas-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

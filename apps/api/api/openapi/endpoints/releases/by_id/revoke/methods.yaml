@@ -99,13 +99,13 @@ post:
                       deployment_id: dep_01KX4SD2F7H3F0N9WD3P2E4YM5
                       kind: preview
     '400':
-      $ref: revokeRelease-bad-request.yaml
+      $ref: errors/revokeRelease-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: revokeRelease-forbidden.yaml
+      $ref: errors/revokeRelease-forbidden.yaml
     '404':
-      $ref: revokeRelease-not-found.yaml
+      $ref: errors/revokeRelease-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

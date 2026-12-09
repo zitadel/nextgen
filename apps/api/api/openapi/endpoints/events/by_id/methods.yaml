@@ -32,13 +32,13 @@ get:
           schema:
             $ref: ../event.yaml
     '400':
-      $ref: getEvent-bad-request.yaml
+      $ref: errors/getEvent-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getEvent-forbidden.yaml
+      $ref: errors/getEvent-forbidden.yaml
     '404':
-      $ref: getEvent-not-found.yaml
+      $ref: errors/getEvent-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -48,13 +48,13 @@ post:
           schema:
             $ref: query-grants-response.yaml
     '400':
-      $ref: queryGrants-bad-request.yaml
+      $ref: errors/queryGrants-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: queryGrants-forbidden.yaml
+      $ref: errors/queryGrants-forbidden.yaml
     '404':
-      $ref: queryGrants-not-found.yaml
+      $ref: errors/queryGrants-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

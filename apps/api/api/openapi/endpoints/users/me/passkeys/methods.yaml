@@ -43,9 +43,9 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: listMyPasskeys-forbidden.yaml
+      $ref: errors/listMyPasskeys-forbidden.yaml
     '404':
-      $ref: listMyPasskeys-not-found.yaml
+      $ref: errors/listMyPasskeys-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

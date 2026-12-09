@@ -46,9 +46,9 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '400':
-      $ref: listMySessions-bad-request.yaml
+      $ref: errors/listMySessions-bad-request.yaml
     '403':
-      $ref: listMySessions-forbidden.yaml
+      $ref: errors/listMySessions-forbidden.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

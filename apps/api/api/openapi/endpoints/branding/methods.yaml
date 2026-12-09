@@ -35,13 +35,13 @@ post:
           schema:
             $ref: branding-revision-response.yaml
     '400':
-      $ref: publishBranding-bad-request.yaml
+      $ref: errors/publishBranding-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: publishBranding-forbidden.yaml
+      $ref: errors/publishBranding-forbidden.yaml
     '404':
-      $ref: publishBranding-not-found.yaml
+      $ref: errors/publishBranding-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
@@ -106,9 +106,9 @@ get:
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listBranding-forbidden.yaml
+      $ref: errors/listBranding-forbidden.yaml
     '404':
-      $ref: listBranding-not-found.yaml
+      $ref: errors/listBranding-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

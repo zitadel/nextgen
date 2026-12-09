@@ -133,15 +133,15 @@ post:
                 code: rel.revoked
                 message: 'release: revoked'
     '400':
-      $ref: rollbackDeployment-bad-request.yaml
+      $ref: errors/rollbackDeployment-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: rollbackDeployment-forbidden.yaml
+      $ref: errors/rollbackDeployment-forbidden.yaml
     '404':
-      $ref: rollbackDeployment-not-found.yaml
+      $ref: errors/rollbackDeployment-not-found.yaml
     '500':
-      $ref: rollbackDeployment-internal-server-error.yaml
+      $ref: errors/rollbackDeployment-internal-server-error.yaml
     '501':
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':

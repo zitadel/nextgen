@@ -140,6 +140,16 @@
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
+          "4XX": {
+            "description": "The request was rejected by the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Any other error, with the shared error body.",
             "content": {
@@ -191,6 +201,16 @@
                     "summary": "Server is not ready",
                     "value": "fail"
                   }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was rejected by the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
                 }
               }
             }

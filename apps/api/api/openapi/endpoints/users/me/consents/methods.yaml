@@ -47,7 +47,7 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: listMyConsents-forbidden.yaml
+      $ref: errors/listMyConsents-forbidden.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -97,9 +97,9 @@ delete:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '400':
-      $ref: revokeMyConsents-bad-request.yaml
+      $ref: errors/revokeMyConsents-bad-request.yaml
     '403':
-      $ref: revokeMyConsents-forbidden.yaml
+      $ref: errors/revokeMyConsents-forbidden.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -26,9 +26,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getTeam-forbidden.yaml
+      $ref: errors/getTeam-forbidden.yaml
     '404':
-      $ref: getTeam-not-found.yaml
+      $ref: errors/getTeam-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -84,15 +84,15 @@ delete:
     '204':
       description: The team is deactivated.
     '400':
-      $ref: deactivateTeam-bad-request.yaml
+      $ref: errors/deactivateTeam-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: deactivateTeam-forbidden.yaml
+      $ref: errors/deactivateTeam-forbidden.yaml
     '404':
-      $ref: deactivateTeam-not-found.yaml
+      $ref: errors/deactivateTeam-not-found.yaml
     '409':
-      $ref: deactivateTeam-conflict.yaml
+      $ref: errors/deactivateTeam-conflict.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -139,15 +139,15 @@ patch:
           schema:
             $ref: ../team-response.yaml
     '400':
-      $ref: updateTeam-bad-request.yaml
+      $ref: errors/updateTeam-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: updateTeam-forbidden.yaml
+      $ref: errors/updateTeam-forbidden.yaml
     '404':
-      $ref: updateTeam-not-found.yaml
+      $ref: errors/updateTeam-not-found.yaml
     '409':
-      $ref: updateTeam-conflict.yaml
+      $ref: errors/updateTeam-conflict.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

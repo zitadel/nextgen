@@ -67,6 +67,11 @@ func Classify(op string, err error) *OpError {
 	if oe, ok := errors.AsType[*OpError](err); ok {
 		return oe
 	}
+	// A status the operation does not list comes back as the client's error:
+	// the shared error body with the status it came with.
+	if shared, ok := errors.AsType[*api.ErrorDetailsStatusCode](err); ok {
+		return &OpError{Op: op, Status: shared.StatusCode, Code: string(shared.Response.Code), Err: errors.New(shared.Response.Message)}
+	}
 	return &OpError{Op: op, Status: 0, Code: CodeTransport, Err: err}
 }
 
@@ -151,6 +156,10 @@ var statusSuffixes = []struct {
 	{"ServiceUnavailable", http.StatusServiceUnavailable},
 	{"MethodNotAllowed", http.StatusMethodNotAllowed},
 	{"NotImplemented", http.StatusNotImplemented},
+	{"UnprocessableEntity", http.StatusUnprocessableEntity},
+	{"RequestEntityTooLarge", http.StatusRequestEntityTooLarge},
+	{"PreconditionFailed", http.StatusPreconditionFailed},
+	{"TooManyRequests", http.StatusTooManyRequests},
 	{"Unauthorized", http.StatusUnauthorized},
 	{"BadRequest", http.StatusBadRequest},
 	{"Forbidden", http.StatusForbidden},

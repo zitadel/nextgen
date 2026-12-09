@@ -53,15 +53,15 @@ post:
           schema:
             $ref: team-membership.yaml
     '400':
-      $ref: createTeamMembership-bad-request.yaml
+      $ref: errors/createTeamMembership-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createTeamMembership-forbidden.yaml
+      $ref: errors/createTeamMembership-forbidden.yaml
     '404':
-      $ref: createTeamMembership-not-found.yaml
+      $ref: errors/createTeamMembership-not-found.yaml
     '409':
-      $ref: createTeamMembership-conflict.yaml
+      $ref: errors/createTeamMembership-conflict.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

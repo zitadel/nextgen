@@ -58,15 +58,15 @@ post:
           schema:
             $ref: ../../../../../../components/schemas/too-many-requests.yaml
     '400':
-      $ref: completeUserPasskeyRegistration-bad-request.yaml
+      $ref: errors/completeUserPasskeyRegistration-bad-request.yaml
     '401':
       $ref: ../../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: completeUserPasskeyRegistration-forbidden.yaml
+      $ref: errors/completeUserPasskeyRegistration-forbidden.yaml
     '404':
-      $ref: completeUserPasskeyRegistration-not-found.yaml
+      $ref: errors/completeUserPasskeyRegistration-not-found.yaml
     '409':
-      $ref: completeUserPasskeyRegistration-conflict.yaml
+      $ref: errors/completeUserPasskeyRegistration-conflict.yaml
     '500':
       $ref: ../../../../../../components/responses/internal-server-error-response.yaml
     '501':

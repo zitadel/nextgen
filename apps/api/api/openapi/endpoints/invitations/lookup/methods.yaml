@@ -42,9 +42,9 @@ post:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: lookupInvitation-forbidden.yaml
+      $ref: errors/lookupInvitation-forbidden.yaml
     '404':
-      $ref: lookupInvitation-not-found.yaml
+      $ref: errors/lookupInvitation-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -55,13 +55,13 @@ post:
         Set-Cookie:
           $ref: ../../components/headers/set-cookie-session-token.yaml
     '400':
-      $ref: createSession-bad-request.yaml
+      $ref: errors/createSession-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createSession-forbidden.yaml
+      $ref: errors/createSession-forbidden.yaml
     '500':
-      $ref: createSession-internal-server-error.yaml
+      $ref: errors/createSession-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

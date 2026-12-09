@@ -45,15 +45,15 @@ post:
           schema:
             $ref: begin-user-passkey-registration-response.yaml
     '400':
-      $ref: createUserPasskeyRegistration-bad-request.yaml
+      $ref: errors/createUserPasskeyRegistration-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createUserPasskeyRegistration-forbidden.yaml
+      $ref: errors/createUserPasskeyRegistration-forbidden.yaml
     '404':
-      $ref: createUserPasskeyRegistration-not-found.yaml
+      $ref: errors/createUserPasskeyRegistration-not-found.yaml
     '409':
-      $ref: createUserPasskeyRegistration-conflict.yaml
+      $ref: errors/createUserPasskeyRegistration-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

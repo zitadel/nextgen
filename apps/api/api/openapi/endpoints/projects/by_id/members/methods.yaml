@@ -83,13 +83,13 @@ get:
           schema:
             $ref: list-project-members-response.yaml
     '400':
-      $ref: listProjectMembers-bad-request.yaml
+      $ref: errors/listProjectMembers-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listProjectMembers-forbidden.yaml
+      $ref: errors/listProjectMembers-forbidden.yaml
     '404':
-      $ref: listProjectMembers-not-found.yaml
+      $ref: errors/listProjectMembers-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

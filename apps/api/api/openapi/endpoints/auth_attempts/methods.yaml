@@ -54,17 +54,17 @@ post:
           schema:
             $ref: auth-attempt-response.yaml
     '400':
-      $ref: createAuthAttempt-bad-request.yaml
+      $ref: errors/createAuthAttempt-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createAuthAttempt-forbidden.yaml
+      $ref: errors/createAuthAttempt-forbidden.yaml
     '404':
-      $ref: createAuthAttempt-not-found.yaml
+      $ref: errors/createAuthAttempt-not-found.yaml
     '409':
-      $ref: createAuthAttempt-conflict.yaml
+      $ref: errors/createAuthAttempt-conflict.yaml
     '500':
-      $ref: createAuthAttempt-internal-server-error.yaml
+      $ref: errors/createAuthAttempt-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

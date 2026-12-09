@@ -30,9 +30,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getInvitation-forbidden.yaml
+      $ref: errors/getInvitation-forbidden.yaml
     '404':
-      $ref: getInvitation-not-found.yaml
+      $ref: errors/getInvitation-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -73,13 +73,13 @@ delete:
     '204':
       description: The invitation was deleted.
     '400':
-      $ref: cancelInvitation-bad-request.yaml
+      $ref: errors/cancelInvitation-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: cancelInvitation-forbidden.yaml
+      $ref: errors/cancelInvitation-forbidden.yaml
     '404':
-      $ref: cancelInvitation-not-found.yaml
+      $ref: errors/cancelInvitation-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

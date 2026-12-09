@@ -53,9 +53,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getUser-forbidden.yaml
+      $ref: errors/getUser-forbidden.yaml
     '404':
-      $ref: getUser-not-found.yaml
+      $ref: errors/getUser-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -127,15 +127,15 @@ patch:
           schema:
             $ref: ../user.yaml
     '400':
-      $ref: updateUser-bad-request.yaml
+      $ref: errors/updateUser-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: updateUser-forbidden.yaml
+      $ref: errors/updateUser-forbidden.yaml
     '404':
-      $ref: updateUser-not-found.yaml
+      $ref: errors/updateUser-not-found.yaml
     '409':
-      $ref: updateUser-conflict.yaml
+      $ref: errors/updateUser-conflict.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -187,15 +187,15 @@ delete:
       '204':
         description: The user was deleted.
       '400':
-        $ref: deleteUser-bad-request.yaml
+        $ref: errors/deleteUser-bad-request.yaml
       '401':
         $ref: ../../../components/responses/unauthorized-response.yaml
       '403':
-        $ref: deleteUser-forbidden.yaml
+        $ref: errors/deleteUser-forbidden.yaml
       '404':
-        $ref: deleteUser-not-found.yaml
+        $ref: errors/deleteUser-not-found.yaml
       '409':
-        $ref: deleteUser-conflict.yaml
+        $ref: errors/deleteUser-conflict.yaml
       '500':
         $ref: ../../../components/responses/internal-server-error-response.yaml
       '501':

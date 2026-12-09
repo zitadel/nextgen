@@ -82,15 +82,15 @@ post:
                   secret: sk_client_9Rt4nWq2vX7kL3mB8zY5hJ6fD1sA0eC4
                 previous_secrets_end_at: '2026-12-03T09:14:00Z'
     '400':
-      $ref: rotateApplicationClientSecret-bad-request.yaml
+      $ref: errors/rotateApplicationClientSecret-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: rotateApplicationClientSecret-forbidden.yaml
+      $ref: errors/rotateApplicationClientSecret-forbidden.yaml
     '404':
-      $ref: rotateApplicationClientSecret-not-found.yaml
+      $ref: errors/rotateApplicationClientSecret-not-found.yaml
     '409':
-      $ref: rotateApplicationClientSecret-conflict.yaml
+      $ref: errors/rotateApplicationClientSecret-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

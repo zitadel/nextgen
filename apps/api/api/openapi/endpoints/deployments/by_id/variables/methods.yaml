@@ -29,9 +29,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listDeploymentVariables-forbidden.yaml
+      $ref: errors/listDeploymentVariables-forbidden.yaml
     '404':
-      $ref: listDeploymentVariables-not-found.yaml
+      $ref: errors/listDeploymentVariables-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

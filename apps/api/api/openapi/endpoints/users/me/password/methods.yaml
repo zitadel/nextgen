@@ -40,9 +40,9 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: getMyPasswordState-forbidden.yaml
+      $ref: errors/getMyPasswordState-forbidden.yaml
     '404':
-      $ref: getMyPasswordState-not-found.yaml
+      $ref: errors/getMyPasswordState-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

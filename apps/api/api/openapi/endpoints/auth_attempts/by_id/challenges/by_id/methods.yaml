@@ -60,13 +60,13 @@ post:
           schema:
             $ref: ../../../../../components/schemas/too-many-requests.yaml
     '400':
-      $ref: verifyAuthAttemptChallenge-bad-request.yaml
+      $ref: errors/verifyAuthAttemptChallenge-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '404':
-      $ref: verifyAuthAttemptChallenge-not-found.yaml
+      $ref: errors/verifyAuthAttemptChallenge-not-found.yaml
     '409':
-      $ref: verifyAuthAttemptChallenge-conflict.yaml
+      $ref: errors/verifyAuthAttemptChallenge-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

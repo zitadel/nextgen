@@ -59,11 +59,11 @@ post:
           schema:
             $ref: ../../../../../components/schemas/errors/proj-claim_window_expired.yaml
     '400':
-      $ref: createProjectClaim-bad-request.yaml
+      $ref: errors/createProjectClaim-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createProjectClaim-forbidden.yaml
+      $ref: errors/createProjectClaim-forbidden.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

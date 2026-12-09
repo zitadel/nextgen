@@ -66,15 +66,15 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     '400':
-      $ref: createGrant-bad-request.yaml
+      $ref: errors/createGrant-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createGrant-forbidden.yaml
+      $ref: errors/createGrant-forbidden.yaml
     '404':
-      $ref: createGrant-not-found.yaml
+      $ref: errors/createGrant-not-found.yaml
     '409':
-      $ref: createGrant-conflict.yaml
+      $ref: errors/createGrant-conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

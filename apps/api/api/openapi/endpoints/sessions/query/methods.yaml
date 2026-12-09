@@ -32,13 +32,13 @@ post:
           schema:
             $ref: query-sessions-response.yaml
     '400':
-      $ref: querySessions-bad-request.yaml
+      $ref: errors/querySessions-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: querySessions-forbidden.yaml
+      $ref: errors/querySessions-forbidden.yaml
     '404':
-      $ref: querySessions-not-found.yaml
+      $ref: errors/querySessions-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

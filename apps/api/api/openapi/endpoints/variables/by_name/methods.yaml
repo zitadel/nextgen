@@ -32,9 +32,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getVariable-forbidden.yaml
+      $ref: errors/getVariable-forbidden.yaml
     '404':
-      $ref: getVariable-not-found.yaml
+      $ref: errors/getVariable-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -74,13 +74,13 @@ delete:
     '204':
       description: The variable was deleted.
     '400':
-      $ref: deleteVariable-bad-request.yaml
+      $ref: errors/deleteVariable-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: deleteVariable-forbidden.yaml
+      $ref: errors/deleteVariable-forbidden.yaml
     '404':
-      $ref: deleteVariable-not-found.yaml
+      $ref: errors/deleteVariable-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

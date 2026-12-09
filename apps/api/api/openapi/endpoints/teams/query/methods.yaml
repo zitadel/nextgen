@@ -44,9 +44,9 @@ post:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: queryTeams-forbidden.yaml
+      $ref: errors/queryTeams-forbidden.yaml
     '404':
-      $ref: queryTeams-not-found.yaml
+      $ref: errors/queryTeams-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

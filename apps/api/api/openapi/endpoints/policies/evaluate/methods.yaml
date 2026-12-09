@@ -103,13 +103,13 @@ post:
                 allowed: false
                 code: user.password_empty
     '400':
-      $ref: evaluatePolicy-bad-request.yaml
+      $ref: errors/evaluatePolicy-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: evaluatePolicy-forbidden.yaml
+      $ref: errors/evaluatePolicy-forbidden.yaml
     '404':
-      $ref: evaluatePolicy-not-found.yaml
+      $ref: errors/evaluatePolicy-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -58,17 +58,17 @@ post:
           schema:
             $ref: ../../components/flows/flow-definition-response.yaml
     '400':
-      $ref: publishFlowDefinition-bad-request.yaml
+      $ref: errors/publishFlowDefinition-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: publishFlowDefinition-forbidden.yaml
+      $ref: errors/publishFlowDefinition-forbidden.yaml
     '404':
-      $ref: publishFlowDefinition-not-found.yaml
+      $ref: errors/publishFlowDefinition-not-found.yaml
     '409':
-      $ref: publishFlowDefinition-conflict.yaml
+      $ref: errors/publishFlowDefinition-conflict.yaml
     '500':
-      $ref: publishFlowDefinition-internal-server-error.yaml
+      $ref: errors/publishFlowDefinition-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
@@ -154,13 +154,13 @@ get:
           schema:
             $ref: ../../components/flows/flow-definition-list-response.yaml
     '400':
-      $ref: listFlowDefinitions-bad-request.yaml
+      $ref: errors/listFlowDefinitions-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listFlowDefinitions-forbidden.yaml
+      $ref: errors/listFlowDefinitions-forbidden.yaml
     '404':
-      $ref: listFlowDefinitions-not-found.yaml
+      $ref: errors/listFlowDefinitions-not-found.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

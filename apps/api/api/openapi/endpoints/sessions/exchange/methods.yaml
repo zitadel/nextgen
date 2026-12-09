@@ -64,17 +64,17 @@ post:
           schema:
             $ref: ../session-with-token-response.yaml
     '400':
-      $ref: exchangeHandoff-bad-request.yaml
+      $ref: errors/exchangeHandoff-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: exchangeHandoff-forbidden.yaml
+      $ref: errors/exchangeHandoff-forbidden.yaml
     '404':
-      $ref: exchangeHandoff-not-found.yaml
+      $ref: errors/exchangeHandoff-not-found.yaml
     '409':
-      $ref: exchangeHandoff-conflict.yaml
+      $ref: errors/exchangeHandoff-conflict.yaml
     '500':
-      $ref: exchangeHandoff-internal-server-error.yaml
+      $ref: errors/exchangeHandoff-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

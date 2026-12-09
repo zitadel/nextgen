@@ -22,6 +22,12 @@ get:
             ok:
               summary: Server is live
               value: ok
+    '4XX':
+      description: The request was rejected by the server.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
     '400':
       $ref: ../../components/responses/bad-request-response.yaml
     '500':

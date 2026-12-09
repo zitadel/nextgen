@@ -43,9 +43,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listProjectPreviews-forbidden.yaml
+      $ref: errors/listProjectPreviews-forbidden.yaml
     '404':
-      $ref: listProjectPreviews-not-found.yaml
+      $ref: errors/listProjectPreviews-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

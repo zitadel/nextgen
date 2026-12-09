@@ -55,15 +55,15 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     '400':
-      $ref: createProject-bad-request.yaml
+      $ref: errors/createProject-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createProject-forbidden.yaml
+      $ref: errors/createProject-forbidden.yaml
     '409':
-      $ref: createProject-conflict.yaml
+      $ref: errors/createProject-conflict.yaml
     '500':
-      $ref: createProject-internal-server-error.yaml
+      $ref: errors/createProject-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':

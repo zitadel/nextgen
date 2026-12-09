@@ -57,9 +57,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getDeployment-forbidden.yaml
+      $ref: errors/getDeployment-forbidden.yaml
     '404':
-      $ref: getDeployment-not-found.yaml
+      $ref: errors/getDeployment-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

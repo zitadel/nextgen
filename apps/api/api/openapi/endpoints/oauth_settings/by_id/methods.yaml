@@ -30,9 +30,9 @@ get:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getOAuthSettings-forbidden.yaml
+      $ref: errors/getOAuthSettings-forbidden.yaml
     '404':
-      $ref: getOAuthSettings-not-found.yaml
+      $ref: errors/getOAuthSettings-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

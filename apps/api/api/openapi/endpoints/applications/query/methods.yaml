@@ -129,9 +129,9 @@ post:
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: queryApplications-forbidden.yaml
+      $ref: errors/queryApplications-forbidden.yaml
     '404':
-      $ref: queryApplications-not-found.yaml
+      $ref: errors/queryApplications-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

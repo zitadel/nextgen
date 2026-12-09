@@ -35,13 +35,13 @@ post:
     '204':
       description: The URL has no live preview.
     '400':
-      $ref: removeProjectPreview-bad-request.yaml
+      $ref: errors/removeProjectPreview-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: removeProjectPreview-forbidden.yaml
+      $ref: errors/removeProjectPreview-forbidden.yaml
     '404':
-      $ref: removeProjectPreview-not-found.yaml
+      $ref: errors/removeProjectPreview-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -51,7 +51,7 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '404':
-      $ref: getMySessionCsrfToken-not-found.yaml
+      $ref: errors/getMySessionCsrfToken-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -68,13 +68,13 @@ post:
           schema:
             $ref: create-personal-access-token-response.yaml
     '400':
-      $ref: createMyPersonalAccessToken-bad-request.yaml
+      $ref: errors/createMyPersonalAccessToken-bad-request.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: createMyPersonalAccessToken-forbidden.yaml
+      $ref: errors/createMyPersonalAccessToken-forbidden.yaml
     '500':
-      $ref: createMyPersonalAccessToken-internal-server-error.yaml
+      $ref: errors/createMyPersonalAccessToken-internal-server-error.yaml
     '501':
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
@@ -124,7 +124,7 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: listMyPersonalAccessTokens-forbidden.yaml
+      $ref: errors/listMyPersonalAccessTokens-forbidden.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

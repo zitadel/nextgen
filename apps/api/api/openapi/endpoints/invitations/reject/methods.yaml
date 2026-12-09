@@ -36,15 +36,15 @@ post:
           schema:
             $ref: ../invitation.yaml
     '400':
-      $ref: rejectInvitation-bad-request.yaml
+      $ref: errors/rejectInvitation-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: rejectInvitation-forbidden.yaml
+      $ref: errors/rejectInvitation-forbidden.yaml
     '404':
-      $ref: rejectInvitation-not-found.yaml
+      $ref: errors/rejectInvitation-not-found.yaml
     '409':
-      $ref: rejectInvitation-conflict.yaml
+      $ref: errors/rejectInvitation-conflict.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':

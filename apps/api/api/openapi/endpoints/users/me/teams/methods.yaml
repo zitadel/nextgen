@@ -40,9 +40,9 @@ get:
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
-      $ref: listMyTeams-forbidden.yaml
+      $ref: errors/listMyTeams-forbidden.yaml
     '404':
-      $ref: listMyTeams-not-found.yaml
+      $ref: errors/listMyTeams-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

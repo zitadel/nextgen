@@ -30,9 +30,9 @@ get:
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getPolicyRevision-forbidden.yaml
+      $ref: errors/getPolicyRevision-forbidden.yaml
     '404':
-      $ref: getPolicyRevision-not-found.yaml
+      $ref: errors/getPolicyRevision-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

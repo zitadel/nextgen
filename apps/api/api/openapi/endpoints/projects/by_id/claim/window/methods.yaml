@@ -36,7 +36,7 @@ get:
     '400':
       $ref: ../../../../../components/responses/bad-request-response.yaml
     '404':
-      $ref: getProjectClaimWindow-not-found.yaml
+      $ref: errors/getProjectClaimWindow-not-found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     default:

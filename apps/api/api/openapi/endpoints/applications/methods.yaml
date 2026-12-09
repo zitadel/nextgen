@@ -194,17 +194,17 @@ post:
                     client_id: client_01KWH3B72K7M7F0N9WD3P2E4YP
                     secret: sk_client_7Kp2mQx9vR4tL8nB3wZ5yH6jF1dS0aE2
     '400':
-      $ref: publishApplication-bad-request.yaml
+      $ref: errors/publishApplication-bad-request.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: publishApplication-forbidden.yaml
+      $ref: errors/publishApplication-forbidden.yaml
     '404':
-      $ref: publishApplication-not-found.yaml
+      $ref: errors/publishApplication-not-found.yaml
     '409':
-      $ref: publishApplication-conflict.yaml
+      $ref: errors/publishApplication-conflict.yaml
     '422':
-      $ref: publishApplication-unprocessable-entity.yaml
+      $ref: errors/publishApplication-unprocessable-entity.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

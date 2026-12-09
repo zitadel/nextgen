@@ -21,13 +21,13 @@ get:
           schema:
             $ref: ../../../components/flows/flow-definition-response.yaml
     '400':
-      $ref: getFlowDefinition-bad-request.yaml
+      $ref: errors/getFlowDefinition-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
-      $ref: getFlowDefinition-forbidden.yaml
+      $ref: errors/getFlowDefinition-forbidden.yaml
     '404':
-      $ref: getFlowDefinition-not-found.yaml
+      $ref: errors/getFlowDefinition-not-found.yaml
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
