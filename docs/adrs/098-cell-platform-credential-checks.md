@@ -77,6 +77,9 @@ read (or views of it), is a boundary.
 | The writer is unreachable too, and the copy is more than 120 s behind      | A request a platform credential authenticates fails closed (503); customers' traffic goes on |
 | The lag is unknown (no heartbeat, such as a preview's branch database)     | Not counted as lag                                                                |
 
+An instance that has not probed the writer yet (a cold or thawed one)
+counts it as reachable until its probe says otherwise.
+
 The lag is read from a heartbeat row the database writes every second
 (with `pg_cron`; otherwise the control plane writes it), measured on the
 database's own clock. 120 s is the default of

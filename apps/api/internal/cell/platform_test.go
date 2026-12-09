@@ -76,15 +76,16 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 		st                  platformState
 		primary, failClosed bool
 	}{
-		"copy keeps up":             {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
-		"copy behind":               {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
-		"copy down":                 {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
-		"primary down, copy recent": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 10_000}},
-		"primary moving, copy 93 s": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 93_000}},
-		"primary down, copy old":    {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 121_000}, failClosed: true},
-		"both down":                 {st: platformState{staleMs: -1}, failClosed: true},
-		"lag unknown, primary blip": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
-		"lag unknown, primary gone": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
+		"copy keeps up":              {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
+		"copy behind":                {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
+		"copy down":                  {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
+		"primary down, copy recent":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 10_000}},
+		"primary moving, copy 93 s":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 93_000}},
+		"primary down, copy old":     {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 121_000}, failClosed: true},
+		"both down":                  {st: platformState{primaryKnown: true, staleMs: -1}, failClosed: true},
+		"copy down, primary unknown": {st: platformState{staleMs: -1}, primary: true},
+		"lag unknown, primary blip":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
+		"lag unknown, primary gone":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -98,7 +99,8 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 // TestPlatformReadsThePrimaryWhileItsStateIsUnknown: a cold instance (no
 // primary probe yet) or a thawed one (its last probe from before the
 // freeze) does not take a copy a minute behind on trust until the
-// background probe lands: the primary decides, as the 5 s switch says.
+// background probe lands, nor fail closed on a copy it cannot read: the
+// primary decides, as the 5 s switch says.
 func TestPlatformReadsThePrimaryWhileItsStateIsUnknown(t *testing.T) {
 	now := time.Now()
 	for name, primary := range map[string]*primaryProbe{
@@ -114,6 +116,14 @@ func TestPlatformReadsThePrimaryWhileItsStateIsUnknown(t *testing.T) {
 		st = platformState{}
 		st.fold(heartbeatRead{dbBeat: true, ageMs: 300}, primary)
 		assert.False(t, platformAt(st).Source(context.Background()).Primary, name+": a copy that keeps up is read")
+
+		// A copy that cannot be read sends reads to the primary as well,
+		// rather than failing closed until the primary's probe lands.
+		st = platformState{}
+		st.fold(heartbeatRead{err: assert.AnError}, primary)
+		src = platformAt(st).Source(context.Background())
+		assert.True(t, src.Primary, name+": copy down")
+		assert.False(t, src.FailClosed, name+": copy down")
 	}
 }
 
@@ -235,7 +245,7 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrUnavailable())
 	assert.Equal(t, int(confirmBurst), asked, "past the budget the primary is not asked")
 
-	pr.platform = platformAt(platformState{staleMs: 1 << 40})
+	pr.platform = platformAt(platformState{primaryKnown: true, staleMs: 1 << 40})
 	_, _, err = pr.CheckAuthz(ctx, params)
 	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")
 }

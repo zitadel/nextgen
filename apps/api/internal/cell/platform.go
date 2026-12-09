@@ -339,26 +339,25 @@ func (p *Platform) Source(ctx context.Context) PlatformSource {
 	return st.source(p.cfg.PlatformFailClosedAfter)
 }
 
-// source decides where to read from a probed state. An unreachable copy
-// is not a stale one: the reader goes to the primary at once, and fails
-// closed only when the primary is unreachable too. A copy that answers but
-// is behind is used up to failClosedAfter while the primary is unreachable;
-// while nothing says yet whether it is (a cold or thawed instance), the
-// primary is read, as when it answers. An unknown lag (-1) is not a lag:
-// without a database heartbeat and with the primary unknown, the copy is
-// used. With the primary unreachable for longer than failClosedAfter,
-// though, nothing bounds how old the copy is, and the reader fails closed.
+// source decides where to read from a probed state. While the primary is
+// not known to be down (it answered its last probe, or nothing says yet,
+// on a cold or thawed instance), the primary is read when the copy is
+// unreachable or more than staleSwitch behind. With the primary down, an
+// unreachable copy fails closed, and a copy that answers but is behind is
+// used up to failClosedAfter. An unknown lag (-1) is not a lag: without a
+// database heartbeat, the copy is used; with the primary unreachable for
+// longer than failClosedAfter, though, nothing bounds how old the copy is,
+// and the reader fails closed.
 func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	if failClosedAfter <= 0 {
 		failClosedAfter = DefaultPlatformFailClosedAfter
 	}
 	src := PlatformSource{StaleMs: st.staleMs, CopyOK: st.replicaOK, PrimaryOK: st.primaryOK, PrimaryDown: st.primaryKnown && !st.primaryOK}
 	switch {
+	case !src.PrimaryDown:
+		src.Primary = !st.replicaOK || st.staleMs > staleSwitch.Milliseconds()
 	case !st.replicaOK:
-		src.Primary = st.primaryOK
-		src.FailClosed = !st.primaryOK
-	case st.primaryOK || !st.primaryKnown:
-		src.Primary = st.staleMs > staleSwitch.Milliseconds()
+		src.FailClosed = true
 	case st.staleMs < 0:
 		src.FailClosed = st.primaryDownFor > failClosedAfter
 	default:
