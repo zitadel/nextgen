@@ -521,15 +521,18 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
-	// CreateBuildingSession inserts user_agent (optional) and session with no
-	// token. Used for a login-flow shell whose id only links the attempt;
-	// ExchangeSession mints the first token a client can hold.
-	CreateBuildingSession(ctx context.Context, entity *domain.Session) error
+	// InsertSession inserts user_agent (optional) and session with no token.
+	// Used for a login-flow shell whose id only links the attempt;
+	// ExchangeSession mints the first token a client can hold. It wraps the
+	// multi-write steps in withTransaction.
+	InsertSession(ctx context.Context, entity *domain.Session) error
 	// ExchangeSession promotes verified auth-attempt checks onto a session
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
-	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, error)
+	// revokedTokenID is the previous session token this exchange deleted, empty
+	// when there was none or the named row was already gone.
+	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error

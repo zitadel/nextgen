@@ -27,10 +27,18 @@ type ExchangeStore interface {
 	CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (deletedPrevious bool, err error)
 }
 
+// ExchangeOutcome is the session after a successful handoff exchange and the
+// previous session token this exchange deleted, if any. RevokedTokenID is empty
+// when the session had no client-held token or the named row was already gone.
+type ExchangeOutcome struct {
+	Session        *domain.Session
+	RevokedTokenID string
+}
+
 // RunExchange performs handoff-token exchange: validate attempt, resolve or
 // create the target session, promote verified checks, rotate the session token,
 // and delete the attempt. Dialects supply SQL via [ExchangeStore].
-func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffToken string, ttl time.Duration) (*domain.Session, error) {
+func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffToken string, ttl time.Duration) (*ExchangeOutcome, error) {
 	attempt, err := store.GetAuthAttemptByHandoffToken(ctx, projectID, HashHandoffToken(handoffToken))
 	if err != nil {
 		if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
@@ -115,12 +123,13 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	}
 	// Only a client-held token that this exchange actually deleted is a
 	// rotation: RevokeToken can leave sessions.token_id pointing at a gone row.
+	out := &ExchangeOutcome{Session: refreshed}
 	if hadClientToken && deletedPrevious {
-		refreshed.PreviousTokenID = oldTokenID
+		out.RevokedTokenID = oldTokenID
 	}
 	refreshed.FlowID = attempt.FlowID
 	refreshed.CorrelationID = attempt.CorrelationID
-	return refreshed, nil
+	return out, nil
 }
 
 // HasRealSessionToken reports whether previousTokenID names a persisted token

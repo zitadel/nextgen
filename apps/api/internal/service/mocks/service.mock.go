@@ -1019,44 +1019,6 @@ func (c *MockAllStatementsCreateBrandingCall) DoAndReturn(f func(context.Context
 	return c
 }
 
-// CreateBuildingSession mocks base method.
-func (m *MockAllStatements) CreateBuildingSession(ctx context.Context, entity *domain.Session) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateBuildingSession", ctx, entity)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateBuildingSession indicates an expected call of CreateBuildingSession.
-func (mr *MockAllStatementsMockRecorder) CreateBuildingSession(ctx, entity any) *MockAllStatementsCreateBuildingSessionCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateBuildingSession", reflect.TypeOf((*MockAllStatements)(nil).CreateBuildingSession), ctx, entity)
-	return &MockAllStatementsCreateBuildingSessionCall{Call: call}
-}
-
-// MockAllStatementsCreateBuildingSessionCall wrap *gomock.Call
-type MockAllStatementsCreateBuildingSessionCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsCreateBuildingSessionCall) Return(arg0 error) *MockAllStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsCreateBuildingSessionCall) Do(f func(context.Context, *domain.Session) error) *MockAllStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsCreateBuildingSessionCall) DoAndReturn(f func(context.Context, *domain.Session) error) *MockAllStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // CreateChallenge mocks base method.
 func (m *MockAllStatements) CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error {
 	m.ctrl.T.Helper()
@@ -3316,12 +3278,13 @@ func (c *MockAllStatementsEventsSettledBeforeCall) DoAndReturn(f func(context.Co
 }
 
 // ExchangeSession mocks base method.
-func (m *MockAllStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, error) {
+func (m *MockAllStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl)
 	ret0, _ := ret[0].(*domain.Session)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ExchangeSession indicates an expected call of ExchangeSession.
@@ -3337,19 +3300,19 @@ type MockAllStatementsExchangeSessionCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsExchangeSessionCall) Return(arg0 *domain.Session, arg1 error) *MockAllStatementsExchangeSessionCall {
-	c.Call = c.Call.Return(arg0, arg1)
+func (c *MockAllStatementsExchangeSessionCall) Return(session *domain.Session, revokedTokenID string, err error) *MockAllStatementsExchangeSessionCall {
+	c.Call = c.Call.Return(session, revokedTokenID, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, error)) *MockAllStatementsExchangeSessionCall {
+func (c *MockAllStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, error)) *MockAllStatementsExchangeSessionCall {
+func (c *MockAllStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -6160,6 +6123,44 @@ func (c *MockAllStatementsInsertOriginCall) Do(f func(context.Context, string, d
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsInsertOriginCall) DoAndReturn(f func(context.Context, string, domain.Origin) (bool, error)) *MockAllStatementsInsertOriginCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// InsertSession mocks base method.
+func (m *MockAllStatements) InsertSession(ctx context.Context, entity *domain.Session) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertSession", ctx, entity)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertSession indicates an expected call of InsertSession.
+func (mr *MockAllStatementsMockRecorder) InsertSession(ctx, entity any) *MockAllStatementsInsertSessionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertSession", reflect.TypeOf((*MockAllStatements)(nil).InsertSession), ctx, entity)
+	return &MockAllStatementsInsertSessionCall{Call: call}
+}
+
+// MockAllStatementsInsertSessionCall wrap *gomock.Call
+type MockAllStatementsInsertSessionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsInsertSessionCall) Return(arg0 error) *MockAllStatementsInsertSessionCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsInsertSessionCall) Do(f func(context.Context, *domain.Session) error) *MockAllStatementsInsertSessionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsInsertSessionCall) DoAndReturn(f func(context.Context, *domain.Session) error) *MockAllStatementsInsertSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -12207,44 +12208,6 @@ func (m *MockSessionStatements) EXPECT() *MockSessionStatementsMockRecorder {
 	return m.recorder
 }
 
-// CreateBuildingSession mocks base method.
-func (m *MockSessionStatements) CreateBuildingSession(ctx context.Context, entity *domain.Session) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateBuildingSession", ctx, entity)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateBuildingSession indicates an expected call of CreateBuildingSession.
-func (mr *MockSessionStatementsMockRecorder) CreateBuildingSession(ctx, entity any) *MockSessionStatementsCreateBuildingSessionCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateBuildingSession", reflect.TypeOf((*MockSessionStatements)(nil).CreateBuildingSession), ctx, entity)
-	return &MockSessionStatementsCreateBuildingSessionCall{Call: call}
-}
-
-// MockSessionStatementsCreateBuildingSessionCall wrap *gomock.Call
-type MockSessionStatementsCreateBuildingSessionCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockSessionStatementsCreateBuildingSessionCall) Return(arg0 error) *MockSessionStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockSessionStatementsCreateBuildingSessionCall) Do(f func(context.Context, *domain.Session) error) *MockSessionStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSessionStatementsCreateBuildingSessionCall) DoAndReturn(f func(context.Context, *domain.Session) error) *MockSessionStatementsCreateBuildingSessionCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // CreateSession mocks base method.
 func (m *MockSessionStatements) CreateSession(ctx context.Context, entity *domain.Session) error {
 	m.ctrl.T.Helper()
@@ -12361,12 +12324,13 @@ func (c *MockSessionStatementsDeleteSessionsCall) DoAndReturn(f func(context.Con
 }
 
 // ExchangeSession mocks base method.
-func (m *MockSessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, error) {
+func (m *MockSessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl)
 	ret0, _ := ret[0].(*domain.Session)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ExchangeSession indicates an expected call of ExchangeSession.
@@ -12382,19 +12346,19 @@ type MockSessionStatementsExchangeSessionCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSessionStatementsExchangeSessionCall) Return(arg0 *domain.Session, arg1 error) *MockSessionStatementsExchangeSessionCall {
-	c.Call = c.Call.Return(arg0, arg1)
+func (c *MockSessionStatementsExchangeSessionCall) Return(session *domain.Session, revokedTokenID string, err error) *MockSessionStatementsExchangeSessionCall {
+	c.Call = c.Call.Return(session, revokedTokenID, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSessionStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, error)) *MockSessionStatementsExchangeSessionCall {
+func (c *MockSessionStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSessionStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, error)) *MockSessionStatementsExchangeSessionCall {
+func (c *MockSessionStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -12434,6 +12398,44 @@ func (c *MockSessionStatementsGetSessionByIDCall) Do(f func(context.Context, str
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockSessionStatementsGetSessionByIDCall) DoAndReturn(f func(context.Context, string, string) (*domain.Session, error)) *MockSessionStatementsGetSessionByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// InsertSession mocks base method.
+func (m *MockSessionStatements) InsertSession(ctx context.Context, entity *domain.Session) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertSession", ctx, entity)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertSession indicates an expected call of InsertSession.
+func (mr *MockSessionStatementsMockRecorder) InsertSession(ctx, entity any) *MockSessionStatementsInsertSessionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertSession", reflect.TypeOf((*MockSessionStatements)(nil).InsertSession), ctx, entity)
+	return &MockSessionStatementsInsertSessionCall{Call: call}
+}
+
+// MockSessionStatementsInsertSessionCall wrap *gomock.Call
+type MockSessionStatementsInsertSessionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockSessionStatementsInsertSessionCall) Return(arg0 error) *MockSessionStatementsInsertSessionCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockSessionStatementsInsertSessionCall) Do(f func(context.Context, *domain.Session) error) *MockSessionStatementsInsertSessionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockSessionStatementsInsertSessionCall) DoAndReturn(f func(context.Context, *domain.Session) error) *MockSessionStatementsInsertSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -48,7 +48,7 @@ func newSessionStatements(client queryExecutor) sessionStatements {
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		inner := sessionStatements{statement: statement{client: tx}}
-		if err := inner.InsertSession(ctx, session); err != nil {
+		if err := inner.insertSession(ctx, session); err != nil {
 			return err
 		}
 		_, err := inner.CreateSessionToken(ctx, session, "")
@@ -56,9 +56,10 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 	})
 }
 
-func (ss sessionStatements) CreateBuildingSession(ctx context.Context, session *domain.Session) error {
+// InsertSession implements [service.SessionStatements].
+func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{statement: statement{client: tx}}.InsertSession(ctx, session)
+		return sessionStatements{statement: statement{client: tx}}.insertSession(ctx, session)
 	})
 }
 
@@ -183,20 +184,28 @@ func sessionDeleteOpts(opts *database.ListOptions[domain.SessionField]) *databas
 	return &out
 }
 
-func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration) (*domain.Session, error) {
-	var refreshed *domain.Session
+func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration) (*domain.Session, string, error) {
+	var out *v2session.ExchangeOutcome
 	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		var err error
-		refreshed, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{statement: statement{client: tx}}}, projectID, handoffToken, ttl)
+		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{statement: statement{client: tx}}}, projectID, handoffToken, ttl)
 		return err
 	})
-	return refreshed, err
+	if err != nil {
+		return nil, "", err
+	}
+	return out.Session, out.RevokedTokenID, nil
 }
 
 // sessionExchangeStore embeds sessionStatements for [v2session.ExchangeStore]
 // methods. Auth-attempt get/delete are overridden so they are not promoted from
 // both sessionStatements and authAttemptStatements onto [statements].
 type sessionExchangeStore struct{ sessionStatements }
+
+// InsertSession joins the exchange transaction: no nested withTransaction.
+func (s sessionExchangeStore) InsertSession(ctx context.Context, session *domain.Session) error {
+	return s.insertSession(ctx, session)
+}
 
 func (s sessionExchangeStore) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, error) {
 	return newAuthAttemptStatements(s.client).GetAuthAttemptByHandoffToken(ctx, projectID, handoffTokenHash)
@@ -239,7 +248,10 @@ func (ss sessionStatements) querySessions(ctx context.Context, filter *database.
 	return sessions, nil
 }
 
-func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
+// insertSession writes user_agent (optional), session, and resource_scope with
+// no token. Callers that already hold a transaction use this; [InsertSession]
+// wraps it for the public shell path.
+func (ss sessionStatements) insertSession(ctx context.Context, session *domain.Session) error {
 	if session.TimeToLive <= 0 {
 		session.TimeToLive = domain.SessionAnonymousTTL
 	}

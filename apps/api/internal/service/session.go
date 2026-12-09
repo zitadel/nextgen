@@ -125,7 +125,8 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 	var session *domain.Session
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		var err error
-		session, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl)
+		var revokedTokenID string
+		session, revokedTokenID, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl)
 		if err != nil {
 			return err
 		}
@@ -135,14 +136,14 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		// them alike.
 		audit.BindFlow(ctx, session.FlowID)
 		audit.JoinCorrelation(ctx, session.CorrelationID)
-		if session.PreviousTokenID != "" {
+		if revokedTokenID != "" {
 			sid := session.ID
 			if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 				Type:       domain.EventTypeAuthTokenRevoked,
 				Category:   domain.EventCategoryAuth,
 				ProjectID:  session.ProjectID,
 				EntityType: "token",
-				EntityID:   session.PreviousTokenID,
+				EntityID:   revokedTokenID,
 				UserID:     stringValue(session.UserID),
 				SessionID:  &sid,
 				Payload:    domain.AuthTokenRevokedPayload{},

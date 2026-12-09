@@ -24,7 +24,7 @@ func TestUserStatements_DeleteCascadesSessionAndToken(t *testing.T) {
 		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
 
 		plain, _ := handoffCompletedAttemptWithUser(t, d.stmts, projectID, user.ID)
-		exchanged, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+		exchanged, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 		require.NoError(t, err)
 		require.NotEmpty(t, exchanged.ID)
 		require.NotEmpty(t, exchanged.TokenID)
@@ -65,7 +65,7 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 			Info: map[string]any{"user_agent": "agent/1"},
 		})
 		require.NoError(t, err)
-		require.NoError(t, d.stmts.CreateBuildingSession(t.Context(), session))
+		require.NoError(t, d.stmts.InsertSession(t.Context(), session))
 		require.NotEmpty(t, session.ID)
 		assert.Empty(t, session.TokenID)
 		require.Equal(t, domain.SessionStateBuilding, session.State())
@@ -85,14 +85,14 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 			}
 		})
 
-		exchanged, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+		exchanged, revoked, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 		require.NoError(t, err)
 		// Same session, upgraded in place: no duplicate id.
 		require.Equal(t, sessionID, exchanged.ID, "exchange must upgrade the existing session, not mint a new one")
 		require.NotNil(t, exchanged.UserID)
 		assert.Equal(t, user.ID, *exchanged.UserID)
 		assert.Equal(t, domain.SessionStateActive, exchanged.State())
-		assert.Empty(t, exchanged.PreviousTokenID, "a building shell had no client-held token to revoke")
+		assert.Empty(t, revoked, "a building shell had no client-held token to revoke")
 		// The user agent recorded at creation survives the in-place upgrade.
 		require.NotNil(t, exchanged.UserAgent, "user agent must survive exchange")
 		assert.Equal(t, "203.0.113.9", exchanged.UserAgent.IP)
@@ -136,7 +136,7 @@ func createUserBoundSession(t *testing.T, stmts service.AllStatements, projectID
 		a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}
 		a.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}}
 	})
-	session, err := stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+	session, _, err := stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 	require.NoError(t, err)
 	require.NotNil(t, session.UserID)
 	sessionID := session.ID
@@ -151,7 +151,7 @@ func createUserBoundSession(t *testing.T, stmts service.AllStatements, projectID
 func createTwoCheckSession(t *testing.T, stmts service.AllStatements, projectID, userID string) *domain.Session {
 	t.Helper()
 	plain, _ := handoffCompletedAttemptWithUser(t, stmts, projectID, userID)
-	session, err := stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+	session, _, err := stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 	require.NoError(t, err)
 	sessionID := session.ID
 	t.Cleanup(func() {
@@ -403,7 +403,7 @@ func TestSessionStatements_List_StateColumnFilters(t *testing.T) {
 		// A password-only exchange promotes a verified factor but binds no
 		// user: the case the user_id proxy misclassified as building.
 		plainPw, _ := handoffCompletedAttempt(t, d.stmts, projectID, nil)
-		pwOnly, err := d.stmts.ExchangeSession(t.Context(), projectID, plainPw, nil, time.Hour)
+		pwOnly, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plainPw, nil, time.Hour)
 		require.NoError(t, err)
 		require.Nil(t, pwOnly.UserID)
 		require.NotEmpty(t, pwOnly.Factors)
