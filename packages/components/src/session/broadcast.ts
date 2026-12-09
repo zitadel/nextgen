@@ -72,7 +72,8 @@ const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
 /**
  * Opens the session channel, or returns `null` where the browser cannot. Some browsers have no
  * `BroadcastChannel`, and Firefox refuses one when the site's storage is blocked. Either way the
- * tab works as before and only misses other tabs' changes.
+ * tab works as before and only misses other tabs' changes. Under Node, as in a test run with a
+ * DOM shim, the channel does not keep the process running.
  *
  * @returns The open channel, or `null`.
  */
@@ -80,11 +81,15 @@ function openChannel(): BroadcastChannel | null {
   if (typeof BroadcastChannel === "undefined") {
     return null;
   }
+  let channel: BroadcastChannel & { unref?: () => void };
   try {
-    return new BroadcastChannel(SESSION_CHANNEL_NAME);
+    channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
   } catch {
     return null;
   }
+  // Node keeps a process running while a channel is open; a browser has no `unref`.
+  channel.unref?.();
+  return channel;
 }
 
 /**

@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
 import { it as base, describe, expect, vi } from "vitest";
 
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
@@ -225,6 +229,18 @@ describe("SessionBroadcast", () => {
     await vi.waitFor(() => {
       expect(heard).toEqual([{ change: "signed-out" }]);
     });
+  });
+
+  it("lets a Node process with a DOM shim exit once it has imported the module", async () => {
+    const script = `globalThis.document = {}; await import(${JSON.stringify(
+      join(process.cwd(), "src/session/broadcast.ts"),
+    )});`;
+
+    const run = promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], {
+      timeout: 10_000,
+    });
+
+    await expect(run).resolves.toBeDefined();
   });
 
   it("shares one broadcast per page", () => {
