@@ -1,0 +1,99 @@
+/**
+ * Shop's application document, as contracts §1 and §3 write it: the three
+ * clients, the MCP API with its scopes, and the refund action with the
+ * story's rules. The probes apply parts of it; the `shop-application` setup
+ * applies all of it.
+ */
+export const SHOP_URL = process.env.SHOP_URL ?? "http://localhost:3003";
+
+export const REFUND_RULES = [
+  { name: "small", when: "context.amount <= 500", decide: "allow" },
+  { name: "medium", when: "context.amount <= 5000", decide: "ask", approvals: 1 },
+  { name: "large", decide: "deny" },
+] as const;
+
+/** Each client's `client_id`, and the variable that holds its secret (a release names, never holds, a secret). */
+export const SHOP_CLIENTS = {
+  web: { slug: "web", clientId: "shop-web", variable: "SHOP_WEB_SECRET" },
+  supportAgent: {
+    slug: "support-agent",
+    clientId: "shop-support-agent",
+    variable: "SHOP_SUPPORT_AGENT_SECRET",
+  },
+  api: { slug: "mcp", clientId: "shop-mcp", variable: "SHOP_MCP_SECRET" },
+} as const;
+
+const client = (key: keyof typeof SHOP_CLIENTS) => ({
+  slug: SHOP_CLIENTS[key].slug,
+  client_id: SHOP_CLIENTS[key].clientId,
+  secret: `\${{ ${SHOP_CLIENTS[key].variable} }}`,
+  type: "confidential",
+});
+
+export interface ShopApplicationParts {
+  readonly apis?: boolean;
+  readonly agentClients?: boolean;
+  readonly actions?: boolean;
+}
+
+export function shopApplication(
+  shopUrl = SHOP_URL,
+  parts: ShopApplicationParts = {},
+): Record<string, unknown> {
+  const { apis = true, agentClients = true, actions = true } = parts;
+  return {
+    slug: "shop",
+    name: "Shop",
+    clients: [
+      {
+        ...client("web"),
+        grant_types: ["authorization_code", "refresh_token"],
+        redirect_uris: [`${shopUrl}/callback`],
+      },
+      ...(agentClients
+        ? [
+            {
+              ...client("supportAgent"),
+              grant_types: [
+                "client_credentials",
+                "urn:ietf:params:oauth:grant-type:token-exchange",
+              ],
+            },
+            { ...client("api"), grant_types: ["client_credentials"] },
+          ]
+        : []),
+    ],
+    ...(apis
+      ? {
+          apis: [
+            {
+              slug: "support",
+              identifier: `${shopUrl}/mcp`,
+              kind: "mcp",
+              name: "Shop support",
+              third_party: true,
+              access_token_lifetime: "5m",
+              clients: agentClients ? ["mcp"] : [],
+              scopes: [
+                { name: "orders.read", description: "See your orders" },
+                { name: "refunds.write", description: "Refund your orders" },
+              ],
+              ...(actions
+                ? {
+                    actions: [
+                      {
+                        name: "refund.create",
+                        description: "Refund an order",
+                        scope: "refunds.write",
+                        context: { amount: "number", currency: "string", order_id: "string" },
+                        rules: REFUND_RULES,
+                      },
+                    ],
+                  }
+                : {}),
+            },
+          ],
+        }
+      : {}),
+  };
+}

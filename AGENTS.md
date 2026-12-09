@@ -25,6 +25,7 @@ conflict.
 | `apps/docs/`, `apps/website/` | the docs site; the hosted cloud's front page | [docs](apps/docs/AGENTS.md), [website](apps/website/AGENTS.md) |
 | `apps/storybook/` | workbench and a11y gate for the login atoms | [storybook](apps/storybook/AGENTS.md) |
 | `apps/demo-*/` | reference apps for the sign-in component; `demo-shop` is the agent-native MVP's sample product | [next](apps/demo-next/README.md), [nuxt](apps/demo-nuxt/README.md), [shop](apps/demo-shop/README.md) |
+| `apps/agent-e2e/` | the story harness: runs the agent-native story with a real coding agent against a live server | [agent-e2e](apps/agent-e2e/README.md) |
 | `apps/cloud/` | the hosted cloud | [runbook](docs/runbooks/cloud.md) |
 | `conformance/` | the SDK conformance lane: one generated fixture app per SDK and the suite they share | [conformance](conformance/AGENTS.md) |
 | `e2e/` | every end-to-end lane, package `@zitadel/e2e` | [console](e2e/console/AGENTS.md), [demo-next](e2e/demo-next/AGENTS.md), [demo-nuxt](e2e/demo-nuxt/AGENTS.md) |
