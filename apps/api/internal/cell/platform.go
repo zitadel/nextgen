@@ -68,7 +68,10 @@ const (
 	// not read again: the requests meanwhile get the placement read before,
 	// or none, at once.
 	placementRetry = 5 * time.Second
-	placementMax   = 50000
+	// placementMax bounds the misses and errors kept, which made-up ids
+	// fill. A found placement is never dropped: it keeps the cell serving
+	// while no database can be read.
+	placementMax = 50000
 )
 
 // PlatformReadTimeout bounds what a request waits for the control plane's
@@ -802,7 +805,11 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	}
 	p.plMu.Lock()
 	if len(p.pl) >= placementMax {
-		p.pl = map[string]placementEntry{}
+		for id, e := range p.pl {
+			if !e.found {
+				delete(p.pl, id)
+			}
+		}
 	}
 	p.pl[projectID] = entry
 	p.plMu.Unlock()
