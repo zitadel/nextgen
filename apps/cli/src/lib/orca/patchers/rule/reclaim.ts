@@ -1,3 +1,4 @@
+import { probe } from "@/lib/orca/probe";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp, ScaffoldPlan } from "./file-writer/types";
@@ -59,7 +60,7 @@ export async function withoutExistingTargets(
   const kept: FileOp[] = [];
   for (const op of ops) {
     if (op.kind === "write") {
-      if ((await folder.stat(op.path)) === undefined) {
+      if ((await probe(folder, op.path)) === undefined) {
         kept.push(op);
       }
       continue;
@@ -68,7 +69,7 @@ export async function withoutExistingTargets(
       const candidates = typeof op.path === "string" ? [op.path] : op.path;
       const present = await Promise.all(
         candidates.map(async (candidate) => {
-          return (await folder.stat(candidate)) !== undefined;
+          return (await probe(folder, candidate)) !== undefined;
         }),
       );
       if (!present.includes(true)) {

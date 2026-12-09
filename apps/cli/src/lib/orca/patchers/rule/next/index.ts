@@ -1,3 +1,4 @@
+import { probe } from "@/lib/orca/probe";
 import type { Folder } from "@/lib/folder";
 import { basename, join } from "node:path";
 
@@ -80,8 +81,7 @@ export class NextPatcher extends AbstractRulePatcher {
       for (const name of names) {
         for (const extension of BOUNDARY_EXTENSIONS) {
           const path = join(dir, `${name}.${extension}`);
-          const entry = path === target ? undefined : await folder.stat(path);
-          if (entry?.isFile === true || entry?.isLink === true) {
+          if (path !== target && (await probe(folder, path))?.isFile === true) {
             throw boundaryConflict(path, target, unknownVersion);
           }
         }

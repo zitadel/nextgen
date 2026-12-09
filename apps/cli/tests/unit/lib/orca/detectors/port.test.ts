@@ -81,9 +81,9 @@ describe("detectDevPort", () => {
     expect(await detectDevPort(Folder.of(dir), { scripts: { dev: "next dev" } })).toBe(5500);
   });
 
-  it("reads the port from a .env that is a link to a file elsewhere", async ({ dir }) => {
-    await writeFile(join(dir, "shared.env"), "PORT=5900\n");
-    await symlink(join(dir, "shared.env"), join(dir, ".env"));
+  it("reads the port from a .env that is a link to a file elsewhere", async ({ dir, other }) => {
+    await writeFile(join(other, "shared.env"), "PORT=5900\n");
+    await symlink(join(other, "shared.env"), join(dir, ".env"));
     expect(await detectDevPort(Folder.of(dir), {})).toBe(5900);
   });
 

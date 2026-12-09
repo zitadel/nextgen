@@ -40,9 +40,12 @@ describe("NuxtDetector", () => {
     expect(facts?.appDir).toBe("app");
   });
 
-  it("reports appDir '.' when the root pages/ is a link to a folder elsewhere", async ({ dir }) => {
-    const root = await project(dir, { dirs: ["shared"] });
-    await symlink(join(root, "shared"), join(root, "pages"));
+  it("reports appDir '.' when the root pages/ is a link to a folder elsewhere", async ({
+    dir,
+    other,
+  }) => {
+    const root = await project(dir);
+    await symlink(other, join(root, "pages"));
 
     const facts = await new NuxtDetector().detect(Folder.of(root));
 

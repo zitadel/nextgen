@@ -272,9 +272,29 @@ describe("NextPatcher's request boundary", () => {
   };
   const MIDDLEWARE = "export function middleware() {}\n";
 
-  it("refuses a middleware.ts that is a link to a file outside the project", async ({ dir }) => {
-    const cwd = await project(dir, { ...NEXT_APP, "elsewhere/shared.ts": MIDDLEWARE });
-    await symlink(join(cwd, "elsewhere/shared.ts"), join(cwd, "middleware.ts"));
+  it.skipIf(process.platform === "win32")(
+    "does not refuse a src that is a link to a folder with no middleware in it",
+    async ({ dir, other }) => {
+      const cwd = await project(dir, { ...NEXT_APP });
+      await symlink(other, join(cwd, "src"));
+
+      await expect(
+        new NextPatcher().patch(ctxFor("next", "app", 16), {
+          folder: Folder.of(cwd),
+          dryRun: true,
+          force: false,
+        }),
+      ).resolves.toBeDefined();
+    },
+  );
+
+  it("refuses a middleware.ts that is a link to a file outside the project", async ({
+    dir,
+    other,
+  }) => {
+    const cwd = await project(dir, { ...NEXT_APP });
+    await writeFile(join(other, "shared.ts"), MIDDLEWARE);
+    await symlink(join(other, "shared.ts"), join(cwd, "middleware.ts"));
 
     await expect(
       new NextPatcher().patch(ctxFor("next", "app", 16), {
