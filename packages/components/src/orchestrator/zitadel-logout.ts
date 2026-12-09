@@ -208,7 +208,8 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private readonly themeController = new ThemeController(this);
 
-  // Once another user (or nobody) is shown, closes the menu and re-projects the template.
+  // A menu left open would show the new user's Sign out, and template markup
+  // rebuilt on an unchanged identity would lose its open state and focus.
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),

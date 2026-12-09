@@ -97,14 +97,29 @@ export class SessionController implements ReactiveController {
   };
 
   /**
-   * @param resolve Returns the host's project and API handle, throwing while no
-   *   project is resolvable.
-   * @param onIdentityChanged Runs once a read shows a different identity than the one shown.
+   * The element the controller reads the session for.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
+
+  /**
+   * Returns the host's project and API handle, throwing while no project is resolvable.
+   */
   private readonly resolve: () => Resolved;
+
+  /**
+   * Runs once a read shows a different identity than the one shown.
+   */
   private readonly onIdentityChanged?: () => void;
 
+  /**
+   * Attaches the controller to its host.
+   *
+   * @param host - The element the controller reads the session for.
+   * @param resolve - Returns the host's project and API handle, throwing while no
+   *   project is resolvable.
+   * @param onIdentityChanged - Runs once a read shows a different identity than
+   *   the one shown.
+   */
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,

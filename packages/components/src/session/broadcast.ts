@@ -31,7 +31,13 @@ export interface SessionChangeDetail {
 }
 
 declare global {
+  /**
+   * The events a `document` receives, with the one the session broadcast adds.
+   */
   interface DocumentEventMap {
+    /**
+     * Another tab signed in or out, or the Back button restored the page (a `null` detail).
+     */
     "zitadel-session-changed": CustomEvent<SessionChangeDetail | null>;
   }
 }

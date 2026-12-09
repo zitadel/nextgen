@@ -46,7 +46,7 @@ export interface OtherTabFixtures {
  * Opens another tab's end of the session channel for one test, collects what it hears, and closes
  * it once the test is done, whether the test passed or not.
  *
- * @param _ - The other fixtures, of which it needs none.
+ * @param fixtures - The other fixtures, of which it needs none; Vitest requires the empty pattern.
  * @param use - Hands the open tab to the test.
  * @returns Once the tab is closed.
  *
