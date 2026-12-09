@@ -19,6 +19,12 @@ type SecuritySource interface {
 	ClientBasic(ctx context.Context, operationName OperationName) (ClientBasic, error)
 	// OAuth2 provides oauth2 security value.
 	OAuth2(ctx context.Context, operationName OperationName) (OAuth2, error)
+	// ProjectBearer provides projectBearer security value.
+	// An access token that the approval's project issued to the person who answers, the way the approval
+	// page signs them in through the project's own issuer. Each answer checks that the person signed in
+	// with a passkey with user verification, or through the company's identity provider, in the last five
+	// minutes.
+	ProjectBearer(ctx context.Context, operationName OperationName) (ProjectBearer, error)
 	// SessionCookie provides sessionCookie security value.
 	// The session cookie issued at session creation or superseding handoff exchange.
 	//
@@ -381,6 +387,34 @@ func GetOAuth2ScopesForOAuth2(operation string) []string {
 	return result
 }
 
+// operationRolesProjectBearer is a private map storing roles per operation.
+var operationRolesProjectBearer = map[string][]string{
+	ApproveOperation:     []string{},
+	DeclineOperation:     []string{},
+	GetApprovalOperation: []string{},
+}
+
+// GetRolesForProjectBearer returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForProjectBearer(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForProjectBearer(operation string) []string {
+	roles, ok := operationRolesProjectBearer[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // operationRolesSessionCookie is a private map storing roles per operation.
 var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:            []string{},
@@ -494,6 +528,14 @@ func (s *Client) securityOAuth2(ctx context.Context, operationName OperationName
 	t, err := s.sec.OAuth2(ctx, operationName)
 	if err != nil {
 		return errors.Wrap(err, "security source \"OAuth2\"")
+	}
+	req.Header.Set("Authorization", "Bearer "+t.Token)
+	return nil
+}
+func (s *Client) securityProjectBearer(ctx context.Context, operationName OperationName, req *http.Request) error {
+	t, err := s.sec.ProjectBearer(ctx, operationName)
+	if err != nil {
+		return errors.Wrap(err, "security source \"ProjectBearer\"")
 	}
 	req.Header.Set("Authorization", "Bearer "+t.Token)
 	return nil

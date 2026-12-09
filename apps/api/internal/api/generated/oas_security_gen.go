@@ -21,6 +21,12 @@ type SecurityHandler interface {
 	HandleClientBasic(ctx context.Context, operationName OperationName, t ClientBasic) (context.Context, error)
 	// HandleOAuth2 handles oauth2 security.
 	HandleOAuth2(ctx context.Context, operationName OperationName, t OAuth2) (context.Context, error)
+	// HandleProjectBearer handles projectBearer security.
+	// An access token that the approval's project issued to the person who answers, the way the approval
+	// page signs them in through the project's own issuer. Each answer checks that the person signed in
+	// with a passkey with user verification, or through the company's identity provider, in the last five
+	// minutes.
+	HandleProjectBearer(ctx context.Context, operationName OperationName, t ProjectBearer) (context.Context, error)
 	// HandleSessionCookie handles sessionCookie security.
 	// The session cookie issued at session creation or superseding handoff exchange.
 	//
@@ -398,6 +404,34 @@ func GetOAuth2ScopesForOAuth2(operation string) []string {
 	return result
 }
 
+// operationRolesProjectBearer is a private map storing roles per operation.
+var operationRolesProjectBearer = map[string][]string{
+	ApproveOperation:     []string{},
+	DeclineOperation:     []string{},
+	GetApprovalOperation: []string{},
+}
+
+// GetRolesForProjectBearer returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForProjectBearer(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForProjectBearer(operation string) []string {
+	roles, ok := operationRolesProjectBearer[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // operationRolesSessionCookie is a private map storing roles per operation.
 var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:            []string{},
@@ -529,6 +563,23 @@ func (s *Server) securityOAuth2(ctx context.Context, operationName OperationName
 	t.Token = token
 	t.Scopes = oauth2ScopesOAuth2[operationName]
 	rctx, err := s.sec.HandleOAuth2(ctx, operationName, t)
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil, false, nil
+	} else if err != nil {
+		return nil, false, err
+	}
+	return rctx, true, err
+}
+
+func (s *Server) securityProjectBearer(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
+	var t ProjectBearer
+	token, ok := findAuthorization(req.Header, "Bearer")
+	if !ok {
+		return ctx, false, nil
+	}
+	t.Token = token
+	t.Roles = operationRolesProjectBearer[operationName]
+	rctx, err := s.sec.HandleProjectBearer(ctx, operationName, t)
 	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
 		return nil, false, nil
 	} else if err != nil {

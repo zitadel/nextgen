@@ -173,6 +173,87 @@ func decodeApplyLoginConfigParams(args [0]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// ApproveParams is parameters of approve operation.
+type ApproveParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
+func unpackApproveParams(packed middleware.Parameters) (params ApproveParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "approval_id",
+			In:   "path",
+		}
+		params.ApprovalID = packed[key].(ApprovalID)
+	}
+	return params
+}
+
+func decodeApproveParams(args [1]string, argsEscaped bool, r *http.Request) (params ApproveParams, _ error) {
+	// Decode path: approval_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "approval_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotApprovalIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotApprovalIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ApprovalID = ApprovalID(paramsDotApprovalIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ApprovalID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "approval_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -1613,6 +1694,87 @@ func decodeDeactivateTeamParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// DeclineParams is parameters of decline operation.
+type DeclineParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
+func unpackDeclineParams(packed middleware.Parameters) (params DeclineParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "approval_id",
+			In:   "path",
+		}
+		params.ApprovalID = packed[key].(ApprovalID)
+	}
+	return params
+}
+
+func decodeDeclineParams(args [1]string, argsEscaped bool, r *http.Request) (params DeclineParams, _ error) {
+	// Decode path: approval_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "approval_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotApprovalIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotApprovalIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ApprovalID = ApprovalID(paramsDotApprovalIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ApprovalID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "approval_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DeleteGrantParams is parameters of deleteGrant operation.
 type DeleteGrantParams struct {
 	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
@@ -2659,6 +2821,87 @@ func decodeGetApplicationRevisionParams(args [1]string, argsEscaped bool, r *htt
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "revision_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetApprovalParams is parameters of getApproval operation.
+type GetApprovalParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
+func unpackGetApprovalParams(packed middleware.Parameters) (params GetApprovalParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "approval_id",
+			In:   "path",
+		}
+		params.ApprovalID = packed[key].(ApprovalID)
+	}
+	return params
+}
+
+func decodeGetApprovalParams(args [1]string, argsEscaped bool, r *http.Request) (params GetApprovalParams, _ error) {
+	// Decode path: approval_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "approval_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotApprovalIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotApprovalIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ApprovalID = ApprovalID(paramsDotApprovalIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ApprovalID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "approval_id",
 			In:   "path",
 			Err:  err,
 		}

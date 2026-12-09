@@ -332,3 +332,7 @@ func (admitAll) HandleSessionCookie(ctx context.Context, _ api.OperationName, _ 
 func (admitAll) HandleClientBasic(ctx context.Context, _ api.OperationName, _ api.ClientBasic) (context.Context, error) {
 	return ctx, nil
 }
+
+func (admitAll) HandleProjectBearer(ctx context.Context, _ api.OperationName, _ api.ProjectBearer) (context.Context, error) {
+	return ctx, nil
+}

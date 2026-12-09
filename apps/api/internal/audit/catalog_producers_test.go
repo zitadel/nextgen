@@ -79,7 +79,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeAuthzDecisionAllowed:           "internal/service",
 	domain.EventTypeAuthzDecisionDenied:            "internal/service",
 	domain.EventTypeAuthzDecisionAsked:             "internal/service",
-	domain.EventTypeAuthzApprovalAnswered: "internal/service",
+	domain.EventTypeAuthzApprovalAnswered:          "internal/service",
 	domain.EventTypeAuthzApprovalClosed:            "internal/service",
 	domain.EventTypeAuthzOutcomeReported:           "internal/service",
 	domain.EventTypeAuthzOutcomeUnknown:            "internal/service",

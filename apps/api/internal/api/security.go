@@ -923,3 +923,23 @@ func clientBasicFromContext(ctx context.Context) (clientBasic, error) {
 	}
 	return c, nil
 }
+
+// projectBearerKey carries the access token of the person who answers an
+// approval to the approval handlers, which verify it against the project of
+// the approval: the security handler cannot know that project yet.
+type projectBearerKey struct{}
+
+// HandleProjectBearer implements the projectBearer scheme of the approval
+// operations. It only keeps the token: the approval service verifies it
+// against the approval's project (docs/design/api/agent-authority.md §4).
+func (s SecurityHandler) HandleProjectBearer(ctx context.Context, _ api.OperationName, t api.ProjectBearer) (context.Context, error) {
+	if t.Token == "" {
+		return nil, domain.ErrApprovalUnauthorized()
+	}
+	return context.WithValue(ctx, projectBearerKey{}, t.Token), nil
+}
+
+func projectBearerFromContext(ctx context.Context) string {
+	token, _ := ctx.Value(projectBearerKey{}).(string)
+	return token
+}

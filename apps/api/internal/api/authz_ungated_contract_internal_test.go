@@ -109,6 +109,9 @@ const (
 	// classAPIClient authenticates with HTTP Basic as one of an API's
 	// clients, in the project of the token or decision the call names.
 	classAPIClient = "an API's client"
+	// classApprover is a person signed in to the approval's project who
+	// holds approver on its API, checked by the approval service.
+	classApprover = "an approver"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -134,6 +137,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"RequestDecision": {classAPIClient, "the API's client authenticates with its secret in the token's project and must be one of the API's clients (TestDecisionService_Refuses)"},
 	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
 	"ReportOutcome":   {classAPIClient, "as GetDecision"},
+
+	"GetApproval": {classApprover, "the token of the approval's project names a person who holds approver on its API and is not excluded (TestApprovalService_GetApproval)"},
+	"Approve":     {classApprover, "as GetApproval, plus a passkey or SSO sign-in in the last five minutes (TestApprovalService_Refusals)"},
+	"Decline":     {classApprover, "as Approve"},
 
 	"GetApplication": {classNotImplemented, "answers 501"},
 }

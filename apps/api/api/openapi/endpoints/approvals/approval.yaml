@@ -1,0 +1,73 @@
+type: object
+description: |
+  An approval and the decision it belongs to: exactly what was asked, for
+  whom, and by which rule. An approver approves this and nothing else.
+required:
+  - approval_id
+  - decision_id
+  - status
+  - api
+  - action
+  - context
+  - caller
+  - required
+  - given
+  - answers
+  - expires_at
+properties:
+  approval_id:
+    type: string
+    description: The approval ID (`apv_<opaque>`).
+    example: apv_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  decision_id:
+    type: string
+    description: The decision that waits for this approval.
+    example: dec_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  status:
+    type: string
+    enum:
+      - pending
+      - granted
+      - declined
+      - expired
+    description: |
+      `pending` until enough people approve (`granted`), one declines
+      (`declined`), or it runs out (`expired`).
+  api:
+    type: string
+    description: The API's identifier.
+    example: https://shop.example/mcp
+  action:
+    type: string
+    description: The action that waits.
+    example: refund.create
+  rule:
+    type: string
+    description: The rule that asked.
+    example: medium
+  context:
+    type: object
+    additionalProperties: true
+    description: The context the API sent, with only the keys the action declares.
+  resource:
+    type: string
+    description: The resource the action is on, as the API named it.
+  caller:
+    $ref: ../decisions/decision-caller.yaml
+  required:
+    type: integer
+    minimum: 1
+    description: How many people must approve.
+  given:
+    type: integer
+    minimum: 0
+    description: How many have approved so far.
+  answers:
+    type: array
+    description: Every answer so far, first first.
+    items:
+      $ref: approval-answer.yaml
+  expires_at:
+    type: string
+    format: date-time
+    description: When a pending approval runs out.

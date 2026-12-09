@@ -5659,6 +5659,900 @@ func (s *ApplyLoginConfigRequestRemoveItem) SetHandle(val string) {
 	s.Handle = val
 }
 
+// An approval and the decision it belongs to: exactly what was asked, for whom, and by which rule. An
+// approver approves this and nothing else.
+// Ref: #
+type Approval struct {
+	// The approval ID (`apv_<opaque>`).
+	ApprovalID string `json:"approval_id"`
+	// The decision that waits for this approval.
+	DecisionID string `json:"decision_id"`
+	// `pending` until enough people approve (`granted`), one declines (`declined`), or it runs out
+	// (`expired`).
+	Status ApprovalStatus `json:"status"`
+	// The API's identifier.
+	API string `json:"api"`
+	// The action that waits.
+	Action string `json:"action"`
+	// The rule that asked.
+	Rule OptString `json:"rule"`
+	// The context the API sent, with only the keys the action declares.
+	Context ApprovalContext `json:"context"`
+	// The resource the action is on, as the API named it.
+	Resource OptString      `json:"resource"`
+	Caller   DecisionCaller `json:"caller"`
+	// How many people must approve.
+	Required int `json:"required"`
+	// How many have approved so far.
+	Given int `json:"given"`
+	// Every answer so far, first first.
+	Answers []ApprovalAnswer `json:"answers"`
+	// When a pending approval runs out.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetApprovalID returns the value of ApprovalID.
+func (s *Approval) GetApprovalID() string {
+	return s.ApprovalID
+}
+
+// GetDecisionID returns the value of DecisionID.
+func (s *Approval) GetDecisionID() string {
+	return s.DecisionID
+}
+
+// GetStatus returns the value of Status.
+func (s *Approval) GetStatus() ApprovalStatus {
+	return s.Status
+}
+
+// GetAPI returns the value of API.
+func (s *Approval) GetAPI() string {
+	return s.API
+}
+
+// GetAction returns the value of Action.
+func (s *Approval) GetAction() string {
+	return s.Action
+}
+
+// GetRule returns the value of Rule.
+func (s *Approval) GetRule() OptString {
+	return s.Rule
+}
+
+// GetContext returns the value of Context.
+func (s *Approval) GetContext() ApprovalContext {
+	return s.Context
+}
+
+// GetResource returns the value of Resource.
+func (s *Approval) GetResource() OptString {
+	return s.Resource
+}
+
+// GetCaller returns the value of Caller.
+func (s *Approval) GetCaller() DecisionCaller {
+	return s.Caller
+}
+
+// GetRequired returns the value of Required.
+func (s *Approval) GetRequired() int {
+	return s.Required
+}
+
+// GetGiven returns the value of Given.
+func (s *Approval) GetGiven() int {
+	return s.Given
+}
+
+// GetAnswers returns the value of Answers.
+func (s *Approval) GetAnswers() []ApprovalAnswer {
+	return s.Answers
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *Approval) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetApprovalID sets the value of ApprovalID.
+func (s *Approval) SetApprovalID(val string) {
+	s.ApprovalID = val
+}
+
+// SetDecisionID sets the value of DecisionID.
+func (s *Approval) SetDecisionID(val string) {
+	s.DecisionID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Approval) SetStatus(val ApprovalStatus) {
+	s.Status = val
+}
+
+// SetAPI sets the value of API.
+func (s *Approval) SetAPI(val string) {
+	s.API = val
+}
+
+// SetAction sets the value of Action.
+func (s *Approval) SetAction(val string) {
+	s.Action = val
+}
+
+// SetRule sets the value of Rule.
+func (s *Approval) SetRule(val OptString) {
+	s.Rule = val
+}
+
+// SetContext sets the value of Context.
+func (s *Approval) SetContext(val ApprovalContext) {
+	s.Context = val
+}
+
+// SetResource sets the value of Resource.
+func (s *Approval) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetCaller sets the value of Caller.
+func (s *Approval) SetCaller(val DecisionCaller) {
+	s.Caller = val
+}
+
+// SetRequired sets the value of Required.
+func (s *Approval) SetRequired(val int) {
+	s.Required = val
+}
+
+// SetGiven sets the value of Given.
+func (s *Approval) SetGiven(val int) {
+	s.Given = val
+}
+
+// SetAnswers sets the value of Answers.
+func (s *Approval) SetAnswers(val []ApprovalAnswer) {
+	s.Answers = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *Approval) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*Approval) approveRes()     {}
+func (*Approval) declineRes()     {}
+func (*Approval) getApprovalRes() {}
+
+// One person's answer to an approval.
+// Ref: #
+type ApprovalAnswer struct {
+	// The user who answered.
+	ApproverID string               `json:"approver_id"`
+	Answer     ApprovalAnswerAnswer `json:"answer"`
+	// How the person confirmed it was them right before answering.
+	Method     ApprovalAnswerMethod `json:"method"`
+	AnsweredAt time.Time            `json:"answered_at"`
+}
+
+// GetApproverID returns the value of ApproverID.
+func (s *ApprovalAnswer) GetApproverID() string {
+	return s.ApproverID
+}
+
+// GetAnswer returns the value of Answer.
+func (s *ApprovalAnswer) GetAnswer() ApprovalAnswerAnswer {
+	return s.Answer
+}
+
+// GetMethod returns the value of Method.
+func (s *ApprovalAnswer) GetMethod() ApprovalAnswerMethod {
+	return s.Method
+}
+
+// GetAnsweredAt returns the value of AnsweredAt.
+func (s *ApprovalAnswer) GetAnsweredAt() time.Time {
+	return s.AnsweredAt
+}
+
+// SetApproverID sets the value of ApproverID.
+func (s *ApprovalAnswer) SetApproverID(val string) {
+	s.ApproverID = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *ApprovalAnswer) SetAnswer(val ApprovalAnswerAnswer) {
+	s.Answer = val
+}
+
+// SetMethod sets the value of Method.
+func (s *ApprovalAnswer) SetMethod(val ApprovalAnswerMethod) {
+	s.Method = val
+}
+
+// SetAnsweredAt sets the value of AnsweredAt.
+func (s *ApprovalAnswer) SetAnsweredAt(val time.Time) {
+	s.AnsweredAt = val
+}
+
+type ApprovalAnswerAnswer string
+
+const (
+	ApprovalAnswerAnswerApprove ApprovalAnswerAnswer = "approve"
+	ApprovalAnswerAnswerDecline ApprovalAnswerAnswer = "decline"
+)
+
+// AllValues returns all ApprovalAnswerAnswer values.
+func (ApprovalAnswerAnswer) AllValues() []ApprovalAnswerAnswer {
+	return []ApprovalAnswerAnswer{
+		ApprovalAnswerAnswerApprove,
+		ApprovalAnswerAnswerDecline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApprovalAnswerAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case ApprovalAnswerAnswerApprove:
+		return []byte(s), nil
+	case ApprovalAnswerAnswerDecline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApprovalAnswerAnswer) UnmarshalText(data []byte) error {
+	switch ApprovalAnswerAnswer(data) {
+	case ApprovalAnswerAnswerApprove:
+		*s = ApprovalAnswerAnswerApprove
+		return nil
+	case ApprovalAnswerAnswerDecline:
+		*s = ApprovalAnswerAnswerDecline
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the person confirmed it was them right before answering.
+type ApprovalAnswerMethod string
+
+const (
+	ApprovalAnswerMethodPasskey ApprovalAnswerMethod = "passkey"
+	ApprovalAnswerMethodSSO     ApprovalAnswerMethod = "sso"
+)
+
+// AllValues returns all ApprovalAnswerMethod values.
+func (ApprovalAnswerMethod) AllValues() []ApprovalAnswerMethod {
+	return []ApprovalAnswerMethod{
+		ApprovalAnswerMethodPasskey,
+		ApprovalAnswerMethodSSO,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApprovalAnswerMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case ApprovalAnswerMethodPasskey:
+		return []byte(s), nil
+	case ApprovalAnswerMethodSSO:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApprovalAnswerMethod) UnmarshalText(data []byte) error {
+	switch ApprovalAnswerMethod(data) {
+	case ApprovalAnswerMethodPasskey:
+		*s = ApprovalAnswerMethodPasskey
+		return nil
+	case ApprovalAnswerMethodSSO:
+		*s = ApprovalAnswerMethodSSO
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The context the API sent, with only the keys the action declares.
+type ApprovalContext map[string]jx.Raw
+
+func (s *ApprovalContext) init() ApprovalContext {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type ApprovalID string
+
+// `pending` until enough people approve (`granted`), one declines (`declined`), or it runs out
+// (`expired`).
+type ApprovalStatus string
+
+const (
+	ApprovalStatusPending  ApprovalStatus = "pending"
+	ApprovalStatusGranted  ApprovalStatus = "granted"
+	ApprovalStatusDeclined ApprovalStatus = "declined"
+	ApprovalStatusExpired  ApprovalStatus = "expired"
+)
+
+// AllValues returns all ApprovalStatus values.
+func (ApprovalStatus) AllValues() []ApprovalStatus {
+	return []ApprovalStatus{
+		ApprovalStatusPending,
+		ApprovalStatusGranted,
+		ApprovalStatusDeclined,
+		ApprovalStatusExpired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApprovalStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ApprovalStatusPending:
+		return []byte(s), nil
+	case ApprovalStatusGranted:
+		return []byte(s), nil
+	case ApprovalStatusDeclined:
+		return []byte(s), nil
+	case ApprovalStatusExpired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApprovalStatus) UnmarshalText(data []byte) error {
+	switch ApprovalStatus(data) {
+	case ApprovalStatusPending:
+		*s = ApprovalStatusPending
+		return nil
+	case ApprovalStatusGranted:
+		*s = ApprovalStatusGranted
+		return nil
+	case ApprovalStatusDeclined:
+		*s = ApprovalStatusDeclined
+		return nil
+	case ApprovalStatusExpired:
+		*s = ApprovalStatusExpired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// ApproveErrorResponse represents sum type.
+type ApproveErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type              ApproveErrorResponseType
+	ApvForbidden      ApvForbidden
+	ApvNotFound       ApvNotFound
+	ApvStepUpRequired ApvStepUpRequired
+	ApvUnauthorized   ApvUnauthorized
+	AuthUnauthorized  AuthUnauthorized
+	EvtInvalid        EvtInvalid
+	Internal          Internal
+	NotImplemented    NotImplemented
+	ReqInvalid        ReqInvalid
+	Unavailable       Unavailable
+}
+
+// ApproveErrorResponseType is oneOf type of ApproveErrorResponse.
+type ApproveErrorResponseType string
+
+// Possible values for ApproveErrorResponseType.
+const (
+	ApvForbiddenApproveErrorResponse      ApproveErrorResponseType = "apv.forbidden"
+	ApvNotFoundApproveErrorResponse       ApproveErrorResponseType = "apv.not_found"
+	ApvStepUpRequiredApproveErrorResponse ApproveErrorResponseType = "apv.step_up_required"
+	ApvUnauthorizedApproveErrorResponse   ApproveErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedApproveErrorResponse  ApproveErrorResponseType = "auth.unauthorized"
+	EvtInvalidApproveErrorResponse        ApproveErrorResponseType = "evt.invalid"
+	InternalApproveErrorResponse          ApproveErrorResponseType = "internal"
+	NotImplementedApproveErrorResponse    ApproveErrorResponseType = "not_implemented"
+	ReqInvalidApproveErrorResponse        ApproveErrorResponseType = "req.invalid"
+	UnavailableApproveErrorResponse       ApproveErrorResponseType = "unavailable"
+)
+
+// IsApvForbidden reports whether ApproveErrorResponse is ApvForbidden.
+func (s ApproveErrorResponse) IsApvForbidden() bool {
+	return s.Type == ApvForbiddenApproveErrorResponse
+}
+
+// IsApvNotFound reports whether ApproveErrorResponse is ApvNotFound.
+func (s ApproveErrorResponse) IsApvNotFound() bool { return s.Type == ApvNotFoundApproveErrorResponse }
+
+// IsApvStepUpRequired reports whether ApproveErrorResponse is ApvStepUpRequired.
+func (s ApproveErrorResponse) IsApvStepUpRequired() bool {
+	return s.Type == ApvStepUpRequiredApproveErrorResponse
+}
+
+// IsApvUnauthorized reports whether ApproveErrorResponse is ApvUnauthorized.
+func (s ApproveErrorResponse) IsApvUnauthorized() bool {
+	return s.Type == ApvUnauthorizedApproveErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ApproveErrorResponse is AuthUnauthorized.
+func (s ApproveErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedApproveErrorResponse
+}
+
+// IsEvtInvalid reports whether ApproveErrorResponse is EvtInvalid.
+func (s ApproveErrorResponse) IsEvtInvalid() bool { return s.Type == EvtInvalidApproveErrorResponse }
+
+// IsInternal reports whether ApproveErrorResponse is Internal.
+func (s ApproveErrorResponse) IsInternal() bool { return s.Type == InternalApproveErrorResponse }
+
+// IsNotImplemented reports whether ApproveErrorResponse is NotImplemented.
+func (s ApproveErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedApproveErrorResponse
+}
+
+// IsReqInvalid reports whether ApproveErrorResponse is ReqInvalid.
+func (s ApproveErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidApproveErrorResponse }
+
+// IsUnavailable reports whether ApproveErrorResponse is Unavailable.
+func (s ApproveErrorResponse) IsUnavailable() bool { return s.Type == UnavailableApproveErrorResponse }
+
+// SetApvForbidden sets ApproveErrorResponse to ApvForbidden.
+func (s *ApproveErrorResponse) SetApvForbidden(v ApvForbidden) {
+	s.Type = ApvForbiddenApproveErrorResponse
+	s.ApvForbidden = v
+}
+
+// GetApvForbidden returns ApvForbidden and true boolean if ApproveErrorResponse is ApvForbidden.
+func (s ApproveErrorResponse) GetApvForbidden() (v ApvForbidden, ok bool) {
+	if !s.IsApvForbidden() {
+		return v, false
+	}
+	return s.ApvForbidden, true
+}
+
+// NewApvForbiddenApproveErrorResponse returns new ApproveErrorResponse from ApvForbidden.
+func NewApvForbiddenApproveErrorResponse(v ApvForbidden) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvForbidden(v)
+	return s
+}
+
+// SetApvNotFound sets ApproveErrorResponse to ApvNotFound.
+func (s *ApproveErrorResponse) SetApvNotFound(v ApvNotFound) {
+	s.Type = ApvNotFoundApproveErrorResponse
+	s.ApvNotFound = v
+}
+
+// GetApvNotFound returns ApvNotFound and true boolean if ApproveErrorResponse is ApvNotFound.
+func (s ApproveErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
+	if !s.IsApvNotFound() {
+		return v, false
+	}
+	return s.ApvNotFound, true
+}
+
+// NewApvNotFoundApproveErrorResponse returns new ApproveErrorResponse from ApvNotFound.
+func NewApvNotFoundApproveErrorResponse(v ApvNotFound) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvStepUpRequired sets ApproveErrorResponse to ApvStepUpRequired.
+func (s *ApproveErrorResponse) SetApvStepUpRequired(v ApvStepUpRequired) {
+	s.Type = ApvStepUpRequiredApproveErrorResponse
+	s.ApvStepUpRequired = v
+}
+
+// GetApvStepUpRequired returns ApvStepUpRequired and true boolean if ApproveErrorResponse is ApvStepUpRequired.
+func (s ApproveErrorResponse) GetApvStepUpRequired() (v ApvStepUpRequired, ok bool) {
+	if !s.IsApvStepUpRequired() {
+		return v, false
+	}
+	return s.ApvStepUpRequired, true
+}
+
+// NewApvStepUpRequiredApproveErrorResponse returns new ApproveErrorResponse from ApvStepUpRequired.
+func NewApvStepUpRequiredApproveErrorResponse(v ApvStepUpRequired) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvStepUpRequired(v)
+	return s
+}
+
+// SetApvUnauthorized sets ApproveErrorResponse to ApvUnauthorized.
+func (s *ApproveErrorResponse) SetApvUnauthorized(v ApvUnauthorized) {
+	s.Type = ApvUnauthorizedApproveErrorResponse
+	s.ApvUnauthorized = v
+}
+
+// GetApvUnauthorized returns ApvUnauthorized and true boolean if ApproveErrorResponse is ApvUnauthorized.
+func (s ApproveErrorResponse) GetApvUnauthorized() (v ApvUnauthorized, ok bool) {
+	if !s.IsApvUnauthorized() {
+		return v, false
+	}
+	return s.ApvUnauthorized, true
+}
+
+// NewApvUnauthorizedApproveErrorResponse returns new ApproveErrorResponse from ApvUnauthorized.
+func NewApvUnauthorizedApproveErrorResponse(v ApvUnauthorized) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvUnauthorized(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ApproveErrorResponse to AuthUnauthorized.
+func (s *ApproveErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedApproveErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ApproveErrorResponse is AuthUnauthorized.
+func (s ApproveErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedApproveErrorResponse returns new ApproveErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedApproveErrorResponse(v AuthUnauthorized) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets ApproveErrorResponse to EvtInvalid.
+func (s *ApproveErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidApproveErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if ApproveErrorResponse is EvtInvalid.
+func (s ApproveErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidApproveErrorResponse returns new ApproveErrorResponse from EvtInvalid.
+func NewEvtInvalidApproveErrorResponse(v EvtInvalid) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets ApproveErrorResponse to Internal.
+func (s *ApproveErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalApproveErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ApproveErrorResponse is Internal.
+func (s ApproveErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalApproveErrorResponse returns new ApproveErrorResponse from Internal.
+func NewInternalApproveErrorResponse(v Internal) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ApproveErrorResponse to NotImplemented.
+func (s *ApproveErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedApproveErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ApproveErrorResponse is NotImplemented.
+func (s ApproveErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedApproveErrorResponse returns new ApproveErrorResponse from NotImplemented.
+func NewNotImplementedApproveErrorResponse(v NotImplemented) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ApproveErrorResponse to ReqInvalid.
+func (s *ApproveErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidApproveErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ApproveErrorResponse is ReqInvalid.
+func (s ApproveErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidApproveErrorResponse returns new ApproveErrorResponse from ReqInvalid.
+func NewReqInvalidApproveErrorResponse(v ReqInvalid) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ApproveErrorResponse to Unavailable.
+func (s *ApproveErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableApproveErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ApproveErrorResponse is Unavailable.
+func (s ApproveErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableApproveErrorResponse returns new ApproveErrorResponse from Unavailable.
+func NewUnavailableApproveErrorResponse(v Unavailable) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ApproveErrorResponseStatusCode wraps ApproveErrorResponse with StatusCode.
+type ApproveErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ApproveErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ApproveErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ApproveErrorResponseStatusCode) GetResponse() ApproveErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ApproveErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ApproveErrorResponseStatusCode) SetResponse(val ApproveErrorResponse) {
+	s.Response = val
+}
+
+func (*ApproveErrorResponseStatusCode) approveRes() {}
+
+// Merged schema.
+// Ref: #
+type ApvForbidden struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvForbiddenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvForbidden) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvForbidden) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvForbidden) GetDetails() OptApvForbiddenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvForbidden) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvForbidden) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvForbidden) SetDetails(val OptApvForbiddenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvForbiddenDetails map[string]jx.Raw
+
+func (s *ApvForbiddenDetails) init() ApvForbiddenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ApvNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvNotFound) GetDetails() OptApvNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvNotFound) SetDetails(val OptApvNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvNotFoundDetails map[string]jx.Raw
+
+func (s *ApvNotFoundDetails) init() ApvNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ApvStepUpRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvStepUpRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvStepUpRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvStepUpRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvStepUpRequired) GetDetails() OptApvStepUpRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvStepUpRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvStepUpRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvStepUpRequired) SetDetails(val OptApvStepUpRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvStepUpRequiredDetails map[string]jx.Raw
+
+func (s *ApvStepUpRequiredDetails) init() ApvStepUpRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ApvUnauthorized struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvUnauthorizedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvUnauthorized) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvUnauthorized) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvUnauthorized) GetDetails() OptApvUnauthorizedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvUnauthorized) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvUnauthorized) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvUnauthorized) SetDetails(val OptApvUnauthorizedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvUnauthorizedDetails map[string]jx.Raw
+
+func (s *ApvUnauthorizedDetails) init() ApvUnauthorizedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Merged schema.
 // Ref: #
 type AttAlreadyHandedOff struct {
@@ -14509,6 +15403,633 @@ func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
 		*s = m
 	}
 	return m
+}
+
+// Merged schema.
+// Ref: #
+type AuthzApprovalAnsweredEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzApprovalAnsweredEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzApprovalAnsweredEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzApprovalAnsweredEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                 `json:"correlation_id"`
+	Metadata      OptEventMetadata             `json:"metadata"`
+	Payload       AuthzApprovalAnsweredPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzApprovalAnsweredEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzApprovalAnsweredEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzApprovalAnsweredEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzApprovalAnsweredEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzApprovalAnsweredEvent) GetCategory() AuthzApprovalAnsweredEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzApprovalAnsweredEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzApprovalAnsweredEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzApprovalAnsweredEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzApprovalAnsweredEvent) GetActorType() OptNilAuthzApprovalAnsweredEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzApprovalAnsweredEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzApprovalAnsweredEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzApprovalAnsweredEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzApprovalAnsweredEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzApprovalAnsweredEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzApprovalAnsweredEvent) GetDelegationType() OptAuthzApprovalAnsweredEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzApprovalAnsweredEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzApprovalAnsweredEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzApprovalAnsweredEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzApprovalAnsweredEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzApprovalAnsweredEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzApprovalAnsweredEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzApprovalAnsweredEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzApprovalAnsweredEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzApprovalAnsweredEvent) GetPayload() AuthzApprovalAnsweredPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzApprovalAnsweredEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzApprovalAnsweredEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzApprovalAnsweredEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzApprovalAnsweredEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzApprovalAnsweredEvent) SetCategory(val AuthzApprovalAnsweredEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzApprovalAnsweredEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzApprovalAnsweredEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzApprovalAnsweredEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzApprovalAnsweredEvent) SetActorType(val OptNilAuthzApprovalAnsweredEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzApprovalAnsweredEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzApprovalAnsweredEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzApprovalAnsweredEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzApprovalAnsweredEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzApprovalAnsweredEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzApprovalAnsweredEvent) SetDelegationType(val OptAuthzApprovalAnsweredEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzApprovalAnsweredEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzApprovalAnsweredEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzApprovalAnsweredEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzApprovalAnsweredEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzApprovalAnsweredEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzApprovalAnsweredEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzApprovalAnsweredEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzApprovalAnsweredEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzApprovalAnsweredEvent) SetPayload(val AuthzApprovalAnsweredPayload) {
+	s.Payload = val
+}
+
+type AuthzApprovalAnsweredEventActorType string
+
+const (
+	AuthzApprovalAnsweredEventActorTypeHuman   AuthzApprovalAnsweredEventActorType = "human"
+	AuthzApprovalAnsweredEventActorTypeService AuthzApprovalAnsweredEventActorType = "service"
+	AuthzApprovalAnsweredEventActorTypeSystem  AuthzApprovalAnsweredEventActorType = "system"
+	AuthzApprovalAnsweredEventActorTypeAgent   AuthzApprovalAnsweredEventActorType = "agent"
+)
+
+// AllValues returns all AuthzApprovalAnsweredEventActorType values.
+func (AuthzApprovalAnsweredEventActorType) AllValues() []AuthzApprovalAnsweredEventActorType {
+	return []AuthzApprovalAnsweredEventActorType{
+		AuthzApprovalAnsweredEventActorTypeHuman,
+		AuthzApprovalAnsweredEventActorTypeService,
+		AuthzApprovalAnsweredEventActorTypeSystem,
+		AuthzApprovalAnsweredEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzApprovalAnsweredEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzApprovalAnsweredEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventActorTypeService:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzApprovalAnsweredEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzApprovalAnsweredEventActorType(data) {
+	case AuthzApprovalAnsweredEventActorTypeHuman:
+		*s = AuthzApprovalAnsweredEventActorTypeHuman
+		return nil
+	case AuthzApprovalAnsweredEventActorTypeService:
+		*s = AuthzApprovalAnsweredEventActorTypeService
+		return nil
+	case AuthzApprovalAnsweredEventActorTypeSystem:
+		*s = AuthzApprovalAnsweredEventActorTypeSystem
+		return nil
+	case AuthzApprovalAnsweredEventActorTypeAgent:
+		*s = AuthzApprovalAnsweredEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzApprovalAnsweredEventCategory string
+
+const (
+	AuthzApprovalAnsweredEventCategoryRequest AuthzApprovalAnsweredEventCategory = "request"
+	AuthzApprovalAnsweredEventCategoryAuth    AuthzApprovalAnsweredEventCategory = "auth"
+	AuthzApprovalAnsweredEventCategorySession AuthzApprovalAnsweredEventCategory = "session"
+	AuthzApprovalAnsweredEventCategoryAdmin   AuthzApprovalAnsweredEventCategory = "admin"
+	AuthzApprovalAnsweredEventCategoryEntity  AuthzApprovalAnsweredEventCategory = "entity"
+	AuthzApprovalAnsweredEventCategorySignal  AuthzApprovalAnsweredEventCategory = "signal"
+	AuthzApprovalAnsweredEventCategoryPolicy  AuthzApprovalAnsweredEventCategory = "policy"
+	AuthzApprovalAnsweredEventCategoryAuthz   AuthzApprovalAnsweredEventCategory = "authz"
+)
+
+// AllValues returns all AuthzApprovalAnsweredEventCategory values.
+func (AuthzApprovalAnsweredEventCategory) AllValues() []AuthzApprovalAnsweredEventCategory {
+	return []AuthzApprovalAnsweredEventCategory{
+		AuthzApprovalAnsweredEventCategoryRequest,
+		AuthzApprovalAnsweredEventCategoryAuth,
+		AuthzApprovalAnsweredEventCategorySession,
+		AuthzApprovalAnsweredEventCategoryAdmin,
+		AuthzApprovalAnsweredEventCategoryEntity,
+		AuthzApprovalAnsweredEventCategorySignal,
+		AuthzApprovalAnsweredEventCategoryPolicy,
+		AuthzApprovalAnsweredEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzApprovalAnsweredEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzApprovalAnsweredEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategorySession:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategorySignal:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzApprovalAnsweredEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzApprovalAnsweredEventCategory(data) {
+	case AuthzApprovalAnsweredEventCategoryRequest:
+		*s = AuthzApprovalAnsweredEventCategoryRequest
+		return nil
+	case AuthzApprovalAnsweredEventCategoryAuth:
+		*s = AuthzApprovalAnsweredEventCategoryAuth
+		return nil
+	case AuthzApprovalAnsweredEventCategorySession:
+		*s = AuthzApprovalAnsweredEventCategorySession
+		return nil
+	case AuthzApprovalAnsweredEventCategoryAdmin:
+		*s = AuthzApprovalAnsweredEventCategoryAdmin
+		return nil
+	case AuthzApprovalAnsweredEventCategoryEntity:
+		*s = AuthzApprovalAnsweredEventCategoryEntity
+		return nil
+	case AuthzApprovalAnsweredEventCategorySignal:
+		*s = AuthzApprovalAnsweredEventCategorySignal
+		return nil
+	case AuthzApprovalAnsweredEventCategoryPolicy:
+		*s = AuthzApprovalAnsweredEventCategoryPolicy
+		return nil
+	case AuthzApprovalAnsweredEventCategoryAuthz:
+		*s = AuthzApprovalAnsweredEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzApprovalAnsweredEventDelegationType string
+
+const (
+	AuthzApprovalAnsweredEventDelegationTypeDirect    AuthzApprovalAnsweredEventDelegationType = "direct"
+	AuthzApprovalAnsweredEventDelegationTypeDelegated AuthzApprovalAnsweredEventDelegationType = "delegated"
+	AuthzApprovalAnsweredEventDelegationTypePatShared AuthzApprovalAnsweredEventDelegationType = "pat_shared"
+	AuthzApprovalAnsweredEventDelegationTypeExchanged AuthzApprovalAnsweredEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzApprovalAnsweredEventDelegationType values.
+func (AuthzApprovalAnsweredEventDelegationType) AllValues() []AuthzApprovalAnsweredEventDelegationType {
+	return []AuthzApprovalAnsweredEventDelegationType{
+		AuthzApprovalAnsweredEventDelegationTypeDirect,
+		AuthzApprovalAnsweredEventDelegationTypeDelegated,
+		AuthzApprovalAnsweredEventDelegationTypePatShared,
+		AuthzApprovalAnsweredEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzApprovalAnsweredEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzApprovalAnsweredEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzApprovalAnsweredEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzApprovalAnsweredEventDelegationType(data) {
+	case AuthzApprovalAnsweredEventDelegationTypeDirect:
+		*s = AuthzApprovalAnsweredEventDelegationTypeDirect
+		return nil
+	case AuthzApprovalAnsweredEventDelegationTypeDelegated:
+		*s = AuthzApprovalAnsweredEventDelegationTypeDelegated
+		return nil
+	case AuthzApprovalAnsweredEventDelegationTypePatShared:
+		*s = AuthzApprovalAnsweredEventDelegationTypePatShared
+		return nil
+	case AuthzApprovalAnsweredEventDelegationTypeExchanged:
+		*s = AuthzApprovalAnsweredEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.approval.answered`: one person's answer to an approval. The approval ID is the
+// event's `entity_id`, the decision ID its `correlation_id`.
+// Ref: #
+type AuthzApprovalAnsweredPayload struct {
+	// The decision that waits for this approval.
+	DecisionID string                             `json:"decision_id"`
+	Answer     AuthzApprovalAnsweredPayloadAnswer `json:"answer"`
+	// The user who answered.
+	ApproverID string `json:"approver_id"`
+	// How the person confirmed it was them right before answering.
+	Method AuthzApprovalAnsweredPayloadMethod `json:"method"`
+}
+
+// GetDecisionID returns the value of DecisionID.
+func (s *AuthzApprovalAnsweredPayload) GetDecisionID() string {
+	return s.DecisionID
+}
+
+// GetAnswer returns the value of Answer.
+func (s *AuthzApprovalAnsweredPayload) GetAnswer() AuthzApprovalAnsweredPayloadAnswer {
+	return s.Answer
+}
+
+// GetApproverID returns the value of ApproverID.
+func (s *AuthzApprovalAnsweredPayload) GetApproverID() string {
+	return s.ApproverID
+}
+
+// GetMethod returns the value of Method.
+func (s *AuthzApprovalAnsweredPayload) GetMethod() AuthzApprovalAnsweredPayloadMethod {
+	return s.Method
+}
+
+// SetDecisionID sets the value of DecisionID.
+func (s *AuthzApprovalAnsweredPayload) SetDecisionID(val string) {
+	s.DecisionID = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *AuthzApprovalAnsweredPayload) SetAnswer(val AuthzApprovalAnsweredPayloadAnswer) {
+	s.Answer = val
+}
+
+// SetApproverID sets the value of ApproverID.
+func (s *AuthzApprovalAnsweredPayload) SetApproverID(val string) {
+	s.ApproverID = val
+}
+
+// SetMethod sets the value of Method.
+func (s *AuthzApprovalAnsweredPayload) SetMethod(val AuthzApprovalAnsweredPayloadMethod) {
+	s.Method = val
+}
+
+type AuthzApprovalAnsweredPayloadAnswer string
+
+const (
+	AuthzApprovalAnsweredPayloadAnswerApprove AuthzApprovalAnsweredPayloadAnswer = "approve"
+	AuthzApprovalAnsweredPayloadAnswerDecline AuthzApprovalAnsweredPayloadAnswer = "decline"
+)
+
+// AllValues returns all AuthzApprovalAnsweredPayloadAnswer values.
+func (AuthzApprovalAnsweredPayloadAnswer) AllValues() []AuthzApprovalAnsweredPayloadAnswer {
+	return []AuthzApprovalAnsweredPayloadAnswer{
+		AuthzApprovalAnsweredPayloadAnswerApprove,
+		AuthzApprovalAnsweredPayloadAnswerDecline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzApprovalAnsweredPayloadAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzApprovalAnsweredPayloadAnswerApprove:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredPayloadAnswerDecline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzApprovalAnsweredPayloadAnswer) UnmarshalText(data []byte) error {
+	switch AuthzApprovalAnsweredPayloadAnswer(data) {
+	case AuthzApprovalAnsweredPayloadAnswerApprove:
+		*s = AuthzApprovalAnsweredPayloadAnswerApprove
+		return nil
+	case AuthzApprovalAnsweredPayloadAnswerDecline:
+		*s = AuthzApprovalAnsweredPayloadAnswerDecline
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the person confirmed it was them right before answering.
+type AuthzApprovalAnsweredPayloadMethod string
+
+const (
+	AuthzApprovalAnsweredPayloadMethodPasskey AuthzApprovalAnsweredPayloadMethod = "passkey"
+	AuthzApprovalAnsweredPayloadMethodSSO     AuthzApprovalAnsweredPayloadMethod = "sso"
+)
+
+// AllValues returns all AuthzApprovalAnsweredPayloadMethod values.
+func (AuthzApprovalAnsweredPayloadMethod) AllValues() []AuthzApprovalAnsweredPayloadMethod {
+	return []AuthzApprovalAnsweredPayloadMethod{
+		AuthzApprovalAnsweredPayloadMethodPasskey,
+		AuthzApprovalAnsweredPayloadMethodSSO,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzApprovalAnsweredPayloadMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzApprovalAnsweredPayloadMethodPasskey:
+		return []byte(s), nil
+	case AuthzApprovalAnsweredPayloadMethodSSO:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzApprovalAnsweredPayloadMethod) UnmarshalText(data []byte) error {
+	switch AuthzApprovalAnsweredPayloadMethod(data) {
+	case AuthzApprovalAnsweredPayloadMethodPasskey:
+		*s = AuthzApprovalAnsweredPayloadMethodPasskey
+		return nil
+	case AuthzApprovalAnsweredPayloadMethodSSO:
+		*s = AuthzApprovalAnsweredPayloadMethodSSO
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -36281,6 +37802,317 @@ func (s *DecisionStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// DeclineErrorResponse represents sum type.
+type DeclineErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type              DeclineErrorResponseType
+	ApvForbidden      ApvForbidden
+	ApvNotFound       ApvNotFound
+	ApvStepUpRequired ApvStepUpRequired
+	ApvUnauthorized   ApvUnauthorized
+	AuthUnauthorized  AuthUnauthorized
+	EvtInvalid        EvtInvalid
+	Internal          Internal
+	NotImplemented    NotImplemented
+	ReqInvalid        ReqInvalid
+	Unavailable       Unavailable
+}
+
+// DeclineErrorResponseType is oneOf type of DeclineErrorResponse.
+type DeclineErrorResponseType string
+
+// Possible values for DeclineErrorResponseType.
+const (
+	ApvForbiddenDeclineErrorResponse      DeclineErrorResponseType = "apv.forbidden"
+	ApvNotFoundDeclineErrorResponse       DeclineErrorResponseType = "apv.not_found"
+	ApvStepUpRequiredDeclineErrorResponse DeclineErrorResponseType = "apv.step_up_required"
+	ApvUnauthorizedDeclineErrorResponse   DeclineErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedDeclineErrorResponse  DeclineErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeclineErrorResponse        DeclineErrorResponseType = "evt.invalid"
+	InternalDeclineErrorResponse          DeclineErrorResponseType = "internal"
+	NotImplementedDeclineErrorResponse    DeclineErrorResponseType = "not_implemented"
+	ReqInvalidDeclineErrorResponse        DeclineErrorResponseType = "req.invalid"
+	UnavailableDeclineErrorResponse       DeclineErrorResponseType = "unavailable"
+)
+
+// IsApvForbidden reports whether DeclineErrorResponse is ApvForbidden.
+func (s DeclineErrorResponse) IsApvForbidden() bool {
+	return s.Type == ApvForbiddenDeclineErrorResponse
+}
+
+// IsApvNotFound reports whether DeclineErrorResponse is ApvNotFound.
+func (s DeclineErrorResponse) IsApvNotFound() bool { return s.Type == ApvNotFoundDeclineErrorResponse }
+
+// IsApvStepUpRequired reports whether DeclineErrorResponse is ApvStepUpRequired.
+func (s DeclineErrorResponse) IsApvStepUpRequired() bool {
+	return s.Type == ApvStepUpRequiredDeclineErrorResponse
+}
+
+// IsApvUnauthorized reports whether DeclineErrorResponse is ApvUnauthorized.
+func (s DeclineErrorResponse) IsApvUnauthorized() bool {
+	return s.Type == ApvUnauthorizedDeclineErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeclineErrorResponse is AuthUnauthorized.
+func (s DeclineErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeclineErrorResponse
+}
+
+// IsEvtInvalid reports whether DeclineErrorResponse is EvtInvalid.
+func (s DeclineErrorResponse) IsEvtInvalid() bool { return s.Type == EvtInvalidDeclineErrorResponse }
+
+// IsInternal reports whether DeclineErrorResponse is Internal.
+func (s DeclineErrorResponse) IsInternal() bool { return s.Type == InternalDeclineErrorResponse }
+
+// IsNotImplemented reports whether DeclineErrorResponse is NotImplemented.
+func (s DeclineErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeclineErrorResponse
+}
+
+// IsReqInvalid reports whether DeclineErrorResponse is ReqInvalid.
+func (s DeclineErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidDeclineErrorResponse }
+
+// IsUnavailable reports whether DeclineErrorResponse is Unavailable.
+func (s DeclineErrorResponse) IsUnavailable() bool { return s.Type == UnavailableDeclineErrorResponse }
+
+// SetApvForbidden sets DeclineErrorResponse to ApvForbidden.
+func (s *DeclineErrorResponse) SetApvForbidden(v ApvForbidden) {
+	s.Type = ApvForbiddenDeclineErrorResponse
+	s.ApvForbidden = v
+}
+
+// GetApvForbidden returns ApvForbidden and true boolean if DeclineErrorResponse is ApvForbidden.
+func (s DeclineErrorResponse) GetApvForbidden() (v ApvForbidden, ok bool) {
+	if !s.IsApvForbidden() {
+		return v, false
+	}
+	return s.ApvForbidden, true
+}
+
+// NewApvForbiddenDeclineErrorResponse returns new DeclineErrorResponse from ApvForbidden.
+func NewApvForbiddenDeclineErrorResponse(v ApvForbidden) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvForbidden(v)
+	return s
+}
+
+// SetApvNotFound sets DeclineErrorResponse to ApvNotFound.
+func (s *DeclineErrorResponse) SetApvNotFound(v ApvNotFound) {
+	s.Type = ApvNotFoundDeclineErrorResponse
+	s.ApvNotFound = v
+}
+
+// GetApvNotFound returns ApvNotFound and true boolean if DeclineErrorResponse is ApvNotFound.
+func (s DeclineErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
+	if !s.IsApvNotFound() {
+		return v, false
+	}
+	return s.ApvNotFound, true
+}
+
+// NewApvNotFoundDeclineErrorResponse returns new DeclineErrorResponse from ApvNotFound.
+func NewApvNotFoundDeclineErrorResponse(v ApvNotFound) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvStepUpRequired sets DeclineErrorResponse to ApvStepUpRequired.
+func (s *DeclineErrorResponse) SetApvStepUpRequired(v ApvStepUpRequired) {
+	s.Type = ApvStepUpRequiredDeclineErrorResponse
+	s.ApvStepUpRequired = v
+}
+
+// GetApvStepUpRequired returns ApvStepUpRequired and true boolean if DeclineErrorResponse is ApvStepUpRequired.
+func (s DeclineErrorResponse) GetApvStepUpRequired() (v ApvStepUpRequired, ok bool) {
+	if !s.IsApvStepUpRequired() {
+		return v, false
+	}
+	return s.ApvStepUpRequired, true
+}
+
+// NewApvStepUpRequiredDeclineErrorResponse returns new DeclineErrorResponse from ApvStepUpRequired.
+func NewApvStepUpRequiredDeclineErrorResponse(v ApvStepUpRequired) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvStepUpRequired(v)
+	return s
+}
+
+// SetApvUnauthorized sets DeclineErrorResponse to ApvUnauthorized.
+func (s *DeclineErrorResponse) SetApvUnauthorized(v ApvUnauthorized) {
+	s.Type = ApvUnauthorizedDeclineErrorResponse
+	s.ApvUnauthorized = v
+}
+
+// GetApvUnauthorized returns ApvUnauthorized and true boolean if DeclineErrorResponse is ApvUnauthorized.
+func (s DeclineErrorResponse) GetApvUnauthorized() (v ApvUnauthorized, ok bool) {
+	if !s.IsApvUnauthorized() {
+		return v, false
+	}
+	return s.ApvUnauthorized, true
+}
+
+// NewApvUnauthorizedDeclineErrorResponse returns new DeclineErrorResponse from ApvUnauthorized.
+func NewApvUnauthorizedDeclineErrorResponse(v ApvUnauthorized) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvUnauthorized(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeclineErrorResponse to AuthUnauthorized.
+func (s *DeclineErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeclineErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeclineErrorResponse is AuthUnauthorized.
+func (s DeclineErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeclineErrorResponse returns new DeclineErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeclineErrorResponse(v AuthUnauthorized) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets DeclineErrorResponse to EvtInvalid.
+func (s *DeclineErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeclineErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeclineErrorResponse is EvtInvalid.
+func (s DeclineErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeclineErrorResponse returns new DeclineErrorResponse from EvtInvalid.
+func NewEvtInvalidDeclineErrorResponse(v EvtInvalid) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeclineErrorResponse to Internal.
+func (s *DeclineErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeclineErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeclineErrorResponse is Internal.
+func (s DeclineErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeclineErrorResponse returns new DeclineErrorResponse from Internal.
+func NewInternalDeclineErrorResponse(v Internal) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeclineErrorResponse to NotImplemented.
+func (s *DeclineErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeclineErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeclineErrorResponse is NotImplemented.
+func (s DeclineErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeclineErrorResponse returns new DeclineErrorResponse from NotImplemented.
+func NewNotImplementedDeclineErrorResponse(v NotImplemented) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets DeclineErrorResponse to ReqInvalid.
+func (s *DeclineErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeclineErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeclineErrorResponse is ReqInvalid.
+func (s DeclineErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeclineErrorResponse returns new DeclineErrorResponse from ReqInvalid.
+func NewReqInvalidDeclineErrorResponse(v ReqInvalid) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets DeclineErrorResponse to Unavailable.
+func (s *DeclineErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeclineErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeclineErrorResponse is Unavailable.
+func (s DeclineErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeclineErrorResponse returns new DeclineErrorResponse from Unavailable.
+func NewUnavailableDeclineErrorResponse(v Unavailable) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// DeclineErrorResponseStatusCode wraps DeclineErrorResponse with StatusCode.
+type DeclineErrorResponseStatusCode struct {
+	StatusCode int
+	Response   DeclineErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeclineErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *DeclineErrorResponseStatusCode) GetResponse() DeclineErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeclineErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeclineErrorResponseStatusCode) SetResponse(val DeclineErrorResponse) {
+	s.Response = val
+}
+
+func (*DeclineErrorResponseStatusCode) declineRes() {}
+
 // DeleteGrantErrorResponse represents sum type.
 type DeleteGrantErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -39328,6 +41160,7 @@ type Event struct {
 	AuthSSOExchangeSucceededEvent       AuthSSOExchangeSucceededEvent
 	AuthTokenIssuedEvent                AuthTokenIssuedEvent
 	AuthTokenRevokedEvent               AuthTokenRevokedEvent
+	AuthzApprovalAnsweredEvent          AuthzApprovalAnsweredEvent
 	AuthzApprovalClosedEvent            AuthzApprovalClosedEvent
 	AuthzDecisionAllowedEvent           AuthzDecisionAllowedEvent
 	AuthzDecisionAskedEvent             AuthzDecisionAskedEvent
@@ -39409,6 +41242,7 @@ const (
 	AuthSSOExchangeSucceededEventEvent       EventType = "auth.sso.exchange.succeeded"
 	AuthTokenIssuedEventEvent                EventType = "auth.token.issued"
 	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
+	AuthzApprovalAnsweredEventEvent          EventType = "authz.approval.answered"
 	AuthzApprovalClosedEventEvent            EventType = "authz.approval.closed"
 	AuthzDecisionAllowedEventEvent           EventType = "authz.decision.allowed"
 	AuthzDecisionAskedEventEvent             EventType = "authz.decision.asked"
@@ -39530,6 +41364,9 @@ func (s Event) IsAuthTokenIssuedEvent() bool { return s.Type == AuthTokenIssuedE
 
 // IsAuthTokenRevokedEvent reports whether Event is AuthTokenRevokedEvent.
 func (s Event) IsAuthTokenRevokedEvent() bool { return s.Type == AuthTokenRevokedEventEvent }
+
+// IsAuthzApprovalAnsweredEvent reports whether Event is AuthzApprovalAnsweredEvent.
+func (s Event) IsAuthzApprovalAnsweredEvent() bool { return s.Type == AuthzApprovalAnsweredEventEvent }
 
 // IsAuthzApprovalClosedEvent reports whether Event is AuthzApprovalClosedEvent.
 func (s Event) IsAuthzApprovalClosedEvent() bool { return s.Type == AuthzApprovalClosedEventEvent }
@@ -40084,6 +41921,27 @@ func (s Event) GetAuthTokenRevokedEvent() (v AuthTokenRevokedEvent, ok bool) {
 func NewAuthTokenRevokedEventEvent(v AuthTokenRevokedEvent) Event {
 	var s Event
 	s.SetAuthTokenRevokedEvent(v)
+	return s
+}
+
+// SetAuthzApprovalAnsweredEvent sets Event to AuthzApprovalAnsweredEvent.
+func (s *Event) SetAuthzApprovalAnsweredEvent(v AuthzApprovalAnsweredEvent) {
+	s.Type = AuthzApprovalAnsweredEventEvent
+	s.AuthzApprovalAnsweredEvent = v
+}
+
+// GetAuthzApprovalAnsweredEvent returns AuthzApprovalAnsweredEvent and true boolean if Event is AuthzApprovalAnsweredEvent.
+func (s Event) GetAuthzApprovalAnsweredEvent() (v AuthzApprovalAnsweredEvent, ok bool) {
+	if !s.IsAuthzApprovalAnsweredEvent() {
+		return v, false
+	}
+	return s.AuthzApprovalAnsweredEvent, true
+}
+
+// NewAuthzApprovalAnsweredEventEvent returns new Event from AuthzApprovalAnsweredEvent.
+func NewAuthzApprovalAnsweredEventEvent(v AuthzApprovalAnsweredEvent) Event {
+	var s Event
+	s.SetAuthzApprovalAnsweredEvent(v)
 	return s
 }
 
@@ -49638,6 +51496,271 @@ func (*GetApplicationRevisionUnauthorized) getApplicationRevisionRes() {}
 type GetApplicationUnauthorized ErrorDetails
 
 func (*GetApplicationUnauthorized) getApplicationRes() {}
+
+// GetApprovalErrorResponse represents sum type.
+type GetApprovalErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             GetApprovalErrorResponseType
+	ApvForbidden     ApvForbidden
+	ApvNotFound      ApvNotFound
+	ApvUnauthorized  ApvUnauthorized
+	AuthUnauthorized AuthUnauthorized
+	Internal         Internal
+	NotImplemented   NotImplemented
+	ReqInvalid       ReqInvalid
+	Unavailable      Unavailable
+}
+
+// GetApprovalErrorResponseType is oneOf type of GetApprovalErrorResponse.
+type GetApprovalErrorResponseType string
+
+// Possible values for GetApprovalErrorResponseType.
+const (
+	ApvForbiddenGetApprovalErrorResponse     GetApprovalErrorResponseType = "apv.forbidden"
+	ApvNotFoundGetApprovalErrorResponse      GetApprovalErrorResponseType = "apv.not_found"
+	ApvUnauthorizedGetApprovalErrorResponse  GetApprovalErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedGetApprovalErrorResponse GetApprovalErrorResponseType = "auth.unauthorized"
+	InternalGetApprovalErrorResponse         GetApprovalErrorResponseType = "internal"
+	NotImplementedGetApprovalErrorResponse   GetApprovalErrorResponseType = "not_implemented"
+	ReqInvalidGetApprovalErrorResponse       GetApprovalErrorResponseType = "req.invalid"
+	UnavailableGetApprovalErrorResponse      GetApprovalErrorResponseType = "unavailable"
+)
+
+// IsApvForbidden reports whether GetApprovalErrorResponse is ApvForbidden.
+func (s GetApprovalErrorResponse) IsApvForbidden() bool {
+	return s.Type == ApvForbiddenGetApprovalErrorResponse
+}
+
+// IsApvNotFound reports whether GetApprovalErrorResponse is ApvNotFound.
+func (s GetApprovalErrorResponse) IsApvNotFound() bool {
+	return s.Type == ApvNotFoundGetApprovalErrorResponse
+}
+
+// IsApvUnauthorized reports whether GetApprovalErrorResponse is ApvUnauthorized.
+func (s GetApprovalErrorResponse) IsApvUnauthorized() bool {
+	return s.Type == ApvUnauthorizedGetApprovalErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetApprovalErrorResponse is AuthUnauthorized.
+func (s GetApprovalErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetApprovalErrorResponse
+}
+
+// IsInternal reports whether GetApprovalErrorResponse is Internal.
+func (s GetApprovalErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetApprovalErrorResponse
+}
+
+// IsNotImplemented reports whether GetApprovalErrorResponse is NotImplemented.
+func (s GetApprovalErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetApprovalErrorResponse
+}
+
+// IsReqInvalid reports whether GetApprovalErrorResponse is ReqInvalid.
+func (s GetApprovalErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetApprovalErrorResponse
+}
+
+// IsUnavailable reports whether GetApprovalErrorResponse is Unavailable.
+func (s GetApprovalErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetApprovalErrorResponse
+}
+
+// SetApvForbidden sets GetApprovalErrorResponse to ApvForbidden.
+func (s *GetApprovalErrorResponse) SetApvForbidden(v ApvForbidden) {
+	s.Type = ApvForbiddenGetApprovalErrorResponse
+	s.ApvForbidden = v
+}
+
+// GetApvForbidden returns ApvForbidden and true boolean if GetApprovalErrorResponse is ApvForbidden.
+func (s GetApprovalErrorResponse) GetApvForbidden() (v ApvForbidden, ok bool) {
+	if !s.IsApvForbidden() {
+		return v, false
+	}
+	return s.ApvForbidden, true
+}
+
+// NewApvForbiddenGetApprovalErrorResponse returns new GetApprovalErrorResponse from ApvForbidden.
+func NewApvForbiddenGetApprovalErrorResponse(v ApvForbidden) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetApvForbidden(v)
+	return s
+}
+
+// SetApvNotFound sets GetApprovalErrorResponse to ApvNotFound.
+func (s *GetApprovalErrorResponse) SetApvNotFound(v ApvNotFound) {
+	s.Type = ApvNotFoundGetApprovalErrorResponse
+	s.ApvNotFound = v
+}
+
+// GetApvNotFound returns ApvNotFound and true boolean if GetApprovalErrorResponse is ApvNotFound.
+func (s GetApprovalErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
+	if !s.IsApvNotFound() {
+		return v, false
+	}
+	return s.ApvNotFound, true
+}
+
+// NewApvNotFoundGetApprovalErrorResponse returns new GetApprovalErrorResponse from ApvNotFound.
+func NewApvNotFoundGetApprovalErrorResponse(v ApvNotFound) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvUnauthorized sets GetApprovalErrorResponse to ApvUnauthorized.
+func (s *GetApprovalErrorResponse) SetApvUnauthorized(v ApvUnauthorized) {
+	s.Type = ApvUnauthorizedGetApprovalErrorResponse
+	s.ApvUnauthorized = v
+}
+
+// GetApvUnauthorized returns ApvUnauthorized and true boolean if GetApprovalErrorResponse is ApvUnauthorized.
+func (s GetApprovalErrorResponse) GetApvUnauthorized() (v ApvUnauthorized, ok bool) {
+	if !s.IsApvUnauthorized() {
+		return v, false
+	}
+	return s.ApvUnauthorized, true
+}
+
+// NewApvUnauthorizedGetApprovalErrorResponse returns new GetApprovalErrorResponse from ApvUnauthorized.
+func NewApvUnauthorizedGetApprovalErrorResponse(v ApvUnauthorized) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetApvUnauthorized(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetApprovalErrorResponse to AuthUnauthorized.
+func (s *GetApprovalErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetApprovalErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetApprovalErrorResponse is AuthUnauthorized.
+func (s GetApprovalErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetApprovalErrorResponse returns new GetApprovalErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetApprovalErrorResponse(v AuthUnauthorized) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets GetApprovalErrorResponse to Internal.
+func (s *GetApprovalErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetApprovalErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetApprovalErrorResponse is Internal.
+func (s GetApprovalErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetApprovalErrorResponse returns new GetApprovalErrorResponse from Internal.
+func NewInternalGetApprovalErrorResponse(v Internal) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetApprovalErrorResponse to NotImplemented.
+func (s *GetApprovalErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetApprovalErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetApprovalErrorResponse is NotImplemented.
+func (s GetApprovalErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetApprovalErrorResponse returns new GetApprovalErrorResponse from NotImplemented.
+func NewNotImplementedGetApprovalErrorResponse(v NotImplemented) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetApprovalErrorResponse to ReqInvalid.
+func (s *GetApprovalErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetApprovalErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetApprovalErrorResponse is ReqInvalid.
+func (s GetApprovalErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetApprovalErrorResponse returns new GetApprovalErrorResponse from ReqInvalid.
+func NewReqInvalidGetApprovalErrorResponse(v ReqInvalid) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetApprovalErrorResponse to Unavailable.
+func (s *GetApprovalErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetApprovalErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetApprovalErrorResponse is Unavailable.
+func (s GetApprovalErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetApprovalErrorResponse returns new GetApprovalErrorResponse from Unavailable.
+func NewUnavailableGetApprovalErrorResponse(v Unavailable) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetApprovalErrorResponseStatusCode wraps GetApprovalErrorResponse with StatusCode.
+type GetApprovalErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetApprovalErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetApprovalErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetApprovalErrorResponseStatusCode) GetResponse() GetApprovalErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetApprovalErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetApprovalErrorResponseStatusCode) SetResponse(val GetApprovalErrorResponse) {
+	s.Response = val
+}
+
+func (*GetApprovalErrorResponseStatusCode) getApprovalRes() {}
 
 // GetAuthAttemptErrorResponse represents sum type.
 type GetAuthAttemptErrorResponse struct {
@@ -76130,6 +78253,190 @@ func (o OptApplicationUpdatedEventDelegationType) Or(d ApplicationUpdatedEventDe
 	return d
 }
 
+// NewOptApvForbiddenDetails returns new OptApvForbiddenDetails with value set to v.
+func NewOptApvForbiddenDetails(v ApvForbiddenDetails) OptApvForbiddenDetails {
+	return OptApvForbiddenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvForbiddenDetails is optional ApvForbiddenDetails.
+type OptApvForbiddenDetails struct {
+	Value ApvForbiddenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvForbiddenDetails was set.
+func (o OptApvForbiddenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvForbiddenDetails) Reset() {
+	var v ApvForbiddenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvForbiddenDetails) SetTo(v ApvForbiddenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvForbiddenDetails) Get() (v ApvForbiddenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvForbiddenDetails) Or(d ApvForbiddenDetails) ApvForbiddenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApvNotFoundDetails returns new OptApvNotFoundDetails with value set to v.
+func NewOptApvNotFoundDetails(v ApvNotFoundDetails) OptApvNotFoundDetails {
+	return OptApvNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvNotFoundDetails is optional ApvNotFoundDetails.
+type OptApvNotFoundDetails struct {
+	Value ApvNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvNotFoundDetails was set.
+func (o OptApvNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvNotFoundDetails) Reset() {
+	var v ApvNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvNotFoundDetails) SetTo(v ApvNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvNotFoundDetails) Get() (v ApvNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvNotFoundDetails) Or(d ApvNotFoundDetails) ApvNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApvStepUpRequiredDetails returns new OptApvStepUpRequiredDetails with value set to v.
+func NewOptApvStepUpRequiredDetails(v ApvStepUpRequiredDetails) OptApvStepUpRequiredDetails {
+	return OptApvStepUpRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvStepUpRequiredDetails is optional ApvStepUpRequiredDetails.
+type OptApvStepUpRequiredDetails struct {
+	Value ApvStepUpRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvStepUpRequiredDetails was set.
+func (o OptApvStepUpRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvStepUpRequiredDetails) Reset() {
+	var v ApvStepUpRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvStepUpRequiredDetails) SetTo(v ApvStepUpRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvStepUpRequiredDetails) Get() (v ApvStepUpRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvStepUpRequiredDetails) Or(d ApvStepUpRequiredDetails) ApvStepUpRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApvUnauthorizedDetails returns new OptApvUnauthorizedDetails with value set to v.
+func NewOptApvUnauthorizedDetails(v ApvUnauthorizedDetails) OptApvUnauthorizedDetails {
+	return OptApvUnauthorizedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvUnauthorizedDetails is optional ApvUnauthorizedDetails.
+type OptApvUnauthorizedDetails struct {
+	Value ApvUnauthorizedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvUnauthorizedDetails was set.
+func (o OptApvUnauthorizedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvUnauthorizedDetails) Reset() {
+	var v ApvUnauthorizedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvUnauthorizedDetails) SetTo(v ApvUnauthorizedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvUnauthorizedDetails) Get() (v ApvUnauthorizedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvUnauthorizedDetails) Or(d ApvUnauthorizedDetails) ApvUnauthorizedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAttAlreadyHandedOffDetails returns new OptAttAlreadyHandedOffDetails with value set to v.
 func NewOptAttAlreadyHandedOffDetails(v AttAlreadyHandedOffDetails) OptAttAlreadyHandedOffDetails {
 	return OptAttAlreadyHandedOffDetails{
@@ -77550,6 +79857,52 @@ func (o OptAuthreqCodeNotIssuedDetails) Get() (v AuthreqCodeNotIssuedDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthreqCodeNotIssuedDetails) Or(d AuthreqCodeNotIssuedDetails) AuthreqCodeNotIssuedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthzApprovalAnsweredEventDelegationType returns new OptAuthzApprovalAnsweredEventDelegationType with value set to v.
+func NewOptAuthzApprovalAnsweredEventDelegationType(v AuthzApprovalAnsweredEventDelegationType) OptAuthzApprovalAnsweredEventDelegationType {
+	return OptAuthzApprovalAnsweredEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzApprovalAnsweredEventDelegationType is optional AuthzApprovalAnsweredEventDelegationType.
+type OptAuthzApprovalAnsweredEventDelegationType struct {
+	Value AuthzApprovalAnsweredEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzApprovalAnsweredEventDelegationType was set.
+func (o OptAuthzApprovalAnsweredEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzApprovalAnsweredEventDelegationType) Reset() {
+	var v AuthzApprovalAnsweredEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzApprovalAnsweredEventDelegationType) SetTo(v AuthzApprovalAnsweredEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzApprovalAnsweredEventDelegationType) Get() (v AuthzApprovalAnsweredEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzApprovalAnsweredEventDelegationType) Or(d AuthzApprovalAnsweredEventDelegationType) AuthzApprovalAnsweredEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -86870,6 +89223,74 @@ func (o OptNilAuthTokenRevokedEventActorType) Get() (v AuthTokenRevokedEventActo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthTokenRevokedEventActorType) Or(d AuthTokenRevokedEventActorType) AuthTokenRevokedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzApprovalAnsweredEventActorType returns new OptNilAuthzApprovalAnsweredEventActorType with value set to v.
+func NewOptNilAuthzApprovalAnsweredEventActorType(v AuthzApprovalAnsweredEventActorType) OptNilAuthzApprovalAnsweredEventActorType {
+	return OptNilAuthzApprovalAnsweredEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzApprovalAnsweredEventActorType is optional nullable AuthzApprovalAnsweredEventActorType.
+type OptNilAuthzApprovalAnsweredEventActorType struct {
+	Value AuthzApprovalAnsweredEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzApprovalAnsweredEventActorType was set.
+func (o OptNilAuthzApprovalAnsweredEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzApprovalAnsweredEventActorType) Reset() {
+	var v AuthzApprovalAnsweredEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzApprovalAnsweredEventActorType) SetTo(v AuthzApprovalAnsweredEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzApprovalAnsweredEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzApprovalAnsweredEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzApprovalAnsweredEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzApprovalAnsweredEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzApprovalAnsweredEventActorType) Get() (v AuthzApprovalAnsweredEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzApprovalAnsweredEventActorType) Or(d AuthzApprovalAnsweredEventActorType) AuthzApprovalAnsweredEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -106210,6 +108631,31 @@ func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
 		*s = m
 	}
 	return m
+}
+
+type ProjectBearer struct {
+	Token string
+	Roles []string
+}
+
+// GetToken returns the value of Token.
+func (s *ProjectBearer) GetToken() string {
+	return s.Token
+}
+
+// GetRoles returns the value of Roles.
+func (s *ProjectBearer) GetRoles() []string {
+	return s.Roles
+}
+
+// SetToken sets the value of Token.
+func (s *ProjectBearer) SetToken(val string) {
+	s.Token = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *ProjectBearer) SetRoles(val []string) {
+	s.Roles = val
 }
 
 // Merged schema.
@@ -140958,6 +143404,7 @@ func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookDelivered) authTokenIssuedRes()                {}
 func (*WebhookDelivered) authTokenRevokedRes()               {}
+func (*WebhookDelivered) authzApprovalAnsweredRes()          {}
 func (*WebhookDelivered) authzApprovalClosedRes()            {}
 func (*WebhookDelivered) authzDecisionAllowedRes()           {}
 func (*WebhookDelivered) authzDecisionAskedRes()             {}
@@ -141048,6 +143495,7 @@ func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookNotDelivered) authTokenIssuedRes()                {}
 func (*WebhookNotDelivered) authTokenRevokedRes()               {}
+func (*WebhookNotDelivered) authzApprovalAnsweredRes()          {}
 func (*WebhookNotDelivered) authzApprovalClosedRes()            {}
 func (*WebhookNotDelivered) authzDecisionAllowedRes()           {}
 func (*WebhookNotDelivered) authzDecisionAskedRes()             {}

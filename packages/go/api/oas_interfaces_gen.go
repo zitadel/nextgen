@@ -25,6 +25,10 @@ type ApplyLoginConfigRes interface {
 	applyLoginConfigRes()
 }
 
+type ApproveRes interface {
+	approveRes()
+}
+
 type AuthAttemptCreatedRes interface {
 	authAttemptCreatedRes()
 }
@@ -83,6 +87,10 @@ type AuthTokenIssuedRes interface {
 
 type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
+}
+
+type AuthzApprovalAnsweredRes interface {
+	authzApprovalAnsweredRes()
 }
 
 type AuthzApprovalClosedRes interface {
@@ -209,6 +217,10 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeclineRes interface {
+	declineRes()
+}
+
 type DeleteGrantRes interface {
 	deleteGrantRes()
 }
@@ -263,6 +275,10 @@ type GetApplicationRes interface {
 
 type GetApplicationRevisionRes interface {
 	getApplicationRevisionRes()
+}
+
+type GetApprovalRes interface {
+	getApprovalRes()
 }
 
 type GetAuthAttemptRes interface {

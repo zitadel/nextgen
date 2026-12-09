@@ -1,0 +1,26 @@
+type: object
+description: One person's answer to an approval.
+required:
+  - approver_id
+  - answer
+  - method
+  - answered_at
+properties:
+  approver_id:
+    type: string
+    description: The user who answered.
+    example: user_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  answer:
+    type: string
+    enum:
+      - approve
+      - decline
+  method:
+    type: string
+    enum:
+      - passkey
+      - sso
+    description: How the person confirmed it was them right before answering.
+  answered_at:
+    type: string
+    format: date-time

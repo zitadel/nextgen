@@ -90,6 +90,19 @@ type Invoker interface {
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
+	// Approve invokes approve operation.
+	//
+	// Approves the action. Once `required` people approve, the approval is `granted` and its decision
+	// `allowed` for 5 minutes, so the API may act once.
+	//
+	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+	// passkey with user verification or through the company's identity provider in the last five minutes
+	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+	// (`apv.conflict`).
+	//
+	// POST /approvals/{approval_id}/approve
+	Approve(ctx context.Context, params ApproveParams) (ApproveRes, error)
 	// CancelInvitation invokes cancelInvitation operation.
 	//
 	// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
@@ -523,6 +536,18 @@ type Invoker interface {
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// Decline invokes decline operation.
+	//
+	// Declines the action. One decline ends the approval: it is `declined` and its decision too.
+	//
+	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+	// passkey with user verification or through the company's identity provider in the last five minutes
+	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+	// (`apv.conflict`).
+	//
+	// POST /approvals/{approval_id}/decline
+	Decline(ctx context.Context, params DeclineParams) (DeclineRes, error)
 	// DeleteGrant invokes deleteGrant operation.
 	//
 	// Revokes a grant this API manages and emits `authz.revoked`.
@@ -677,6 +702,17 @@ type Invoker interface {
 	//
 	// GET /applications/revisions/{revision_id}
 	GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (GetApplicationRevisionRes, error)
+	// GetApproval invokes getApproval operation.
+	//
+	// Returns an approval with exactly what it asks: the action, its context, the caller chain, the rule,
+	// and the answers so far.
+	//
+	// Only a user of the approval's project who holds `approver` on the API may read it, and never the
+	// user the decision acts for or a person in the chain that acts. Anyone else gets `403` with code
+	// `apv.forbidden`.
+	//
+	// GET /approvals/{approval_id}
+	GetApproval(ctx context.Context, params GetApprovalParams) (GetApprovalRes, error)
 	// GetAuthAttempt invokes getAuthAttempt operation.
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
@@ -2466,6 +2502,148 @@ func (c *Client) sendApplyLoginConfig(ctx context.Context, request *ApplyLoginCo
 
 	stage = "DecodeResponse"
 	result, err := decodeApplyLoginConfigResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// Approve invokes approve operation.
+//
+// Approves the action. Once `required` people approve, the approval is `granted` and its decision
+// `allowed` for 5 minutes, so the API may act once.
+//
+// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+// passkey with user verification or through the company's identity provider in the last five minutes
+// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+// (`apv.conflict`).
+//
+// POST /approvals/{approval_id}/approve
+func (c *Client) Approve(ctx context.Context, params ApproveParams) (ApproveRes, error) {
+	res, err := c.sendApprove(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendApprove(ctx context.Context, params ApproveParams) (res ApproveRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("approve"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/approvals/{approval_id}/approve"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ApproveOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/approvals/"
+	{
+		// Encode "approval_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "approval_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ApprovalID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/approve"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ProjectBearer"
+			switch err := c.securityProjectBearer(ctx, ApproveOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ProjectBearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeApproveResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -5436,6 +5614,147 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 	return result, nil
 }
 
+// Decline invokes decline operation.
+//
+// Declines the action. One decline ends the approval: it is `declined` and its decision too.
+//
+// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+// passkey with user verification or through the company's identity provider in the last five minutes
+// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+// (`apv.conflict`).
+//
+// POST /approvals/{approval_id}/decline
+func (c *Client) Decline(ctx context.Context, params DeclineParams) (DeclineRes, error) {
+	res, err := c.sendDecline(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDecline(ctx context.Context, params DeclineParams) (res DeclineRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("decline"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/approvals/{approval_id}/decline"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeclineOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/approvals/"
+	{
+		// Encode "approval_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "approval_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ApprovalID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/decline"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ProjectBearer"
+			switch err := c.securityProjectBearer(ctx, DeclineOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ProjectBearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeclineResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeleteGrant invokes deleteGrant operation.
 //
 // Revokes a grant this API manages and emits `authz.revoked`.
@@ -6828,6 +7147,145 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 
 	stage = "DecodeResponse"
 	result, err := decodeGetApplicationRevisionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetApproval invokes getApproval operation.
+//
+// Returns an approval with exactly what it asks: the action, its context, the caller chain, the rule,
+// and the answers so far.
+//
+// Only a user of the approval's project who holds `approver` on the API may read it, and never the
+// user the decision acts for or a person in the chain that acts. Anyone else gets `403` with code
+// `apv.forbidden`.
+//
+// GET /approvals/{approval_id}
+func (c *Client) GetApproval(ctx context.Context, params GetApprovalParams) (GetApprovalRes, error) {
+	res, err := c.sendGetApproval(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetApproval(ctx context.Context, params GetApprovalParams) (res GetApprovalRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getApproval"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/approvals/{approval_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetApprovalOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/approvals/"
+	{
+		// Encode "approval_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "approval_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ApprovalID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ProjectBearer"
+			switch err := c.securityProjectBearer(ctx, GetApprovalOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ProjectBearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetApprovalResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
