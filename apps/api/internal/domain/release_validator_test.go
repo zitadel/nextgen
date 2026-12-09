@@ -201,6 +201,22 @@ func TestValidateReleaseMFA(t *testing.T) {
   "x-auth-methods": {"sso": {"enabled": false}},
   "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
 }`))
+	passkeyOnly := humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"passkey": {"enabled": true}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`))
+	// A second schema with no sign-in method, and a flow of it without a
+	// passkey action.
+	serviceUser := &domain.JSONSchema{URL: "sch_2", ObjectType: new("service-user"), Schema: []byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"otp": {"enabled": true}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`)}
+	serviceLogin := loginFlow()
+	serviceLogin.ID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
 	ssoFlow := loginFlow()
 	ssoFlow.Steps[0].SSOProviders = []string{"google"}
 	ssoFlow.Steps[0].Transitions["sso_authenticated"] = domain.FlowStepTransition{Target: "done"}
@@ -308,15 +324,16 @@ func TestValidateReleaseMFA(t *testing.T) {
 			name:     "another schema's flow that offers SSO does not count",
 			policies: mfa,
 			schemas: []*domain.JSONSchema{
-				humanUser([]byte(`{
-  "type": "object",
-  "x-identifier": "email",
-  "x-auth-methods": {"passkey": {"enabled": true}},
-  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
-}`)),
+				passkeyOnly,
 				schema("service-user", `{"otp": {"enabled": true}}`),
 			},
 			flows: []*domain.FlowDefinition{ssoPasskeyFlow},
+		},
+		{
+			name:     "row 9: each flow is checked against its own schema",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{passkeyOnly, serviceUser},
+			flows:    []*domain.FlowDefinition{ssoPasskeyFlow, serviceLogin},
 		},
 		{
 			name:     "row 17: first_enrollment without an authentication policy checks no schema",
@@ -406,13 +423,6 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 	loginAndRegister := map[domain.FlowDefinitionPurpose]string{login: "identify", register: "signup"}
 	switchFlow := domain.Switch
 
-	// A second schema with no sign-in method, and a flow of it without a
-	// passkey action.
-	serviceUser := schema(`{"otp": {"enabled": true}}`)
-	serviceUser.URL, serviceUser.ObjectType = "sch_2", new("service-user")
-	serviceLogin := loginFlow()
-	serviceLogin.ID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
-
 	// Login steps with no passkey action, and a register step with both
 	// passkey actions that login reaches only by changing the purpose.
 	signUpWithPasskeys := step("signup",
@@ -436,9 +446,6 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 		policies []*domain.Policy
 		schema   *domain.JSONSchema
 		flow     *domain.FlowDefinition
-		// otherSchema and otherFlow, when set, are a second schema and its flow.
-		otherSchema *domain.JSONSchema
-		otherFlow   *domain.FlowDefinition
 		// message is empty when the release is accepted.
 		message, details string
 	}{
@@ -658,16 +665,6 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 			policies: noMFA, schema: withPasskey, flow: loginFlow(),
 		},
 		{
-			name:     "row 9: a flow of a schema with no sign-in method is not checked",
-			policies: mfa, schema: schema(`{"otp": {"enabled": true}}`), flow: loginFlow(),
-		},
-		{
-			name:     "row 9: each flow is checked against its own schema",
-			policies: mfa, schema: withPasskey,
-			flow:        flow(map[domain.FlowDefinitionPurpose]string{login: "identify"}, identifyWithPasskey),
-			otherSchema: serviceUser, otherFlow: serviceLogin,
-		},
-		{
 			name:     "the schema error comes before the errors of its flows",
 			policies: mfa, schema: schema(`{"password": {"enabled": true}}`), flow: loginFlow(),
 			message: schemaInvalid, details: passkeyMissing,
@@ -677,17 +674,10 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			schemas := []*domain.JSONSchema{tt.schema}
-			flows := []*domain.FlowDefinition{tt.flow}
-			if tt.otherFlow != nil {
-				schemas = append(schemas, tt.otherSchema)
-				flows = append(flows, tt.otherFlow)
-			}
-
 			err := domain.ValidateRelease(domain.ReleaseContent{
 				Policies:        tt.policies,
-				Schemas:         schemas,
-				FlowDefinitions: flows,
+				Schemas:         []*domain.JSONSchema{tt.schema},
+				FlowDefinitions: []*domain.FlowDefinition{tt.flow},
 				IDPConnections:  []*domain.IDPConnection{google},
 			})
 			if tt.message == "" {
