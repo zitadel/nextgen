@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -198,9 +199,22 @@ func operationResponses(lines []string, operationID string) (start, end, base in
 	return start, end, base, entries, nil
 }
 
+// coverage is what a hand-written response admits: the error codes its schema
+// fixes, or any code at all when it leaves the code open.
+type coverage struct {
+	codes map[string]bool
+	open  bool
+}
+
+// admits reports whether a body with code decodes into the response.
+func (c coverage) admits(code string) bool {
+	return c.open || c.codes[code]
+}
+
 // customizedStatuses are the statuses the operation answers with a response of
-// its own, which the generator leaves alone.
-func customizedStatuses(path, operationID string) (map[int]bool, error) {
+// its own, which the generator leaves alone, each with what that response
+// admits.
+func customizedStatuses(path, operationID string) (map[int]coverage, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -209,13 +223,84 @@ func customizedStatuses(path, operationID string) (map[int]bool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	custom := map[int]bool{}
+	dir := filepath.Dir(path)
+	custom := map[int]coverage{}
 	for _, e := range entries {
-		if status, convErr := strconv.Atoi(e.key); convErr == nil && e.customized(filepath.Dir(path), operationID) {
-			custom[status] = true
+		status, convErr := strconv.Atoi(e.key)
+		if convErr != nil || !e.customized(dir, operationID) {
+			continue
 		}
+		var node any
+		if err := yaml.Unmarshal([]byte(strings.Join(e.lines, "\n")), &node); err != nil {
+			return nil, fmt.Errorf("%s: %s %d: %w", path, operationID, status, err)
+		}
+		codes, open := admitted(dir, node, 0)
+		custom[status] = coverage{codes: codes, open: open}
 	}
 	return custom, nil
+}
+
+// admitted walks a response or schema and returns the error codes it fixes,
+// and whether it leaves the code open: it declares a code without fixing it,
+// or reaches the shared error details without a part beside it that fixes the
+// code. References to files are
+// followed from dir.
+func admitted(dir string, node any, depth int) (map[string]bool, bool) {
+	codes := map[string]bool{}
+	if depth > 32 {
+		return codes, true
+	}
+	switch value := node.(type) {
+	case []any:
+		open := false
+		for _, item := range value {
+			itemCodes, itemOpen := admitted(dir, item, depth+1)
+			maps.Copy(codes, itemCodes)
+			open = open || itemOpen
+		}
+		return codes, open
+	case map[string]any:
+		if ref, ok := value["$ref"].(string); ok {
+			if strings.HasSuffix(ref, "error-details.yaml") {
+				return codes, true
+			}
+			target := filepath.Join(dir, ref)
+			raw, err := os.ReadFile(target)
+			if err != nil {
+				return codes, true
+			}
+			var next any
+			if err := yaml.Unmarshal(raw, &next); err != nil {
+				return codes, true
+			}
+			return admitted(filepath.Dir(target), next, depth+1)
+		}
+		open := false
+		if properties, ok := value["properties"].(map[string]any); ok {
+			if code, ok := properties["code"].(map[string]any); ok {
+				if constant, ok := code["const"].(string); ok {
+					codes[constant] = true
+				} else {
+					open = true
+				}
+			}
+		}
+		if parts, ok := value["allOf"].([]any); ok {
+			partCodes, partOpen := admitted(dir, parts, depth+1)
+			maps.Copy(codes, partCodes)
+			open = open || (partOpen && len(codes) == 0)
+		}
+		for key, child := range value {
+			if key == "allOf" || key == "properties" || key == "examples" || key == "example" {
+				continue
+			}
+			childCodes, childOpen := admitted(dir, child, depth+1)
+			maps.Copy(codes, childCodes)
+			open = open || childOpen
+		}
+		return codes, open
+	}
+	return codes, false
 }
 
 // setErrorResponses makes the operation's responses in methods.yaml answer

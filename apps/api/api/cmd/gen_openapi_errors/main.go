@@ -339,6 +339,8 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	defer reportFaults(faults)
+	unlisted := map[string][]string{}
+	defer reportUnlisted(unlisted)
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -408,7 +410,11 @@ func writeErrorResponses(
 		byStatus := map[int][]ErrorCode{}
 		for _, errorCode := range errorCodes {
 			status := errorstatus.For(statuses, errorCode.Code)
-			if customized[status] {
+			if handWritten, ok := customized[status]; ok {
+				if !handWritten.admits(errorCode.Code) {
+					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
+						unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)], errorCode.Code)
+				}
 				continue
 			}
 			byStatus[status] = append(byStatus[status], errorCode)
@@ -510,6 +516,21 @@ func reportFaults(faults map[string][]string) {
 	for _, code := range slices.Sorted(maps.Keys(faults)) {
 		operations := slices.Compact(slices.Sorted(slices.Values(faults[code])))
 		fmt.Printf("   %s (%d operations: %s)\n", code, len(operations), strings.Join(operations, ", "))
+	}
+}
+
+// reportUnlisted warns about each operation whose hand-written response for a
+// status does not admit an error the server answers with that status: a
+// client cannot decode that error, since the hand-written response is the only
+// one the status has.
+func reportUnlisted(unlisted map[string][]string) {
+	if len(unlisted) == 0 {
+		return
+	}
+	fmt.Printf("\n⚠️  %d hand-written responses do not admit every error the server sends with their status:\n", len(unlisted))
+	for _, key := range slices.Sorted(maps.Keys(unlisted)) {
+		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
+		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
 	}
 }
 

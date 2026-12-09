@@ -103,7 +103,58 @@ func TestCustomizedStatusesNamesTheOnesLeftAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !got[409] || got[404] || got[200] {
+	if _, kept := got[409]; !kept || len(got) != 1 {
 		t.Errorf("got %v, want only 409", got)
+	}
+}
+
+func TestCustomizedStatusesSaysWhichCodesAResponseAdmits(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"methods.yaml": `post:
+  operationId: makeThing
+  responses:
+    '400':
+      $ref: strict.yaml
+    '409':
+      # keep: the handler answers this with its own typed response
+      content:
+        application/json:
+          schema:
+            $ref: ../components/error-details.yaml
+`,
+		"strict.yaml": `content:
+  application/json:
+    schema:
+      oneOf:
+        - allOf:
+            - $ref: ../components/error-details.yaml
+            - properties:
+                code:
+                  const: thing.invalid
+        - allOf:
+            - $ref: ../components/error-details.yaml
+            - properties:
+                code:
+                  const: req.invalid
+`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := customizedStatuses(filepath.Join(dir, "methods.yaml"), "makeThing")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	strict := got[400]
+	if !strict.admits("thing.invalid") || !strict.admits("req.invalid") || strict.admits("evt.invalid") {
+		t.Errorf("a oneOf of fixed codes admits exactly those: %+v", strict)
+	}
+	if !got[409].admits("anything.at_all") {
+		t.Errorf("the plain error body admits any code: %+v", got[409])
 	}
 }
