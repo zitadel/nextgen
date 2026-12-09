@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"sync"
 	"testing"
@@ -254,4 +255,30 @@ func TestARequestThatWentAwayDoesNotHideAPlacement(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
+}
+
+// TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead: with neither
+// of the control plane's databases readable, an instance that never placed
+// a project serves it when the cell's own database holds it, and answers
+// 503 for one it does not hold.
+func TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	const id = "proj_cellpg_own"
+	_, err := admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name) VALUES ($1, 'Own')`, id)
+	require.NoError(t, err)
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.projects (id, name) VALUES ($1, 'Own')`, id)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
+	rt := New(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable, Directory: dsn, Secret: []byte("s")})
+	h := rt.Wrap(servedHere)
+
+	took, code := serveTimed(h, "/oauth/"+id+"/authorize")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Less(t, took, 2*PlatformReadTimeout+500*time.Millisecond)
+	_, code = serveTimed(h, "/oauth/proj_cellpg_elsewhere/authorize")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
 }

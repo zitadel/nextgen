@@ -54,6 +54,9 @@ func New(cfg Config) *Runtime {
 	// it answers (events.go).
 	if cfg.IsCell() && cfg.Directory != "" {
 		s.outbox = newOutbox(cfg)
+		if s.platform != nil {
+			s.platform.own = s.outbox.db
+		}
 	}
 	return &Runtime{cfg: cfg}
 }

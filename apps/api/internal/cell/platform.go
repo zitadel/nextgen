@@ -146,6 +146,8 @@ type Platform struct {
 	epochMu sync.Mutex
 
 	confirm confirmer
+	// own is the cell's own database (the outbox's pool), nil without one.
+	own func(context.Context) (*pgxpool.Pool, error)
 
 	plMu sync.RWMutex
 	pl   map[string]placementEntry
@@ -737,9 +739,10 @@ func (c *confirmer) negative(key string, now time.Time) {
 // once more on the primary when the copy does not have it (a project created
 // a moment ago). found=false with err=nil means no cell holds the project;
 // err means neither database could say, and then a placement this instance
-// read before is served however old it is: a project's cell changes only by
-// a move, and a control plane database that cannot be read must not stop a
-// cell from serving its own projects. Both reads together take at most
+// read before is served however old it is, or this cell when its own
+// database holds the project: a project's cell changes only by a move, and a
+// control plane database that cannot be read must not stop a cell from
+// serving its own projects. Both reads together take at most
 // PlatformReadTimeout, and a placement that could not be read is not read
 // again for placementRetry: an end user's request never waits on the
 // control plane's databases for longer.
@@ -798,6 +801,10 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	case err != nil && cached && e.err == nil:
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
 		entry = placementEntry{pl: e.pl, found: e.found, stale: true, until: time.Now().Add(placementRetry)}
+	case err != nil && p.holds(ctx, projectID):
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+		entry = placementEntry{pl: Placement{ProjectID: projectID, Cell: p.cfg.Self, Jurisdiction: Jurisdiction(p.cfg.Self), EdgeCache: EdgeCacheNone},
+			found: true, stale: true, until: time.Now().Add(placementRetry)}
 	case err != nil:
 		entry = placementEntry{err: err, until: time.Now().Add(placementRetry)}
 	case !found:
@@ -814,6 +821,24 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	p.pl[projectID] = entry
 	p.plMu.Unlock()
 	return entry.pl, entry.found, entry.err
+}
+
+// holds says whether the cell's own database holds projectID, which then is
+// the cell's to serve when the directory cannot be read (ADR 097 §5). It
+// waits at most PlatformReadTimeout.
+func (p *Platform) holds(ctx context.Context, projectID string) bool {
+	if p.own == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
+	defer cancel()
+	pool, err := p.own(ctx)
+	if err != nil {
+		return false
+	}
+	var held bool
+	err = pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM zitadel_nextgen.projects WHERE id = $1)`, projectID).Scan(&held)
+	return err == nil && held
 }
 
 func (p *Platform) readPlacement(ctx context.Context, open func(context.Context) (*pgxpool.Pool, error), projectID string) (Placement, bool, error) {

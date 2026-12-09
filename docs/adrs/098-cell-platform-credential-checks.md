@@ -107,8 +107,9 @@ same limit, and neither goes to a writer the last probe found down: 503. A
 confirmation waits at most 800 ms for the writer, and a
 cell's lookup of which cell holds a project at most 800 ms for both
 databases together; one that fails is not tried again for 5 s, and the
-placement read before is served meanwhile, or 503 for a project this
-instance never placed. A customer's end user never
+placement read before is served meanwhile. A project this instance never
+placed is served when the cell's own database holds it (asked within
+another 800 ms), else answered 503. A customer's end user never
 waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
 the copy without confirming it, with a short retry hint; open.
 
