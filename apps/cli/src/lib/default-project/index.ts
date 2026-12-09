@@ -3,7 +3,6 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 /** The project `zitadel project use` chose, and the server it is on. */
@@ -82,14 +81,27 @@ export class DefaultProject {
    * @returns The choice, or undefined.
    */
   async read(): Promise<ChosenProject | undefined> {
+    const text = await readFile(this.path, "utf8").catch(() => {
+      // Missing or unreadable, the file chooses nothing: a command that never
+      // needed the choice must not stop for it.
+      return undefined;
+    });
+    if (text === undefined) {
+      return undefined;
+    }
     try {
-      const parsed = JSON.parse(await readFile(this.path, "utf8")) as Partial<DefaultProjectFile>;
+      const parsed = JSON.parse(text) as Partial<DefaultProjectFile> | null;
       const project = parsed?.version === 1 ? parsed.project : undefined;
-      if (typeof project?.server === "string" && typeof project.project_id === "string") {
+      if (
+        typeof project?.server === "string" &&
+        typeof project.project_id === "string" &&
+        project.project_id.trim() !== "" &&
+        isWebOrigin(project.server)
+      ) {
         return project;
       }
     } catch (error) {
-      if (!isErrno(error, "ENOENT") && !(error instanceof SyntaxError)) {
+      if (!(error instanceof SyntaxError)) {
         throw error;
       }
     }
@@ -115,9 +127,14 @@ export class DefaultProject {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const staging = `${this.path}.${randomBytes(6).toString("hex")}.tmp`;
     const file: DefaultProjectFile = { version: 1, project };
-    await writeFile(staging, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
-    await chmod(staging, 0o600);
-    await rename(staging, this.path);
+    try {
+      await writeFile(staging, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
+      await chmod(staging, 0o600);
+      await rename(staging, this.path);
+    } catch (error) {
+      await rm(staging, { force: true });
+      throw error;
+    }
     return project;
   }
 
@@ -130,5 +147,21 @@ export class DefaultProject {
     const chosen = await this.read();
     await rm(this.path, { force: true });
     return chosen;
+  }
+}
+
+/**
+ * Whether a kept server is an http or https origin, as `choose` writes one; a
+ * hand-edited one that is not chooses nothing.
+ *
+ * @param server - The kept value.
+ * @returns Whether it is one.
+ */
+function isWebOrigin(server: string): boolean {
+  try {
+    const url = new URL(server);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === server;
+  } catch {
+    return false;
   }
 }

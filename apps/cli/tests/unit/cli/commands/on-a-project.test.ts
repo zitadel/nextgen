@@ -91,12 +91,16 @@ async function run(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
  * credential each request named.
  *
  * @param server - The test's mock server.
+ * @param at - The server answering, the test's own unless another is named.
  * @returns The requests, in order.
  */
-function teams(server: SetupServer): { project: string | null; authorization: string | null }[] {
+function teams(
+  server: SetupServer,
+  at: string = SERVER,
+): { project: string | null; authorization: string | null }[] {
   const seen: { project: string | null; authorization: string | null }[] = [];
   server.use(
-    http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
+    http.post(`${at}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
       seen.push({
         project: projectOf(request.url),
         authorization: request.headers.get("authorization"),
@@ -225,6 +229,83 @@ describe("--project", () => {
   });
 });
 
+describe("ZITADEL_TOKEN", () => {
+  /** A server only a file in the folder names. */
+  const FOLDER_SERVER = "https://id.folder.example";
+
+  /**
+   * Names a server and a project in the folder's `.env`, as a committed file
+   * might, with no secret beside it.
+   *
+   * @param cwd - The directory.
+   * @returns Once the file is written.
+   */
+  async function nameInDotenv(cwd: string): Promise<void> {
+    await writeFile(
+      join(cwd, ".env"),
+      `ZITADEL_URL=${FOLDER_SERVER}\nZITADEL_PROJECT_ID=proj_named\n`,
+    );
+  }
+
+  it("is not sent to a server only a file in the folder names", async ({ server, dir }) => {
+    await nameInDotenv(dir);
+    const seen = teams(server, FOLDER_SERVER);
+
+    const res = await run(dir, ["team", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(3);
+    expect(seen).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: `ZITADEL_TOKEN is not sent to ${FOLDER_SERVER}, which only .env names`,
+    });
+  });
+
+  it("is sent to that server once --server names it", async ({ server, dir }) => {
+    await nameInDotenv(dir);
+    const seen = teams(server, FOLDER_SERVER);
+
+    const res = await run(dir, ["team", "list", "--server", FOLDER_SERVER], {
+      ZITADEL_TOKEN: TOKEN,
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(seen).toEqual([{ project: "proj_named", authorization: `Bearer ${TOKEN}` }]);
+  });
+
+  it("is not sent by a platform command to a server only the folder names", async ({ dir }) => {
+    await nameInDotenv(dir);
+
+    const res = await run(dir, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(3);
+    expect((parseJson(res.stdout) as { message: string }).message).toBe(
+      `ZITADEL_TOKEN is not sent to ${FOLDER_SERVER}, which only .env names`,
+    );
+  });
+});
+
+describe("a secret for another project", () => {
+  it("is never sent, whatever named the project, when nobody signed in", async ({
+    server,
+    dir,
+  }) => {
+    await linkTo(dir, "proj_mine", "zsk_proj_mine.eyJhbGc.a.b.c.d");
+    const seen = teams(server);
+
+    const res = await run(dir, ["team", "list", "--server", SERVER], {
+      ZITADEL_PROJECT_ID: "proj_other",
+    });
+
+    expect(res.exitCode).toBe(3);
+    expect(seen).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: `The project secret here is for proj_mine, not proj_other, and you are not signed in to ${SERVER}`,
+    });
+  });
+});
+
 describe("the project `zitadel project use` chose", () => {
   /**
    * Chooses a project as `zitadel project use` does, in the test's config home.
@@ -271,6 +352,75 @@ describe("the project `zitadel project use` chose", () => {
 
     expect(res.exitCode).toBe(0);
     expect(seen.map(({ project }) => project)).toEqual(["proj_named"]);
+  });
+
+  it("names the server --project goes to when nothing else does", async ({ server, dir }) => {
+    const selfHosted = "https://id.acme.example";
+    await DefaultProject.required({ XDG_CONFIG_HOME: join(dir, ".config") }).choose(
+      selfHosted,
+      "proj_chosen",
+    );
+    const seen = teams(server, selfHosted);
+
+    const res = await run(dir, ["team", "list", "--project", "proj_named"], {
+      ZITADEL_TOKEN: TOKEN,
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(seen).toEqual([{ project: "proj_named", authorization: `Bearer ${TOKEN}` }]);
+  });
+
+  it("chooses nothing when the kept server is not one", async ({ server, dir }) => {
+    const chosen = DefaultProject.required({ XDG_CONFIG_HOME: join(dir, ".config") });
+    await chosen.choose(SERVER, "proj_chosen");
+    await writeFile(
+      chosen.location,
+      JSON.stringify({ version: 1, project: { server: "not a url", project_id: "proj_chosen" } }),
+    );
+    const seen = teams(server);
+
+    const res = await run(dir, ["team", "list", "--server", SERVER], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).not.toBe(0);
+    expect(seen).toEqual([]);
+    expect((parseJson(res.stdout) as { message: string }).message).toContain("ZITADEL_PROJECT_ID");
+  });
+
+  it("chooses nothing when the file cannot be read", async ({ server, dir }) => {
+    const chosen = DefaultProject.required({ XDG_CONFIG_HOME: join(dir, ".config") });
+    await mkdir(chosen.location, { recursive: true });
+    const seen = teams(server);
+
+    const res = await run(dir, ["team", "list", "--project", "proj_named", "--server", SERVER], {
+      ZITADEL_TOKEN: TOKEN,
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(seen.map(({ project }) => project)).toEqual(["proj_named"]);
+  });
+
+  it("is refused when it is the platform's own project", async ({ server, dir }) => {
+    await choose(dir, "proj_platform");
+    const seen = teams(server);
+
+    const res = await run(dir, ["team", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(3);
+    expect(seen).toEqual([]);
+    expect((parseJson(res.stdout) as { message: string }).message).toBe(
+      "proj_platform is the platform, not a project",
+    );
+  });
+
+  it("is refused to an agent even by a command that never connects", async ({ dir }) => {
+    await choose(dir, "proj_chosen");
+
+    const res = await run(dir, ["env"], { ZITADEL_TOKEN: TOKEN, CLAUDECODE: "1" });
+
+    expect(res.exitCode).toBe(3);
+    expect((parseJson(res.stdout) as { message: string }).message).toContain(
+      "Name the project with --project",
+    );
   });
 
   it("is refused to an agent, which names its project every time", async ({ server, dir }) => {

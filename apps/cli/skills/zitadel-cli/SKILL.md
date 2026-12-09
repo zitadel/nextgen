@@ -191,7 +191,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   secret is for (a secret `zsk_<project>.…` names it); any other project it
   acts on as the person, with `ZITADEL_TOKEN` (a personal access token) or the
   sign-in `zitadel login` keeps, and fails with `E_CREDENTIAL_MISSING` when
-  there is neither. A *platform command* (`login`, `personal-access-token`,
+  there is neither; a secret for another project is never sent. `ZITADEL_TOKEN`
+  is sent only to a server named by `--server`, the process environment or
+  `zitadel project use`, never to one only a file in the folder (`.env`, …)
+  names: pass `--server` to send it there. With `--project` and no server
+  named, the run goes to the server of the `project use` default, else to the
+  cloud. A *platform command* (`login`, `personal-access-token`,
   `project`, `platform user|team|session`) always acts as the person and takes
   no `--env` or `--env-file`. `zitadel project list` lists the projects the
   person can act on; `zitadel project use <id>` sets the default for a person's
@@ -199,7 +204,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   on that default alone is refused, so pass `--project <id>` every time you act
   on a project the folder is not linked to. `proj_platform` is the platform,
   not a project: `--project proj_platform` and `project use proj_platform` are
-  refused; use `zitadel platform …` for its accounts.
+  refused, and so is a default that names it; use `zitadel platform user list`
+  and its siblings for its accounts.
 - **Data residency.** A command that creates a project (`setup`, `env add`
   without `--project`) asks Zitadel Cloud where to keep its data: pass
   `--residency` (`eu`, `us`). Your runs are never asked; without the flag they

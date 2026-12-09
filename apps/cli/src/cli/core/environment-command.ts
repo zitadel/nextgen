@@ -10,7 +10,9 @@ import { BaseCommand, type Facts, type MetaOptions } from "./base";
 import {
   CREDENTIALS,
   type CredentialKind,
+  personTokenEnv,
   projectOfSecret,
+  refuseGivenTokenTo,
   refusePlatformProject,
 } from "./credentials";
 import { environmentFlags } from "./environment-flags";
@@ -42,7 +44,7 @@ const SECRET_FOR_ANOTHER_PROJECT_REFUSAL = {
   code: "E_CREDENTIAL_MISSING",
   message:
     "The project secret here is for {secretProject}, not {project}, and you are not signed in to {server}",
-  hint: "Run `zitadel login` in a terminal to act on {project} as yourself, or set ZITADEL_TOKEN to a personal access token. Without --project the command acts on {secretProject}.",
+  hint: "Run `zitadel login` in a terminal to act on {project} as yourself, or set ZITADEL_TOKEN to a personal access token. The secret here acts on {secretProject} alone.",
   next: [{ id: "login" }],
 } as const satisfies Refusal;
 
@@ -57,6 +59,22 @@ const AGENT_NAMES_THE_PROJECT_REFUSAL = {
     "Name the project with --project: {project} is only the default chosen with `zitadel project use`",
   hint: "An agent acting as you names the project on every command, so a default chosen in another terminal never decides where it acts. Add `--project {project}` if that is the one.",
 } as const satisfies Refusal;
+
+/**
+ * Whether a coding agent runs the command, as its variables say. A variable
+ * set blank says nothing, so it is not read as a sign of one.
+ *
+ * @param env - The process environment.
+ * @returns Whether an agent runs it.
+ */
+function ranByAgent(env: NodeJS.ProcessEnv): boolean {
+  const set = Object.fromEntries(
+    Object.entries(env).filter(([, value]) => {
+      return value !== undefined && value !== "";
+    }),
+  );
+  return detectAgent({ env: set }).detected;
+}
 
 /**
  * A command that talks to a project. The server, the project and the
@@ -158,9 +176,19 @@ export abstract class EnvironmentCommand extends BaseCommand {
     const serverFlag = options.source ?? text(flags.server);
     this.environment = await resolve(serverFlag);
     // A project named outright, in a folder that names no server, is on the
+    // server of the project chosen with `zitadel project use`, else on the
     // cloud, as everything that acts as you is.
     if (projectFlag !== undefined && this.environment.values.ZITADEL_URL === undefined) {
-      this.environment = await resolve(ZitadelRuntime.DEFAULT);
+      this.environment = await resolve(chosen?.server ?? ZitadelRuntime.DEFAULT);
+    }
+    const named = this.environment.values.ZITADEL_PROJECT_ID;
+    if (named?.source === Environment.CHOSEN_PROJECT) {
+      refusePlatformProject(named.value);
+      // Refused here, before any command reads the project, so no command
+      // acts on the choice for an agent, whether or not it connects.
+      if (ranByAgent(process.env)) {
+        throw refusalError(AGENT_NAMES_THE_PROJECT_REFUSAL, { project: named.value });
+      }
     }
 
     return super.toMeta(given, {
@@ -268,10 +296,6 @@ export abstract class EnvironmentCommand extends BaseCommand {
       ask: this.ui.questions(),
     };
     const server = await environment.requireInteractive("ZITADEL_URL", ask);
-    const named = environment.values.ZITADEL_PROJECT_ID;
-    if (named?.source === Environment.CHOSEN_PROJECT && this.ranByAgent()) {
-      throw refusalError(AGENT_NAMES_THE_PROJECT_REFUSAL, { project: named.value });
-    }
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await this.credentialFor(projectId, server, ask);
     this.ui.ranAgainst(projectId, server);
@@ -295,30 +319,18 @@ export abstract class EnvironmentCommand extends BaseCommand {
   }
 
   /**
-   * Whether a coding agent runs the command, as its variables say. A variable
-   * set blank says nothing, so it is not read as a sign of one.
-   *
-   * @returns Whether an agent runs it.
-   */
-  private ranByAgent(): boolean {
-    const set = Object.fromEntries(
-      Object.entries(this.env).filter(([, value]) => {
-        return value !== undefined && value !== "";
-      }),
-    );
-    return detectAgent({ env: set }).detected;
-  }
-
-  /**
    * The token the run sends to `projectId`. The folder's secret goes only to
    * the project it is for: where the secret names its project, that one, and
    * where it names none, the project the folder itself names. Any other
    * project, a command that takes `--project` acts on as you, with
    * `ZITADEL_TOKEN` or your sign-in; so does one whose folder holds no secret,
-   * once you signed in. With neither, a project the folder names is asked for
-   * its secret as before, and one only `--project` or `zitadel project use`
-   * named is refused: its secret must never be asked for, nor kept, in a
-   * folder that is not its own.
+   * once you signed in. `ZITADEL_TOKEN` goes only to a server named on the
+   * command line, in the process environment or with `zitadel project use`,
+   * never to one only a file in the folder names; your sign-in is kept per
+   * server and goes to its own. With neither, a secret for another project is
+   * refused, a project the folder names is asked for its secret as before,
+   * and one only `--project` or `zitadel project use` named is refused: its
+   * secret must never be asked for, nor kept, in a folder that is not its own.
    *
    * @param projectId - The project the run acts on.
    * @param server - The server it is on.
@@ -346,20 +358,26 @@ export abstract class EnvironmentCommand extends BaseCommand {
     if (secret !== undefined && secretFits) {
       return secret;
     }
-    const person = await SignIn.personToken(server, { env: this.env, signal: this.signal });
+    const serverSource = environment.values.ZITADEL_URL?.source;
+    const lookIn = personTokenEnv(this.env, serverSource);
+    const person = await SignIn.personToken(server, { env: lookIn.env, signal: this.signal });
     if (person !== undefined) {
       this.credentialUsed = { credential: "person", hasEnvFile: environment.envFile !== undefined };
       return person.token;
     }
-    if (!namedElsewhere) {
-      return environment.requireInteractive(key, ask);
+    if (lookIn.withheld && serverSource !== undefined) {
+      refuseGivenTokenTo(server, serverSource);
     }
+    // A secret for another project is never sent, whatever named the project.
     if (secretProject !== undefined) {
       throw refusalError(SECRET_FOR_ANOTHER_PROJECT_REFUSAL, {
         secretProject,
         project: projectId,
         server,
       });
+    }
+    if (!namedElsewhere) {
+      return environment.requireInteractive(key, ask);
     }
     throw refusalError(NOT_SIGNED_IN_FOR_PROJECT_REFUSAL, { server, project: projectId });
   }

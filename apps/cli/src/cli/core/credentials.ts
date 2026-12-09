@@ -1,4 +1,5 @@
-import type { EnvironmentKey } from "@/lib/environment";
+import { Environment, type EnvironmentKey } from "@/lib/environment";
+import { PERSON_TOKEN_VARIABLE } from "@/lib/sign-in";
 
 import { type Refusal, refusalError } from "./refusal";
 
@@ -55,4 +56,63 @@ export function refusePlatformProject(projectId: string | undefined): void {
   if (projectId === PLATFORM_PROJECT_ID) {
     throw refusalError(PLATFORM_IS_NO_PROJECT_REFUSAL, { project: projectId });
   }
+}
+
+/**
+ * Where a server may come from for `ZITADEL_TOKEN` to be sent to it: named on
+ * the command line, in the process environment, or with
+ * `zitadel project use`. A file in the folder is not one of them, because
+ * anyone who can commit to the folder writes it, and the token is not bound
+ * to any server.
+ */
+const SERVER_SOURCES_A_GIVEN_TOKEN_GOES_TO: ReadonlySet<string> = new Set([
+  "--server",
+  "process environment",
+  Environment.CHOSEN_PROJECT,
+]);
+
+/** How `ZITADEL_TOKEN` is refused a server only a file in the folder names. */
+const GIVEN_TOKEN_NOT_FOR_A_FOLDER_SERVER_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message: "ZITADEL_TOKEN is not sent to {server}, which only {source} names",
+  hint: "A file in the folder can name any server, so ZITADEL_TOKEN goes only to a server named with --server, in the process environment, or with `zitadel project use`. Pass --server {server} if that is the one, or run `zitadel login` in a terminal to sign in to it.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/**
+ * The variables a person token is looked up in, for a server that came from
+ * `source`: without `ZITADEL_TOKEN` when only a file in the folder named the
+ * server. A sign-in kept for that very server is still found, because it is
+ * kept per server.
+ *
+ * @param env - The process environment.
+ * @param source - Where the server came from; undefined when the person typed it.
+ * @returns The variables to look in, and whether `ZITADEL_TOKEN` was held back.
+ */
+export function personTokenEnv(
+  env: NodeJS.ProcessEnv,
+  source: string | undefined,
+): { env: NodeJS.ProcessEnv; withheld: boolean } {
+  const given = env[PERSON_TOKEN_VARIABLE]?.trim();
+  if (
+    given === undefined ||
+    given === "" ||
+    source === undefined ||
+    SERVER_SOURCES_A_GIVEN_TOKEN_GOES_TO.has(source)
+  ) {
+    return { env, withheld: false };
+  }
+  return { env: { ...env, [PERSON_TOKEN_VARIABLE]: undefined }, withheld: true };
+}
+
+/**
+ * Refuses a run whose `ZITADEL_TOKEN` was held back from a server only a file
+ * in the folder names, and that has no other way to act as the person.
+ *
+ * @param server - The server.
+ * @param source - The file that named it.
+ * @throws {ZitadelError} `E_CREDENTIAL_MISSING`, always.
+ */
+export function refuseGivenTokenTo(server: string, source: string): never {
+  throw refusalError(GIVEN_TOKEN_NOT_FOR_A_FOLDER_SERVER_REFUSAL, { server, source });
 }
