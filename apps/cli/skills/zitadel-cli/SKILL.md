@@ -810,8 +810,10 @@ like. Read the current sets from `setup --help`, but know the traps:
 - **Preset = how they sign in (the login flow + auth methods).**
   `password-first` shows email and password first **but still leaves passkeys
   enabled** (not shown at sign-in); `passkey-first` shows a passkey first, with
-  email and password as the alternative. Neither one gives you
-  password-only. If the developer does not want passkeys, turn them off
+  email and password as the alternative; `password-passkey` asks for email and
+  password, then offers to use, create or skip a passkey, so users enroll one
+  before the project requires MFA (remove the skip actions first). None of
+  them gives you password-only. If the developer does not want passkeys, turn them off
   yourself: set `x-auth-methods.passkey.enabled` to `false` in
   `.zitadel/schemas/*.json`, then `deploy`.
 - **No password reset yet.** The login offers no "Forgot password?" path and

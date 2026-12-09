@@ -123,6 +123,46 @@ with the action it belongs to. If you remove the login entry step, point
 
 Guide: https://preview.zitadel.com/docs/guides/sign-in-methods
 
+### Ask for a passkey after the password
+
+A step with no fields can follow the password step and offer a passkey
+with three actions: `kind: passkey` signs in with the user's passkey,
+`kind: passkey_register` creates one for the signed-in user, and a
+`kind: navigate` action skips the step. Point the password step's `submit`
+at it:
+
+```json
+{
+  "name": "passkey",
+  "fields": [],
+  "actions": [
+    { "name": "passkey", "kind": "passkey", "primary": true },
+    { "name": "passkey_register", "kind": "passkey_register", "primary": false },
+    { "name": "skip", "kind": "navigate", "primary": false }
+  ],
+  "transitions": {
+    "passkey": { "target": "done" },
+    "passkey_register": { "target": "done" },
+    "skip": { "target": "done" }
+  }
+}
+```
+
+For sign-up, add a second step without the `passkey` action, because a new
+user has no passkey, and point the `submit` of the step with
+`"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
+both steps.
+
+A provider sign-in goes to the step that `sso_authenticated` targets. To
+send it to the passkey step too, change `sso_authenticated` on each step
+with `sso_providers` from `done` to the passkey step. The server hides
+"Use a passkey" from a user who signed in with a provider and has no
+passkey.
+
+Remove the `skip` action and its transition from both passkey steps before
+you require MFA. Until then, users can enroll a passkey at their next
+sign-in.
+
 ### Help a user who forgot their password
 
 A flow can't offer a "Forgot your password?" link yet: the server
@@ -241,10 +281,12 @@ project default.
 ## Presets
 
 `zitadel setup` scaffolds this folder from a preset: `password-first` (the
-default root files) or `--preset passkey-first`. The passkey-first flow
-definition enters login on a fields-less passkey step with an email →
-password fallback path. The preset only decides the starting point — edit
-anything here afterwards.
+default root files), `--preset passkey-first` or `--preset password-passkey`.
+The passkey-first flow definition enters login on a fields-less passkey step
+with an email → password fallback path. The password-passkey flow definition
+follows the password with a passkey step that uses, creates or skips a
+passkey, at sign-in and at sign-up. The preset only decides the starting
+point — edit anything here afterwards.
 
 ## Schema revisions
 
