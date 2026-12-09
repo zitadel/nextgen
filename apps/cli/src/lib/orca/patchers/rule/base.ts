@@ -1,10 +1,9 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 
 import { Origins } from "@/lib/backend";
-import { readIfReadable } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { stableStringify } from "@/lib/json";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel";
@@ -115,7 +114,7 @@ async function firstExisting(
   cwd: string,
 ): Promise<string | undefined> {
   for (const candidate of candidates) {
-    if ((await readTextIfExists(join(cwd, candidate))) !== undefined) {
+    if ((await Folder.of(cwd).readIfReadable(candidate)) !== undefined) {
       return candidate;
     }
   }
@@ -260,7 +259,7 @@ export abstract class AbstractRulePatcher implements Patcher {
     if (client === undefined) {
       return false;
     }
-    const source = await readIfReadable(join(cwd, client));
+    const source = await Folder.of(cwd).readIfReadable(client);
     return source === undefined || !wiresPublishableKey(source);
   }
 
@@ -305,7 +304,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       let path = candidates[0] ?? "";
       let source: string | undefined;
       for (const candidate of candidates) {
-        const contents = await readTextIfExists(join(opts.cwd, candidate));
+        const contents = await Folder.of(opts.cwd).readIfReadable(candidate);
         if (contents !== undefined) {
           path = candidate;
           source = contents;
@@ -561,15 +560,6 @@ function guidanceOps(ctx: PatchContext): FileOp[] {
       },
     },
   ];
-}
-
-/** Reads a text file, mapping every failure to `undefined`. */
-async function readTextIfExists(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8");
-  } catch {
-    return undefined;
-  }
 }
 
 /** Builds the `zitadel.json` body persisted at the project root. */

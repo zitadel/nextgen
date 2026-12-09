@@ -22,9 +22,7 @@ type oauthSettingsStatements struct{ statement }
 
 func newOAuthSettingsStatements(client queryExecutor) oauthSettingsStatements {
 	return oauthSettingsStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

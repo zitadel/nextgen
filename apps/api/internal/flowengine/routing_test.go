@@ -1180,7 +1180,7 @@ func TestFlowStateMachine_Process_PurposeToggleDoesNotGrowState(t *testing.T) {
 	require.NoError(t, err)
 
 	state := start.State
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		action := "register"
 		if state.CurrentStep == "register" {
 			action = "sign_in"

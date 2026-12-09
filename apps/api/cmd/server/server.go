@@ -1298,7 +1298,7 @@ func stringToWeakSliceHookFunc(sep string) mapstructure.DecodeHookFunc {
 // stringToRegexpHookFunc compiles string config values into *regexp.Regexp
 // (including map values of that type). Bad patterns fail config load.
 func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
-	regexpPtr := reflect.TypeOf((*regexp.Regexp)(nil))
+	regexpPtr := reflect.TypeFor[*regexp.Regexp]()
 	return func(f reflect.Type, t reflect.Type, data any) (any, error) {
 		if f.Kind() != reflect.String || t != regexpPtr {
 			return data, nil
@@ -1471,8 +1471,14 @@ func buildHTTPMux(
 	// explicitly so the API's root catch-all does not swallow them. Outside
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
+	// A request a project admitted writes its request.api like the API's.
+	// WithUserAgentMiddleware is what fills metadata.client.ip on that event.
 	if oauthHandlers != nil {
-		oauthHandlers.Mount(mux, observe)
+		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
+			return observe(middleware.WithUserAgentMiddleware(
+				audit.WithRequestEventMiddleware(requestEvents, h),
+			))
+		})
 	}
 	// What the configuration switched on beside the API, each at a path of
 	// its own, so the root catch-all does not swallow it.
@@ -1685,20 +1691,31 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 			raw = string(bs)
 		}
 
-		key, err := crypto.ParseRSAKey(raw)
+		material, err := crypto.ParseMasterKey(raw)
 		if err != nil {
-			return nil, fmt.Errorf("server: %w", err)
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
 		}
-		ks = append(ks, domain.NewMasterKey(
-			id,
-			*key,
-			cfg.UseForEncryption,
-		))
+		if material.RSA != nil {
+			ks = append(ks, domain.NewMasterKey(id, *material.RSA, cfg.UseForEncryption))
+			continue
+		}
+		key, err := domain.NewAESMasterKey(id, material.AES, cfg.UseForEncryption)
+		if err != nil {
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
+		}
+		ks = append(ks, key)
 	}
 
 	masterKeys, err := domain.NewMasterKeys(ks)
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
+	}
+
+	// An RSA key that only decrypts is a rotation away from it in progress;
+	// one that still wraps new keys is what the warning is for.
+	if masterKeys.EncryptionKey.QuantumVulnerable() {
+		slog.Warn("the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an AES-256 master key (docs/operations/encryption-keys.md, \"Rotating from an RSA master key\")",
+			slog.String("master_key_id", masterKeys.EncryptionKey.ID))
 	}
 
 	return masterKeys, nil

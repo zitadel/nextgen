@@ -339,10 +339,15 @@ func refreshExpiry(givenAt, now time.Time) time.Time {
 }
 
 // endRefreshGrant deletes the grant and writes auth.token.revoked for it,
-// with reason when one is given.
+// with reason when one is given. A concurrent revoke that already deleted
+// the row writes nothing: the event must name a grant that ended here.
 func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.RefreshGrant, reason string) error {
-	if err := stmts.DeleteRefreshGrant(ctx, grant.ProjectID, grant.ID); err != nil {
+	deleted, err := stmts.DeleteRefreshGrant(ctx, grant.ProjectID, grant.ID)
+	if err != nil {
 		return err
+	}
+	if !deleted {
+		return nil
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenRevoked,
@@ -406,17 +411,15 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	}
 	// Set field by field: oidc.NewAccessTokenClaims would add nbf.
 	token, err = crypto.Sign(&oidc.AccessTokenClaims{
-		TokenClaims: oidc.TokenClaims{
-			Issuer:     grant.Issuer,
-			Subject:    grant.UserID,
-			Audience:   audience,
-			ClientID:   grant.ClientID,
-			IssuedAt:   oidc.FromTime(now),
-			Expiration: oidc.FromTime(expiresAt),
-			JWTID:      tokenID,
-		},
-		Scopes: scopes,
-		Claims: private,
+		Issuer:     grant.Issuer,
+		Subject:    grant.UserID,
+		Audience:   audience,
+		ClientID:   grant.ClientID,
+		IssuedAt:   oidc.FromTime(now),
+		Expiration: oidc.FromTime(expiresAt),
+		JWTID:      tokenID,
+		Scopes:     scopes,
+		Claims:     private,
 	}, signer)
 	if err != nil {
 		return "", "", 0, domain.ErrInternal(err).WithMessage("failed to sign the access token")

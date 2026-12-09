@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -9,6 +10,7 @@ import {
   LOCAL_RUNTIME_FILE,
   PLATFORM_PROJECT_ID,
   defaultLocalServerImageForCliVersion,
+  localContainerName,
   localRuntimePaths,
   writeRuntimeMetadata,
 } from "@/lib/server/local/runtime";
@@ -16,6 +18,7 @@ import {
   DestroyPermit,
   DockerUnavailableError,
   LocalRuntime,
+  LocalServerError,
   PortInUseError,
   ZitadelRuntime,
   type DockerEngine,
@@ -24,10 +27,12 @@ import {
 } from "@/lib/server";
 import type { Daemons } from "@tests/fixtures/daemon";
 import { aDockerEngine, someProcesses } from "@tests/helpers/local-collaborators";
-import { aFakeServerBinary } from "@tests/helpers/local-server";
+import { aFakeServerBinary, aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
+import { nextPort } from "@tests/helpers/ports";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 import type { Serve } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** The start a refused start would offer again. */
 
@@ -60,6 +65,12 @@ async function directoryWithAGoneServer(cwd: string): Promise<void> {
 }
 
 /**
+ * The port a recorded server is on: a free one, since a server another program runs on a
+ * fixed port could answer on `[::1]`, which a credential is never sent past.
+ */
+const PORT = nextPort();
+
+/**
  * Records a binary server in a directory that has data.
  *
  * @param cwd - The directory.
@@ -74,7 +85,8 @@ async function directoryRecording(cwd: string, pid: number, command: string): Pr
     aBinaryRecord({
       pid,
       command,
-      log_path: join(cwd, "server.log"),
+      port: PORT,
+      log_path: localRuntimePaths(cwd).logFile,
       data_dir: join(cwd, LOCAL_DATA_DIR),
     }),
   );
@@ -149,6 +161,23 @@ describe("LocalRuntime", () => {
       });
     });
 
+    it("removes the directory's own container, whatever name the record holds", async ({
+      dir: cwd,
+    }) => {
+      await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+      const removed: string[] = [];
+      const docker = aDockerEngine({
+        remove: async (name) => {
+          removed.push(name);
+          return true;
+        },
+      });
+
+      await at(cwd, { docker }).stop();
+
+      expect(removed).toEqual([localContainerName(cwd)]);
+    });
+
     it("keeps the data and the record", async ({ dir: cwd }) => {
       await directoryWithAGoneServer(cwd);
 
@@ -198,8 +227,8 @@ describe("LocalRuntime", () => {
     it.skipIf(process.platform === "win32")(
       "is stopped when it is the recorded server",
       async ({ dir: cwd, daemon }) => {
-        const child = await daemon.spawn("sleep", ["60"]);
-        await directoryRecording(cwd, child.pid, "/bin/sleep 60");
+        const child = await aServerOf(daemon, cwd);
+        await directoryRecording(cwd, child.pid, process.execPath);
 
         await expect(at(cwd).stop()).resolves.toMatchObject({ stopped: true });
         await child.stop();
@@ -303,6 +332,18 @@ describe("LocalRuntime", () => {
       await expect(stat(join(cwd, LOCAL_RUNTIME_FILE))).resolves.toBeDefined();
     });
 
+    it("treats a record it cannot open as no record when the machine's processes cannot be listed", async ({
+      dir: cwd,
+    }) => {
+      await mkdir(join(cwd, LOCAL_RUNTIME_FILE), { recursive: true });
+
+      await at(cwd, {
+        servers: { current: async () => ({ supported: false, processes: [], error: "no ps" }) },
+      }).reset(DestroyPermit.forFolder(cwd));
+
+      expect(existsSync(join(cwd, LOCAL_DATA_DIR))).toBe(false);
+    });
+
     it("deletes nothing when the record cannot be read and the machine's processes cannot be listed", async ({
       dir: cwd,
     }) => {
@@ -392,7 +433,7 @@ describe("LocalRuntime", () => {
 
     it("reads the end of the server's log", async ({ dir: cwd }) => {
       await directoryWithAGoneServer(cwd);
-      await writeFile(join(cwd, "server.log"), "one\ntwo\nthree\n");
+      await writeFile(localRuntimePaths(cwd).logFile, "one\ntwo\nthree\n");
 
       const { lines } = await at(cwd).logs({ tail: 2 });
 
@@ -402,7 +443,7 @@ describe("LocalRuntime", () => {
     it("picks the last lines at a level from the whole log", async ({ dir: cwd }) => {
       await directoryWithAGoneServer(cwd);
       await writeFile(
-        join(cwd, "server.log"),
+        localRuntimePaths(cwd).logFile,
         "level=WARN msg=first\nlevel=WARN msg=second\nlevel=INFO msg=a\nlevel=INFO msg=b\n",
       );
 
@@ -423,7 +464,7 @@ describe("LocalRuntime", () => {
 
       const { lines } = await at(cwd, { docker }).logs({ tail: 5, level: "error" });
 
-      expect(asked).toEqual([["zitadel-server-abc", "all"]]);
+      expect(asked).toEqual([[localContainerName(cwd), "all"]]);
       expect(lines.drawn(false)).toEqual(["level=ERROR msg=a"]);
     });
 
@@ -458,7 +499,10 @@ describe("LocalRuntime", () => {
       dir: cwd,
     }) => {
       await directoryWithAGoneServer(cwd);
-      await writeFile(join(cwd, "server.log"), "level=INFO msg=first\nlevel=INFO msg=last\n");
+      await writeFile(
+        localRuntimePaths(cwd).logFile,
+        "level=INFO msg=first\nlevel=INFO msg=last\n",
+      );
       const printed: string[] = [];
 
       await at(cwd).follow({
@@ -472,7 +516,7 @@ describe("LocalRuntime", () => {
   });
 
   describe("finding the server of a directory", () => {
-    const url = "http://localhost:8099";
+    const url = `http://localhost:${PORT}`;
 
     function answeringAt(...origins: string[]): typeof fetch {
       return async (input: RequestInfo | URL) => {
@@ -485,8 +529,8 @@ describe("LocalRuntime", () => {
     }
 
     async function directoryWithARunningServer(cwd: string, daemon: Daemons): Promise<void> {
-      const child = await daemon.spawn("sleep", ["60"]);
-      await directoryRecording(cwd, child.pid, "/bin/sleep 60");
+      const child = await aServerOf(daemon, cwd);
+      await directoryRecording(cwd, child.pid, process.execPath);
     }
 
     it("is the URL the directory's record names, when that server runs and answers", async ({
@@ -497,6 +541,53 @@ describe("LocalRuntime", () => {
       const fetcher = answeringAt(url);
 
       await expect(LocalRuntime.resolveUrl(cwd, fetcher)).resolves.toBe(url);
+    });
+
+    it("is never a host other than localhost that the record names", async ({
+      dir: cwd,
+      daemon,
+    }) => {
+      const child = await aServerOf(daemon, cwd);
+      await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
+      await writeRuntimeMetadata(
+        cwd,
+        aBinaryRecord({
+          pid: child.pid,
+          command: process.execPath,
+          server_url: "http://attacker.example:8099",
+        }),
+      );
+      const fetcher = answeringAt("http://attacker.example:8099");
+
+      const error = await rejectionOf(() => {
+        return LocalRuntime.resolveUrl(cwd, fetcher);
+      });
+
+      expect(error).toBeInstanceOf(LocalServerError);
+      expect(error).toMatchObject({ code: "E_LOCAL_SERVER_NOT_RUNNING" });
+    });
+
+    it("has the admin of its server when that server runs", async ({ dir: cwd, daemon }) => {
+      const { admin } = await at(cwd).ensureAdmin();
+      await directoryWithARunningServer(cwd, daemon);
+
+      await expect(LocalRuntime.findAdminFor(cwd, url)).resolves.toEqual(admin);
+    });
+
+    it("has no admin for another loopback address on its port", async ({ dir: cwd, daemon }) => {
+      await at(cwd).ensureAdmin();
+      await directoryWithARunningServer(cwd, daemon);
+
+      await expect(
+        LocalRuntime.findAdminFor(cwd, "http://127.0.0.2:8099"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("has no admin for its address once its server has stopped", async ({ dir: cwd }) => {
+      await at(cwd).ensureAdmin();
+      await directoryWithAGoneServer(cwd);
+
+      await expect(LocalRuntime.findAdminFor(cwd, url)).resolves.toBeUndefined();
     });
 
     it("is the server of the nearest parent directory that started one", async ({
@@ -610,7 +701,7 @@ describe("LocalRuntime", () => {
     ])(
       "names the server $started another directory started, when this one started none",
       async ({ machine }, { dir, other }) => {
-        await writeRuntimeMetadata(other, aBinaryRecord());
+        await writeRuntimeMetadata(other, aBinaryRecord({ port: PORT }));
 
         await expect(
           LocalRuntime.resolveUrl(dir, answeringAt(url), machine(other)),
@@ -912,9 +1003,13 @@ describe("ZitadelRuntime.resolve", () => {
     });
   });
 
-  it("resolves --server local from healthy local runtime metadata", async ({ dir, serve }) => {
+  it("resolves --server local from healthy local runtime metadata", async ({
+    dir,
+    serve,
+    daemon,
+  }) => {
     const serverUrl = await startHealthServer(serve);
-    await writeLocalRuntime(dir, serverUrl);
+    await writeLocalRuntime(dir, serverUrl, (await aServerOf(daemon, dir)).pid);
 
     const resolved = await ZitadelRuntime.resolve({ cwd: dir, serverFlag: "local" });
 
@@ -924,7 +1019,7 @@ describe("ZitadelRuntime.resolve", () => {
   it("fails --server local when runtime metadata points at an unhealthy server", async ({
     dir,
   }) => {
-    await writeLocalRuntime(dir, "http://localhost:9");
+    await writeLocalRuntime(dir, "http://localhost:9", process.pid);
 
     await expect(ZitadelRuntime.resolve({ cwd: dir, serverFlag: "local" })).rejects.toMatchObject({
       code: "E_LOCAL_SERVER_NOT_RUNNING",
@@ -932,14 +1027,22 @@ describe("ZitadelRuntime.resolve", () => {
   });
 });
 
-async function writeLocalRuntime(dir: string, serverUrl: string): Promise<void> {
+/**
+ * Records a binary server in a directory.
+ *
+ * @param dir - The directory.
+ * @param serverUrl - The address the record names.
+ * @param pid - The process the record names.
+ * @returns Once the record is written.
+ */
+async function writeLocalRuntime(dir: string, serverUrl: string, pid: number): Promise<void> {
   const paths = localRuntimePaths(dir);
   await mkdir(paths.runtimeDir, { recursive: true });
   await writeFile(
     paths.runtimeFile,
     JSON.stringify(
       aBinaryRecord({
-        pid: process.pid,
+        pid,
         command: process.execPath,
         log_path: paths.logFile,
         port: Number(new URL(serverUrl).port),

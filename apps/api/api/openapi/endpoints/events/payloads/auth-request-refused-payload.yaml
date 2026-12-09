@@ -1,0 +1,11 @@
+title: AuthRequestRefusedPayload
+type: object
+description: |
+  Payload for `auth.request.refused` events. The event's `client_id` names the
+  app that asked.
+properties:
+  error:
+    type: string
+    description: |
+      The OAuth error the app was sent back (RFC 6749 §4.1.2.1), such as
+      `access_denied` when the person declined.

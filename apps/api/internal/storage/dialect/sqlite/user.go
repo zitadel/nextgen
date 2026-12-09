@@ -87,12 +87,17 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	deleteUserStmt = `DELETE FROM users WHERE project_id = ? AND id = ?`
 
 	userExistsStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ?)`
+
+	// SQLite runs one writer at a time, so reading in the delete's
+	// transaction is enough: nothing else writes until it commits.
+	userSessionIDsStmt = `SELECT id FROM sessions WHERE project_id = ? AND user_id = ? ORDER BY id`
+	userTeamIDsStmt    = `SELECT team_id, status FROM team_memberships WHERE project_id = ? AND user_id = ? ORDER BY team_id`
 )
 
 type userStatements struct{ statement }
 
 func newUserStatements(client queryExecutor) userStatements {
-	return userStatements{statement: statement{client: client}}
+	return userStatements{client: client}
 }
 
 // CreateUser implements [service.UserStatements].
@@ -423,6 +428,50 @@ func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID s
 }
 
 // UserExists implements [service.UserStatements].
+// LockUserAccess implements [service.UserStatements].
+func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
+	access := &domain.UserAccess{}
+	ids := func(stmt string, into *[]string, args ...any) error {
+		rows, err := us.client.Query(ctx, stmt, args...)
+		if err != nil {
+			return wrapError(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return wrapError(err)
+			}
+			*into = append(*into, id)
+		}
+		return wrapError(rows.Err())
+	}
+	if err := ids(userSessionIDsStmt, &access.SessionIDs, projectID, userID); err != nil {
+		return nil, err
+	}
+	// Read every membership, including removed ones, then keep those that
+	// still need a removal event — matching postgres LockUserAccess.
+	rows, err := us.client.Query(ctx, userTeamIDsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return access, nil
+}
+
 func (us userStatements) UserExists(ctx context.Context, projectID, userID string) (bool, error) {
 	var exists bool
 	if err := us.client.QueryRow(ctx, userExistsStmt, projectID, userID).Scan(&exists); err != nil {

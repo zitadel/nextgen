@@ -38,6 +38,22 @@ type TeamMembership struct {
 	UpdatedAt time.Time
 }
 
+// TeamDeactivation is what deactivating a team changed: the memberships the
+// cascade removed, the team's own and those of the users whose lifecycle it
+// owns, and the users it deactivated. Only TeamID and UserID are set on a
+// membership.
+type TeamDeactivation struct {
+	RemovedMemberships []TeamMembership
+	DeactivatedUserIDs []string
+}
+
+// UserAccess is what a user's delete removes with them: their sessions, and
+// the teams whose membership of theirs is not removed already.
+type UserAccess struct {
+	SessionIDs []string
+	TeamIDs    []string
+}
+
 // TeamMembershipField enumerates the fields of TeamMembership which can be used for filtering and ordering in list operations.
 type TeamMembershipField uint8
 

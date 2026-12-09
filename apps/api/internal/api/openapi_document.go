@@ -58,7 +58,7 @@ func init() {
 // acceptsGzip reports whether an Accept-Encoding header admits gzip: listed
 // (or "*") without q=0.
 func acceptsGzip(header string) bool {
-	for _, part := range strings.Split(header, ",") {
+	for part := range strings.SplitSeq(header, ",") {
 		coding, params, _ := strings.Cut(part, ";")
 		coding = strings.ToLower(strings.TrimSpace(coding))
 		if coding != "gzip" && coding != "*" {

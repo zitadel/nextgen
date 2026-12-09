@@ -55,6 +55,9 @@ function handBack(): string {
  * - `results` is where this run's trajectories, check results and logs go,
  *   laid out the way the report reads them
  *   (`<journey>/<config>/<scenario>/r<repeat>`).
+ * - `snapshots` sits beside `results` as `r<repeat>-schemas`, is never mounted
+ *   into the container, and holds the schema snapshots the host copies out of
+ *   the workspace, so the container cannot plant links where the host writes.
  * - `agent` is the running container's agent server, stopped when the file is
  *   done. Starting it also puts the journey's starting app in the workspace,
  *   when it has one, and records which model, CLI and skill the run had.
@@ -66,6 +69,7 @@ export const test = base.extend<{
   dir: string;
   workspace: string;
   results: string;
+  snapshots: string;
   agent: AgentClient;
 }>({
   scenario: [
@@ -119,6 +123,15 @@ export const test = base.extend<{
       if (settings.stages !== undefined) {
         await writeFile(join(dir, "stages-run.json"), JSON.stringify([...settings.stages]));
       }
+      await use(dir);
+    },
+    { scope: "file" },
+  ],
+  snapshots: [
+    async ({ results }, use) => {
+      const dir = `${results}-schemas`;
+      await rm(dir, { recursive: true, force: true });
+      await mkdir(dir, { recursive: true });
       await use(dir);
     },
     { scope: "file" },

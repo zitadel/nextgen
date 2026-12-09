@@ -32,9 +32,7 @@ type teamMembershipStatements struct{ statement }
 
 func newTeamMembershipStatements(client queryExecutor) teamMembershipStatements {
 	return teamMembershipStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

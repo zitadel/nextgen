@@ -83,7 +83,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
+  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
   `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
@@ -169,7 +169,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
   and the files it looked in; there is no cloud default outside `setup`, and
-  the server is never read from `zitadel.json`. `zitadel env` shows what resolved and where
+  the server is never read from `zitadel.json`. `doctor` and `setup --dev-port` do use
+  `zitadel.json`'s `server` with `.zitadel/secret`, but only when `.env.development.local`
+  records no other `ZITADEL_URL`; otherwise `doctor` skips that request and `setup` refuses
+  with `E_VALIDATION`. `zitadel env` shows what resolved and where
   each value came from; `zitadel env add <name>` binds another environment to a
   project. The project it creates has never had a release, so the environment
   refuses sign-in until something is deployed to it: run the
@@ -262,6 +265,27 @@ nothing; `data.skills` and `data.directories` say what it added where.
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
     (`zitadel claim`). Existing members are read with `grant list`.
+- **Team members.** `zitadel team member add <team> <user>` adds an existing
+  user of the project to a team; `team member rm <team> <user>` removes one
+  and needs `--force` when non-interactive. Name the team by its name or id and
+  the user by their identifier or id; one the project does not hold fails with
+  `E_NOT_FOUND` before anything is asked.
+  - An identifier that users of more than one schema share fails with
+    `E_CONFLICT`: name the user by their id instead.
+  - An identifier of 256 characters or more once case is folded (`ß` counts
+    as `ss`) fails with `E_VALIDATION`, because the server searches only that
+    many: name the user by their id.
+  - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
+    who is not active fails with `E_CONFLICT`: reactivate the user first.
+    Deactivating a team removes its members, so `team member rm` on one
+    succeeds and changes nothing. A team that owns a project cannot be
+    deactivated.
+  - Both are idempotent: adding a member again, or removing a user who is not a
+    member, changes nothing.
+  - Removing the last member of a team that owns a project fails with
+    `E_CONFLICT`: add another member with `team member add` (in
+    `next_commands`), then retry.
+  - A team's members are read with `user list --filter team_id=equals:<team_id>`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
@@ -343,6 +367,28 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `${{ NAME }}` reference to a project variable is not a secret and may stay on
   argv (a connection's `client_secret` takes nothing else); write it in single
   quotes, since inside double quotes the shell reads `${` as its own expansion.
+- **Links.** A command follows a symbolic link in the project that points
+  to another place in the project, such as `AGENTS.md` linked to `CLAUDE.md`.
+  It refuses to read or write through a link that points outside the project,
+  as `E_VALIDATION` with `details.original.code` `ELINK`: replace the link with a real file or
+  folder. It never writes a credential through any link, even one inside the
+  project: a linked `.env*` file, `.zitadel` folder or `.zitadel/secret` is
+  refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
+  `logs` reads only that log, whatever `log_path` `.zitadel/local/runtime.json` holds, and
+  `logs --follow` refuses it when it is a link.
+  `stop`, `reset` and `start` signal the process a binary record names only when `ps` shows it
+  serving that folder's own `.zitadel/local/nextgen-data`, whatever `data_dir` the record holds;
+  otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
+  malformed (`E_VALIDATION`). A Docker record's container is the one named for its folder,
+  whatever `container_name` the record holds, so `stop` and `reset` remove no other container.
+  A record's server is `http://localhost:<port>`, whatever host its `server_url` names, so
+  `console` and `setup` send the local admin's password to no other host. `setup --server` reuses
+  a saved local admin only for `localhost`, `127.0.0.1` or `[::1]` on the recorded port, and only
+  while the server beside it is running; another loopback address or a stopped server's port gets
+  no password.
+  `.env.local` and the other secret `.env*` files are written owner-only
+  (`0600`). A project file that is a named pipe or a device is refused as
+  `E_VALIDATION` with `details.original.code` `ENOTFILE`.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;
@@ -616,6 +662,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
+  The diff never carries colour codes, and any other control character a file
+  holds is shown escaped, so a file cannot hide a line of the change.
   It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
@@ -1009,7 +1057,9 @@ local server is healthy once its `/readyz` answers, which takes its database
 answering too: `start` waits for that, and the commands that read a server
 treat one whose database does not answer as unhealthy. `stop`,
 `reset` and `status` read only the working directory's
-`.zitadel/local/`, so run them where `start` ran. On a local
+`.zitadel/local/`, so run them where `start` ran. `status --server local` asks
+whether the project has users only while that server is running; otherwise it
+sends nothing and leaves `next_actions` without the user-dependent steps. On a local
 server that hosts the platform project, `setup` attaches the project to the
 local admin's team and puts `console` in `data.next_commands`; when it finds
 no local admin for that server on the way up, it says so in the envelope's
@@ -1177,9 +1227,9 @@ endpoints), even a file the command
 does not change (`E_VALIDATION`, with each file and finding in
 `details.problems`), changing nothing; fix the files named, then run the command
 again. A schema whose `x-auth-methods` is not the shape the contract expects is
-such a file. They refuse to write or remove a file under `.zitadel/` whose path,
-through a symlink, resolves outside `.zitadel/`; reading still follows
-symlinks. They refuse
+such a file. They refuse to read, write or remove a file under `.zitadel/` whose
+path, through a symlink, resolves outside `.zitadel/`, and a `.zitadel` folder
+that is a link to a place outside the project. They refuse
 to disable a method a login flow still asks for, to change a method
 while a login flow has errors that prevent checking it, to enable password on a
 schema without `x-identifier`, to edit a value that is not the shape they edit,

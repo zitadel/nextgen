@@ -29,6 +29,7 @@ describe(`zitadel-cli skill journey: ${journey.name}`, () => {
       agent,
       workspace,
       results,
+      snapshots,
       scenario,
       skip,
       task,
@@ -45,7 +46,7 @@ describe(`zitadel-cli skill journey: ${journey.name}`, () => {
       }
 
       await converse(agent, stage, scenario, stageFile);
-      snapshotSchema(workspace, results, stage.id);
+      snapshotSchema(workspace, snapshots, stage.id);
       await runStageChecks(agent, stage, results, cliSpecOf(journey));
 
       if (scenario.skill) {

@@ -37,6 +37,10 @@ type AuthCheckSucceededRes interface {
 	authCheckSucceededRes()
 }
 
+type AuthConsentGrantedRes interface {
+	authConsentGrantedRes()
+}
+
 type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
@@ -51,6 +55,10 @@ type AuthRequestCreatedRes interface {
 
 type AuthRequestExchangeFailedRes interface {
 	authRequestExchangeFailedRes()
+}
+
+type AuthRequestRefusedRes interface {
+	authRequestRefusedRes()
 }
 
 type AuthSsoAuthorizationFailedRes interface {
@@ -91,6 +99,14 @@ type BuildReleaseRes interface {
 
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type ClaimChallengeCreatedRes interface {
+	claimChallengeCreatedRes()
+}
+
+type ClaimCompletedRes interface {
+	claimCompletedRes()
 }
 
 type CompleteProjectClaimRes interface {
@@ -699,6 +715,10 @@ type UserCreateFailedRes interface {
 
 type UserCreatedRes interface {
 	userCreatedRes()
+}
+
+type UserDeactivatedRes interface {
+	userDeactivatedRes()
 }
 
 type UserDeletedRes interface {

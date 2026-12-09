@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -763,12 +764,8 @@ func TestAuthorizePublicClient(t *testing.T) {
 	pkce := map[string]string{"client_id": "native", "code_challenge": challenge, "code_challenge_method": "S256"}
 	with := func(set map[string]string) map[string]string {
 		query := map[string]string{}
-		for k, v := range pkce {
-			query[k] = v
-		}
-		for k, v := range set {
-			query[k] = v
-		}
+		maps.Copy(query, pkce)
+		maps.Copy(query, set)
 		return query
 	}
 	tests := []struct {

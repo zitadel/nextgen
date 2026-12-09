@@ -39,7 +39,7 @@ const (
 type searchEntryStatements struct{ statement }
 
 func newSearchEntryStatements(client queryExecutor) searchEntryStatements {
-	return searchEntryStatements{statement: statement{client: client}}
+	return searchEntryStatements{client: client}
 }
 
 // SearchEntries implements [service.SearchEntryStatements].

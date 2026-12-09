@@ -11,7 +11,7 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | ------------------------ | -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `server.address`         | `NEXTGEN_SERVER_ADDRESS`         | `:8080`                                                             | Listen address                                                                                         |
 | `server.data_dir`        | `NEXTGEN_SERVER_DATA_DIR`        | `nextgen-data` next to the binary                                   | Local runtime data root                                                                                |
-| `server.master_keys`     | — (YAML only)                    | auto-generated RSA master key under `<server.data_dir>/master-keys` | Master keys that wrap each project's key encryption key (KEK); see [Encryption keys](#encryption-keys) |
+| `server.master_keys`     | — (YAML only)                    | auto-generated AES-256 master key under `<server.data_dir>/master-keys` | Master keys that wrap each project's key encryption key (KEK); see [Encryption keys](#encryption-keys) |
 | `server.generate_master_key` | `NEXTGEN_SERVER_GENERATE_MASTER_KEY` | `true`                                                          | Mint a master key when none is configured and the master key directory is empty; `false` (or `--disable-master-key-generation`) fails the start instead |
 | `server.console_enabled` | `NEXTGEN_SERVER_CONSOLE_ENABLED` | `true`                                                              | Serve embedded management console                                                                      |
 | `server.console_path`    | `NEXTGEN_SERVER_CONSOLE_PATH`    | `/ui/console`                                                       | Console URL prefix                                                                                     |
@@ -249,11 +249,13 @@ The hosted cloud calls it from a Vercel Cron Job
 | YAML key                          | Environment                               | Default             | Description                                     |
 | --------------------------------- | ----------------------------------------- | ------------------- | ----------------------------------------------- |
 | `instrumentation.service_name`    | `NEXTGEN_INSTRUMENTATION_SERVICE_NAME`    | `Zitadel`           | `service.name` of every span, metric and log    |
-| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span, metric and log |
+| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span and log         |
 
 - `service_version` tells deployments apart where many deployments ship one
   release, such as one per commit: a backend such as Datadog compares a
-  deployment with the one before it by this version.
+  deployment with the one before it by this version. Metrics leave it out:
+  as a metric tag it would start new series of every instrument with each
+  deployment.
 - A binary built with a commit stamped in also names it and the repository,
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.
@@ -521,20 +523,22 @@ server:
     # Each key is keyed by its ID; the ID identifies which key wrapped a value.
     master-key:
       use_for_encryption: true
-      # RSA private key inline as PEM (incl. OpenSSH) or JWK ...
-      private_key: |
-        -----BEGIN PRIVATE KEY-----
-        ...
-        -----END PRIVATE KEY-----
+      # An AES-256 key as a JWK inline ...
+      private_key: '{"kty":"oct","alg":"A256KW","use":"enc","k":"<32 random bytes, base64url>"}'
       # ... or point at a file instead of inlining:
-      # file: /etc/nextgen/keys/master-key.pem
+      # file: /etc/nextgen/keys/master-key.jwk
 ```
 
 Exactly one key must be marked `use_for_encryption: true`.
 
+Master keys are AES-256 (`A256KW` key wrap), which stays safe against a quantum computer. Legacy RSA keys (PEM incl.
+OpenSSH, or an RSA JWK) are still accepted so existing deployments keep decrypting, and the server warns while one is the
+encryption key; see [Rotating from an RSA master key](../operations/encryption-keys.md#rotating-from-an-rsa-master-key).
+
 For local development, leave `server.master_keys` unset and persist
-`server.data_dir`: the server generates an RSA master key at
-`<server.data_dir>/master-keys/master-key.pem` and reuses it on subsequent starts.
+`server.data_dir`: the server generates an AES-256 master key at
+`<server.data_dir>/master-keys/master-key.jwk` and reuses it on subsequent starts. A data directory that already holds
+the RSA `master-key.pem` an older server generated keeps using it.
 
 For anything else, turn that generation off with `server.generate_master_key: false` (or
 `--disable-master-key-generation`, which outranks the file and the environment). A start with no key then fails with an
