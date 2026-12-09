@@ -15,6 +15,7 @@ import splitRightTemplate from "./__fixtures__/legacy-designs/split-right.liquid
 import splitTemplate from "./__fixtures__/legacy-designs/split.liquid";
 import { armAssetFallbacks } from "./asset-fallback.js";
 import { createLiquidEngine } from "./liquid.js";
+import { prepareContext } from "./prepare-context.js";
 import { createSanitiser } from "./sanitiser/index.js";
 
 const sanitiser = await createSanitiser();
@@ -23,6 +24,7 @@ const locale: Record<string, string> = {
   "identifier.title": "Sign in",
   "identifier.field.email": "Work email",
   "submit.continue": "Continue",
+  "sso.continue_with": "Continue with {name}",
 };
 
 const step: CreateFlow201Step = {
@@ -41,18 +43,31 @@ const LEGACY_TEMPLATES: Record<string, string> = {
 async function render(design: string, branding: Record<string, string>): Promise<HTMLElement> {
   const template = LEGACY_TEMPLATES[design];
   if (template === undefined) throw new Error(`no legacy fixture for ${design}`);
-  const html = (await createLiquidEngine({ locale })).parseAndRenderSync(template, {
-    step: { name: step.name, texts: { title_key: "identifier.title" } },
-    fields: step.fields,
-    actions: step.actions,
-    gates: [],
-    messages: [],
-    errors: [],
-    identity: null,
-    branding,
-    loading: false,
-    challenge: null,
-  });
+  const engine = await createLiquidEngine({ locale });
+  const html = engine.parseAndRenderSync(
+    template,
+    prepareContext(
+      engine,
+      {
+        step: { name: step.name, texts: { title_key: "identifier.title" } },
+        fields: step.fields,
+        actions: step.actions,
+        gates: {},
+        messages: [],
+        errors: [],
+        identity: null,
+        branding,
+        loading: false,
+        challenge: null,
+        sso_providers: [],
+        identifier: null,
+        consent: null,
+        client: null,
+        pending_action: null,
+      },
+      locale,
+    ),
+  );
   const root = document.createElement("div");
   root.innerHTML = sanitiser.sanitise(html);
   document.body.append(root);

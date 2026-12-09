@@ -8,14 +8,14 @@
       the errors above the actions.
     {% endcomment %}
     {% for message in messages %}
-      {% atom tag: "zl-alert", from: message %}
+      {% atom tag: "zl-alert", from: message.props %}
     {% endfor %}
 
     {% assign recover = actions | where: "name", "recover" | first %}
     {% assign password_field = fields | where: "type", "password" | first %}
     {% comment %}
       The account the step signs in to, when the visitor named it earlier
-      (`identifier`, which the engine sends on a password step). The template
+      (`identifier`, which the engine sends on a password step). The engine
       decides what `<zl-account>` shows on each step:
       - action: the step's `back`, which returns to the step that collected the
         identifier. A step with its own way out to sign-in (the SSO conflict
@@ -25,7 +25,7 @@
         under the register purpose), since no account exists yet.
     {% endcomment %}
     {% if identifier and identifier.value != blank %}
-      {% atom tag: "zl-account", from: identifier %}
+      {% atom tag: "zl-account", from: identifier.props %}
     {% endif %}
 
     {% comment %}
@@ -48,25 +48,29 @@
       first button: nobody is asked to allow a client they are not shown.
     {% endcomment %}
     {% if consent %}
-      {% atom tag: "zl-consent", from: consent %}
+      {% atom tag: "zl-consent", from: consent.props %}
     {% endif %}
 
     <div class="zl-field-group">
     {% for f in fields %}
       {% case f.type %}
       {% when 'checkbox' %}
-        {% atom tag: "zl-checkbox", from: f %}
+        {% atom tag: "zl-checkbox", from: f.props %}
       {% when 'select' %}
-        {% atom tag: "zl-select", from: f %}
+        {% atom tag: "zl-select", from: f.props %}
       {% else %}
-        {% atom tag: "zl-field", from: f %}
+        {% atom tag: "zl-field", from: f.props %}
       {% endcase %}
     {% endfor %}
 
     {% if errors and errors.size > 0 %}
       {% for err in errors %}
         {% if err | formLevelError %}
-          {% atom tag: "zl-alert", from: err %}
+          <zl-alert data-zl-step-error{% if err.props.heading %} heading="{{ err.props.heading }}"{% endif %}>{{ err.props.words }}
+            {%- if err.detail %}<span slot="detail">{{ err.detail }}</span>{% endif -%}
+            {%- if err.uri %}<a slot="link" href="{{ err.uri }}" target="_blank" rel="noopener noreferrer">{{ "error.more_info" | t }}</a>{% endif -%}
+          </zl-alert>
+
         {% endif %}
       {% endfor %}
     {% endif %}
@@ -86,7 +90,7 @@
 
     {% for a in actions %}
       {% if a.primary %}
-        {% atom tag: "zl-button", from: a %}
+        {% atom tag: "zl-button", from: a.props %}
       {% endif %}
     {% endfor %}
 
@@ -97,19 +101,19 @@
       step carries no providers, so this costs a shipped flow nothing.
     {% endcomment %}
     {% if sso_providers and sso_providers.size > 0 %}
-      {% atom tag: "zl-sso-providers", from: sso_providers %}
+      {% atom tag: "zl-sso-providers", from: sso_props %}
     {% endif %}
 
     {% for a in actions %}
       {% unless a.primary or a.kind == 'back' or a.name == 'passkey' or a.name == 'register' or a.name == 'sign_in' or a.name == 'recover' %}
-        {% atom tag: "zl-button", from: a %}
+        {% atom tag: "zl-button", from: a.props %}
       {% endunless %}
     {% endfor %}
 
     {% assign passkey = actions | where: "name", "passkey" | first %}
     {% if passkey %}
       {% unless passkey.primary %}
-        {% atom tag: "zl-button", from: passkey, type: nil, size: nil %}
+        {% atom tag: "zl-button", from: passkey.props, type: nil, size: nil %}
       {% endunless %}
     {% endif %}
 
@@ -140,7 +144,7 @@
 
     {% if challenge %}
       {% if challenge.method == "passkey" or challenge.method == "passkey_register" %}
-        {% atom tag: "zl-passkey", from: challenge %}
+        {% atom tag: "zl-passkey", from: challenge.props %}
       {% endif %}
     {% endif %}
 

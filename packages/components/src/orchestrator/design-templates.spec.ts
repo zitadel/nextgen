@@ -18,11 +18,15 @@ import { describe, expect, it } from "vitest";
 import heroTemplate from "./__fixtures__/legacy-designs/hero.liquid";
 import splitRightTemplate from "./__fixtures__/legacy-designs/split-right.liquid";
 import splitTemplate from "./__fixtures__/legacy-designs/split.liquid";
+import type { Liquid } from "liquidjs";
+
 import { createLiquidEngine, localiseFlowErrorKeys } from "./liquid.js";
 import { en } from "./locales/en.js";
 import { mandatoryGatesMarkerComment, patchMandatoryGates } from "./mandatory-gates.js";
+import { prepareContext, type PreparedContext } from "./prepare-context.js";
 import { createSanitiser } from "./sanitiser/index.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
+import type { LiquidContext } from "./template-context.js";
 
 const sanitiser = await createSanitiser();
 
@@ -73,6 +77,15 @@ const context = {
   challenge: null,
 };
 
+// The context as the engine prepares it before a render: the props of each atom.
+function prepared(
+  engine: Liquid,
+  ctx: Record<string, unknown>,
+  dictionary: Record<string, string> = locale,
+): PreparedContext {
+  return prepareContext(engine, ctx as unknown as LiquidContext, dictionary);
+}
+
 const LEGACY_TEMPLATES: Record<string, string> = {
   split: splitTemplate,
   "split-right": splitRightTemplate,
@@ -95,7 +108,7 @@ function templateFor(design: string): string {
 
 async function renderDesign(design: string): Promise<string> {
   const engine = await createLiquidEngine({ locale });
-  const rendered = engine.parseAndRenderSync(templateFor(design), context);
+  const rendered = engine.parseAndRenderSync(templateFor(design), prepared(engine, context));
   const sanitised = sanitiser.sanitise(rendered);
   return patchMandatoryGates(sanitised, step, locale);
 }
@@ -143,7 +156,9 @@ describe("account chip", () => {
 
   async function chip(design: string, data: Record<string, unknown>): Promise<Element | null> {
     const engine = await createLiquidEngine({ locale });
-    const html = sanitiser.sanitise(engine.parseAndRenderSync(templateFor(design), data));
+    const html = sanitiser.sanitise(
+      engine.parseAndRenderSync(templateFor(design), prepared(engine, data)),
+    );
     const doc = document.createElement("template");
     doc.innerHTML = html;
     return doc.content.querySelector('zl-account[data-testid="zitadel-account"]');
@@ -209,10 +224,13 @@ describe("branding design catalog", () => {
 
       it("renders no visible control for a kind: back action (gesture-only)", async () => {
         const engine = await createLiquidEngine({ locale });
-        const rendered = engine.parseAndRenderSync(templateFor(design), {
-          ...context,
-          actions: [...step.actions, { name: "back", kind: "back", text_key: "action.back" }],
-        });
+        const rendered = engine.parseAndRenderSync(
+          templateFor(design),
+          prepared(engine, {
+            ...context,
+            actions: [...step.actions, { name: "back", kind: "back", text_key: "action.back" }],
+          }),
+        );
         const html2 = sanitiser.sanitise(rendered);
         // Back-navigation is gesture-only (ADR 022): the template renders no
         // control for the action, and the kind-based exclusion keeps it out
@@ -227,13 +245,16 @@ describe("branding design catalog", () => {
   // type a value the server refuses on submit.
   it.each([...BRANDING_DESIGNS])("%s renders a read_only field read-only", async (design) => {
     const engine = await createLiquidEngine({ locale });
-    const rendered = engine.parseAndRenderSync(templateFor(design), {
-      ...context,
-      fields: [
-        { ...step.fields[0], value: "alice@example.com", read_only: true },
-        { name: "given_name", type: "text", text_key: "identifier.field.email" },
-      ],
-    });
+    const rendered = engine.parseAndRenderSync(
+      templateFor(design),
+      prepared(engine, {
+        ...context,
+        fields: [
+          { ...step.fields[0], value: "alice@example.com", read_only: true },
+          { name: "given_name", type: "text", text_key: "identifier.field.email" },
+        ],
+      }),
+    );
     const fields = sanitiser.sanitise(rendered).match(/<zl-field\b[^>]*>/g) ?? [];
 
     expect(fields).toHaveLength(2);
@@ -254,7 +275,7 @@ describe("branding design catalog", () => {
     async function render(ctx: Record<string, unknown>): Promise<string> {
       const engine = await createLiquidEngine({ locale });
       const { template } = getDefaultBrandingConfig(design);
-      return sanitiser.sanitise(engine.parseAndRenderSync(template, ctx));
+      return sanitiser.sanitise(engine.parseAndRenderSync(template, prepared(engine, ctx)));
     }
 
     it("renders the provider atom with the step's providers", async () => {
@@ -345,8 +366,11 @@ describe("branding design catalog", () => {
         const ctx = { ...context, errors };
         const rendered =
           design === "default.liquid"
-            ? engine.renderFileSync(TEMPLATE_NAMES.default, ctx)
-            : engine.parseAndRenderSync(getDefaultBrandingConfig(design).template, ctx);
+            ? engine.renderFileSync(TEMPLATE_NAMES.default, prepared(engine, ctx, engineLocale))
+            : engine.parseAndRenderSync(
+                getDefaultBrandingConfig(design).template,
+                prepared(engine, ctx, engineLocale),
+              );
         return sanitiser.sanitise(rendered);
       }
 
@@ -380,12 +404,16 @@ describe("branding design catalog", () => {
     const noAssets = { ...context, branding: {} };
     for (const design of ["split", "split-right"]) {
       const template = legacyTemplate(design);
-      const bare = sanitiser.sanitise(engine.parseAndRenderSync(template, noAssets));
+      const bare = sanitiser.sanitise(
+        engine.parseAndRenderSync(template, prepared(engine, noAssets)),
+      );
       // An empty brand pane renders the whole design as a lonely off-centre
       // card; the decorative panel must survive the sanitiser.
       expect(bare, design).toContain("zl-split__placeholder");
 
-      const branded = sanitiser.sanitise(engine.parseAndRenderSync(template, context));
+      const branded = sanitiser.sanitise(
+        engine.parseAndRenderSync(template, prepared(engine, context)),
+      );
       expect(branded, design).not.toContain("zl-split__placeholder");
     }
   });
@@ -407,7 +435,7 @@ describe("branding design catalog", () => {
     for (const design of ["split", "split-right"]) {
       const template = legacyTemplate(design);
       const html = patchMandatoryGates(
-        sanitiser.sanitise(engine.parseAndRenderSync(template, heroOnly)),
+        sanitiser.sanitise(engine.parseAndRenderSync(template, prepared(engine, heroOnly))),
         step,
         locale,
       );
@@ -451,7 +479,9 @@ describe("branding design catalog", () => {
       messages: [{ level: "info", text_key: "notice.user_not_found" }],
     };
     for (const design of BRANDING_DESIGNS) {
-      const html = sanitiser.sanitise(engine.parseAndRenderSync(templateFor(design), withNotice));
+      const html = sanitiser.sanitise(
+        engine.parseAndRenderSync(templateFor(design), prepared(engine, withNotice)),
+      );
       expect(html, design).toContain(
         '<zl-alert severity="info" data-zl-step-message="">No account</zl-alert>',
       );
@@ -500,12 +530,11 @@ describe("the consent step's summary in the shipped designs", () => {
 
   for (const design of BRANDING_DESIGNS) {
     it(`${design}: who asks, where the answer goes and what for, before the answers`, async () => {
-      const engine = await createLiquidEngine({
-        locale: { ...en, "consent.scope.user.read": "Read users" },
-      });
+      const dictionary = { ...en, "consent.scope.user.read": "Read users" };
+      const engine = await createLiquidEngine({ locale: dictionary });
       const doc = document.createElement("template");
       doc.innerHTML = sanitiser.sanitise(
-        engine.parseAndRenderSync(templateFor(design), consentStep),
+        engine.parseAndRenderSync(templateFor(design), prepared(engine, consentStep, dictionary)),
       );
       const summaries = doc.content.querySelectorAll("zl-consent");
       expect(summaries).toHaveLength(1);
@@ -542,10 +571,13 @@ describe("the consent step's summary in the shipped designs", () => {
       const render = (client: Record<string, unknown>) => {
         const doc = document.createElement("template");
         doc.innerHTML = sanitiser.sanitise(
-          engine.parseAndRenderSync(templateFor(design), {
-            ...consentStep,
-            consent: { ...consentStep.consent, client },
-          }),
+          engine.parseAndRenderSync(
+            templateFor(design),
+            prepared(engine, {
+              ...consentStep,
+              consent: { ...consentStep.consent, client },
+            }),
+          ),
         );
         return doc.content.querySelector("zl-consent")!;
       };
@@ -570,7 +602,9 @@ describe("the consent step's summary in the shipped designs", () => {
   it("no shipped design shows the summary on a step that asks for no consent", async () => {
     const engine = await createLiquidEngine({ locale });
     for (const design of BRANDING_DESIGNS) {
-      const html = sanitiser.sanitise(engine.parseAndRenderSync(templateFor(design), context));
+      const html = sanitiser.sanitise(
+        engine.parseAndRenderSync(templateFor(design), prepared(engine, context)),
+      );
       expect(html, design).not.toContain("zl-consent");
     }
   });

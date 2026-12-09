@@ -27,9 +27,11 @@ release rather than publishing another. Roll back a deployment with
   `<style>`, no inline event handlers — theming happens through design
   tokens, not template CSS.
 - User-facing copy goes through translation keys: `{{ "key" | t }}`.
-- Write a consent summary or a field with `{% atom tag: "zl-field", from: f %}`
+- Write a consent summary or a field with `{% atom tag: "zl-field", from: f.props %}`
   instead of every attribute by hand; add an attribute after `from:` to
   override it (`nil` removes it).
+  The engine prepares `props` for each field, action, identifier, consent,
+  challenge and message, so the template reads those.
 - Keep the trailing `{% mandatory_gates %}` tag: it appends any required
   field and the primary action your template left out, so the step stays
   submittable.

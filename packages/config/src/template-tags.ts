@@ -9,7 +9,7 @@ export const MANDATORY_GATES_TAG = "mandatory_gates";
 
 /**
  * The `{% atom %}` tag, which draws one `<zl-*>` atom from a step's data
- * (`tag: "zl-consent", from: consent`) instead of the template writing each
+ * (`tag: "zl-consent", from: consent.props`) instead of the template writing each
  * attribute.
  */
 export const ATOM_TAG = "atom";
