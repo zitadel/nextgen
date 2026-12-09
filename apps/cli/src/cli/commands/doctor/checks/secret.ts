@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createZitadelClient, Origins, ProjectService } from "@/lib/backend";
 import { Dotenv } from "@/lib/environment";
 import { Project } from "@/lib/project";
+import { LocalRuntime } from "@/lib/server";
 import { Runtime } from "@/lib/runtime";
 
 import { AbstractSanityCheck, type CheckContext } from "./types";
@@ -60,7 +61,7 @@ export class SecretCheck extends AbstractSanityCheck {
     const project = await new ProjectService(
       createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: await Project.at(ctx.cwd).server(),
+        baseUrl: await LocalRuntime.addressFor(ctx.cwd, await Project.at(ctx.cwd).server()),
         token: projectSecret,
         signal: ctx.signal,
       }),

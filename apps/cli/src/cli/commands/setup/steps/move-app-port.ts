@@ -177,7 +177,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         : [];
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: source,
+        baseUrl: await LocalRuntime.addressFor(this.deps.cwd, source),
         token: secret.data.project_secret,
         signal: this.deps.signal,
       });

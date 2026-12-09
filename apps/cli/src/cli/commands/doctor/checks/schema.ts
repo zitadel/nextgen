@@ -2,6 +2,7 @@ import { createZitadelClient, IdpService } from "@/lib/backend";
 import { isCancellation } from "@/lib/errors";
 import { DEPLOYED_DEPENDENT_RULE } from "@/lib/publish/steps/validate";
 import { Runtime } from "@/lib/runtime";
+import { LocalRuntime } from "@/lib/server";
 import { CONFIG_DIRECTORIES, DiskStore, type Issue, ZitadelConfig } from "@/lib/zitadel";
 
 import { AbstractSanityCheck, type CheckContext, type CheckOutcome } from "./types";
@@ -188,7 +189,7 @@ export class SchemaCheck extends AbstractSanityCheck {
       const secret = await Project.at(ctx.cwd).secret();
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: await Project.at(ctx.cwd).server(),
+        baseUrl: await LocalRuntime.addressFor(ctx.cwd, await Project.at(ctx.cwd).server()),
         token: secret.data.project_secret,
         signal: ctx.signal,
       });

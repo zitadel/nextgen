@@ -775,7 +775,7 @@ describe("claim", () => {
     // handlers match any origin, so they would otherwise swallow the stub's
     // claim routes and `onUnhandledRequest: "error"` would reject `/readyz`.
     beforeEach(() => {
-      server.use(http.all(/^http:\/\/localhost:\d+\//, () => passthrough()));
+      server.use(http.all(/^http:\/\/127\.0\.0\.1:\d+\//, () => passthrough()));
     });
 
     it("points at `zitadel start` when no local runtime is reachable", async ({
