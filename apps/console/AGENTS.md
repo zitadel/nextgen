@@ -66,6 +66,8 @@ between files are the sign the component is missing.
   `requireProjectScope` in loaders, `useRequiredProjectScope` in components.
 - A screen's route declares `staticData.view` (`list`, `details` or `none`),
   which its page views carry; `src/analytics/page-views.spec.ts` fails without.
+- Keep a screen's tabs in its address and declare them in `staticData.tabs`,
+  so a link opens the tab and its page views carry it (ADR 0008 §1).
 - Never scope a management call with `getConsoleProjectId()`: that is the
   project the console signs into, not the one being managed.
 - A project's sidebar lists its screens; opened without a selection, a screen

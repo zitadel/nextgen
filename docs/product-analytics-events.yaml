@@ -89,7 +89,9 @@ properties:
   tab:
     type: string
     values: [sign_in_methods, identity_providers, overview, authentication, active, deactivated]
-    description: The selected tab, on pages with tracked tabs.
+    description: >-
+      The open tab, on a page that keeps its tabs in its address: Authentication,
+      a user's details, and Teams, whose tabs are its status filter.
   placement:
     type: string
     values: [hero, showcase, footer]
@@ -740,11 +742,12 @@ components:
         status: emitted
         plan: "#2233"
         trigger: >-
-          A navigation that changed the path has resolved; a change of the
-          search alone sends nothing. Who sends it, and what Mixpanel stores
-          beside these properties, is Console ADR 0008's.
+          A navigation that changed the path, or the tab of a page that keeps
+          its tabs in its address, has resolved; any other change of the search
+          sends nothing. Who sends it, and what Mixpanel stores beside these
+          properties, is Console ADR 0008's.
         destinations: [mixpanel]
-        properties: [page, view, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
+        properties: [page, view, tab, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
         status: planned
         plan: "#2233"
@@ -752,11 +755,15 @@ components:
         destinations: [mixpanel]
         properties: [page]
       selected_project:
-        status: planned
+        status: emitted
         plan: "#2233"
-        trigger: A project is picked in the selector.
+        trigger: >-
+          The person moved from one signed-in page to another that holds a
+          different project, however they chose it: the selector, the Projects
+          list, search or a link. `page` is the page they chose it on. Going
+          up to the root's own screens sends nothing. Sent like `viewed_page`.
         destinations: [mixpanel]
-        properties: [page]
+        properties: [page, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
       clicked_create_button:
         status: planned
         plan: "#2233"

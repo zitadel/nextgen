@@ -1455,6 +1455,27 @@ describe("user detail", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
+  it("keeps the open tab in the address, so a link opens it", async () => {
+    stub();
+    const router = await renderDetail();
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
+    expect(router.state.location.search).toMatchObject({ tab: "authentication" });
+
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(router.state.location.search).not.toHaveProperty("tab");
+
+    await act(async () => {
+      router.history.push(`${scopedPath(`/users/${USER_ID}`)}&tab=authentication`);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Authentication" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+  });
+
   it("locks the fields while a save is in flight", async () => {
     // A reload follows the save and resets the draft, so typing meanwhile
     // would be lost.
