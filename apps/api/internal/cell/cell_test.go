@@ -1,8 +1,10 @@
 package cell
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -116,5 +118,28 @@ func TestACellAnswersItsHealthChecksItself(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
+// TestAServerWithNowhereToRelayToSaysSo: a cell or control plane with no
+// base fails every relay, so it logs an error at start.
+func TestAServerWithNowhereToRelayToSaysSo(t *testing.T) {
+	var logged atomic.Int32
+	previous := slog.Default()
+	slog.SetDefault(slog.New(countingHandler{msg: "cell: no NEXTGEN_CELL_BASE or NEXTGEN_CELL_BASES: every relay to another server fails", n: &logged}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	for _, c := range []struct {
+		cfg  Config
+		logs int32
+	}{
+		{Config{Self: "eu1"}, 1},
+		{Config{Cells: []string{"eu1"}}, 1},
+		{Config{Self: "eu1", Base: "https://auth.example.test"}, 0},
+		{Config{Cells: []string{"eu1"}, Bases: map[string]string{"eu1": "http://eu1.internal"}}, 0},
+		{Config{}, 0},
+	} {
+		logged.Store(0)
+		wrap(c.cfg, http.NotFoundHandler())
+		assert.Equal(t, c.logs, logged.Load(), "%+v", c.cfg)
 	}
 }

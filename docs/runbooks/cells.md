@@ -82,7 +82,9 @@ Every server reads its database and master key as a single server does
 - **`NEXTGEN_CELL_BASE`** is where a server sends a request for another:
   `Base + "/" + id`, which the edge routes (below). With `NEXTGEN_CELL_BASES`
   a server goes straight to the origin named there instead, which skips the
-  edge on an internal network.
+  edge on an internal network. A server with neither (and not on Vercel,
+  where `VERCEL_URL` is the base) logs `no NEXTGEN_CELL_BASE or
+  NEXTGEN_CELL_BASES` at start and answers every relay 502.
 - `NEXTGEN_CELL_BYPASS` is Vercel's deployment-protection bypass; leave it
   unset elsewhere.
 - `NEXTGEN_CELL_HOP_KEY` lets a cell hold only its own derived key instead of

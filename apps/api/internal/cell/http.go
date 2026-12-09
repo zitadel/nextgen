@@ -72,6 +72,9 @@ func keepRedirect(*http.Request, []*http.Request) error { return http.ErrUseLast
 // cell (controlPlane). Anything else gets next as it is.
 func wrap(cfg Config, next http.Handler) http.Handler {
 	region := servingRegion()
+	if (cfg.IsCell() || cfg.IsControlPlane()) && cfg.Base == "" && len(cfg.Bases) == 0 {
+		slog.Error("cell: no NEXTGEN_CELL_BASE or NEXTGEN_CELL_BASES: every relay to another server fails")
+	}
 	switch {
 	case cfg.IsCell():
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
