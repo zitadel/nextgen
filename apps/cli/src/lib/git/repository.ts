@@ -1,7 +1,6 @@
 import { realpath } from "node:fs/promises";
 
-import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { GitDidNotStartError, RepositoryError } from "./errors";
 import { Git } from "./git";
 import type { Operation } from "./operation";
@@ -61,15 +60,10 @@ export class Repository {
    * @throws {RepositoryError} When git refuses for a reason other than there being no repository.
    */
   static async open(dir: string): Promise<Repository | null> {
-    const real = await realpath(dir).catch((error: unknown) => {
-      if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
-        return undefined;
-      }
-      throw error;
-    });
-    if (real === undefined) {
+    if ((await File.of(dir).stat()) === undefined) {
       return null;
     }
+    const real = await realpath(dir);
     const result = await new Git(real)
       .with({ LC_ALL: "C" })
       .run(["rev-parse", "--show-prefix"], [128])

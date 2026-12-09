@@ -70,8 +70,7 @@ async function pullRequestTitle(path: string | undefined): Promise<string | unde
     return undefined;
   }
   try {
-    const text = await File.of(path).readIfExists();
-    const event: unknown = JSON.parse(text ?? "");
+    const event: unknown = JSON.parse((await File.of(path).readIfExists()) ?? "");
     if (!isObject(event) || !isObject(event.pull_request)) {
       return undefined;
     }

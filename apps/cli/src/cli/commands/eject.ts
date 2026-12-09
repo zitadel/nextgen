@@ -104,11 +104,10 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   const backedUp: string[] = [];
 
   for (const rel of actions.markedFiles) {
-    const entry = await present(rel);
-    if (entry === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = entry.isFile ? ((await folder.readIfReadable(rel)) ?? "") : "";
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     if (!Orca.isManaged(contents)) {
       preserved.push(rel);
       continue;
@@ -157,11 +156,10 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.guidanceFiles) {
-    const entry = await present(rel);
-    if (entry === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = entry.isFile ? ((await folder.readIfReadable(rel)) ?? "") : "";
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     const stripped = removeGuidanceSection(contents);
     if (stripped === contents) {
       continue;

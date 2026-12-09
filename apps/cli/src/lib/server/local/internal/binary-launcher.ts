@@ -510,24 +510,10 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
  * this is the CLI's own log in its data folder, which it only reads.
  */
 export class AppendedLog {
-  /**
-   * The log file's path.
-   */
   private readonly path: string;
-  /**
-   * Turns bytes into text, keeping a character cut in two until its rest arrives.
-   */
   private readonly decoder = new StringDecoder("utf8");
-  /**
-   * How many bytes of the file have been read.
-   */
   private offset = 0;
 
-  /**
-   * Follows a log file from its start.
-   *
-   * @param path - The log file. It need not exist yet.
-   */
   constructor(path: string) {
     this.path = path;
   }

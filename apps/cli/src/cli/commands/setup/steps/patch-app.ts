@@ -86,11 +86,10 @@ export class PatchApp extends WizardStep<
    */
   async run(needs: Needs): Promise<Fact<"patched" | "envFilesBefore" | "patching">> {
     const { framework, patchContext, patcher, project } = needs;
-    const folder = Folder.of(this.deps.cwd);
     const envFilesBefore: ReadonlyMap<string, Buffer | undefined> = new Map(
       await Promise.all(
         CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, Buffer | undefined]> => {
-          return [file, await folder.readBytesIfExists(file)];
+          return [file, await Folder.of(this.deps.cwd).readBytesIfExists(file)];
         }),
       ),
     );
@@ -173,10 +172,9 @@ export class PatchApp extends WizardStep<
    */
   private async rollBack(envFilesBefore: ReadonlyMap<string, Buffer | undefined>): Promise<void> {
     if (!this.deps.dryRun) {
-      const folder = Folder.of(this.deps.cwd);
       for (const marker of SETUP_MARKERS) {
         try {
-          await folder.remove(marker, { force: true });
+          await Folder.of(this.deps.cwd).remove(marker, { force: true });
         } catch (error) {
           warnings.report(
             `Could not remove ${marker} after the failed setup (${errorMessage(error)}); a rerun may refuse to start until it is removed.`,
@@ -186,9 +184,9 @@ export class PatchApp extends WizardStep<
       for (const [file, content] of envFilesBefore) {
         try {
           if (content === undefined) {
-            await folder.remove(file, { force: true });
+            await Folder.of(this.deps.cwd).remove(file, { force: true });
           } else {
-            await folder.writeText(file, content);
+            await Folder.of(this.deps.cwd).writeText(file, content);
           }
         } catch (error) {
           warnings.report(

@@ -45,16 +45,6 @@ type ScaffoldFileRow = {
 export class ManagedFilesCheck implements SanityCheck {
   readonly name = "managed-files";
 
-  /**
-   * Classifies every managed file as present, missing, edited or adopted, from the
-   * manifest when the app has one and from the templates when it does not.
-   *
-   * @param ctx - The project to inspect.
-   * @returns Whether the files are all there, with the per-file classification.
-   * @remarks A managed path that cannot be read, because it passes a link out of the
-   *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
-   *   stop the rest.
-   */
   async run(ctx: CheckContext): Promise<CheckOutcome> {
     const manifest = await Orca.readManifest(ctx.cwd);
     const evaluated = manifest
@@ -220,9 +210,6 @@ export class ManagedFilesCheck implements SanityCheck {
    *
    * @param ctx - The project to repair.
    * @returns Once the files are restored, or once the preview is made on a dry run.
-   * @remarks A managed path that cannot be read, because it passes a link out of the
-   *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
-   *   stop the rest.
    */
   async fix(ctx: CheckContext): Promise<void> {
     const manifest = await Orca.readManifest(ctx.cwd);
@@ -337,9 +324,6 @@ type BoundaryConflict = {
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest, or `undefined` for an app that has none.
  * @returns Each retired file found, with whether `--fix` may delete it.
- * @remarks A retired path that cannot be read, because it passes a link out of the
- *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
- *   stop the rest.
  */
 async function detectBoundaryConflicts(
   actions: EjectActions,
@@ -450,9 +434,6 @@ async function materializeManifest(
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns One row per recorded file, in manifest mode.
- * @remarks A recorded path that cannot be read, because it passes a link out of the
- *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
- *   stop the rest.
  */
 async function evaluateManifest(
   cwd: string,
@@ -483,9 +464,6 @@ async function evaluateManifest(
  * @param ctx - The project to inspect.
  * @returns One row per expected file, in template mode, or `undefined` when the framework or
  *   renderer cannot be resolved.
- * @remarks An expected path that cannot be read, because it passes a link out of the
- *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
- *   stop the rest.
  */
 async function evaluateTemplates(
   ctx: CheckContext,
@@ -554,9 +532,6 @@ function stateFor(contents: string | undefined, hash: string | undefined): Scaff
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns The recorded paths with no file.
- * @remarks A recorded path that cannot be read, because it passes a link out of the
- *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
- *   stop the rest.
  */
 async function missingManifestPaths(cwd: string, manifest: ScaffoldManifest): Promise<string[]> {
   const missing: string[] = [];

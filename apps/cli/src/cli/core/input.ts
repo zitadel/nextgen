@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
@@ -517,7 +516,7 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const content = await File.of(resolve(path))
+      const content = await File.of(path)
         .readIfExists({ maxBytes: 8_000_000 })
         .catch((error: unknown) => {
           if (isErrno(error, "EFBIG") || isErrno(error, "EISDIR") || isErrno(error, "ENOTFILE")) {

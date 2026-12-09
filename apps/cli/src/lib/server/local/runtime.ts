@@ -128,10 +128,6 @@ export type BinaryRuntimeMetadata = RuntimeMetadataBase & {
   backend: "binary";
   pid: number;
   command: string;
-  /**
-   * The server's log. A record read back names the log of the directory it was read from,
-   * whatever path the file holds: a project's own record must not send `logs` to another file.
-   */
   log_path: string;
   server_package: string;
   server_version: string;
@@ -450,7 +446,7 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
   }
 
   const parsed = parseJsonObject(raw, LOCAL_RUNTIME_FILE);
-  return await normalizeRuntimeMetadata(parsed, cwd);
+  return normalizeRuntimeMetadata(parsed, cwd);
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {

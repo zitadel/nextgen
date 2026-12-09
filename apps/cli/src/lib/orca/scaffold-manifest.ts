@@ -55,8 +55,6 @@ export class ScaffoldManifestFile {
         return undefined;
       }
       for (const [key, entry] of Object.entries(scaffold.files)) {
-        // A key must name a file inside the project: relative, and never climbing out
-        // with `..`, on either platform's spelling.
         if (
           key === "" ||
           posix.isAbsolute(key) ||
@@ -156,13 +154,7 @@ export class ScaffoldManifestFile {
     });
   }
 
-  /**
-   * Normalizes an absolute or relative path to a cwd-relative posix key.
-   *
-   * @param cwd - The project directory.
-   * @param path - An absolute path, or one relative to `cwd`.
-   * @returns The path relative to `cwd`, with `/` between segments.
-   */
+  /** Normalizes an absolute or relative path to a cwd-relative posix key. */
   private static relativePosix(cwd: string, path: string): string {
     const rel = isAbsolute(path) ? relative(cwd, path) : path;
     return rel.split(sep).join("/");

@@ -169,8 +169,7 @@ export class Cache {
       return {};
     }
     try {
-      const text = await File.of(this.file).readIfExists();
-      const parsed: unknown = JSON.parse(text ?? "");
+      const parsed: unknown = JSON.parse((await File.of(this.file).readIfExists()) ?? "");
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
         return {};
       }

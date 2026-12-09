@@ -124,14 +124,6 @@ export class SignInStore {
     }
   }
 
-  /**
-   * Takes the lock, waiting for it with a growing pause until the run is aborted.
-   *
-   * @param lock - The lock file.
-   * @param backoff - How long to pause before the next try, in milliseconds.
-   * @param signal - The run's signal.
-   * @throws When the signal aborts while waiting.
-   */
   private async acquire(lock: string, backoff: number, signal: AbortSignal): Promise<void> {
     if (await createExclusive(lock)) {
       return;
@@ -158,7 +150,7 @@ export class SignInStore {
         return parsed;
       }
     } catch (error) {
-      if (!(error instanceof SyntaxError)) {
+      if (!isErrno(error, "ENOENT") && !(error instanceof SyntaxError)) {
         throw error;
       }
     }

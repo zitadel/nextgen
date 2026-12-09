@@ -1335,21 +1335,25 @@ export class LocalRuntime extends ZitadelRuntime {
       // running on this folder's data are found by their command lines, and
       // stopped before the data is deleted from under them.
       const discovery = await this.directory.servers.current();
-      if (
-        !discovery.supported &&
-        (await Folder.of(this.cwd)
+      if (!discovery.supported) {
+        const recordExists = await Folder.of(this.cwd)
           .readIfExists(LOCAL_RUNTIME_FILE)
-          .catch(() => {
-            // A record that cannot be read is treated as no record, as before.
-            return undefined;
-          })) !== undefined
-      ) {
-        throw new LocalServerError(
-          "processes-unlistable",
-          "E_VALIDATION",
-          "The local runtime record cannot be read and the machine's processes cannot be listed",
-          { error: discovery.error },
-        );
+          .then(
+            (raw) => {
+              return raw !== undefined;
+            },
+            () => {
+              return false;
+            },
+          );
+        if (recordExists) {
+          throw new LocalServerError(
+            "processes-unlistable",
+            "E_VALIDATION",
+            "The local runtime record cannot be read and the machine's processes cannot be listed",
+            { error: discovery.error },
+          );
+        }
       }
       const realPath = (path: string): Promise<string> => {
         return realpath(path).catch(() => {

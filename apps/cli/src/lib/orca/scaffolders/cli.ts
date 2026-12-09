@@ -90,9 +90,10 @@ export abstract class AbstractCLIScaffolder implements Scaffolder {
         .slice(0, 214)
         .replace(/^-+|-+$/g, "") || "app";
     const folder = Folder.of(cwd);
-    const moving = `.${name}.moving`;
+    const subfolder = join(cwd, name);
     await folder.mkdir(name);
-    await this.create(join(cwd, name), framework);
+    await this.create(subfolder, framework);
+    const moving = `.${name}.moving`;
     await folder.move(name, moving);
     for (const entry of (await folder.list(moving)) ?? []) {
       await folder.move(join(moving, entry), entry);

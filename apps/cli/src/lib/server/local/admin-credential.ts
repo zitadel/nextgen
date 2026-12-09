@@ -7,7 +7,6 @@ import { bootstrapUserDocument } from "@zitadel/config/bootstrap-user";
 
 import { errorMessage } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
-import { isErrno } from "@/lib/errno";
 import { LocalServerError } from "./local-server-error";
 import { ancestors } from "@/lib/paths";
 import { isObject } from "@/lib/json";
@@ -212,8 +211,7 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
 
 /**
  * Writes the admin file owner-only, reporting `false` when another run got there first. The file
- * is created exclusively, so only one run can create it. A file system without hard links writes
- * it in place, so there a run killed mid-write can leave it empty (see `Folder.writeText`).
+ * is created exclusively, so only one run can create it.
  *
  * @param cwd - The directory the admin lives in.
  * @param content - What the admin file holds.
@@ -228,7 +226,7 @@ async function writePrivateIfAbsent(cwd: string, content: string): Promise<boole
       credential: true,
     });
   } catch (error) {
-    if (isErrno(error, "EEXIST")) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
       return false;
     }
     throw error;

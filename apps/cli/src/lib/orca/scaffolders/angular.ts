@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 
 import { Folder } from "@/lib/folder";
-
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
 import type { NodeEngines } from "./node-engines";

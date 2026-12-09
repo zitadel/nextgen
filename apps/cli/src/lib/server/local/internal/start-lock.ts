@@ -78,7 +78,6 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
  */
 async function createOwned(file: string): Promise<void> {
   await File.of(file).writeText(String(process.pid), {
-    mode: 0o600,
     exclusive: true,
     credential: true,
   });
@@ -199,8 +198,7 @@ async function acquireLock(lockFile: string, options: LockOptions): Promise<() =
  */
 async function readOwner(lockFile: string): Promise<number | undefined> {
   try {
-    const text = await File.of(lockFile).readIfExists();
-    const pid = Number.parseInt(text ?? "", 10);
+    const pid = Number.parseInt((await File.of(lockFile).readIfExists()) ?? "", 10);
     if (Number.isInteger(pid) && pid > 0) {
       return pid;
     } else {

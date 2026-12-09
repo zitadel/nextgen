@@ -14,10 +14,9 @@ const SECRET_ENV_MODE = 0o600;
  *
  * Where the file already holds one, the file's own value stands, unless
  * `overwrite` says this run's value outranks it. A secret-bearing file (`mode`
- * set, or any env file other than `.env.example`) is brought back to its mode on
- * every run, because `writeFile` applies a mode only when it creates the file and
- * the umask masks it. Its owner-only mode also keeps it from being written through
- * a link, so a planted `.env.local` link cannot carry the secret into another file.
+ * set, or any env file other than `.env.example`) is brought back to its mode
+ * on every run, because `writeFile` applies a
+ * mode only when it creates the file and the umask masks it.
  */
 export class MergeEnvOp extends Operation<"merge-env"> {
   /**

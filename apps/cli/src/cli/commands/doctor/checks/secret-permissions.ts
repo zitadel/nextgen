@@ -26,12 +26,6 @@ export class SecretPermissionsCheck extends AbstractSanityCheck {
     }
   }
 
-  /**
-   * Narrows the secret's permissions to its owner, unless this is a dry run.
-   *
-   * @param ctx - The project to repair.
-   * @returns Once the permissions are narrowed, or at once on a dry run.
-   */
   override async fix(ctx: CheckContext): Promise<void> {
     if (!ctx.dryRun) {
       await SecretFile.secure(join(ctx.cwd, this.path));

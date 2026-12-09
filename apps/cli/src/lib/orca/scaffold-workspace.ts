@@ -41,9 +41,7 @@ export class ScaffoldWorkspace {
     return new ScaffoldWorkspace(dir, work, basename(project));
   }
 
-  /**
-   * The empty directory the scaffold runs in, named as the project is.
-   */
+  /** The empty directory the scaffold runs in, named as the project is. */
   readonly work: string;
 
   /**
@@ -119,15 +117,6 @@ export class ScaffoldWorkspace {
   }
 
   /**
-   * Where what the scaffold replaces is kept, relative to the parent folder.
-   *
-   * @returns The backup directory, which exists once something is moved in.
-   */
-  private get backup(): string {
-    return join(this.name, "backup");
-  }
-
-  /**
    * The names the scaffold replaced in the project.
    *
    * @returns The backed-up entry names.
@@ -155,6 +144,15 @@ export class ScaffoldWorkspace {
    */
   async drop(): Promise<void> {
     await this.parent.remove(this.name, { recursive: true, force: true });
+  }
+
+  /**
+   * Where what the scaffold replaces is kept, relative to the parent folder.
+   *
+   * @returns The backup directory, which exists once something is moved in.
+   */
+  private get backup(): string {
+    return join(this.name, "backup");
   }
 
   /**

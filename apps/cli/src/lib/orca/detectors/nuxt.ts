@@ -1,7 +1,6 @@
 import { join } from "node:path";
 
 import { File } from "@/lib/folder";
-
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -40,13 +39,6 @@ export class NuxtDetector implements Detector {
   }
 }
 
-/**
- * Finds where a Nuxt app keeps its source: `app` when that folder exists, `.` when the
- * project holds one of Nuxt's own folders at its root, and `app` otherwise.
- *
- * @param cwd - The project folder.
- * @returns The source folder, relative to `cwd`.
- */
 async function detectSrcDir(cwd: string): Promise<string> {
   if (await dirExists(join(cwd, "app"))) {
     return "app";

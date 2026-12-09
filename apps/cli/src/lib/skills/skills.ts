@@ -81,11 +81,10 @@ export class Skills {
    * @returns The folders, relative to it.
    */
   static async dirs(projectDir: string): Promise<string[]> {
-    const withClaude = [Skills.SHARED_DIR, Skills.CLAUDE_DIR];
-    if ((await Folder.of(projectDir).stat(".claude")) !== undefined) {
-      return withClaude;
-    }
-    return (await Skills.claudeCodeInstalled()) ? withClaude : [Skills.SHARED_DIR];
+    const claude =
+      (await Folder.of(projectDir).stat(".claude")) !== undefined ||
+      (await Skills.claudeCodeInstalled());
+    return claude ? [Skills.SHARED_DIR, Skills.CLAUDE_DIR] : [Skills.SHARED_DIR];
   }
 
   /**
@@ -237,10 +236,7 @@ export class Skills {
       return undefined;
     }
     const shownPath = this.shownFile();
-    if (shownPath === undefined) {
-      return undefined;
-    }
-    if ((await File.of(shownPath).stat()) !== undefined) {
+    if (shownPath === undefined || (await File.of(shownPath).stat()) !== undefined) {
       return undefined;
     }
     return (await rosie.agents()).some((agent) => {

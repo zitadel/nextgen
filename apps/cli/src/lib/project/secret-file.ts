@@ -103,20 +103,21 @@ export class SecretFile {
     const probe = `.modes-probe-${randomUUID()}`;
     try {
       await folder.writeText(probe, "", { mode: SECRET_MODE, exclusive: true });
-      try {
-        await folder.chmod(probe, 0o640);
-      } catch {
-        return false;
-      }
-      return (await folder.stat(probe))?.mode === 0o640;
+      const accepted = await folder.chmod(probe, 0o640).then(
+        () => {
+          return true;
+        },
+        () => {
+          return false;
+        },
+      );
+      return accepted && (await folder.stat(probe))?.mode === 0o640;
     } catch {
       return true;
     } finally {
-      try {
-        await folder.remove(probe, { force: true });
-      } catch {
-        // A probe that cannot be removed is left behind: it says nothing about the secret.
-      }
+      await folder.remove(probe, { force: true }).catch(() => {
+        return undefined;
+      });
     }
   }
 
@@ -130,7 +131,6 @@ export class SecretFile {
     await Folder.of(this.root).writeText(relative(this.root, this.path), contents, {
       mode: SECRET_MODE,
       credential: true,
-      atomic: true,
     });
     await SecretFile.enforceMode(this.path, SECRET_MODE, { credential: true });
   }

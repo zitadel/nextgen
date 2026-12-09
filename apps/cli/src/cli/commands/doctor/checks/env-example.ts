@@ -20,7 +20,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    * @throws When `.env.example` is missing, or a key is not in it.
    */
   protected async verify(ctx: CheckContext): Promise<void> {
-    const contents = await File.of(join(ctx.cwd, this.path)).readIfExists();
+    const contents = await File.of(join(ctx.cwd, ".env.example")).readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`${this.path} is missing`), { code: "ENOENT" });
     }
@@ -39,7 +39,8 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    * @throws When `.env.example` is a link out of the project, or a folder where a file belongs.
    */
   override async fix(ctx: CheckContext): Promise<void> {
-    const existing = (await File.of(join(ctx.cwd, this.path)).readIfExists()) ?? "";
+    const path = join(ctx.cwd, ".env.example");
+    const existing = (await File.of(path).readIfExists()) ?? "";
     const missing = REQUIRED_KEYS.filter((key) => {
       return !existing.includes(`${key}=`);
     });

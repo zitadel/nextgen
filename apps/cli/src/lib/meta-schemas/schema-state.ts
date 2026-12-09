@@ -76,12 +76,14 @@ export class SchemaState {
    * version in its command mentions masked, so a release that left the dialect
    * alone does not either. A file that does not parse is outdated.
    *
-   * Reading follows a link that stays inside the project, so a linked file or folder that holds
-   * the current schema passes. Writing must not: a missing or outdated file is overwritten, and
-   * through a link at the file or at a directory on its way (`.zitadel`, `.zitadel/meta`) that
-   * write would land on whatever the link names, such as `.zitadel/secret`. Such a file is
-   * `linked`, and {@link SchemaState.linkOnPath} names the link. A link out of the project is
-   * not read at all, so it is `linked` too.
+   * Reading follows a link that stays inside the project, so a linked file or
+   * folder that holds the current
+   * schema passes. Writing must not: a missing or outdated file is overwritten,
+   * and through a link at the file or at a directory on its way (`.zitadel`,
+   * `.zitadel/meta`) that write would land on whatever the link names, such as
+   * `.zitadel/secret`. Such a file is `linked`,
+   * and {@link SchemaState.linkOnPath} names the link. A link out of the project
+   * is not read at all, so it is `linked` too.
    *
    * @param file - The meta-schema as this CLI writes it.
    * @returns How the project's copy compares.
@@ -111,12 +113,11 @@ export class SchemaState {
    *
    * @remarks
    * Checked without following links, and up to the first segment that does not
-   * exist, since nothing below it can be a link. A link that points nowhere is
-   * still a link: a write would create the file it names.
+   * exist, since nothing below it can be a link.
    *
    * @param path - The project-relative path.
    * @returns The linked segment, or `undefined` when none is a link.
-   * @throws Any error other than a missing segment.
+   * @throws Any `lstat` error other than a missing segment.
    */
   async linkOnPath(path: string): Promise<string | undefined> {
     const segments = path.split("/");
@@ -124,21 +125,16 @@ export class SchemaState {
       return segments.slice(0, index + 1).join("/");
     });
     for (const prefix of prefixes) {
-      const entry = await lstat(join(this.cwd, prefix)).catch((error: unknown) => {
-        if (
-          error instanceof Error &&
-          "code" in error &&
-          (error.code === "ENOENT" || error.code === "ENOTDIR")
-        ) {
+      try {
+        const stats = await lstat(join(this.cwd, prefix));
+        if (stats.isSymbolicLink()) {
+          return prefix;
+        }
+      } catch (error) {
+        if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
           return undefined;
         }
         throw error;
-      });
-      if (entry === undefined) {
-        return undefined;
-      }
-      if (entry.isSymbolicLink()) {
-        return prefix;
       }
     }
     return undefined;

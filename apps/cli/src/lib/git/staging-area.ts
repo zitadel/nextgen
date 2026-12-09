@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFile, realpath, stat, utimes, writeFile } from "node:fs/promises";
+import { copyFile, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -43,7 +43,7 @@ export class StagingArea {
    * @throws Whatever `work` throws, and the failure to make the staging area.
    */
   static async temporary<T>(git: Git, work: (staging: StagingArea) => Promise<T>): Promise<T> {
-    const temporaries = Folder.of(await realpath(tmpdir()));
+    const temporaries = Folder.of(tmpdir());
     const scratch = `git-staging-${randomUUID()}`;
     await temporaries.mkdir(scratch, { private: true });
     try {

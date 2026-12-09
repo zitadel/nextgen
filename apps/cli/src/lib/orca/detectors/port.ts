@@ -1,7 +1,6 @@
 import { join } from "node:path";
 
 import { File } from "@/lib/folder";
-
 import type { PackageJson } from "./package-json";
 
 /**
@@ -38,16 +37,14 @@ export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<numb
  */
 async function portFromEnvFile(cwd: string): Promise<number | undefined> {
   for (const candidate of [".env.local", ".env"]) {
-    const contents = await File.of(join(cwd, candidate))
-      .readIfExists()
-      .catch(() => {
-        // A file that cannot be read sets no port: detection falls back to the default.
-        return undefined;
-      });
-    const rawPort = contents?.match(/^\s*PORT\s*=\s*(\d+)/m)?.[1];
-    if (rawPort) {
-      return Number.parseInt(rawPort, 10);
-    }
+    try {
+      const contents = (await File.of(join(cwd, candidate)).readIfExists()) ?? "";
+      const match = contents.match(/^\s*PORT\s*=\s*(\d+)/m);
+      const rawPort = match?.[1];
+      if (rawPort) {
+        return Number.parseInt(rawPort, 10);
+      }
+    } catch {}
   }
   return undefined;
 }

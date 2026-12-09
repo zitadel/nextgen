@@ -166,18 +166,16 @@ export class SchemaWriter {
     if (semver.valid(cliVersion) === null) {
       return undefined;
     }
-    try {
-      const dependencies = await Dependencies.read(cwd, ZITADEL_SCOPE);
-      const pin = dependencies?.exact().find((dependency) => {
-        return dependency.isAhead(cliVersion);
-      });
-      if (pin === undefined) {
-        return undefined;
-      }
-      return { name: pin.name, version: pin.specifier };
-    } catch {
+    const dependencies = await Dependencies.read(cwd, ZITADEL_SCOPE).catch(() => {
+      return undefined;
+    });
+    const pin = dependencies?.exact().find((dependency) => {
+      return dependency.isAhead(cliVersion);
+    });
+    if (pin === undefined) {
       return undefined;
     }
+    return { name: pin.name, version: pin.specifier };
   }
 
   /**

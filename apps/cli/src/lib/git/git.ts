@@ -2,7 +2,6 @@ import { resolve } from "node:path";
 import { execa } from "execa";
 
 import { File } from "@/lib/folder";
-
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
 /**
