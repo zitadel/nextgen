@@ -183,4 +183,11 @@ export type ConnectOptions = Readonly<{
    * up on as well, or it keeps the process alive after the answer was settled.
    */
   timeoutMs?: number;
+  /**
+   * The server to connect to, in place of the environment's `ZITADEL_URL`. A
+   * caller that matched that URL to a local server it verified passes the
+   * address the server was recorded at, so the credential goes to that
+   * address and not to another spelling of the same name.
+   */
+  server?: string;
 }>;

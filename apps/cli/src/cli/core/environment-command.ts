@@ -190,7 +190,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
       interactive: !this.nonInteractive && !this.meta.dryRun && options.prompt !== false,
       ask: this.ui.questions(),
     };
-    const server = await environment.requireInteractive("ZITADEL_URL", ask);
+    const server = options.server ?? (await environment.requireInteractive("ZITADEL_URL", ask));
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
     this.ui.ranAgainst(projectId, server);

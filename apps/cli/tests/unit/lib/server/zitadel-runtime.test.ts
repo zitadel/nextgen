@@ -827,7 +827,7 @@ describe("LocalRuntime start planning", () => {
 
     expect(await at(dir).plan({ port: 9000, shell: SHELL })).toMatchObject({
       port: 9000,
-      apiUrl: "http://localhost:9000",
+      apiUrl: "http://127.0.0.1:9000",
     });
   });
 

@@ -194,6 +194,8 @@ const CLOUD = "https://preview.zitadel.com";
  * A local server the mock answers for, as `zitadel start` would run one.
  */
 const LOCAL_SERVER = "http://localhost:9941";
+/** The address the CLI records for {@link LOCAL_SERVER} and sends the admin session to. */
+const LOCAL_SERVER_IPV4 = "http://127.0.0.1:9941";
 
 /**
  * A preview of setting up a Next.js app, which contacts no platform.
@@ -1966,7 +1968,7 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
 
         await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -1991,7 +1993,7 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2006,7 +2008,7 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2030,7 +2032,7 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2041,7 +2043,7 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
 
         await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2052,7 +2054,7 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 

@@ -71,7 +71,7 @@ describe("local server runtime metadata", () => {
       server_package: "@zitadel/server",
       server_version: "0.1.0-alpha.5",
       port: 8081,
-      server_url: "http://localhost:8081",
+      server_url: "http://127.0.0.1:8081",
       data_dir: paths.dataDir,
       created_at: "2026-06-09T00:00:00.000Z",
       cli_version: "0.0.0-test",
@@ -95,7 +95,7 @@ describe("local server runtime metadata", () => {
       server_package: "@zitadel/server",
       server_version: "0.1.0-alpha.5",
       port: 8081,
-      server_url: "http://localhost:8081",
+      server_url: "http://127.0.0.1:8081",
       data_dir: paths.dataDir,
       created_at: "2026-06-09T00:00:00.000Z",
       cli_version: "0.0.0-test",
@@ -200,7 +200,7 @@ describe("local server runtime metadata", () => {
   });
 
   it("accepts runtime metadata with an explicit default HTTP port", async ({ dir: cwd }) => {
-    const metadata = { ...runtimeFor(cwd), port: 80, server_url: "http://localhost:80" };
+    const metadata = { ...runtimeFor(cwd), port: 80, server_url: "http://127.0.0.1:80" };
 
     await writeRuntimeMetadata(cwd, metadata);
 
@@ -436,7 +436,7 @@ function runtimeFor(cwd: string): RuntimeMetadata {
     container_id: "container-1",
     image: "ghcr.io/zitadel/nextgen:test",
     port: 8081,
-    server_url: "http://localhost:8081",
+    server_url: "http://127.0.0.1:8081",
     data_dir: paths.dataDir,
     created_at: "2026-06-09T00:00:00.000Z",
     cli_version: "0.0.0-test",
