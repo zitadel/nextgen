@@ -37,10 +37,12 @@
 >   is created into one team. This is a rule of the create, not of the model,
 >   in which a user's owner need not be on their roster.
 > - The team is active. A deactivated team has already deactivated the users
->   it owned, and takes on no new one.
+>   it owned, and takes on no new one: the create locks the team, so a
+>   deactivation that overlaps it either reaches the new user or refuses it.
 > - The caller passes the team rule a membership asks for (ADR 094 §7). On the
 >   platform project only an operator creates such a user, as only an
->   operator deactivates a team that owns one.
+>   operator deactivates a team that owns one, and its admins do not stand in
+>   where no operator is named. ADR 094 §7 lists what stays open.
 > - `user.created` carries `lifecycle_owner_team_id` for such a user.
 >
 > Still open, and still the use-case matrix's to settle: changing or releasing

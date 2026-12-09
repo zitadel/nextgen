@@ -16,6 +16,12 @@ const (
 	teamQuery      = `SELECT project_id, id, name, status, created_at, updated_at FROM zitadel_nextgen.teams`
 	updateTeamStmt = `UPDATE zitadel_nextgen.teams SET name = $3, updated_at = now() WHERE project_id = $1 AND id = $2 AND status = $4 RETURNING project_id, id, name, status, created_at, updated_at`
 
+	// FOR SHARE conflicts with the row lock deactivateTeamStmt's UPDATE takes,
+	// and with nothing another reader of the team takes. A plain SELECT would
+	// not wait at READ COMMITTED. After a wait the status is read again, so a
+	// team deactivated meanwhile matches no row.
+	lockActiveTeamStmt = `SELECT id FROM zitadel_nextgen.teams WHERE project_id = $1 AND id = $2 AND status = $3 FOR SHARE`
+
 	deactivateTeamStmt = `
 UPDATE zitadel_nextgen.teams
 SET status = $1, updated_at = now()
@@ -78,6 +84,12 @@ func (ts teamStatements) GetTeamByID(ctx context.Context, projectID, id string) 
 		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
 		database.Equal(database.Col(domain.TeamFieldID), id),
 	))
+}
+
+// LockActiveTeam implements [service.TeamStatements].
+func (ts teamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(ts.client.QueryRow(ctx, lockActiveTeamStmt, projectID, id, domain.TeamStatusActive.String()).Scan(&locked))
 }
 
 // GetTeam implements [service.TeamStatements].

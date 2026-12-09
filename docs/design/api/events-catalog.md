@@ -75,7 +75,7 @@ same TX (shared `request_id`).
 | **Application** | `slug`, `name`, `client_ids[]` (the clients the write created), `revision_id` | Application document body, client secrets and their hashes |
 | **Auth request** | `client_id` | `redirect_uri`, `state`, the code challenge (request input); `scopes`, the issuer, the deployment and the release (on the stored request) |
 | **IdP identity link** | `connection_id`, `user_id` | Provider subject, claims, tokens |
-| **User** | `schema_id`; `attribute_keys[]`; `attributes` map **only** for `x-audit` fields | Non-`x-audit` values; passwords / factors |
+| **User** | `schema_id`; `attribute_keys[]`; `attributes` map **only** for `x-audit` fields; `lifecycle_owner_team_id` (a team-owned user only) | Non-`x-audit` values; passwords / factors |
 | **Token** | `scopes[]` | Token string / JWE |
 | **Auth check** | `check_id`, `check_type`, `auth_attempt_id` | Challenge/proof JSON |
 | **Auth factor** | `user_id`, `factor_id` | Hash, public key material, challenges |

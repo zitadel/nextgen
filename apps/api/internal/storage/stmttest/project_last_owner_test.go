@@ -159,6 +159,52 @@ func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
 	})
 }
 
+// A team is locked only while it is active, and its deactivation waits for a
+// transaction that holds it: a user created under the team's lifecycle in
+// that transaction is committed first, so the deactivation reaches them too
+// (ADR 024).
+func TestTeamStatements_LockActiveTeamHoldsOffADeactivation(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		teamID := "team-lock-" + suffix
+		userID := "usr-lock-" + suffix
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "lock"}))
+		lock := func(id string) error {
+			return d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return tx.Statements().LockActiveTeam(ctx, home, id)
+			})
+		}
+		assert.ErrorIs(t, lock("team-missing-"+suffix), new(database.NoRowFoundError))
+
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				if err := stmts.LockActiveTeam(ctx, home, teamID); err != nil {
+					return err
+				}
+				owned := newTestUser(t, home, schemaURL, userID, userID+"@example.com", "lock")
+				owned.LifecycleOwnerTeamID = &teamID
+				return stmts.CreateUser(ctx, owned)
+			},
+			func(ctx context.Context) error {
+				_, err := d.stmts.DeactivateTeam(ctx, home, teamID)
+				return err
+			})
+		require.NoError(t, err)
+
+		user, err := d.stmts.GetUser(t.Context(),
+			database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), home),
+				database.Equal(database.Col(domain.UserFieldID), userID),
+			),
+			service.UserQueryOptions{},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.UserStatusDeactivated, user.Metadata.Status, "the deactivation reached the user created under the lock")
+		assert.ErrorIs(t, lock(teamID), new(database.NoRowFoundError), "a deactivated team is not locked")
+	})
+}
+
 // Deleting a user while another transaction makes the user's membership
 // active again leaves no edge behind: the delete waits for that membership
 // row, then removes the edge the other transaction committed. A leftover edge

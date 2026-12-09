@@ -169,6 +169,22 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 
+	// No stand-in (ADR 094 §7): where the configuration names no operator the
+	// admin is refused all the same, and told how to name one.
+	t.Run("an admin does not stand in where no operator is named", func(t *testing.T) {
+		t.Parallel()
+		for named, says := range map[bool]bool{true: false, false: true} {
+			f := newGateFixture(t, true)
+			f.handler.platformProjectID = domain.PlatformProjectID
+			f.handler.WithPlatformOperatorsNamed(named)
+			err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
+			assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+			var de domain.Error
+			require.True(t, errors.As(err, &de))
+			assert.Equal(t, says, strings.Contains(de.Message, "platform.operators"), "operators named: %v", named)
+		}
+	})
+
 	t.Run("an operator creates one", func(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)

@@ -1291,11 +1291,13 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 
 func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	// A deactivated team has already deactivated the users it owned (ADR
-	// 024), so it takes on no new one.
+	// 024), so it takes on no new one. The lock keeps the team active until
+	// this user is committed: a deactivation that overlaps either waits and
+	// then deactivates this user too, or is waited for and refuses the create.
 	ownerTeamID := ""
 	if owner := o.CreateUser.LifecycleOwnerTeamID; owner != nil {
 		ownerTeamID = *owner
-		if _, err := stmts.GetTeam(ctx, activeTeamFilter(o.CreateUser.ProjectID, ownerTeamID)); err != nil {
+		if err := stmts.LockActiveTeam(ctx, o.CreateUser.ProjectID, ownerTeamID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrUserInvalid().
 					WithMessage("lifecycle_owner_team_id names no active team of this project. Use the id of an active team of the project the user is created in.")

@@ -1136,7 +1136,7 @@ func TestUserService_UniquenessConflictNamesTheAttribute(t *testing.T) {
 }
 
 // TestCreateUserAction_LifecycleOwner holds creating a user under a team's
-// lifecycle (ADR 024): the team is read active in the create's transaction,
+// lifecycle (ADR 024): the team is locked active in the create's transaction,
 // the user is written owned by it and a member of it, and the event says so.
 func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 	t.Parallel()
@@ -1174,7 +1174,7 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			var created *domain.CreateUser
 			var event *domain.Event
-			stmts.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: owner}, tt.team)
+			stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", owner).Return(tt.team)
 			if tt.wantErr == nil {
 				stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, u *domain.CreateUser) error {

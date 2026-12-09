@@ -8029,6 +8029,44 @@ func (c *MockAllStatementsLoadCatalogMutationsCall) DoAndReturn(f func(context.C
 	return c
 }
 
+// LockActiveTeam mocks base method.
+func (m *MockAllStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockActiveTeam", ctx, projectID, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockActiveTeam indicates an expected call of LockActiveTeam.
+func (mr *MockAllStatementsMockRecorder) LockActiveTeam(ctx, projectID, id any) *MockAllStatementsLockActiveTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockActiveTeam", reflect.TypeOf((*MockAllStatements)(nil).LockActiveTeam), ctx, projectID, id)
+	return &MockAllStatementsLockActiveTeamCall{Call: call}
+}
+
+// MockAllStatementsLockActiveTeamCall wrap *gomock.Call
+type MockAllStatementsLockActiveTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsLockActiveTeamCall) Return(arg0 error) *MockAllStatementsLockActiveTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsLockActiveTeamCall) Do(f func(context.Context, string, string) error) *MockAllStatementsLockActiveTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsLockActiveTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsLockActiveTeamCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // LockApplication mocks base method.
 func (m *MockAllStatements) LockApplication(ctx context.Context, projectID, id string) error {
 	m.ctrl.T.Helper()
@@ -11439,6 +11477,44 @@ func (c *MockTeamStatementsListTeamsCall) Do(f func(context.Context, *database.L
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTeamStatementsListTeamsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)) *MockTeamStatementsListTeamsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// LockActiveTeam mocks base method.
+func (m *MockTeamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockActiveTeam", ctx, projectID, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockActiveTeam indicates an expected call of LockActiveTeam.
+func (mr *MockTeamStatementsMockRecorder) LockActiveTeam(ctx, projectID, id any) *MockTeamStatementsLockActiveTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockActiveTeam", reflect.TypeOf((*MockTeamStatements)(nil).LockActiveTeam), ctx, projectID, id)
+	return &MockTeamStatementsLockActiveTeamCall{Call: call}
+}
+
+// MockTeamStatementsLockActiveTeamCall wrap *gomock.Call
+type MockTeamStatementsLockActiveTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTeamStatementsLockActiveTeamCall) Return(arg0 error) *MockTeamStatementsLockActiveTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTeamStatementsLockActiveTeamCall) Do(f func(context.Context, string, string) error) *MockTeamStatementsLockActiveTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTeamStatementsLockActiveTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockTeamStatementsLockActiveTeamCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
