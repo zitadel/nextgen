@@ -208,6 +208,23 @@ describe("createZitadelClient", () => {
     expect(listed.map((deployment) => deployment.id)).toEqual(["DEP_1", "DEP_2"]);
   });
 
+  it("tells onResponse which operation was answered, on each page too", async () => {
+    const { base } = await deployments();
+    const answered: string[] = [];
+    const client = apiFor({
+      baseUrl: base,
+      onResponse: (body, operation) => {
+        answered.push(operation);
+        return body;
+      },
+    });
+
+    await client.listDeployments({ project_id: "proj_1" });
+    await client.listDeployments.all({ project_id: "proj_1" });
+
+    expect(answered).toEqual(["listDeployments", "listDeployments", "listDeployments"]);
+  });
+
   it("applies its hooks when the global Promise has been replaced", async () => {
     const { base } = await deployments();
     const seen: unknown[] = [];

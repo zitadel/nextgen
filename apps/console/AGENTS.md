@@ -122,7 +122,9 @@ between files are the sign the component is missing.
 - Send a custom event only through `src/addon/analytics.ts`, and list it in
   [`docs/product-analytics-events.yaml`](../../docs/product-analytics-events.yaml) in the same change.
 - Never add tracking code to a screen: `src/analytics` reports every page from
-  the router ([ADR 0008](docs/adrs/0008-console-product-analytics.md)).
+  the router and every confirmed change from the API client
+  ([ADR 0008](docs/adrs/0008-console-product-analytics.md)).
+- Make every change through `api` (`src/api/zitadel.ts`), so it is reported.
 - Send to Mixpanel only through `sendEvent` (`src/analytics/send.ts`); keep
   everything Mixpanel-specific in `mixpanel.ts` beside it, which only it imports.
 
