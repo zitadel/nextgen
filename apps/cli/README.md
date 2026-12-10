@@ -1,10 +1,11 @@
 # @zitadel/cli
 
-Scaffolds Zitadel auth (login, register, profile, middleware/proxy) into a Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, React, Vue, Angular, Solid, Svelte, or Qwik app.
+The command line for Zitadel: runs a local server, creates a project for your app, deploys its sign-in configuration from `.zitadel/`, and calls every operation of the Zitadel API. It adds no code to your app: the framework SDKs do that, and a coding agent connected to Zitadel's MCP endpoint does it with the `zitadel-add-login` skill.
 
 ```sh
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
 Use an exact version (`npx @zitadel/cli@0.1.0`) in bug reports and automation
@@ -16,61 +17,43 @@ when reproducibility matters.
 
 - Node from the supported range in `package.json#engines` (currently ≥ 24)
 - Docker only when using the optional Docker runtime backend
-- An app in one of the supported frameworks, or an empty directory where
-  setup can scaffold one
 
 ## Quickstart
 
+In your app's directory:
+
 ```sh
-mkdir my-app
-cd my-app
 npx @zitadel/cli@latest doctor
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-npm run dev
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
-under `.zitadel/local/` (SQLite by default). Remote-server setup can use
-`--server <url>` without starting a local runtime. Use `--runtime docker`,
-`--image`, or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging.
-`start` also creates a local admin, `admin@zitadel.localhost`, and ends by
-printing a one-time sign-in link for the management console.
-`setup --server local` creates a project on that local server, asks which
-framework to scaffold when the directory is fresh, writes the app into the
-current directory, and scaffolds the framework's
-idiomatic auth routes plus the proxy layer — for Next.js that means
-`app/login`, `app/register`, `app/profile`, and `proxy.ts` for Next 16+ or
-`middleware.ts` for older versions; other frameworks get their equivalents
-from the same patcher system. In a pre-existing app, setup derives the
-embedding posture from the app instead of assuming a fresh skeleton: the
-scaffolded pages take the `variant="widget"` posture inside your app's own
-shell, recorded in the scaffold manifest and verified by `doctor`. Fresh
-scaffolds also replace the starter home page with a redirect to `/login`.
-Against a local server started with the default platform bootstrap, setup also
-attaches the new project to the local admin's team, so the project is owned
-from the start and `zitadel claim` reports it as already owned. If you opted
-out with `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin
-and the project has no owning team; that server cannot claim projects.
-Setup writes `.env.local`, `.env.development.local` and `.zitadel/`, and installs
-dependencies with the detected package manager. Pass `--skip-install` to install
-them yourself. The project's default user schema and login flow come from
-versioned local defaults; setup writes editable copies into
-`.zitadel/schemas/default-human-user.json` and
-`.zitadel/flows/default-login.json`, and its first deploy publishes them.
-Open the dev server URL printed by your framework, register a user, log out,
-log back in, and end on the signed-in profile page. That user is an end user
-of your app. The management console is a separate sign-in: run
-`zitadel console` for a fresh one-time link as the local admin.
+under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
+or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging. `start` also
+creates a local admin, `admin@zitadel.localhost`. Without `--server local`, the
+commands use Zitadel's cloud.
 
-For a reproducible tester report, use the exact version from the GitHub
-Release:
+`project create` creates a project that admits the origins you pass with
+`--origin`, and writes its keys into the current directory: `.zitadel/secret`,
+`.env.development.local` and `.env.local`, which git ignores. It prints the
+project's id, never its secret. `--public-prefix` (`NEXT_PUBLIC_`, `VITE_`, …)
+also writes the project's id and publishable key under the name your framework
+hands to browser code. It writes `zitadel.json`, editable copies of the default
+user schema, login flow and policies under `.zitadel/`, and `.mcp.json`, which
+connects a coding agent to the project. Against a local server started with the
+default platform bootstrap, it attaches the new project to the local admin's
+team, so the project is owned from the start. If you opted out with
+`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin and the
+project has no owning team; that server cannot claim projects.
 
-```sh
-npx @zitadel/cli@0.1.0 doctor
-npx @zitadel/cli@0.1.0 start
-npx @zitadel/cli@0.1.0 setup --server local
-```
+`deploy` publishes `.zitadel/` as a release on the project's primary origins.
+Until the first one, the project refuses every sign-in. Then add your
+framework's SDK ([docs](https://preview.zitadel.com/docs/sdks)), open the dev
+server, register a user, log out, log back in, and end on a signed-in page.
+That user is an end user of your app. The management console is a separate
+sign-in: run `zitadel console` for a one-time link as the local admin.
 
 The default project flow supports password registration/login, passkey
 registration/login, and optional passkey setup after password registration.
@@ -80,16 +63,13 @@ passkey can sign in with either credential.
 Repo config is authoritative: edit `zitadel.json`, `.zitadel/schemas/*.json`,
 `.zitadel/flows/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
 plus a `login.liquid` LiquidJS template), then run `zitadel deploy`
-(`--dry-run` previews it). Server-provisioned defaults remain a fallback for non-CLI
-project creation, but CLI-created projects are authored from local files first.
-Login templates are supported: scaffold them with the `branding eject` command
-(`--design centered|minimal`); setup never does;
-every edit publishes a new immutable branding revision and the login serves
-the newest one. Flows work the same way: every edit publishes a new immutable
-flow revision, and the deployed release pins it. A page that pins `flow-name`
-gets that flow's pinned revision. A page without a pin gets the newest unscoped
-flow the release pins, whatever its name, so revising a flow can make it the
-default.
+(`--dry-run` previews it). Login templates are supported: scaffold them with
+the `branding eject` command (`--design centered|minimal`); every edit publishes
+a new immutable branding revision and the login serves the newest one. Flows
+work the same way: every edit publishes a new immutable flow revision, and the
+deployed release pins it. A page that pins `flow-name` gets that flow's pinned
+revision. A page without a pin gets the newest unscoped flow the release pins,
+whatever its name, so revising a flow can make it the default.
 
 For agent scripts, pass `--non-interactive --json` and capture stdout and stderr
 separately. The CLI contract is one parseable JSON object on stdout; terminals
@@ -98,16 +78,14 @@ and agent UIs may display stderr package-manager progress together with stdout.
 ## Other commands
 
 - `zitadel claim`: claim the project to make it permanent (opens the claim
-  page, polls for completion; the claim then shows in `setup`, `status`, and
-  `doctor`)
+  page, polls for completion; the claim then shows in `status` and `doctor`)
 - `zitadel console`: print a fresh one-time sign-in link for the local
   console as `admin@zitadel.localhost` and open it in a browser
   (`--no-open` prints the link only)
-- `zitadel doctor`: verify the CLI's version, the local runtime and generated
-  project files (including scaffold drift and dependency-version alignment),
-  grouped by category; `-v` lists every check
-- `zitadel upgrade`: move the project's exactly-pinned `@zitadel/*` packages to
-  the latest release and refresh generated files (`--dry-run` previews only)
+- `zitadel doctor`: verify the CLI's version, the local runtime and the
+  project's files, grouped by category; `-v` lists every check
+- `zitadel upgrade`: move the app's exactly-pinned `@zitadel/*` packages to
+  the latest release (`--dry-run` previews only)
 - `zitadel status`: summarise the local runtime and project
 - `zitadel deploy`: build a release from `.zitadel/` and deploy it to the
   project's primary origins (`--dry-run` validates and previews only)
@@ -120,11 +98,11 @@ and agent UIs may display stderr package-manager progress together with stdout.
   deployment froze, the live one by default
 - `zitadel origin add|list|rm`: manage the origin patterns the project admits
   (`--kind primary|preview`)
-- `zitadel eject`: remove what setup wrote (alias: `zitadel uninstall`)
+- `zitadel api <operationId>`: call any operation of the Zitadel API
 - `zitadel start|stop|logs|reset`: manage the local runtime
 
-The full agent-facing contract (JSON envelope, posture rules, claim flow,
-doctor repair) is [`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
+The full agent-facing contract (JSON envelope, claim flow, doctor repair) is
+[`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
 which ships in this package.
 
 ## Reference

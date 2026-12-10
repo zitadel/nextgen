@@ -12,7 +12,7 @@ const SUGGEST = aSuggest();
 /** The `claim` command the nudges quote. */
 const CLAIM = SUGGEST({ id: "claim" });
 
-/** The `setup` command a closed window points the reader at. */
+/** The `project create` command a closed window points the reader at. */
 const CREATE = SUGGEST({
   id: "project:create",
   flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
@@ -81,7 +81,7 @@ describe("claim state", () => {
   });
 
   // Local stays not-applicable even though a bootstrapped local server can
-  // host a claim: this classifier is offline by design, and only `setup`
+  // host a claim: this classifier is offline by design, and only `project create`
   // (online anyway) probes the local server's runtime document to nudge.
   it("is not applicable off the cloud, attached or not", () => {
     expect(claimState({ secret: DETACHED, server: LOCAL })).toEqual({ kind: "not-applicable" });

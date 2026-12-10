@@ -7,9 +7,19 @@ The Zitadel server answers the Model Context Protocol (MCP) at `/api/v1/mcp`. MC
 
 The endpoint takes the credential the API takes: your project secret, or a person's token. The credential's scopes decide which tools an agent is shown. A project secret covers every scope, so its agent is shown every tool.
 
-## Connect with the configuration setup wrote
+## Connect as yourself
 
-`zitadel setup` writes `.mcp.json` at your app's root. Claude Code and the Copilot agent in VS Code read it when you start them in that directory:
+Before your app has a project, connect with your own Zitadel account. Add the endpoint with no credential, and the client signs you in through your browser when it connects; Claude Code, for one:
+
+```sh
+claude mcp add --transport http zitadel https://preview.zitadel.com/api/v1/mcp
+```
+
+The agent then acts as you, with the tools your account's scopes allow, and is offered the server's skills, `zitadel-add-login` among them ([Agent setup](/docs/get-started/agents#get-the-skills-from-the-mcp-endpoint)). A server signs people in this way only where OAuth is on, as on Zitadel's cloud; a local server connects with the project secret, as below.
+
+## Connect with the configuration project create wrote
+
+`zitadel project create` writes `.mcp.json` at your app's root. Claude Code and the Copilot agent in VS Code read it when you start them in that directory:
 
 ```json
 {
@@ -31,7 +41,7 @@ The file holds no secret, so commit it with the rest of your app. Each client ge
 - **Claude Code** runs `headersHelper` in your app's directory. The command reads the project secret from `.zitadel/secret`, which git ignores. Claude Code runs it only once you trust the folder, and asks before it uses a server from `.mcp.json`.
 - **VS Code** runs no helper. It fills `${ZITADEL_PROJECT_SECRET:-}` from the environment VS Code was started in, and doesn't read `.env` files. Export the variable before you start VS Code: `.env.development.local` holds its value.
 
-Setup doesn't change a configuration you wrote. When `.mcp.json` already names a server `zitadel`, or isn't a JSON object, setup leaves the file as it is. When it names other servers, setup adds `zitadel` beside them and keeps their entries as you wrote them.
+`project create` doesn't change a configuration you wrote. When `.mcp.json` already names a server `zitadel`, or isn't a JSON object, it leaves the file as it is. When it names other servers, it adds `zitadel` beside them and keeps their entries as you wrote them.
 
 ## Connect another client
 

@@ -140,7 +140,7 @@ document for editors and people under the same path on this project:
   `cloud-….vercel.app` still says it is
   `https://zitadel.com/schemas/v1/<name>`, and its `$ref`s lead there.
 - **Versions:** through alpha, `/schemas/v1/` serves main's latest, while
-  editors validate against the copies `zitadel setup` writes into a project's
+  editors validate against the copies `zitadel project create` writes into a project's
   `.zitadel/meta/`. What `v1` promises across releases is decided before 1.0
   ([schema versioning](../design/schema-engine/versioning.md#published-copies)).
 - **Changing the namespace** means changing `HOSTED_BASE` in the renderer
@@ -472,7 +472,7 @@ rendering, checks the headers `vercel.json` gives them, and that
 `/api/v1/schemas`, and until 1.0.0 `/schemas`, reach the API; it needs no
 browser. The CLI's packs this commit's
 CLI, as `@zitadel/release#pack` does, and drives it with `--non-interactive --json`
-from an empty directory: `setup --server <deployment>` creates a project,
+from an empty directory: `project create --server <deployment>` creates a project,
 then `deploy`, `variable set` and `list`, `origin add` and `list`,
 `deployment list` and `deployment rollback` run on it, and a browser signs up on the
 console to finish the `claim` the CLI starts. Each run leaves that project in

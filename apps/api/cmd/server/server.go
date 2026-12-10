@@ -574,7 +574,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
 	// ships, the console's sign-in project is the explicitly pinned one, or
-	// else the project the customer's integration (`zitadel setup`) created
+	// else the project the customer's integration (`zitadel project create`) created
 	// first. This is the transitional fallback, not a one-project ceiling —
 	// §1 is explicit that the data model does not enforce one. The server
 	// never creates it; it validates an explicitly pinned id up front and
@@ -598,7 +598,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by `zitadel project create`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────

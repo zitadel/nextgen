@@ -5,15 +5,15 @@ description: Change the login's wording, translate it, and label the steps you a
 
 import { story as CopyStory } from "@/components/examples/copy.story";
 
-The login component looks up every title, description, field label, button and error message by a key. For example, `identifier.title` is the title of the sign-in screen that asks for the email, "Sign in" in English. The sign-up screen asks for the email too, but its title is `register.title`. The component ships dictionaries in English, German and Italian. They cover every step of the login flow `zitadel setup` creates. It picks the visitor's language from the browser.
+The login component looks up every title, description, field label, button and error message by a key. For example, `identifier.title` is the title of the sign-in screen that asks for the email, "Sign in" in English. The sign-up screen asks for the email too, but its title is `register.title`. The component ships dictionaries in English, German and Italian. They cover every step of the login flow `project create` writes. It picks the visitor's language from the browser.
 
-To change a text, pass `locales` to the login component. For each language, list the keys you want to change and their new text. Every key you leave out keeps its built-in text. You need an app with the login component, such as one `zitadel setup` created. Reload it to see the change. In React, with `@zitadel/sdk-react` or `@zitadel/sdk-next`:
+To change a text, pass `locales` to the login component. For each language, list the keys you want to change and their new text. Every key you leave out keeps its built-in text. You need an app with the login component, such as one wired with your framework's SDK. Reload it to see the change. In React, with `@zitadel/sdk-react` or `@zitadel/sdk-next`:
 
 ```tsx
 <ZitadelLogin locales={{ en: { "identifier.title": "Welcome back" } }} />
 ```
 
-Every SDK's `ZitadelLogin` takes `locales` ([SDKs](/docs/sdks)). The Next.js login page that `zitadel setup` writes imports it inside `next/dynamic`, as `const { ZitadelLogin: Login, configureZitadel } = await import("@zitadel/sdk-next/components")`. It renders it as `<Login>` with a `project` handle and its page props. Add `locales` to that `<Login>`.
+Every SDK's `ZitadelLogin` takes `locales` ([SDKs](/docs/sdks)). On a Next.js login page that imports it inside `next/dynamic`, as `const { ZitadelLogin: Login, configureZitadel } = await import("@zitadel/sdk-next/components")`, add `locales` to the `<Login>` it renders.
 
 On a plain `<zitadel-login>` element, `locales` is a JavaScript property, not an attribute:
 
@@ -47,7 +47,7 @@ A key starts with the name of the step that shows the text. Your flow file, `.zi
 
 `<field>` is the field's name in the step's `fields`. A sign-in method field such as `x-auth-methods#password` uses the method, `password`.
 
-The flows `zitadel setup` creates give every button a `text_key`. The email screen's Continue button, for example, is `identifier.action.continue`, not `identifier.action.submit`.
+The flows `project create` writes give every button a `text_key`. The email screen's Continue button, for example, is `identifier.action.continue`, not `identifier.action.submit`.
 
 Every built-in key and its English text is in the [English dictionary](https://github.com/zitadel/nextgen/blob/main/packages/components/src/orchestrator/locales/en.ts). Keep any placeholder in braces, such as `{0}` or `{name}`, in a text you replace. The login fills it in with a field's label or a provider's name.
 

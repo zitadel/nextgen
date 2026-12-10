@@ -15,19 +15,19 @@ The Qwik SDK (`@zitadel/sdk-qwik`) is the single-page-app wrapper for the shared
 </Callout>
 
 <Callout title="SPA proxy requirement" type="warn">
-  A Qwik single-page app has no server of its own. In development, the CLI configures a Vite proxy for `/__nextgen/*`. Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
+  A Qwik single-page app has no server of its own. In development, the Vite dev server forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
 </Callout>
 
 ## Prerequisites
 
 - Node.js 24 or newer. Run `node --version` to check.
 - Qwik 2 (`@qwik.dev/core` `^2.0.0-beta.45`), in an app built with Vite. A Qwik 1 app is not supported.
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The project ID and secret. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `VITE_ZITADEL_PROJECT_ID`, the name a Vite app exposes to the browser.
+- A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:5173 --public-prefix VITE_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
+- The project ID and secret. `project create` writes them to `.env.local` as `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `VITE_ZITADEL_PROJECT_ID`, the name a Vite app exposes to the browser, when you pass `--public-prefix VITE_`.
 
 ## Install the SDK
 
-Setup installs the SDK. To add it yourself, run:
+Add the SDK to your app:
 
 <Tabs groupId="package-manager" items={["pnpm", "npm", "yarn"]}>
   <Tab>
@@ -49,42 +49,64 @@ Setup installs the SDK. To add it yourself, run:
 
 ## Wire the SDK into your app
 
-<Tabs items={["CLI generated", "Manual"]}>
-  <Tab>
-    The CLI configures the Vite proxy, writes the app's root component (`src/app.tsx`) with the `/login`, `/register` and `/profile` pages, adds environment files, and installs the SDK.
+Configure Zitadel once, then render the login and logout components. `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` are the project ID and publishable key that `project create` wrote to `.env.local`:
 
-    <Files>
-      <File name="src/app.tsx" />
-      <File name="vite.config.ts" />
-      <File name=".env.local" />
-      <File name=".env.example" />
-      <File name="package.json" />
-    </Files>
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { ZitadelLogin, ZitadelLogout, configureZitadel } from "@zitadel/sdk-qwik";
 
-    In an existing app, the CLI edits the `vite.config.*` you already have. Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
-  </Tab>
-  <Tab>
-    Configure Zitadel once, then render the login and logout components. `VITE_ZITADEL_PROJECT_ID` is the project ID that setup wrote to `.env.local`:
+const project = configureZitadel({
+  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+  proxyPath: "/__nextgen",
+});
 
-    ```tsx
-    import { component$ } from "@qwik.dev/core";
-    import { ZitadelLogin, ZitadelLogout, configureZitadel } from "@zitadel/sdk-qwik";
+export const LoginPage = component$(() => {
+  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+});
 
-    const project = configureZitadel({
-      projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-      proxyPath: "/__nextgen",
-    });
+export const ProfilePage = component$(() => {
+  return <ZitadelLogout project={project} postSignOutUrl="/login" />;
+});
+```
 
-    export const LoginPage = component$(() => {
-      return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
-    });
+## Local development
 
-    export const ProfilePage = component$(() => {
-      return <ZitadelLogout project={project} postSignOutUrl="/login" />;
-    });
-    ```
-  </Tab>
-</Tabs>
+The components call `/__nextgen` on the app's own origin, so the Vite dev server forwards that path to Zitadel. Merge this into your `vite.config.*`, beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server .env.local names: `project create` writes ZITADEL_URL.
+const zitadelUrl = new URL(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project admits, the `--origin` you passed to `project create`. A dev server that moves to another port is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with `--public-prefix VITE_`. The publishable key is safe in a browser bundle; `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Props and events
 
@@ -163,7 +185,7 @@ It also exports account hooks, which read the signed-in user's own data for an a
 
 <Steps>
   <Step>The components call the configured proxy path on the same origin.</Step>
-  <Step>In development, the generated Vite proxy forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
+  <Step>In development, the Vite proxy from [Local development](#local-development) forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
   <Step>In production, you supply the same-origin proxy yourself, as a plain rewrite too ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
 </Steps>
 
@@ -175,13 +197,13 @@ If your app renders on the server, pass `projectId` and `proxyPath` to the `Zita
 
 ## Check that sign-in works
 
-1. Run `npm run dev`. The app reads the variables that setup wrote to `.env.local`.
-2. Open the dev server URL, usually `http://localhost:3000/register`. Use the origin that setup registered: `localhost`, not `127.0.0.1`.
+1. Run `npm run dev`. The app reads the variables that `project create` wrote to `.env.local`.
+2. Open the dev server URL, usually `http://localhost:5173/register`. Use the origin you passed to `project create`: `localhost`, not `127.0.0.1`.
 3. Register at `/register`, or sign in at `/login`. A completed sign-in lands on `/profile`, which shows the signed-in session card.
 4. Sign out from the session card. You return to `/login`.
 5. In browser automation, use shadow-DOM-aware locators, because the native inputs live inside shared web components.
 
-If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. `doctor --fix` repairs a dev proxy that an earlier setup wrote ([SDK proxy](/docs/sdks/proxy#spas-in-production)).
+If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. It checks the server and the project; for the proxy, see [Local development](#local-development).
 
 ## See also
 
