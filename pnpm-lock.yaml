@@ -362,6 +362,9 @@ catalogs:
     '@vercel/analytics':
       specifier: ^2.0.1
       version: 2.0.1
+    '@vercel/functions':
+      specifier: ^3.11.3
+      version: 3.11.3
     '@vercel/speed-insights':
       specifier: ^2.1.0
       version: 2.1.0
@@ -989,6 +992,9 @@ importers:
 
   apps/cloud-functions:
     dependencies:
+      '@vercel/functions':
+        specifier: 'catalog:'
+        version: 3.11.3(@aws-sdk/credential-provider-web-identity@3.972.88)(ws@8.22.1)
       '@zitadel/api':
         specifier: workspace:*
         version: link:../../packages/api

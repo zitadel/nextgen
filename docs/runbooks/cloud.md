@@ -295,6 +295,8 @@ Environment variables (add secrets with
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Any; optional | a signal's own endpoint, for a backend that takes some signals only. Sentry takes traces and logs, no OTLP metrics: `https://o919045.ingest.us.sentry.io/api/4512578674622464/integration/otlp/v1/traces` and `…/v1/logs` (project `nextgen-server`), with `OTEL_EXPORTER_OTLP_HEADERS` `x-sentry-auth=sentry%20sentry_key%3D<public key>` and no generic endpoint, so OTLP metrics stay off (with `SENTRY_DSN` they go to Sentry through its SDK) |
 | `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
 | `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
+| `PLANETSCALE_ORG` | Production; optional | `zitadel`: the PlanetScale organization whose branches the [database metrics](#operating) cron job scrapes |
+| `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password. Without all three and `SENTRY_DSN`, the job answers 503 and sends nothing |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -936,6 +938,22 @@ the root admin.
       WHERE created_at < now() - interval '30 days' LIMIT 50000);
     ```
 
+- **Database metrics:** a Vercel Cron Job calls
+  `/cloud/cron/planetscale-metrics` on the production deployment every
+  minute. It lists every branch's Prometheus endpoint from PlanetScale's
+  service discovery, scrapes each, and sends the series
+  [`SELECTED`](../../apps/cloud-functions/src/planetscale-metrics.ts) names
+  to the server's Sentry project: in Sentry, Explore → Metrics, names
+  starting `planetscale_`, by `planetscale.database` and `planetscale.branch`.
+  One run covers every database, preview's included.
+  - Gauges go as scraped. Counters go as what they grew by since the run
+    before, which Vercel's runtime cache keeps for five minutes, so the first
+    run after a gap sends no counters.
+  - Each run answers with the branches it found, scraped and the metrics it
+    sent; a branch that fails logs `planetscale metrics: <database>/<branch>: <cause>`.
+    Start a run on a preview by hand as for event retention, at
+    `/cloud/cron/planetscale-metrics`, with the PlanetScale variables set for
+    preview.
 - **Analytics:** the console reports page views and Web Vitals per route
   pattern (`/console/users/$userId`), the docs and the website per page,
   to the project's Analytics and Speed Insights tabs. Speed Insights samples
