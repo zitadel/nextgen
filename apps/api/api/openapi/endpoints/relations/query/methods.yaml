@@ -1,0 +1,36 @@
+post:
+  operationId: queryRelations
+  x-zitadel-read-only: true
+  summary: Query relations
+  description: |
+    Lists the project's stored relations, filtered by `object`, `relation`
+    and `subject` in any combination, in key order. It reads what is
+    stored, including relations a type or relation the model no longer
+    declares still holds.
+
+    Pass the response's `next_page_token` as `page_token` to read the next
+    page. `project_id` names the project; without it, the credential's own
+    project is read.
+  tags:
+    - Relations
+  security:
+    - oauth2:
+        - authorization.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../components/parameters/project-id-query.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: query-relations-request.yaml
+  responses:
+    '200':
+      description: A page of relations.
+      content:
+        application/json:
+          schema:
+            $ref: query-relations-response.yaml
+    default:
+      $ref: queryRelations-error-response.yaml

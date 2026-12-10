@@ -141,6 +141,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"RequestDecision": {classAPIClient, "the API's client authenticates with its secret in the token's project and must be one of the API's clients (TestDecisionService_Refuses)"},
 	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
 	"ReportOutcome":   {classAPIClient, "as GetDecision"},
+	"CheckRelation":   {classAPIClient, "a client of the project authenticates with its secret in the project named, or in the token's; it records nothing (TestAuthorizationService_CheckRelation)"},
 
 	"VouchFlow": {classVouchingClient, "a client its application lets vouch authenticates in the project of the flow its cookie seals; a flow id alone is 404 (TestVouchFlow)"},
 

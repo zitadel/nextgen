@@ -98,6 +98,10 @@
       "description": "Decisions answer an API that asks whether its caller may run a risky\naction: allow, deny, or ask a person first. The API declares its\nactions and their rules in the application document; these operations\nask, read a decision, and report how the action ended.\n"
     },
     {
+      "name": "Relations",
+      "description": "A project's own authorization model: the types of its objects and the\nrelations users, teams and clients hold on them. The model is part of\nthe login config; these operations write and read relations, and\nanswer whether someone holds one.\n"
+    },
+    {
       "name": "Approvals",
       "description": "Approvals are how people let an action through that a rule asks about.\nThe approval page on Zitadel signs an approver in through the project's\nissuer and calls these operations; an approver reads exactly what is\nasked, then approves or declines it once.\n"
     },
@@ -8674,6 +8678,183 @@
         }
       }
     },
+    "/relations": {
+      "post": {
+        "operationId": "writeRelations",
+        "summary": "Write and delete relations",
+        "description": "Writes and deletes relations of the project's own authorization model,\nat most 100 in all, in one transaction: all of them happen, or none.\n\nThe model is the `authorization` resource of the login config; without\none the call answers `409 rln.no_model`. A write the model does not\nallow, or a malformed object or subject, answers `400 rln.invalid`\nwith `details.index`, counted over `writes` then `deletes`. Writing a\nrelation that exists, or deleting one that does not, succeeds and\nchanges nothing.\n\nEach relation written or deleted writes an `authz.relation.written` or\n`authz.relation.deleted` event.\n",
+        "tags": [
+          "Relations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "authorization.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/write-relations-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The relations are written and deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/writeRelations-error-response"
+          }
+        }
+      }
+    },
+    "/relations/query": {
+      "post": {
+        "operationId": "queryRelations",
+        "x-zitadel-read-only": true,
+        "summary": "Query relations",
+        "description": "Lists the project's stored relations, filtered by `object`, `relation`\nand `subject` in any combination, in key order. It reads what is\nstored, including relations a type or relation the model no longer\ndeclares still holds.\n\nPass the response's `next_page_token` as `page_token` to read the next\npage. `project_id` names the project; without it, the credential's own\nproject is read.\n",
+        "tags": [
+          "Relations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "authorization.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/query-relations-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of relations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/query-relations-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/queryRelations-error-response"
+          }
+        }
+      }
+    },
+    "/relations/check": {
+      "post": {
+        "operationId": "checkRelation",
+        "x-zitadel-surface": "runtime",
+        "x-zitadel-read-only": true,
+        "summary": "Check a relation",
+        "description": "Answers whether a user or client holds a relation on an object, by the\nproject's own authorization model and the relations stored.\n\nThe app's backend calls it with HTTP Basic authentication as a client of\nthe project. It records nothing and writes no event, as an app may check\noften; a check that should be on record goes through a decision, whose\nrules call `allowed(relation, object)`.\n\nWithout a model the call answers `409 rln.no_model`; a relation or type\nthe model does not declare answers `400 rln.invalid`, and a check that\nwould read more than 256 times answers `400 rln.too_complex`. A token\nZitadel did not issue, or whose session or delegation ended, answers\n`400 dec.token_invalid`.\n",
+        "tags": [
+          "Relations"
+        ],
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/check-relation-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/check-relation-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/checkRelation-error-response"
+          }
+        }
+      }
+    },
+    "/authorization_model": {
+      "get": {
+        "operationId": "getAuthorizationModel",
+        "x-zitadel-read-only": true,
+        "summary": "Get the authorization model",
+        "description": "Returns the project's live authorization model, the `authorization`\nresource of its login config. Without one it answers\n`404 azm.not_found`; set one with `applyLoginConfig`.\n",
+        "tags": [
+          "Relations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "authorization.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The live model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/authorization-model-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getAuthorizationModel-error-response"
+          }
+        }
+      }
+    },
     "/decisions/{decision_id}": {
       "get": {
         "operationId": "getDecision",
@@ -11241,6 +11422,35 @@
         }
       }
     },
+    "authz.model.updated": {
+      "post": {
+        "operationId": "authzModelUpdated",
+        "summary": "authz.model.updated",
+        "description": "The live login config now carries another authorization model, or none:\na change set or removed it, or an undo went back. The payload names the\nlogin config version and the model's revision.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-model-updated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "authz.outcome.reported": {
       "post": {
         "operationId": "authzOutcomeReported",
@@ -11285,6 +11495,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/authz-outcome-unknown-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.relation.deleted": {
+      "post": {
+        "operationId": "authzRelationDeleted",
+        "summary": "authz.relation.deleted",
+        "description": "A relation of the project's own authorization model was deleted.\nDeleting one that did not exist writes no event.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-relation-deleted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.relation.written": {
+      "post": {
+        "operationId": "authzRelationWritten",
+        "summary": "authz.relation.written",
+        "description": "A relation of the project's own authorization model was written:\n`subject` now holds `relation` on `object`. Writing one that existed\nwrites no event.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-relation-written-event"
               }
             }
           }
@@ -12819,6 +13087,8 @@
               "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "email.write": "Permission to set how the project sends mail in the login config",
               "dev_inbox.read": "Permission to read the project's dev inbox, which holds sign-in codes",
+              "authorization.read": "Permission to read the authorization model and relations",
+              "authorization.write": "Permission to set the authorization model and write relations",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
@@ -12886,6 +13156,8 @@
               "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "email.write": "Permission to set how the project sends mail in the login config",
               "dev_inbox.read": "Permission to read the project's dev inbox, which holds sign-in codes",
+              "authorization.read": "Permission to read the authorization model and relations",
+              "authorization.write": "Permission to set the authorization model and write relations",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
@@ -18369,6 +18641,46 @@
           }
         ]
       },
+      "azm-in_use": {
+        "description": "Authorization model: the change removes types or relations that stored relations use; delete those relations first\n\nError code: azm.in_use\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "azm.in_use"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "azm-invalid": {
+        "description": "Authorization model: refused, see details.refusals for each construct and where it is\n\nError code: azm.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "azm.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "claim-no_personal_team": {
         "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
         "allOf": [
@@ -23560,7 +23872,7 @@
       "release-pointer-kind": {
         "title": "ReleasePointerKind",
         "type": "string",
-        "description": "The kind of resource a release pointer pins.\n\nThe kind is explicit, not inferred from `revision_id`, because a revision ID\ndoes not always identify its kind: a schema's is its `$id`, which may be any\nURL.\n\n`flow_definition` rather than `flow`: a release pins the definitions served\nat `/flow_definitions`, not the runtime flows at `/flows`.\n",
+        "description": "The kind of resource a release pointer pins.\n\nThe kind is explicit, not inferred from `revision_id`, because a revision ID\ndoes not always identify its kind: a schema's is its `$id`, which may be any\nURL.\n\n`flow_definition` rather than `flow`: a release pins the definitions served\nat `/flow_definitions`, not the runtime flows at `/flows`.\n\n`authorization` is the project's own authorization model; its handle is\n`default`, as a project has one.\n",
         "enum": [
           "schema",
           "flow_definition",
@@ -23569,7 +23881,8 @@
           "policy",
           "oauth",
           "application",
-          "email"
+          "email",
+          "authorization"
         ],
         "example": "schema"
       },
@@ -23817,10 +24130,28 @@
           }
         }
       },
+      "authorization-model": {
+        "title": "AuthorizationModel",
+        "type": "object",
+        "description": "A project's own authorization model, in the OpenFGA DSL, schema 1.1.\n\n`user`, `team` and `client` are Zitadel's types: they name the project's\nusers, teams and clients. Declare `type user` and `type client` without\nrelations, and `type team` with only `define member: [user]`, which the\nproject's team memberships answer. Every other type is yours, with ids of\n1 to 255 letters, digits, `_`, `.`, `:` or `-`.\n\nThe server takes direct relations (`[user, team#member]`), computed\nrelations (`or manager`), union (`or`), and tuple-to-userset\n(`refunder from store`) up to 4 hops, and `team#member` as the only\nuserset. Intersection (`and`), exclusion (`but not`), conditions\n(`with`), wildcards (`user:*`) and contextual tuples are refused with\n`azm.invalid`, whose details list each refused construct with its line\nand column.\n",
+        "additionalProperties": false,
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "The model in the OpenFGA DSL, starting with `model` and `schema 1.1`.",
+            "example": "model\n  schema 1.1\ntype user\ntype team\n  relations\n    define member: [user]\ntype store\n  relations\n    define manager: [user, team#member]\n    define refunder: [user] or manager\ntype order\n  relations\n    define store: [store]\n    define can_refund: refunder from store\n"
+          }
+        }
+      },
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
-        "description": "The resources of a project's login config, grouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this set. Failing that, it resolves to the\nlive login config's resource of that kind and handle, which the new version\nthen pins as well. A handle that neither holds refuses the change, naming\nthe pointer and the handle.\n\nA handle names one resource of its kind in a set. The server refuses the\nchange with `rel.invalid`, with an entry for each such resource, when the\nset holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty. `branding`, `oauth`\nand `email` are single objects, because a project has one of each. The login config\npins at most 50 resources, which counts the resources the set carries plus\nthose resolved from the live login config. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "description": "The resources of a project's login config, grouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this set. Failing that, it resolves to the\nlive login config's resource of that kind and handle, which the new version\nthen pins as well. A handle that neither holds refuses the change, naming\nthe pointer and the handle.\n\nA handle names one resource of its kind in a set. The server refuses the\nchange with `rel.invalid`, with an entry for each such resource, when the\nset holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty. `branding`, `oauth`,\n`email` and `authorization` are single objects, because a project has one of each. The login config\npins at most 50 resources, which counts the resources the set carries plus\nthose resolved from the live login config. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
         "additionalProperties": false,
         "properties": {
           "schemas": {
@@ -23888,6 +24219,10 @@
           "email": {
             "$ref": "#/components/schemas/email-settings",
             "description": "How the project sends mail. A project has one set of email settings,\nso this is a single object, and the login config is its only writer.\nOmit it to keep every message in the project's dev inbox.\n"
+          },
+          "authorization": {
+            "$ref": "#/components/schemas/authorization-model",
+            "description": "The project's own authorization model: the types of its objects, and\nthe relations users, teams and clients hold on them. A project has one\nmodel, so this is a single object. Removing a type or relation that\nstored relations still use is refused with `409 azm.in_use`; delete\nthose relations with `writeRelations` first. Setting it needs\n`authorization.write`. The skill `zitadel-authorization` shows how to\nwrite one.\n"
           }
         }
       },
@@ -23898,7 +24233,7 @@
         "additionalProperties": false,
         "properties": {
           "set": {
-            "description": "The resources to set, grouped by kind (`schemas`, `flow_definitions`,\n`policies`, `idps`, `applications`, `branding`, `oauth`), each in the\nshape its kind's documentation gives.\n",
+            "description": "The resources to set, grouped by kind (`schemas`, `flow_definitions`,\n`policies`, `idps`, `applications`, `branding`, `oauth`,\n`authorization`), each in the shape its kind's documentation gives.\n",
             "$ref": "#/components/schemas/configuration-bundle"
           },
           "remove": {
@@ -24981,6 +25316,335 @@
             "type": "string",
             "description": "The decision's receipt, once it is answered (`allow` or `deny`, and\nevery status after): a compact JWS, header `typ`\n`decision-receipt+jwt`, signed with a key in the project's JWKS. Store\nit with what the API did, or hand it to anyone who checks it with\nthose keys, without calling Zitadel. Its claims are `iss`, `aud` (the\nAPI), `jti` (the decision ID), `action`, `decision`, `rule`, `reason`,\n`caller`, `resource`, `context_sha256` (SHA-256, base64url, of the\ncontext as RFC 8785 canonical JSON), `approvals`, `iat` (when the\ndecision was answered) and, for an allow, `valid_until`. It is a\nrecord, not a credential: no API takes it as a token. An open ask has\nnone.\n",
             "example": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtleV8xIiwidHlwIjoiZGVjaXNpb24tcmVjZWlwdCtqd3QifQ.eyJqdGkiOiJkZWNfMDEifQ.c2lnbmF0dXJl"
+          }
+        }
+      },
+      "relation": {
+        "title": "Relation",
+        "type": "object",
+        "description": "One relation: `subject` holds `relation` on `object`.\n",
+        "additionalProperties": false,
+        "required": [
+          "object",
+          "relation",
+          "subject"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 512,
+            "description": "The object, `type:id`, of a type the model declares, such as\n`store:s1`.\n",
+            "example": "store:s1"
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 254,
+            "description": "A relation the model declares on the object's type.",
+            "example": "manager"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 520,
+            "description": "Who holds it: `user:<user id>`, `client:<client id>`, an object of\nyour own types (`store:s1`), or the members of a team,\n`team:<team id>#member`.\n",
+            "example": "team:team_01KWH1P4MYS7F0N9WD3P2E4YM5#member"
+          }
+        }
+      },
+      "write-relations-request": {
+        "title": "WriteRelationsRequest",
+        "type": "object",
+        "description": "Relations to write and to delete, at most 100 in all, in one transaction.\n",
+        "additionalProperties": false,
+        "properties": {
+          "writes": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Relations to store. Each must be one the model allows: the object's\ntype declares the relation, and the relation takes the subject's type.\n",
+            "items": {
+              "$ref": "#/components/schemas/relation"
+            }
+          },
+          "deletes": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Relations to delete. A delete needs no model, so relations an older\nmodel allowed can be cleaned up.\n",
+            "items": {
+              "$ref": "#/components/schemas/relation"
+            }
+          }
+        }
+      },
+      "rln-invalid": {
+        "description": "Relations: the request does not fit the model, or names a malformed object or subject; see details.reason\n\nError code: rln.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rln.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rln-no_model": {
+        "description": "Relations: the project has no authorization model: set authorization.model with applyLoginConfig\n\nError code: rln.no_model\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rln.no_model"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rln-not_found": {
+        "description": "Relations: project not found\n\nError code: rln.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rln.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rln-permission_denied": {
+        "description": "Relations: requires a token bound to the project with authorization.read or authorization.write\n\nError code: rln.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rln.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "query-relations-request": {
+        "title": "QueryRelationsRequest",
+        "type": "object",
+        "description": "Which stored relations to list, in key order: object, relation, subject.\nEvery field given must match.\n",
+        "additionalProperties": false,
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "An object, `type:id`, or a type to match every object of it.",
+            "example": "store:s1"
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 254,
+            "description": "The relation.",
+            "example": "manager"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 520,
+            "description": "A subject, `type:id` or `team:<team id>#member`, or a type to match\nevery subject of it.\n",
+            "example": "user:user_01KWH1P4MYS7F0N9WD3P2E4YM5"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/limit"
+          },
+          "page_token": {
+            "description": "The `next_page_token` of the page before.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "query-relations-response": {
+        "title": "QueryRelationsResponse",
+        "type": "object",
+        "description": "A page of stored relations.",
+        "required": [
+          "relations"
+        ],
+        "properties": {
+          "relations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/relation"
+            }
+          },
+          "next_page_token": {
+            "description": "Pass as `page_token`, with the same filter, to read the next page.\nAbsent on the last page.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "check-relation-request": {
+        "title": "CheckRelationRequest",
+        "type": "object",
+        "description": "Whether a subject holds a relation on an object. Send `subject` with\n`project_id`, or `token`.\n",
+        "additionalProperties": false,
+        "required": [
+          "relation",
+          "object"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 520,
+            "description": "Who is asked about, `user:<user id>` or `client:<client id>`.",
+            "example": "user:user_01KWH1P4MYS7F0N9WD3P2E4YM5"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384,
+            "description": "An access token the project issued, instead of `subject`: the\nsubject is the token's user, or its client when it acts as itself.\nFor a token where someone acts for the user (`act`), the answer is\nthe user's relation, and the token must hold a scope of an API the\ncalling client serves.\n"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/project-id",
+            "description": "The project, required with `subject`. With `token`, the token's\nissuer names it, and a `project_id` sent must be the same.\n"
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 254,
+            "description": "A relation the model declares on the object's type.",
+            "example": "can_refund"
+          },
+          "object": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 512,
+            "description": "The object, `type:id`.",
+            "example": "order:ord_42"
+          }
+        }
+      },
+      "rln-too_complex": {
+        "description": "Relations: the check reads too many relations; follow fewer objects per tuple-to-userset step\n\nError code: rln.too_complex\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rln.too_complex"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "check-relation-response": {
+        "title": "CheckRelationResponse",
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether the subject holds the relation on the object."
+          }
+        }
+      },
+      "azm-not_found": {
+        "description": "Authorization model: not found\n\nError code: azm.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "azm.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "authorization-model-response": {
+        "title": "AuthorizationModelResponse",
+        "type": "object",
+        "description": "The project's live authorization model.",
+        "required": [
+          "id",
+          "model",
+          "login_config_version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model's revision, as the login config pins it.",
+            "example": "azm_01KWH1P4MYS7F0N9WD3P2E4YM5"
+          },
+          "model": {
+            "type": "string",
+            "description": "The model in the OpenFGA DSL."
+          },
+          "login_config_version": {
+            "type": "string",
+            "description": "The login config version live now, which pins the model."
           }
         }
       },
@@ -28003,6 +28667,49 @@
           }
         ]
       },
+      "authz-model-updated-payload": {
+        "title": "AuthzModelUpdatedPayload",
+        "type": "object",
+        "description": "Payload for `authz.model.updated` events: the login config version that\nmade the model live, and the model's revision.\n",
+        "required": [
+          "login_config_version"
+        ],
+        "properties": {
+          "login_config_version": {
+            "type": "string",
+            "description": "The login config version now live."
+          },
+          "model_id": {
+            "type": "string",
+            "description": "The authorization model revision that version pins. Absent when the\nversion carries no model, after a change removed it or an undo went\nback to before it.\n"
+          }
+        }
+      },
+      "authz-model-updated-event": {
+        "title": "AuthzModelUpdatedEvent",
+        "description": "An event of type authz.model.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.model.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-model-updated-payload"
+              }
+            }
+          }
+        ]
+      },
       "authz-outcome-reported-payload": {
         "title": "AuthzOutcomeReportedPayload",
         "type": "object",
@@ -28085,6 +28792,80 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/authz-outcome-unknown-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-relation-payload": {
+        "title": "AuthzRelationPayload",
+        "type": "object",
+        "description": "Payload for `authz.relation.written` and `authz.relation.deleted` events:\nthe relation, as `writeRelations` takes it.\n",
+        "required": [
+          "object",
+          "relation",
+          "subject"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "The object, `type:id`."
+          },
+          "relation": {
+            "type": "string",
+            "description": "The relation."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Who holds it, `type:id` or `team:<team id>#member`."
+          }
+        }
+      },
+      "authz-relation-deleted-event": {
+        "title": "AuthzRelationDeletedEvent",
+        "description": "An event of type authz.relation.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.relation.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-relation-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-relation-written-event": {
+        "title": "AuthzRelationWrittenEvent",
+        "description": "An event of type authz.relation.written, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.relation.written"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-relation-payload"
               }
             }
           }
@@ -30473,10 +31254,19 @@
             "$ref": "#/components/schemas/authz-granted-event"
           },
           {
+            "$ref": "#/components/schemas/authz-model-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-outcome-reported-event"
           },
           {
             "$ref": "#/components/schemas/authz-outcome-unknown-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-relation-deleted-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-relation-written-event"
           },
           {
             "$ref": "#/components/schemas/authz-revoked-event"
@@ -30667,8 +31457,11 @@
             "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
             "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
+            "authz.model.updated": "#/components/schemas/authz-model-updated-event",
             "authz.outcome.reported": "#/components/schemas/authz-outcome-reported-event",
             "authz.outcome.unknown": "#/components/schemas/authz-outcome-unknown-event",
+            "authz.relation.deleted": "#/components/schemas/authz-relation-deleted-event",
+            "authz.relation.written": "#/components/schemas/authz-relation-written-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
@@ -31709,6 +32502,20 @@
           "message": "application: another revision of the same application was created at the same instant"
         }
       },
+      "azm-in_use": {
+        "summary": "azm.in_use",
+        "value": {
+          "code": "azm.in_use",
+          "message": "authorization model: the change removes types or relations that stored relations use; delete those relations first"
+        }
+      },
+      "azm-invalid": {
+        "summary": "azm.invalid",
+        "value": {
+          "code": "azm.invalid",
+          "message": "authorization model: refused, see details.refusals for each construct and where it is"
+        }
+      },
       "claim-no_personal_team": {
         "summary": "claim.no_personal_team",
         "value": {
@@ -32337,6 +33144,48 @@
         "value": {
           "code": "sig_key.not_found",
           "message": "signing key not found"
+        }
+      },
+      "rln-invalid": {
+        "summary": "rln.invalid",
+        "value": {
+          "code": "rln.invalid",
+          "message": "relations: the request does not fit the model, or names a malformed object or subject; see details.reason"
+        }
+      },
+      "rln-no_model": {
+        "summary": "rln.no_model",
+        "value": {
+          "code": "rln.no_model",
+          "message": "relations: the project has no authorization model: set authorization.model with applyLoginConfig"
+        }
+      },
+      "rln-not_found": {
+        "summary": "rln.not_found",
+        "value": {
+          "code": "rln.not_found",
+          "message": "relations: project not found"
+        }
+      },
+      "rln-permission_denied": {
+        "summary": "rln.permission_denied",
+        "value": {
+          "code": "rln.permission_denied",
+          "message": "relations: requires a token bound to the project with authorization.read or authorization.write"
+        }
+      },
+      "rln-too_complex": {
+        "summary": "rln.too_complex",
+        "value": {
+          "code": "rln.too_complex",
+          "message": "relations: the check reads too many relations; follow fewer objects per tuple-to-userset step"
+        }
+      },
+      "azm-not_found": {
+        "summary": "azm.not_found",
+        "value": {
+          "code": "azm.not_found",
+          "message": "authorization model: not found"
         }
       },
       "dec-not_found": {
@@ -37300,6 +38149,12 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/azm-in_use"
+                },
+                {
+                  "$ref": "#/components/schemas/azm-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/claim-no_personal_team"
                 },
                 {
@@ -37447,6 +38302,8 @@
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "azm.in_use": "#/components/schemas/azm-in_use",
+                  "azm.invalid": "#/components/schemas/azm-invalid",
                   "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.conflict": "#/components/schemas/dep-conflict",
@@ -37514,6 +38371,12 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "azm.in_use": {
+                "$ref": "#/components/examples/azm-in_use"
+              },
+              "azm.invalid": {
+                "$ref": "#/components/examples/azm-invalid"
               },
               "claim.no_personal_team": {
                 "$ref": "#/components/examples/claim-no_personal_team"
@@ -42488,6 +43351,12 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/azm-in_use"
+                },
+                {
+                  "$ref": "#/components/schemas/azm-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/dep-conflict"
                 },
                 {
@@ -42603,6 +43472,8 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "azm.in_use": "#/components/schemas/azm-in_use",
+                  "azm.invalid": "#/components/schemas/azm-invalid",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -42662,6 +43533,12 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "azm.in_use": {
+                "$ref": "#/components/examples/azm-in_use"
+              },
+              "azm.invalid": {
+                "$ref": "#/components/examples/azm-invalid"
               },
               "dep.conflict": {
                 "$ref": "#/components/examples/dep-conflict"
@@ -43973,6 +44850,463 @@
               },
               "tkn.revoked": {
                 "$ref": "#/components/examples/tkn-revoked"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "writeRelations-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-no_model"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "rln.invalid": "#/components/schemas/rln-invalid",
+                  "rln.no_model": "#/components/schemas/rln-no_model",
+                  "rln.not_found": "#/components/schemas/rln-not_found",
+                  "rln.permission_denied": "#/components/schemas/rln-permission_denied",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "rln.invalid": {
+                "$ref": "#/components/examples/rln-invalid"
+              },
+              "rln.no_model": {
+                "$ref": "#/components/examples/rln-no_model"
+              },
+              "rln.not_found": {
+                "$ref": "#/components/examples/rln-not_found"
+              },
+              "rln.permission_denied": {
+                "$ref": "#/components/examples/rln-permission_denied"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "queryRelations-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "rln.invalid": "#/components/schemas/rln-invalid",
+                  "rln.not_found": "#/components/schemas/rln-not_found",
+                  "rln.permission_denied": "#/components/schemas/rln-permission_denied",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "rln.invalid": {
+                "$ref": "#/components/examples/rln-invalid"
+              },
+              "rln.not_found": {
+                "$ref": "#/components/examples/rln-not_found"
+              },
+              "rln.permission_denied": {
+                "$ref": "#/components/examples/rln-permission_denied"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "checkRelation-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-token_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-too_complex"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-no_model"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.token_invalid": "#/components/schemas/dec-token_invalid",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "rln.too_complex": "#/components/schemas/rln-too_complex",
+                  "rln.invalid": "#/components/schemas/rln-invalid",
+                  "rln.no_model": "#/components/schemas/rln-no_model",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.token_invalid": {
+                "$ref": "#/components/examples/dec-token_invalid"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "rln.too_complex": {
+                "$ref": "#/components/examples/rln-too_complex"
+              },
+              "rln.invalid": {
+                "$ref": "#/components/examples/rln-invalid"
+              },
+              "rln.no_model": {
+                "$ref": "#/components/examples/rln-no_model"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getAuthorizationModel-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/azm-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rln-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "azm.not_found": "#/components/schemas/azm-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "rln.not_found": "#/components/schemas/rln-not_found",
+                  "rln.permission_denied": "#/components/schemas/rln-permission_denied",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "azm.not_found": {
+                "$ref": "#/components/examples/azm-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "rln.not_found": {
+                "$ref": "#/components/examples/rln-not_found"
+              },
+              "rln.permission_denied": {
+                "$ref": "#/components/examples/rln-permission_denied"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

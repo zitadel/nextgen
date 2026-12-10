@@ -33,6 +33,8 @@ flows:
       oauth_settings.write: Permission to set OAuth settings in the login config
       email.write: Permission to set how the project sends mail in the login config
       dev_inbox.read: Permission to read the project's dev inbox, which holds sign-in codes
+      authorization.read: Permission to read the authorization model and relations
+      authorization.write: Permission to set the authorization model and write relations
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
       idp.read: Permission to read identity provider connections
@@ -98,6 +100,8 @@ flows:
       oauth_settings.write: Permission to set OAuth settings in the login config
       email.write: Permission to set how the project sends mail in the login config
       dev_inbox.read: Permission to read the project's dev inbox, which holds sign-in codes
+      authorization.read: Permission to read the authorization model and relations
+      authorization.write: Permission to set the authorization model and write relations
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
       idp.read: Permission to read identity provider connections

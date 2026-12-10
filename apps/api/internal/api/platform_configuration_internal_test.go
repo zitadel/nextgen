@@ -50,6 +50,7 @@ var platformOwnAccess = map[string]resourceAccess{
 	"grantAccess":       grantAccess,
 	"invitationAccess":  invitationAccess,
 	"projectAccess":     projectAccess,
+	"relationAccess":    relationAccess,
 	"sessionAccess":     sessionAccess,
 	"teamAccess":        teamAccess,
 	"userAccess":        userAccess,

@@ -251,6 +251,8 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 			return nil, domain.ErrInternal(err).WithMessage("failed to read email settings")
 		}
 		return raw, nil
+	case domain.ReleasePointerKindAuthorization:
+		return nil, nil // an authorization model holds no variables
 	default:
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("unknown release pointer kind %d", pointer.Kind))
 	}

@@ -6,6 +6,7 @@
     "login-config",
     "protect-an-api",
     "decisions-and-approvals",
+    "authorization-models",
     "investigate-with-events",
     "destinations-and-undo",
     "views-in-claude",

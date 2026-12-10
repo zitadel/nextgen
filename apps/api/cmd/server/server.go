@@ -637,8 +637,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	decisionTokens := service.NewProjectDecisionTokens(keyService, serviceDBPool)
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
-		service.NewProjectDecisionTokens(keyService, serviceDBPool),
+		decisionTokens,
 		service.NewDecisionReceipts(keyService, func(projectID string) string {
 			return oauth.BackChannelIssuer(receiptBase, projectID)
 		}))
@@ -655,6 +656,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		platformIssuer = oauth.PlatformIssuer(receiptBase)
 	}
 
+	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's own authorization model (on-ramp.md §5): relations are
+	// checked by the project's clients, as decisions are asked.
+	authorizationService := service.NewAuthorizationService(serviceDBPool, liveConfig.Live, decisionDirectory, decisionTokens, decisionDirectory)
+
 	pinger.Start()
 	defer pinger.Close()
 
@@ -670,10 +676,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
-	liveConfigService := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
 	// A project's mail goes out through its own provider, over the hardened
 	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
-	mailer, err := service.NewMailer(serviceDBPool, liveConfigService, variableService, service.MailerConfig{
+	mailer, err := service.NewMailer(serviceDBPool, liveConfig, variableService, service.MailerConfig{
 		Egress:            cfg.HTTPClient,
 		ResendBaseURL:     cfg.Email.ResendBaseURL,
 		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
@@ -720,8 +725,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithDecisionService(decisionService, approvalPage.base).
 			WithApprovalService(approvalService, approvalPage.clientID, platformIssuer).
-			WithLiveConfig(liveConfigService).
+			WithLiveConfig(liveConfig).
 			WithDevInboxService(service.NewDevInboxService(serviceDBPool)).
+			WithAuthorizationService(authorizationService).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),

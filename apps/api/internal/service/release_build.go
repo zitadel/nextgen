@@ -59,6 +59,7 @@ type BuildReleaseInput struct {
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
 	Email           *domain.EmailSettings
+	Authorization   *CreateAuthorizationModelInput
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
@@ -143,6 +144,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		preparedEmail.ProjectID = input.ProjectID
 		if err := domain.ValidateEmailSettings(preparedEmail); err != nil {
 			failures.add(domain.ReleasePointerKindEmail, 0, domain.ReleaseEmailHandle, err)
+		}
+	}
+	if input.Authorization != nil {
+		if err := prepareAuthorizationModel(*input.Authorization); err != nil {
+			if domain.IsServerFault(err) {
+				return nil, err
+			}
+			failures.add(domain.ReleasePointerKindAuthorization, 0, domain.ReleaseAuthorizationHandle, err)
 		}
 	}
 	// In-tx checks (flows, schema-URL resolve, IDP immutables, application
@@ -262,6 +271,13 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			}
 			content.Email = settings
 		}
+		if input.Authorization != nil {
+			model, err := resolveOrCreateAuthorizationModel(ctx, stmts, input.ProjectID, input.Authorization.Model)
+			if err != nil {
+				return err
+			}
+			content.Authorization = model
+		}
 
 		if err := s.mergeBase(ctx, stmts, input, &content); err != nil {
 			return err
@@ -334,14 +350,15 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 		policies[i] = domain.BundleShapePolicy{Index: policy.Index, Name: policy.Name}
 	}
 	return domain.BundleShapeInput{
-		Schemas:      schemas,
-		Flows:        flows,
-		IDPs:         idps,
-		Applications: applications,
-		Policies:     policies,
-		HasBranding:  input.Branding != nil,
-		HasOAuth:     input.OAuth != nil,
-		HasEmail:     input.Email != nil,
+		Schemas:          schemas,
+		Flows:            flows,
+		IDPs:             idps,
+		Applications:     applications,
+		Policies:         policies,
+		HasBranding:      input.Branding != nil,
+		HasOAuth:         input.OAuth != nil,
+		HasAuthorization: input.Authorization != nil,
+		HasEmail:         input.Email != nil,
 	}
 }
 
@@ -738,6 +755,9 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 		if pointer.Kind == domain.ReleasePointerKindEmail && content.Email != nil {
 			continue
 		}
+		if pointer.Kind == domain.ReleasePointerKindAuthorization && content.Authorization != nil {
+			continue
+		}
 		missing = append(missing, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
 	}
 	base, err := s.loadContentOn(ctx, stmts, input.ProjectID, missing)
@@ -757,6 +777,9 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 	}
 	if base.Email != nil {
 		content.Email = base.Email
+	}
+	if base.Authorization != nil {
+		content.Authorization = base.Authorization
 	}
 	return nil
 }

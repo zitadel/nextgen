@@ -4585,6 +4585,8 @@ type ApplyLoginConfigErrorResponse struct {
 	AuthApprovalRequired     AuthApprovalRequired
 	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
+	AzmInUse                 AzmInUse
+	AzmInvalid               AzmInvalid
 	DepConflict              DepConflict
 	DepInvalid               DepInvalid
 	DepNotFound              DepNotFound
@@ -4634,6 +4636,8 @@ const (
 	AuthApprovalRequiredApplyLoginConfigErrorResponse     ApplyLoginConfigErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientApplyLoginConfigErrorResponse    ApplyLoginConfigErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedApplyLoginConfigErrorResponse         ApplyLoginConfigErrorResponseType = "auth.unauthorized"
+	AzmInUseApplyLoginConfigErrorResponse                 ApplyLoginConfigErrorResponseType = "azm.in_use"
+	AzmInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "azm.invalid"
 	DepConflictApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.conflict"
 	DepInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "dep.invalid"
 	DepNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.not_found"
@@ -4704,6 +4708,16 @@ func (s ApplyLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ApplyLoginConfigErrorResponse is AuthUnauthorized.
 func (s ApplyLoginConfigErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedApplyLoginConfigErrorResponse
+}
+
+// IsAzmInUse reports whether ApplyLoginConfigErrorResponse is AzmInUse.
+func (s ApplyLoginConfigErrorResponse) IsAzmInUse() bool {
+	return s.Type == AzmInUseApplyLoginConfigErrorResponse
+}
+
+// IsAzmInvalid reports whether ApplyLoginConfigErrorResponse is AzmInvalid.
+func (s ApplyLoginConfigErrorResponse) IsAzmInvalid() bool {
+	return s.Type == AzmInvalidApplyLoginConfigErrorResponse
 }
 
 // IsDepConflict reports whether ApplyLoginConfigErrorResponse is DepConflict.
@@ -5025,6 +5039,48 @@ func (s ApplyLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedApplyLoginConfigErrorResponse(v AuthUnauthorized) ApplyLoginConfigErrorResponse {
 	var s ApplyLoginConfigErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetAzmInUse sets ApplyLoginConfigErrorResponse to AzmInUse.
+func (s *ApplyLoginConfigErrorResponse) SetAzmInUse(v AzmInUse) {
+	s.Type = AzmInUseApplyLoginConfigErrorResponse
+	s.AzmInUse = v
+}
+
+// GetAzmInUse returns AzmInUse and true boolean if ApplyLoginConfigErrorResponse is AzmInUse.
+func (s ApplyLoginConfigErrorResponse) GetAzmInUse() (v AzmInUse, ok bool) {
+	if !s.IsAzmInUse() {
+		return v, false
+	}
+	return s.AzmInUse, true
+}
+
+// NewAzmInUseApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AzmInUse.
+func NewAzmInUseApplyLoginConfigErrorResponse(v AzmInUse) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAzmInUse(v)
+	return s
+}
+
+// SetAzmInvalid sets ApplyLoginConfigErrorResponse to AzmInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetAzmInvalid(v AzmInvalid) {
+	s.Type = AzmInvalidApplyLoginConfigErrorResponse
+	s.AzmInvalid = v
+}
+
+// GetAzmInvalid returns AzmInvalid and true boolean if ApplyLoginConfigErrorResponse is AzmInvalid.
+func (s ApplyLoginConfigErrorResponse) GetAzmInvalid() (v AzmInvalid, ok bool) {
+	if !s.IsAzmInvalid() {
+		return v, false
+	}
+	return s.AzmInvalid, true
+}
+
+// NewAzmInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AzmInvalid.
+func NewAzmInvalidApplyLoginConfigErrorResponse(v AzmInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAzmInvalid(v)
 	return s
 }
 
@@ -5797,7 +5853,8 @@ func (*ApplyLoginConfigErrorResponseStatusCode) applyLoginConfigRes() {}
 // Ref: #
 type ApplyLoginConfigRequest struct {
 	// The resources to set, grouped by kind (`schemas`, `flow_definitions`, `policies`, `idps`,
-	// `applications`, `branding`, `oauth`), each in the shape its kind's documentation gives.
+	// `applications`, `branding`, `oauth`, `authorization`), each in the shape its kind's documentation
+	// gives.
 	Set OptConfigurationBundle `json:"set"`
 	// The resources to drop from the login config, by kind and handle.
 	Remove []ApplyLoginConfigRequestRemoveItem `json:"remove"`
@@ -16210,6 +16267,77 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
 func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
 
+// A project's own authorization model, in the OpenFGA DSL, schema 1.1.
+//
+// `user`, `team` and `client` are Zitadel's types: they name the project's users, teams and clients.
+// Declare `type user` and `type client` without relations, and `type team` with only
+// `define member: [user]`, which the project's team memberships answer. Every other type is yours,
+// with ids of 1 to 255 letters, digits, `_`, `.`, `:` or `-`.
+//
+// The server takes direct relations (`[user, team#member]`), computed relations (`or manager`), union
+// (`or`), and tuple-to-userset (`refunder from store`) up to 4 hops, and `team#member` as the only
+// userset. Intersection (`and`), exclusion (`but not`), conditions (`with`), wildcards (`user:*`) and
+// contextual tuples are refused with `azm.invalid`, whose details list each refused construct with its
+// line and column.
+// Ref: #
+type AuthorizationModel struct {
+	// The model in the OpenFGA DSL, starting with `model` and `schema 1.1`.
+	Model string `json:"model"`
+}
+
+// GetModel returns the value of Model.
+func (s *AuthorizationModel) GetModel() string {
+	return s.Model
+}
+
+// SetModel sets the value of Model.
+func (s *AuthorizationModel) SetModel(val string) {
+	s.Model = val
+}
+
+// The project's live authorization model.
+// Ref: #
+type AuthorizationModelResponse struct {
+	// The model's revision, as the login config pins it.
+	ID string `json:"id"`
+	// The model in the OpenFGA DSL.
+	Model string `json:"model"`
+	// The login config version live now, which pins the model.
+	LoginConfigVersion string `json:"login_config_version"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthorizationModelResponse) GetID() string {
+	return s.ID
+}
+
+// GetModel returns the value of Model.
+func (s *AuthorizationModelResponse) GetModel() string {
+	return s.Model
+}
+
+// GetLoginConfigVersion returns the value of LoginConfigVersion.
+func (s *AuthorizationModelResponse) GetLoginConfigVersion() string {
+	return s.LoginConfigVersion
+}
+
+// SetID sets the value of ID.
+func (s *AuthorizationModelResponse) SetID(val string) {
+	s.ID = val
+}
+
+// SetModel sets the value of Model.
+func (s *AuthorizationModelResponse) SetModel(val string) {
+	s.Model = val
+}
+
+// SetLoginConfigVersion sets the value of LoginConfigVersion.
+func (s *AuthorizationModelResponse) SetLoginConfigVersion(val string) {
+	s.LoginConfigVersion = val
+}
+
+func (*AuthorizationModelResponse) getAuthorizationModelRes() {}
+
 // Merged schema.
 // Ref: #
 type AuthreqCodeNotIssued struct {
@@ -20896,6 +21024,528 @@ func (s *AuthzGrantedPayload) SetAPI(val OptString) {
 
 // Merged schema.
 // Ref: #
+type AuthzModelUpdatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzModelUpdatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzModelUpdatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzModelUpdatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                               `json:"delegation_id"`
+	Grantor        OptString                               `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString             `json:"correlation_id"`
+	Metadata      OptEventMetadata         `json:"metadata"`
+	Payload       AuthzModelUpdatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzModelUpdatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzModelUpdatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzModelUpdatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzModelUpdatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzModelUpdatedEvent) GetCategory() AuthzModelUpdatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzModelUpdatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzModelUpdatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzModelUpdatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzModelUpdatedEvent) GetActorType() OptNilAuthzModelUpdatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzModelUpdatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzModelUpdatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzModelUpdatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzModelUpdatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzModelUpdatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzModelUpdatedEvent) GetDelegationType() OptAuthzModelUpdatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzModelUpdatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzModelUpdatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzModelUpdatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzModelUpdatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzModelUpdatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzModelUpdatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzModelUpdatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzModelUpdatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzModelUpdatedEvent) GetPayload() AuthzModelUpdatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzModelUpdatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzModelUpdatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzModelUpdatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzModelUpdatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzModelUpdatedEvent) SetCategory(val AuthzModelUpdatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzModelUpdatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzModelUpdatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzModelUpdatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzModelUpdatedEvent) SetActorType(val OptNilAuthzModelUpdatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzModelUpdatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzModelUpdatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzModelUpdatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzModelUpdatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzModelUpdatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzModelUpdatedEvent) SetDelegationType(val OptAuthzModelUpdatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzModelUpdatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzModelUpdatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzModelUpdatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzModelUpdatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzModelUpdatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzModelUpdatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzModelUpdatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzModelUpdatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzModelUpdatedEvent) SetPayload(val AuthzModelUpdatedPayload) {
+	s.Payload = val
+}
+
+type AuthzModelUpdatedEventActorType string
+
+const (
+	AuthzModelUpdatedEventActorTypeHuman   AuthzModelUpdatedEventActorType = "human"
+	AuthzModelUpdatedEventActorTypeService AuthzModelUpdatedEventActorType = "service"
+	AuthzModelUpdatedEventActorTypeSystem  AuthzModelUpdatedEventActorType = "system"
+	AuthzModelUpdatedEventActorTypeAgent   AuthzModelUpdatedEventActorType = "agent"
+)
+
+// AllValues returns all AuthzModelUpdatedEventActorType values.
+func (AuthzModelUpdatedEventActorType) AllValues() []AuthzModelUpdatedEventActorType {
+	return []AuthzModelUpdatedEventActorType{
+		AuthzModelUpdatedEventActorTypeHuman,
+		AuthzModelUpdatedEventActorTypeService,
+		AuthzModelUpdatedEventActorTypeSystem,
+		AuthzModelUpdatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzModelUpdatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzModelUpdatedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventActorTypeService:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzModelUpdatedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzModelUpdatedEventActorType(data) {
+	case AuthzModelUpdatedEventActorTypeHuman:
+		*s = AuthzModelUpdatedEventActorTypeHuman
+		return nil
+	case AuthzModelUpdatedEventActorTypeService:
+		*s = AuthzModelUpdatedEventActorTypeService
+		return nil
+	case AuthzModelUpdatedEventActorTypeSystem:
+		*s = AuthzModelUpdatedEventActorTypeSystem
+		return nil
+	case AuthzModelUpdatedEventActorTypeAgent:
+		*s = AuthzModelUpdatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzModelUpdatedEventCategory string
+
+const (
+	AuthzModelUpdatedEventCategoryRequest AuthzModelUpdatedEventCategory = "request"
+	AuthzModelUpdatedEventCategoryAuth    AuthzModelUpdatedEventCategory = "auth"
+	AuthzModelUpdatedEventCategorySession AuthzModelUpdatedEventCategory = "session"
+	AuthzModelUpdatedEventCategoryAdmin   AuthzModelUpdatedEventCategory = "admin"
+	AuthzModelUpdatedEventCategoryEntity  AuthzModelUpdatedEventCategory = "entity"
+	AuthzModelUpdatedEventCategorySignal  AuthzModelUpdatedEventCategory = "signal"
+	AuthzModelUpdatedEventCategoryPolicy  AuthzModelUpdatedEventCategory = "policy"
+	AuthzModelUpdatedEventCategoryAuthz   AuthzModelUpdatedEventCategory = "authz"
+)
+
+// AllValues returns all AuthzModelUpdatedEventCategory values.
+func (AuthzModelUpdatedEventCategory) AllValues() []AuthzModelUpdatedEventCategory {
+	return []AuthzModelUpdatedEventCategory{
+		AuthzModelUpdatedEventCategoryRequest,
+		AuthzModelUpdatedEventCategoryAuth,
+		AuthzModelUpdatedEventCategorySession,
+		AuthzModelUpdatedEventCategoryAdmin,
+		AuthzModelUpdatedEventCategoryEntity,
+		AuthzModelUpdatedEventCategorySignal,
+		AuthzModelUpdatedEventCategoryPolicy,
+		AuthzModelUpdatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzModelUpdatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzModelUpdatedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategorySession:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzModelUpdatedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzModelUpdatedEventCategory(data) {
+	case AuthzModelUpdatedEventCategoryRequest:
+		*s = AuthzModelUpdatedEventCategoryRequest
+		return nil
+	case AuthzModelUpdatedEventCategoryAuth:
+		*s = AuthzModelUpdatedEventCategoryAuth
+		return nil
+	case AuthzModelUpdatedEventCategorySession:
+		*s = AuthzModelUpdatedEventCategorySession
+		return nil
+	case AuthzModelUpdatedEventCategoryAdmin:
+		*s = AuthzModelUpdatedEventCategoryAdmin
+		return nil
+	case AuthzModelUpdatedEventCategoryEntity:
+		*s = AuthzModelUpdatedEventCategoryEntity
+		return nil
+	case AuthzModelUpdatedEventCategorySignal:
+		*s = AuthzModelUpdatedEventCategorySignal
+		return nil
+	case AuthzModelUpdatedEventCategoryPolicy:
+		*s = AuthzModelUpdatedEventCategoryPolicy
+		return nil
+	case AuthzModelUpdatedEventCategoryAuthz:
+		*s = AuthzModelUpdatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzModelUpdatedEventDelegationType string
+
+const (
+	AuthzModelUpdatedEventDelegationTypeDirect    AuthzModelUpdatedEventDelegationType = "direct"
+	AuthzModelUpdatedEventDelegationTypeDelegated AuthzModelUpdatedEventDelegationType = "delegated"
+	AuthzModelUpdatedEventDelegationTypePatShared AuthzModelUpdatedEventDelegationType = "pat_shared"
+	AuthzModelUpdatedEventDelegationTypeExchanged AuthzModelUpdatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzModelUpdatedEventDelegationType values.
+func (AuthzModelUpdatedEventDelegationType) AllValues() []AuthzModelUpdatedEventDelegationType {
+	return []AuthzModelUpdatedEventDelegationType{
+		AuthzModelUpdatedEventDelegationTypeDirect,
+		AuthzModelUpdatedEventDelegationTypeDelegated,
+		AuthzModelUpdatedEventDelegationTypePatShared,
+		AuthzModelUpdatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzModelUpdatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzModelUpdatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzModelUpdatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzModelUpdatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzModelUpdatedEventDelegationType(data) {
+	case AuthzModelUpdatedEventDelegationTypeDirect:
+		*s = AuthzModelUpdatedEventDelegationTypeDirect
+		return nil
+	case AuthzModelUpdatedEventDelegationTypeDelegated:
+		*s = AuthzModelUpdatedEventDelegationTypeDelegated
+		return nil
+	case AuthzModelUpdatedEventDelegationTypePatShared:
+		*s = AuthzModelUpdatedEventDelegationTypePatShared
+		return nil
+	case AuthzModelUpdatedEventDelegationTypeExchanged:
+		*s = AuthzModelUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.model.updated` events: the login config version that made the model live, and the
+// model's revision.
+// Ref: #
+type AuthzModelUpdatedPayload struct {
+	// The login config version now live.
+	LoginConfigVersion string `json:"login_config_version"`
+	// The authorization model revision that version pins. Absent when the version carries no model, after
+	// a change removed it or an undo went back to before it.
+	ModelID OptString `json:"model_id"`
+}
+
+// GetLoginConfigVersion returns the value of LoginConfigVersion.
+func (s *AuthzModelUpdatedPayload) GetLoginConfigVersion() string {
+	return s.LoginConfigVersion
+}
+
+// GetModelID returns the value of ModelID.
+func (s *AuthzModelUpdatedPayload) GetModelID() OptString {
+	return s.ModelID
+}
+
+// SetLoginConfigVersion sets the value of LoginConfigVersion.
+func (s *AuthzModelUpdatedPayload) SetLoginConfigVersion(val string) {
+	s.LoginConfigVersion = val
+}
+
+// SetModelID sets the value of ModelID.
+func (s *AuthzModelUpdatedPayload) SetModelID(val OptString) {
+	s.ModelID = val
+}
+
+// Merged schema.
+// Ref: #
 type AuthzOutcomeReportedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -21978,6 +22628,1030 @@ func (s *AuthzOutcomeUnknownPayload) SetExpiredAt(val time.Time) {
 
 // Merged schema.
 // Ref: #
+type AuthzRelationDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzRelationDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzRelationDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzRelationDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString         `json:"correlation_id"`
+	Metadata      OptEventMetadata     `json:"metadata"`
+	Payload       AuthzRelationPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzRelationDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzRelationDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzRelationDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzRelationDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzRelationDeletedEvent) GetCategory() AuthzRelationDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzRelationDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzRelationDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzRelationDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzRelationDeletedEvent) GetActorType() OptNilAuthzRelationDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzRelationDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzRelationDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzRelationDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzRelationDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzRelationDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzRelationDeletedEvent) GetDelegationType() OptAuthzRelationDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzRelationDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzRelationDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzRelationDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzRelationDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzRelationDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzRelationDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzRelationDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzRelationDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzRelationDeletedEvent) GetPayload() AuthzRelationPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzRelationDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzRelationDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzRelationDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzRelationDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzRelationDeletedEvent) SetCategory(val AuthzRelationDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzRelationDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzRelationDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzRelationDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzRelationDeletedEvent) SetActorType(val OptNilAuthzRelationDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzRelationDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzRelationDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzRelationDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzRelationDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzRelationDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzRelationDeletedEvent) SetDelegationType(val OptAuthzRelationDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzRelationDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzRelationDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzRelationDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzRelationDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzRelationDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzRelationDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzRelationDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzRelationDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzRelationDeletedEvent) SetPayload(val AuthzRelationPayload) {
+	s.Payload = val
+}
+
+type AuthzRelationDeletedEventActorType string
+
+const (
+	AuthzRelationDeletedEventActorTypeHuman   AuthzRelationDeletedEventActorType = "human"
+	AuthzRelationDeletedEventActorTypeService AuthzRelationDeletedEventActorType = "service"
+	AuthzRelationDeletedEventActorTypeSystem  AuthzRelationDeletedEventActorType = "system"
+	AuthzRelationDeletedEventActorTypeAgent   AuthzRelationDeletedEventActorType = "agent"
+)
+
+// AllValues returns all AuthzRelationDeletedEventActorType values.
+func (AuthzRelationDeletedEventActorType) AllValues() []AuthzRelationDeletedEventActorType {
+	return []AuthzRelationDeletedEventActorType{
+		AuthzRelationDeletedEventActorTypeHuman,
+		AuthzRelationDeletedEventActorTypeService,
+		AuthzRelationDeletedEventActorTypeSystem,
+		AuthzRelationDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventActorTypeService:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzRelationDeletedEventActorType(data) {
+	case AuthzRelationDeletedEventActorTypeHuman:
+		*s = AuthzRelationDeletedEventActorTypeHuman
+		return nil
+	case AuthzRelationDeletedEventActorTypeService:
+		*s = AuthzRelationDeletedEventActorTypeService
+		return nil
+	case AuthzRelationDeletedEventActorTypeSystem:
+		*s = AuthzRelationDeletedEventActorTypeSystem
+		return nil
+	case AuthzRelationDeletedEventActorTypeAgent:
+		*s = AuthzRelationDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzRelationDeletedEventCategory string
+
+const (
+	AuthzRelationDeletedEventCategoryRequest AuthzRelationDeletedEventCategory = "request"
+	AuthzRelationDeletedEventCategoryAuth    AuthzRelationDeletedEventCategory = "auth"
+	AuthzRelationDeletedEventCategorySession AuthzRelationDeletedEventCategory = "session"
+	AuthzRelationDeletedEventCategoryAdmin   AuthzRelationDeletedEventCategory = "admin"
+	AuthzRelationDeletedEventCategoryEntity  AuthzRelationDeletedEventCategory = "entity"
+	AuthzRelationDeletedEventCategorySignal  AuthzRelationDeletedEventCategory = "signal"
+	AuthzRelationDeletedEventCategoryPolicy  AuthzRelationDeletedEventCategory = "policy"
+	AuthzRelationDeletedEventCategoryAuthz   AuthzRelationDeletedEventCategory = "authz"
+)
+
+// AllValues returns all AuthzRelationDeletedEventCategory values.
+func (AuthzRelationDeletedEventCategory) AllValues() []AuthzRelationDeletedEventCategory {
+	return []AuthzRelationDeletedEventCategory{
+		AuthzRelationDeletedEventCategoryRequest,
+		AuthzRelationDeletedEventCategoryAuth,
+		AuthzRelationDeletedEventCategorySession,
+		AuthzRelationDeletedEventCategoryAdmin,
+		AuthzRelationDeletedEventCategoryEntity,
+		AuthzRelationDeletedEventCategorySignal,
+		AuthzRelationDeletedEventCategoryPolicy,
+		AuthzRelationDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategorySession:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzRelationDeletedEventCategory(data) {
+	case AuthzRelationDeletedEventCategoryRequest:
+		*s = AuthzRelationDeletedEventCategoryRequest
+		return nil
+	case AuthzRelationDeletedEventCategoryAuth:
+		*s = AuthzRelationDeletedEventCategoryAuth
+		return nil
+	case AuthzRelationDeletedEventCategorySession:
+		*s = AuthzRelationDeletedEventCategorySession
+		return nil
+	case AuthzRelationDeletedEventCategoryAdmin:
+		*s = AuthzRelationDeletedEventCategoryAdmin
+		return nil
+	case AuthzRelationDeletedEventCategoryEntity:
+		*s = AuthzRelationDeletedEventCategoryEntity
+		return nil
+	case AuthzRelationDeletedEventCategorySignal:
+		*s = AuthzRelationDeletedEventCategorySignal
+		return nil
+	case AuthzRelationDeletedEventCategoryPolicy:
+		*s = AuthzRelationDeletedEventCategoryPolicy
+		return nil
+	case AuthzRelationDeletedEventCategoryAuthz:
+		*s = AuthzRelationDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzRelationDeletedEventDelegationType string
+
+const (
+	AuthzRelationDeletedEventDelegationTypeDirect    AuthzRelationDeletedEventDelegationType = "direct"
+	AuthzRelationDeletedEventDelegationTypeDelegated AuthzRelationDeletedEventDelegationType = "delegated"
+	AuthzRelationDeletedEventDelegationTypePatShared AuthzRelationDeletedEventDelegationType = "pat_shared"
+	AuthzRelationDeletedEventDelegationTypeExchanged AuthzRelationDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzRelationDeletedEventDelegationType values.
+func (AuthzRelationDeletedEventDelegationType) AllValues() []AuthzRelationDeletedEventDelegationType {
+	return []AuthzRelationDeletedEventDelegationType{
+		AuthzRelationDeletedEventDelegationTypeDirect,
+		AuthzRelationDeletedEventDelegationTypeDelegated,
+		AuthzRelationDeletedEventDelegationTypePatShared,
+		AuthzRelationDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzRelationDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzRelationDeletedEventDelegationType(data) {
+	case AuthzRelationDeletedEventDelegationTypeDirect:
+		*s = AuthzRelationDeletedEventDelegationTypeDirect
+		return nil
+	case AuthzRelationDeletedEventDelegationTypeDelegated:
+		*s = AuthzRelationDeletedEventDelegationTypeDelegated
+		return nil
+	case AuthzRelationDeletedEventDelegationTypePatShared:
+		*s = AuthzRelationDeletedEventDelegationTypePatShared
+		return nil
+	case AuthzRelationDeletedEventDelegationTypeExchanged:
+		*s = AuthzRelationDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.relation.written` and `authz.relation.deleted` events: the relation, as
+// `writeRelations` takes it.
+// Ref: #
+type AuthzRelationPayload struct {
+	// The object, `type:id`.
+	Object string `json:"object"`
+	// The relation.
+	Relation string `json:"relation"`
+	// Who holds it, `type:id` or `team:<team id>#member`.
+	Subject string `json:"subject"`
+}
+
+// GetObject returns the value of Object.
+func (s *AuthzRelationPayload) GetObject() string {
+	return s.Object
+}
+
+// GetRelation returns the value of Relation.
+func (s *AuthzRelationPayload) GetRelation() string {
+	return s.Relation
+}
+
+// GetSubject returns the value of Subject.
+func (s *AuthzRelationPayload) GetSubject() string {
+	return s.Subject
+}
+
+// SetObject sets the value of Object.
+func (s *AuthzRelationPayload) SetObject(val string) {
+	s.Object = val
+}
+
+// SetRelation sets the value of Relation.
+func (s *AuthzRelationPayload) SetRelation(val string) {
+	s.Relation = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *AuthzRelationPayload) SetSubject(val string) {
+	s.Subject = val
+}
+
+// Merged schema.
+// Ref: #
+type AuthzRelationWrittenEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzRelationWrittenEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzRelationWrittenEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzRelationWrittenEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString         `json:"correlation_id"`
+	Metadata      OptEventMetadata     `json:"metadata"`
+	Payload       AuthzRelationPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzRelationWrittenEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzRelationWrittenEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzRelationWrittenEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzRelationWrittenEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzRelationWrittenEvent) GetCategory() AuthzRelationWrittenEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzRelationWrittenEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzRelationWrittenEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzRelationWrittenEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzRelationWrittenEvent) GetActorType() OptNilAuthzRelationWrittenEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzRelationWrittenEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzRelationWrittenEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzRelationWrittenEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzRelationWrittenEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzRelationWrittenEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzRelationWrittenEvent) GetDelegationType() OptAuthzRelationWrittenEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzRelationWrittenEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzRelationWrittenEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzRelationWrittenEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzRelationWrittenEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzRelationWrittenEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzRelationWrittenEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzRelationWrittenEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzRelationWrittenEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzRelationWrittenEvent) GetPayload() AuthzRelationPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzRelationWrittenEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzRelationWrittenEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzRelationWrittenEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzRelationWrittenEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzRelationWrittenEvent) SetCategory(val AuthzRelationWrittenEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzRelationWrittenEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzRelationWrittenEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzRelationWrittenEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzRelationWrittenEvent) SetActorType(val OptNilAuthzRelationWrittenEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzRelationWrittenEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzRelationWrittenEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzRelationWrittenEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzRelationWrittenEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzRelationWrittenEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzRelationWrittenEvent) SetDelegationType(val OptAuthzRelationWrittenEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzRelationWrittenEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzRelationWrittenEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzRelationWrittenEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzRelationWrittenEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzRelationWrittenEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzRelationWrittenEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzRelationWrittenEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzRelationWrittenEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzRelationWrittenEvent) SetPayload(val AuthzRelationPayload) {
+	s.Payload = val
+}
+
+type AuthzRelationWrittenEventActorType string
+
+const (
+	AuthzRelationWrittenEventActorTypeHuman   AuthzRelationWrittenEventActorType = "human"
+	AuthzRelationWrittenEventActorTypeService AuthzRelationWrittenEventActorType = "service"
+	AuthzRelationWrittenEventActorTypeSystem  AuthzRelationWrittenEventActorType = "system"
+	AuthzRelationWrittenEventActorTypeAgent   AuthzRelationWrittenEventActorType = "agent"
+)
+
+// AllValues returns all AuthzRelationWrittenEventActorType values.
+func (AuthzRelationWrittenEventActorType) AllValues() []AuthzRelationWrittenEventActorType {
+	return []AuthzRelationWrittenEventActorType{
+		AuthzRelationWrittenEventActorTypeHuman,
+		AuthzRelationWrittenEventActorTypeService,
+		AuthzRelationWrittenEventActorTypeSystem,
+		AuthzRelationWrittenEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationWrittenEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationWrittenEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventActorTypeService:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationWrittenEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzRelationWrittenEventActorType(data) {
+	case AuthzRelationWrittenEventActorTypeHuman:
+		*s = AuthzRelationWrittenEventActorTypeHuman
+		return nil
+	case AuthzRelationWrittenEventActorTypeService:
+		*s = AuthzRelationWrittenEventActorTypeService
+		return nil
+	case AuthzRelationWrittenEventActorTypeSystem:
+		*s = AuthzRelationWrittenEventActorTypeSystem
+		return nil
+	case AuthzRelationWrittenEventActorTypeAgent:
+		*s = AuthzRelationWrittenEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzRelationWrittenEventCategory string
+
+const (
+	AuthzRelationWrittenEventCategoryRequest AuthzRelationWrittenEventCategory = "request"
+	AuthzRelationWrittenEventCategoryAuth    AuthzRelationWrittenEventCategory = "auth"
+	AuthzRelationWrittenEventCategorySession AuthzRelationWrittenEventCategory = "session"
+	AuthzRelationWrittenEventCategoryAdmin   AuthzRelationWrittenEventCategory = "admin"
+	AuthzRelationWrittenEventCategoryEntity  AuthzRelationWrittenEventCategory = "entity"
+	AuthzRelationWrittenEventCategorySignal  AuthzRelationWrittenEventCategory = "signal"
+	AuthzRelationWrittenEventCategoryPolicy  AuthzRelationWrittenEventCategory = "policy"
+	AuthzRelationWrittenEventCategoryAuthz   AuthzRelationWrittenEventCategory = "authz"
+)
+
+// AllValues returns all AuthzRelationWrittenEventCategory values.
+func (AuthzRelationWrittenEventCategory) AllValues() []AuthzRelationWrittenEventCategory {
+	return []AuthzRelationWrittenEventCategory{
+		AuthzRelationWrittenEventCategoryRequest,
+		AuthzRelationWrittenEventCategoryAuth,
+		AuthzRelationWrittenEventCategorySession,
+		AuthzRelationWrittenEventCategoryAdmin,
+		AuthzRelationWrittenEventCategoryEntity,
+		AuthzRelationWrittenEventCategorySignal,
+		AuthzRelationWrittenEventCategoryPolicy,
+		AuthzRelationWrittenEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationWrittenEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationWrittenEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategorySession:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategorySignal:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationWrittenEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzRelationWrittenEventCategory(data) {
+	case AuthzRelationWrittenEventCategoryRequest:
+		*s = AuthzRelationWrittenEventCategoryRequest
+		return nil
+	case AuthzRelationWrittenEventCategoryAuth:
+		*s = AuthzRelationWrittenEventCategoryAuth
+		return nil
+	case AuthzRelationWrittenEventCategorySession:
+		*s = AuthzRelationWrittenEventCategorySession
+		return nil
+	case AuthzRelationWrittenEventCategoryAdmin:
+		*s = AuthzRelationWrittenEventCategoryAdmin
+		return nil
+	case AuthzRelationWrittenEventCategoryEntity:
+		*s = AuthzRelationWrittenEventCategoryEntity
+		return nil
+	case AuthzRelationWrittenEventCategorySignal:
+		*s = AuthzRelationWrittenEventCategorySignal
+		return nil
+	case AuthzRelationWrittenEventCategoryPolicy:
+		*s = AuthzRelationWrittenEventCategoryPolicy
+		return nil
+	case AuthzRelationWrittenEventCategoryAuthz:
+		*s = AuthzRelationWrittenEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzRelationWrittenEventDelegationType string
+
+const (
+	AuthzRelationWrittenEventDelegationTypeDirect    AuthzRelationWrittenEventDelegationType = "direct"
+	AuthzRelationWrittenEventDelegationTypeDelegated AuthzRelationWrittenEventDelegationType = "delegated"
+	AuthzRelationWrittenEventDelegationTypePatShared AuthzRelationWrittenEventDelegationType = "pat_shared"
+	AuthzRelationWrittenEventDelegationTypeExchanged AuthzRelationWrittenEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzRelationWrittenEventDelegationType values.
+func (AuthzRelationWrittenEventDelegationType) AllValues() []AuthzRelationWrittenEventDelegationType {
+	return []AuthzRelationWrittenEventDelegationType{
+		AuthzRelationWrittenEventDelegationTypeDirect,
+		AuthzRelationWrittenEventDelegationTypeDelegated,
+		AuthzRelationWrittenEventDelegationTypePatShared,
+		AuthzRelationWrittenEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzRelationWrittenEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzRelationWrittenEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzRelationWrittenEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzRelationWrittenEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzRelationWrittenEventDelegationType(data) {
+	case AuthzRelationWrittenEventDelegationTypeDirect:
+		*s = AuthzRelationWrittenEventDelegationTypeDirect
+		return nil
+	case AuthzRelationWrittenEventDelegationTypeDelegated:
+		*s = AuthzRelationWrittenEventDelegationTypeDelegated
+		return nil
+	case AuthzRelationWrittenEventDelegationTypePatShared:
+		*s = AuthzRelationWrittenEventDelegationTypePatShared
+		return nil
+	case AuthzRelationWrittenEventDelegationTypeExchanged:
+		*s = AuthzRelationWrittenEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthzRevokedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -22465,6 +24139,165 @@ func (s *AuthzRevokedEventDelegationType) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type AzmInUse struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAzmInUseDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AzmInUse) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AzmInUse) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AzmInUse) GetDetails() OptAzmInUseDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AzmInUse) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AzmInUse) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AzmInUse) SetDetails(val OptAzmInUseDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AzmInUseDetails map[string]jx.Raw
+
+func (s *AzmInUseDetails) init() AzmInUseDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type AzmInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAzmInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AzmInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AzmInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AzmInvalid) GetDetails() OptAzmInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AzmInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AzmInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AzmInvalid) SetDetails(val OptAzmInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AzmInvalidDetails map[string]jx.Raw
+
+func (s *AzmInvalidDetails) init() AzmInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type AzmNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAzmNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AzmNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AzmNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AzmNotFound) GetDetails() OptAzmNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AzmNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AzmNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AzmNotFound) SetDetails(val OptAzmNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AzmNotFoundDetails map[string]jx.Raw
+
+func (s *AzmNotFoundDetails) init() AzmNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
@@ -24748,6 +26581,805 @@ func (s *ChallengeResponseState) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// CheckRelationErrorResponse represents sum type.
+type CheckRelationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   CheckRelationErrorResponseType
+	AppAPINotFound         AppAPINotFound
+	AppClientNotFound      AppClientNotFound
+	AppClientSecretInvalid AppClientSecretInvalid
+	AppNotFound            AppNotFound
+	AuthUnauthorized       AuthUnauthorized
+	DecClientUnauthorized  DecClientUnauthorized
+	DecTokenInvalid        DecTokenInvalid
+	EncKeyDecryptFailed    EncKeyDecryptFailed
+	DepNotFound            DepNotFound
+	EncKeyNotFound         EncKeyNotFound
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	TknInvalid             TknInvalid
+	NotImplemented         NotImplemented
+	RlnTooComplex          RlnTooComplex
+	RlnInvalid             RlnInvalid
+	RlnNoModel             RlnNoModel
+	RelNotDeployed         RelNotDeployed
+	RelRevoked             RelRevoked
+	ReqInvalid             ReqInvalid
+	SessNotFound           SessNotFound
+	EncKeyUnknownAlg       EncKeyUnknownAlg
+	TknRevoked             TknRevoked
+	Unavailable            Unavailable
+}
+
+// CheckRelationErrorResponseType is oneOf type of CheckRelationErrorResponse.
+type CheckRelationErrorResponseType string
+
+// Possible values for CheckRelationErrorResponseType.
+const (
+	AppAPINotFoundCheckRelationErrorResponse         CheckRelationErrorResponseType = "app.api_not_found"
+	AppClientNotFoundCheckRelationErrorResponse      CheckRelationErrorResponseType = "app.client_not_found"
+	AppClientSecretInvalidCheckRelationErrorResponse CheckRelationErrorResponseType = "app.client_secret_invalid"
+	AppNotFoundCheckRelationErrorResponse            CheckRelationErrorResponseType = "app.not_found"
+	AuthUnauthorizedCheckRelationErrorResponse       CheckRelationErrorResponseType = "auth.unauthorized"
+	DecClientUnauthorizedCheckRelationErrorResponse  CheckRelationErrorResponseType = "dec.client_unauthorized"
+	DecTokenInvalidCheckRelationErrorResponse        CheckRelationErrorResponseType = "dec.token_invalid"
+	EncKeyDecryptFailedCheckRelationErrorResponse    CheckRelationErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundCheckRelationErrorResponse            CheckRelationErrorResponseType = "dep.not_found"
+	EncKeyNotFoundCheckRelationErrorResponse         CheckRelationErrorResponseType = "enc_key.not_found"
+	VarDecryptionFailedCheckRelationErrorResponse    CheckRelationErrorResponseType = "var.decryption_failed"
+	InternalCheckRelationErrorResponse               CheckRelationErrorResponseType = "internal"
+	TknInvalidCheckRelationErrorResponse             CheckRelationErrorResponseType = "tkn.invalid"
+	NotImplementedCheckRelationErrorResponse         CheckRelationErrorResponseType = "not_implemented"
+	RlnTooComplexCheckRelationErrorResponse          CheckRelationErrorResponseType = "rln.too_complex"
+	RlnInvalidCheckRelationErrorResponse             CheckRelationErrorResponseType = "rln.invalid"
+	RlnNoModelCheckRelationErrorResponse             CheckRelationErrorResponseType = "rln.no_model"
+	RelNotDeployedCheckRelationErrorResponse         CheckRelationErrorResponseType = "rel.not_deployed"
+	RelRevokedCheckRelationErrorResponse             CheckRelationErrorResponseType = "rel.revoked"
+	ReqInvalidCheckRelationErrorResponse             CheckRelationErrorResponseType = "req.invalid"
+	SessNotFoundCheckRelationErrorResponse           CheckRelationErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgCheckRelationErrorResponse       CheckRelationErrorResponseType = "enc_key.unknown_alg"
+	TknRevokedCheckRelationErrorResponse             CheckRelationErrorResponseType = "tkn.revoked"
+	UnavailableCheckRelationErrorResponse            CheckRelationErrorResponseType = "unavailable"
+)
+
+// IsAppAPINotFound reports whether CheckRelationErrorResponse is AppAPINotFound.
+func (s CheckRelationErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundCheckRelationErrorResponse
+}
+
+// IsAppClientNotFound reports whether CheckRelationErrorResponse is AppClientNotFound.
+func (s CheckRelationErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundCheckRelationErrorResponse
+}
+
+// IsAppClientSecretInvalid reports whether CheckRelationErrorResponse is AppClientSecretInvalid.
+func (s CheckRelationErrorResponse) IsAppClientSecretInvalid() bool {
+	return s.Type == AppClientSecretInvalidCheckRelationErrorResponse
+}
+
+// IsAppNotFound reports whether CheckRelationErrorResponse is AppNotFound.
+func (s CheckRelationErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundCheckRelationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CheckRelationErrorResponse is AuthUnauthorized.
+func (s CheckRelationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCheckRelationErrorResponse
+}
+
+// IsDecClientUnauthorized reports whether CheckRelationErrorResponse is DecClientUnauthorized.
+func (s CheckRelationErrorResponse) IsDecClientUnauthorized() bool {
+	return s.Type == DecClientUnauthorizedCheckRelationErrorResponse
+}
+
+// IsDecTokenInvalid reports whether CheckRelationErrorResponse is DecTokenInvalid.
+func (s CheckRelationErrorResponse) IsDecTokenInvalid() bool {
+	return s.Type == DecTokenInvalidCheckRelationErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether CheckRelationErrorResponse is EncKeyDecryptFailed.
+func (s CheckRelationErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCheckRelationErrorResponse
+}
+
+// IsDepNotFound reports whether CheckRelationErrorResponse is DepNotFound.
+func (s CheckRelationErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundCheckRelationErrorResponse
+}
+
+// IsEncKeyNotFound reports whether CheckRelationErrorResponse is EncKeyNotFound.
+func (s CheckRelationErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundCheckRelationErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether CheckRelationErrorResponse is VarDecryptionFailed.
+func (s CheckRelationErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedCheckRelationErrorResponse
+}
+
+// IsInternal reports whether CheckRelationErrorResponse is Internal.
+func (s CheckRelationErrorResponse) IsInternal() bool {
+	return s.Type == InternalCheckRelationErrorResponse
+}
+
+// IsTknInvalid reports whether CheckRelationErrorResponse is TknInvalid.
+func (s CheckRelationErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidCheckRelationErrorResponse
+}
+
+// IsNotImplemented reports whether CheckRelationErrorResponse is NotImplemented.
+func (s CheckRelationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCheckRelationErrorResponse
+}
+
+// IsRlnTooComplex reports whether CheckRelationErrorResponse is RlnTooComplex.
+func (s CheckRelationErrorResponse) IsRlnTooComplex() bool {
+	return s.Type == RlnTooComplexCheckRelationErrorResponse
+}
+
+// IsRlnInvalid reports whether CheckRelationErrorResponse is RlnInvalid.
+func (s CheckRelationErrorResponse) IsRlnInvalid() bool {
+	return s.Type == RlnInvalidCheckRelationErrorResponse
+}
+
+// IsRlnNoModel reports whether CheckRelationErrorResponse is RlnNoModel.
+func (s CheckRelationErrorResponse) IsRlnNoModel() bool {
+	return s.Type == RlnNoModelCheckRelationErrorResponse
+}
+
+// IsRelNotDeployed reports whether CheckRelationErrorResponse is RelNotDeployed.
+func (s CheckRelationErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedCheckRelationErrorResponse
+}
+
+// IsRelRevoked reports whether CheckRelationErrorResponse is RelRevoked.
+func (s CheckRelationErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedCheckRelationErrorResponse
+}
+
+// IsReqInvalid reports whether CheckRelationErrorResponse is ReqInvalid.
+func (s CheckRelationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCheckRelationErrorResponse
+}
+
+// IsSessNotFound reports whether CheckRelationErrorResponse is SessNotFound.
+func (s CheckRelationErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundCheckRelationErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether CheckRelationErrorResponse is EncKeyUnknownAlg.
+func (s CheckRelationErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCheckRelationErrorResponse
+}
+
+// IsTknRevoked reports whether CheckRelationErrorResponse is TknRevoked.
+func (s CheckRelationErrorResponse) IsTknRevoked() bool {
+	return s.Type == TknRevokedCheckRelationErrorResponse
+}
+
+// IsUnavailable reports whether CheckRelationErrorResponse is Unavailable.
+func (s CheckRelationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCheckRelationErrorResponse
+}
+
+// SetAppAPINotFound sets CheckRelationErrorResponse to AppAPINotFound.
+func (s *CheckRelationErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundCheckRelationErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if CheckRelationErrorResponse is AppAPINotFound.
+func (s CheckRelationErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundCheckRelationErrorResponse(v AppAPINotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
+}
+
+// SetAppClientNotFound sets CheckRelationErrorResponse to AppClientNotFound.
+func (s *CheckRelationErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundCheckRelationErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if CheckRelationErrorResponse is AppClientNotFound.
+func (s CheckRelationErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundCheckRelationErrorResponse(v AppClientNotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppClientSecretInvalid sets CheckRelationErrorResponse to AppClientSecretInvalid.
+func (s *CheckRelationErrorResponse) SetAppClientSecretInvalid(v AppClientSecretInvalid) {
+	s.Type = AppClientSecretInvalidCheckRelationErrorResponse
+	s.AppClientSecretInvalid = v
+}
+
+// GetAppClientSecretInvalid returns AppClientSecretInvalid and true boolean if CheckRelationErrorResponse is AppClientSecretInvalid.
+func (s CheckRelationErrorResponse) GetAppClientSecretInvalid() (v AppClientSecretInvalid, ok bool) {
+	if !s.IsAppClientSecretInvalid() {
+		return v, false
+	}
+	return s.AppClientSecretInvalid, true
+}
+
+// NewAppClientSecretInvalidCheckRelationErrorResponse returns new CheckRelationErrorResponse from AppClientSecretInvalid.
+func NewAppClientSecretInvalidCheckRelationErrorResponse(v AppClientSecretInvalid) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetAppClientSecretInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets CheckRelationErrorResponse to AppNotFound.
+func (s *CheckRelationErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundCheckRelationErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if CheckRelationErrorResponse is AppNotFound.
+func (s CheckRelationErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from AppNotFound.
+func NewAppNotFoundCheckRelationErrorResponse(v AppNotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetAppNotFound(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CheckRelationErrorResponse to AuthUnauthorized.
+func (s *CheckRelationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCheckRelationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CheckRelationErrorResponse is AuthUnauthorized.
+func (s CheckRelationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCheckRelationErrorResponse returns new CheckRelationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCheckRelationErrorResponse(v AuthUnauthorized) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDecClientUnauthorized sets CheckRelationErrorResponse to DecClientUnauthorized.
+func (s *CheckRelationErrorResponse) SetDecClientUnauthorized(v DecClientUnauthorized) {
+	s.Type = DecClientUnauthorizedCheckRelationErrorResponse
+	s.DecClientUnauthorized = v
+}
+
+// GetDecClientUnauthorized returns DecClientUnauthorized and true boolean if CheckRelationErrorResponse is DecClientUnauthorized.
+func (s CheckRelationErrorResponse) GetDecClientUnauthorized() (v DecClientUnauthorized, ok bool) {
+	if !s.IsDecClientUnauthorized() {
+		return v, false
+	}
+	return s.DecClientUnauthorized, true
+}
+
+// NewDecClientUnauthorizedCheckRelationErrorResponse returns new CheckRelationErrorResponse from DecClientUnauthorized.
+func NewDecClientUnauthorizedCheckRelationErrorResponse(v DecClientUnauthorized) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetDecClientUnauthorized(v)
+	return s
+}
+
+// SetDecTokenInvalid sets CheckRelationErrorResponse to DecTokenInvalid.
+func (s *CheckRelationErrorResponse) SetDecTokenInvalid(v DecTokenInvalid) {
+	s.Type = DecTokenInvalidCheckRelationErrorResponse
+	s.DecTokenInvalid = v
+}
+
+// GetDecTokenInvalid returns DecTokenInvalid and true boolean if CheckRelationErrorResponse is DecTokenInvalid.
+func (s CheckRelationErrorResponse) GetDecTokenInvalid() (v DecTokenInvalid, ok bool) {
+	if !s.IsDecTokenInvalid() {
+		return v, false
+	}
+	return s.DecTokenInvalid, true
+}
+
+// NewDecTokenInvalidCheckRelationErrorResponse returns new CheckRelationErrorResponse from DecTokenInvalid.
+func NewDecTokenInvalidCheckRelationErrorResponse(v DecTokenInvalid) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetDecTokenInvalid(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets CheckRelationErrorResponse to EncKeyDecryptFailed.
+func (s *CheckRelationErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCheckRelationErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CheckRelationErrorResponse is EncKeyDecryptFailed.
+func (s CheckRelationErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCheckRelationErrorResponse returns new CheckRelationErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCheckRelationErrorResponse(v EncKeyDecryptFailed) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets CheckRelationErrorResponse to DepNotFound.
+func (s *CheckRelationErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCheckRelationErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CheckRelationErrorResponse is DepNotFound.
+func (s CheckRelationErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from DepNotFound.
+func NewDepNotFoundCheckRelationErrorResponse(v DepNotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEncKeyNotFound sets CheckRelationErrorResponse to EncKeyNotFound.
+func (s *CheckRelationErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundCheckRelationErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CheckRelationErrorResponse is EncKeyNotFound.
+func (s CheckRelationErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundCheckRelationErrorResponse(v EncKeyNotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets CheckRelationErrorResponse to VarDecryptionFailed.
+func (s *CheckRelationErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedCheckRelationErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if CheckRelationErrorResponse is VarDecryptionFailed.
+func (s CheckRelationErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedCheckRelationErrorResponse returns new CheckRelationErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedCheckRelationErrorResponse(v VarDecryptionFailed) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets CheckRelationErrorResponse to Internal.
+func (s *CheckRelationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCheckRelationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CheckRelationErrorResponse is Internal.
+func (s CheckRelationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCheckRelationErrorResponse returns new CheckRelationErrorResponse from Internal.
+func NewInternalCheckRelationErrorResponse(v Internal) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CheckRelationErrorResponse to TknInvalid.
+func (s *CheckRelationErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCheckRelationErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CheckRelationErrorResponse is TknInvalid.
+func (s CheckRelationErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCheckRelationErrorResponse returns new CheckRelationErrorResponse from TknInvalid.
+func NewTknInvalidCheckRelationErrorResponse(v TknInvalid) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetNotImplemented sets CheckRelationErrorResponse to NotImplemented.
+func (s *CheckRelationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCheckRelationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CheckRelationErrorResponse is NotImplemented.
+func (s CheckRelationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCheckRelationErrorResponse returns new CheckRelationErrorResponse from NotImplemented.
+func NewNotImplementedCheckRelationErrorResponse(v NotImplemented) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRlnTooComplex sets CheckRelationErrorResponse to RlnTooComplex.
+func (s *CheckRelationErrorResponse) SetRlnTooComplex(v RlnTooComplex) {
+	s.Type = RlnTooComplexCheckRelationErrorResponse
+	s.RlnTooComplex = v
+}
+
+// GetRlnTooComplex returns RlnTooComplex and true boolean if CheckRelationErrorResponse is RlnTooComplex.
+func (s CheckRelationErrorResponse) GetRlnTooComplex() (v RlnTooComplex, ok bool) {
+	if !s.IsRlnTooComplex() {
+		return v, false
+	}
+	return s.RlnTooComplex, true
+}
+
+// NewRlnTooComplexCheckRelationErrorResponse returns new CheckRelationErrorResponse from RlnTooComplex.
+func NewRlnTooComplexCheckRelationErrorResponse(v RlnTooComplex) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetRlnTooComplex(v)
+	return s
+}
+
+// SetRlnInvalid sets CheckRelationErrorResponse to RlnInvalid.
+func (s *CheckRelationErrorResponse) SetRlnInvalid(v RlnInvalid) {
+	s.Type = RlnInvalidCheckRelationErrorResponse
+	s.RlnInvalid = v
+}
+
+// GetRlnInvalid returns RlnInvalid and true boolean if CheckRelationErrorResponse is RlnInvalid.
+func (s CheckRelationErrorResponse) GetRlnInvalid() (v RlnInvalid, ok bool) {
+	if !s.IsRlnInvalid() {
+		return v, false
+	}
+	return s.RlnInvalid, true
+}
+
+// NewRlnInvalidCheckRelationErrorResponse returns new CheckRelationErrorResponse from RlnInvalid.
+func NewRlnInvalidCheckRelationErrorResponse(v RlnInvalid) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetRlnInvalid(v)
+	return s
+}
+
+// SetRlnNoModel sets CheckRelationErrorResponse to RlnNoModel.
+func (s *CheckRelationErrorResponse) SetRlnNoModel(v RlnNoModel) {
+	s.Type = RlnNoModelCheckRelationErrorResponse
+	s.RlnNoModel = v
+}
+
+// GetRlnNoModel returns RlnNoModel and true boolean if CheckRelationErrorResponse is RlnNoModel.
+func (s CheckRelationErrorResponse) GetRlnNoModel() (v RlnNoModel, ok bool) {
+	if !s.IsRlnNoModel() {
+		return v, false
+	}
+	return s.RlnNoModel, true
+}
+
+// NewRlnNoModelCheckRelationErrorResponse returns new CheckRelationErrorResponse from RlnNoModel.
+func NewRlnNoModelCheckRelationErrorResponse(v RlnNoModel) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetRlnNoModel(v)
+	return s
+}
+
+// SetRelNotDeployed sets CheckRelationErrorResponse to RelNotDeployed.
+func (s *CheckRelationErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedCheckRelationErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if CheckRelationErrorResponse is RelNotDeployed.
+func (s CheckRelationErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedCheckRelationErrorResponse returns new CheckRelationErrorResponse from RelNotDeployed.
+func NewRelNotDeployedCheckRelationErrorResponse(v RelNotDeployed) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets CheckRelationErrorResponse to RelRevoked.
+func (s *CheckRelationErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedCheckRelationErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if CheckRelationErrorResponse is RelRevoked.
+func (s CheckRelationErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedCheckRelationErrorResponse returns new CheckRelationErrorResponse from RelRevoked.
+func NewRelRevokedCheckRelationErrorResponse(v RelRevoked) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetReqInvalid sets CheckRelationErrorResponse to ReqInvalid.
+func (s *CheckRelationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCheckRelationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CheckRelationErrorResponse is ReqInvalid.
+func (s CheckRelationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCheckRelationErrorResponse returns new CheckRelationErrorResponse from ReqInvalid.
+func NewReqInvalidCheckRelationErrorResponse(v ReqInvalid) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessNotFound sets CheckRelationErrorResponse to SessNotFound.
+func (s *CheckRelationErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundCheckRelationErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if CheckRelationErrorResponse is SessNotFound.
+func (s CheckRelationErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundCheckRelationErrorResponse returns new CheckRelationErrorResponse from SessNotFound.
+func NewSessNotFoundCheckRelationErrorResponse(v SessNotFound) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets CheckRelationErrorResponse to EncKeyUnknownAlg.
+func (s *CheckRelationErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCheckRelationErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CheckRelationErrorResponse is EncKeyUnknownAlg.
+func (s CheckRelationErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCheckRelationErrorResponse returns new CheckRelationErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCheckRelationErrorResponse(v EncKeyUnknownAlg) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTknRevoked sets CheckRelationErrorResponse to TknRevoked.
+func (s *CheckRelationErrorResponse) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedCheckRelationErrorResponse
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if CheckRelationErrorResponse is TknRevoked.
+func (s CheckRelationErrorResponse) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedCheckRelationErrorResponse returns new CheckRelationErrorResponse from TknRevoked.
+func NewTknRevokedCheckRelationErrorResponse(v TknRevoked) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetTknRevoked(v)
+	return s
+}
+
+// SetUnavailable sets CheckRelationErrorResponse to Unavailable.
+func (s *CheckRelationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCheckRelationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CheckRelationErrorResponse is Unavailable.
+func (s CheckRelationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCheckRelationErrorResponse returns new CheckRelationErrorResponse from Unavailable.
+func NewUnavailableCheckRelationErrorResponse(v Unavailable) CheckRelationErrorResponse {
+	var s CheckRelationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// CheckRelationErrorResponseStatusCode wraps CheckRelationErrorResponse with StatusCode.
+type CheckRelationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CheckRelationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CheckRelationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CheckRelationErrorResponseStatusCode) GetResponse() CheckRelationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CheckRelationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CheckRelationErrorResponseStatusCode) SetResponse(val CheckRelationErrorResponse) {
+	s.Response = val
+}
+
+func (*CheckRelationErrorResponseStatusCode) checkRelationRes() {}
+
+// Whether a subject holds a relation on an object. Send `subject` with `project_id`, or `token`.
+// Ref: #
+type CheckRelationRequest struct {
+	// Who is asked about, `user:<user id>` or `client:<client id>`.
+	Subject OptString `json:"subject"`
+	// An access token the project issued, instead of `subject`: the subject is the token's user, or its
+	// client when it acts as itself. For a token where someone acts for the user (`act`), the answer is
+	// the user's relation, and the token must hold a scope of an API the calling client serves.
+	Token OptString `json:"token"`
+	// The project, required with `subject`. With `token`, the token's issuer names it, and a `project_id`
+	// sent must be the same.
+	ProjectID OptProjectID `json:"project_id"`
+	// A relation the model declares on the object's type.
+	Relation string `json:"relation"`
+	// The object, `type:id`.
+	Object string `json:"object"`
+}
+
+// GetSubject returns the value of Subject.
+func (s *CheckRelationRequest) GetSubject() OptString {
+	return s.Subject
+}
+
+// GetToken returns the value of Token.
+func (s *CheckRelationRequest) GetToken() OptString {
+	return s.Token
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *CheckRelationRequest) GetProjectID() OptProjectID {
+	return s.ProjectID
+}
+
+// GetRelation returns the value of Relation.
+func (s *CheckRelationRequest) GetRelation() string {
+	return s.Relation
+}
+
+// GetObject returns the value of Object.
+func (s *CheckRelationRequest) GetObject() string {
+	return s.Object
+}
+
+// SetSubject sets the value of Subject.
+func (s *CheckRelationRequest) SetSubject(val OptString) {
+	s.Subject = val
+}
+
+// SetToken sets the value of Token.
+func (s *CheckRelationRequest) SetToken(val OptString) {
+	s.Token = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *CheckRelationRequest) SetProjectID(val OptProjectID) {
+	s.ProjectID = val
+}
+
+// SetRelation sets the value of Relation.
+func (s *CheckRelationRequest) SetRelation(val string) {
+	s.Relation = val
+}
+
+// SetObject sets the value of Object.
+func (s *CheckRelationRequest) SetObject(val string) {
+	s.Object = val
+}
+
+// Ref: #
+type CheckRelationResponse struct {
+	// Whether the subject holds the relation on the object.
+	Allowed bool `json:"allowed"`
+}
+
+// GetAllowed returns the value of Allowed.
+func (s *CheckRelationResponse) GetAllowed() bool {
+	return s.Allowed
+}
+
+// SetAllowed sets the value of Allowed.
+func (s *CheckRelationResponse) SetAllowed(val bool) {
+	s.Allowed = val
+}
+
+func (*CheckRelationResponse) checkRelationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -28203,10 +30835,10 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - two policies with the same `policy`;
 //   - a schema without an `objectType`.
 //
-// Each kind is optional, and the arrays may be empty. `branding`, `oauth` and `email` are single
-// objects, because a project has one of each. The login config pins at most 50 resources, which counts
-// the resources the set carries plus those resolved from the live login config. The server refuses
-// anything outside that with `rel.invalid`. Unknown keys are refused.
+// Each kind is optional, and the arrays may be empty. `branding`, `oauth`, `email` and `authorization`
+// are single objects, because a project has one of each. The login config pins at most 50 resources,
+// which counts the resources the set carries plus those resolved from the live login config. The
+// server refuses anything outside that with `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, each an inline `user-schema` or a `schema-url`.
@@ -28263,6 +30895,12 @@ type ConfigurationBundle struct {
 	// How the project sends mail. A project has one set of email settings, so this is a single object, and
 	// the login config is its only writer. Omit it to keep every message in the project's dev inbox.
 	Email OptEmailSettings `json:"email"`
+	// The project's own authorization model: the types of its objects, and the relations users, teams and
+	// clients hold on them. A project has one model, so this is a single object. Removing a type or
+	// relation that stored relations still use is refused with `409 azm.in_use`; delete those relations
+	// with `writeRelations` first. Setting it needs `authorization.write`. The skill
+	// `zitadel-authorization` shows how to write one.
+	Authorization OptAuthorizationModel `json:"authorization"`
 }
 
 // GetSchemas returns the value of Schemas.
@@ -28305,6 +30943,11 @@ func (s *ConfigurationBundle) GetEmail() OptEmailSettings {
 	return s.Email
 }
 
+// GetAuthorization returns the value of Authorization.
+func (s *ConfigurationBundle) GetAuthorization() OptAuthorizationModel {
+	return s.Authorization
+}
+
 // SetSchemas sets the value of Schemas.
 func (s *ConfigurationBundle) SetSchemas(val []ConfigurationBundleSchemasItem) {
 	s.Schemas = val
@@ -28343,6 +30986,11 @@ func (s *ConfigurationBundle) SetOAuth(val OptOAuthSettings) {
 // SetEmail sets the value of Email.
 func (s *ConfigurationBundle) SetEmail(val OptEmailSettings) {
 	s.Email = val
+}
+
+// SetAuthorization sets the value of Authorization.
+func (s *ConfigurationBundle) SetAuthorization(val OptAuthorizationModel) {
+	s.Authorization = val
 }
 
 // ConfigurationBundleSchemasItem represents sum type.
@@ -34785,6 +37433,8 @@ type CreateProjectErrorResponse struct {
 	AppRevisionConflict        AppRevisionConflict
 	AuthScopeInsufficient      AuthScopeInsufficient
 	AuthUnauthorized           AuthUnauthorized
+	AzmInUse                   AzmInUse
+	AzmInvalid                 AzmInvalid
 	ClaimNoPersonalTeam        ClaimNoPersonalTeam
 	EncKeyDecryptFailed        EncKeyDecryptFailed
 	DepConflict                DepConflict
@@ -34844,6 +37494,8 @@ const (
 	AppRevisionConflictCreateProjectErrorResponse        CreateProjectErrorResponseType = "app.revision_conflict"
 	AuthScopeInsufficientCreateProjectErrorResponse      CreateProjectErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateProjectErrorResponse           CreateProjectErrorResponseType = "auth.unauthorized"
+	AzmInUseCreateProjectErrorResponse                   CreateProjectErrorResponseType = "azm.in_use"
+	AzmInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "azm.invalid"
 	ClaimNoPersonalTeamCreateProjectErrorResponse        CreateProjectErrorResponseType = "claim.no_personal_team"
 	EncKeyDecryptFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.decrypt_failed"
 	DepConflictCreateProjectErrorResponse                CreateProjectErrorResponseType = "dep.conflict"
@@ -34920,6 +37572,16 @@ func (s CreateProjectErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateProjectErrorResponse is AuthUnauthorized.
 func (s CreateProjectErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateProjectErrorResponse
+}
+
+// IsAzmInUse reports whether CreateProjectErrorResponse is AzmInUse.
+func (s CreateProjectErrorResponse) IsAzmInUse() bool {
+	return s.Type == AzmInUseCreateProjectErrorResponse
+}
+
+// IsAzmInvalid reports whether CreateProjectErrorResponse is AzmInvalid.
+func (s CreateProjectErrorResponse) IsAzmInvalid() bool {
+	return s.Type == AzmInvalidCreateProjectErrorResponse
 }
 
 // IsClaimNoPersonalTeam reports whether CreateProjectErrorResponse is ClaimNoPersonalTeam.
@@ -35275,6 +37937,48 @@ func (s CreateProjectErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedCreateProjectErrorResponse(v AuthUnauthorized) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetAzmInUse sets CreateProjectErrorResponse to AzmInUse.
+func (s *CreateProjectErrorResponse) SetAzmInUse(v AzmInUse) {
+	s.Type = AzmInUseCreateProjectErrorResponse
+	s.AzmInUse = v
+}
+
+// GetAzmInUse returns AzmInUse and true boolean if CreateProjectErrorResponse is AzmInUse.
+func (s CreateProjectErrorResponse) GetAzmInUse() (v AzmInUse, ok bool) {
+	if !s.IsAzmInUse() {
+		return v, false
+	}
+	return s.AzmInUse, true
+}
+
+// NewAzmInUseCreateProjectErrorResponse returns new CreateProjectErrorResponse from AzmInUse.
+func NewAzmInUseCreateProjectErrorResponse(v AzmInUse) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAzmInUse(v)
+	return s
+}
+
+// SetAzmInvalid sets CreateProjectErrorResponse to AzmInvalid.
+func (s *CreateProjectErrorResponse) SetAzmInvalid(v AzmInvalid) {
+	s.Type = AzmInvalidCreateProjectErrorResponse
+	s.AzmInvalid = v
+}
+
+// GetAzmInvalid returns AzmInvalid and true boolean if CreateProjectErrorResponse is AzmInvalid.
+func (s CreateProjectErrorResponse) GetAzmInvalid() (v AzmInvalid, ok bool) {
+	if !s.IsAzmInvalid() {
+		return v, false
+	}
+	return s.AzmInvalid, true
+}
+
+// NewAzmInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from AzmInvalid.
+func NewAzmInvalidCreateProjectErrorResponse(v AzmInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAzmInvalid(v)
 	return s
 }
 
@@ -48133,8 +50837,11 @@ type Event struct {
 	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
 	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
 	AuthzGrantedEvent                   AuthzGrantedEvent
+	AuthzModelUpdatedEvent              AuthzModelUpdatedEvent
 	AuthzOutcomeReportedEvent           AuthzOutcomeReportedEvent
 	AuthzOutcomeUnknownEvent            AuthzOutcomeUnknownEvent
+	AuthzRelationDeletedEvent           AuthzRelationDeletedEvent
+	AuthzRelationWrittenEvent           AuthzRelationWrittenEvent
 	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
@@ -48221,8 +50928,11 @@ const (
 	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
 	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
 	AuthzGrantedEventEvent                   EventType = "authz.granted"
+	AuthzModelUpdatedEventEvent              EventType = "authz.model.updated"
 	AuthzOutcomeReportedEventEvent           EventType = "authz.outcome.reported"
 	AuthzOutcomeUnknownEventEvent            EventType = "authz.outcome.unknown"
+	AuthzRelationDeletedEventEvent           EventType = "authz.relation.deleted"
+	AuthzRelationWrittenEventEvent           EventType = "authz.relation.written"
 	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
@@ -48370,11 +51080,20 @@ func (s Event) IsAuthzDelegationRevokedEvent() bool {
 // IsAuthzGrantedEvent reports whether Event is AuthzGrantedEvent.
 func (s Event) IsAuthzGrantedEvent() bool { return s.Type == AuthzGrantedEventEvent }
 
+// IsAuthzModelUpdatedEvent reports whether Event is AuthzModelUpdatedEvent.
+func (s Event) IsAuthzModelUpdatedEvent() bool { return s.Type == AuthzModelUpdatedEventEvent }
+
 // IsAuthzOutcomeReportedEvent reports whether Event is AuthzOutcomeReportedEvent.
 func (s Event) IsAuthzOutcomeReportedEvent() bool { return s.Type == AuthzOutcomeReportedEventEvent }
 
 // IsAuthzOutcomeUnknownEvent reports whether Event is AuthzOutcomeUnknownEvent.
 func (s Event) IsAuthzOutcomeUnknownEvent() bool { return s.Type == AuthzOutcomeUnknownEventEvent }
+
+// IsAuthzRelationDeletedEvent reports whether Event is AuthzRelationDeletedEvent.
+func (s Event) IsAuthzRelationDeletedEvent() bool { return s.Type == AuthzRelationDeletedEventEvent }
+
+// IsAuthzRelationWrittenEvent reports whether Event is AuthzRelationWrittenEvent.
+func (s Event) IsAuthzRelationWrittenEvent() bool { return s.Type == AuthzRelationWrittenEventEvent }
 
 // IsAuthzRevokedEvent reports whether Event is AuthzRevokedEvent.
 func (s Event) IsAuthzRevokedEvent() bool { return s.Type == AuthzRevokedEventEvent }
@@ -49089,6 +51808,27 @@ func NewAuthzGrantedEventEvent(v AuthzGrantedEvent) Event {
 	return s
 }
 
+// SetAuthzModelUpdatedEvent sets Event to AuthzModelUpdatedEvent.
+func (s *Event) SetAuthzModelUpdatedEvent(v AuthzModelUpdatedEvent) {
+	s.Type = AuthzModelUpdatedEventEvent
+	s.AuthzModelUpdatedEvent = v
+}
+
+// GetAuthzModelUpdatedEvent returns AuthzModelUpdatedEvent and true boolean if Event is AuthzModelUpdatedEvent.
+func (s Event) GetAuthzModelUpdatedEvent() (v AuthzModelUpdatedEvent, ok bool) {
+	if !s.IsAuthzModelUpdatedEvent() {
+		return v, false
+	}
+	return s.AuthzModelUpdatedEvent, true
+}
+
+// NewAuthzModelUpdatedEventEvent returns new Event from AuthzModelUpdatedEvent.
+func NewAuthzModelUpdatedEventEvent(v AuthzModelUpdatedEvent) Event {
+	var s Event
+	s.SetAuthzModelUpdatedEvent(v)
+	return s
+}
+
 // SetAuthzOutcomeReportedEvent sets Event to AuthzOutcomeReportedEvent.
 func (s *Event) SetAuthzOutcomeReportedEvent(v AuthzOutcomeReportedEvent) {
 	s.Type = AuthzOutcomeReportedEventEvent
@@ -49128,6 +51868,48 @@ func (s Event) GetAuthzOutcomeUnknownEvent() (v AuthzOutcomeUnknownEvent, ok boo
 func NewAuthzOutcomeUnknownEventEvent(v AuthzOutcomeUnknownEvent) Event {
 	var s Event
 	s.SetAuthzOutcomeUnknownEvent(v)
+	return s
+}
+
+// SetAuthzRelationDeletedEvent sets Event to AuthzRelationDeletedEvent.
+func (s *Event) SetAuthzRelationDeletedEvent(v AuthzRelationDeletedEvent) {
+	s.Type = AuthzRelationDeletedEventEvent
+	s.AuthzRelationDeletedEvent = v
+}
+
+// GetAuthzRelationDeletedEvent returns AuthzRelationDeletedEvent and true boolean if Event is AuthzRelationDeletedEvent.
+func (s Event) GetAuthzRelationDeletedEvent() (v AuthzRelationDeletedEvent, ok bool) {
+	if !s.IsAuthzRelationDeletedEvent() {
+		return v, false
+	}
+	return s.AuthzRelationDeletedEvent, true
+}
+
+// NewAuthzRelationDeletedEventEvent returns new Event from AuthzRelationDeletedEvent.
+func NewAuthzRelationDeletedEventEvent(v AuthzRelationDeletedEvent) Event {
+	var s Event
+	s.SetAuthzRelationDeletedEvent(v)
+	return s
+}
+
+// SetAuthzRelationWrittenEvent sets Event to AuthzRelationWrittenEvent.
+func (s *Event) SetAuthzRelationWrittenEvent(v AuthzRelationWrittenEvent) {
+	s.Type = AuthzRelationWrittenEventEvent
+	s.AuthzRelationWrittenEvent = v
+}
+
+// GetAuthzRelationWrittenEvent returns AuthzRelationWrittenEvent and true boolean if Event is AuthzRelationWrittenEvent.
+func (s Event) GetAuthzRelationWrittenEvent() (v AuthzRelationWrittenEvent, ok bool) {
+	if !s.IsAuthzRelationWrittenEvent() {
+		return v, false
+	}
+	return s.AuthzRelationWrittenEvent, true
+}
+
+// NewAuthzRelationWrittenEventEvent returns new Event from AuthzRelationWrittenEvent.
+func NewAuthzRelationWrittenEventEvent(v AuthzRelationWrittenEvent) Event {
+	var s Event
+	s.SetAuthzRelationWrittenEvent(v)
 	return s
 }
 
@@ -59475,6 +62257,299 @@ func (s *GetAuthAttemptErrorResponseStatusCode) SetResponse(val GetAuthAttemptEr
 }
 
 func (*GetAuthAttemptErrorResponseStatusCode) getAuthAttemptRes() {}
+
+// GetAuthorizationModelErrorResponse represents sum type.
+type GetAuthorizationModelErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetAuthorizationModelErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	AzmNotFound           AzmNotFound
+	Internal              Internal
+	NotImplemented        NotImplemented
+	RlnNotFound           RlnNotFound
+	RlnPermissionDenied   RlnPermissionDenied
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// GetAuthorizationModelErrorResponseType is oneOf type of GetAuthorizationModelErrorResponse.
+type GetAuthorizationModelErrorResponseType string
+
+// Possible values for GetAuthorizationModelErrorResponseType.
+const (
+	AuthScopeInsufficientGetAuthorizationModelErrorResponse GetAuthorizationModelErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetAuthorizationModelErrorResponse      GetAuthorizationModelErrorResponseType = "auth.unauthorized"
+	AzmNotFoundGetAuthorizationModelErrorResponse           GetAuthorizationModelErrorResponseType = "azm.not_found"
+	InternalGetAuthorizationModelErrorResponse              GetAuthorizationModelErrorResponseType = "internal"
+	NotImplementedGetAuthorizationModelErrorResponse        GetAuthorizationModelErrorResponseType = "not_implemented"
+	RlnNotFoundGetAuthorizationModelErrorResponse           GetAuthorizationModelErrorResponseType = "rln.not_found"
+	RlnPermissionDeniedGetAuthorizationModelErrorResponse   GetAuthorizationModelErrorResponseType = "rln.permission_denied"
+	ReqInvalidGetAuthorizationModelErrorResponse            GetAuthorizationModelErrorResponseType = "req.invalid"
+	UnavailableGetAuthorizationModelErrorResponse           GetAuthorizationModelErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether GetAuthorizationModelErrorResponse is AuthScopeInsufficient.
+func (s GetAuthorizationModelErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetAuthorizationModelErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetAuthorizationModelErrorResponse is AuthUnauthorized.
+func (s GetAuthorizationModelErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetAuthorizationModelErrorResponse
+}
+
+// IsAzmNotFound reports whether GetAuthorizationModelErrorResponse is AzmNotFound.
+func (s GetAuthorizationModelErrorResponse) IsAzmNotFound() bool {
+	return s.Type == AzmNotFoundGetAuthorizationModelErrorResponse
+}
+
+// IsInternal reports whether GetAuthorizationModelErrorResponse is Internal.
+func (s GetAuthorizationModelErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetAuthorizationModelErrorResponse
+}
+
+// IsNotImplemented reports whether GetAuthorizationModelErrorResponse is NotImplemented.
+func (s GetAuthorizationModelErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetAuthorizationModelErrorResponse
+}
+
+// IsRlnNotFound reports whether GetAuthorizationModelErrorResponse is RlnNotFound.
+func (s GetAuthorizationModelErrorResponse) IsRlnNotFound() bool {
+	return s.Type == RlnNotFoundGetAuthorizationModelErrorResponse
+}
+
+// IsRlnPermissionDenied reports whether GetAuthorizationModelErrorResponse is RlnPermissionDenied.
+func (s GetAuthorizationModelErrorResponse) IsRlnPermissionDenied() bool {
+	return s.Type == RlnPermissionDeniedGetAuthorizationModelErrorResponse
+}
+
+// IsReqInvalid reports whether GetAuthorizationModelErrorResponse is ReqInvalid.
+func (s GetAuthorizationModelErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetAuthorizationModelErrorResponse
+}
+
+// IsUnavailable reports whether GetAuthorizationModelErrorResponse is Unavailable.
+func (s GetAuthorizationModelErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetAuthorizationModelErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetAuthorizationModelErrorResponse to AuthScopeInsufficient.
+func (s *GetAuthorizationModelErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetAuthorizationModelErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetAuthorizationModelErrorResponse is AuthScopeInsufficient.
+func (s GetAuthorizationModelErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetAuthorizationModelErrorResponse(v AuthScopeInsufficient) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetAuthorizationModelErrorResponse to AuthUnauthorized.
+func (s *GetAuthorizationModelErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetAuthorizationModelErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetAuthorizationModelErrorResponse is AuthUnauthorized.
+func (s GetAuthorizationModelErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetAuthorizationModelErrorResponse(v AuthUnauthorized) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetAzmNotFound sets GetAuthorizationModelErrorResponse to AzmNotFound.
+func (s *GetAuthorizationModelErrorResponse) SetAzmNotFound(v AzmNotFound) {
+	s.Type = AzmNotFoundGetAuthorizationModelErrorResponse
+	s.AzmNotFound = v
+}
+
+// GetAzmNotFound returns AzmNotFound and true boolean if GetAuthorizationModelErrorResponse is AzmNotFound.
+func (s GetAuthorizationModelErrorResponse) GetAzmNotFound() (v AzmNotFound, ok bool) {
+	if !s.IsAzmNotFound() {
+		return v, false
+	}
+	return s.AzmNotFound, true
+}
+
+// NewAzmNotFoundGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from AzmNotFound.
+func NewAzmNotFoundGetAuthorizationModelErrorResponse(v AzmNotFound) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetAzmNotFound(v)
+	return s
+}
+
+// SetInternal sets GetAuthorizationModelErrorResponse to Internal.
+func (s *GetAuthorizationModelErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetAuthorizationModelErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetAuthorizationModelErrorResponse is Internal.
+func (s GetAuthorizationModelErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from Internal.
+func NewInternalGetAuthorizationModelErrorResponse(v Internal) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetAuthorizationModelErrorResponse to NotImplemented.
+func (s *GetAuthorizationModelErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetAuthorizationModelErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetAuthorizationModelErrorResponse is NotImplemented.
+func (s GetAuthorizationModelErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from NotImplemented.
+func NewNotImplementedGetAuthorizationModelErrorResponse(v NotImplemented) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRlnNotFound sets GetAuthorizationModelErrorResponse to RlnNotFound.
+func (s *GetAuthorizationModelErrorResponse) SetRlnNotFound(v RlnNotFound) {
+	s.Type = RlnNotFoundGetAuthorizationModelErrorResponse
+	s.RlnNotFound = v
+}
+
+// GetRlnNotFound returns RlnNotFound and true boolean if GetAuthorizationModelErrorResponse is RlnNotFound.
+func (s GetAuthorizationModelErrorResponse) GetRlnNotFound() (v RlnNotFound, ok bool) {
+	if !s.IsRlnNotFound() {
+		return v, false
+	}
+	return s.RlnNotFound, true
+}
+
+// NewRlnNotFoundGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from RlnNotFound.
+func NewRlnNotFoundGetAuthorizationModelErrorResponse(v RlnNotFound) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetRlnNotFound(v)
+	return s
+}
+
+// SetRlnPermissionDenied sets GetAuthorizationModelErrorResponse to RlnPermissionDenied.
+func (s *GetAuthorizationModelErrorResponse) SetRlnPermissionDenied(v RlnPermissionDenied) {
+	s.Type = RlnPermissionDeniedGetAuthorizationModelErrorResponse
+	s.RlnPermissionDenied = v
+}
+
+// GetRlnPermissionDenied returns RlnPermissionDenied and true boolean if GetAuthorizationModelErrorResponse is RlnPermissionDenied.
+func (s GetAuthorizationModelErrorResponse) GetRlnPermissionDenied() (v RlnPermissionDenied, ok bool) {
+	if !s.IsRlnPermissionDenied() {
+		return v, false
+	}
+	return s.RlnPermissionDenied, true
+}
+
+// NewRlnPermissionDeniedGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from RlnPermissionDenied.
+func NewRlnPermissionDeniedGetAuthorizationModelErrorResponse(v RlnPermissionDenied) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetRlnPermissionDenied(v)
+	return s
+}
+
+// SetReqInvalid sets GetAuthorizationModelErrorResponse to ReqInvalid.
+func (s *GetAuthorizationModelErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetAuthorizationModelErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetAuthorizationModelErrorResponse is ReqInvalid.
+func (s GetAuthorizationModelErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from ReqInvalid.
+func NewReqInvalidGetAuthorizationModelErrorResponse(v ReqInvalid) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetAuthorizationModelErrorResponse to Unavailable.
+func (s *GetAuthorizationModelErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetAuthorizationModelErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetAuthorizationModelErrorResponse is Unavailable.
+func (s GetAuthorizationModelErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from Unavailable.
+func NewUnavailableGetAuthorizationModelErrorResponse(v Unavailable) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetAuthorizationModelErrorResponseStatusCode wraps GetAuthorizationModelErrorResponse with StatusCode.
+type GetAuthorizationModelErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetAuthorizationModelErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetAuthorizationModelErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetAuthorizationModelErrorResponseStatusCode) GetResponse() GetAuthorizationModelErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetAuthorizationModelErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetAuthorizationModelErrorResponseStatusCode) SetResponse(val GetAuthorizationModelErrorResponse) {
+	s.Response = val
+}
+
+func (*GetAuthorizationModelErrorResponseStatusCode) getAuthorizationModelRes() {}
 
 // GetBrandingErrorResponse represents sum type.
 type GetBrandingErrorResponse struct {
@@ -91080,6 +94155,52 @@ func (o OptAuthUnauthorizedDetails) Or(d AuthUnauthorizedDetails) AuthUnauthoriz
 	return d
 }
 
+// NewOptAuthorizationModel returns new OptAuthorizationModel with value set to v.
+func NewOptAuthorizationModel(v AuthorizationModel) OptAuthorizationModel {
+	return OptAuthorizationModel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthorizationModel is optional AuthorizationModel.
+type OptAuthorizationModel struct {
+	Value AuthorizationModel
+	Set   bool
+}
+
+// IsSet returns true if OptAuthorizationModel was set.
+func (o OptAuthorizationModel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthorizationModel) Reset() {
+	var v AuthorizationModel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthorizationModel) SetTo(v AuthorizationModel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthorizationModel) Get() (v AuthorizationModel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthorizationModel) Or(d AuthorizationModel) AuthorizationModel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthreqCodeNotIssuedDetails returns new OptAuthreqCodeNotIssuedDetails with value set to v.
 func NewOptAuthreqCodeNotIssuedDetails(v AuthreqCodeNotIssuedDetails) OptAuthreqCodeNotIssuedDetails {
 	return OptAuthreqCodeNotIssuedDetails{
@@ -91540,6 +94661,52 @@ func (o OptAuthzGrantedEventDelegationType) Or(d AuthzGrantedEventDelegationType
 	return d
 }
 
+// NewOptAuthzModelUpdatedEventDelegationType returns new OptAuthzModelUpdatedEventDelegationType with value set to v.
+func NewOptAuthzModelUpdatedEventDelegationType(v AuthzModelUpdatedEventDelegationType) OptAuthzModelUpdatedEventDelegationType {
+	return OptAuthzModelUpdatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzModelUpdatedEventDelegationType is optional AuthzModelUpdatedEventDelegationType.
+type OptAuthzModelUpdatedEventDelegationType struct {
+	Value AuthzModelUpdatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzModelUpdatedEventDelegationType was set.
+func (o OptAuthzModelUpdatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzModelUpdatedEventDelegationType) Reset() {
+	var v AuthzModelUpdatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzModelUpdatedEventDelegationType) SetTo(v AuthzModelUpdatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzModelUpdatedEventDelegationType) Get() (v AuthzModelUpdatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzModelUpdatedEventDelegationType) Or(d AuthzModelUpdatedEventDelegationType) AuthzModelUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthzOutcomeReportedEventDelegationType returns new OptAuthzOutcomeReportedEventDelegationType with value set to v.
 func NewOptAuthzOutcomeReportedEventDelegationType(v AuthzOutcomeReportedEventDelegationType) OptAuthzOutcomeReportedEventDelegationType {
 	return OptAuthzOutcomeReportedEventDelegationType{
@@ -91678,6 +94845,98 @@ func (o OptAuthzOutcomeUnknownEventDelegationType) Or(d AuthzOutcomeUnknownEvent
 	return d
 }
 
+// NewOptAuthzRelationDeletedEventDelegationType returns new OptAuthzRelationDeletedEventDelegationType with value set to v.
+func NewOptAuthzRelationDeletedEventDelegationType(v AuthzRelationDeletedEventDelegationType) OptAuthzRelationDeletedEventDelegationType {
+	return OptAuthzRelationDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzRelationDeletedEventDelegationType is optional AuthzRelationDeletedEventDelegationType.
+type OptAuthzRelationDeletedEventDelegationType struct {
+	Value AuthzRelationDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzRelationDeletedEventDelegationType was set.
+func (o OptAuthzRelationDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzRelationDeletedEventDelegationType) Reset() {
+	var v AuthzRelationDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzRelationDeletedEventDelegationType) SetTo(v AuthzRelationDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzRelationDeletedEventDelegationType) Get() (v AuthzRelationDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzRelationDeletedEventDelegationType) Or(d AuthzRelationDeletedEventDelegationType) AuthzRelationDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthzRelationWrittenEventDelegationType returns new OptAuthzRelationWrittenEventDelegationType with value set to v.
+func NewOptAuthzRelationWrittenEventDelegationType(v AuthzRelationWrittenEventDelegationType) OptAuthzRelationWrittenEventDelegationType {
+	return OptAuthzRelationWrittenEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzRelationWrittenEventDelegationType is optional AuthzRelationWrittenEventDelegationType.
+type OptAuthzRelationWrittenEventDelegationType struct {
+	Value AuthzRelationWrittenEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzRelationWrittenEventDelegationType was set.
+func (o OptAuthzRelationWrittenEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzRelationWrittenEventDelegationType) Reset() {
+	var v AuthzRelationWrittenEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzRelationWrittenEventDelegationType) SetTo(v AuthzRelationWrittenEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzRelationWrittenEventDelegationType) Get() (v AuthzRelationWrittenEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzRelationWrittenEventDelegationType) Or(d AuthzRelationWrittenEventDelegationType) AuthzRelationWrittenEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthzRevokedEventDelegationType returns new OptAuthzRevokedEventDelegationType with value set to v.
 func NewOptAuthzRevokedEventDelegationType(v AuthzRevokedEventDelegationType) OptAuthzRevokedEventDelegationType {
 	return OptAuthzRevokedEventDelegationType{
@@ -91718,6 +94977,144 @@ func (o OptAuthzRevokedEventDelegationType) Get() (v AuthzRevokedEventDelegation
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthzRevokedEventDelegationType) Or(d AuthzRevokedEventDelegationType) AuthzRevokedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAzmInUseDetails returns new OptAzmInUseDetails with value set to v.
+func NewOptAzmInUseDetails(v AzmInUseDetails) OptAzmInUseDetails {
+	return OptAzmInUseDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAzmInUseDetails is optional AzmInUseDetails.
+type OptAzmInUseDetails struct {
+	Value AzmInUseDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAzmInUseDetails was set.
+func (o OptAzmInUseDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAzmInUseDetails) Reset() {
+	var v AzmInUseDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAzmInUseDetails) SetTo(v AzmInUseDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAzmInUseDetails) Get() (v AzmInUseDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAzmInUseDetails) Or(d AzmInUseDetails) AzmInUseDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAzmInvalidDetails returns new OptAzmInvalidDetails with value set to v.
+func NewOptAzmInvalidDetails(v AzmInvalidDetails) OptAzmInvalidDetails {
+	return OptAzmInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAzmInvalidDetails is optional AzmInvalidDetails.
+type OptAzmInvalidDetails struct {
+	Value AzmInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAzmInvalidDetails was set.
+func (o OptAzmInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAzmInvalidDetails) Reset() {
+	var v AzmInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAzmInvalidDetails) SetTo(v AzmInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAzmInvalidDetails) Get() (v AzmInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAzmInvalidDetails) Or(d AzmInvalidDetails) AzmInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAzmNotFoundDetails returns new OptAzmNotFoundDetails with value set to v.
+func NewOptAzmNotFoundDetails(v AzmNotFoundDetails) OptAzmNotFoundDetails {
+	return OptAzmNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAzmNotFoundDetails is optional AzmNotFoundDetails.
+type OptAzmNotFoundDetails struct {
+	Value AzmNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAzmNotFoundDetails was set.
+func (o OptAzmNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAzmNotFoundDetails) Reset() {
+	var v AzmNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAzmNotFoundDetails) SetTo(v AzmNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAzmNotFoundDetails) Get() (v AzmNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAzmNotFoundDetails) Or(d AzmNotFoundDetails) AzmNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -102048,6 +105445,74 @@ func (o OptNilAuthzGrantedEventActorType) Or(d AuthzGrantedEventActorType) Authz
 	return d
 }
 
+// NewOptNilAuthzModelUpdatedEventActorType returns new OptNilAuthzModelUpdatedEventActorType with value set to v.
+func NewOptNilAuthzModelUpdatedEventActorType(v AuthzModelUpdatedEventActorType) OptNilAuthzModelUpdatedEventActorType {
+	return OptNilAuthzModelUpdatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzModelUpdatedEventActorType is optional nullable AuthzModelUpdatedEventActorType.
+type OptNilAuthzModelUpdatedEventActorType struct {
+	Value AuthzModelUpdatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzModelUpdatedEventActorType was set.
+func (o OptNilAuthzModelUpdatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzModelUpdatedEventActorType) Reset() {
+	var v AuthzModelUpdatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzModelUpdatedEventActorType) SetTo(v AuthzModelUpdatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzModelUpdatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzModelUpdatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzModelUpdatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzModelUpdatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzModelUpdatedEventActorType) Get() (v AuthzModelUpdatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzModelUpdatedEventActorType) Or(d AuthzModelUpdatedEventActorType) AuthzModelUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilAuthzOutcomeReportedEventActorType returns new OptNilAuthzOutcomeReportedEventActorType with value set to v.
 func NewOptNilAuthzOutcomeReportedEventActorType(v AuthzOutcomeReportedEventActorType) OptNilAuthzOutcomeReportedEventActorType {
 	return OptNilAuthzOutcomeReportedEventActorType{
@@ -102178,6 +105643,142 @@ func (o OptNilAuthzOutcomeUnknownEventActorType) Get() (v AuthzOutcomeUnknownEve
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthzOutcomeUnknownEventActorType) Or(d AuthzOutcomeUnknownEventActorType) AuthzOutcomeUnknownEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzRelationDeletedEventActorType returns new OptNilAuthzRelationDeletedEventActorType with value set to v.
+func NewOptNilAuthzRelationDeletedEventActorType(v AuthzRelationDeletedEventActorType) OptNilAuthzRelationDeletedEventActorType {
+	return OptNilAuthzRelationDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzRelationDeletedEventActorType is optional nullable AuthzRelationDeletedEventActorType.
+type OptNilAuthzRelationDeletedEventActorType struct {
+	Value AuthzRelationDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzRelationDeletedEventActorType was set.
+func (o OptNilAuthzRelationDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzRelationDeletedEventActorType) Reset() {
+	var v AuthzRelationDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzRelationDeletedEventActorType) SetTo(v AuthzRelationDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzRelationDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzRelationDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzRelationDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzRelationDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzRelationDeletedEventActorType) Get() (v AuthzRelationDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzRelationDeletedEventActorType) Or(d AuthzRelationDeletedEventActorType) AuthzRelationDeletedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzRelationWrittenEventActorType returns new OptNilAuthzRelationWrittenEventActorType with value set to v.
+func NewOptNilAuthzRelationWrittenEventActorType(v AuthzRelationWrittenEventActorType) OptNilAuthzRelationWrittenEventActorType {
+	return OptNilAuthzRelationWrittenEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzRelationWrittenEventActorType is optional nullable AuthzRelationWrittenEventActorType.
+type OptNilAuthzRelationWrittenEventActorType struct {
+	Value AuthzRelationWrittenEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzRelationWrittenEventActorType was set.
+func (o OptNilAuthzRelationWrittenEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzRelationWrittenEventActorType) Reset() {
+	var v AuthzRelationWrittenEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzRelationWrittenEventActorType) SetTo(v AuthzRelationWrittenEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzRelationWrittenEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzRelationWrittenEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzRelationWrittenEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzRelationWrittenEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzRelationWrittenEventActorType) Get() (v AuthzRelationWrittenEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzRelationWrittenEventActorType) Or(d AuthzRelationWrittenEventActorType) AuthzRelationWrittenEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -110612,6 +114213,236 @@ func (o OptRequestDecisionRequestContext) Get() (v RequestDecisionRequestContext
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRequestDecisionRequestContext) Or(d RequestDecisionRequestContext) RequestDecisionRequestContext {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRlnInvalidDetails returns new OptRlnInvalidDetails with value set to v.
+func NewOptRlnInvalidDetails(v RlnInvalidDetails) OptRlnInvalidDetails {
+	return OptRlnInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRlnInvalidDetails is optional RlnInvalidDetails.
+type OptRlnInvalidDetails struct {
+	Value RlnInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRlnInvalidDetails was set.
+func (o OptRlnInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRlnInvalidDetails) Reset() {
+	var v RlnInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRlnInvalidDetails) SetTo(v RlnInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRlnInvalidDetails) Get() (v RlnInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRlnInvalidDetails) Or(d RlnInvalidDetails) RlnInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRlnNoModelDetails returns new OptRlnNoModelDetails with value set to v.
+func NewOptRlnNoModelDetails(v RlnNoModelDetails) OptRlnNoModelDetails {
+	return OptRlnNoModelDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRlnNoModelDetails is optional RlnNoModelDetails.
+type OptRlnNoModelDetails struct {
+	Value RlnNoModelDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRlnNoModelDetails was set.
+func (o OptRlnNoModelDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRlnNoModelDetails) Reset() {
+	var v RlnNoModelDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRlnNoModelDetails) SetTo(v RlnNoModelDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRlnNoModelDetails) Get() (v RlnNoModelDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRlnNoModelDetails) Or(d RlnNoModelDetails) RlnNoModelDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRlnNotFoundDetails returns new OptRlnNotFoundDetails with value set to v.
+func NewOptRlnNotFoundDetails(v RlnNotFoundDetails) OptRlnNotFoundDetails {
+	return OptRlnNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRlnNotFoundDetails is optional RlnNotFoundDetails.
+type OptRlnNotFoundDetails struct {
+	Value RlnNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRlnNotFoundDetails was set.
+func (o OptRlnNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRlnNotFoundDetails) Reset() {
+	var v RlnNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRlnNotFoundDetails) SetTo(v RlnNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRlnNotFoundDetails) Get() (v RlnNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRlnNotFoundDetails) Or(d RlnNotFoundDetails) RlnNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRlnPermissionDeniedDetails returns new OptRlnPermissionDeniedDetails with value set to v.
+func NewOptRlnPermissionDeniedDetails(v RlnPermissionDeniedDetails) OptRlnPermissionDeniedDetails {
+	return OptRlnPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRlnPermissionDeniedDetails is optional RlnPermissionDeniedDetails.
+type OptRlnPermissionDeniedDetails struct {
+	Value RlnPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRlnPermissionDeniedDetails was set.
+func (o OptRlnPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRlnPermissionDeniedDetails) Reset() {
+	var v RlnPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRlnPermissionDeniedDetails) SetTo(v RlnPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRlnPermissionDeniedDetails) Get() (v RlnPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRlnPermissionDeniedDetails) Or(d RlnPermissionDeniedDetails) RlnPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRlnTooComplexDetails returns new OptRlnTooComplexDetails with value set to v.
+func NewOptRlnTooComplexDetails(v RlnTooComplexDetails) OptRlnTooComplexDetails {
+	return OptRlnTooComplexDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRlnTooComplexDetails is optional RlnTooComplexDetails.
+type OptRlnTooComplexDetails struct {
+	Value RlnTooComplexDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRlnTooComplexDetails was set.
+func (o OptRlnTooComplexDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRlnTooComplexDetails) Reset() {
+	var v RlnTooComplexDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRlnTooComplexDetails) SetTo(v RlnTooComplexDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRlnTooComplexDetails) Get() (v RlnTooComplexDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRlnTooComplexDetails) Or(d RlnTooComplexDetails) RlnTooComplexDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -126347,6 +130178,422 @@ type QueryProjectsUnauthorized ErrorDetails
 
 func (*QueryProjectsUnauthorized) queryProjectsRes() {}
 
+// QueryRelationsErrorResponse represents sum type.
+type QueryRelationsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  QueryRelationsErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	RlnInvalid            RlnInvalid
+	RlnNotFound           RlnNotFound
+	RlnPermissionDenied   RlnPermissionDenied
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// QueryRelationsErrorResponseType is oneOf type of QueryRelationsErrorResponse.
+type QueryRelationsErrorResponseType string
+
+// Possible values for QueryRelationsErrorResponseType.
+const (
+	AuthCsrfInvalidQueryRelationsErrorResponse       QueryRelationsErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientQueryRelationsErrorResponse QueryRelationsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedQueryRelationsErrorResponse      QueryRelationsErrorResponseType = "auth.unauthorized"
+	InternalQueryRelationsErrorResponse              QueryRelationsErrorResponseType = "internal"
+	NotImplementedQueryRelationsErrorResponse        QueryRelationsErrorResponseType = "not_implemented"
+	RlnInvalidQueryRelationsErrorResponse            QueryRelationsErrorResponseType = "rln.invalid"
+	RlnNotFoundQueryRelationsErrorResponse           QueryRelationsErrorResponseType = "rln.not_found"
+	RlnPermissionDeniedQueryRelationsErrorResponse   QueryRelationsErrorResponseType = "rln.permission_denied"
+	ReqInvalidQueryRelationsErrorResponse            QueryRelationsErrorResponseType = "req.invalid"
+	UnavailableQueryRelationsErrorResponse           QueryRelationsErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether QueryRelationsErrorResponse is AuthCsrfInvalid.
+func (s QueryRelationsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryRelationsErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether QueryRelationsErrorResponse is AuthScopeInsufficient.
+func (s QueryRelationsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryRelationsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether QueryRelationsErrorResponse is AuthUnauthorized.
+func (s QueryRelationsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedQueryRelationsErrorResponse
+}
+
+// IsInternal reports whether QueryRelationsErrorResponse is Internal.
+func (s QueryRelationsErrorResponse) IsInternal() bool {
+	return s.Type == InternalQueryRelationsErrorResponse
+}
+
+// IsNotImplemented reports whether QueryRelationsErrorResponse is NotImplemented.
+func (s QueryRelationsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedQueryRelationsErrorResponse
+}
+
+// IsRlnInvalid reports whether QueryRelationsErrorResponse is RlnInvalid.
+func (s QueryRelationsErrorResponse) IsRlnInvalid() bool {
+	return s.Type == RlnInvalidQueryRelationsErrorResponse
+}
+
+// IsRlnNotFound reports whether QueryRelationsErrorResponse is RlnNotFound.
+func (s QueryRelationsErrorResponse) IsRlnNotFound() bool {
+	return s.Type == RlnNotFoundQueryRelationsErrorResponse
+}
+
+// IsRlnPermissionDenied reports whether QueryRelationsErrorResponse is RlnPermissionDenied.
+func (s QueryRelationsErrorResponse) IsRlnPermissionDenied() bool {
+	return s.Type == RlnPermissionDeniedQueryRelationsErrorResponse
+}
+
+// IsReqInvalid reports whether QueryRelationsErrorResponse is ReqInvalid.
+func (s QueryRelationsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryRelationsErrorResponse
+}
+
+// IsUnavailable reports whether QueryRelationsErrorResponse is Unavailable.
+func (s QueryRelationsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableQueryRelationsErrorResponse
+}
+
+// SetAuthCsrfInvalid sets QueryRelationsErrorResponse to AuthCsrfInvalid.
+func (s *QueryRelationsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryRelationsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryRelationsErrorResponse is AuthCsrfInvalid.
+func (s QueryRelationsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryRelationsErrorResponse(v AuthCsrfInvalid) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets QueryRelationsErrorResponse to AuthScopeInsufficient.
+func (s *QueryRelationsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryRelationsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryRelationsErrorResponse is AuthScopeInsufficient.
+func (s QueryRelationsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryRelationsErrorResponse(v AuthScopeInsufficient) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets QueryRelationsErrorResponse to AuthUnauthorized.
+func (s *QueryRelationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedQueryRelationsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryRelationsErrorResponse is AuthUnauthorized.
+func (s QueryRelationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedQueryRelationsErrorResponse(v AuthUnauthorized) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets QueryRelationsErrorResponse to Internal.
+func (s *QueryRelationsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalQueryRelationsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if QueryRelationsErrorResponse is Internal.
+func (s QueryRelationsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from Internal.
+func NewInternalQueryRelationsErrorResponse(v Internal) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets QueryRelationsErrorResponse to NotImplemented.
+func (s *QueryRelationsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedQueryRelationsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if QueryRelationsErrorResponse is NotImplemented.
+func (s QueryRelationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from NotImplemented.
+func NewNotImplementedQueryRelationsErrorResponse(v NotImplemented) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRlnInvalid sets QueryRelationsErrorResponse to RlnInvalid.
+func (s *QueryRelationsErrorResponse) SetRlnInvalid(v RlnInvalid) {
+	s.Type = RlnInvalidQueryRelationsErrorResponse
+	s.RlnInvalid = v
+}
+
+// GetRlnInvalid returns RlnInvalid and true boolean if QueryRelationsErrorResponse is RlnInvalid.
+func (s QueryRelationsErrorResponse) GetRlnInvalid() (v RlnInvalid, ok bool) {
+	if !s.IsRlnInvalid() {
+		return v, false
+	}
+	return s.RlnInvalid, true
+}
+
+// NewRlnInvalidQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from RlnInvalid.
+func NewRlnInvalidQueryRelationsErrorResponse(v RlnInvalid) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetRlnInvalid(v)
+	return s
+}
+
+// SetRlnNotFound sets QueryRelationsErrorResponse to RlnNotFound.
+func (s *QueryRelationsErrorResponse) SetRlnNotFound(v RlnNotFound) {
+	s.Type = RlnNotFoundQueryRelationsErrorResponse
+	s.RlnNotFound = v
+}
+
+// GetRlnNotFound returns RlnNotFound and true boolean if QueryRelationsErrorResponse is RlnNotFound.
+func (s QueryRelationsErrorResponse) GetRlnNotFound() (v RlnNotFound, ok bool) {
+	if !s.IsRlnNotFound() {
+		return v, false
+	}
+	return s.RlnNotFound, true
+}
+
+// NewRlnNotFoundQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from RlnNotFound.
+func NewRlnNotFoundQueryRelationsErrorResponse(v RlnNotFound) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetRlnNotFound(v)
+	return s
+}
+
+// SetRlnPermissionDenied sets QueryRelationsErrorResponse to RlnPermissionDenied.
+func (s *QueryRelationsErrorResponse) SetRlnPermissionDenied(v RlnPermissionDenied) {
+	s.Type = RlnPermissionDeniedQueryRelationsErrorResponse
+	s.RlnPermissionDenied = v
+}
+
+// GetRlnPermissionDenied returns RlnPermissionDenied and true boolean if QueryRelationsErrorResponse is RlnPermissionDenied.
+func (s QueryRelationsErrorResponse) GetRlnPermissionDenied() (v RlnPermissionDenied, ok bool) {
+	if !s.IsRlnPermissionDenied() {
+		return v, false
+	}
+	return s.RlnPermissionDenied, true
+}
+
+// NewRlnPermissionDeniedQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from RlnPermissionDenied.
+func NewRlnPermissionDeniedQueryRelationsErrorResponse(v RlnPermissionDenied) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetRlnPermissionDenied(v)
+	return s
+}
+
+// SetReqInvalid sets QueryRelationsErrorResponse to ReqInvalid.
+func (s *QueryRelationsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryRelationsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryRelationsErrorResponse is ReqInvalid.
+func (s QueryRelationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from ReqInvalid.
+func NewReqInvalidQueryRelationsErrorResponse(v ReqInvalid) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets QueryRelationsErrorResponse to Unavailable.
+func (s *QueryRelationsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableQueryRelationsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if QueryRelationsErrorResponse is Unavailable.
+func (s QueryRelationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from Unavailable.
+func NewUnavailableQueryRelationsErrorResponse(v Unavailable) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// QueryRelationsErrorResponseStatusCode wraps QueryRelationsErrorResponse with StatusCode.
+type QueryRelationsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   QueryRelationsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *QueryRelationsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *QueryRelationsErrorResponseStatusCode) GetResponse() QueryRelationsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *QueryRelationsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QueryRelationsErrorResponseStatusCode) SetResponse(val QueryRelationsErrorResponse) {
+	s.Response = val
+}
+
+func (*QueryRelationsErrorResponseStatusCode) queryRelationsRes() {}
+
+// Which stored relations to list, in key order: object, relation, subject. Every field given must
+// match.
+// Ref: #
+type QueryRelationsRequest struct {
+	// An object, `type:id`, or a type to match every object of it.
+	Object OptString `json:"object"`
+	// The relation.
+	Relation OptString `json:"relation"`
+	// A subject, `type:id` or `team:<team id>#member`, or a type to match every subject of it.
+	Subject OptString `json:"subject"`
+	Limit   OptLimit  `json:"limit"`
+	// The `next_page_token` of the page before.
+	PageToken OptNilPageToken `json:"page_token"`
+}
+
+// GetObject returns the value of Object.
+func (s *QueryRelationsRequest) GetObject() OptString {
+	return s.Object
+}
+
+// GetRelation returns the value of Relation.
+func (s *QueryRelationsRequest) GetRelation() OptString {
+	return s.Relation
+}
+
+// GetSubject returns the value of Subject.
+func (s *QueryRelationsRequest) GetSubject() OptString {
+	return s.Subject
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryRelationsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryRelationsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// SetObject sets the value of Object.
+func (s *QueryRelationsRequest) SetObject(val OptString) {
+	s.Object = val
+}
+
+// SetRelation sets the value of Relation.
+func (s *QueryRelationsRequest) SetRelation(val OptString) {
+	s.Relation = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *QueryRelationsRequest) SetSubject(val OptString) {
+	s.Subject = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryRelationsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryRelationsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// A page of stored relations.
+// Ref: #
+type QueryRelationsResponse struct {
+	Relations []Relation `json:"relations"`
+	// Pass as `page_token`, with the same filter, to read the next page. Absent on the last page.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetRelations returns the value of Relations.
+func (s *QueryRelationsResponse) GetRelations() []Relation {
+	return s.Relations
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryRelationsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetRelations sets the value of Relations.
+func (s *QueryRelationsResponse) SetRelations(val []Relation) {
+	s.Relations = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryRelationsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryRelationsResponse) queryRelationsRes() {}
+
 type QuerySessionsBadRequest ErrorDetails
 
 func (*QuerySessionsBadRequest) querySessionsRes() {}
@@ -128730,6 +132977,48 @@ func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
 	return m
 }
 
+// One relation: `subject` holds `relation` on `object`.
+// Ref: #
+type Relation struct {
+	// The object, `type:id`, of a type the model declares, such as `store:s1`.
+	Object string `json:"object"`
+	// A relation the model declares on the object's type.
+	Relation string `json:"relation"`
+	// Who holds it: `user:<user id>`, `client:<client id>`, an object of your own types (`store:s1`), or
+	// the members of a team, `team:<team id>#member`.
+	Subject string `json:"subject"`
+}
+
+// GetObject returns the value of Object.
+func (s *Relation) GetObject() string {
+	return s.Object
+}
+
+// GetRelation returns the value of Relation.
+func (s *Relation) GetRelation() string {
+	return s.Relation
+}
+
+// GetSubject returns the value of Subject.
+func (s *Relation) GetSubject() string {
+	return s.Subject
+}
+
+// SetObject sets the value of Object.
+func (s *Relation) SetObject(val string) {
+	s.Object = val
+}
+
+// SetRelation sets the value of Relation.
+func (s *Relation) SetRelation(val string) {
+	s.Relation = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *Relation) SetSubject(val string) {
+	s.Subject = val
+}
+
 type ReleaseContentHash string
 
 // Merged schema.
@@ -129332,6 +133621,9 @@ type ReleaseID string
 //
 // `flow_definition` rather than `flow`: a release pins the definitions served at `/flow_definitions`,
 // not the runtime flows at `/flows`.
+//
+// `authorization` is the project's own authorization model; its handle is `default`, as a project has
+// one.
 // Ref: #
 type ReleasePointerKind string
 
@@ -129344,6 +133636,7 @@ const (
 	ReleasePointerKindOAuth          ReleasePointerKind = "oauth"
 	ReleasePointerKindApplication    ReleasePointerKind = "application"
 	ReleasePointerKindEmail          ReleasePointerKind = "email"
+	ReleasePointerKindAuthorization  ReleasePointerKind = "authorization"
 )
 
 // AllValues returns all ReleasePointerKind values.
@@ -129357,6 +133650,7 @@ func (ReleasePointerKind) AllValues() []ReleasePointerKind {
 		ReleasePointerKindOAuth,
 		ReleasePointerKindApplication,
 		ReleasePointerKindEmail,
+		ReleasePointerKindAuthorization,
 	}
 }
 
@@ -129378,6 +133672,8 @@ func (s ReleasePointerKind) MarshalText() ([]byte, error) {
 	case ReleasePointerKindApplication:
 		return []byte(s), nil
 	case ReleasePointerKindEmail:
+		return []byte(s), nil
+	case ReleasePointerKindAuthorization:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -129410,6 +133706,9 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 		return nil
 	case ReleasePointerKindEmail:
 		*s = ReleasePointerKindEmail
+		return nil
+	case ReleasePointerKindAuthorization:
+		*s = ReleasePointerKindAuthorization
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -135128,6 +139427,271 @@ func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
 type RevokeUserConsentsUnauthorized ErrorDetails
 
 func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
+
+// Merged schema.
+// Ref: #
+type RlnInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRlnInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RlnInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RlnInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RlnInvalid) GetDetails() OptRlnInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RlnInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RlnInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RlnInvalid) SetDetails(val OptRlnInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RlnInvalidDetails map[string]jx.Raw
+
+func (s *RlnInvalidDetails) init() RlnInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RlnNoModel struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRlnNoModelDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RlnNoModel) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RlnNoModel) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RlnNoModel) GetDetails() OptRlnNoModelDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RlnNoModel) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RlnNoModel) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RlnNoModel) SetDetails(val OptRlnNoModelDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RlnNoModelDetails map[string]jx.Raw
+
+func (s *RlnNoModelDetails) init() RlnNoModelDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RlnNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRlnNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RlnNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RlnNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RlnNotFound) GetDetails() OptRlnNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RlnNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RlnNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RlnNotFound) SetDetails(val OptRlnNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RlnNotFoundDetails map[string]jx.Raw
+
+func (s *RlnNotFoundDetails) init() RlnNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RlnPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRlnPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RlnPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RlnPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RlnPermissionDenied) GetDetails() OptRlnPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RlnPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RlnPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RlnPermissionDenied) SetDetails(val OptRlnPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RlnPermissionDeniedDetails map[string]jx.Raw
+
+func (s *RlnPermissionDeniedDetails) init() RlnPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RlnTooComplex struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRlnTooComplexDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RlnTooComplex) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RlnTooComplex) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RlnTooComplex) GetDetails() OptRlnTooComplexDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RlnTooComplex) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RlnTooComplex) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RlnTooComplex) SetDetails(val OptRlnTooComplexDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RlnTooComplexDetails map[string]jx.Raw
+
+func (s *RlnTooComplexDetails) init() RlnTooComplexDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 type RotateApplicationClientSecretBadRequest ErrorDetails
 
@@ -162348,8 +166912,11 @@ func (*WebhookDelivered) authzDecisionDeniedRes()            {}
 func (*WebhookDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookDelivered) authzGrantedRes()                   {}
+func (*WebhookDelivered) authzModelUpdatedRes()              {}
 func (*WebhookDelivered) authzOutcomeReportedRes()           {}
 func (*WebhookDelivered) authzOutcomeUnknownRes()            {}
+func (*WebhookDelivered) authzRelationDeletedRes()           {}
+func (*WebhookDelivered) authzRelationWrittenRes()           {}
 func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
@@ -162445,8 +167012,11 @@ func (*WebhookNotDelivered) authzDecisionDeniedRes()            {}
 func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookNotDelivered) authzGrantedRes()                   {}
+func (*WebhookNotDelivered) authzModelUpdatedRes()              {}
 func (*WebhookNotDelivered) authzOutcomeReportedRes()           {}
 func (*WebhookNotDelivered) authzOutcomeUnknownRes()            {}
+func (*WebhookNotDelivered) authzRelationDeletedRes()           {}
+func (*WebhookNotDelivered) authzRelationWrittenRes()           {}
 func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
@@ -162500,3 +167070,415 @@ func (*WebhookNotDelivered) userDeletedRes()                    {}
 func (*WebhookNotDelivered) userUpdatedRes()                    {}
 func (*WebhookNotDelivered) variableRemovedRes()                {}
 func (*WebhookNotDelivered) variableSetRes()                    {}
+
+// WriteRelationsErrorResponse represents sum type.
+type WriteRelationsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  WriteRelationsErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	RlnInvalid            RlnInvalid
+	RlnNoModel            RlnNoModel
+	RlnNotFound           RlnNotFound
+	RlnPermissionDenied   RlnPermissionDenied
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// WriteRelationsErrorResponseType is oneOf type of WriteRelationsErrorResponse.
+type WriteRelationsErrorResponseType string
+
+// Possible values for WriteRelationsErrorResponseType.
+const (
+	AuthCsrfInvalidWriteRelationsErrorResponse       WriteRelationsErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientWriteRelationsErrorResponse WriteRelationsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedWriteRelationsErrorResponse      WriteRelationsErrorResponseType = "auth.unauthorized"
+	EvtInvalidWriteRelationsErrorResponse            WriteRelationsErrorResponseType = "evt.invalid"
+	InternalWriteRelationsErrorResponse              WriteRelationsErrorResponseType = "internal"
+	NotImplementedWriteRelationsErrorResponse        WriteRelationsErrorResponseType = "not_implemented"
+	RlnInvalidWriteRelationsErrorResponse            WriteRelationsErrorResponseType = "rln.invalid"
+	RlnNoModelWriteRelationsErrorResponse            WriteRelationsErrorResponseType = "rln.no_model"
+	RlnNotFoundWriteRelationsErrorResponse           WriteRelationsErrorResponseType = "rln.not_found"
+	RlnPermissionDeniedWriteRelationsErrorResponse   WriteRelationsErrorResponseType = "rln.permission_denied"
+	ReqInvalidWriteRelationsErrorResponse            WriteRelationsErrorResponseType = "req.invalid"
+	UnavailableWriteRelationsErrorResponse           WriteRelationsErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether WriteRelationsErrorResponse is AuthCsrfInvalid.
+func (s WriteRelationsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidWriteRelationsErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether WriteRelationsErrorResponse is AuthScopeInsufficient.
+func (s WriteRelationsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientWriteRelationsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether WriteRelationsErrorResponse is AuthUnauthorized.
+func (s WriteRelationsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedWriteRelationsErrorResponse
+}
+
+// IsEvtInvalid reports whether WriteRelationsErrorResponse is EvtInvalid.
+func (s WriteRelationsErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidWriteRelationsErrorResponse
+}
+
+// IsInternal reports whether WriteRelationsErrorResponse is Internal.
+func (s WriteRelationsErrorResponse) IsInternal() bool {
+	return s.Type == InternalWriteRelationsErrorResponse
+}
+
+// IsNotImplemented reports whether WriteRelationsErrorResponse is NotImplemented.
+func (s WriteRelationsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedWriteRelationsErrorResponse
+}
+
+// IsRlnInvalid reports whether WriteRelationsErrorResponse is RlnInvalid.
+func (s WriteRelationsErrorResponse) IsRlnInvalid() bool {
+	return s.Type == RlnInvalidWriteRelationsErrorResponse
+}
+
+// IsRlnNoModel reports whether WriteRelationsErrorResponse is RlnNoModel.
+func (s WriteRelationsErrorResponse) IsRlnNoModel() bool {
+	return s.Type == RlnNoModelWriteRelationsErrorResponse
+}
+
+// IsRlnNotFound reports whether WriteRelationsErrorResponse is RlnNotFound.
+func (s WriteRelationsErrorResponse) IsRlnNotFound() bool {
+	return s.Type == RlnNotFoundWriteRelationsErrorResponse
+}
+
+// IsRlnPermissionDenied reports whether WriteRelationsErrorResponse is RlnPermissionDenied.
+func (s WriteRelationsErrorResponse) IsRlnPermissionDenied() bool {
+	return s.Type == RlnPermissionDeniedWriteRelationsErrorResponse
+}
+
+// IsReqInvalid reports whether WriteRelationsErrorResponse is ReqInvalid.
+func (s WriteRelationsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidWriteRelationsErrorResponse
+}
+
+// IsUnavailable reports whether WriteRelationsErrorResponse is Unavailable.
+func (s WriteRelationsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableWriteRelationsErrorResponse
+}
+
+// SetAuthCsrfInvalid sets WriteRelationsErrorResponse to AuthCsrfInvalid.
+func (s *WriteRelationsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidWriteRelationsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if WriteRelationsErrorResponse is AuthCsrfInvalid.
+func (s WriteRelationsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidWriteRelationsErrorResponse(v AuthCsrfInvalid) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets WriteRelationsErrorResponse to AuthScopeInsufficient.
+func (s *WriteRelationsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientWriteRelationsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if WriteRelationsErrorResponse is AuthScopeInsufficient.
+func (s WriteRelationsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientWriteRelationsErrorResponse(v AuthScopeInsufficient) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets WriteRelationsErrorResponse to AuthUnauthorized.
+func (s *WriteRelationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedWriteRelationsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if WriteRelationsErrorResponse is AuthUnauthorized.
+func (s WriteRelationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedWriteRelationsErrorResponse(v AuthUnauthorized) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets WriteRelationsErrorResponse to EvtInvalid.
+func (s *WriteRelationsErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidWriteRelationsErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if WriteRelationsErrorResponse is EvtInvalid.
+func (s WriteRelationsErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from EvtInvalid.
+func NewEvtInvalidWriteRelationsErrorResponse(v EvtInvalid) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets WriteRelationsErrorResponse to Internal.
+func (s *WriteRelationsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalWriteRelationsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if WriteRelationsErrorResponse is Internal.
+func (s WriteRelationsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from Internal.
+func NewInternalWriteRelationsErrorResponse(v Internal) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets WriteRelationsErrorResponse to NotImplemented.
+func (s *WriteRelationsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedWriteRelationsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if WriteRelationsErrorResponse is NotImplemented.
+func (s WriteRelationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from NotImplemented.
+func NewNotImplementedWriteRelationsErrorResponse(v NotImplemented) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRlnInvalid sets WriteRelationsErrorResponse to RlnInvalid.
+func (s *WriteRelationsErrorResponse) SetRlnInvalid(v RlnInvalid) {
+	s.Type = RlnInvalidWriteRelationsErrorResponse
+	s.RlnInvalid = v
+}
+
+// GetRlnInvalid returns RlnInvalid and true boolean if WriteRelationsErrorResponse is RlnInvalid.
+func (s WriteRelationsErrorResponse) GetRlnInvalid() (v RlnInvalid, ok bool) {
+	if !s.IsRlnInvalid() {
+		return v, false
+	}
+	return s.RlnInvalid, true
+}
+
+// NewRlnInvalidWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from RlnInvalid.
+func NewRlnInvalidWriteRelationsErrorResponse(v RlnInvalid) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetRlnInvalid(v)
+	return s
+}
+
+// SetRlnNoModel sets WriteRelationsErrorResponse to RlnNoModel.
+func (s *WriteRelationsErrorResponse) SetRlnNoModel(v RlnNoModel) {
+	s.Type = RlnNoModelWriteRelationsErrorResponse
+	s.RlnNoModel = v
+}
+
+// GetRlnNoModel returns RlnNoModel and true boolean if WriteRelationsErrorResponse is RlnNoModel.
+func (s WriteRelationsErrorResponse) GetRlnNoModel() (v RlnNoModel, ok bool) {
+	if !s.IsRlnNoModel() {
+		return v, false
+	}
+	return s.RlnNoModel, true
+}
+
+// NewRlnNoModelWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from RlnNoModel.
+func NewRlnNoModelWriteRelationsErrorResponse(v RlnNoModel) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetRlnNoModel(v)
+	return s
+}
+
+// SetRlnNotFound sets WriteRelationsErrorResponse to RlnNotFound.
+func (s *WriteRelationsErrorResponse) SetRlnNotFound(v RlnNotFound) {
+	s.Type = RlnNotFoundWriteRelationsErrorResponse
+	s.RlnNotFound = v
+}
+
+// GetRlnNotFound returns RlnNotFound and true boolean if WriteRelationsErrorResponse is RlnNotFound.
+func (s WriteRelationsErrorResponse) GetRlnNotFound() (v RlnNotFound, ok bool) {
+	if !s.IsRlnNotFound() {
+		return v, false
+	}
+	return s.RlnNotFound, true
+}
+
+// NewRlnNotFoundWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from RlnNotFound.
+func NewRlnNotFoundWriteRelationsErrorResponse(v RlnNotFound) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetRlnNotFound(v)
+	return s
+}
+
+// SetRlnPermissionDenied sets WriteRelationsErrorResponse to RlnPermissionDenied.
+func (s *WriteRelationsErrorResponse) SetRlnPermissionDenied(v RlnPermissionDenied) {
+	s.Type = RlnPermissionDeniedWriteRelationsErrorResponse
+	s.RlnPermissionDenied = v
+}
+
+// GetRlnPermissionDenied returns RlnPermissionDenied and true boolean if WriteRelationsErrorResponse is RlnPermissionDenied.
+func (s WriteRelationsErrorResponse) GetRlnPermissionDenied() (v RlnPermissionDenied, ok bool) {
+	if !s.IsRlnPermissionDenied() {
+		return v, false
+	}
+	return s.RlnPermissionDenied, true
+}
+
+// NewRlnPermissionDeniedWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from RlnPermissionDenied.
+func NewRlnPermissionDeniedWriteRelationsErrorResponse(v RlnPermissionDenied) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetRlnPermissionDenied(v)
+	return s
+}
+
+// SetReqInvalid sets WriteRelationsErrorResponse to ReqInvalid.
+func (s *WriteRelationsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidWriteRelationsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if WriteRelationsErrorResponse is ReqInvalid.
+func (s WriteRelationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from ReqInvalid.
+func NewReqInvalidWriteRelationsErrorResponse(v ReqInvalid) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets WriteRelationsErrorResponse to Unavailable.
+func (s *WriteRelationsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableWriteRelationsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if WriteRelationsErrorResponse is Unavailable.
+func (s WriteRelationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from Unavailable.
+func NewUnavailableWriteRelationsErrorResponse(v Unavailable) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// WriteRelationsErrorResponseStatusCode wraps WriteRelationsErrorResponse with StatusCode.
+type WriteRelationsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   WriteRelationsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *WriteRelationsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *WriteRelationsErrorResponseStatusCode) GetResponse() WriteRelationsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *WriteRelationsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *WriteRelationsErrorResponseStatusCode) SetResponse(val WriteRelationsErrorResponse) {
+	s.Response = val
+}
+
+func (*WriteRelationsErrorResponseStatusCode) writeRelationsRes() {}
+
+// WriteRelationsNoContent is response for WriteRelations operation.
+type WriteRelationsNoContent struct{}
+
+func (*WriteRelationsNoContent) writeRelationsRes() {}
+
+// Relations to write and to delete, at most 100 in all, in one transaction.
+// Ref: #
+type WriteRelationsRequest struct {
+	// Relations to store. Each must be one the model allows: the object's type declares the relation, and
+	// the relation takes the subject's type.
+	Writes []Relation `json:"writes"`
+	// Relations to delete. A delete needs no model, so relations an older model allowed can be cleaned up.
+	Deletes []Relation `json:"deletes"`
+}
+
+// GetWrites returns the value of Writes.
+func (s *WriteRelationsRequest) GetWrites() []Relation {
+	return s.Writes
+}
+
+// GetDeletes returns the value of Deletes.
+func (s *WriteRelationsRequest) GetDeletes() []Relation {
+	return s.Deletes
+}
+
+// SetWrites sets the value of Writes.
+func (s *WriteRelationsRequest) SetWrites(val []Relation) {
+	s.Writes = val
+}
+
+// SetDeletes sets the value of Deletes.
+func (s *WriteRelationsRequest) SetDeletes(val []Relation) {
+	s.Deletes = val
+}

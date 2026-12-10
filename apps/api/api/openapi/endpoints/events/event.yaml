@@ -30,8 +30,11 @@ oneOf:
   - $ref: types/authz-delegation-created-event.yaml
   - $ref: types/authz-delegation-revoked-event.yaml
   - $ref: types/authz-granted-event.yaml
+  - $ref: types/authz-model-updated-event.yaml
   - $ref: types/authz-outcome-reported-event.yaml
   - $ref: types/authz-outcome-unknown-event.yaml
+  - $ref: types/authz-relation-deleted-event.yaml
+  - $ref: types/authz-relation-written-event.yaml
   - $ref: types/authz-revoked-event.yaml
   - $ref: types/branding-created-event.yaml
   - $ref: types/claim-challenge_created-event.yaml
@@ -114,8 +117,11 @@ discriminator:
     authz.delegation.created: types/authz-delegation-created-event.yaml
     authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
     authz.granted: types/authz-granted-event.yaml
+    authz.model.updated: types/authz-model-updated-event.yaml
     authz.outcome.reported: types/authz-outcome-reported-event.yaml
     authz.outcome.unknown: types/authz-outcome-unknown-event.yaml
+    authz.relation.deleted: types/authz-relation-deleted-event.yaml
+    authz.relation.written: types/authz-relation-written-event.yaml
     authz.revoked: types/authz-revoked-event.yaml
     branding.created: types/branding-created-event.yaml
     claim.challenge_created: types/claim-challenge_created-event.yaml

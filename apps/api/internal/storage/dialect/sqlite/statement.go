@@ -37,6 +37,7 @@ type statements struct {
 	sessionStatements
 	destinationStatements
 	emailStatements
+	authorizationStatements
 	authAttemptStatements
 	userStatements
 	userPasswordStatements
@@ -95,6 +96,7 @@ func newStatements(client queryExecutor) statements {
 		sessionStatements:             newSessionStatements(client),
 		destinationStatements:         newDestinationStatements(client),
 		emailStatements:               newEmailStatements(client),
+		authorizationStatements:       newAuthorizationStatements(client),
 		authAttemptStatements:         newAuthAttemptStatements(client),
 		userStatements:                newUserStatements(client),
 		userPasswordStatements:        newUserPasswordStatements(client),

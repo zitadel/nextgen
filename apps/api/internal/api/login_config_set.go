@@ -38,12 +38,13 @@ const (
 	buildScopeBranding        = "branding.write"
 	buildScopeOAuth           = "oauth_settings.write"
 	buildScopeEmail           = "email.write"
+	buildScopeAuthorization   = "authorization.write"
 )
 
 // buildKindScopes are the scopes [requireBuildKindScopes] can ask for.
 var buildKindScopes = []string{
 	buildScopeSchemas, buildScopeFlowDefinitions, buildScopeIdps, buildScopeApplications,
-	buildScopePolicies, buildScopeBranding, buildScopeOAuth, buildScopeEmail,
+	buildScopePolicies, buildScopeBranding, buildScopeOAuth, buildScopeEmail, buildScopeAuthorization,
 }
 
 func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle) error {
@@ -60,6 +61,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		{bundle.Branding.IsSet(), buildScopeBranding, "branding"},
 		{bundle.OAuth.IsSet(), buildScopeOAuth, "oauth"},
 		{bundle.Email.IsSet(), buildScopeEmail, "email"},
+		{bundle.Authorization.IsSet(), buildScopeAuthorization, "authorization"},
 	}
 	for _, check := range checks {
 		if !check.needed {
@@ -154,6 +156,9 @@ func mapLoginConfigSet(projectID string, bundle api.ConfigurationBundle) (servic
 
 	if settings, ok := bundle.Email.Get(); ok {
 		input.Email = emailSettingsFromAPI(projectID, settings)
+	}
+	if model, ok := bundle.Authorization.Get(); ok {
+		input.Authorization = &service.CreateAuthorizationModelInput{Model: model.Model}
 	}
 	return input, nil
 }

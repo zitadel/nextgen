@@ -1,0 +1,35 @@
+post:
+  operationId: writeRelations
+  summary: Write and delete relations
+  description: |
+    Writes and deletes relations of the project's own authorization model,
+    at most 100 in all, in one transaction: all of them happen, or none.
+
+    The model is the `authorization` resource of the login config; without
+    one the call answers `409 rln.no_model`. A write the model does not
+    allow, or a malformed object or subject, answers `400 rln.invalid`
+    with `details.index`, counted over `writes` then `deletes`. Writing a
+    relation that exists, or deleting one that does not, succeeds and
+    changes nothing.
+
+    Each relation written or deleted writes an `authz.relation.written` or
+    `authz.relation.deleted` event.
+  tags:
+    - Relations
+  security:
+    - oauth2:
+        - authorization.write
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: write-relations-request.yaml
+  responses:
+    '204':
+      description: The relations are written and deleted.
+    default:
+      $ref: writeRelations-error-response.yaml

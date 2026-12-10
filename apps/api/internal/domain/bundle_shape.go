@@ -47,6 +47,8 @@ type BundleShapeInput struct {
 	HasBranding  bool
 	HasOAuth     bool
 	HasEmail     bool
+	// HasAuthorization is true when the bundle sets the authorization model.
+	HasAuthorization bool
 }
 
 // BundleShapeFailure is one shape rule that a bundle entry broke.
@@ -70,6 +72,9 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 		total++
 	}
 	if input.HasEmail {
+		total++
+	}
+	if input.HasAuthorization {
 		total++
 	}
 	if total == 0 {
@@ -250,5 +255,5 @@ func IDPDocumentSlug(document []byte) (string, error) {
 
 // BundleEmpty reports whether the bundle carries no resources.
 func BundleEmpty(input BundleShapeInput) bool {
-	return len(input.Schemas)+len(input.Flows)+len(input.IDPs)+len(input.Applications)+len(input.Policies) == 0 && !input.HasBranding && !input.HasOAuth && !input.HasEmail
+	return len(input.Schemas)+len(input.Flows)+len(input.IDPs)+len(input.Applications)+len(input.Policies) == 0 && !input.HasBranding && !input.HasOAuth && !input.HasEmail && !input.HasAuthorization
 }

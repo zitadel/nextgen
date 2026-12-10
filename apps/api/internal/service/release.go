@@ -434,6 +434,16 @@ func (s *releaseService) loadContentOn(ctx context.Context, stmts AllStatements,
 					domain.ReleasePointerKindEmail, domain.ReleaseEmailHandle), nil)
 			}
 			content.Email = settings
+		case domain.ReleasePointerKindAuthorization:
+			model, err := stmts.GetAuthorizationModel(ctx, projectID, pointer.RevisionID)
+			if err != nil {
+				return content, mapRevisionLookupError(err, pointer)
+			}
+			if content.Authorization != nil {
+				return content, domain.ErrReleaseInvalid(fmt.Sprintf("%s %q is referenced twice",
+					domain.ReleasePointerKindAuthorization, domain.ReleaseAuthorizationHandle), nil)
+			}
+			content.Authorization = model
 
 		default:
 			// Unreachable over HTTP: the wire enum admits only the kinds above.

@@ -130,6 +130,12 @@ tags:
       action: allow, deny, or ask a person first. The API declares its
       actions and their rules in the application document; these operations
       ask, read a decision, and report how the action ended.
+  - name: Relations
+    description: |
+      A project's own authorization model: the types of its objects and the
+      relations users, teams and clients hold on them. The model is part of
+      the login config; these operations write and read relations, and
+      answer whether someone holds one.
   - name: Approvals
     description: |
       Approvals are how people let an action through that a rule asks about.
@@ -347,6 +353,14 @@ paths:
     $ref: endpoints/approvals/by_id/sign_in/methods.yaml
   /decisions:
     $ref: endpoints/decisions/methods.yaml
+  /relations:
+    $ref: endpoints/relations/methods.yaml
+  /relations/query:
+    $ref: endpoints/relations/query/methods.yaml
+  /relations/check:
+    $ref: endpoints/relations/check/methods.yaml
+  /authorization_model:
+    $ref: endpoints/authorization/methods.yaml
   /decisions/{decision_id}:
     $ref: endpoints/decisions/by_id/methods.yaml
   /decisions/{decision_id}/outcome:
@@ -441,10 +455,16 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   authz.granted:
     $ref: endpoints/events/webhooks/authz-granted.yaml
+  authz.model.updated:
+    $ref: endpoints/events/webhooks/authz-model-updated.yaml
   authz.outcome.reported:
     $ref: endpoints/events/webhooks/authz-outcome-reported.yaml
   authz.outcome.unknown:
     $ref: endpoints/events/webhooks/authz-outcome-unknown.yaml
+  authz.relation.deleted:
+    $ref: endpoints/events/webhooks/authz-relation-deleted.yaml
+  authz.relation.written:
+    $ref: endpoints/events/webhooks/authz-relation-written.yaml
   authz.revoked:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:

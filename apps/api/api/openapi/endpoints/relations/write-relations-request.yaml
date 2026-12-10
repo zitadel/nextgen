@@ -1,0 +1,22 @@
+title: WriteRelationsRequest
+type: object
+description: |
+  Relations to write and to delete, at most 100 in all, in one transaction.
+additionalProperties: false
+properties:
+  writes:
+    type: array
+    maxItems: 100
+    description: |
+      Relations to store. Each must be one the model allows: the object's
+      type declares the relation, and the relation takes the subject's type.
+    items:
+      $ref: relation.yaml
+  deletes:
+    type: array
+    maxItems: 100
+    description: |
+      Relations to delete. A delete needs no model, so relations an older
+      model allowed can be cleaned up.
+    items:
+      $ref: relation.yaml
