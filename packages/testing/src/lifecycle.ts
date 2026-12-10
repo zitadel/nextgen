@@ -17,6 +17,9 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 /** How long a stop waits for the server to exit before it kills it. */
 const STOP_GRACE_MS = 10_000;
 
+/** How long a stop waits for Node to reap the server after it exited. */
+const REAP_WAIT_MS = 5000;
+
 /** The file in the state dir that names the running server's pid. */
 const PID_FILE = "server.pid";
 
@@ -83,11 +86,12 @@ export async function bootLocalServer(options: BootServerOptions = {}): Promise<
     // The log is appended to across attempts: read only what this one wrote.
     const logStart = logSize(logPath);
     const child = launch(binary, dir, port, baseUrl, logPath);
+    const reaped = reapedOf(child);
     const outcome = await ready(child, baseUrl, timeoutMs, () => attemptLog(logPath, logStart));
     if (outcome === "ready" && child.pid !== undefined) {
       const pid = child.pid;
       writeFileSync(join(dir, PID_FILE), String(pid), { mode: 0o600 });
-      return booted(baseUrl, { port, pid, dir, logPath }, ownsDir && !options.keep);
+      return booted(baseUrl, { port, pid, dir, logPath }, ownsDir && !options.keep, reaped);
     }
     const log = await attemptLog(logPath, logStart);
     if (outcome === "timeout") {
@@ -212,9 +216,21 @@ async function ready(
   return "timeout";
 }
 
-function booted(baseUrl: string, runtime: LocalZitadelRuntime, removeDir: boolean): BootedServer {
+function booted(
+  baseUrl: string,
+  runtime: LocalZitadelRuntime,
+  removeDir: boolean,
+  reaped: Promise<void>,
+): BootedServer {
   const runStop = async (): Promise<void> => {
     await terminate(runtime.pid);
+    // terminate counts an exited server that Node has not reaped yet as gone.
+    // Wait for the reap too, so that the pid is free once stop resolves: when
+    // the event loop was busy as the server exited, a timer can run before
+    // the loop polls for the exit.
+    if (answers(runtime.pid)) {
+      await settled(reaped, REAP_WAIT_MS);
+    }
     if (removeDir) {
       await rm(runtime.dir, { recursive: true, force: true });
     }
@@ -231,6 +247,28 @@ function booted(baseUrl: string, runtime: LocalZitadelRuntime, removeDir: boolea
     return stopPromise;
   };
   return { baseUrl, runtime, stop };
+}
+
+/** Resolves once Node has reaped the child, after which its pid answers no signal. */
+function reapedOf(child: ChildProcess): Promise<void> {
+  return new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolve();
+      return;
+    }
+    child.once("exit", () => resolve());
+    child.once("error", () => resolve());
+  });
+}
+
+/**
+ * Waits for the promise, at most `ms`. The timer also keeps the event loop
+ * running meanwhile: the child is unref'd, so its exit alone would not.
+ */
+async function settled(promise: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+  clearTimeout(timer);
 }
 
 async function terminate(pid: number | undefined): Promise<void> {
@@ -269,12 +307,17 @@ function signal(pid: number, name: NodeJS.Signals): void {
  * that blocks the event loop keeps Node from reaping its own child.
  */
 function alive(pid: number): boolean {
+  return answers(pid) && !zombie(pid);
+}
+
+/** Whether the pid answers signal 0: a running process, or a zombie. */
+function answers(pid: number): boolean {
   try {
     process.kill(pid, 0);
+    return true;
   } catch {
     return false;
   }
-  return !zombie(pid);
 }
 
 function zombie(pid: number): boolean {
