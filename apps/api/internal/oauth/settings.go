@@ -3,8 +3,11 @@ package oauth
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/idp"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -23,6 +26,25 @@ type runtimeResolver interface {
 type ReleaseSettings struct {
 	runtime  runtimeResolver
 	settings service.OAuthSettingsReader
+	// connections reads the connection revisions a release pins. Nil, no
+	// issuer trusts an identity assertion.
+	connections connectionRevisions
+	// assertions keeps, per project, the identity assertion connections of
+	// the release last read for it. A release never changes, so they hold
+	// for as long as it is the one deployed.
+	assertionsMu sync.Mutex
+	assertions   map[string]releaseAssertionConnections
+}
+
+// connectionRevisions is what ReleaseSettings needs of the connection
+// service: one pinned revision.
+type connectionRevisions interface {
+	GetRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+}
+
+type releaseAssertionConnections struct {
+	releaseID   string
+	connections []idp.AssertionConnection
 }
 
 // NewReleaseSettings builds the source over the resolver the API serves
@@ -31,8 +53,24 @@ func NewReleaseSettings(runtime runtimeResolver, settings service.OAuthSettingsR
 	return &ReleaseSettings{runtime: runtime, settings: settings}
 }
 
+// WithConnections lets the source read the identity assertion connections
+// a release pins, through the service that reads connection revisions.
+func (s *ReleaseSettings) WithConnections(connections connectionRevisions) *ReleaseSettings {
+	s.connections = connections
+	return s
+}
+
 // Get implements [SettingsSource].
 func (s *ReleaseSettings) Get(ctx context.Context, issuer Issuer) (Settings, error) {
+	resolution, err := s.resolution(ctx, issuer)
+	if err != nil || resolution == nil {
+		return Settings{}, err
+	}
+	return s.settingsOf(ctx, issuer.ProjectID, resolution)
+}
+
+// resolution is the deployment that serves issuer, or nil when none does.
+func (s *ReleaseSettings) resolution(ctx context.Context, issuer Issuer) (*service.RuntimeResolution, error) {
 	var (
 		resolution *service.RuntimeResolution
 		err        error
@@ -43,12 +81,67 @@ func (s *ReleaseSettings) Get(ctx context.Context, issuer Issuer) (Settings, err
 		resolution, err = s.runtime.Resolve(ctx, issuer.ProjectID, issuer.Origin())
 	}
 	if err != nil {
-		return Settings{}, notDeployedIsOff(err)
+		return nil, notDeployedIsOff(err)
 	}
 	if !issuer.Platform && !deployedToIssuer(resolution, issuer) {
-		return Settings{}, nil
+		return nil, nil
 	}
-	return s.settingsOf(ctx, issuer.ProjectID, resolution)
+	return resolution, nil
+}
+
+// AssertionConnections implements [AssertionConnections]: the identity
+// assertion connections the release deployed to issuer pins, in the order of
+// their slugs. A pinned revision that no longer parses is a fault, not a
+// connection left out: the release said the issuer is trusted.
+func (s *ReleaseSettings) AssertionConnections(ctx context.Context, issuer Issuer) ([]idp.AssertionConnection, error) {
+	if s.connections == nil {
+		return nil, nil
+	}
+	resolution, err := s.resolution(ctx, issuer)
+	if err != nil || resolution == nil {
+		return nil, err
+	}
+	s.assertionsMu.Lock()
+	known, ok := s.assertions[issuer.ProjectID]
+	s.assertionsMu.Unlock()
+	if ok && known.releaseID == resolution.Release.ID {
+		return known.connections, nil
+	}
+	pins := resolution.Release.Pins(domain.ReleasePointerKindIDP)
+	slugs := make([]string, 0, len(pins))
+	for slug := range pins {
+		slugs = append(slugs, slug)
+	}
+	slices.Sort(slugs)
+	var connections []idp.AssertionConnection
+	for _, slug := range slugs {
+		revision, err := s.connections.GetRevision(ctx, issuer.ProjectID, pins[slug].RevisionID)
+		if err != nil {
+			if domain.IsServerFault(err) {
+				return nil, err
+			}
+			return nil, domain.ErrInternal(err).WithMessage("failed to read a connection the release pins")
+		}
+		document, err := domain.ParseIDPConnectionDocument(revision.Document)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to unmarshal identity provider connection")
+		}
+		if document.SignsIn() {
+			continue
+		}
+		connection, err := idp.ParseAssertionConnection(revision.RevisionID, revision.Document)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("a pinned identity assertion connection cannot serve a grant")
+		}
+		connections = append(connections, connection)
+	}
+	s.assertionsMu.Lock()
+	if s.assertions == nil {
+		s.assertions = map[string]releaseAssertionConnections{}
+	}
+	s.assertions[issuer.ProjectID] = releaseAssertionConnections{releaseID: resolution.Release.ID, connections: connections}
+	s.assertionsMu.Unlock()
+	return connections, nil
 }
 
 // Primary implements [PrimarySettings]: the settings of the project's newest
@@ -102,6 +195,7 @@ func notDeployedIsOff(err error) error {
 }
 
 var (
-	_ SettingsSource  = (*ReleaseSettings)(nil)
-	_ PrimarySettings = (*ReleaseSettings)(nil)
+	_ SettingsSource       = (*ReleaseSettings)(nil)
+	_ PrimarySettings      = (*ReleaseSettings)(nil)
+	_ AssertionConnections = (*ReleaseSettings)(nil)
 )

@@ -17,6 +17,7 @@ import (
 
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/idp"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
@@ -115,6 +116,92 @@ func TestEnsureDeployedSQLiteKeepsOAuthAcrossRestarts(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, release.Pins(domain.ReleasePointerKindOauth), 1, "the OAuth settings are pinned")
 	assert.NotEmpty(t, release.Pins(domain.ReleasePointerKindFlowDefinition), "the login flows stay")
+}
+
+// A server started with oauth.trusted_assertion_issuers deploys one identity
+// assertion connection per issuer, pinned by the platform release; a restart
+// with other teams revises it, and one that names no issuer takes it away.
+func TestEnsureDeployedSQLiteDeploysTheAssertionConnections(t *testing.T) {
+	ctx := t.Context()
+	dbPool, stop, err := dbtest.SQLite(ctx)
+	require.NoError(t, err)
+	t.Cleanup(stop)
+	pool := service.NewPool(dbPool)
+	projects, keys := newTestProjects(t, pool)
+	releases, deployments := newTestReleases(t, pool, keys)
+	require.NoError(t, Ensure(ctx, projects, pool, true))
+	teams := service.NewTeamService(pool)
+	staff, err := teams.Create(ctx, service.CreateTeamInput{ProjectID: domain.PlatformProjectID, Name: "Staff"})
+	require.NoError(t, err)
+	support, err := teams.Create(ctx, service.CreateTeamInput{ProjectID: domain.PlatformProjectID, Name: "Support"})
+	require.NoError(t, err)
+
+	const issuer = "https://assertions.example/issuers/org-1"
+	connections := func(teamIDs ...string) []idp.AssertionConnection {
+		t.Helper()
+		oauth := OAuth{Enabled: true}
+		if len(teamIDs) > 0 {
+			oauth.AssertionIssuers = []AssertionIssuer{{Issuer: issuer, TeamIDs: teamIDs}}
+		}
+		require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, oauth, projects, releases, deployments))
+		served, err := pool.Statements().GetNewestPerOrigin(ctx, domain.PlatformProjectID, []string{consoleOrigin})
+		require.NoError(t, err)
+		require.Len(t, served, 1)
+		release, err := releases.Get(ctx, domain.PlatformProjectID, served[0].ReleaseID)
+		require.NoError(t, err)
+		assert.NotEmpty(t, release.Pins(domain.ReleasePointerKindFlowDefinition), "the login flows stay")
+		var pinned []idp.AssertionConnection
+		for _, pin := range release.Pins(domain.ReleasePointerKindIDP) {
+			revision, err := pool.Statements().GetIDPConnectionRevision(ctx, domain.PlatformProjectID, pin.RevisionID)
+			require.NoError(t, err)
+			connection, err := idp.ParseAssertionConnection(revision.RevisionID, revision.Document)
+			require.NoError(t, err)
+			pinned = append(pinned, connection)
+		}
+		return pinned
+	}
+
+	first := connections(staff.ID)
+	require.Len(t, first, 1)
+	assert.Equal(t, issuer, first[0].Issuer)
+	assert.Equal(t, []string{staff.ID}, first[0].TeamIDs)
+	assert.Equal(t, first, connections(staff.ID), "a restart that changes nothing keeps the revision")
+
+	second := connections(staff.ID, support.ID)
+	require.Len(t, second, 1)
+	assert.Equal(t, first[0].Slug, second[0].Slug, "the same connection")
+	assert.NotEqual(t, first[0].RevisionID, second[0].RevisionID, "at a new revision")
+	assert.Equal(t, []string{staff.ID, support.ID}, second[0].TeamIDs)
+
+	assert.Empty(t, connections(), "no issuer named: the release pins no connection")
+}
+
+// A team the setting names may be gone. The platform project is deployed all
+// the same, without the connections, so the console still signs people in
+// and no assertion is accepted.
+func TestEnsureDeployedSQLiteLeavesOutConnectionsOfMissingTeams(t *testing.T) {
+	ctx := t.Context()
+	dbPool, stop, err := dbtest.SQLite(ctx)
+	require.NoError(t, err)
+	t.Cleanup(stop)
+	pool := service.NewPool(dbPool)
+	projects, keys := newTestProjects(t, pool)
+	releases, deployments := newTestReleases(t, pool, keys)
+	require.NoError(t, Ensure(ctx, projects, pool, true))
+
+	require.NoError(t, EnsureDeployed(ctx, testSchemaBase, testBuild, consoleOrigin, OAuth{
+		Enabled:          true,
+		AssertionIssuers: []AssertionIssuer{{Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_gone"}}},
+	}, projects, releases, deployments))
+
+	served, err := pool.Statements().GetNewestPerOrigin(ctx, domain.PlatformProjectID, []string{consoleOrigin})
+	require.NoError(t, err)
+	require.Len(t, served, 1, "the console origin is served")
+	release, err := releases.Get(ctx, domain.PlatformProjectID, served[0].ReleaseID)
+	require.NoError(t, err)
+	assert.Empty(t, release.Pins(domain.ReleasePointerKindIDP))
+	assert.Len(t, release.Pins(domain.ReleasePointerKindOauth), 1, "the OAuth settings are pinned")
+	assert.NotEmpty(t, release.Pins(domain.ReleasePointerKindFlowDefinition))
 }
 
 // A server started with oauth.client_document_hosts deploys the platform

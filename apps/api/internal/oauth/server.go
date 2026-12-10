@@ -45,6 +45,15 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
+	// AssertionConnections finds the identity assertion connections an
+	// issuer's release pins: the issuers whose assertions the platform
+	// project's issuer accepts with the JWT bearer grant (ADR 082,
+	// amendment of 2026-12-04). AssertionGrants issues tokens on the
+	// assertions, and IssuerKeys finds the keys they are checked with. Any
+	// of them nil, the grant is not served and no metadata lists it.
+	AssertionConnections AssertionConnections
+	AssertionGrants      AssertionGrants
+	IssuerKeys           IssuerKeys
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -77,6 +86,12 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
+	// platformIssuer is the platform project's issuer, which an identity
+	// assertion must name as its audience. Nil without a platform project.
+	platformIssuer       *url.URL
+	assertionConnections AssertionConnections
+	assertionGrants      AssertionGrants
+	issuerKeys           IssuerKeys
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -84,23 +99,32 @@ type opServer struct {
 // to its endpoints derive the same issuer.
 func New(cfg Config) *Handlers {
 	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
+	ops := opServer{
+		platformEnabled:      cfg.PlatformEnabled,
+		settings:             cfg.Settings,
+		clients:              cfg.Clients,
+		authRequests:         cfg.AuthRequests,
+		refreshTokens:        cfg.RefreshTokens,
+		signingKeys:          cfg.SigningKeys,
+		jwksMaxAge:           cfg.JWKSMaxAge,
+		platformAPI:          cfg.PlatformAPI,
+		platformLogin:        cfg.PlatformLoginPath,
+		assertionConnections: cfg.AssertionConnections,
+		assertionGrants:      cfg.AssertionGrants,
+		issuerKeys:           cfg.IssuerKeys,
+	}
+	if cfg.PlatformEnabled && cfg.PublicBase != nil {
+		ops.platformIssuer, _ = url.Parse(PlatformIssuer(cfg.PublicBase))
+	}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
+		metadataServer{
+			settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI,
+			clientDocuments: cfg.ClientDocuments, assertionConnections: ops.servedAssertionConnections(),
+		},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
 	)
-	ops := opServer{
-		platformEnabled: cfg.PlatformEnabled,
-		settings:        cfg.Settings,
-		clients:         cfg.Clients,
-		authRequests:    cfg.AuthRequests,
-		refreshTokens:   cfg.RefreshTokens,
-		signingKeys:     cfg.SigningKeys,
-		jwksMaxAge:      cfg.JWKSMaxAge,
-		platformAPI:     cfg.PlatformAPI,
-		platformLogin:   cfg.PlatformLoginPath,
-	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),

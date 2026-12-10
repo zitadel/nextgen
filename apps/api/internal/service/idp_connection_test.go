@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -382,6 +384,101 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, document)
 		require.NoError(t, err)
 		assert.True(t, got.Created)
+	})
+}
+
+// assertionConnection is an identity assertion connection that maps its
+// issuer's people into teams.
+func assertionConnection(teams ...string) []byte {
+	mapped := make([]string, len(teams))
+	for i, team := range teams {
+		mapped[i] = `{"team":"` + team + `"}`
+	}
+	return []byte(`{"slug":"claude","protocol":"identity_assertion","display_name":"Claude",` +
+		`"identity_assertion":{"issuer":"https://assertions.example/issuers/org-1"},"teams":[` + strings.Join(mapped, ",") + `]}`)
+}
+
+// An identity assertion connection is the platform project's alone, and maps
+// only into active teams of its project (ADR 082, amendment of 2026-12-04).
+func TestIDPConnectionService_IdentityAssertion(t *testing.T) {
+	t.Parallel()
+	team := func(id string) any {
+		return database.And(
+			database.Equal(database.Col(domain.TeamFieldProjectID), domain.PlatformProjectID),
+			database.Equal(database.Col(domain.TeamFieldID), id),
+		)
+	}
+	code := func(t *testing.T, err error) string {
+		t.Helper()
+		refused, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok, "%v", err)
+		return refused.Code
+	}
+
+	t.Run("is created on the platform project for its active teams", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		for _, id := range []string{"team_staff", "team_support"} {
+			f.pool.EXPECT().GetTeam(gomock.Any(), team(id)).
+				Return(&domain.Team{ProjectID: domain.PlatformProjectID, ID: id, Status: domain.TeamStatusActive}, nil)
+		}
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+		f.tx.EXPECT().CreateIDPConnection(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, c *domain.IDPConnection) error {
+				c.ID, c.RevisionID = "idp_new", "idprev_new"
+				return nil
+			},
+		)
+
+		got, err := f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, assertionConnection("team_staff", "team_support"))
+		require.NoError(t, err)
+		assert.True(t, got.Created)
+		require.Len(t, *f.events, 1)
+		assert.JSONEq(t,
+			`{"slug":"claude","protocol":"identity_assertion","display_name":"Claude","revision_id":"idprev_new"}`,
+			string((*f.events)[0].Payload))
+	})
+
+	t.Run("is refused on any other project", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, assertionConnection("team_staff"))
+		assert.Equal(t, domain.ErrIDPProtocolUnavailable("").Code, code(t, err))
+	})
+
+	t.Run("is refused for a team the project does not have", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		f.pool.EXPECT().GetTeam(gomock.Any(), team("team_staff")).Return(nil, database.NewNoRowFoundError(nil))
+		_, err := f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, assertionConnection("team_staff"))
+		assert.Equal(t, domain.ErrIDPTeamNotFound("").Code, code(t, err))
+	})
+
+	t.Run("is refused for a team that is not active", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		f.pool.EXPECT().GetTeam(gomock.Any(), team("team_staff")).
+			Return(&domain.Team{ProjectID: domain.PlatformProjectID, ID: "team_staff", Status: domain.TeamStatusDeactivated}, nil)
+		_, err := f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, assertionConnection("team_staff"))
+		assert.Equal(t, domain.ErrIDPTeamNotFound("").Code, code(t, err))
+	})
+
+	t.Run("is refused with a mapping the schema or the engine does not take", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		_, err := f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, assertionConnection())
+		assert.Equal(t, domain.ErrRequestInvalid().Code, code(t, err), "the schema asks for one team at least")
+		_, err = f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, assertionConnection("team_staff", "team_staff"))
+		assert.Equal(t, domain.ErrIDPTeamsInvalid().Code, code(t, err))
+	})
+
+	t.Run("its teams are refused on a sign-in connection", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		document := googleConnection("https://accounts.google.com", "Google")
+		document = append(document[:len(document)-1], []byte(`,"teams":[{"team":"team_staff"}]}`)...)
+		_, err := f.svc.CreateOrRevise(t.Context(), domain.PlatformProjectID, document)
+		assert.Equal(t, domain.ErrIDPFieldNotForProtocol("").Code, code(t, err))
 	})
 }
 

@@ -570,6 +570,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "env",
     "env-file",
     "file",
+    "identity-assertion-issuer",
     "input",
     "non-interactive",
     "oidc-authorization-endpoint",

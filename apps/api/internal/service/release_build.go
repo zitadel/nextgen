@@ -67,6 +67,8 @@ type preparedIDP struct {
 	index    int
 	slug     string
 	document []byte
+	// teamIDs are the teams the connection maps people into.
+	teamIDs []string
 }
 
 type preparedApplication struct {
@@ -161,6 +163,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return err
 		}
 		if err := s.checkBundleIDPImmutables(ctx, stmts, input.ProjectID, preparedIDPs, failures); err != nil {
+			return err
+		}
+		if err := checkBundleIDPTeams(ctx, stmts, input.ProjectID, preparedIDPs, failures); err != nil {
 			return err
 		}
 		if err := s.checkBundleApplications(ctx, stmts, input.ProjectID, preparedApplications, failures); err != nil {
@@ -475,12 +480,12 @@ func (s *releaseService) prepareBundleIDPs(input BuildReleaseInput, failures *Bu
 		if shapeFailed(failures, domain.ReleasePointerKindIDP, idp.Index) {
 			continue
 		}
-		slug, err := s.idps.validate(idp.Document)
+		slug, teamIDs, err := s.idps.validate(input.ProjectID, idp.Document)
 		if err != nil {
 			failures.add(domain.ReleasePointerKindIDP, idp.Index, slug, err)
 			continue
 		}
-		docs = append(docs, preparedIDP{index: idp.Index, slug: slug, document: idp.Document})
+		docs = append(docs, preparedIDP{index: idp.Index, slug: slug, document: idp.Document, teamIDs: teamIDs})
 	}
 	return docs
 }
@@ -619,6 +624,21 @@ func (s *releaseService) checkBundleIDPImmutables(
 		if len(changed) > 0 {
 			failures.add(domain.ReleasePointerKindIDP, idp.index, idp.slug,
 				domain.ErrIDPConnectionFieldImmutable(map[string][]string{"fields": changed}))
+		}
+	}
+	return nil
+}
+
+// checkBundleIDPTeams checks, for each bundled IDP that maps people into
+// teams, that the project has each team and that it is active.
+func checkBundleIDPTeams(ctx context.Context, stmts AllStatements, projectID string, prepared []preparedIDP, failures *BundleValidationError) error {
+	for _, idp := range prepared {
+		if err := requireMappedTeams(ctx, stmts, projectID, idp.teamIDs); err != nil {
+			if isBundleResourceFailure(err) {
+				failures.add(domain.ReleasePointerKindIDP, idp.index, idp.slug, err)
+				continue
+			}
+			return err
 		}
 	}
 	return nil

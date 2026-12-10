@@ -356,10 +356,19 @@ func endRefreshGrant(ctx context.Context, stmts AllStatements, grant *domain.Ref
 		EntityType: refreshGrantEntity,
 		EntityID:   grant.ID,
 		UserID:     grant.UserID,
-		SessionID:  &grant.SessionID,
+		SessionID:  grantSessionID(grant),
 		ClientID:   grant.ClientID,
 		Payload:    domain.AuthTokenRevokedPayload{Reason: reason},
 	})
+}
+
+// grantSessionID is the session grant was given in, nil for a grant given on
+// an assertion, which has none.
+func grantSessionID(grant *domain.RefreshGrant) *string {
+	if grant.SessionID == "" {
+		return nil
+	}
+	return &grant.SessionID
 }
 
 // accessTokenGrant is what an access token is signed for.
@@ -375,6 +384,8 @@ type accessTokenGrant struct {
 	// that is for the client.
 	Resource string
 	Scopes   []string
+	// Lifetime is how long the token lasts; zero is [domain.AccessTokenTTL].
+	Lifetime time.Duration
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -386,7 +397,11 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	if err != nil {
 		return "", "", 0, err
 	}
-	expiresAt := now.Add(domain.AccessTokenTTL)
+	lifetime := grant.Lifetime
+	if lifetime == 0 {
+		lifetime = domain.AccessTokenTTL
+	}
+	expiresAt := now.Add(lifetime)
 	if grant.GrantID == "" && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 		expiresAt = session.ExpiresAt
 	}
@@ -397,11 +412,15 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// A token for an API names the session it was issued in and the grant
 	// it was issued from, which the API reads to check that grant, or the
 	// session when there is none, on every call ([AccessTokenVerifier]). A
+	// token from a grant given on an assertion has no session to name. A
 	// token for the client names neither: its backend has no use for them.
 	var private map[string]any
 	if grant.Resource != "" {
 		audience = []string{grant.Resource}
-		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
+		private = map[string]any{}
+		if grant.SessionID != "" {
+			private[AccessTokenSessionClaim] = grant.SessionID
+		}
 		if grant.GrantID != "" {
 			private[AccessTokenGrantClaim] = grant.GrantID
 		}

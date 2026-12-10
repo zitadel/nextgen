@@ -19,6 +19,7 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
@@ -760,6 +761,74 @@ func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
 			t.Setenv("NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS", clients)
 			_, err := loadConfig(emptyConfig(t))
 			require.ErrorContains(t, err, "oauth.first_party_clients")
+		})
+	}
+}
+
+// oauth.trusted_assertion_issuers pairs each issuer of identity assertions
+// the platform project's issuer accepts with the team its assertions sign
+// people in to (ADR 082, amendment of 2026-12-04). Empty by default, so the
+// JWT bearer grant is not served.
+func TestLoadConfigOAuthTrustedAssertionIssuers(t *testing.T) {
+	emptyConfig := func(t *testing.T) string {
+		t.Helper()
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+		return configPath
+	}
+
+	t.Run("defaults to none", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		assert.Empty(t, cfg.OAuth.TrustedAssertionIssuers)
+		trusted, err := cfg.OAuth.AssertionIssuers()
+		require.NoError(t, err)
+		assert.Empty(t, trusted)
+	})
+
+	t.Run("names issuers from the environment", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		t.Setenv("NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS",
+			"https://assertions.example/issuers/org-1=team_staff,https://assertions.example/issuers/org-2=team_other,"+
+				"https://assertions.example/issuers/org-1=team_support")
+		cfg, err := loadConfig(emptyConfig(t))
+		require.NoError(t, err)
+		trusted, err := cfg.OAuth.AssertionIssuers()
+		require.NoError(t, err)
+		// An issuer listed with several teams is one issuer that maps them
+		// all, in the order they were listed.
+		assert.Equal(t, []platform.AssertionIssuer{
+			{Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_staff", "team_support"}},
+			{Issuer: "https://assertions.example/issuers/org-2", TeamIDs: []string{"team_other"}},
+		}, trusted)
+	})
+
+	t.Run("names issuers from yaml", func(t *testing.T) {
+		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+		require.NoError(t, os.WriteFile(configPath,
+			[]byte("oauth:\n  trusted_assertion_issuers:\n    - https://assertions.example/issuers/org-1=team_staff\n"), 0o600))
+		cfg, err := loadConfig(configPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://assertions.example/issuers/org-1=team_staff"}, cfg.OAuth.TrustedAssertionIssuers)
+	})
+
+	for name, entry := range map[string]string{
+		"an entry with no team":   "https://assertions.example/issuers/org-1",
+		"a team ID of no team":    "https://assertions.example/issuers/org-1=staff",
+		"an http issuer":          "http://assertions.example/issuers/org-1=team_staff",
+		"an issuer with a query":  "https://assertions.example/issuers/org-1?x=1=team_staff",
+		"an issuer with userinfo": "https://user@assertions.example/issuers/org-1=team_staff",
+		"a relative issuer":       "/issuers/org-1=team_staff",
+		"an entry listed twice":   "https://assertions.example/i=team_staff,https://assertions.example/i=team_staff",
+		"an issuer with a space":  " https://assertions.example/i=team_staff",
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+			t.Setenv("NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS", entry)
+			_, err := loadConfig(emptyConfig(t))
+			require.ErrorContains(t, err, "oauth.trusted_assertion_issuers")
 		})
 	}
 }

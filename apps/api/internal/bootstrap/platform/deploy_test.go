@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -127,4 +128,44 @@ func TestPlatformBundleCarriesTheClientAdmissionPolicy(t *testing.T) {
 	bundle, err = platformBundle(builtinBase, OAuth{ClientDocumentHosts: hosts})
 	require.NoError(t, err)
 	assert.Len(t, bundle.Policies, 2, "oauth.enabled off: no issuer admits a client")
+}
+
+// oauth.trusted_assertion_issuers becomes one identity assertion connection
+// per issuer, mapping its people into the teams the setting names, and only
+// where the platform issuer is on.
+func TestPlatformBundleCarriesTheAssertionConnections(t *testing.T) {
+	const builtinBase = "https://example.com/api/schemas"
+	issuers := []AssertionIssuer{
+		{Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_staff", "team_support"}},
+		{Issuer: "https://assertions.example/issuers/org-2", TeamIDs: []string{"team_other"}},
+	}
+
+	bundle, err := platformBundle(builtinBase, OAuth{Enabled: true, AssertionIssuers: issuers})
+	require.NoError(t, err)
+	require.Len(t, bundle.IDPs, 2)
+	assert.JSONEq(t, `{
+		"slug": "assertion-issuer-3a8b9a25e3ec",
+		"protocol": "identity_assertion",
+		"display_name": "assertions.example",
+		"identity_assertion": {"issuer": "https://assertions.example/issuers/org-1"},
+		"teams": [{"team": "team_staff"}, {"team": "team_support"}]
+	}`, string(bundle.IDPs[0].Document))
+	assert.Equal(t, 1, bundle.IDPs[1].Index)
+
+	// The slug is the issuer's alone, so a change of teams revises the
+	// connection and a restart finds it again.
+	again, err := platformBundle(builtinBase, OAuth{Enabled: true, AssertionIssuers: []AssertionIssuer{
+		{Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_other"}},
+	}})
+	require.NoError(t, err)
+	var first, changed struct {
+		Slug string `json:"slug"`
+	}
+	require.NoError(t, json.Unmarshal(bundle.IDPs[0].Document, &first))
+	require.NoError(t, json.Unmarshal(again.IDPs[0].Document, &changed))
+	assert.Equal(t, first.Slug, changed.Slug)
+
+	bundle, err = platformBundle(builtinBase, OAuth{AssertionIssuers: issuers})
+	require.NoError(t, err)
+	assert.Empty(t, bundle.IDPs, "oauth.enabled off: no issuer takes an assertion")
 }

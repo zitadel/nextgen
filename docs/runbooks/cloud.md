@@ -750,6 +750,23 @@ the root admin.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.
+  - Staff connect Claude without a browser (auto-connect, MCP's
+    enterprise-managed authorization) once
+    `NEXTGEN_OAUTH_TRUSTED_ASSERTION_ISSUERS` names Claude's issuer for our
+    organization and a platform project team that staff belong to, as
+    `<issuer URL>=<team ID>`; the launcher sets no default. The build's
+    seeding deploys it as an identity assertion connection of the platform
+    project, which `queryIdps` lists. A team ID that names no active team is
+    logged as an error by the seeding, which then deploys without the
+    connection, so check the seeding's log when Claude's "Test connection"
+    is refused. Claude sends the
+    assertion with `aud` `<public base>/oauth` and `resource`
+    `<public base>/api/v1/mcp`. A person is signed in by email, only as an
+    active member of that team. Removing someone from the team refuses their
+    next assertion, and a token already issued lasts its 30 minutes;
+    deactivating them ends it at its next use. Empty, nothing is accepted
+    ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-04-identity-assertions-at-the-platform-issuer),
+    [Configuration](../quick-start/configuration.md)).
 - **Logs:** Vercel runtime logs of the `server` function (JSON). The
   launcher's first line names the database host and database it serves
   from. A line's `request_id` is `req_` and Vercel's Request ID for the

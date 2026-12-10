@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/idp"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -187,4 +188,131 @@ func TestReleaseSettingsFaults(t *testing.T) {
 		_, err := source.Get(t.Context(), customerIssuer(t))
 		assert.True(t, domain.IsServerFault(err))
 	})
+}
+
+// connectionRevisionsOf is a fake connectionRevisions that counts its reads.
+type connectionRevisionsOf struct {
+	documents map[string]string
+	err       error
+	reads     int
+}
+
+func (c *connectionRevisionsOf) GetRevision(_ context.Context, projectID, revisionID string) (*domain.IDPConnection, error) {
+	c.reads++
+	if c.err != nil {
+		return nil, c.err
+	}
+	document, ok := c.documents[revisionID]
+	if !ok {
+		return nil, domain.ErrIDPConnectionNotFound()
+	}
+	return &domain.IDPConnection{ProjectID: projectID, RevisionID: revisionID, Document: []byte(document)}, nil
+}
+
+func idpPin(slug, revisionID string) domain.ReleasePointer {
+	return domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: slug, RevisionID: revisionID}
+}
+
+func platformIssuer(t *testing.T) Issuer {
+	t.Helper()
+	return Issuer{ProjectID: domain.PlatformProjectID, Platform: true, URL: mustParseURL(t, "https://api.example.com/oauth")}
+}
+
+const (
+	signInDocument    = `{"slug":"google","protocol":"oidc","oidc":{"issuer":"https://accounts.example"}}`
+	assertionDocument = `{"slug":"claude","protocol":"identity_assertion","identity_assertion":{"issuer":"https://assertions.example/issuers/org-1"},"teams":[{"team":"team_staff"}]}`
+	siblingDocument   = `{"slug":"agent","protocol":"identity_assertion","identity_assertion":{"issuer":"https://assertions.example/issuers/org-2"},"teams":[{"team":"team_other"},{"team":"team_staff"}]}`
+)
+
+// The trust an issuer gives to assertions is what its release pins: its
+// identity assertion connections, and no sign-in connection.
+func TestReleaseSettingsAssertionConnections(t *testing.T) {
+	t.Parallel()
+	rt := &runtime{resolution: releaseWith(
+		oauthPin("oauthset_on"), idpPin("google", "idprev_1"), idpPin("claude", "idprev_2"), idpPin("agent", "idprev_3"),
+	)}
+	stored := &connectionRevisionsOf{documents: map[string]string{
+		"idprev_1": signInDocument, "idprev_2": assertionDocument, "idprev_3": siblingDocument,
+	}}
+	source := NewReleaseSettings(rt, revisions{}).WithConnections(stored)
+
+	got, err := source.AssertionConnections(t.Context(), platformIssuer(t))
+	require.NoError(t, err)
+	assert.Equal(t, []idp.AssertionConnection{
+		{RevisionID: "idprev_3", Slug: "agent", Issuer: "https://assertions.example/issuers/org-2", TeamIDs: []string{"team_other", "team_staff"}},
+		{RevisionID: "idprev_2", Slug: "claude", Issuer: "https://assertions.example/issuers/org-1", TeamIDs: []string{"team_staff"}},
+	}, got)
+	assert.Equal(t, []string{domain.PlatformProjectID + "|"}, rt.resolved)
+
+	// The revisions of a release never change, so they are read once for
+	// it; the release is resolved for every request, and another one is
+	// read anew.
+	again, err := source.AssertionConnections(t.Context(), platformIssuer(t))
+	require.NoError(t, err)
+	assert.Equal(t, got, again)
+	assert.Equal(t, 3, stored.reads)
+	assert.Len(t, rt.resolved, 2)
+
+	rt.resolution = releaseWith(idpPin("google", "idprev_1"))
+	rt.resolution.Release.ID = "rel_2"
+	none, err := source.AssertionConnections(t.Context(), platformIssuer(t))
+	require.NoError(t, err)
+	assert.Empty(t, none, "the release that pins none takes the trust away at once")
+}
+
+func TestReleaseSettingsAssertionConnectionsOff(t *testing.T) {
+	t.Parallel()
+	stored := &connectionRevisionsOf{documents: map[string]string{"idprev_2": assertionDocument}}
+
+	t.Run("without the service that reads connections", func(t *testing.T) {
+		t.Parallel()
+		rt := &runtime{resolution: releaseWith(idpPin("claude", "idprev_2"))}
+		got, err := NewReleaseSettings(rt, revisions{}).AssertionConnections(t.Context(), platformIssuer(t))
+		require.NoError(t, err)
+		assert.Empty(t, got)
+		assert.Empty(t, rt.resolved)
+	})
+
+	t.Run("where nothing is deployed", func(t *testing.T) {
+		t.Parallel()
+		rt := &runtime{err: domain.ErrReleaseNotDeployed(nil)}
+		got, err := NewReleaseSettings(rt, revisions{}).WithConnections(stored).AssertionConnections(t.Context(), platformIssuer(t))
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("on an origin the release is not deployed to", func(t *testing.T) {
+		t.Parallel()
+		resolution := releaseWith(idpPin("claude", "idprev_2"))
+		resolution.Source = "console"
+		got, err := NewReleaseSettings(&runtime{resolution: resolution}, revisions{}).WithConnections(stored).
+			AssertionConnections(t.Context(), customerIssuer(t))
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+}
+
+// What cannot be read is a fault, never a release that trusts nobody: the
+// grant answers with the server's error, and the metadata does not say the
+// grant is gone.
+func TestReleaseSettingsAssertionConnectionsFaults(t *testing.T) {
+	t.Parallel()
+	for name, stored := range map[string]*connectionRevisionsOf{
+		"a store that is away":             {err: domain.ErrUnavailable()},
+		"a revision that is gone":          {documents: map[string]string{}},
+		"a document that is no JSON":       {documents: map[string]string{"idprev_2": `{`}},
+		"a document the engine cannot use": {documents: map[string]string{"idprev_2": `{"slug":"claude","protocol":"identity_assertion","identity_assertion":{"issuer":"https://assertions.example/i"}}`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rt := &runtime{resolution: releaseWith(idpPin("claude", "idprev_2"))}
+			_, err := NewReleaseSettings(rt, revisions{}).WithConnections(stored).AssertionConnections(t.Context(), platformIssuer(t))
+			require.Error(t, err)
+			assert.True(t, domain.IsServerFault(err), "%v", err)
+		})
+	}
+
+	rt := &runtime{err: domain.ErrUnavailable()}
+	_, err := NewReleaseSettings(rt, revisions{}).WithConnections(&connectionRevisionsOf{}).AssertionConnections(t.Context(), platformIssuer(t))
+	require.ErrorIs(t, err, domain.ErrUnavailable())
 }

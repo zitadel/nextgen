@@ -2610,10 +2610,11 @@
         },
         {
           "name": "protocol",
-          "description": "(required) The protocol used by the identity provider.",
+          "description": "(required) What the connection does, which names the block it requires.",
           "type": "option",
           "options": [
-            "oidc"
+            "oidc",
+            "identity_assertion"
           ],
           "helpGroup": "REQUIRED FIELD"
         },
@@ -2738,6 +2739,12 @@
           "type": "option",
           "multiple": true,
           "helpGroup": "OIDC FIELD"
+        },
+        {
+          "name": "identity-assertion-issuer",
+          "description": "(required with identity_assertion.*) The issuer's URL, spelled exactly as its assertions spell `iss`.",
+          "type": "option",
+          "helpGroup": "IDENTITY ASSERTION FIELD"
         },
         {
           "name": "data",

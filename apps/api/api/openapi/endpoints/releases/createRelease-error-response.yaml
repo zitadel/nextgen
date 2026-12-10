@@ -8,6 +8,8 @@ content:
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../components/schemas/errors/idp-issuer_taken.yaml'
+        - $ref: '../../components/schemas/errors/idp-not_sign_in.yaml'
         - $ref: '../../components/schemas/errors/internal.yaml'
         - $ref: '../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../components/schemas/errors/rel-invalid.yaml'
@@ -26,6 +28,8 @@ content:
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
+          idp.issuer_taken: '../../components/schemas/errors/idp-issuer_taken.yaml'
+          idp.not_sign_in: '../../components/schemas/errors/idp-not_sign_in.yaml'
           internal: '../../components/schemas/errors/internal.yaml'
           not_implemented: '../../components/schemas/errors/not_implemented.yaml'
           rel.invalid: '../../components/schemas/errors/rel-invalid.yaml'
@@ -46,6 +50,10 @@ content:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:
         $ref: '../../components/examples/errors/evt-invalid.yaml'
+      idp.issuer_taken:
+        $ref: '../../components/examples/errors/idp-issuer_taken.yaml'
+      idp.not_sign_in:
+        $ref: '../../components/examples/errors/idp-not_sign_in.yaml'
       internal:
         $ref: '../../components/examples/errors/internal.yaml'
       not_implemented:

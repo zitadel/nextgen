@@ -3,6 +3,7 @@
 package stmttest
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -178,5 +179,130 @@ func TestRefreshGrantStatements_Cascades(t *testing.T) {
 			_, err = d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
+	})
+}
+
+const testAssertionIssuer = "https://issuer.example/issuers/test"
+
+func createAssertionGrant(t *testing.T, d dialect, projectID, issuer string) domain.RefreshGrant {
+	t.Helper()
+	grant := domain.RefreshGrant{
+		ProjectID:       projectID,
+		ClientID:        "client_1",
+		UserID:          refreshGrantUser,
+		AssertionIssuer: issuer,
+		ExpiresAt:       authRequestNow().Add(time.Hour),
+	}
+	require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &grant))
+	return grant
+}
+
+// A grant given on an assertion has no token and no session, and is found by
+// its user, client and issuer.
+func TestRefreshGrantStatements_AssertionGrant(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureUserPasskeyTestUser(t, d.stmts, refreshGrantUser, "refresh-grant@example.com")
+		grant := createAssertionGrant(t, d, projectID, testAssertionIssuer)
+		assert.True(t, grant.FromAssertion())
+
+		got, err := d.stmts.GetRefreshGrant(t.Context(), projectID, grant.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &grant, got)
+		assert.Empty(t, got.TokenID)
+		assert.Empty(t, got.SessionID)
+
+		got, err = d.stmts.GetAssertionGrant(t.Context(), projectID, refreshGrantUser, "client_1", testAssertionIssuer)
+		require.NoError(t, err)
+		assert.Equal(t, &grant, got)
+
+		for name, lookup := range map[string][3]string{
+			"another issuer, by path": {refreshGrantUser, "client_1", testAssertionIssuer + "-other"},
+			"another client":          {refreshGrantUser, "client_2", testAssertionIssuer},
+			"another user":            {"user_other", "client_1", testAssertionIssuer},
+		} {
+			_, err := d.stmts.GetAssertionGrant(t.Context(), projectID, lookup[0], lookup[1], lookup[2])
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), name)
+		}
+
+		// A grant given in a session is never found as an assertion grant.
+		createRefreshGrantIn(t, d, projectID, "sess_1", "tkn_first")
+		_, err = d.stmts.GetAssertionGrant(t.Context(), projectID, refreshGrantUser, "client_1", "")
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}
+
+// One person, client and issuer hold one assertion grant.
+func TestRefreshGrantStatements_AssertionGrantIsUnique(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureUserPasskeyTestUser(t, d.stmts, refreshGrantUser, "refresh-grant@example.com")
+		createAssertionGrant(t, d, projectID, testAssertionIssuer)
+
+		second := domain.RefreshGrant{
+			ProjectID:       projectID,
+			ClientID:        "client_1",
+			UserID:          refreshGrantUser,
+			AssertionIssuer: testAssertionIssuer,
+			ExpiresAt:       authRequestNow().Add(time.Hour),
+		}
+		assert.ErrorIs(t, d.stmts.CreateRefreshGrant(t.Context(), &second), new(database.UniqueError))
+
+		// Another issuer gets its own grant.
+		createAssertionGrant(t, d, projectID, testAssertionIssuer+"-other")
+	})
+}
+
+// A grant is either given in a session, with a token, or on an assertion,
+// with neither.
+func TestRefreshGrantStatements_GrantKindIsChecked(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureUserPasskeyTestUser(t, d.stmts, refreshGrantUser, "refresh-grant@example.com")
+		for name, grant := range map[string]domain.RefreshGrant{
+			"assertion with a session": {SessionID: "sess_1", AssertionIssuer: testAssertionIssuer},
+			"assertion with a token":   {TokenID: "tkn_first", AssertionIssuer: testAssertionIssuer},
+			"session without a token":  {SessionID: "sess_1"},
+			"token without a session":  {TokenID: "tkn_first"},
+			"neither":                  {},
+		} {
+			grant.ProjectID, grant.ClientID, grant.UserID = projectID, "client_1", refreshGrantUser
+			grant.ExpiresAt = authRequestNow().Add(time.Hour)
+			assert.Error(t, d.stmts.CreateRefreshGrant(t.Context(), &grant), name)
+		}
+	})
+}
+
+// Each jti of an issuer is used once; records past their expiry are deleted
+// by the next use of the issuer.
+func TestAssertionJTIStatements_UseOnce(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		now := authRequestNow()
+		hash := func(c byte) string { return strings.Repeat(string(c), 64) }
+
+		used, err := d.stmts.UseAssertionJTI(t.Context(), projectID, testAssertionIssuer, hash('a'), now.Add(time.Minute), now)
+		require.NoError(t, err)
+		assert.True(t, used, "first use")
+
+		used, err = d.stmts.UseAssertionJTI(t.Context(), projectID, testAssertionIssuer, hash('a'), now.Add(time.Minute), now)
+		require.NoError(t, err)
+		assert.False(t, used, "replay")
+
+		used, err = d.stmts.UseAssertionJTI(t.Context(), projectID, testAssertionIssuer+"-other", hash('a'), now.Add(time.Minute), now)
+		require.NoError(t, err)
+		assert.True(t, used, "the same jti of another issuer")
+
+		used, err = d.stmts.UseAssertionJTI(t.Context(), ensureProject(t, d.stmts), testAssertionIssuer, hash('a'), now.Add(time.Minute), now)
+		require.NoError(t, err)
+		assert.True(t, used, "the same jti in another project")
+
+		// Once the record has expired, the next use of the issuer deletes it,
+		// so the jti is accepted again: by then the assertion's exp has passed
+		// and the token endpoint refuses it on that.
+		later := now.Add(2 * time.Minute)
+		used, err = d.stmts.UseAssertionJTI(t.Context(), projectID, testAssertionIssuer, hash('b'), later.Add(time.Minute), later)
+		require.NoError(t, err)
+		assert.True(t, used)
+		used, err = d.stmts.UseAssertionJTI(t.Context(), projectID, testAssertionIssuer, hash('a'), later.Add(time.Minute), later)
+		require.NoError(t, err)
+		assert.True(t, used, "an expired record is forgotten")
 	})
 }

@@ -1030,7 +1030,11 @@ to, without a separate install.
 ## Non-goals
 
 - Agent identity, delegation chains and an agent's own permissions (#288).
-- Token exchange and MCP's enterprise-managed authorization (ADR 082 §11).
+- Token exchange (ADR 082 §11). MCP's enterprise-managed authorization is
+  accepted at the platform issuer only, for issuers the server's
+  configuration trusts
+  ([ADR 082, amendment of 2026-12-04](082-oauth-and-oidc-server.md#amendment-2026-12-04-identity-assertions-at-the-platform-issuer));
+  a project's own issuer does not accept it.
 - Prompts and sampling over MCP, and resources beyond what skills need
   (§10).
 - MCP Apps, the extension that renders an interface in the client: the

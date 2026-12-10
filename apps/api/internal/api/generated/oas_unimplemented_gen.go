@@ -1842,14 +1842,19 @@ func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *Crea
 // attempts stay pinned to the revision they captured.
 //
 // Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, `subject_claim`, and `issuer`, the field that names the authority. Their
-// values decide which provider account a stored subject belongs to, so changing one would silently
-// repoint existing identities at a different provider.
+// rejected: `protocol`, `subject_claim`, and `issuer`, the field of the protocol's block that names
+// the authority. Their values decide which provider account a stored subject belongs to, so changing
+// one would silently repoint existing identities at a different provider.
 //
 // `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
-// OIDC is the only protocol.
+// `protocol` says what the connection does. `oidc` signs users in at the provider, and is the only
+// sign-in protocol. `identity_assertion` signs nobody in at a provider: it trusts the identity
+// assertions an issuer signs, which a client trades at the token endpoint for an access token, and
+// `teams` names the teams whose members it does that for. It takes none of the sign-in fields
+// (`idp.field_not_for_protocol`), its teams must be active teams of the project
+// (`idp.team_not_found`), and only the platform project takes one (`idp.protocol_unavailable`).
 //
 // The document is validated against the `idp-connection.json` schema before anything is stored. The
 // rules the server applies when it starts a sign-in then run on the document, so a document that could

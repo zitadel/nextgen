@@ -164,7 +164,9 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	switch {
 	case claims.Issuer != v.issuer,
 		claims.Subject == "",
-		claims.SessionID == "",
+		// Only a token from a grant may name no session: the grant given on
+		// an assertion has none (ADR 082, amendment of 2026-12-04).
+		claims.SessionID == "" && claims.GrantID == "",
 		claims.Expiry == nil || !now.Before(claims.Expiry.Time()):
 		return nil, domain.ErrInvalidToken()
 	}
@@ -223,7 +225,8 @@ func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenCla
 // token's, has not expired, and its user is active (ADR 082, amendment of
 // 2026-12-03). The session the token was issued in ends nothing; it is
 // returned while it is active, so the token stands in it as before, and nil
-// once it has ended.
+// once it has ended. A grant given on an assertion has no session, and the
+// token none to name.
 func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
 	stmts := v.db.Statements()
 	grant, err := stmts.GetRefreshGrant(ctx, v.projectID, claims.GrantID)
@@ -243,6 +246,9 @@ func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTok
 	}
 	if user == nil {
 		return nil, domain.ErrTokenRevoked()
+	}
+	if grant.FromAssertion() {
+		return nil, nil
 	}
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {

@@ -282,6 +282,39 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	assert.Equal(t, existing.RevisionID, listed.Idps[0].RevisionID, "the revise stored nothing")
 }
 
+// An identity assertion connection trades its issuer's assertions for tokens
+// of the platform project's API, the only API an issuer has: any other
+// project is refused it by name, and stores nothing (ADR 082, amendment of
+// 2026-12-04).
+func TestCreateIdpRefusesIdentityAssertionOutsideThePlatformProject(t *testing.T) {
+	t.Parallel()
+	f := newIdpFixture(t)
+
+	resp := f.put(t, api.IdpConnection{
+		Slug:        "claude",
+		Protocol:    api.IdpProtocolIdentityAssertion,
+		DisplayName: "Claude",
+		IdentityAssertion: api.NewOptIdpConnectionIdentityAssertion(api.IdpConnectionIdentityAssertion{
+			Issuer: "https://assertions.example/issuers/org-1",
+		}),
+		Teams: []api.IdpConnectionTeamsItem{{Team: "team_staff"}},
+	})
+	require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
+	body := resp.(*api.PublishIdpBadRequest)
+	assert.Equal(t, api.ErrorCode(domain.ErrIDPProtocolUnavailable("").Code), body.Code)
+	assert.JSONEq(t, `{"protocol":"identity_assertion"}`, string(body.Details.Value["details"]))
+
+	// Its fields are refused on a sign-in connection, which maps its people
+	// into no team.
+	signIn := helpers.OIDCConnection("google")
+	signIn.Teams = []api.IdpConnectionTeamsItem{{Team: "team_staff"}}
+	resp = f.put(t, signIn)
+	require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
+	assert.Equal(t, api.ErrorCode(domain.ErrIDPFieldNotForProtocol("").Code), resp.(*api.PublishIdpBadRequest).Code)
+
+	assert.Empty(t, f.queryOK(t, &api.QueryIdpsRequest{}).Idps, "neither stored anything")
+}
+
 // TestQueryIdps lists each connection once, at its newest revision.
 func TestQueryIdps(t *testing.T) {
 	t.Parallel()

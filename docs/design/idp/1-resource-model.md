@@ -5,7 +5,7 @@
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
-Google or a company's own OIDC provider). OIDC is the only protocol. This document defines the schema, validation rules, runtime behavior, and
+Google or a company's own OIDC provider). OIDC is the only sign-in protocol. This document defines the schema, validation rules, runtime behavior, and
 lifecycle of these connection files.
 
 **Note on vocabulary:**  
@@ -37,7 +37,7 @@ schemas and flow steps.
 | Files under `.zitadel/idps/` | Maintains consistent GitOps surface area.                                                                                                                                                                                                                                                                              |
 | Based on Zitadel-defined JSON Schema | Same pattern as `flow-definition.json`                                                                                                                                                                                                                                                                                 |
 | Validation | Schema checks single-file rules; a separate validator handles cross-file rules.                                                                                                                                                                                                                                        |
-| Protocol details live in a nested `oidc` block | OIDC is the only protocol. A new protocol adds a block instead of restructuring committed files                                                                                                                                                                                                                       |
+| Protocol details live in a nested `oidc` block | OIDC is the only sign-in protocol. A new protocol adds a block instead of restructuring committed files                                                                                                                                                                                                                       |
 | `slug` is the identity | User schemas and flow definitions reference connections by slug, so revisions never invalidate references                                                                                                                                                                                                              |
 | `template` names the catalog entry | The field reads as a scaffold-source pointer; behavior comes only from the protocol blocks ([area 4](4-cli-provider-setup.md#catalog-schema)).                                                                                                                                                                         |
 | Revisioned on the server | In-flight attempts, rollback, and audit need immutable revisions. The CLI syncer is `mutable: true, revisioned: false`, like the flow syncer (`ResourceSyncer`, `apps/cli/src/lib/sync/types.ts`): the server mints each revision under the stable connection id ([area 4](4-cli-provider-setup.md#preview-and-apply)) |
@@ -101,8 +101,9 @@ How to read the schema:
   (`provisioning.creation`).
   Protocol-specific plumbing is isolated inside a nested block.
 - **Protocol Selection:** The `protocol` field dictates the active block.
-  Its enum is `["oidc"]`, and `protocol == "oidc"` requires the `oidc` block.
-  A new protocol would add an enum value and a block of its own.
+  `protocol == "oidc"` requires the `oidc` block. A new protocol adds an enum
+  value and a block of its own, as `identity_assertion` did
+  ([Identity assertion connections](#identity-assertion-connections)).
 - **Precise Error Messages:** The schema uses `if`/`then` conditionals rather
   than `oneOf`.
   While `oneOf` throws generic "all arms failed" errors, `if`/`then` pinpoints
@@ -349,7 +350,7 @@ provisional (see [Open points](#open-points)).
 | :--- | :--- |:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Slug Uniqueness** | Error | `slug` must be unique across all `.zitadel/idps/` files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Slug Modification** | Error | Cannot change the `slug` on a state-tracked file. A true rename requires creating a new one (see [Lifecycle](#connection-lifecycle)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| **Identity-Critical Revision** | Error | An identity field changed on a state-tracked connection: `protocol`, `subject_claim`, or `oidc.issuer`. Identity links key on the connection id, so the edit would hand existing accounts to whoever holds the same subjects at the new authority. Like slug, these fields are fixed for the life of a connection; a real change is a new connection (see [Lifecycle](#connection-lifecycle)). The explicit OIDC endpoints are not identity fields: a revision may change them, or switch between naming them all and leaving them to discovery, as long as the block stays all or nothing ([Partial Endpoint Block](#validator-rules)). The `issuer` pins the authority on its own, because the `id_token` must carry it as `iss` and discovery must return it ([area 3](3-social-login-flow.md#callback-processing)), so an endpoint change is a repair, not a change of who answers for a subject. State records a content hash, not field values (`ResourceEntry`, `apps/cli/src/lib/sync/types.ts`), so the CLI can name the changed field only by fetching the stored revision; the server's refusal on revise is the authoritative one.                                                                                                                                                  |
+| **Identity-Critical Revision** | Error | An identity field changed on a state-tracked connection: `protocol`, `subject_claim`, `oidc.issuer`, or `identity_assertion.issuer`. Identity links key on the connection id, so the edit would hand existing accounts to whoever holds the same subjects at the new authority. Like slug, these fields are fixed for the life of a connection; a real change is a new connection (see [Lifecycle](#connection-lifecycle)). The explicit OIDC endpoints are not identity fields: a revision may change them, or switch between naming them all and leaving them to discovery, as long as the block stays all or nothing ([Partial Endpoint Block](#validator-rules)). The `issuer` pins the authority on its own, because the `id_token` must carry it as `iss` and discovery must return it ([area 3](3-social-login-flow.md#callback-processing)), so an endpoint change is a repair, not a change of who answers for a subject. State records a content hash, not field values (`ResourceEntry`, `apps/cli/src/lib/sync/types.ts`), so the CLI can name the changed field only by fetching the stored revision; the server's refusal on revise is the authoritative one.                                                                                                                                                  |
 | **File Move** | *Handled* | An orphaned state entry paired with a new file using the same `slug` is treated as a file move. State is rekeyed, and the platform is not touched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **Orphaned Mapping Target** | Error | A `claim_mapping` target is unknown to *every* referencing schema (assumes at least one schema references the connection). This typically indicates a typo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **Missing Mapping Target** | Warning | A `claim_mapping` target is missing from *some* referencing schemas. This is permitted because a connection can legitimately map a superset of fields.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -475,7 +476,7 @@ Everything else forms the mutable revision body.
 | Fields | On a state-tracked connection |
 | :--- | :--- |
 | `slug` | **Fixed.** A rename requires creating a new connection ([Slug Modification](#validator-rules)). |
-| `protocol`, `subject_claim`, and the authority `oidc.issuer` | **Fixed.** These define *who* a subject is; altering them requires a new connection ([Identity-Critical Revision](#validator-rules)). |
+| `protocol`, `subject_claim`, and the authority `oidc.issuer` or `identity_assertion.issuer` | **Fixed.** These define *who* a subject is; altering them requires a new connection ([Identity-Critical Revision](#validator-rules)). |
 | `client_id`, `client_secret`, `scopes`, `static_authorize_parameters`, `token_endpoint_auth_method`, `pkce_enabled`, `id_token_mapping`, the explicit endpoints `authorization_endpoint`, `jwks_uri`, `token_endpoint`, and `userinfo_endpoint` (all or none), `claim_mapping`, `verified_claims`, `provisioning`, `display_name`, `template` | **New revision.** Safely mutates the configuration. <br><br>*(Note: Generating a new OAuth app/`client_id` at the same authority safely retains the subjects because Google's `sub` is global to the user account. Providers issuing pairwise subjects, computed per sector, so a new app under a different redirect host gets new subjects, turn this into orphaned links and duplicate users; that is a custom-provider question).* |
 ## Secrets and Environments
 
@@ -605,6 +606,38 @@ its own bullet says where it now belongs.
   all three: the project's own `secret` key under ADR 029 envelope encryption,
   decryption only inside substitution, and an API that never returns a value.
 
+## Identity assertion connections
+
+A connection whose `protocol` is `identity_assertion` signs nobody in at a
+provider. It trusts the identity assertions one issuer signs, which a client
+trades at the token endpoint for an access token
+([ADR 082, amendment of 2026-12-04](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-04-identity-assertions-at-the-platform-issuer)),
+and it is the first connection that maps its people into teams
+([Where a connection's people land](../api/identity-model.md#where-a-connections-people-land)).
+
+```json
+{
+  "slug": "claude",
+  "protocol": "identity_assertion",
+  "display_name": "Claude",
+  "identity_assertion": { "issuer": "https://identity.example.com/issuers/org-1" },
+  "teams": [{ "team": "team_01JABC" }]
+}
+```
+
+- **The block names the issuer and nothing else.** Its keys are read from
+  its discovery document. It is fixed for the life of the connection, as
+  `oidc.issuer` is, and a release pins one connection per issuer.
+- **`teams` is the mapping.** The connection signs in a person who is an
+  active member of one of these teams and nobody else, and creates none, so
+  it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
+  `provisioning`. A write names active teams of its own project.
+- **It is no sign-in provider.** A user schema or flow step that lists its
+  slug is refused when the release is built.
+- **Only the platform project takes one**, written by the server's
+  `oauth.trusted_assertion_issuers` setting. The CLI declares none, and the
+  server refuses one on any other project by name.
+
 ## Forward Compatibility
 
 Connection files are committed to version control and entirely tenant-owned.
@@ -643,7 +676,7 @@ Behaviors this design relies on but does not implement.
 | Slug-to-revision resolution must be securely recorded during release-bundle construction. | [#545](https://github.com/zitadel/nextgen/issues/545) bundle constructor, under the [#529](https://github.com/zitadel/nextgen/issues/529) releases epic |
 | The API resolves a slug through the query endpoint (`POST /idps/query` with a `slug` `equals` filter) and strictly enforces uniqueness on creation. There is no get-by-slug endpoint. | Server CRUD API |
 | A unique, revision-stable connection id must be established to safely maintain user identity links. | Server CRUD API + Deletion semantics |
-| The identity fields (`protocol`, `subject_claim`, `oidc.issuer`) belong to the connection, not the revision: a revise whose body changes one is refused with `400 idp.field_immutable`. The slug is not compared: it selects the connection, so a body with an existing slug appends a revision and a body with a new slug creates a new connection. The explicit OIDC endpoints stay revisable, all or none (`idp.endpoints_partial`). Hand-authored API writes bypass the CLI check. | Server CRUD API |
+| The identity fields (`protocol`, `subject_claim`, `oidc.issuer`, `identity_assertion.issuer`) belong to the connection, not the revision: a revise whose body changes one is refused with `400 idp.field_immutable`. The slug is not compared: it selects the connection, so a body with an existing slug appends a revision and a body with a new slug creates a new connection. The explicit OIDC endpoints stay revisable, all or none (`idp.endpoints_partial`). Hand-authored API writes bypass the CLI check. | Server CRUD API |
 | A resolved client-secret value must be obtainable during the token exchange step. | Deferred secret-store spec (production); the development-runtime env join is [#851](https://github.com/zitadel/nextgen/issues/851) execution work (see [Open Points](#open-points)) |
 | A presence check for each referenced secret, per environment, at release deployment. | Secret-store design ([#534](https://github.com/zitadel/nextgen/issues/534)), under the [#529](https://github.com/zitadel/nextgen/issues/529) releases epic |
 | The server must validate every connection body against `idp-connection.json` at create and revise, before a revision is stored. Client-side validation does not cover hand-authored API writes (ADR 035 keeps direct CRUD first-class), and revisions are immutable, so a stored literal secret could never be scrubbed. | Server CRUD API |

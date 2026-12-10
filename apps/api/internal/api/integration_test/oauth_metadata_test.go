@@ -246,6 +246,9 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 // is not parallel because another test bootstraps the same project.
 func TestOAuthPlatformIssuerMetadata(t *testing.T) {
 	projects := harness.EnsureProjectService(t)
+	// One an earlier run left deployed, in a database that outlives runs,
+	// would answer before this test deploys anything.
+	_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(t.Context(), domain.PlatformProjectID)
 	require.NoError(t, platformbootstrap.Ensure(t.Context(), projects, harness.EnsureServiceDB(t), true))
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), domain.PlatformProjectID)

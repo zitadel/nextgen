@@ -47,6 +47,7 @@ type AllStatements interface {
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
+	AssertionJTIStatements
 	ConsentStatements
 	UserStatements
 	UserPasswordStatements
@@ -939,11 +940,16 @@ type AuthRequestStatements interface {
 type RefreshGrantStatements interface {
 	Statements
 	// CreateRefreshGrant inserts grant, generates its id when empty, and sets
-	// created_at.
+	// created_at. A grant given on an assertion stores no session and no
+	// token; a second one for the same person, client and issuer is a
+	// [database.UniqueError].
 	CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error
 	// GetRefreshGrant returns the grant, expired or not, or a
 	// [database.NoRowFoundError].
 	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// GetAssertionGrant returns the grant the assertions of issuer gave
+	// clientID for userID, expired or not, or a [database.NoRowFoundError].
+	GetAssertionGrant(ctx context.Context, projectID, userID, clientID, issuer string) (*domain.RefreshGrant, error)
 	// RotateRefreshGrant makes nextTokenID the grant's current token and
 	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
 	// A grant whose current token is no longer tokenID, or an unknown one, is
@@ -955,6 +961,18 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+}
+
+// AssertionJTIStatements remembers the identity assertions the token endpoint
+// accepted, so each is accepted once (RFC 7523 §3, ADR 082, amendment of
+// 2026-12-04).
+type AssertionJTIStatements interface {
+	Statements
+	// UseAssertionJTI records that the assertion of issuer whose jti hashes
+	// to jtiHash was used, to be remembered until expiresAt, and deletes the
+	// issuer's records that expired before now. It reports false, and
+	// changes nothing, when the assertion was recorded before.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

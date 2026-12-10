@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ianlancetaylor/jsonschema"
 )
@@ -43,6 +44,34 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 	for _, pointer := range pointers {
 		included[key{pointer.Kind, pointer.Handle}] = true
 	}
+	// A connection that trusts an issuer's identity assertions signs nobody
+	// in at a provider, so no step and no schema may offer it; and two of
+	// one issuer leave an assertion, which names its issuer alone, without
+	// the one it is for.
+	noSignIn := make(map[string]bool)
+	assertionIssuers := make(map[string]string)
+	for _, connection := range content.IDPConnections {
+		if len(connection.Document) == 0 {
+			continue
+		}
+		document, err := ParseIDPConnectionDocument(connection.Document)
+		if err != nil {
+			return ErrInternal(err).WithMessage("failed to unmarshal identity provider connection")
+		}
+		if document.SignsIn() {
+			continue
+		}
+		noSignIn[connection.Slug] = true
+		if document.IdentityAssertion.Issuer == nil {
+			continue
+		}
+		if other, taken := assertionIssuers[*document.IdentityAssertion.Issuer]; taken {
+			slugs := []string{other, connection.Slug}
+			slices.Sort(slugs)
+			return ErrIDPIssuerTaken(slugs)
+		}
+		assertionIssuers[*document.IdentityAssertion.Issuer] = connection.Slug
+	}
 
 	for _, flow := range content.FlowDefinitions {
 		if !included[key{ReleasePointerKindSchema, flow.UserSchema}] {
@@ -52,6 +81,9 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 			for _, slug := range step.SSOProviders {
 				if !included[key{ReleasePointerKindIDP, slug}] {
 					return errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
+				}
+				if noSignIn[slug] {
+					return ErrIDPNotSignIn(slug)
 				}
 			}
 		}
@@ -65,6 +97,9 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 		for _, slug := range authMethods.SSOProviders() {
 			if !included[key{ReleasePointerKindIDP, slug}] {
 				return errReleaseUnresolved(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug)
+			}
+			if noSignIn[slug] {
+				return ErrIDPNotSignIn(slug)
 			}
 		}
 	}
