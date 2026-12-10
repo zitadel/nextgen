@@ -136,7 +136,7 @@ Ask your agent to let the application vouch for its users. It adds `vouch` to th
 
 - `clients` names the application's confidential clients that may vouch. A public client is refused.
 - `create` is `auto` or `link_only`. With `auto`, a user your app vouches for who has no link yet is created and linked. With `link_only`, only linked users sign in; your app links its users first, for example with an import.
-- `schema` is optional: the user schema a created user follows. It defaults to the schema the sign-in flow runs on.
+- `schema` is optional: the user schema, by its `objectType`, that a created user follows. It defaults to the schema the sign-in flow runs on. A schema the project does not have makes `applyLoginConfig` answer `400` `release.unresolved_reference`, so a vouch never fails on it.
 
 Only an application of the login config can vouch. A registered application with `vouch` is refused.
 
