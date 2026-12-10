@@ -19083,6 +19083,9 @@ type AuthzDecisionPayload struct {
 	ApprovalID OptString `json:"approval_id"`
 	// On `authz.decision.asked`, how many people must approve.
 	Required OptInt `json:"required"`
+	// The relations the rules checked with `allowed(relation, object)`, each once, in the order they were
+	// asked, with the answer. Absent when no rule checked one.
+	Relations []AuthzDecisionPayloadRelationsItem `json:"relations"`
 }
 
 // GetAPI returns the value of API.
@@ -19130,6 +19133,11 @@ func (s *AuthzDecisionPayload) GetRequired() OptInt {
 	return s.Required
 }
 
+// GetRelations returns the value of Relations.
+func (s *AuthzDecisionPayload) GetRelations() []AuthzDecisionPayloadRelationsItem {
+	return s.Relations
+}
+
 // SetAPI sets the value of API.
 func (s *AuthzDecisionPayload) SetAPI(val string) {
 	s.API = val
@@ -19173,6 +19181,11 @@ func (s *AuthzDecisionPayload) SetApprovalID(val OptString) {
 // SetRequired sets the value of Required.
 func (s *AuthzDecisionPayload) SetRequired(val OptInt) {
 	s.Required = val
+}
+
+// SetRelations sets the value of Relations.
+func (s *AuthzDecisionPayload) SetRelations(val []AuthzDecisionPayloadRelationsItem) {
+	s.Relations = val
 }
 
 // The context the API sent, which the rules read.
@@ -19242,6 +19255,57 @@ func (s *AuthzDecisionPayloadReason) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AuthzDecisionPayloadRelationsItem struct {
+	// The relation checked.
+	Relation string `json:"relation"`
+	// The object, `type:id`.
+	Object string `json:"object"`
+	// Who was checked, `user:<id>`, or `client:<id>` for an agent acting as itself.
+	Subject string `json:"subject"`
+	// Whether the subject held the relation.
+	Allowed bool `json:"allowed"`
+}
+
+// GetRelation returns the value of Relation.
+func (s *AuthzDecisionPayloadRelationsItem) GetRelation() string {
+	return s.Relation
+}
+
+// GetObject returns the value of Object.
+func (s *AuthzDecisionPayloadRelationsItem) GetObject() string {
+	return s.Object
+}
+
+// GetSubject returns the value of Subject.
+func (s *AuthzDecisionPayloadRelationsItem) GetSubject() string {
+	return s.Subject
+}
+
+// GetAllowed returns the value of Allowed.
+func (s *AuthzDecisionPayloadRelationsItem) GetAllowed() bool {
+	return s.Allowed
+}
+
+// SetRelation sets the value of Relation.
+func (s *AuthzDecisionPayloadRelationsItem) SetRelation(val string) {
+	s.Relation = val
+}
+
+// SetObject sets the value of Object.
+func (s *AuthzDecisionPayloadRelationsItem) SetObject(val string) {
+	s.Object = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *AuthzDecisionPayloadRelationsItem) SetSubject(val string) {
+	s.Subject = val
+}
+
+// SetAllowed sets the value of Allowed.
+func (s *AuthzDecisionPayloadRelationsItem) SetAllowed(val bool) {
+	s.Allowed = val
 }
 
 // Merged schema.

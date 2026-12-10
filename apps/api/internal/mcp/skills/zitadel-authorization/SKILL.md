@@ -122,6 +122,26 @@ answer is the user's relation.
 - Without a model every relation call answers `409 rln.no_model`.
 - Permissions are checked when they are used, never copied into tokens.
 
+## 4. Check in a decision
+
+An API's action rules (see the zitadel-login-config skill, decisions) can
+call `allowed(relation, object)`: true when the caller holds `relation` on
+`object`. The caller is the user the token acts for, or the client when it
+acts as itself. Build the object from `resource` or `context`:
+
+```json
+{"name": "manager", "when": "allowed(\"can_refund\", \"order:\" + context.order_id) && context.amount <= 500", "decide": "allow"}
+```
+
+- The API makes its one `requestDecision` call; no second call.
+- The decision's event (`authz.decision.*`) lists `relations`: each check
+  once, with `relation`, `object`, `subject` and `allowed`.
+- A check that cannot be answered fails the call with `400 dec.invalid`
+  and records nothing, never false: no model, a relation or type the model
+  does not declare, a malformed object, or more than 8 different checks in
+  one decision. `!allowed(...)` never matches by mistake.
+- A rule that reads `resource` refuses a call that sends none.
+
 ## Choosing relations
 
 - Give each action the app guards one relation (`can_refund`, `can_view`)
