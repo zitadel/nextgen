@@ -291,7 +291,9 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 
 // startRefreshGrant stores a new grant for token and returns its first
 // refresh token and the grant's id, writing auth.token.issued for the grant.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, string, error) {
+// loginConfigVersion is the release the grant is given under (the
+// authorization request's), which an undo of it ends.
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, loginConfigVersion string, now time.Time) (string, string, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
 		return "", "", err
@@ -303,6 +305,8 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		UserID:    token.UserID,
 		SessionID: token.SessionID,
 		ExpiresAt: refreshExpiry(now, now),
+
+		LoginConfigVersion: loginConfigVersion,
 	}
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
 		return "", "", err

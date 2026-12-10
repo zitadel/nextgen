@@ -23,6 +23,19 @@ const tool = async (
   return answer.json;
 };
 
+/** Every application of the live login config, each as its revision holds it. */
+async function liveApplications(context: StoryContext): Promise<unknown[]> {
+  const config = (await tool(context, "getLoginConfig")) as {
+    resources?: Array<{ kind: string; revision_id: string }>;
+  };
+  const revisions = (config.resources ?? []).filter((resource) => resource.kind === "application");
+  return Promise.all(
+    revisions.map((resource) =>
+      tool(context, "getApplicationRevision", { revision_id: resource.revision_id }),
+    ),
+  );
+}
+
 /** Reads that take more than one call, named in a journey's `read`. */
 const READERS: Readonly<Record<string, Reader>> = {
   /** What the journey's steps stored, such as the support agent's answers. */
@@ -43,20 +56,54 @@ const READERS: Readonly<Record<string, Reader>> = {
     return tool(context, "getTeamConnection", { team_id: acme.id });
   },
 
-  /** Every application of the live login config, each as its revision holds it. */
-  async applications(context) {
+  /**
+   * Each confidential client of the live applications: whether its secret is
+   * a `${{ VAR }}` reference, and whether that variable is set as a secret.
+   * A release names a secret, never holds it (contracts §1).
+   */
+  async "client-secrets"(context) {
+    const applications = (await liveApplications(context)) as Array<{
+      definition?: {
+        clients?: Array<{ slug?: string; type?: string; secret?: unknown }>;
+      };
+    }>;
+    const variables = ((await tool(context, "listVariables")) ?? {}) as Record<
+      string,
+      { primary?: { secret?: boolean } }
+    >;
+    return applications.flatMap((application) =>
+      (application.definition?.clients ?? [])
+        .filter((client) => client.type === "confidential")
+        .map((client) => {
+          const reference =
+            typeof client.secret === "string"
+              ? /^\$\{\{\s*([A-Za-z0-9_]+)\s*\}\}$/.exec(client.secret)?.[1]
+              : undefined;
+          return {
+            slug: client.slug,
+            from_variable: reference !== undefined,
+            variable_set: reference !== undefined && variables[reference]?.primary?.secret === true,
+          };
+        }),
+    );
+  },
+
+  /** Every flow definition of the live login config, each as its revision holds it. */
+  async flows(context) {
     const config = (await tool(context, "getLoginConfig")) as {
       resources?: Array<{ kind: string; revision_id: string }>;
     };
     const revisions = (config.resources ?? []).filter(
-      (resource) => resource.kind === "application",
+      (resource) => resource.kind === "flow_definition",
     );
     return Promise.all(
       revisions.map((resource) =>
-        tool(context, "getApplicationRevision", { revision_id: resource.revision_id }),
+        tool(context, "getFlowDefinition", { flow_definition_id: resource.revision_id }),
       ),
     );
   },
+
+  applications: liveApplications,
 };
 
 export const readerNames = (): ReadonlyArray<string> => Object.keys(READERS);

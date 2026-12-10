@@ -102,7 +102,7 @@ func (f *fakeExchangeStore) UserIDFromLastVerifiedChecks(context.Context, string
 	return f.userID, f.userIDErr
 }
 
-func (f *fakeExchangeStore) UpdateSessionAfterExchange(_ context.Context, _, _ string, _ *string, ttl time.Duration) error {
+func (f *fakeExchangeStore) UpdateSessionAfterExchange(_ context.Context, _, _ string, _ *string, ttl time.Duration, _ string) error {
 	f.updatedTTL = ttl
 	return f.updateErr
 }

@@ -44,9 +44,9 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   "slug": "shop",
   "name": "Shop",
   "clients": [
-    { "slug": "web", "type": "confidential", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
-    { "slug": "support-agent", "type": "confidential", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
-    { "slug": "mcp", "type": "confidential", "grant_types": ["client_credentials"] }
+    { "slug": "web", "type": "confidential", "secret": "${{ SHOP_WEB_SECRET }}", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
+    { "slug": "support-agent", "type": "confidential", "secret": "${{ SHOP_AGENT_SECRET }}", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
+    { "slug": "mcp", "type": "confidential", "secret": "${{ SHOP_MCP_SECRET }}", "grant_types": ["client_credentials"] }
   ],
   "apis": [
     {
@@ -66,6 +66,20 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   ]
 }
 ```
+
+A confidential client's `secret` names a project variable, never the value.
+The server generates no client secrets in the MVP: the agent generates one
+(32 random bytes, base64url), stores it as a secret with `setVariables`
+before `applyLoginConfig` (`PUT /login_config`, the only write of the
+config), and writes the same value to the product's environment. A secret
+variable is read when a request uses it, not frozen with the config
+version: `setVariables` rotates it at once, and `undoLoginConfig` never
+brings back a secret that was replaced. Plain variables stay frozen with
+the version. Because the live config reads the secret on every use,
+`deleteVariable`, or a `setVariables` that removes it, empties it or makes
+it plain, is refused with 409 while the live login config names it; the
+answer lists the clients that name it. Apply a config without the reference
+first, then remove the secret.
 
 Rules the server enforces:
 
@@ -130,7 +144,7 @@ Its lifetime ends no later than the subject token's session.
 **Delegation.** A delegation is a consent, a token exchange, or an
 operator's act-as ([ADR 082 §7](../../adrs/082-oauth-and-oidc-server.md#7-tokens)).
 Each has one id, `dlg_<ulid>`, shared by its record, every token issued
-under it and every event. The record holds: `type` (`consent`, `exchange`),
+under it and every event. The record holds: `type` (`consent`, `exchange`, `id_jag`),
 `user_id`, `client_id` (who acts), `grantor` (the user who consented, or for
 an exchange the user of the subject token), `parent_id` (the delegation of
 the subject token, if any), `resource`, `scopes`, `created_at`,
@@ -145,11 +159,65 @@ Management operations (MCP tools and HTTP, project admin):
   delegation, every delegation whose `parent_id` chain leads to it, and every
   token and refresh grant issued under them. Destructive.
 
+Records also carry `revoked_reason`, `session_id` and a computed `active`;
+an `id_jag` record also carries `issuer`, and `idp_id` when it came
+through a team connection.
+The operations need `delegation.read` and `delegation.delete`, and form the
+MCP tool set `delegations`.
+
 **ID-JAG** (identity assertion authorization grant, the MCP
-enterprise-managed authorization) comes after token exchange in the same
-lane: a `urn:ietf:params:oauth:grant-type:jwt-bearer` request whose
-assertion is an ID-JAG issued by an identity provider the project trusts.
-It reuses the assertion checks of draft PR 3657.
+enterprise-managed authorization; Claude calls it Enterprise Managed Auth)
+comes after token exchange in the same lane: a
+`urn:ietf:params:oauth:grant-type:jwt-bearer` request whose `assertion` is
+an ID-JAG. It reuses the assertion checks of draft PR 3657.
+
+- Trusted issuers: the `issuer` of an enabled team connection, and the
+  enabled trusted issuer of a team, such as a Claude organization's
+  `https://identity.anthropic.com/issuers/<id>` (both section 10). Nothing
+  else is trusted. An issuer is trusted at most once in a project. Turning
+  either off stops new grants at once and revokes the active `id_jag`
+  delegations from that issuer (`revoked_reason` `issuer_disabled`).
+- Keys: from `<iss>/.well-known/openid-configuration`, whose `issuer` must
+  equal `iss` exactly; read only `issuer` and `jwks_uri` (a Claude issuer's
+  document holds nothing else). Never take a key or key URL from the JWT
+  header. `alg` is ES256 or RS256.
+- The assertion: JOSE `typ` `oauth-id-jag+jwt`; `aud` the issuer the
+  request derives, byte for byte, as a string or a one-element array (the
+  back-channel issuer serves no metadata, so no client can learn it as an
+  `aud`); `client_id` equal to the requesting client; `iat` not in the
+  future, `nbf` passed, `exp` not passed and at most 5 minutes after `iat`,
+  with at most 60 seconds of clock skew; `jti` present and used once per
+  issuer, kept until `exp` plus 60 seconds and claimed atomically.
+- The client may be public, a client ID metadata document with
+  `token_endpoint_auth_method` `none`, as Claude is: the signed
+  assertion binds it. It may ask only for an API with `third_party: true`.
+- `resource`: from the request, else from the assertion's `resource`
+  claim; when both are there they must be equal. Exactly one declared
+  `identifier`, as everywhere. With neither, the one API the client may
+  ask for, when there is exactly one.
+- The user, from a team connection: the assertion's `sub` resolved through
+  the identity link to that connection; when there is none, created as
+  section 10 creates one (owned by the team, email in its `domains`, never
+  linked to an existing account by email).
+- The user, from a trusted issuer: its `sub` is opaque and differs per
+  issuer, so the user is the member of that team whose verified email
+  equals the assertion's `email` (whole address, case ignored). Never
+  created (team domains are not proven). When the assertion has
+  `aud_tenant`, it must equal that team's `team_id`.
+- Errors: a bad `resource` parameter answers `invalid_target`; a failed
+  check of the assertion, including a `resource` claim this project does
+  not declare, answers `invalid_grant`; a client document that is refused
+  or cannot be fetched answers `invalid_client`; a valid assertion for
+  whom no user resolves answers `access_denied` (ID-JAG section 4.4.3).
+- No consent screen (the company decided) and no refresh token (the
+  client asks for a new assertion). The response carries `expires_in`. The
+  token carries no `sid`, so it cannot be the subject of a token exchange.
+  It is issued under a new delegation of `type` `id_jag` with `grantor` the
+  user, the assertion's `issuer`, and the connection's `idp_id` when it
+  came through one.
+- Metadata advertises the grant type in `grant_types_supported`,
+  `client_id_metadata_document_supported`, and `none` among the token
+  endpoint's auth methods.
 
 ## 3. Decisions at use
 
@@ -414,7 +482,7 @@ branch's pull request into `main`.
 | --- | --- | --- | --- |
 | Strip | Releases, deployments, previews and per-kind publishes out of the HTTP API, tests on `applyLoginConfig`, console down to sign-in, claim, consent, approval; docs and skills without the CLI | `endpoints/releases`, `endpoints/deployments`, previews, `apps/console`, `apps/docs` | nothing |
 | Attach | Section 1, and the `verify` and metadata half of section 8 | `endpoints/schemas/application*`, `internal/oauth` resource and scope checks, `packages/sdk-resource` | nothing |
-| Delegation | Section 2 | `internal/oauth` grants, `endpoints/delegations` | Attach's `identifier` check |
+| Delegation | Section 2, and the trusted issuer of section 10 | `internal/oauth` grants, `endpoints/delegations`, team trusted issuers | Attach's `identifier` check |
 | Decisions | Sections 3, 4 and 5, and `decided` in section 8 | `endpoints/decisions`, `endpoints/approvals`, `internal/authz` catalog, decision rules in `internal/policy` | Attach's `apis` schema |
 | Enterprise | Section 10: a runtime OIDC connection on a team, written by an agent (epic 3354) | `endpoints/idps`, team connections | nothing |
 | Operate | Sections 6 and 7 | `endpoints/destinations`, `internal/audit`, undo | nothing |
@@ -459,9 +527,25 @@ epic 3354). One per team in the MVP.
 Domains are not proven by DNS in the MVP; only a holder of `idp.write`
 sets them, and that write asks a project admin first.
 
+A team's **trusted issuer** lets its people reach the project's APIs from
+an agent that signs identity assertions itself, without a sign-in
+connection: Claude's "Claude-issued" Enterprise Managed Auth. One per team
+in the MVP; section 2 has how the grant uses it.
+
+- `setTeamTrustedIssuer` `PUT /teams/{team_id}/trusted_issuer`
+  (`idp.write`): `issuer` (an `https` URL, matched as an exact string) and
+  `enabled`. An issuer already trusted in the project, by a team connection
+  or another team, answers 409. It answers `team_id`, `issuer`, `enabled`,
+  and `tenant_id` (the `team_id`, which the customer's admin may paste into
+  Claude's tenant field). It lets people in, so it asks a project admin
+  first (section 4). `getTeamTrustedIssuer` `GET` (`idp.read`).
+- Event `team.trusted_issuer.updated` (category `admin`, entity `team`;
+  payload `issuer`, `enabled`).
+
 ## Not in the MVP
 
 SCIM inbound, SAML, proof (point-in-time authority, signed history),
 stream shaping, approval inside the customer's product, cross-application
 token exchange, exchanging a session token of the SDK's sign-in widget,
-Python SDK, entitlement checks, Terraform and CI.
+Python SDK, entitlement checks, Terraform and CI, Claude's express setup
+of a trusted issuer.

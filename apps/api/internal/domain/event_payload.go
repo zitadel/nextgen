@@ -166,6 +166,11 @@ const AuthTokenRevokedReasonClientRevoked = "client_revoked"
 // deleted user's tokens, sessions and refresh grants with them.
 const AuthTokenRevokedReasonUserDeleted = "user_deleted"
 
+// AuthTokenRevokedReasonConfigUndone is the reason of the events that end
+// the tokens and refresh grants issued under a login config version an undo
+// took back (agent-authority.md §7).
+const AuthTokenRevokedReasonConfigUndone = "config_undone"
+
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`
 }
@@ -181,6 +186,11 @@ const SessionDeletedReasonRevoked = "revoked"
 // SessionDeletedReasonUserDeleted is the reason of a session deleted with its
 // user (deleteUser).
 const SessionDeletedReasonUserDeleted = "user_deleted"
+
+// SessionDeletedReasonConfigUndone is the reason of a session signed in
+// under a login config version that an undo took back, when that version let
+// more in: a sign-in method, an identity provider, a client or an API.
+const SessionDeletedReasonConfigUndone = "config_undone"
 
 type SessionExpiredPayload struct{}
 
