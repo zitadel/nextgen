@@ -618,7 +618,13 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
 - `verify` checks the token against the issuer's JWKS, `aud`, `exp`, `typ`
   and `iss`: the configured issuer, or the project's back-channel issuer
   that client-credentials tokens carry (section 2), which it reads off the
-  issuer's metadata as `jwks_uri` without `/jwks`. It returns `{ userId, clientId, act, delegationId, scopes, token }`.
+  issuer's metadata as `jwks_uri` without `/jwks`. It returns `{ userId, clientId, act, delegationId, appUserId, scopes, token }`.
+  `appUserId` is the application's own id of the user, from the token's
+  `app_sub` (on-ramp.md §2). It is there only on a token for an API whose
+  declaring application vouched for or imported the user, that is when the
+  user has that application's `app:<slug>` identity link; a token with no
+  user, or for a platform API, never has it. `userId` stays the Zitadel
+  user either way.
 - `decided(caller, action, context, run)` asks for a decision. On `allow` it
   runs `run`, reports `succeeded` with nothing, or `failed` when `run`
   throws, and returns `run`'s result. On `deny` it throws `ZitadelDenied`.
