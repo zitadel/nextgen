@@ -16575,6 +16575,176 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
 func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
 
+// The settings of an `authentication` policy: what every session in the project has to prove. Every
+// setting is optional; a setting left out switches its rule off, and `{}` switches every rule off.
+// There are no defaults.
+// Ref: #
+type AuthenticationConfig struct {
+	// Whether a session has to prove at least two different factor types.
+	MfaEnabled OptBool `json:"mfa_enabled"`
+}
+
+// GetMfaEnabled returns the value of MfaEnabled.
+func (s *AuthenticationConfig) GetMfaEnabled() OptBool {
+	return s.MfaEnabled
+}
+
+// SetMfaEnabled sets the value of MfaEnabled.
+func (s *AuthenticationConfig) SetMfaEnabled(val OptBool) {
+	s.MfaEnabled = val
+}
+
+// One revision of a project's `authentication` policy. `id` is shared by every revision of the policy;
+// `revision_id` names this revision.
+// Ref: #
+type AuthenticationPolicy struct {
+	ID         PolicyID         `json:"id"`
+	RevisionID PolicyRevisionID `json:"revision_id"`
+	// The project the policy belongs to.
+	ProjectID ProjectID `json:"project_id"`
+	// The name of the policy.
+	Policy AuthenticationPolicyName `json:"policy"`
+	Config AuthenticationConfig     `json:"config"`
+	// When the policy was first published.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was published.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthenticationPolicy) GetID() PolicyID {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *AuthenticationPolicy) GetRevisionID() PolicyRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthenticationPolicy) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetPolicy returns the value of Policy.
+func (s *AuthenticationPolicy) GetPolicy() AuthenticationPolicyName {
+	return s.Policy
+}
+
+// GetConfig returns the value of Config.
+func (s *AuthenticationPolicy) GetConfig() AuthenticationConfig {
+	return s.Config
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthenticationPolicy) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AuthenticationPolicy) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AuthenticationPolicy) SetID(val PolicyID) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *AuthenticationPolicy) SetRevisionID(val PolicyRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthenticationPolicy) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetPolicy sets the value of Policy.
+func (s *AuthenticationPolicy) SetPolicy(val AuthenticationPolicyName) {
+	s.Policy = val
+}
+
+// SetConfig sets the value of Config.
+func (s *AuthenticationPolicy) SetConfig(val AuthenticationConfig) {
+	s.Config = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthenticationPolicy) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AuthenticationPolicy) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// A publish of the authentication policy, which sets what a session has to prove.
+// Ref: #
+type AuthenticationPolicyInput struct {
+	// The name of the policy.
+	Policy AuthenticationPolicyName `json:"policy"`
+	Config AuthenticationConfig     `json:"config"`
+}
+
+// GetPolicy returns the value of Policy.
+func (s *AuthenticationPolicyInput) GetPolicy() AuthenticationPolicyName {
+	return s.Policy
+}
+
+// GetConfig returns the value of Config.
+func (s *AuthenticationPolicyInput) GetConfig() AuthenticationConfig {
+	return s.Config
+}
+
+// SetPolicy sets the value of Policy.
+func (s *AuthenticationPolicyInput) SetPolicy(val AuthenticationPolicyName) {
+	s.Policy = val
+}
+
+// SetConfig sets the value of Config.
+func (s *AuthenticationPolicyInput) SetConfig(val AuthenticationConfig) {
+	s.Config = val
+}
+
+// The name of the authentication policy.
+// Ref: #
+type AuthenticationPolicyName string
+
+const (
+	AuthenticationPolicyNameAuthentication AuthenticationPolicyName = "authentication"
+)
+
+// AllValues returns all AuthenticationPolicyName values.
+func (AuthenticationPolicyName) AllValues() []AuthenticationPolicyName {
+	return []AuthenticationPolicyName{
+		AuthenticationPolicyNameAuthentication,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthenticationPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthenticationPolicyNameAuthentication:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthenticationPolicyName) UnmarshalText(data []byte) error {
+	switch AuthenticationPolicyName(data) {
+	case AuthenticationPolicyNameAuthentication:
+		*s = AuthenticationPolicyNameAuthentication
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // A project's own authorization model, in the OpenFGA DSL, schema 1.1.
 //
 // `user`, `team` and `client` are Zitadel's types: they name the project's users, teams and clients.
@@ -52829,6 +52999,225 @@ func (s *ExchangeRequest) SetHandoffToken(val string) {
 // SetTTL sets the value of TTL.
 func (s *ExchangeRequest) SetTTL(val OptDuration) {
 	s.TTL = val
+}
+
+// The settings of a `factor_enrollment` policy: how a user enrolls an authentication method. Every
+// setting is optional; a setting left out switches its rule off, and `{}` switches every rule off.
+// There are no defaults.
+// Ref: #
+type FactorEnrollmentConfig struct {
+	// Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user
+	// needs no administrator.
+	FirstEnrollment OptFactorEnrollmentConfigFirstEnrollment `json:"first_enrollment"`
+	// How many seconds an enrollment link is valid after an administrator issues it.
+	FactorEnrollmentLinkSeconds OptInt `json:"factor_enrollment_link_seconds"`
+}
+
+// GetFirstEnrollment returns the value of FirstEnrollment.
+func (s *FactorEnrollmentConfig) GetFirstEnrollment() OptFactorEnrollmentConfigFirstEnrollment {
+	return s.FirstEnrollment
+}
+
+// GetFactorEnrollmentLinkSeconds returns the value of FactorEnrollmentLinkSeconds.
+func (s *FactorEnrollmentConfig) GetFactorEnrollmentLinkSeconds() OptInt {
+	return s.FactorEnrollmentLinkSeconds
+}
+
+// SetFirstEnrollment sets the value of FirstEnrollment.
+func (s *FactorEnrollmentConfig) SetFirstEnrollment(val OptFactorEnrollmentConfigFirstEnrollment) {
+	s.FirstEnrollment = val
+}
+
+// SetFactorEnrollmentLinkSeconds sets the value of FactorEnrollmentLinkSeconds.
+func (s *FactorEnrollmentConfig) SetFactorEnrollmentLinkSeconds(val OptInt) {
+	s.FactorEnrollmentLinkSeconds = val
+}
+
+// Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user
+// needs no administrator.
+type FactorEnrollmentConfigFirstEnrollment string
+
+const (
+	FactorEnrollmentConfigFirstEnrollmentNone FactorEnrollmentConfigFirstEnrollment = "none"
+)
+
+// AllValues returns all FactorEnrollmentConfigFirstEnrollment values.
+func (FactorEnrollmentConfigFirstEnrollment) AllValues() []FactorEnrollmentConfigFirstEnrollment {
+	return []FactorEnrollmentConfigFirstEnrollment{
+		FactorEnrollmentConfigFirstEnrollmentNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FactorEnrollmentConfigFirstEnrollment) MarshalText() ([]byte, error) {
+	switch s {
+	case FactorEnrollmentConfigFirstEnrollmentNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FactorEnrollmentConfigFirstEnrollment) UnmarshalText(data []byte) error {
+	switch FactorEnrollmentConfigFirstEnrollment(data) {
+	case FactorEnrollmentConfigFirstEnrollmentNone:
+		*s = FactorEnrollmentConfigFirstEnrollmentNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One revision of a project's `factor_enrollment` policy. `id` is shared by every revision of the
+// policy; `revision_id` names this revision.
+// Ref: #
+type FactorEnrollmentPolicy struct {
+	ID         PolicyID         `json:"id"`
+	RevisionID PolicyRevisionID `json:"revision_id"`
+	// The project the policy belongs to.
+	ProjectID ProjectID `json:"project_id"`
+	// The name of the policy.
+	Policy FactorEnrollmentPolicyName `json:"policy"`
+	Config FactorEnrollmentConfig     `json:"config"`
+	// When the policy was first published.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was published.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *FactorEnrollmentPolicy) GetID() PolicyID {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *FactorEnrollmentPolicy) GetRevisionID() PolicyRevisionID {
+	return s.RevisionID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *FactorEnrollmentPolicy) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetPolicy returns the value of Policy.
+func (s *FactorEnrollmentPolicy) GetPolicy() FactorEnrollmentPolicyName {
+	return s.Policy
+}
+
+// GetConfig returns the value of Config.
+func (s *FactorEnrollmentPolicy) GetConfig() FactorEnrollmentConfig {
+	return s.Config
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FactorEnrollmentPolicy) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *FactorEnrollmentPolicy) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *FactorEnrollmentPolicy) SetID(val PolicyID) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *FactorEnrollmentPolicy) SetRevisionID(val PolicyRevisionID) {
+	s.RevisionID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *FactorEnrollmentPolicy) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetPolicy sets the value of Policy.
+func (s *FactorEnrollmentPolicy) SetPolicy(val FactorEnrollmentPolicyName) {
+	s.Policy = val
+}
+
+// SetConfig sets the value of Config.
+func (s *FactorEnrollmentPolicy) SetConfig(val FactorEnrollmentConfig) {
+	s.Config = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FactorEnrollmentPolicy) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *FactorEnrollmentPolicy) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.
+// Ref: #
+type FactorEnrollmentPolicyInput struct {
+	// The name of the policy.
+	Policy FactorEnrollmentPolicyName `json:"policy"`
+	Config FactorEnrollmentConfig     `json:"config"`
+}
+
+// GetPolicy returns the value of Policy.
+func (s *FactorEnrollmentPolicyInput) GetPolicy() FactorEnrollmentPolicyName {
+	return s.Policy
+}
+
+// GetConfig returns the value of Config.
+func (s *FactorEnrollmentPolicyInput) GetConfig() FactorEnrollmentConfig {
+	return s.Config
+}
+
+// SetPolicy sets the value of Policy.
+func (s *FactorEnrollmentPolicyInput) SetPolicy(val FactorEnrollmentPolicyName) {
+	s.Policy = val
+}
+
+// SetConfig sets the value of Config.
+func (s *FactorEnrollmentPolicyInput) SetConfig(val FactorEnrollmentConfig) {
+	s.Config = val
+}
+
+// The name of the factor enrollment policy.
+// Ref: #
+type FactorEnrollmentPolicyName string
+
+const (
+	FactorEnrollmentPolicyNameFactorEnrollment FactorEnrollmentPolicyName = "factor_enrollment"
+)
+
+// AllValues returns all FactorEnrollmentPolicyName values.
+func (FactorEnrollmentPolicyName) AllValues() []FactorEnrollmentPolicyName {
+	return []FactorEnrollmentPolicyName{
+		FactorEnrollmentPolicyNameFactorEnrollment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FactorEnrollmentPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case FactorEnrollmentPolicyNameFactorEnrollment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FactorEnrollmentPolicyName) UnmarshalText(data []byte) error {
+	switch FactorEnrollmentPolicyName(data) {
+	case FactorEnrollmentPolicyNameFactorEnrollment:
+		*s = FactorEnrollmentPolicyNameFactorEnrollment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An authentication factor method. `vouch` is an application's server confirming who is signed in to
@@ -98053,6 +98442,52 @@ func (o OptEvtPermissionDeniedDetails) Or(d EvtPermissionDeniedDetails) EvtPermi
 	return d
 }
 
+// NewOptFactorEnrollmentConfigFirstEnrollment returns new OptFactorEnrollmentConfigFirstEnrollment with value set to v.
+func NewOptFactorEnrollmentConfigFirstEnrollment(v FactorEnrollmentConfigFirstEnrollment) OptFactorEnrollmentConfigFirstEnrollment {
+	return OptFactorEnrollmentConfigFirstEnrollment{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFactorEnrollmentConfigFirstEnrollment is optional FactorEnrollmentConfigFirstEnrollment.
+type OptFactorEnrollmentConfigFirstEnrollment struct {
+	Value FactorEnrollmentConfigFirstEnrollment
+	Set   bool
+}
+
+// IsSet returns true if OptFactorEnrollmentConfigFirstEnrollment was set.
+func (o OptFactorEnrollmentConfigFirstEnrollment) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFactorEnrollmentConfigFirstEnrollment) Reset() {
+	var v FactorEnrollmentConfigFirstEnrollment
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFactorEnrollmentConfigFirstEnrollment) SetTo(v FactorEnrollmentConfigFirstEnrollment) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFactorEnrollmentConfigFirstEnrollment) Get() (v FactorEnrollmentConfigFirstEnrollment, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFactorEnrollmentConfigFirstEnrollment) Or(d FactorEnrollmentConfigFirstEnrollment) FactorEnrollmentConfigFirstEnrollment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFieldValidation returns new OptFieldValidation with value set to v.
 func NewOptFieldValidation(v FieldValidation) OptFieldValidation {
 	return OptFieldValidation{
@@ -121743,10 +122178,12 @@ func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
 // Policy represents sum type.
 type Policy struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              PolicyType
-	ClientAdmitPolicy ClientAdmitPolicy
-	PasswordSetPolicy PasswordSetPolicy
-	UserCreatePolicy  UserCreatePolicy
+	Type                   PolicyType
+	AuthenticationPolicy   AuthenticationPolicy
+	ClientAdmitPolicy      ClientAdmitPolicy
+	FactorEnrollmentPolicy FactorEnrollmentPolicy
+	PasswordSetPolicy      PasswordSetPolicy
+	UserCreatePolicy       UserCreatePolicy
 }
 
 // PolicyType is oneOf type of Policy.
@@ -121754,19 +122191,48 @@ type PolicyType string
 
 // Possible values for PolicyType.
 const (
-	ClientAdmitPolicyPolicy PolicyType = "client_admission"
-	PasswordSetPolicyPolicy PolicyType = "password"
-	UserCreatePolicyPolicy  PolicyType = "sign_up"
+	AuthenticationPolicyPolicy   PolicyType = "authentication"
+	ClientAdmitPolicyPolicy      PolicyType = "client_admission"
+	FactorEnrollmentPolicyPolicy PolicyType = "factor_enrollment"
+	PasswordSetPolicyPolicy      PolicyType = "password"
+	UserCreatePolicyPolicy       PolicyType = "sign_up"
 )
+
+// IsAuthenticationPolicy reports whether Policy is AuthenticationPolicy.
+func (s Policy) IsAuthenticationPolicy() bool { return s.Type == AuthenticationPolicyPolicy }
 
 // IsClientAdmitPolicy reports whether Policy is ClientAdmitPolicy.
 func (s Policy) IsClientAdmitPolicy() bool { return s.Type == ClientAdmitPolicyPolicy }
+
+// IsFactorEnrollmentPolicy reports whether Policy is FactorEnrollmentPolicy.
+func (s Policy) IsFactorEnrollmentPolicy() bool { return s.Type == FactorEnrollmentPolicyPolicy }
 
 // IsPasswordSetPolicy reports whether Policy is PasswordSetPolicy.
 func (s Policy) IsPasswordSetPolicy() bool { return s.Type == PasswordSetPolicyPolicy }
 
 // IsUserCreatePolicy reports whether Policy is UserCreatePolicy.
 func (s Policy) IsUserCreatePolicy() bool { return s.Type == UserCreatePolicyPolicy }
+
+// SetAuthenticationPolicy sets Policy to AuthenticationPolicy.
+func (s *Policy) SetAuthenticationPolicy(v AuthenticationPolicy) {
+	s.Type = AuthenticationPolicyPolicy
+	s.AuthenticationPolicy = v
+}
+
+// GetAuthenticationPolicy returns AuthenticationPolicy and true boolean if Policy is AuthenticationPolicy.
+func (s Policy) GetAuthenticationPolicy() (v AuthenticationPolicy, ok bool) {
+	if !s.IsAuthenticationPolicy() {
+		return v, false
+	}
+	return s.AuthenticationPolicy, true
+}
+
+// NewAuthenticationPolicyPolicy returns new Policy from AuthenticationPolicy.
+func NewAuthenticationPolicyPolicy(v AuthenticationPolicy) Policy {
+	var s Policy
+	s.SetAuthenticationPolicy(v)
+	return s
+}
 
 // SetClientAdmitPolicy sets Policy to ClientAdmitPolicy.
 func (s *Policy) SetClientAdmitPolicy(v ClientAdmitPolicy) {
@@ -121786,6 +122252,27 @@ func (s Policy) GetClientAdmitPolicy() (v ClientAdmitPolicy, ok bool) {
 func NewClientAdmitPolicyPolicy(v ClientAdmitPolicy) Policy {
 	var s Policy
 	s.SetClientAdmitPolicy(v)
+	return s
+}
+
+// SetFactorEnrollmentPolicy sets Policy to FactorEnrollmentPolicy.
+func (s *Policy) SetFactorEnrollmentPolicy(v FactorEnrollmentPolicy) {
+	s.Type = FactorEnrollmentPolicyPolicy
+	s.FactorEnrollmentPolicy = v
+}
+
+// GetFactorEnrollmentPolicy returns FactorEnrollmentPolicy and true boolean if Policy is FactorEnrollmentPolicy.
+func (s Policy) GetFactorEnrollmentPolicy() (v FactorEnrollmentPolicy, ok bool) {
+	if !s.IsFactorEnrollmentPolicy() {
+		return v, false
+	}
+	return s.FactorEnrollmentPolicy, true
+}
+
+// NewFactorEnrollmentPolicyPolicy returns new Policy from FactorEnrollmentPolicy.
+func NewFactorEnrollmentPolicyPolicy(v FactorEnrollmentPolicy) Policy {
+	var s Policy
+	s.SetFactorEnrollmentPolicy(v)
 	return s
 }
 
@@ -123370,15 +123857,19 @@ type PolicyID string
 type PolicyName string
 
 const (
-	PolicyNameClientAdmission PolicyName = "client_admission"
-	PolicyNamePassword        PolicyName = "password"
-	PolicyNameSignUp          PolicyName = "sign_up"
+	PolicyNameAuthentication   PolicyName = "authentication"
+	PolicyNameClientAdmission  PolicyName = "client_admission"
+	PolicyNameFactorEnrollment PolicyName = "factor_enrollment"
+	PolicyNamePassword         PolicyName = "password"
+	PolicyNameSignUp           PolicyName = "sign_up"
 )
 
 // AllValues returns all PolicyName values.
 func (PolicyName) AllValues() []PolicyName {
 	return []PolicyName{
+		PolicyNameAuthentication,
 		PolicyNameClientAdmission,
+		PolicyNameFactorEnrollment,
 		PolicyNamePassword,
 		PolicyNameSignUp,
 	}
@@ -123387,7 +123878,11 @@ func (PolicyName) AllValues() []PolicyName {
 // MarshalText implements encoding.TextMarshaler.
 func (s PolicyName) MarshalText() ([]byte, error) {
 	switch s {
+	case PolicyNameAuthentication:
+		return []byte(s), nil
 	case PolicyNameClientAdmission:
+		return []byte(s), nil
+	case PolicyNameFactorEnrollment:
 		return []byte(s), nil
 	case PolicyNamePassword:
 		return []byte(s), nil
@@ -123401,8 +123896,14 @@ func (s PolicyName) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *PolicyName) UnmarshalText(data []byte) error {
 	switch PolicyName(data) {
+	case PolicyNameAuthentication:
+		*s = PolicyNameAuthentication
+		return nil
 	case PolicyNameClientAdmission:
 		*s = PolicyNameClientAdmission
+		return nil
+	case PolicyNameFactorEnrollment:
+		*s = PolicyNameFactorEnrollment
 		return nil
 	case PolicyNamePassword:
 		*s = PolicyNamePassword
@@ -127461,10 +127962,12 @@ func (s *ProjectUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 // PublishPolicyRequest represents sum type.
 type PublishPolicyRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   PublishPolicyRequestType
-	ClientAdmitPolicyInput ClientAdmitPolicyInput
-	PasswordSetPolicyInput PasswordSetPolicyInput
-	UserCreatePolicyInput  UserCreatePolicyInput
+	Type                        PublishPolicyRequestType
+	AuthenticationPolicyInput   AuthenticationPolicyInput
+	ClientAdmitPolicyInput      ClientAdmitPolicyInput
+	FactorEnrollmentPolicyInput FactorEnrollmentPolicyInput
+	PasswordSetPolicyInput      PasswordSetPolicyInput
+	UserCreatePolicyInput       UserCreatePolicyInput
 }
 
 // PublishPolicyRequestType is oneOf type of PublishPolicyRequest.
@@ -127472,14 +127975,26 @@ type PublishPolicyRequestType string
 
 // Possible values for PublishPolicyRequestType.
 const (
-	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "client_admission"
-	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "password"
-	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "sign_up"
+	AuthenticationPolicyInputPublishPolicyRequest   PublishPolicyRequestType = "authentication"
+	ClientAdmitPolicyInputPublishPolicyRequest      PublishPolicyRequestType = "client_admission"
+	FactorEnrollmentPolicyInputPublishPolicyRequest PublishPolicyRequestType = "factor_enrollment"
+	PasswordSetPolicyInputPublishPolicyRequest      PublishPolicyRequestType = "password"
+	UserCreatePolicyInputPublishPolicyRequest       PublishPolicyRequestType = "sign_up"
 )
+
+// IsAuthenticationPolicyInput reports whether PublishPolicyRequest is AuthenticationPolicyInput.
+func (s PublishPolicyRequest) IsAuthenticationPolicyInput() bool {
+	return s.Type == AuthenticationPolicyInputPublishPolicyRequest
+}
 
 // IsClientAdmitPolicyInput reports whether PublishPolicyRequest is ClientAdmitPolicyInput.
 func (s PublishPolicyRequest) IsClientAdmitPolicyInput() bool {
 	return s.Type == ClientAdmitPolicyInputPublishPolicyRequest
+}
+
+// IsFactorEnrollmentPolicyInput reports whether PublishPolicyRequest is FactorEnrollmentPolicyInput.
+func (s PublishPolicyRequest) IsFactorEnrollmentPolicyInput() bool {
+	return s.Type == FactorEnrollmentPolicyInputPublishPolicyRequest
 }
 
 // IsPasswordSetPolicyInput reports whether PublishPolicyRequest is PasswordSetPolicyInput.
@@ -127490,6 +128005,27 @@ func (s PublishPolicyRequest) IsPasswordSetPolicyInput() bool {
 // IsUserCreatePolicyInput reports whether PublishPolicyRequest is UserCreatePolicyInput.
 func (s PublishPolicyRequest) IsUserCreatePolicyInput() bool {
 	return s.Type == UserCreatePolicyInputPublishPolicyRequest
+}
+
+// SetAuthenticationPolicyInput sets PublishPolicyRequest to AuthenticationPolicyInput.
+func (s *PublishPolicyRequest) SetAuthenticationPolicyInput(v AuthenticationPolicyInput) {
+	s.Type = AuthenticationPolicyInputPublishPolicyRequest
+	s.AuthenticationPolicyInput = v
+}
+
+// GetAuthenticationPolicyInput returns AuthenticationPolicyInput and true boolean if PublishPolicyRequest is AuthenticationPolicyInput.
+func (s PublishPolicyRequest) GetAuthenticationPolicyInput() (v AuthenticationPolicyInput, ok bool) {
+	if !s.IsAuthenticationPolicyInput() {
+		return v, false
+	}
+	return s.AuthenticationPolicyInput, true
+}
+
+// NewAuthenticationPolicyInputPublishPolicyRequest returns new PublishPolicyRequest from AuthenticationPolicyInput.
+func NewAuthenticationPolicyInputPublishPolicyRequest(v AuthenticationPolicyInput) PublishPolicyRequest {
+	var s PublishPolicyRequest
+	s.SetAuthenticationPolicyInput(v)
+	return s
 }
 
 // SetClientAdmitPolicyInput sets PublishPolicyRequest to ClientAdmitPolicyInput.
@@ -127510,6 +128046,27 @@ func (s PublishPolicyRequest) GetClientAdmitPolicyInput() (v ClientAdmitPolicyIn
 func NewClientAdmitPolicyInputPublishPolicyRequest(v ClientAdmitPolicyInput) PublishPolicyRequest {
 	var s PublishPolicyRequest
 	s.SetClientAdmitPolicyInput(v)
+	return s
+}
+
+// SetFactorEnrollmentPolicyInput sets PublishPolicyRequest to FactorEnrollmentPolicyInput.
+func (s *PublishPolicyRequest) SetFactorEnrollmentPolicyInput(v FactorEnrollmentPolicyInput) {
+	s.Type = FactorEnrollmentPolicyInputPublishPolicyRequest
+	s.FactorEnrollmentPolicyInput = v
+}
+
+// GetFactorEnrollmentPolicyInput returns FactorEnrollmentPolicyInput and true boolean if PublishPolicyRequest is FactorEnrollmentPolicyInput.
+func (s PublishPolicyRequest) GetFactorEnrollmentPolicyInput() (v FactorEnrollmentPolicyInput, ok bool) {
+	if !s.IsFactorEnrollmentPolicyInput() {
+		return v, false
+	}
+	return s.FactorEnrollmentPolicyInput, true
+}
+
+// NewFactorEnrollmentPolicyInputPublishPolicyRequest returns new PublishPolicyRequest from FactorEnrollmentPolicyInput.
+func NewFactorEnrollmentPolicyInputPublishPolicyRequest(v FactorEnrollmentPolicyInput) PublishPolicyRequest {
+	var s PublishPolicyRequest
+	s.SetFactorEnrollmentPolicyInput(v)
 	return s
 }
 
