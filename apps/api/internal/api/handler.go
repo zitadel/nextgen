@@ -39,6 +39,7 @@ type Handler struct {
 	claimService       service.ClaimService
 	grantService       *service.GrantService
 	invitationService  *service.InvitationService
+	destinationService *service.DestinationService
 	consentService     service.ConsentService
 	delegationService  service.DelegationService
 	trustedIssuers     *service.TrustedIssuerService

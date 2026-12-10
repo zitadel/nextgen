@@ -1,0 +1,90 @@
+post:
+  operationId: createDestination
+  x-zitadel-returns-secret: true
+  summary: Create a destination
+  description: |
+    Creates a destination that sends every event of the project to your own
+    system, from now on, as a signed webhook or over OTLP/HTTP.
+
+    A `webhook` destination is sent `POST` requests of
+    `{ "events": [ ... ] }`, each event in the shape `getEvent`
+    (`GET /events/{event_id}`) answers, in order and at least once: a
+    receiver drops an event `id` it has seen. Each request carries a
+    `Zitadel-Signature: t=<unix>,v1=<hex>` header, the hex HMAC-SHA256 of
+    `<t>.<body>` with the `signing_secret`, which only this response holds.
+    Answer `2xx` to take the batch; anything else is retried, backing off
+    from 5 seconds to 10 minutes, and a destination that has failed for 24
+    hours is paused (`getDestination` says so).
+
+    An `otlp` destination is sent one OTLP/HTTP log record per event, as
+    JSON, to the `url` you give (the collector's `/v1/logs`): the envelope
+    as attributes and the event as the body.
+
+    Creating a destination lets the project's events out, so it needs the
+    project `admin` role. A project holds at most 10. Records a
+    `destination.created` event.
+  x-zitadel-agent-note: |
+    The signing_secret is in this answer only; hand it to whoever runs the receiver. Ask the user before creating one: it sends every event out of the project.
+  tags:
+    - Destinations
+  security:
+    - oauth2:
+        - destination.write
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-destination-request.yaml
+        examples:
+          webhook:
+            summary: A signed webhook
+            value:
+              name: siem
+              type: webhook
+              url: https://siem.example.com/zitadel
+          otlp:
+            summary: An OpenTelemetry collector
+            value:
+              name: logs
+              type: otlp
+              url: https://collector.example.com/v1/logs
+  responses:
+    '201':
+      description: The destination, and for a webhook its signing secret, shown once.
+      content:
+        application/json:
+          schema:
+            $ref: create-destination-response.yaml
+    default:
+      $ref: createDestination-error-response.yaml
+
+get:
+  operationId: listDestinations
+  summary: List destinations
+  description: |
+    Lists the project's destinations, oldest first, each with where its
+    delivery stands, paginated with `limit` and `page_token`. The signing
+    secret never appears.
+  tags:
+    - Destinations
+  security:
+    - oauth2:
+        - destination.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/limit.yaml
+    - $ref: ../../components/parameters/page-token.yaml
+  responses:
+    '200':
+      description: A page of the project's destinations.
+      content:
+        application/json:
+          schema:
+            $ref: list-destinations-response.yaml
+    default:
+      $ref: listDestinations-error-response.yaml

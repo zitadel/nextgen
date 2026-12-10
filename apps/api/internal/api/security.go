@@ -668,6 +668,12 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListDelegationsOperation:  true,
 	api.GetDelegationOperation:    true,
 	api.RevokeDelegationOperation: true,
+	// A project's destinations (agent-authority.md §6): an agent sets up
+	// where the project's events go, at the admin gate its handler asks.
+	api.CreateDestinationOperation: true,
+	api.ListDestinationsOperation:  true,
+	api.GetDestinationOperation:    true,
+	api.DeleteDestinationOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

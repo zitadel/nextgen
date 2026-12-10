@@ -61,6 +61,14 @@ type CreateAuthAttemptHandoffParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
+// CreateDestinationParams is parameters of createDestination operation.
+type CreateDestinationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // CreateFlowParams is parameters of createFlow operation.
 type CreateFlowParams struct {
 	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
@@ -151,6 +159,17 @@ type DeactivateTeamParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID
+}
+
+// DeleteDestinationParams is parameters of deleteDestination operation.
+type DeleteDestinationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
+	// returns or `listDestinations` (`GET /destinations`) lists.
+	DestinationID DestinationID
 }
 
 // DeleteGrantParams is parameters of deleteGrant operation.
@@ -264,6 +283,17 @@ type GetDelegationParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// GetDestinationParams is parameters of getDestination operation.
+type GetDestinationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
+	// returns or `listDestinations` (`GET /destinations`) lists.
+	DestinationID DestinationID
 }
 
 // GetEventParams is parameters of getEvent operation.
@@ -577,6 +607,20 @@ type ListDelegationsParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// ListDestinationsParams is parameters of listDestinations operation.
+type ListDestinationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
 // ListEventsParams is parameters of listEvents operation.

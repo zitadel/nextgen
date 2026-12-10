@@ -218,6 +218,29 @@ func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params
 	return r, ht.ErrNotImplemented
 }
 
+// CreateDestination implements createDestination operation.
+//
+// Creates a destination that sends every event of the project to your own system, from now on, as a
+// signed webhook or over OTLP/HTTP.
+//
+// A `webhook` destination is sent `POST` requests of `{ "events": [ ... ] }`, each event in the shape
+// `getEvent` (`GET /events/{event_id}`) answers, in order and at least once: a receiver drops an event
+// `id` it has seen. Each request carries a `Zitadel-Signature: t=<unix>,v1=<hex>` header, the hex
+// HMAC-SHA256 of `<t>.<body>` with the `signing_secret`, which only this response holds. Answer `2xx`
+// to take the batch; anything else is retried, backing off from 5 seconds to 10 minutes, and a
+// destination that has failed for 24 hours is paused (`getDestination` says so).
+//
+// An `otlp` destination is sent one OTLP/HTTP log record per event, as JSON, to the `url` you give
+// (the collector's `/v1/logs`): the envelope as attributes and the event as the body.
+//
+// Creating a destination lets the project's events out, so it needs the project `admin` role. A
+// project holds at most 10. Records a `destination.created` event.
+//
+// POST /destinations
+func (UnimplementedHandler) CreateDestination(ctx context.Context, req *CreateDestinationRequest, params CreateDestinationParams) (r CreateDestinationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateFlow implements createFlow operation.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -569,6 +592,16 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteDestination implements deleteDestination operation.
+//
+// Deletes a destination; nothing more is sent to it. A delivery already under way may still arrive.
+// Records a `destination.deleted` event. Needs the project `admin` role.
+//
+// DELETE /destinations/{destination_id}
+func (UnimplementedHandler) DeleteDestination(ctx context.Context, params DeleteDestinationParams) (r DeleteDestinationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteGrant implements deleteGrant operation.
 //
 // Revokes a grant this API manages and emits `authz.revoked`.
@@ -799,6 +832,16 @@ func (UnimplementedHandler) GetDecision(ctx context.Context, params GetDecisionP
 //
 // GET /delegations/{delegation_id}
 func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetDestination implements getDestination operation.
+//
+// Returns one destination and where its delivery stands: the last event delivered, the last error, and
+// whether it is failing or paused. The signing secret never appears.
+//
+// GET /destinations/{destination_id}
+func (UnimplementedHandler) GetDestination(ctx context.Context, params GetDestinationParams) (r GetDestinationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1269,6 +1312,16 @@ func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandin
 //
 // POST /delegations/query
 func (UnimplementedHandler) ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (r ListDelegationsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDestinations implements listDestinations operation.
+//
+// Lists the project's destinations, oldest first, each with where its delivery stands, paginated with
+// `limit` and `page_token`. The signing secret never appears.
+//
+// GET /destinations
+func (UnimplementedHandler) ListDestinations(ctx context.Context, params ListDestinationsParams) (r ListDestinationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

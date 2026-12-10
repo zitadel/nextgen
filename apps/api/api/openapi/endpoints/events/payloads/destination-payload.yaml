@@ -1,0 +1,19 @@
+title: DestinationPayload
+type: object
+description: |
+  Payload for `destination.created` and `destination.deleted`. The signing
+  secret never appears.
+required:
+  - name
+  - type
+  - url
+properties:
+  name:
+    type: string
+  type:
+    type: string
+    enum:
+      - webhook
+      - otlp
+  url:
+    type: string

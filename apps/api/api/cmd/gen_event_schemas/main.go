@@ -109,6 +109,9 @@ var payloadByEventType = map[string]string{
 	"variable.set":     "variable-set-payload.yaml",
 	"variable.removed": "variable-removed-payload.yaml",
 
+	"destination.created": "destination-payload.yaml",
+	"destination.deleted": "destination-payload.yaml",
+
 	"preview.removed": "empty-event-payload.yaml",
 
 	"authz.granted": "authz-granted-payload.yaml",
@@ -299,6 +302,10 @@ var webhookByEventType = map[string]webhookDoc{
 	"variable.removed": {description: "A variable's value was removed. One event per kind removed."},
 
 	"preview.removed": {description: "A preview was removed before its expiry."},
+
+	"destination.created": {description: "A destination was created: the project's events are sent from now on " +
+		"to the payload's `url`, as a signed webhook or over OTLP/HTTP. The signing secret never appears."},
+	"destination.deleted": {description: "A destination was deleted; nothing more is sent to it."},
 
 	"authz.granted": {description: "A role on a project was granted."},
 	"authz.revoked": {description: "A role on a project was revoked."},

@@ -34,6 +34,7 @@ type statements struct {
 	trustedIssuerStatements
 	tokenStatements
 	sessionStatements
+	destinationStatements
 	authAttemptStatements
 	userStatements
 	userPasswordStatements
@@ -90,6 +91,7 @@ func newStatements(client queryExecutor) statements {
 		trustedIssuerStatements:       newTrustedIssuerStatements(client),
 		tokenStatements:               newTokenStatements(client),
 		sessionStatements:             newSessionStatements(client),
+		destinationStatements:         newDestinationStatements(client),
 		authAttemptStatements:         newAuthAttemptStatements(client),
 		userStatements:                newUserStatements(client),
 		userPasswordStatements:        newUserPasswordStatements(client),
