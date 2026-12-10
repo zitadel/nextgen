@@ -743,6 +743,19 @@ type Invoker interface {
 	//
 	// GET /approvals/{approval_id}
 	GetApproval(ctx context.Context, params GetApprovalParams) (GetApprovalRes, error)
+	// GetApprovalSignIn invokes getApprovalSignIn operation.
+	//
+	// Returns the issuer and the client the approval page signs an approver in with: the approval's
+	// project's issuer on the origin of its live deployment, and the approval page's own client there.
+	//
+	// The request needs no credential, because the approval page calls it before anyone has signed in.
+	// Holding the approval ID, which is opaque and unguessable, is the authorization. The response names
+	// the issuer and nothing about the approval itself; reading it takes a token from that issuer
+	// (`getApproval`). An unknown approval, or a project with nothing deployed, is `404` with code
+	// `apv.not_found`.
+	//
+	// GET /approvals/{approval_id}/sign_in
+	GetApprovalSignIn(ctx context.Context, params GetApprovalSignInParams) (GetApprovalSignInRes, error)
 	// GetAuthAttempt invokes getAuthAttempt operation.
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
@@ -7736,6 +7749,115 @@ func (c *Client) sendGetApproval(ctx context.Context, params GetApprovalParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetApprovalResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetApprovalSignIn invokes getApprovalSignIn operation.
+//
+// Returns the issuer and the client the approval page signs an approver in with: the approval's
+// project's issuer on the origin of its live deployment, and the approval page's own client there.
+//
+// The request needs no credential, because the approval page calls it before anyone has signed in.
+// Holding the approval ID, which is opaque and unguessable, is the authorization. The response names
+// the issuer and nothing about the approval itself; reading it takes a token from that issuer
+// (`getApproval`). An unknown approval, or a project with nothing deployed, is `404` with code
+// `apv.not_found`.
+//
+// GET /approvals/{approval_id}/sign_in
+func (c *Client) GetApprovalSignIn(ctx context.Context, params GetApprovalSignInParams) (GetApprovalSignInRes, error) {
+	res, err := c.sendGetApprovalSignIn(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetApprovalSignIn(ctx context.Context, params GetApprovalSignInParams) (res GetApprovalSignInRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getApprovalSignIn"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/approvals/{approval_id}/sign_in"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetApprovalSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/approvals/"
+	{
+		// Encode "approval_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "approval_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ApprovalID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_in"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetApprovalSignInResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

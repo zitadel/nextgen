@@ -40,6 +40,7 @@ const (
 	GetApplicationOperation                  OperationName = "GetApplication"
 	GetApplicationRevisionOperation          OperationName = "GetApplicationRevision"
 	GetApprovalOperation                     OperationName = "GetApproval"
+	GetApprovalSignInOperation               OperationName = "GetApprovalSignIn"
 	GetAuthAttemptOperation                  OperationName = "GetAuthAttempt"
 	GetBrandingOperation                     OperationName = "GetBranding"
 	GetDecisionOperation                     OperationName = "GetDecision"

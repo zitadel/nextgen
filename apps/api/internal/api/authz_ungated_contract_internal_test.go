@@ -138,9 +138,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
 	"ReportOutcome":   {classAPIClient, "as GetDecision"},
 
-	"GetApproval": {classApprover, "the token of the approval's project names a person who holds approver on its API and is not excluded (TestApprovalService_GetApproval)"},
-	"Approve":     {classApprover, "as GetApproval, plus a passkey or SSO sign-in in the last five minutes (TestApprovalService_Refusals)"},
-	"Decline":     {classApprover, "as Approve"},
+	"GetApprovalSignIn": {classTokenCredential, "the unguessable approval id is the credential; it answers only where to sign in, and 404 once the approval is no longer pending"},
+	"GetApproval":       {classApprover, "the token of the approval's project names a person who holds approver on its API and is not excluded (TestApprovalService_GetApproval)"},
+	"Approve":           {classApprover, "as GetApproval, plus a passkey or SSO sign-in in the last five minutes (TestApprovalService_Refusals)"},
+	"Decline":           {classApprover, "as Approve"},
 
 	"GetApplication": {classNotImplemented, "answers 501"},
 }

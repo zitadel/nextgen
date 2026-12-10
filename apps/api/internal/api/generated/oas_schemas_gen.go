@@ -6025,6 +6025,39 @@ func (s *ApprovalContext) init() ApprovalContext {
 
 type ApprovalID string
 
+// Where the approval page signs an approver in.
+// Ref: #
+type ApprovalSignIn struct {
+	// The issuer of the approval's project the approver signs in at. Its metadata is at
+	// `<issuer>/.well-known/oauth-authorization-server`.
+	Issuer url.URL `json:"issuer"`
+	// The approval page's client on that issuer: public, with PKCE, asked no consent, and signed in afresh
+	// every time (`max_age=0`).
+	ClientID string `json:"client_id"`
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ApprovalSignIn) GetIssuer() url.URL {
+	return s.Issuer
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ApprovalSignIn) GetClientID() string {
+	return s.ClientID
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ApprovalSignIn) SetIssuer(val url.URL) {
+	s.Issuer = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ApprovalSignIn) SetClientID(val string) {
+	s.ClientID = val
+}
+
+func (*ApprovalSignIn) getApprovalSignInRes() {}
+
 // `pending` until enough people approve (`granted`), one declines (`declined`), or it runs out
 // (`expired`).
 type ApprovalStatus string
@@ -55764,6 +55797,187 @@ func (s *GetApprovalErrorResponseStatusCode) SetResponse(val GetApprovalErrorRes
 }
 
 func (*GetApprovalErrorResponseStatusCode) getApprovalRes() {}
+
+// GetApprovalSignInErrorResponse represents sum type.
+type GetApprovalSignInErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type           GetApprovalSignInErrorResponseType
+	ApvNotFound    ApvNotFound
+	Internal       Internal
+	NotImplemented NotImplemented
+	ReqInvalid     ReqInvalid
+	Unavailable    Unavailable
+}
+
+// GetApprovalSignInErrorResponseType is oneOf type of GetApprovalSignInErrorResponse.
+type GetApprovalSignInErrorResponseType string
+
+// Possible values for GetApprovalSignInErrorResponseType.
+const (
+	ApvNotFoundGetApprovalSignInErrorResponse    GetApprovalSignInErrorResponseType = "apv.not_found"
+	InternalGetApprovalSignInErrorResponse       GetApprovalSignInErrorResponseType = "internal"
+	NotImplementedGetApprovalSignInErrorResponse GetApprovalSignInErrorResponseType = "not_implemented"
+	ReqInvalidGetApprovalSignInErrorResponse     GetApprovalSignInErrorResponseType = "req.invalid"
+	UnavailableGetApprovalSignInErrorResponse    GetApprovalSignInErrorResponseType = "unavailable"
+)
+
+// IsApvNotFound reports whether GetApprovalSignInErrorResponse is ApvNotFound.
+func (s GetApprovalSignInErrorResponse) IsApvNotFound() bool {
+	return s.Type == ApvNotFoundGetApprovalSignInErrorResponse
+}
+
+// IsInternal reports whether GetApprovalSignInErrorResponse is Internal.
+func (s GetApprovalSignInErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetApprovalSignInErrorResponse
+}
+
+// IsNotImplemented reports whether GetApprovalSignInErrorResponse is NotImplemented.
+func (s GetApprovalSignInErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetApprovalSignInErrorResponse
+}
+
+// IsReqInvalid reports whether GetApprovalSignInErrorResponse is ReqInvalid.
+func (s GetApprovalSignInErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetApprovalSignInErrorResponse
+}
+
+// IsUnavailable reports whether GetApprovalSignInErrorResponse is Unavailable.
+func (s GetApprovalSignInErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetApprovalSignInErrorResponse
+}
+
+// SetApvNotFound sets GetApprovalSignInErrorResponse to ApvNotFound.
+func (s *GetApprovalSignInErrorResponse) SetApvNotFound(v ApvNotFound) {
+	s.Type = ApvNotFoundGetApprovalSignInErrorResponse
+	s.ApvNotFound = v
+}
+
+// GetApvNotFound returns ApvNotFound and true boolean if GetApprovalSignInErrorResponse is ApvNotFound.
+func (s GetApprovalSignInErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
+	if !s.IsApvNotFound() {
+		return v, false
+	}
+	return s.ApvNotFound, true
+}
+
+// NewApvNotFoundGetApprovalSignInErrorResponse returns new GetApprovalSignInErrorResponse from ApvNotFound.
+func NewApvNotFoundGetApprovalSignInErrorResponse(v ApvNotFound) GetApprovalSignInErrorResponse {
+	var s GetApprovalSignInErrorResponse
+	s.SetApvNotFound(v)
+	return s
+}
+
+// SetInternal sets GetApprovalSignInErrorResponse to Internal.
+func (s *GetApprovalSignInErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetApprovalSignInErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetApprovalSignInErrorResponse is Internal.
+func (s GetApprovalSignInErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetApprovalSignInErrorResponse returns new GetApprovalSignInErrorResponse from Internal.
+func NewInternalGetApprovalSignInErrorResponse(v Internal) GetApprovalSignInErrorResponse {
+	var s GetApprovalSignInErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetApprovalSignInErrorResponse to NotImplemented.
+func (s *GetApprovalSignInErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetApprovalSignInErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetApprovalSignInErrorResponse is NotImplemented.
+func (s GetApprovalSignInErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetApprovalSignInErrorResponse returns new GetApprovalSignInErrorResponse from NotImplemented.
+func NewNotImplementedGetApprovalSignInErrorResponse(v NotImplemented) GetApprovalSignInErrorResponse {
+	var s GetApprovalSignInErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetApprovalSignInErrorResponse to ReqInvalid.
+func (s *GetApprovalSignInErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetApprovalSignInErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetApprovalSignInErrorResponse is ReqInvalid.
+func (s GetApprovalSignInErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetApprovalSignInErrorResponse returns new GetApprovalSignInErrorResponse from ReqInvalid.
+func NewReqInvalidGetApprovalSignInErrorResponse(v ReqInvalid) GetApprovalSignInErrorResponse {
+	var s GetApprovalSignInErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetApprovalSignInErrorResponse to Unavailable.
+func (s *GetApprovalSignInErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetApprovalSignInErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetApprovalSignInErrorResponse is Unavailable.
+func (s GetApprovalSignInErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetApprovalSignInErrorResponse returns new GetApprovalSignInErrorResponse from Unavailable.
+func NewUnavailableGetApprovalSignInErrorResponse(v Unavailable) GetApprovalSignInErrorResponse {
+	var s GetApprovalSignInErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetApprovalSignInErrorResponseStatusCode wraps GetApprovalSignInErrorResponse with StatusCode.
+type GetApprovalSignInErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetApprovalSignInErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetApprovalSignInErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetApprovalSignInErrorResponseStatusCode) GetResponse() GetApprovalSignInErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetApprovalSignInErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetApprovalSignInErrorResponseStatusCode) SetResponse(val GetApprovalSignInErrorResponse) {
+	s.Response = val
+}
+
+func (*GetApprovalSignInErrorResponseStatusCode) getApprovalSignInRes() {}
 
 // GetAuthAttemptErrorResponse represents sum type.
 type GetAuthAttemptErrorResponse struct {

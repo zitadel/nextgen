@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as ApprovalsApprovalIdRouteImport } from './routes/approvals/$approvalId'
+import { Route as ApprovalsCallbackRouteImport } from './routes/approvals/callback'
 import { Route as ClaimIndexRouteImport } from './routes/claim/index'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as AuthedAccountIndexRouteImport } from './routes/_authed/account/index'
@@ -29,6 +31,16 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthedRoute,
+} as any)
+const ApprovalsApprovalIdRoute = ApprovalsApprovalIdRouteImport.update({
+  id: '/approvals/$approvalId',
+  path: '/approvals/$approvalId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApprovalsCallbackRoute = ApprovalsCallbackRouteImport.update({
+  id: '/approvals/callback',
+  path: '/approvals/callback',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ClaimIndexRoute = ClaimIndexRouteImport.update({
   id: '/claim/',
@@ -49,12 +61,16 @@ const AuthedAccountIndexRoute = AuthedAccountIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
+  '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
+  '/approvals/callback': typeof ApprovalsCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/claim/': typeof ClaimIndexRoute
   '/account/': typeof AuthedAccountIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
+  '/approvals/callback': typeof ApprovalsCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/': typeof AuthedIndexRoute
   '/claim': typeof ClaimIndexRoute
@@ -64,6 +80,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
+  '/approvals/callback': typeof ApprovalsCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/_authed/': typeof AuthedIndexRoute
   '/claim/': typeof ClaimIndexRoute
@@ -71,13 +89,29 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/invitations/accept' | '/claim/' | '/account/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/approvals/$approvalId'
+    | '/approvals/callback'
+    | '/invitations/accept'
+    | '/claim/'
+    | '/account/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/invitations/accept' | '/' | '/claim' | '/account'
+  to:
+    | '/login'
+    | '/approvals/$approvalId'
+    | '/approvals/callback'
+    | '/invitations/accept'
+    | '/'
+    | '/claim'
+    | '/account'
   id:
     | '__root__'
     | '/_authed'
     | '/login'
+    | '/approvals/$approvalId'
+    | '/approvals/callback'
     | '/invitations/accept'
     | '/_authed/'
     | '/claim/'
@@ -87,6 +121,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ApprovalsApprovalIdRoute: typeof ApprovalsApprovalIdRoute
+  ApprovalsCallbackRoute: typeof ApprovalsCallbackRoute
   InvitationsAcceptRoute: typeof InvitationsAcceptRoute
   ClaimIndexRoute: typeof ClaimIndexRoute
 }
@@ -113,6 +149,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/approvals/$approvalId': {
+      id: '/approvals/$approvalId'
+      path: '/approvals/$approvalId'
+      fullPath: '/approvals/$approvalId'
+      preLoaderRoute: typeof ApprovalsApprovalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/approvals/callback': {
+      id: '/approvals/callback'
+      path: '/approvals/callback'
+      fullPath: '/approvals/callback'
+      preLoaderRoute: typeof ApprovalsCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/claim/': {
       id: '/claim/'
@@ -154,6 +204,8 @@ const AuthedRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
+  ApprovalsApprovalIdRoute: ApprovalsApprovalIdRoute,
+  ApprovalsCallbackRoute: ApprovalsCallbackRoute,
   InvitationsAcceptRoute: InvitationsAcceptRoute,
   ClaimIndexRoute: ClaimIndexRoute,
 }

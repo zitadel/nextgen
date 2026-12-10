@@ -197,6 +197,13 @@ func PlatformIssuer(publicBase *url.URL) string {
 	return issuer.String()
 }
 
+// ProjectIssuer is a customer project's issuer on origin as an app's SDK
+// proxy serves it, the way a person's browser reaches it: origin, the
+// proxy's prefix, then the project's path under the OAuth prefix.
+func ProjectIssuer(origin, projectID string) string {
+	return strings.TrimRight(origin, "/") + httputil.ProxyPrefix + Prefix + "/" + projectID
+}
+
 // forwardedPrefix is the path prefix the client's request carried before a
 // proxy stripped it: "" when the client called the server directly, and the
 // SDK proxy's prefix through a scaffolded app. The issuer must equal the
