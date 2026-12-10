@@ -670,7 +670,9 @@ Each invocation prints one JSON object:
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
-  inlines. Review it before you deploy. `files` is `[]` when nothing changed
+  inlines. A `$file` that names a secret file (`.env*` other than
+  `.env.example`, `.zitadel/secret` or anything under `.zitadel/local/`) is
+  refused as `E_VALIDATION`. Review it before you deploy. `files` is `[]` when nothing changed
   and `null` when there is nothing to diff against, with `diff.note` saying
   why. The diff is against the commit the live release recorded, not against
   what the server holds. A deploy from uncommitted `.zitadel/` changes records an
