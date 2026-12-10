@@ -75,7 +75,11 @@ config), and writes the same value to the product's environment. A secret
 variable is read when a request uses it, not frozen with the config
 version: `setVariables` rotates it at once, and `undoLoginConfig` never
 brings back a secret that was replaced. Plain variables stay frozen with
-the version.
+the version. Because the live config reads the secret on every use,
+`deleteVariable`, or a `setVariables` that removes it, empties it or makes
+it plain, is refused with 409 while the live login config names it; the
+answer lists the clients that name it. Apply a config without the reference
+first, then remove the secret.
 
 Rules the server enforces:
 
