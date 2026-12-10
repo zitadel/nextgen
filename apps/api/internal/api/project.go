@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
@@ -83,6 +85,9 @@ func optTeamID(teamID string) api.OptTeamID {
 
 func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (api.GetProjectRes, error) {
 	projectID := string(params.ProjectID)
+	// A stopped project still answers this read: its claim says why it
+	// stopped and when it is deleted.
+	ctx = withStopExempt(ctx)
 	if err := h.requireProjectAccess(ctx, projectID, projectAccess, opRead); err != nil {
 		return nil, err
 	}
@@ -216,6 +221,9 @@ func (h *Handler) AddProjectOrigin(ctx context.Context, req *api.ProjectOrigin, 
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), originAccess, opWrite); err != nil {
 		return nil, err
 	}
+	if err := h.requireClaimForOrigin(ctx, string(params.ProjectID), req.Pattern); err != nil {
+		return nil, err
+	}
 	origin, err := h.projectService.AddOrigin(ctx, string(params.ProjectID), domain.Origin{
 		Pattern: req.Pattern,
 		Kind:    domain.OriginKind(req.Kind),
@@ -231,6 +239,30 @@ func (h *Handler) AddProjectOrigin(ctx context.Context, req *api.ProjectOrigin, 
 		Pattern: origin.Pattern,
 		Kind:    api.AddOriginResponseKind(origin.Kind),
 	}, nil
+}
+
+// requireClaimForOrigin answers claim.required when the project secret of an
+// unclaimed project adds an origin that is not loopback: a project nobody owns
+// serves only loopback origins (on-ramp.md §1). The answer carries the claim
+// link; after the claim the agent sends the same request again. A person
+// reaches an unclaimed project only as a platform operator, who is not held
+// to it.
+func (h *Handler) requireClaimForOrigin(ctx context.Context, projectID, pattern string) error {
+	scope, _ := GetScopeContext(ctx)
+	if scope.PrincipalType != domain.AuthzPrincipalTypeSKProj || h.claimService == nil {
+		return nil
+	}
+	if domain.IsLoopbackOrigin(strings.TrimSpace(pattern)) {
+		return nil
+	}
+	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if err != nil {
+		return err
+	}
+	if project.Claim(time.Now()).Status != domain.ClaimStatusUnclaimed {
+		return nil
+	}
+	return h.claimService.Required(ctx, projectID, scope.SecretHash)
 }
 
 // RemoveProjectOrigin deletes one origin pattern. opDelete maps to the project.admin

@@ -23,7 +23,7 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 		ProjectID:        string(params.ProjectID),
 		Limit:            int(params.Limit.Value),
 		PageToken:        string(params.PageToken.Value),
-		PlatformOperator: h.eventsPlatformOperator,
+		UnclaimedReader:  h.eventsUnclaimedReader(string(params.ProjectID)),
 	}
 	if len(params.Category) > 0 {
 		req.Categories = make([]string, len(params.Category))
@@ -114,7 +114,7 @@ func (h *Handler) GetEvent(ctx context.Context, params api.GetEventParams) (api.
 	if err != nil {
 		return nil, err
 	}
-	event, err := h.eventService.Get(ctx, string(params.ProjectID), params.EventID, h.eventsPlatformOperator)
+	event, err := h.eventService.Get(ctx, string(params.ProjectID), params.EventID, h.eventsUnclaimedReader(string(params.ProjectID)))
 	if err != nil {
 		return nil, err
 	}
@@ -217,13 +217,25 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 	return nil
 }
 
-// eventsPlatformOperator is the events gate's question about a project nobody
-// has claimed: is the caller a platform operator, who reads every project's
-// events (ADR 049 §4). Only a session homed in the platform project costs a
-// read (platformOperator). An operator's read is marked on the request's
-// events, as the operator path's Check marks it (ADR 075 §5).
-func (h *Handler) eventsPlatformOperator(ctx context.Context) (bool, error) {
-	scope, _ := GetScopeContext(ctx)
+// eventsUnclaimedReader is the events gate's question about a project nobody
+// has claimed: is the caller the project's own secret, which reads them so the
+// agent that built the project can debug it (on-ramp.md §1), or a platform
+// operator, who reads every project's events (ADR 049 §4). Only a session
+// homed in the platform project costs a read (platformOperator). An operator's
+// read is marked on the request's events, as the operator path's Check marks
+// it (ADR 075 §5).
+func (h *Handler) eventsUnclaimedReader(projectID string) service.UnclaimedReaderCheck {
+	return func(ctx context.Context) (bool, error) {
+		scope, _ := GetScopeContext(ctx)
+		if scope.PrincipalType == domain.AuthzPrincipalTypeSKProj && scope.PrincipalID == projectID {
+			return true, nil
+		}
+		return h.eventsPlatformOperator(ctx, scope)
+	}
+}
+
+// eventsPlatformOperator asks whether the caller is a platform operator.
+func (h *Handler) eventsPlatformOperator(ctx context.Context, scope ScopeContext) (bool, error) {
 	operator, err := h.platformOperator(ctx, scope)
 	if operator {
 		markPlatformOperator(ctx, scope)

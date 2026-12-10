@@ -723,11 +723,13 @@ const sessionUnauthorizedMessage = "Missing or invalid session token."
 
 // secretHashOperations lists the operations whose handlers read
 // ScopeContext.SecretHash: claim init stores it, claim status compares it
-// (ADR 046 §3). An operation missing here gets an empty hash and the claim
+// (ADR 046 §3), and addProjectOrigin opens one when it answers claim.required
+// (on-ramp.md §1). An operation missing here gets an empty hash and the claim
 // service answers 403, so a new claim leg must be added to this map.
 var secretHashOperations = map[api.OperationName]bool{
 	api.CreateProjectClaimOperation:    true,
 	api.GetProjectClaimStatusOperation: true,
+	api.AddProjectOriginOperation:      true,
 }
 
 type sessionTokenKey struct{}

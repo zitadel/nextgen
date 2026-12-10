@@ -38,16 +38,18 @@ type ListEventsRequest struct {
 	Order         string
 	Limit         int
 	PageToken     string
-	// PlatformOperator says whether the caller is a platform operator, who
-	// reads a project nobody has claimed yet; nil, the caller is not one.
-	PlatformOperator PlatformOperatorCheck
+	// UnclaimedReader says whether the caller reads a project nobody has
+	// claimed yet; nil, the caller does not.
+	UnclaimedReader UnclaimedReaderCheck
 }
 
-// PlatformOperatorCheck answers whether the caller is a platform operator
-// (ADR 075), who reads every project's events, claimed or not (ADR 049 §4).
-// The events gate asks it only of a project that exists and is unclaimed, so
-// it may read; a failure is the request's, never a "no".
-type PlatformOperatorCheck func(context.Context) (bool, error)
+// UnclaimedReaderCheck answers whether the caller reads the events of a
+// project nobody has claimed yet: the project's own secret, so the agent that
+// built it can debug it before the claim (on-ramp.md §1), or a platform
+// operator (ADR 075), who reads every project's (ADR 049 §4). The events gate
+// asks it only of a project that exists and is unclaimed, so it may read; a
+// failure is the request's, never a "no".
+type UnclaimedReaderCheck func(context.Context) (bool, error)
 
 // ListEventsResponse is a cursor page of events.
 type ListEventsResponse struct {
@@ -75,8 +77,8 @@ func NewEventService(v2Pool *DB, platformProjectID string) *EventService {
 	return &EventService{v2Pool: v2Pool, platformProjectID: platformProjectID, scanBudget: eventScanBudget}
 }
 
-// List returns events for a claimed project, the platform project, or, to a
-// platform operator, any project, with optional filters and keyset pagination
+// List returns events for a claimed project, the platform project, or, to its
+// own secret or a platform operator, an unclaimed project, with optional filters and keyset pagination
 // on (created_at, id). Any other project yields an empty page.
 //
 // Every list is read as ranges of an index, each no further than the page or
@@ -91,7 +93,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		return nil, domain.ErrEventInvalid("project_id is required", nil)
 	}
 
-	visible, err := s.projectEventsVisible(ctx, req.ProjectID, req.PlatformOperator)
+	visible, err := s.projectEventsVisible(ctx, req.ProjectID, req.UnclaimedReader)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +142,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 // Get loads one event by (project_id, id). A miss, and any event of a project
 // whose events List does not show (projectEventsVisible), is not found (no
 // existence leak).
-func (s *EventService) Get(ctx context.Context, projectID, id string, operator PlatformOperatorCheck) (_ *domain.Event, err error) {
+func (s *EventService) Get(ctx context.Context, projectID, id string, operator UnclaimedReaderCheck) (_ *domain.Event, err error) {
 	ctx, end := startSpan(ctx, "EventService.Get")
 	defer end(&err)
 
@@ -169,13 +171,14 @@ func (s *EventService) Get(ctx context.Context, projectID, id string, operator P
 	return event, nil
 }
 
-// projectEventsVisible implements the ADR 049 §4 pre-claim gate: a project's
-// events are visible once it holds an active owning-team grant (ADR 046). The
-// platform project never does, but has its admins from the start, so its
-// events are always visible. A platform operator sees every project's, and is
-// asked only about a project that exists and is unclaimed, so no other read
-// pays for the question. A project that is gone shows nothing to anyone.
-func (s *EventService) projectEventsVisible(ctx context.Context, projectID string, operator PlatformOperatorCheck) (bool, error) {
+// projectEventsVisible implements the ADR 049 §4 pre-claim gate, as
+// on-ramp.md §1 amends it: a project's events are visible once it holds an
+// active owning-team grant (ADR 046). The platform project never does, but has
+// its admins from the start, so its events are always visible. Before the
+// claim the project's own secret and a platform operator see them, asked only
+// about a project that exists and is unclaimed, so no other read pays for the
+// question. A project that is gone shows nothing to anyone.
+func (s *EventService) projectEventsVisible(ctx context.Context, projectID string, operator UnclaimedReaderCheck) (bool, error) {
 	if s.platformProjectID != "" && projectID == s.platformProjectID {
 		return true, nil
 	}

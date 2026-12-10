@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -14,18 +15,18 @@ import (
 )
 
 const (
-	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
+	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at)
+VALUES (?, ?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
 	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
-RETURNING id, name, password_hash_policy, created_at, updated_at`
+RETURNING id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at`
 
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at FROM projects`
+	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at FROM projects`
 
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
@@ -54,7 +55,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
 		var createdNano, updatedNano int64
 		if err := tx.QueryRow(ctx, createProjectStmt,
-			project.ID, project.Name, nullBytesArg(policy), now, now,
+			project.ID, project.Name, nullBytesArg(policy), now, now, nullUnixNano(project.ClaimWindowEndsAt),
 		).Scan(&project.ID, &createdNano, &updatedNano); err != nil {
 			return wrapError(err)
 		}
@@ -135,10 +136,12 @@ func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project
 	var (
 		policyStr            sql.NullString
 		createdNano, updNano int64
+		windowEndNano        sql.NullInt64
 	)
-	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &windowEndNano); err != nil {
 		return err
 	}
+	project.ClaimWindowEndsAt = timePtrFromNullUnixNano(windowEndNano)
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
 	if err != nil {
 		return err
@@ -204,10 +207,12 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 	var (
 		policyStr            sql.NullString
 		createdNano, updNano int64
+		windowEndNano        sql.NullInt64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &windowEndNano}, extra...)...); err != nil {
 		return nil, err
 	}
+	project.ClaimWindowEndsAt = timePtrFromNullUnixNano(windowEndNano)
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
 	if err != nil {
 		return nil, fmt.Errorf("decode password_hash_policy: %w", err)
@@ -223,7 +228,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at, (")
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM projects WHERE id = ")
 	c.WriteArg(id)
@@ -285,3 +290,51 @@ var projectSchema = database.NewSchema(map[domain.ProjectField]database.FieldBin
 		Coerce:   database.CoerceTime,
 	},
 })
+
+const (
+	setProjectClaimWindowEndStmt = `UPDATE projects SET claim_window_ends_at = ? WHERE id = ?`
+	getProjectClaimWindowEndStmt = `SELECT claim_window_ends_at FROM projects WHERE id = ?`
+	listLapsedProjectIDsStmt     = `SELECT id FROM projects WHERE claim_window_ends_at < ? ORDER BY claim_window_ends_at, id LIMIT ?`
+)
+
+// SetProjectClaimWindowEnd implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error {
+	res, err := ps.client.Exec(ctx, setProjectClaimWindowEndStmt, nullUnixNano(end), id)
+	if err != nil {
+		return wrapError(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return wrapError(err)
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// GetProjectClaimWindowEnd implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error) {
+	var end sql.NullInt64
+	if err := wrapError(ps.client.QueryRow(ctx, getProjectClaimWindowEndStmt, id).Scan(&end)); err != nil {
+		return nil, err
+	}
+	return timePtrFromNullUnixNano(end), nil
+}
+
+// ListLapsedProjectIDs implements [service.ProjectStatements].
+func (ps projectStatements) ListLapsedProjectIDs(ctx context.Context, endedBefore time.Time, limit int) ([]string, error) {
+	rows, err := ps.client.Query(ctx, listLapsedProjectIDsStmt, endedBefore.UnixNano(), limit)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	ids, err := collectRows(rows, func(rows *sql.Rows) (string, error) {
+		var id string
+		return id, rows.Scan(&id)
+	})
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return ids, nil
+}

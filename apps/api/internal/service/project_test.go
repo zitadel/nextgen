@@ -137,16 +137,20 @@ func TestProjectService_Create(t *testing.T) {
 			expectedOrigins: make([]domain.Origin, 0),
 		},
 		{
-			name:        "ok — with preview origins",
+			name:        "ok — with loopback origins",
 			projectName: "test",
 			origins: []domain.Origin{
-				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
-				{Pattern: "https://*--acme.netlify.app", Kind: domain.OriginKindPreview},
+				{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary},
+				{Pattern: "http://*.localhost:5173", Kind: domain.OriginKindPreview},
 			},
 			seedDefaults: true,
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
 				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, p *domain.Project) error {
+						// Nobody owns it, so its claim window starts now.
+						if assert.NotNil(t, p.ClaimWindowEndsAt) {
+							assert.WithinDuration(t, time.Now().Add(domain.ClaimWindow), *p.ClaimWindowEndsAt, time.Minute)
+						}
 						p.ID = "proj_generated"
 						return nil
 					},
@@ -161,9 +165,21 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 			},
 			expectedOrigins: []domain.Origin{
-				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
-				{Pattern: "https://*--acme.netlify.app", Kind: domain.OriginKindPreview},
+				{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary},
+				{Pattern: "http://*.localhost:5173", Kind: domain.OriginKindPreview},
 			},
+		},
+		{
+			// A project nobody owns serves only loopback origins until a
+			// person claims it (on-ramp.md §1).
+			name:        "an origin that is not loopback needs a claim",
+			projectName: "test",
+			origins: []domain.Origin{
+				{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary},
+				{Pattern: "https://shop.example.com", Kind: domain.OriginKindPrimary},
+			},
+			setupMocks: func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:    domain.ErrClaimOriginNeedsClaim(""),
 		},
 		{
 			name:         "ok — skip fallback defaults",

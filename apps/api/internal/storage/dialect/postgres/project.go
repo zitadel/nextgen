@@ -14,7 +14,7 @@ import (
 	storageproject "github.com/zitadel/nextgen/internal/storage/project"
 )
 
-const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at`
+const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy, claim_window_ends_at) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at`
 
 type projectStatements struct{ statement }
 
@@ -35,7 +35,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	}
 	origins := domain.NormalizeOrigins(project.Origins)
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, policy).
+		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, policy, project.ClaimWindowEndsAt).
 			Scan(&project.ID, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at FROM zitadel_nextgen.projects"
+	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at FROM zitadel_nextgen.projects"
 
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
 	// second caller waits here, then reads the first one's result. A plain SELECT
@@ -99,7 +99,7 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
+	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at`
 	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
@@ -109,7 +109,7 @@ const (
 func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.Project) error {
 	var policy []byte
 	if err := wrapError(ps.client.QueryRow(ctx, updateProjectStmt, project.ID, project.Name).
-		Scan(&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt)); err != nil {
+		Scan(&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &project.ClaimWindowEndsAt)); err != nil {
 		return err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -189,7 +189,7 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var policy []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &project.ClaimWindowEndsAt}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -205,7 +205,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, claim_window_ends_at, (")
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM zitadel_nextgen.projects WHERE id = ")
 	c.WriteArg(id)
@@ -267,4 +267,44 @@ var projectSchema = database.NewSchema(map[domain.ProjectField]database.FieldBin
 func (ps projectStatements) LockProject(ctx context.Context, id string) error {
 	var locked string
 	return wrapError(ps.client.QueryRow(ctx, lockProjectStmt, id).Scan(&locked))
+}
+
+const (
+	setProjectClaimWindowEndStmt = `UPDATE zitadel_nextgen.projects SET claim_window_ends_at = $2 WHERE id = $1`
+	getProjectClaimWindowEndStmt = `SELECT claim_window_ends_at FROM zitadel_nextgen.projects WHERE id = $1`
+	listLapsedProjectIDsStmt     = `SELECT id FROM zitadel_nextgen.projects WHERE claim_window_ends_at < $1 ORDER BY claim_window_ends_at, id LIMIT $2`
+)
+
+// SetProjectClaimWindowEnd implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error {
+	tag, err := ps.client.Exec(ctx, setProjectClaimWindowEndStmt, id, end)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// GetProjectClaimWindowEnd implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error) {
+	var end *time.Time
+	if err := wrapError(ps.client.QueryRow(ctx, getProjectClaimWindowEndStmt, id).Scan(&end)); err != nil {
+		return nil, err
+	}
+	return end, nil
+}
+
+// ListLapsedProjectIDs implements [service.ProjectStatements].
+func (ps projectStatements) ListLapsedProjectIDs(ctx context.Context, endedBefore time.Time, limit int) ([]string, error) {
+	rows, err := ps.client.Query(ctx, listLapsedProjectIDsStmt, endedBefore, limit)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return ids, nil
 }

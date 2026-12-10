@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/ianlancetaylor/jsonschema"
 
@@ -142,6 +143,15 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	// Nobody owns it until a person claims it, so it serves only loopback
+	// origins, and it stops when its claim window ends (on-ramp.md §1).
+	for _, origin := range project.Origins {
+		if !domain.IsLoopbackOrigin(origin.Pattern) {
+			return nil, domain.ErrClaimOriginNeedsClaim(origin.Pattern)
+		}
+	}
+	windowEnd := time.Now().UTC().Add(domain.ClaimWindow)
+	project.ClaimWindowEndsAt = &windowEnd
 	return s.create(ctx, project, seedDefaults, nil)
 }
 

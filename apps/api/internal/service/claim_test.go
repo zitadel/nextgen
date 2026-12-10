@@ -85,6 +85,7 @@ func TestClaimService_Init(t *testing.T) {
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements, captured **domain.ClaimChallenge) {
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetOpenChallenge(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().CreateChallenge(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, entity *domain.ClaimChallenge) error {
 						*captured = entity
@@ -97,10 +98,10 @@ func TestClaimService_Init(t *testing.T) {
 				assert.Equal(t, "proj_1", captured.ProjectID)
 				assert.Equal(t, "secret_hash_1", captured.InitiatingSecretHash)
 				assert.Equal(t, domain.ClaimChallengeStatusPending, captured.Status)
-				assert.WithinDuration(t, time.Now().Add(domain.ClaimChallengeTTL), captured.ExpiresAt, 2*time.Second)
+				// The challenge lives as long as the claim window.
+				assert.WithinDuration(t, time.Now().Add(domain.ClaimWindow), captured.ExpiresAt, 2*time.Second)
+				assert.Equal(t, "enc:"+got.ChallengeID, captured.TokenEncrypted)
 				assert.Equal(t, captured.ExpiresAt, got.ExpiresAt)
-				// The clock, not a read, sets this one, so it stamps UTC itself.
-				assert.Equal(t, time.UTC, got.ExpiresAt.Location())
 				wantQuery := url.Values{"challenge_id": {got.ChallengeID}, "project_id": {"proj_1"}}.Encode()
 				assert.Equal(t, claimConsoleBase+"/claim?"+wantQuery, got.ClaimURL)
 			},
@@ -143,6 +144,7 @@ func TestClaimService_Init(t *testing.T) {
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements, _ **domain.ClaimChallenge) {
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetOpenChallenge(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().CreateChallenge(gomock.Any(), gomock.Any()).Return(errors.New("boom"))
 			},
 			wantErr: domain.ErrInternal(nil),
@@ -189,6 +191,7 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	stmts.EXPECT().GetOpenChallenge(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 	var created *domain.ClaimChallenge
 	var event *domain.Event
 	gomock.InOrder(
@@ -202,7 +205,7 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 		}),
 	)
 
-	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
+	got, err := service.NewClaimService(service.NewPool(pool), claimKeys(ctrl), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
 	require.NoError(t, err)
 
 	require.NotNil(t, event)
@@ -239,7 +242,8 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 			a.CreatedAt = time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 			return nil
 		})
-	var granted, completed *domain.Event
+	stmts.EXPECT().SetProjectClaimWindowEnd(gomock.Any(), "proj_1", nil).Return(nil)
+	var granted, completed, updated *domain.Event
 	gomock.InOrder(
 		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 			granted = ev
@@ -249,9 +253,13 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 			completed = ev
 			return nil
 		}),
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			updated = ev
+			return nil
+		}),
 	)
 
-	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).
+	got, err := service.NewClaimService(service.NewPool(pool), claimKeys(ctrl), claimConsoleBase, claimPlatformProjID).
 		Complete(t.Context(), "proj_1", claimToken, "usr_1")
 	require.NoError(t, err)
 	require.Equal(t, "team_1", got.TeamID)
@@ -268,6 +276,11 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	assert.Equal(t, claimTokenID, *completed.EntityID)
 	require.NotNil(t, completed.TeamID)
 	assert.Equal(t, "team_1", *completed.TeamID)
+
+	// The project now has an owner, and no claim window.
+	require.NotNil(t, updated)
+	assert.Equal(t, domain.EventTypeProjectUpdated, updated.EventType)
+	assert.JSONEq(t, `{"owning_team_id":"team_1"}`, string(updated.Payload))
 	require.NotNil(t, completed.ActorID)
 	assert.Equal(t, "usr_1", *completed.ActorID)
 	require.NotNil(t, completed.ActorType)
@@ -662,6 +675,25 @@ func TestClaimService_Complete(t *testing.T) {
 	}
 }
 
+// claimCrypter stands in for a project's secret key: it marks what it
+// encrypts, so a test can read the token a challenge stores.
+type claimCrypter struct{}
+
+func (claimCrypter) Encrypt(plain string) (string, error) { return "enc:" + plain, nil }
+func (claimCrypter) Decrypt(enc string) (string, error) {
+	plain, ok := strings.CutPrefix(enc, "enc:")
+	if !ok {
+		return "", errors.New("not encrypted by claimCrypter")
+	}
+	return plain, nil
+}
+
+func claimKeys(ctrl *gomock.Controller) service.KeyService {
+	keys := servicemocks.NewMockKeyService(ctrl)
+	keys.EXPECT().GetProjectCrypter(gomock.Any(), gomock.Any(), domain.EncryptionKeyPurposeSecret).Return(claimCrypter{}, nil).AnyTimes()
+	return keys
+}
+
 func newMockedClaimService(t *testing.T, setupStmt func(*servicemocks.MockAllStatements)) service.ClaimService {
 	t.Helper()
 
@@ -678,9 +710,11 @@ func newMockedClaimService(t *testing.T, setupStmt func(*servicemocks.MockAllSta
 		AnyTimes()
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// A completed claim ends the project's window.
+	statements.EXPECT().SetProjectClaimWindowEnd(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	setupStmt(statements)
 
-	return service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID)
+	return service.NewClaimService(service.NewPool(pool), claimKeys(ctrl), claimConsoleBase, claimPlatformProjID)
 }
 
 func TestClaimService_Window(t *testing.T) {

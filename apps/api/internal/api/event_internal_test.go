@@ -36,10 +36,11 @@ func TestEventsAccessRow(t *testing.T) {
 		domain.ErrEventPermissionDenied().Code)
 }
 
-// The events gate's question about an unclaimed project (ADR 049 §4) reads
-// only for a session homed in the platform project, and marks an operator's
-// read on the request's events (ADR 075 §5).
-func TestEventsPlatformOperator(t *testing.T) {
+// The events gate's question about an unclaimed project (ADR 049 §4, as
+// on-ramp.md §1 amends it) answers yes to the project's own secret, reads only
+// for a session homed in the platform project, and marks an operator's read
+// on the request's events (ADR 075 §5).
+func TestEventsUnclaimedReader(t *testing.T) {
 	t.Parallel()
 
 	request := func(t *testing.T, scope ScopeContext) context.Context {
@@ -52,7 +53,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(true))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsUnclaimedReader("proj_customer")(ctx)
 		require.NoError(t, err)
 		assert.True(t, operator)
 		assert.NotNil(t, audit.AuthorizationFromContext(ctx))
@@ -63,7 +64,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(false))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsUnclaimedReader("proj_customer")(ctx)
 		require.NoError(t, err)
 		assert.False(t, operator)
 		assert.Nil(t, audit.AuthorizationFromContext(ctx))
@@ -73,12 +74,26 @@ func TestEventsPlatformOperator(t *testing.T) {
 	homedElsewhere.ProjectID, homedElsewhere.PlatformProjectID = "proj_customer", ""
 	noPlatformProject := operatorScope
 	noPlatformProject.PlatformProjectID = ""
-	for name, scope := range map[string]ScopeContext{
-		"the project's own secret": {
+	t.Run("the project's own secret reads, without a read", func(t *testing.T) {
+		t.Parallel()
+		h, _ := operatorHandler(t, nil)
+
+		reader, err := h.eventsUnclaimedReader("proj_customer")(request(t, ScopeContext{
 			ProjectID:     "proj_customer",
 			Scope:         []string{"project.write", "project.read"},
 			PrincipalType: domain.AuthzPrincipalTypeSKProj,
 			PrincipalID:   "proj_customer",
+		}))
+		require.NoError(t, err)
+		assert.True(t, reader)
+	})
+
+	for name, scope := range map[string]ScopeContext{
+		"another project's secret": {
+			ProjectID:     "proj_other",
+			Scope:         []string{"project.write", "project.read"},
+			PrincipalType: domain.AuthzPrincipalTypeSKProj,
+			PrincipalID:   "proj_other",
 		},
 		"a session homed elsewhere":                  homedElsewhere,
 		"a session where no platform project is set": noPlatformProject,
@@ -87,7 +102,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 			t.Parallel()
 			h, _ := operatorHandler(t, nil)
 
-			operator, err := h.eventsPlatformOperator(request(t, scope))
+			operator, err := h.eventsUnclaimedReader("proj_customer")(request(t, scope))
 			require.NoError(t, err)
 			assert.False(t, operator)
 		})

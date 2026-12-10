@@ -13,13 +13,106 @@ const (
 	PrefixClaimChallenge ResourcePrefix = "claim_challenge"
 )
 
-// ClaimChallengeTTL is the challenge lifetime (ADR 046 §3).
-const ClaimChallengeTTL = 10 * time.Minute
-
 // ClaimWindow is how long after creation an unclaimed project can still be
-// claimed (the epic's 14-day lifetime, enforced at claim time; ADR 046
-// §Non-goals records that nothing deletes the project when it closes).
+// claimed. A claim challenge lives as long as the window: it expires when the
+// window ends (docs/design/api/on-ramp.md §1, amending ADR 046 §3's ten
+// minutes).
 const ClaimWindow = 14 * 24 * time.Hour
+
+// ClaimGrace is how long a project stays stopped after its claim window ended
+// unclaimed before the claims.lapse job deletes it (on-ramp.md §1).
+const ClaimGrace = 7 * 24 * time.Hour
+
+// ClaimStatus is where an anonymously created project is in its claim
+// lifecycle, as getProject reports it.
+type ClaimStatus string
+
+const (
+	// ClaimStatusUnclaimed: created without a credential, window still open.
+	ClaimStatusUnclaimed ClaimStatus = "unclaimed"
+	// ClaimStatusClaimed: owned by a team, or never needed a claim (created
+	// for a person, the platform project).
+	ClaimStatusClaimed ClaimStatus = "claimed"
+	// ClaimStatusStopped: the window ended unclaimed; the project answers
+	// claim.project_stopped until the job deletes it.
+	ClaimStatusStopped ClaimStatus = "stopped"
+)
+
+// ProjectClaim is a project's claim lifecycle at one instant.
+type ProjectClaim struct {
+	Status ClaimStatus
+	// WindowEndsAt and DeletesAt are set while the project is unclaimed or
+	// stopped, and zero once it is claimed.
+	WindowEndsAt time.Time
+	DeletesAt    time.Time
+}
+
+// Claim reports the project's claim lifecycle at now. The window column is the
+// lifecycle's own record: set when the project was created without a
+// credential, cleared when a person claimed it.
+func (p *Project) Claim(now time.Time) ProjectClaim {
+	if p.ClaimWindowEndsAt == nil {
+		return ProjectClaim{Status: ClaimStatusClaimed}
+	}
+	end := *p.ClaimWindowEndsAt
+	claim := ProjectClaim{Status: ClaimStatusUnclaimed, WindowEndsAt: end, DeletesAt: end.Add(ClaimGrace)}
+	if !now.Before(end) {
+		claim.Status = ClaimStatusStopped
+	}
+	return claim
+}
+
+// CheckRunning refuses a request to a project whose claim window ended
+// unclaimed (claim.project_stopped).
+func (p *Project) CheckRunning(now time.Time) error {
+	if claim := p.Claim(now); claim.Status == ClaimStatusStopped {
+		return ErrClaimProjectStopped(claim.WindowEndsAt, claim.DeletesAt)
+	}
+	return nil
+}
+
+// ErrClaimRequired answers an operation that needs a claimed project, on an
+// unclaimed one (on-ramp.md §1). Its details carry the link a person opens to
+// claim; after the claim the caller sends the same request again.
+func ErrClaimRequired(details ClaimRequiredDetails) Error {
+	return newError(PrefixClaim.ErrorCodePrefix("required"), "A person must claim this project first.", details, nil)
+}
+
+// ClaimRequiredDetails is the details body of claim.required.
+type ClaimRequiredDetails struct {
+	ClaimURL    string    `json:"claim_url"`
+	ChallengeID string    `json:"challenge_id"`
+	ExpiresAt   time.Time `json:"expires_at"`
+}
+
+// ErrClaimOriginNeedsClaim refuses a non-loopback origin on a project created
+// without a credential: it only serves loopback origins until a person claims
+// it (on-ramp.md §1).
+func ErrClaimOriginNeedsClaim(origin string) Error {
+	return newError(
+		PrefixClaim.ErrorCodePrefix("origin_needs_claim"),
+		"A project created without an account serves only loopback origins (localhost, 127.0.0.1, [::1]) until a person claims it; add "+origin+" after the claim.",
+		map[string]string{"origin": origin},
+		nil,
+	)
+}
+
+// ErrClaimProjectStopped answers every request to a project whose claim window
+// ended unclaimed, except getProject and getProjectClaimWindow.
+func ErrClaimProjectStopped(windowEndedAt, deletesAt time.Time) Error {
+	return newError(
+		PrefixClaim.ErrorCodePrefix("project_stopped"),
+		"The project was not claimed within its claim window and is stopped; it is deleted at deletes_at.",
+		ClaimStoppedDetails{WindowEndedAt: windowEndedAt, DeletesAt: deletesAt},
+		nil,
+	)
+}
+
+// ClaimStoppedDetails is the details body of claim.project_stopped.
+type ClaimStoppedDetails struct {
+	WindowEndedAt time.Time `json:"window_ended_at"`
+	DeletesAt     time.Time `json:"deletes_at"`
+}
 
 // NewClaimChallengeToken mints the plaintext challenge token and the stored
 // challenge id (handoff-token pattern, ADR 046 §3): 128 bits of crypto/rand,
@@ -150,6 +243,10 @@ type ClaimChallenge struct {
 	Status               ClaimChallengeStatus
 	ExpiresAt            time.Time
 	CreatedAt            time.Time
+	// TokenEncrypted is the plaintext token, encrypted with the project's
+	// secret key, so the open challenge's link can be handed out again
+	// (one open challenge per project, on-ramp.md §1).
+	TokenEncrypted string
 	// CorrelationID is the chain of requests the claim takes: the init that
 	// created the challenge, the polls for its status and the completion in
 	// the browser join it (ADR 048, amendment of 2026-11-26). Empty for a
