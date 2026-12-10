@@ -1361,6 +1361,18 @@ func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (
 	return r, ht.ErrNotImplemented
 }
 
+// GetTeamConnection implements getTeamConnection operation.
+//
+// Returns the team's own OIDC sign-in, without its client secret, and the redirect URIs to register at
+// the provider.
+//
+// A team without one answers `404 team.connection_not_found`.
+//
+// GET /teams/{team_id}/connection
+func (UnimplementedHandler) GetTeamConnection(ctx context.Context, params GetTeamConnectionParams) (r GetTeamConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetUser implements getUser operation.
 //
 // Returns a user by ID, with the attributes its schema defines.
@@ -2438,6 +2450,31 @@ func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, r
 //
 // POST /search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetTeamConnection implements setTeamConnection operation.
+//
+// Connects the team to its own OIDC identity provider, such as a business customer's Okta, or changes
+// that connection. It is live when the call returns: no login config change and no release.
+//
+// A flow step that sets `team_connections` offers the team's connection to the people of the team: to
+// a sign-in whose page hints the team (`hint.team_id` on createFlow), and to one that knows an email
+// in one of the connection's `domains`. A person new to the project gets an account owned by the team
+// and becomes an active member of it, only when their email is in one of the `domains`. An existing
+// account with the same email is never linked by the match: the person proves the account another way
+// first. A returning person reaches the account linked to their subject at the provider.
+//
+// The connection's document is an identity provider connection (`idp_id`) with the slug
+// `team.<team_id>`: every change appends a revision, and `issuer` is fixed for its life
+// (`idp.field_immutable`). The client secret is write-only and stored encrypted: required the first
+// time, kept when left out after that.
+//
+// Adding or changing a connection lets people in, so the caller needs to write identity providers on
+// the team's project (`idp.write`).
+//
+// PUT /teams/{team_id}/connection
+func (UnimplementedHandler) SetTeamConnection(ctx context.Context, req *SetTeamConnectionRequest, params SetTeamConnectionParams) (r SetTeamConnectionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

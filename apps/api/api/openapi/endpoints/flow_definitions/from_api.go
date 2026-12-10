@@ -53,6 +53,7 @@ func stepFromAPI(step api.FlowDefinitionStep) (domain.FlowDefinitionStep, error)
 		SSOProviders: slices.Clone(step.GetSSOProviders()),
 		Transitions:  transitions,
 	}
+	out.TeamConnections = step.GetTeamConnections().Or(false)
 	if value, ok := step.GetOnSuccess().Get(); ok {
 		onSuccess, err := domain.FlowOnSuccessString(string(value))
 		if err != nil {

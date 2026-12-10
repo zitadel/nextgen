@@ -11,7 +11,11 @@ properties:
       most 254 characters, as the flow's cookie carries it.
   team_id:
     type: string
-    description: Scopes flow resolution to a team.
+    maxLength: 64
+    description: |
+      The team the sign-in is for. A step with `team_connections` offers
+      this team's own connection (`setTeamConnection`), whatever email the
+      person types.
   user_schema_id:
     type: string
     description: Scopes to a specific user type, the `objectType` of a user schema.

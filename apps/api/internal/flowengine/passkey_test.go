@@ -962,7 +962,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterTakenWithoutOwner(t *testing.T)
 			name: "owner of another schema",
 			expect: func(w *flowTestWorld) {
 				w.ssoIdentities.EXPECT().
-					FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, "email", passkeyConflictEmail).
+					FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, gomock.Any(), "email", passkeyConflictEmail).
 					Return("", domain.ErrSSOOwnerOtherSchema)
 			},
 		},

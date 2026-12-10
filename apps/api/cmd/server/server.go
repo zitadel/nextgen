@@ -374,6 +374,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
 	idpConnectionService := service.NewIDPConnectionService(serviceDBPool, schemaValidator)
+	teamConnectionService := service.NewTeamConnectionService(serviceDBPool, schemaValidator, keyService)
 	applicationService := service.NewApplicationService(serviceDBPool, schemaValidator, secrets.NewRandomSecretGenerator(), variableService, keyService)
 	deploymentService := service.NewDeploymentService(serviceDBPool, variableService)
 	eventService := service.NewEventService(serviceDBPool, cfg.Platform.ResolvedProjectID())
@@ -513,24 +514,26 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:   secretScopes,
-		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
-		DB:             serviceDBPool,
-		Schemas:        storageSchemaResolver,
-		SchemaStore:    schemaStore,
-		AuthAttempts:   authAttemptSvc,
-		AuthRequests:   authRequestService,
-		Clients:        clientDirectory,
-		Users:          userService,
-		IDPConnections: idpConnectionService,
-		Keys:           keyService,
-		Variables:      variableService,
-		Hashers:        projectHashers,
-		Passwords:      passwordPolicy,
-		Protection:     signupProtection,
-		HTTPClient:     egressClient,
+		SecretScopes:    secretScopes,
+		NoConsentSkip:   !cfg.OAuth.ConsentSkip,
+		DB:              serviceDBPool,
+		Schemas:         storageSchemaResolver,
+		SchemaStore:     schemaStore,
+		AuthAttempts:    authAttemptSvc,
+		AuthRequests:    authRequestService,
+		Clients:         clientDirectory,
+		Users:           userService,
+		IDPConnections:  idpConnectionService,
+		Keys:            keyService,
+		Variables:       variableService,
+		Hashers:         projectHashers,
+		Passwords:       passwordPolicy,
+		Protection:      signupProtection,
+		HTTPClient:      egressClient,
+		TeamConnections: teamConnectionService,
 	})
-	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
+	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient).
+		WithTeamConnections(teamConnectionService)
 
 	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
@@ -655,6 +658,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithDestinationService(service.NewDestinationService(serviceDBPool, keyService)).
+			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).

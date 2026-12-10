@@ -1,0 +1,76 @@
+type: object
+description: A team's own OIDC sign-in. The client secret is never returned.
+required:
+  - team_id
+  - idp_id
+  - revision_id
+  - slug
+  - template
+  - display_name
+  - issuer
+  - client_id
+  - client_secret_set
+  - domains
+  - enabled
+  - scopes
+  - redirect_uris
+  - created_at
+  - updated_at
+properties:
+  team_id:
+    type: string
+    description: The team the connection belongs to.
+  idp_id:
+    type: string
+    description: |
+      The identity provider connection that holds the connection's document;
+      `getIdp` reads it and `listIdpRevisions` its history.
+  revision_id:
+    type: string
+    description: The connection's newest revision, the one new sign-ins use.
+  slug:
+    type: string
+    description: The connection's slug, `team.` followed by the team's id. Sign-in names the provider by it.
+  template:
+    type: string
+    description: The kind of provider.
+  display_name:
+    type: string
+    description: Shown on the sign-in button.
+  issuer:
+    type: string
+    description: The provider's issuer.
+  client_id:
+    type: string
+    description: The client id registered at the provider.
+  client_secret_set:
+    type: boolean
+    description: Whether a client secret is stored. Always true for a stored connection.
+  domains:
+    type: array
+    items:
+      type: string
+    description: The email domains the connection answers for, lowercase and sorted.
+  enabled:
+    type: boolean
+    description: Whether people sign in through the connection.
+  scopes:
+    type: array
+    items:
+      type: string
+    description: The scopes asked of the provider.
+  redirect_uris:
+    type: array
+    items:
+      type: string
+    description: |
+      The redirect URIs to register at the provider, one per primary origin
+      of the project. Empty while the project has no primary origin.
+  created_at:
+    type: string
+    format: date-time
+    description: When the team's connection was first set.
+  updated_at:
+    type: string
+    format: date-time
+    description: When it was last set.

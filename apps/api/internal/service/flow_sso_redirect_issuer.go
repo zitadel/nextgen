@@ -24,6 +24,29 @@ type FlowSSORedirectIssuer struct {
 	// httpClient is the hardened egress client; discovery fetches a
 	// tenant-authored URL (ADR 061).
 	httpClient *http.Client
+	// teams serves teams' own connections, which no release pins; nil, none
+	// is found.
+	teams *TeamConnectionService
+}
+
+// WithTeamConnections lets the issuer start sign-ins through teams' own
+// connections, at their newest revision.
+func (i *FlowSSORedirectIssuer) WithTeamConnections(teams *TeamConnectionService) *FlowSSORedirectIssuer {
+	i.teams = teams
+	return i
+}
+
+// ssoConnection is the revision a sign-in through slug uses: a team's own
+// connection's newest one while it is live, else the one the request's
+// release pins.
+func ssoConnection(ctx context.Context, connections IDPConnectionService, teams *TeamConnectionService, projectID, slug string) (*domain.IDPConnection, error) {
+	if !domain.IsTeamConnectionSlug(slug) {
+		return pinnedIDPConnection(ctx, connections, projectID, slug)
+	}
+	if teams == nil {
+		return nil, domain.ErrIDPConnectionNotFound()
+	}
+	return teams.LiveConnection(ctx, projectID, slug)
 }
 
 func NewFlowSSORedirectIssuer(connections IDPConnectionService, attempts AuthAttemptService, keys KeyService, variables VariableService, httpClient *http.Client) *FlowSSORedirectIssuer {
@@ -33,7 +56,7 @@ func NewFlowSSORedirectIssuer(connections IDPConnectionService, attempts AuthAtt
 var _ flowengine.SSORedirectIssuer = (*FlowSSORedirectIssuer)(nil)
 
 func (i *FlowSSORedirectIssuer) Issue(ctx context.Context, in flowengine.IssueSSORedirectInput) (flowengine.SSORedirectOutput, error) {
-	connection, err := pinnedIDPConnection(ctx, i.connections, in.ProjectID, in.ProviderSlug)
+	connection, err := ssoConnection(ctx, i.connections, i.teams, in.ProjectID, in.ProviderSlug)
 	if err != nil {
 		return flowengine.SSORedirectOutput{}, err
 	}

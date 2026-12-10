@@ -40303,6 +40303,7 @@ type Event struct {
 	SessionDeletedEvent                 SessionDeletedEvent
 	SessionEstablishedEvent             SessionEstablishedEvent
 	SessionExpiredEvent                 SessionExpiredEvent
+	TeamConnectionUpdatedEvent          TeamConnectionUpdatedEvent
 	TeamCreatedEvent                    TeamCreatedEvent
 	TeamDeactivatedEvent                TeamDeactivatedEvent
 	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
@@ -40377,6 +40378,7 @@ const (
 	SessionDeletedEventEvent                 EventType = "session.deleted"
 	SessionEstablishedEventEvent             EventType = "session.established"
 	SessionExpiredEventEvent                 EventType = "session.expired"
+	TeamConnectionUpdatedEventEvent          EventType = "team.connection.updated"
 	TeamCreatedEventEvent                    EventType = "team.created"
 	TeamDeactivatedEventEvent                EventType = "team.deactivated"
 	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
@@ -40573,6 +40575,9 @@ func (s Event) IsSessionEstablishedEvent() bool { return s.Type == SessionEstabl
 
 // IsSessionExpiredEvent reports whether Event is SessionExpiredEvent.
 func (s Event) IsSessionExpiredEvent() bool { return s.Type == SessionExpiredEventEvent }
+
+// IsTeamConnectionUpdatedEvent reports whether Event is TeamConnectionUpdatedEvent.
+func (s Event) IsTeamConnectionUpdatedEvent() bool { return s.Type == TeamConnectionUpdatedEventEvent }
 
 // IsTeamCreatedEvent reports whether Event is TeamCreatedEvent.
 func (s Event) IsTeamCreatedEvent() bool { return s.Type == TeamCreatedEventEvent }
@@ -41780,6 +41785,27 @@ func (s Event) GetSessionExpiredEvent() (v SessionExpiredEvent, ok bool) {
 func NewSessionExpiredEventEvent(v SessionExpiredEvent) Event {
 	var s Event
 	s.SetSessionExpiredEvent(v)
+	return s
+}
+
+// SetTeamConnectionUpdatedEvent sets Event to TeamConnectionUpdatedEvent.
+func (s *Event) SetTeamConnectionUpdatedEvent(v TeamConnectionUpdatedEvent) {
+	s.Type = TeamConnectionUpdatedEventEvent
+	s.TeamConnectionUpdatedEvent = v
+}
+
+// GetTeamConnectionUpdatedEvent returns TeamConnectionUpdatedEvent and true boolean if Event is TeamConnectionUpdatedEvent.
+func (s Event) GetTeamConnectionUpdatedEvent() (v TeamConnectionUpdatedEvent, ok bool) {
+	if !s.IsTeamConnectionUpdatedEvent() {
+		return v, false
+	}
+	return s.TeamConnectionUpdatedEvent, true
+}
+
+// NewTeamConnectionUpdatedEventEvent returns new Event from TeamConnectionUpdatedEvent.
+func NewTeamConnectionUpdatedEventEvent(v TeamConnectionUpdatedEvent) Event {
+	var s Event
+	s.SetTeamConnectionUpdatedEvent(v)
 	return s
 }
 
@@ -44547,6 +44573,14 @@ type FlowDefinitionStep struct {
 	// rendered step the client receives carries the resolved `{id, name, template}` objects instead. A
 	// step offers at most 20 providers.
 	SSOProviders []string `json:"sso_providers"`
+	// Offers, beside `sso_providers`, the sign-in of the team the flow is for: the enabled connection of
+	// the team the page hints (`hint.team_id` on createFlow), else of the team whose connection answers
+	// for the domain of the email the flow knows (the request's `login_hint`, or the email typed on an
+	// earlier step). Teams' connections are written at runtime (setTeamConnection), so the flow names
+	// none: it opts in once, and each new customer's connection is offered without a change to the login
+	// config. A step that sets it routes `sso_authenticated`, as one with `sso_providers` does. Absent
+	// means false.
+	TeamConnections OptBool `json:"team_connections"`
 	// Server-side mutation to execute when this step completes successfully. Runs after field validation
 	// passes, before the transition fires.
 	//
@@ -44606,6 +44640,11 @@ func (s *FlowDefinitionStep) GetSSOProviders() []string {
 	return s.SSOProviders
 }
 
+// GetTeamConnections returns the value of TeamConnections.
+func (s *FlowDefinitionStep) GetTeamConnections() OptBool {
+	return s.TeamConnections
+}
+
 // GetOnSuccess returns the value of OnSuccess.
 func (s *FlowDefinitionStep) GetOnSuccess() OptFlowDefinitionStepOnSuccess {
 	return s.OnSuccess
@@ -44644,6 +44683,11 @@ func (s *FlowDefinitionStep) SetGates(val OptFlowDefinitionStepGates) {
 // SetSSOProviders sets the value of SSOProviders.
 func (s *FlowDefinitionStep) SetSSOProviders(val []string) {
 	s.SSOProviders = val
+}
+
+// SetTeamConnections sets the value of TeamConnections.
+func (s *FlowDefinitionStep) SetTeamConnections(val OptBool) {
+	s.TeamConnections = val
 }
 
 // SetOnSuccess sets the value of OnSuccess.
@@ -44970,7 +45014,8 @@ type FlowHint struct {
 	// anyone can craft starts no identifier lookup. An authorization request's `login_hint` takes its
 	// place. At most 254 characters, as the flow's cookie carries it.
 	LoginName OptString `json:"login_name"`
-	// Scopes flow resolution to a team.
+	// The team the sign-in is for. A step with `team_connections` offers this team's own connection
+	// (`setTeamConnection`), whatever email the person types.
 	TeamID OptString `json:"team_id"`
 	// Scopes to a specific user type, the `objectType` of a user schema.
 	UserSchemaID OptString `json:"user_schema_id"`
@@ -58794,6 +58839,367 @@ func (*GetSessionNotFound) getSessionRes() {}
 type GetSessionUnauthorized ErrorDetails
 
 func (*GetSessionUnauthorized) getSessionRes() {}
+
+// GetTeamConnectionErrorResponse represents sum type.
+type GetTeamConnectionErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   GetTeamConnectionErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	IdpNotFound            IdpNotFound
+	IdpPermissionDenied    IdpPermissionDenied
+	Internal               Internal
+	NotImplemented         NotImplemented
+	ReqInvalid             ReqInvalid
+	TeamConnectionNotFound TeamConnectionNotFound
+	TeamTeamNotFound       TeamTeamNotFound
+	TeamPermissionDenied   TeamPermissionDenied
+	Unavailable            Unavailable
+}
+
+// GetTeamConnectionErrorResponseType is oneOf type of GetTeamConnectionErrorResponse.
+type GetTeamConnectionErrorResponseType string
+
+// Possible values for GetTeamConnectionErrorResponseType.
+const (
+	AuthScopeInsufficientGetTeamConnectionErrorResponse  GetTeamConnectionErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetTeamConnectionErrorResponse       GetTeamConnectionErrorResponseType = "auth.unauthorized"
+	IdpNotFoundGetTeamConnectionErrorResponse            GetTeamConnectionErrorResponseType = "idp.not_found"
+	IdpPermissionDeniedGetTeamConnectionErrorResponse    GetTeamConnectionErrorResponseType = "idp.permission_denied"
+	InternalGetTeamConnectionErrorResponse               GetTeamConnectionErrorResponseType = "internal"
+	NotImplementedGetTeamConnectionErrorResponse         GetTeamConnectionErrorResponseType = "not_implemented"
+	ReqInvalidGetTeamConnectionErrorResponse             GetTeamConnectionErrorResponseType = "req.invalid"
+	TeamConnectionNotFoundGetTeamConnectionErrorResponse GetTeamConnectionErrorResponseType = "team.connection_not_found"
+	TeamTeamNotFoundGetTeamConnectionErrorResponse       GetTeamConnectionErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedGetTeamConnectionErrorResponse   GetTeamConnectionErrorResponseType = "team.permission_denied"
+	UnavailableGetTeamConnectionErrorResponse            GetTeamConnectionErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether GetTeamConnectionErrorResponse is AuthScopeInsufficient.
+func (s GetTeamConnectionErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetTeamConnectionErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetTeamConnectionErrorResponse is AuthUnauthorized.
+func (s GetTeamConnectionErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetTeamConnectionErrorResponse
+}
+
+// IsIdpNotFound reports whether GetTeamConnectionErrorResponse is IdpNotFound.
+func (s GetTeamConnectionErrorResponse) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundGetTeamConnectionErrorResponse
+}
+
+// IsIdpPermissionDenied reports whether GetTeamConnectionErrorResponse is IdpPermissionDenied.
+func (s GetTeamConnectionErrorResponse) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedGetTeamConnectionErrorResponse
+}
+
+// IsInternal reports whether GetTeamConnectionErrorResponse is Internal.
+func (s GetTeamConnectionErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetTeamConnectionErrorResponse
+}
+
+// IsNotImplemented reports whether GetTeamConnectionErrorResponse is NotImplemented.
+func (s GetTeamConnectionErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetTeamConnectionErrorResponse
+}
+
+// IsReqInvalid reports whether GetTeamConnectionErrorResponse is ReqInvalid.
+func (s GetTeamConnectionErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetTeamConnectionErrorResponse
+}
+
+// IsTeamConnectionNotFound reports whether GetTeamConnectionErrorResponse is TeamConnectionNotFound.
+func (s GetTeamConnectionErrorResponse) IsTeamConnectionNotFound() bool {
+	return s.Type == TeamConnectionNotFoundGetTeamConnectionErrorResponse
+}
+
+// IsTeamTeamNotFound reports whether GetTeamConnectionErrorResponse is TeamTeamNotFound.
+func (s GetTeamConnectionErrorResponse) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundGetTeamConnectionErrorResponse
+}
+
+// IsTeamPermissionDenied reports whether GetTeamConnectionErrorResponse is TeamPermissionDenied.
+func (s GetTeamConnectionErrorResponse) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedGetTeamConnectionErrorResponse
+}
+
+// IsUnavailable reports whether GetTeamConnectionErrorResponse is Unavailable.
+func (s GetTeamConnectionErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetTeamConnectionErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetTeamConnectionErrorResponse to AuthScopeInsufficient.
+func (s *GetTeamConnectionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetTeamConnectionErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetTeamConnectionErrorResponse is AuthScopeInsufficient.
+func (s GetTeamConnectionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetTeamConnectionErrorResponse(v AuthScopeInsufficient) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetTeamConnectionErrorResponse to AuthUnauthorized.
+func (s *GetTeamConnectionErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetTeamConnectionErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetTeamConnectionErrorResponse is AuthUnauthorized.
+func (s GetTeamConnectionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetTeamConnectionErrorResponse(v AuthUnauthorized) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetIdpNotFound sets GetTeamConnectionErrorResponse to IdpNotFound.
+func (s *GetTeamConnectionErrorResponse) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundGetTeamConnectionErrorResponse
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if GetTeamConnectionErrorResponse is IdpNotFound.
+func (s GetTeamConnectionErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from IdpNotFound.
+func NewIdpNotFoundGetTeamConnectionErrorResponse(v IdpNotFound) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets GetTeamConnectionErrorResponse to IdpPermissionDenied.
+func (s *GetTeamConnectionErrorResponse) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedGetTeamConnectionErrorResponse
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetTeamConnectionErrorResponse is IdpPermissionDenied.
+func (s GetTeamConnectionErrorResponse) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from IdpPermissionDenied.
+func NewIdpPermissionDeniedGetTeamConnectionErrorResponse(v IdpPermissionDenied) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+// SetInternal sets GetTeamConnectionErrorResponse to Internal.
+func (s *GetTeamConnectionErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetTeamConnectionErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetTeamConnectionErrorResponse is Internal.
+func (s GetTeamConnectionErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from Internal.
+func NewInternalGetTeamConnectionErrorResponse(v Internal) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetTeamConnectionErrorResponse to NotImplemented.
+func (s *GetTeamConnectionErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetTeamConnectionErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetTeamConnectionErrorResponse is NotImplemented.
+func (s GetTeamConnectionErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from NotImplemented.
+func NewNotImplementedGetTeamConnectionErrorResponse(v NotImplemented) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetTeamConnectionErrorResponse to ReqInvalid.
+func (s *GetTeamConnectionErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetTeamConnectionErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetTeamConnectionErrorResponse is ReqInvalid.
+func (s GetTeamConnectionErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from ReqInvalid.
+func NewReqInvalidGetTeamConnectionErrorResponse(v ReqInvalid) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetTeamConnectionNotFound sets GetTeamConnectionErrorResponse to TeamConnectionNotFound.
+func (s *GetTeamConnectionErrorResponse) SetTeamConnectionNotFound(v TeamConnectionNotFound) {
+	s.Type = TeamConnectionNotFoundGetTeamConnectionErrorResponse
+	s.TeamConnectionNotFound = v
+}
+
+// GetTeamConnectionNotFound returns TeamConnectionNotFound and true boolean if GetTeamConnectionErrorResponse is TeamConnectionNotFound.
+func (s GetTeamConnectionErrorResponse) GetTeamConnectionNotFound() (v TeamConnectionNotFound, ok bool) {
+	if !s.IsTeamConnectionNotFound() {
+		return v, false
+	}
+	return s.TeamConnectionNotFound, true
+}
+
+// NewTeamConnectionNotFoundGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from TeamConnectionNotFound.
+func NewTeamConnectionNotFoundGetTeamConnectionErrorResponse(v TeamConnectionNotFound) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetTeamConnectionNotFound(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets GetTeamConnectionErrorResponse to TeamTeamNotFound.
+func (s *GetTeamConnectionErrorResponse) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundGetTeamConnectionErrorResponse
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if GetTeamConnectionErrorResponse is TeamTeamNotFound.
+func (s GetTeamConnectionErrorResponse) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from TeamTeamNotFound.
+func NewTeamTeamNotFoundGetTeamConnectionErrorResponse(v TeamTeamNotFound) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets GetTeamConnectionErrorResponse to TeamPermissionDenied.
+func (s *GetTeamConnectionErrorResponse) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedGetTeamConnectionErrorResponse
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if GetTeamConnectionErrorResponse is TeamPermissionDenied.
+func (s GetTeamConnectionErrorResponse) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from TeamPermissionDenied.
+func NewTeamPermissionDeniedGetTeamConnectionErrorResponse(v TeamPermissionDenied) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+// SetUnavailable sets GetTeamConnectionErrorResponse to Unavailable.
+func (s *GetTeamConnectionErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetTeamConnectionErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetTeamConnectionErrorResponse is Unavailable.
+func (s GetTeamConnectionErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from Unavailable.
+func NewUnavailableGetTeamConnectionErrorResponse(v Unavailable) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetTeamConnectionErrorResponseStatusCode wraps GetTeamConnectionErrorResponse with StatusCode.
+type GetTeamConnectionErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetTeamConnectionErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetTeamConnectionErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetTeamConnectionErrorResponseStatusCode) GetResponse() GetTeamConnectionErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetTeamConnectionErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetTeamConnectionErrorResponseStatusCode) SetResponse(val GetTeamConnectionErrorResponse) {
+	s.Response = val
+}
+
+func (*GetTeamConnectionErrorResponseStatusCode) getTeamConnectionRes() {}
+
+type GetTeamConnectionForbidden ErrorDetails
+
+func (*GetTeamConnectionForbidden) getTeamConnectionRes() {}
+
+type GetTeamConnectionNotFound ErrorDetails
+
+func (*GetTeamConnectionNotFound) getTeamConnectionRes() {}
+
+type GetTeamConnectionUnauthorized ErrorDetails
+
+func (*GetTeamConnectionUnauthorized) getTeamConnectionRes() {}
 
 // GetTeamErrorResponse represents sum type.
 type GetTeamErrorResponse struct {
@@ -93224,6 +93630,74 @@ func (o OptNilString) Or(d string) string {
 	return d
 }
 
+// NewOptNilTeamConnectionUpdatedEventActorType returns new OptNilTeamConnectionUpdatedEventActorType with value set to v.
+func NewOptNilTeamConnectionUpdatedEventActorType(v TeamConnectionUpdatedEventActorType) OptNilTeamConnectionUpdatedEventActorType {
+	return OptNilTeamConnectionUpdatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilTeamConnectionUpdatedEventActorType is optional nullable TeamConnectionUpdatedEventActorType.
+type OptNilTeamConnectionUpdatedEventActorType struct {
+	Value TeamConnectionUpdatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilTeamConnectionUpdatedEventActorType was set.
+func (o OptNilTeamConnectionUpdatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilTeamConnectionUpdatedEventActorType) Reset() {
+	var v TeamConnectionUpdatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilTeamConnectionUpdatedEventActorType) SetTo(v TeamConnectionUpdatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilTeamConnectionUpdatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilTeamConnectionUpdatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v TeamConnectionUpdatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilTeamConnectionUpdatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilTeamConnectionUpdatedEventActorType) Get() (v TeamConnectionUpdatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilTeamConnectionUpdatedEventActorType) Or(d TeamConnectionUpdatedEventActorType) TeamConnectionUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilTeamCreatedEventActorType returns new OptNilTeamCreatedEventActorType with value set to v.
 func NewOptNilTeamCreatedEventActorType(v TeamCreatedEventActorType) OptNilTeamCreatedEventActorType {
 	return OptNilTeamCreatedEventActorType{
@@ -98936,6 +99410,144 @@ func (o OptSessionProofToken) Or(d SessionProofToken) SessionProofToken {
 	return d
 }
 
+// NewOptSetTeamConnectionRequestClaimMapping returns new OptSetTeamConnectionRequestClaimMapping with value set to v.
+func NewOptSetTeamConnectionRequestClaimMapping(v SetTeamConnectionRequestClaimMapping) OptSetTeamConnectionRequestClaimMapping {
+	return OptSetTeamConnectionRequestClaimMapping{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSetTeamConnectionRequestClaimMapping is optional SetTeamConnectionRequestClaimMapping.
+type OptSetTeamConnectionRequestClaimMapping struct {
+	Value SetTeamConnectionRequestClaimMapping
+	Set   bool
+}
+
+// IsSet returns true if OptSetTeamConnectionRequestClaimMapping was set.
+func (o OptSetTeamConnectionRequestClaimMapping) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSetTeamConnectionRequestClaimMapping) Reset() {
+	var v SetTeamConnectionRequestClaimMapping
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSetTeamConnectionRequestClaimMapping) SetTo(v SetTeamConnectionRequestClaimMapping) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSetTeamConnectionRequestClaimMapping) Get() (v SetTeamConnectionRequestClaimMapping, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSetTeamConnectionRequestClaimMapping) Or(d SetTeamConnectionRequestClaimMapping) SetTeamConnectionRequestClaimMapping {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSetTeamConnectionRequestTemplate returns new OptSetTeamConnectionRequestTemplate with value set to v.
+func NewOptSetTeamConnectionRequestTemplate(v SetTeamConnectionRequestTemplate) OptSetTeamConnectionRequestTemplate {
+	return OptSetTeamConnectionRequestTemplate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSetTeamConnectionRequestTemplate is optional SetTeamConnectionRequestTemplate.
+type OptSetTeamConnectionRequestTemplate struct {
+	Value SetTeamConnectionRequestTemplate
+	Set   bool
+}
+
+// IsSet returns true if OptSetTeamConnectionRequestTemplate was set.
+func (o OptSetTeamConnectionRequestTemplate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSetTeamConnectionRequestTemplate) Reset() {
+	var v SetTeamConnectionRequestTemplate
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSetTeamConnectionRequestTemplate) SetTo(v SetTeamConnectionRequestTemplate) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSetTeamConnectionRequestTemplate) Get() (v SetTeamConnectionRequestTemplate, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSetTeamConnectionRequestTemplate) Or(d SetTeamConnectionRequestTemplate) SetTeamConnectionRequestTemplate {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSetTeamConnectionRequestVerifiedClaims returns new OptSetTeamConnectionRequestVerifiedClaims with value set to v.
+func NewOptSetTeamConnectionRequestVerifiedClaims(v SetTeamConnectionRequestVerifiedClaims) OptSetTeamConnectionRequestVerifiedClaims {
+	return OptSetTeamConnectionRequestVerifiedClaims{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSetTeamConnectionRequestVerifiedClaims is optional SetTeamConnectionRequestVerifiedClaims.
+type OptSetTeamConnectionRequestVerifiedClaims struct {
+	Value SetTeamConnectionRequestVerifiedClaims
+	Set   bool
+}
+
+// IsSet returns true if OptSetTeamConnectionRequestVerifiedClaims was set.
+func (o OptSetTeamConnectionRequestVerifiedClaims) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSetTeamConnectionRequestVerifiedClaims) Reset() {
+	var v SetTeamConnectionRequestVerifiedClaims
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSetTeamConnectionRequestVerifiedClaims) SetTo(v SetTeamConnectionRequestVerifiedClaims) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSetTeamConnectionRequestVerifiedClaims) Get() (v SetTeamConnectionRequestVerifiedClaims, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSetTeamConnectionRequestVerifiedClaims) Or(d SetTeamConnectionRequestVerifiedClaims) SetTeamConnectionRequestVerifiedClaims {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSortDirection returns new OptSortDirection with value set to v.
 func NewOptSortDirection(v SortDirection) OptSortDirection {
 	return OptSortDirection{
@@ -99114,6 +99726,236 @@ func (o OptTeamAlreadyExistsDetails) Get() (v TeamAlreadyExistsDetails, ok bool)
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamAlreadyExistsDetails) Or(d TeamAlreadyExistsDetails) TeamAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamConnectionDomainTakenDetails returns new OptTeamConnectionDomainTakenDetails with value set to v.
+func NewOptTeamConnectionDomainTakenDetails(v TeamConnectionDomainTakenDetails) OptTeamConnectionDomainTakenDetails {
+	return OptTeamConnectionDomainTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionDomainTakenDetails is optional TeamConnectionDomainTakenDetails.
+type OptTeamConnectionDomainTakenDetails struct {
+	Value TeamConnectionDomainTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionDomainTakenDetails was set.
+func (o OptTeamConnectionDomainTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionDomainTakenDetails) Reset() {
+	var v TeamConnectionDomainTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionDomainTakenDetails) SetTo(v TeamConnectionDomainTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionDomainTakenDetails) Get() (v TeamConnectionDomainTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionDomainTakenDetails) Or(d TeamConnectionDomainTakenDetails) TeamConnectionDomainTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamConnectionInvalidDetails returns new OptTeamConnectionInvalidDetails with value set to v.
+func NewOptTeamConnectionInvalidDetails(v TeamConnectionInvalidDetails) OptTeamConnectionInvalidDetails {
+	return OptTeamConnectionInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionInvalidDetails is optional TeamConnectionInvalidDetails.
+type OptTeamConnectionInvalidDetails struct {
+	Value TeamConnectionInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionInvalidDetails was set.
+func (o OptTeamConnectionInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionInvalidDetails) Reset() {
+	var v TeamConnectionInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionInvalidDetails) SetTo(v TeamConnectionInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionInvalidDetails) Get() (v TeamConnectionInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionInvalidDetails) Or(d TeamConnectionInvalidDetails) TeamConnectionInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamConnectionNotFoundDetails returns new OptTeamConnectionNotFoundDetails with value set to v.
+func NewOptTeamConnectionNotFoundDetails(v TeamConnectionNotFoundDetails) OptTeamConnectionNotFoundDetails {
+	return OptTeamConnectionNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionNotFoundDetails is optional TeamConnectionNotFoundDetails.
+type OptTeamConnectionNotFoundDetails struct {
+	Value TeamConnectionNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionNotFoundDetails was set.
+func (o OptTeamConnectionNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionNotFoundDetails) Reset() {
+	var v TeamConnectionNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionNotFoundDetails) SetTo(v TeamConnectionNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionNotFoundDetails) Get() (v TeamConnectionNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionNotFoundDetails) Or(d TeamConnectionNotFoundDetails) TeamConnectionNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamConnectionSecretRequiredDetails returns new OptTeamConnectionSecretRequiredDetails with value set to v.
+func NewOptTeamConnectionSecretRequiredDetails(v TeamConnectionSecretRequiredDetails) OptTeamConnectionSecretRequiredDetails {
+	return OptTeamConnectionSecretRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionSecretRequiredDetails is optional TeamConnectionSecretRequiredDetails.
+type OptTeamConnectionSecretRequiredDetails struct {
+	Value TeamConnectionSecretRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionSecretRequiredDetails was set.
+func (o OptTeamConnectionSecretRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionSecretRequiredDetails) Reset() {
+	var v TeamConnectionSecretRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionSecretRequiredDetails) SetTo(v TeamConnectionSecretRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionSecretRequiredDetails) Get() (v TeamConnectionSecretRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionSecretRequiredDetails) Or(d TeamConnectionSecretRequiredDetails) TeamConnectionSecretRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamConnectionUpdatedEventDelegationType returns new OptTeamConnectionUpdatedEventDelegationType with value set to v.
+func NewOptTeamConnectionUpdatedEventDelegationType(v TeamConnectionUpdatedEventDelegationType) OptTeamConnectionUpdatedEventDelegationType {
+	return OptTeamConnectionUpdatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionUpdatedEventDelegationType is optional TeamConnectionUpdatedEventDelegationType.
+type OptTeamConnectionUpdatedEventDelegationType struct {
+	Value TeamConnectionUpdatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionUpdatedEventDelegationType was set.
+func (o OptTeamConnectionUpdatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionUpdatedEventDelegationType) Reset() {
+	var v TeamConnectionUpdatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionUpdatedEventDelegationType) SetTo(v TeamConnectionUpdatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionUpdatedEventDelegationType) Get() (v TeamConnectionUpdatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionUpdatedEventDelegationType) Or(d TeamConnectionUpdatedEventDelegationType) TeamConnectionUpdatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -128753,6 +129595,1048 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
 
+type SetTeamConnectionBadRequest ErrorDetails
+
+func (*SetTeamConnectionBadRequest) setTeamConnectionRes() {}
+
+type SetTeamConnectionConflict ErrorDetails
+
+func (*SetTeamConnectionConflict) setTeamConnectionRes() {}
+
+// SetTeamConnectionErrorResponse represents sum type.
+type SetTeamConnectionErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                         SetTeamConnectionErrorResponseType
+	AuthCsrfInvalid              AuthCsrfInvalid
+	AuthScopeInsufficient        AuthScopeInsufficient
+	AuthUnauthorized             AuthUnauthorized
+	EncKeyDecryptFailed          EncKeyDecryptFailed
+	EncKeyEncryptFailed          EncKeyEncryptFailed
+	EncKeyNotFound               EncKeyNotFound
+	EvtInvalid                   EvtInvalid
+	IdpFieldImmutable            IdpFieldImmutable
+	IdpNotFound                  IdpNotFound
+	IdpPermissionDenied          IdpPermissionDenied
+	IdpRevisionConflict          IdpRevisionConflict
+	IdpEndpointCleartext         IdpEndpointCleartext
+	IdpEndpointsPartial          IdpEndpointsPartial
+	IdpProtocolBlockMissing      IdpProtocolBlockMissing
+	IdpScopesMissingOpenid       IdpScopesMissingOpenid
+	Internal                     Internal
+	TknInvalid                   TknInvalid
+	NotImplemented               NotImplemented
+	ReqInvalid                   ReqInvalid
+	EncKeyUnknownAlg             EncKeyUnknownAlg
+	TeamConnectionDomainTaken    TeamConnectionDomainTaken
+	TeamConnectionInvalid        TeamConnectionInvalid
+	TeamConnectionSecretRequired TeamConnectionSecretRequired
+	TeamTeamNotFound             TeamTeamNotFound
+	TeamPermissionDenied         TeamPermissionDenied
+	TeamProjectNotFound          TeamProjectNotFound
+	Unavailable                  Unavailable
+}
+
+// SetTeamConnectionErrorResponseType is oneOf type of SetTeamConnectionErrorResponse.
+type SetTeamConnectionErrorResponseType string
+
+// Possible values for SetTeamConnectionErrorResponseType.
+const (
+	AuthCsrfInvalidSetTeamConnectionErrorResponse              SetTeamConnectionErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientSetTeamConnectionErrorResponse        SetTeamConnectionErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundSetTeamConnectionErrorResponse               SetTeamConnectionErrorResponseType = "enc_key.not_found"
+	EvtInvalidSetTeamConnectionErrorResponse                   SetTeamConnectionErrorResponseType = "evt.invalid"
+	IdpFieldImmutableSetTeamConnectionErrorResponse            SetTeamConnectionErrorResponseType = "idp.field_immutable"
+	IdpNotFoundSetTeamConnectionErrorResponse                  SetTeamConnectionErrorResponseType = "idp.not_found"
+	IdpPermissionDeniedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "idp.permission_denied"
+	IdpRevisionConflictSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "idp.revision_conflict"
+	IdpEndpointCleartextSetTeamConnectionErrorResponse         SetTeamConnectionErrorResponseType = "idp.endpoint_cleartext"
+	IdpEndpointsPartialSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "idp.endpoints_partial"
+	IdpProtocolBlockMissingSetTeamConnectionErrorResponse      SetTeamConnectionErrorResponseType = "idp.protocol_block_missing"
+	IdpScopesMissingOpenidSetTeamConnectionErrorResponse       SetTeamConnectionErrorResponseType = "idp.scopes_missing_openid"
+	InternalSetTeamConnectionErrorResponse                     SetTeamConnectionErrorResponseType = "internal"
+	TknInvalidSetTeamConnectionErrorResponse                   SetTeamConnectionErrorResponseType = "tkn.invalid"
+	NotImplementedSetTeamConnectionErrorResponse               SetTeamConnectionErrorResponseType = "not_implemented"
+	ReqInvalidSetTeamConnectionErrorResponse                   SetTeamConnectionErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "enc_key.unknown_alg"
+	TeamConnectionDomainTakenSetTeamConnectionErrorResponse    SetTeamConnectionErrorResponseType = "team.connection_domain_taken"
+	TeamConnectionInvalidSetTeamConnectionErrorResponse        SetTeamConnectionErrorResponseType = "team.connection_invalid"
+	TeamConnectionSecretRequiredSetTeamConnectionErrorResponse SetTeamConnectionErrorResponseType = "team.connection_secret_required"
+	TeamTeamNotFoundSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "team.team_not_found"
+	TeamPermissionDeniedSetTeamConnectionErrorResponse         SetTeamConnectionErrorResponseType = "team.permission_denied"
+	TeamProjectNotFoundSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "team.project_not_found"
+	UnavailableSetTeamConnectionErrorResponse                  SetTeamConnectionErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether SetTeamConnectionErrorResponse is AuthCsrfInvalid.
+func (s SetTeamConnectionErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSetTeamConnectionErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether SetTeamConnectionErrorResponse is AuthScopeInsufficient.
+func (s SetTeamConnectionErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetTeamConnectionErrorResponse
+}
+
+// IsAuthUnauthorized reports whether SetTeamConnectionErrorResponse is AuthUnauthorized.
+func (s SetTeamConnectionErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedSetTeamConnectionErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether SetTeamConnectionErrorResponse is EncKeyDecryptFailed.
+func (s SetTeamConnectionErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedSetTeamConnectionErrorResponse
+}
+
+// IsEncKeyEncryptFailed reports whether SetTeamConnectionErrorResponse is EncKeyEncryptFailed.
+func (s SetTeamConnectionErrorResponse) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedSetTeamConnectionErrorResponse
+}
+
+// IsEncKeyNotFound reports whether SetTeamConnectionErrorResponse is EncKeyNotFound.
+func (s SetTeamConnectionErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundSetTeamConnectionErrorResponse
+}
+
+// IsEvtInvalid reports whether SetTeamConnectionErrorResponse is EvtInvalid.
+func (s SetTeamConnectionErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidSetTeamConnectionErrorResponse
+}
+
+// IsIdpFieldImmutable reports whether SetTeamConnectionErrorResponse is IdpFieldImmutable.
+func (s SetTeamConnectionErrorResponse) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutableSetTeamConnectionErrorResponse
+}
+
+// IsIdpNotFound reports whether SetTeamConnectionErrorResponse is IdpNotFound.
+func (s SetTeamConnectionErrorResponse) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundSetTeamConnectionErrorResponse
+}
+
+// IsIdpPermissionDenied reports whether SetTeamConnectionErrorResponse is IdpPermissionDenied.
+func (s SetTeamConnectionErrorResponse) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedSetTeamConnectionErrorResponse
+}
+
+// IsIdpRevisionConflict reports whether SetTeamConnectionErrorResponse is IdpRevisionConflict.
+func (s SetTeamConnectionErrorResponse) IsIdpRevisionConflict() bool {
+	return s.Type == IdpRevisionConflictSetTeamConnectionErrorResponse
+}
+
+// IsIdpEndpointCleartext reports whether SetTeamConnectionErrorResponse is IdpEndpointCleartext.
+func (s SetTeamConnectionErrorResponse) IsIdpEndpointCleartext() bool {
+	return s.Type == IdpEndpointCleartextSetTeamConnectionErrorResponse
+}
+
+// IsIdpEndpointsPartial reports whether SetTeamConnectionErrorResponse is IdpEndpointsPartial.
+func (s SetTeamConnectionErrorResponse) IsIdpEndpointsPartial() bool {
+	return s.Type == IdpEndpointsPartialSetTeamConnectionErrorResponse
+}
+
+// IsIdpProtocolBlockMissing reports whether SetTeamConnectionErrorResponse is IdpProtocolBlockMissing.
+func (s SetTeamConnectionErrorResponse) IsIdpProtocolBlockMissing() bool {
+	return s.Type == IdpProtocolBlockMissingSetTeamConnectionErrorResponse
+}
+
+// IsIdpScopesMissingOpenid reports whether SetTeamConnectionErrorResponse is IdpScopesMissingOpenid.
+func (s SetTeamConnectionErrorResponse) IsIdpScopesMissingOpenid() bool {
+	return s.Type == IdpScopesMissingOpenidSetTeamConnectionErrorResponse
+}
+
+// IsInternal reports whether SetTeamConnectionErrorResponse is Internal.
+func (s SetTeamConnectionErrorResponse) IsInternal() bool {
+	return s.Type == InternalSetTeamConnectionErrorResponse
+}
+
+// IsTknInvalid reports whether SetTeamConnectionErrorResponse is TknInvalid.
+func (s SetTeamConnectionErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidSetTeamConnectionErrorResponse
+}
+
+// IsNotImplemented reports whether SetTeamConnectionErrorResponse is NotImplemented.
+func (s SetTeamConnectionErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedSetTeamConnectionErrorResponse
+}
+
+// IsReqInvalid reports whether SetTeamConnectionErrorResponse is ReqInvalid.
+func (s SetTeamConnectionErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidSetTeamConnectionErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether SetTeamConnectionErrorResponse is EncKeyUnknownAlg.
+func (s SetTeamConnectionErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgSetTeamConnectionErrorResponse
+}
+
+// IsTeamConnectionDomainTaken reports whether SetTeamConnectionErrorResponse is TeamConnectionDomainTaken.
+func (s SetTeamConnectionErrorResponse) IsTeamConnectionDomainTaken() bool {
+	return s.Type == TeamConnectionDomainTakenSetTeamConnectionErrorResponse
+}
+
+// IsTeamConnectionInvalid reports whether SetTeamConnectionErrorResponse is TeamConnectionInvalid.
+func (s SetTeamConnectionErrorResponse) IsTeamConnectionInvalid() bool {
+	return s.Type == TeamConnectionInvalidSetTeamConnectionErrorResponse
+}
+
+// IsTeamConnectionSecretRequired reports whether SetTeamConnectionErrorResponse is TeamConnectionSecretRequired.
+func (s SetTeamConnectionErrorResponse) IsTeamConnectionSecretRequired() bool {
+	return s.Type == TeamConnectionSecretRequiredSetTeamConnectionErrorResponse
+}
+
+// IsTeamTeamNotFound reports whether SetTeamConnectionErrorResponse is TeamTeamNotFound.
+func (s SetTeamConnectionErrorResponse) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundSetTeamConnectionErrorResponse
+}
+
+// IsTeamPermissionDenied reports whether SetTeamConnectionErrorResponse is TeamPermissionDenied.
+func (s SetTeamConnectionErrorResponse) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedSetTeamConnectionErrorResponse
+}
+
+// IsTeamProjectNotFound reports whether SetTeamConnectionErrorResponse is TeamProjectNotFound.
+func (s SetTeamConnectionErrorResponse) IsTeamProjectNotFound() bool {
+	return s.Type == TeamProjectNotFoundSetTeamConnectionErrorResponse
+}
+
+// IsUnavailable reports whether SetTeamConnectionErrorResponse is Unavailable.
+func (s SetTeamConnectionErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableSetTeamConnectionErrorResponse
+}
+
+// SetAuthCsrfInvalid sets SetTeamConnectionErrorResponse to AuthCsrfInvalid.
+func (s *SetTeamConnectionErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSetTeamConnectionErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetTeamConnectionErrorResponse is AuthCsrfInvalid.
+func (s SetTeamConnectionErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSetTeamConnectionErrorResponse(v AuthCsrfInvalid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets SetTeamConnectionErrorResponse to AuthScopeInsufficient.
+func (s *SetTeamConnectionErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetTeamConnectionErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetTeamConnectionErrorResponse is AuthScopeInsufficient.
+func (s SetTeamConnectionErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetTeamConnectionErrorResponse(v AuthScopeInsufficient) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets SetTeamConnectionErrorResponse to AuthUnauthorized.
+func (s *SetTeamConnectionErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedSetTeamConnectionErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if SetTeamConnectionErrorResponse is AuthUnauthorized.
+func (s SetTeamConnectionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedSetTeamConnectionErrorResponse(v AuthUnauthorized) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets SetTeamConnectionErrorResponse to EncKeyDecryptFailed.
+func (s *SetTeamConnectionErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedSetTeamConnectionErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if SetTeamConnectionErrorResponse is EncKeyDecryptFailed.
+func (s SetTeamConnectionErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedSetTeamConnectionErrorResponse(v EncKeyDecryptFailed) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets SetTeamConnectionErrorResponse to EncKeyEncryptFailed.
+func (s *SetTeamConnectionErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedSetTeamConnectionErrorResponse
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if SetTeamConnectionErrorResponse is EncKeyEncryptFailed.
+func (s SetTeamConnectionErrorResponse) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedSetTeamConnectionErrorResponse(v EncKeyEncryptFailed) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets SetTeamConnectionErrorResponse to EncKeyNotFound.
+func (s *SetTeamConnectionErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundSetTeamConnectionErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if SetTeamConnectionErrorResponse is EncKeyNotFound.
+func (s SetTeamConnectionErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundSetTeamConnectionErrorResponse(v EncKeyNotFound) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetEvtInvalid sets SetTeamConnectionErrorResponse to EvtInvalid.
+func (s *SetTeamConnectionErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidSetTeamConnectionErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if SetTeamConnectionErrorResponse is EvtInvalid.
+func (s SetTeamConnectionErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from EvtInvalid.
+func NewEvtInvalidSetTeamConnectionErrorResponse(v EvtInvalid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets SetTeamConnectionErrorResponse to IdpFieldImmutable.
+func (s *SetTeamConnectionErrorResponse) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutableSetTeamConnectionErrorResponse
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if SetTeamConnectionErrorResponse is IdpFieldImmutable.
+func (s SetTeamConnectionErrorResponse) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutableSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpFieldImmutable.
+func NewIdpFieldImmutableSetTeamConnectionErrorResponse(v IdpFieldImmutable) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIdpNotFound sets SetTeamConnectionErrorResponse to IdpNotFound.
+func (s *SetTeamConnectionErrorResponse) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundSetTeamConnectionErrorResponse
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if SetTeamConnectionErrorResponse is IdpNotFound.
+func (s SetTeamConnectionErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpNotFound.
+func NewIdpNotFoundSetTeamConnectionErrorResponse(v IdpNotFound) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets SetTeamConnectionErrorResponse to IdpPermissionDenied.
+func (s *SetTeamConnectionErrorResponse) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedSetTeamConnectionErrorResponse
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if SetTeamConnectionErrorResponse is IdpPermissionDenied.
+func (s SetTeamConnectionErrorResponse) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpPermissionDenied.
+func NewIdpPermissionDeniedSetTeamConnectionErrorResponse(v IdpPermissionDenied) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+// SetIdpRevisionConflict sets SetTeamConnectionErrorResponse to IdpRevisionConflict.
+func (s *SetTeamConnectionErrorResponse) SetIdpRevisionConflict(v IdpRevisionConflict) {
+	s.Type = IdpRevisionConflictSetTeamConnectionErrorResponse
+	s.IdpRevisionConflict = v
+}
+
+// GetIdpRevisionConflict returns IdpRevisionConflict and true boolean if SetTeamConnectionErrorResponse is IdpRevisionConflict.
+func (s SetTeamConnectionErrorResponse) GetIdpRevisionConflict() (v IdpRevisionConflict, ok bool) {
+	if !s.IsIdpRevisionConflict() {
+		return v, false
+	}
+	return s.IdpRevisionConflict, true
+}
+
+// NewIdpRevisionConflictSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpRevisionConflict.
+func NewIdpRevisionConflictSetTeamConnectionErrorResponse(v IdpRevisionConflict) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpRevisionConflict(v)
+	return s
+}
+
+// SetIdpEndpointCleartext sets SetTeamConnectionErrorResponse to IdpEndpointCleartext.
+func (s *SetTeamConnectionErrorResponse) SetIdpEndpointCleartext(v IdpEndpointCleartext) {
+	s.Type = IdpEndpointCleartextSetTeamConnectionErrorResponse
+	s.IdpEndpointCleartext = v
+}
+
+// GetIdpEndpointCleartext returns IdpEndpointCleartext and true boolean if SetTeamConnectionErrorResponse is IdpEndpointCleartext.
+func (s SetTeamConnectionErrorResponse) GetIdpEndpointCleartext() (v IdpEndpointCleartext, ok bool) {
+	if !s.IsIdpEndpointCleartext() {
+		return v, false
+	}
+	return s.IdpEndpointCleartext, true
+}
+
+// NewIdpEndpointCleartextSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpEndpointCleartext.
+func NewIdpEndpointCleartextSetTeamConnectionErrorResponse(v IdpEndpointCleartext) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpEndpointCleartext(v)
+	return s
+}
+
+// SetIdpEndpointsPartial sets SetTeamConnectionErrorResponse to IdpEndpointsPartial.
+func (s *SetTeamConnectionErrorResponse) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
+	s.Type = IdpEndpointsPartialSetTeamConnectionErrorResponse
+	s.IdpEndpointsPartial = v
+}
+
+// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if SetTeamConnectionErrorResponse is IdpEndpointsPartial.
+func (s SetTeamConnectionErrorResponse) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
+	if !s.IsIdpEndpointsPartial() {
+		return v, false
+	}
+	return s.IdpEndpointsPartial, true
+}
+
+// NewIdpEndpointsPartialSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpEndpointsPartial.
+func NewIdpEndpointsPartialSetTeamConnectionErrorResponse(v IdpEndpointsPartial) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpEndpointsPartial(v)
+	return s
+}
+
+// SetIdpProtocolBlockMissing sets SetTeamConnectionErrorResponse to IdpProtocolBlockMissing.
+func (s *SetTeamConnectionErrorResponse) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
+	s.Type = IdpProtocolBlockMissingSetTeamConnectionErrorResponse
+	s.IdpProtocolBlockMissing = v
+}
+
+// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if SetTeamConnectionErrorResponse is IdpProtocolBlockMissing.
+func (s SetTeamConnectionErrorResponse) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
+	if !s.IsIdpProtocolBlockMissing() {
+		return v, false
+	}
+	return s.IdpProtocolBlockMissing, true
+}
+
+// NewIdpProtocolBlockMissingSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpProtocolBlockMissing.
+func NewIdpProtocolBlockMissingSetTeamConnectionErrorResponse(v IdpProtocolBlockMissing) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpProtocolBlockMissing(v)
+	return s
+}
+
+// SetIdpScopesMissingOpenid sets SetTeamConnectionErrorResponse to IdpScopesMissingOpenid.
+func (s *SetTeamConnectionErrorResponse) SetIdpScopesMissingOpenid(v IdpScopesMissingOpenid) {
+	s.Type = IdpScopesMissingOpenidSetTeamConnectionErrorResponse
+	s.IdpScopesMissingOpenid = v
+}
+
+// GetIdpScopesMissingOpenid returns IdpScopesMissingOpenid and true boolean if SetTeamConnectionErrorResponse is IdpScopesMissingOpenid.
+func (s SetTeamConnectionErrorResponse) GetIdpScopesMissingOpenid() (v IdpScopesMissingOpenid, ok bool) {
+	if !s.IsIdpScopesMissingOpenid() {
+		return v, false
+	}
+	return s.IdpScopesMissingOpenid, true
+}
+
+// NewIdpScopesMissingOpenidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from IdpScopesMissingOpenid.
+func NewIdpScopesMissingOpenidSetTeamConnectionErrorResponse(v IdpScopesMissingOpenid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetIdpScopesMissingOpenid(v)
+	return s
+}
+
+// SetInternal sets SetTeamConnectionErrorResponse to Internal.
+func (s *SetTeamConnectionErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalSetTeamConnectionErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if SetTeamConnectionErrorResponse is Internal.
+func (s SetTeamConnectionErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from Internal.
+func NewInternalSetTeamConnectionErrorResponse(v Internal) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets SetTeamConnectionErrorResponse to TknInvalid.
+func (s *SetTeamConnectionErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidSetTeamConnectionErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if SetTeamConnectionErrorResponse is TknInvalid.
+func (s SetTeamConnectionErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TknInvalid.
+func NewTknInvalidSetTeamConnectionErrorResponse(v TknInvalid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetNotImplemented sets SetTeamConnectionErrorResponse to NotImplemented.
+func (s *SetTeamConnectionErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedSetTeamConnectionErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if SetTeamConnectionErrorResponse is NotImplemented.
+func (s SetTeamConnectionErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from NotImplemented.
+func NewNotImplementedSetTeamConnectionErrorResponse(v NotImplemented) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets SetTeamConnectionErrorResponse to ReqInvalid.
+func (s *SetTeamConnectionErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSetTeamConnectionErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if SetTeamConnectionErrorResponse is ReqInvalid.
+func (s SetTeamConnectionErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from ReqInvalid.
+func NewReqInvalidSetTeamConnectionErrorResponse(v ReqInvalid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets SetTeamConnectionErrorResponse to EncKeyUnknownAlg.
+func (s *SetTeamConnectionErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgSetTeamConnectionErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if SetTeamConnectionErrorResponse is EncKeyUnknownAlg.
+func (s SetTeamConnectionErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgSetTeamConnectionErrorResponse(v EncKeyUnknownAlg) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTeamConnectionDomainTaken sets SetTeamConnectionErrorResponse to TeamConnectionDomainTaken.
+func (s *SetTeamConnectionErrorResponse) SetTeamConnectionDomainTaken(v TeamConnectionDomainTaken) {
+	s.Type = TeamConnectionDomainTakenSetTeamConnectionErrorResponse
+	s.TeamConnectionDomainTaken = v
+}
+
+// GetTeamConnectionDomainTaken returns TeamConnectionDomainTaken and true boolean if SetTeamConnectionErrorResponse is TeamConnectionDomainTaken.
+func (s SetTeamConnectionErrorResponse) GetTeamConnectionDomainTaken() (v TeamConnectionDomainTaken, ok bool) {
+	if !s.IsTeamConnectionDomainTaken() {
+		return v, false
+	}
+	return s.TeamConnectionDomainTaken, true
+}
+
+// NewTeamConnectionDomainTakenSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamConnectionDomainTaken.
+func NewTeamConnectionDomainTakenSetTeamConnectionErrorResponse(v TeamConnectionDomainTaken) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamConnectionDomainTaken(v)
+	return s
+}
+
+// SetTeamConnectionInvalid sets SetTeamConnectionErrorResponse to TeamConnectionInvalid.
+func (s *SetTeamConnectionErrorResponse) SetTeamConnectionInvalid(v TeamConnectionInvalid) {
+	s.Type = TeamConnectionInvalidSetTeamConnectionErrorResponse
+	s.TeamConnectionInvalid = v
+}
+
+// GetTeamConnectionInvalid returns TeamConnectionInvalid and true boolean if SetTeamConnectionErrorResponse is TeamConnectionInvalid.
+func (s SetTeamConnectionErrorResponse) GetTeamConnectionInvalid() (v TeamConnectionInvalid, ok bool) {
+	if !s.IsTeamConnectionInvalid() {
+		return v, false
+	}
+	return s.TeamConnectionInvalid, true
+}
+
+// NewTeamConnectionInvalidSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamConnectionInvalid.
+func NewTeamConnectionInvalidSetTeamConnectionErrorResponse(v TeamConnectionInvalid) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamConnectionInvalid(v)
+	return s
+}
+
+// SetTeamConnectionSecretRequired sets SetTeamConnectionErrorResponse to TeamConnectionSecretRequired.
+func (s *SetTeamConnectionErrorResponse) SetTeamConnectionSecretRequired(v TeamConnectionSecretRequired) {
+	s.Type = TeamConnectionSecretRequiredSetTeamConnectionErrorResponse
+	s.TeamConnectionSecretRequired = v
+}
+
+// GetTeamConnectionSecretRequired returns TeamConnectionSecretRequired and true boolean if SetTeamConnectionErrorResponse is TeamConnectionSecretRequired.
+func (s SetTeamConnectionErrorResponse) GetTeamConnectionSecretRequired() (v TeamConnectionSecretRequired, ok bool) {
+	if !s.IsTeamConnectionSecretRequired() {
+		return v, false
+	}
+	return s.TeamConnectionSecretRequired, true
+}
+
+// NewTeamConnectionSecretRequiredSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamConnectionSecretRequired.
+func NewTeamConnectionSecretRequiredSetTeamConnectionErrorResponse(v TeamConnectionSecretRequired) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamConnectionSecretRequired(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets SetTeamConnectionErrorResponse to TeamTeamNotFound.
+func (s *SetTeamConnectionErrorResponse) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundSetTeamConnectionErrorResponse
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if SetTeamConnectionErrorResponse is TeamTeamNotFound.
+func (s SetTeamConnectionErrorResponse) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamTeamNotFound.
+func NewTeamTeamNotFoundSetTeamConnectionErrorResponse(v TeamTeamNotFound) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets SetTeamConnectionErrorResponse to TeamPermissionDenied.
+func (s *SetTeamConnectionErrorResponse) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedSetTeamConnectionErrorResponse
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if SetTeamConnectionErrorResponse is TeamPermissionDenied.
+func (s SetTeamConnectionErrorResponse) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamPermissionDenied.
+func NewTeamPermissionDeniedSetTeamConnectionErrorResponse(v TeamPermissionDenied) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+// SetTeamProjectNotFound sets SetTeamConnectionErrorResponse to TeamProjectNotFound.
+func (s *SetTeamConnectionErrorResponse) SetTeamProjectNotFound(v TeamProjectNotFound) {
+	s.Type = TeamProjectNotFoundSetTeamConnectionErrorResponse
+	s.TeamProjectNotFound = v
+}
+
+// GetTeamProjectNotFound returns TeamProjectNotFound and true boolean if SetTeamConnectionErrorResponse is TeamProjectNotFound.
+func (s SetTeamConnectionErrorResponse) GetTeamProjectNotFound() (v TeamProjectNotFound, ok bool) {
+	if !s.IsTeamProjectNotFound() {
+		return v, false
+	}
+	return s.TeamProjectNotFound, true
+}
+
+// NewTeamProjectNotFoundSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamProjectNotFound.
+func NewTeamProjectNotFoundSetTeamConnectionErrorResponse(v TeamProjectNotFound) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamProjectNotFound(v)
+	return s
+}
+
+// SetUnavailable sets SetTeamConnectionErrorResponse to Unavailable.
+func (s *SetTeamConnectionErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableSetTeamConnectionErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if SetTeamConnectionErrorResponse is Unavailable.
+func (s SetTeamConnectionErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from Unavailable.
+func NewUnavailableSetTeamConnectionErrorResponse(v Unavailable) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetTeamConnectionErrorResponseStatusCode wraps SetTeamConnectionErrorResponse with StatusCode.
+type SetTeamConnectionErrorResponseStatusCode struct {
+	StatusCode int
+	Response   SetTeamConnectionErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *SetTeamConnectionErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *SetTeamConnectionErrorResponseStatusCode) GetResponse() SetTeamConnectionErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *SetTeamConnectionErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SetTeamConnectionErrorResponseStatusCode) SetResponse(val SetTeamConnectionErrorResponse) {
+	s.Response = val
+}
+
+func (*SetTeamConnectionErrorResponseStatusCode) setTeamConnectionRes() {}
+
+type SetTeamConnectionForbidden ErrorDetails
+
+func (*SetTeamConnectionForbidden) setTeamConnectionRes() {}
+
+type SetTeamConnectionNotFound ErrorDetails
+
+func (*SetTeamConnectionNotFound) setTeamConnectionRes() {}
+
+// A team's own OIDC sign-in, such as a business customer's Okta. The whole connection is sent each
+// time, except `client_secret`, which is kept when it is left out.
+// Ref: #
+type SetTeamConnectionRequest struct {
+	// The kind of provider. It fills `claim_mapping` and `verified_claims` with the provider's standard
+	// claims when they are left out, and is a hint for rendering the sign-in button.
+	Template OptSetTeamConnectionRequestTemplate `json:"template"`
+	// Shown on the sign-in button. Defaults to the team's name.
+	DisplayName OptString `json:"display_name"`
+	// The provider's issuer, whose discovery document names its endpoints, such as
+	// `https://acme.okta.com`. Fixed for the life of the connection: a change is refused with
+	// `idp.field_immutable`, since it would point the people already linked at another provider's
+	// accounts.
+	Issuer string `json:"issuer"`
+	// The client id of the application registered at the provider.
+	ClientID string `json:"client_id"`
+	// The client secret of that application. It is stored encrypted and never returned. Required the first
+	// time; left out, the stored one is kept.
+	ClientSecret OptString `json:"client_secret"`
+	// The email domains the connection answers for, such as `acme.com`. A sign-in that knows the person's
+	// email is offered this team's connection when its domain is one of these, and the connection creates
+	// an account only for an email in one of them. A domain belongs to one team of the project; another
+	// team's domain is refused with `409 team.connection_domain_taken`. Domains are not proven by DNS yet:
+	// only a caller who may write identity providers sets them.
+	Domains []string `json:"domains"`
+	// Whether people sign in through the connection. Turned off, it is offered to no one, and neither new
+	// nor returning people sign in through it; their accounts and team memberships stay.
+	Enabled OptBool `json:"enabled"`
+	// Scopes asked of the provider; must contain `openid`. Defaults to `openid`, `profile` and `email`.
+	Scopes []string `json:"scopes"`
+	// Maps user schema properties to the provider's claims, as an identity provider's `claim_mapping`
+	// does. The template's mapping is used when left out (`email` from `email`).
+	ClaimMapping OptSetTeamConnectionRequestClaimMapping `json:"claim_mapping"`
+	// Maps a verifiable user schema property to the claim that says it is verified. The template's is used
+	// when left out: `email` from `email_verified`, or from `xms_edov` for `entra`, whose tokens carry no
+	// `email_verified` (the app registration adds `xms_edov` as an optional claim). A connection whose
+	// email is never verified creates no one.
+	VerifiedClaims OptSetTeamConnectionRequestVerifiedClaims `json:"verified_claims"`
+}
+
+// GetTemplate returns the value of Template.
+func (s *SetTeamConnectionRequest) GetTemplate() OptSetTeamConnectionRequestTemplate {
+	return s.Template
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *SetTeamConnectionRequest) GetDisplayName() OptString {
+	return s.DisplayName
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *SetTeamConnectionRequest) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetClientID returns the value of ClientID.
+func (s *SetTeamConnectionRequest) GetClientID() string {
+	return s.ClientID
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *SetTeamConnectionRequest) GetClientSecret() OptString {
+	return s.ClientSecret
+}
+
+// GetDomains returns the value of Domains.
+func (s *SetTeamConnectionRequest) GetDomains() []string {
+	return s.Domains
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *SetTeamConnectionRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// GetScopes returns the value of Scopes.
+func (s *SetTeamConnectionRequest) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetClaimMapping returns the value of ClaimMapping.
+func (s *SetTeamConnectionRequest) GetClaimMapping() OptSetTeamConnectionRequestClaimMapping {
+	return s.ClaimMapping
+}
+
+// GetVerifiedClaims returns the value of VerifiedClaims.
+func (s *SetTeamConnectionRequest) GetVerifiedClaims() OptSetTeamConnectionRequestVerifiedClaims {
+	return s.VerifiedClaims
+}
+
+// SetTemplate sets the value of Template.
+func (s *SetTeamConnectionRequest) SetTemplate(val OptSetTeamConnectionRequestTemplate) {
+	s.Template = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *SetTeamConnectionRequest) SetDisplayName(val OptString) {
+	s.DisplayName = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *SetTeamConnectionRequest) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *SetTeamConnectionRequest) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *SetTeamConnectionRequest) SetClientSecret(val OptString) {
+	s.ClientSecret = val
+}
+
+// SetDomains sets the value of Domains.
+func (s *SetTeamConnectionRequest) SetDomains(val []string) {
+	s.Domains = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *SetTeamConnectionRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *SetTeamConnectionRequest) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetClaimMapping sets the value of ClaimMapping.
+func (s *SetTeamConnectionRequest) SetClaimMapping(val OptSetTeamConnectionRequestClaimMapping) {
+	s.ClaimMapping = val
+}
+
+// SetVerifiedClaims sets the value of VerifiedClaims.
+func (s *SetTeamConnectionRequest) SetVerifiedClaims(val OptSetTeamConnectionRequestVerifiedClaims) {
+	s.VerifiedClaims = val
+}
+
+// Maps user schema properties to the provider's claims, as an identity provider's `claim_mapping`
+// does. The template's mapping is used when left out (`email` from `email`).
+type SetTeamConnectionRequestClaimMapping map[string]string
+
+func (s *SetTeamConnectionRequestClaimMapping) init() SetTeamConnectionRequestClaimMapping {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// The kind of provider. It fills `claim_mapping` and `verified_claims` with the provider's standard
+// claims when they are left out, and is a hint for rendering the sign-in button.
+type SetTeamConnectionRequestTemplate string
+
+const (
+	SetTeamConnectionRequestTemplateOkta   SetTeamConnectionRequestTemplate = "okta"
+	SetTeamConnectionRequestTemplateEntra  SetTeamConnectionRequestTemplate = "entra"
+	SetTeamConnectionRequestTemplateGoogle SetTeamConnectionRequestTemplate = "google"
+	SetTeamConnectionRequestTemplateOidc   SetTeamConnectionRequestTemplate = "oidc"
+)
+
+// AllValues returns all SetTeamConnectionRequestTemplate values.
+func (SetTeamConnectionRequestTemplate) AllValues() []SetTeamConnectionRequestTemplate {
+	return []SetTeamConnectionRequestTemplate{
+		SetTeamConnectionRequestTemplateOkta,
+		SetTeamConnectionRequestTemplateEntra,
+		SetTeamConnectionRequestTemplateGoogle,
+		SetTeamConnectionRequestTemplateOidc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SetTeamConnectionRequestTemplate) MarshalText() ([]byte, error) {
+	switch s {
+	case SetTeamConnectionRequestTemplateOkta:
+		return []byte(s), nil
+	case SetTeamConnectionRequestTemplateEntra:
+		return []byte(s), nil
+	case SetTeamConnectionRequestTemplateGoogle:
+		return []byte(s), nil
+	case SetTeamConnectionRequestTemplateOidc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SetTeamConnectionRequestTemplate) UnmarshalText(data []byte) error {
+	switch SetTeamConnectionRequestTemplate(data) {
+	case SetTeamConnectionRequestTemplateOkta:
+		*s = SetTeamConnectionRequestTemplateOkta
+		return nil
+	case SetTeamConnectionRequestTemplateEntra:
+		*s = SetTeamConnectionRequestTemplateEntra
+		return nil
+	case SetTeamConnectionRequestTemplateGoogle:
+		*s = SetTeamConnectionRequestTemplateGoogle
+		return nil
+	case SetTeamConnectionRequestTemplateOidc:
+		*s = SetTeamConnectionRequestTemplateOidc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Maps a verifiable user schema property to the claim that says it is verified. The template's is used
+// when left out: `email` from `email_verified`, or from `xms_edov` for `entra`, whose tokens carry no
+// `email_verified` (the app registration adds `xms_edov` as an optional claim). A connection whose
+// email is never verified creates no one.
+type SetTeamConnectionRequestVerifiedClaims map[string]string
+
+func (s *SetTeamConnectionRequestVerifiedClaims) init() SetTeamConnectionRequestVerifiedClaims {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type SetTeamConnectionUnauthorized ErrorDetails
+
+func (*SetTeamConnectionUnauthorized) setTeamConnectionRes() {}
+
 type SetUserPasswordBadRequest ErrorDetails
 
 func (*SetUserPasswordBadRequest) setUserPasswordRes() {}
@@ -131916,6 +133800,967 @@ func (s *TeamAlreadyExistsDetails) init() TeamAlreadyExistsDetails {
 		*s = m
 	}
 	return m
+}
+
+// A team's own OIDC sign-in. The client secret is never returned.
+// Ref: #
+type TeamConnection struct {
+	// The team the connection belongs to.
+	TeamID string `json:"team_id"`
+	// The identity provider connection that holds the connection's document; `getIdp` reads it and
+	// `listIdpRevisions` its history.
+	IdpID string `json:"idp_id"`
+	// The connection's newest revision, the one new sign-ins use.
+	RevisionID string `json:"revision_id"`
+	// The connection's slug, `team.` followed by the team's id. Sign-in names the provider by it.
+	Slug string `json:"slug"`
+	// The kind of provider.
+	Template string `json:"template"`
+	// Shown on the sign-in button.
+	DisplayName string `json:"display_name"`
+	// The provider's issuer.
+	Issuer string `json:"issuer"`
+	// The client id registered at the provider.
+	ClientID string `json:"client_id"`
+	// Whether a client secret is stored. Always true for a stored connection.
+	ClientSecretSet bool `json:"client_secret_set"`
+	// The email domains the connection answers for, lowercase and sorted.
+	Domains []string `json:"domains"`
+	// Whether people sign in through the connection.
+	Enabled bool `json:"enabled"`
+	// The scopes asked of the provider.
+	Scopes []string `json:"scopes"`
+	// The redirect URIs to register at the provider, one per primary origin of the project. Empty while
+	// the project has no primary origin.
+	RedirectUris []string `json:"redirect_uris"`
+	// When the team's connection was first set.
+	CreatedAt time.Time `json:"created_at"`
+	// When it was last set.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamConnection) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetIdpID returns the value of IdpID.
+func (s *TeamConnection) GetIdpID() string {
+	return s.IdpID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *TeamConnection) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// GetSlug returns the value of Slug.
+func (s *TeamConnection) GetSlug() string {
+	return s.Slug
+}
+
+// GetTemplate returns the value of Template.
+func (s *TeamConnection) GetTemplate() string {
+	return s.Template
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *TeamConnection) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *TeamConnection) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetClientID returns the value of ClientID.
+func (s *TeamConnection) GetClientID() string {
+	return s.ClientID
+}
+
+// GetClientSecretSet returns the value of ClientSecretSet.
+func (s *TeamConnection) GetClientSecretSet() bool {
+	return s.ClientSecretSet
+}
+
+// GetDomains returns the value of Domains.
+func (s *TeamConnection) GetDomains() []string {
+	return s.Domains
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *TeamConnection) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetScopes returns the value of Scopes.
+func (s *TeamConnection) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetRedirectUris returns the value of RedirectUris.
+func (s *TeamConnection) GetRedirectUris() []string {
+	return s.RedirectUris
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TeamConnection) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *TeamConnection) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamConnection) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetIdpID sets the value of IdpID.
+func (s *TeamConnection) SetIdpID(val string) {
+	s.IdpID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *TeamConnection) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *TeamConnection) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *TeamConnection) SetTemplate(val string) {
+	s.Template = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *TeamConnection) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *TeamConnection) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *TeamConnection) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetClientSecretSet sets the value of ClientSecretSet.
+func (s *TeamConnection) SetClientSecretSet(val bool) {
+	s.ClientSecretSet = val
+}
+
+// SetDomains sets the value of Domains.
+func (s *TeamConnection) SetDomains(val []string) {
+	s.Domains = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *TeamConnection) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *TeamConnection) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetRedirectUris sets the value of RedirectUris.
+func (s *TeamConnection) SetRedirectUris(val []string) {
+	s.RedirectUris = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TeamConnection) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *TeamConnection) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+func (*TeamConnection) getTeamConnectionRes() {}
+func (*TeamConnection) setTeamConnectionRes() {}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionDomainTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamConnectionDomainTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamConnectionDomainTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamConnectionDomainTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamConnectionDomainTaken) GetDetails() OptTeamConnectionDomainTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamConnectionDomainTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamConnectionDomainTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamConnectionDomainTaken) SetDetails(val OptTeamConnectionDomainTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamConnectionDomainTakenDetails map[string]jx.Raw
+
+func (s *TeamConnectionDomainTakenDetails) init() TeamConnectionDomainTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamConnectionInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamConnectionInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamConnectionInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamConnectionInvalid) GetDetails() OptTeamConnectionInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamConnectionInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamConnectionInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamConnectionInvalid) SetDetails(val OptTeamConnectionInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamConnectionInvalidDetails map[string]jx.Raw
+
+func (s *TeamConnectionInvalidDetails) init() TeamConnectionInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamConnectionNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamConnectionNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamConnectionNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamConnectionNotFound) GetDetails() OptTeamConnectionNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamConnectionNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamConnectionNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamConnectionNotFound) SetDetails(val OptTeamConnectionNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamConnectionNotFoundDetails map[string]jx.Raw
+
+func (s *TeamConnectionNotFoundDetails) init() TeamConnectionNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionSecretRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamConnectionSecretRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamConnectionSecretRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamConnectionSecretRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamConnectionSecretRequired) GetDetails() OptTeamConnectionSecretRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamConnectionSecretRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamConnectionSecretRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamConnectionSecretRequired) SetDetails(val OptTeamConnectionSecretRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamConnectionSecretRequiredDetails map[string]jx.Raw
+
+func (s *TeamConnectionSecretRequiredDetails) init() TeamConnectionSecretRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionUpdatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category TeamConnectionUpdatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilTeamConnectionUpdatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptTeamConnectionUpdatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                 `json:"correlation_id"`
+	Metadata      OptEventMetadata             `json:"metadata"`
+	Payload       TeamConnectionUpdatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *TeamConnectionUpdatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *TeamConnectionUpdatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamConnectionUpdatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *TeamConnectionUpdatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *TeamConnectionUpdatedEvent) GetCategory() TeamConnectionUpdatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *TeamConnectionUpdatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TeamConnectionUpdatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *TeamConnectionUpdatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *TeamConnectionUpdatedEvent) GetActorType() OptNilTeamConnectionUpdatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *TeamConnectionUpdatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *TeamConnectionUpdatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *TeamConnectionUpdatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *TeamConnectionUpdatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *TeamConnectionUpdatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *TeamConnectionUpdatedEvent) GetDelegationType() OptTeamConnectionUpdatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *TeamConnectionUpdatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *TeamConnectionUpdatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *TeamConnectionUpdatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *TeamConnectionUpdatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *TeamConnectionUpdatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *TeamConnectionUpdatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *TeamConnectionUpdatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *TeamConnectionUpdatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *TeamConnectionUpdatedEvent) GetPayload() TeamConnectionUpdatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *TeamConnectionUpdatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *TeamConnectionUpdatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamConnectionUpdatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *TeamConnectionUpdatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *TeamConnectionUpdatedEvent) SetCategory(val TeamConnectionUpdatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *TeamConnectionUpdatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TeamConnectionUpdatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *TeamConnectionUpdatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *TeamConnectionUpdatedEvent) SetActorType(val OptNilTeamConnectionUpdatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *TeamConnectionUpdatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *TeamConnectionUpdatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *TeamConnectionUpdatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *TeamConnectionUpdatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *TeamConnectionUpdatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *TeamConnectionUpdatedEvent) SetDelegationType(val OptTeamConnectionUpdatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *TeamConnectionUpdatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *TeamConnectionUpdatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *TeamConnectionUpdatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *TeamConnectionUpdatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *TeamConnectionUpdatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *TeamConnectionUpdatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *TeamConnectionUpdatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *TeamConnectionUpdatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *TeamConnectionUpdatedEvent) SetPayload(val TeamConnectionUpdatedPayload) {
+	s.Payload = val
+}
+
+type TeamConnectionUpdatedEventActorType string
+
+const (
+	TeamConnectionUpdatedEventActorTypeHuman   TeamConnectionUpdatedEventActorType = "human"
+	TeamConnectionUpdatedEventActorTypeService TeamConnectionUpdatedEventActorType = "service"
+	TeamConnectionUpdatedEventActorTypeSystem  TeamConnectionUpdatedEventActorType = "system"
+	TeamConnectionUpdatedEventActorTypeAgent   TeamConnectionUpdatedEventActorType = "agent"
+)
+
+// AllValues returns all TeamConnectionUpdatedEventActorType values.
+func (TeamConnectionUpdatedEventActorType) AllValues() []TeamConnectionUpdatedEventActorType {
+	return []TeamConnectionUpdatedEventActorType{
+		TeamConnectionUpdatedEventActorTypeHuman,
+		TeamConnectionUpdatedEventActorTypeService,
+		TeamConnectionUpdatedEventActorTypeSystem,
+		TeamConnectionUpdatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamConnectionUpdatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamConnectionUpdatedEventActorTypeHuman:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventActorTypeService:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventActorTypeSystem:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamConnectionUpdatedEventActorType) UnmarshalText(data []byte) error {
+	switch TeamConnectionUpdatedEventActorType(data) {
+	case TeamConnectionUpdatedEventActorTypeHuman:
+		*s = TeamConnectionUpdatedEventActorTypeHuman
+		return nil
+	case TeamConnectionUpdatedEventActorTypeService:
+		*s = TeamConnectionUpdatedEventActorTypeService
+		return nil
+	case TeamConnectionUpdatedEventActorTypeSystem:
+		*s = TeamConnectionUpdatedEventActorTypeSystem
+		return nil
+	case TeamConnectionUpdatedEventActorTypeAgent:
+		*s = TeamConnectionUpdatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type TeamConnectionUpdatedEventCategory string
+
+const (
+	TeamConnectionUpdatedEventCategoryRequest TeamConnectionUpdatedEventCategory = "request"
+	TeamConnectionUpdatedEventCategoryAuth    TeamConnectionUpdatedEventCategory = "auth"
+	TeamConnectionUpdatedEventCategorySession TeamConnectionUpdatedEventCategory = "session"
+	TeamConnectionUpdatedEventCategoryAdmin   TeamConnectionUpdatedEventCategory = "admin"
+	TeamConnectionUpdatedEventCategoryEntity  TeamConnectionUpdatedEventCategory = "entity"
+	TeamConnectionUpdatedEventCategorySignal  TeamConnectionUpdatedEventCategory = "signal"
+	TeamConnectionUpdatedEventCategoryPolicy  TeamConnectionUpdatedEventCategory = "policy"
+)
+
+// AllValues returns all TeamConnectionUpdatedEventCategory values.
+func (TeamConnectionUpdatedEventCategory) AllValues() []TeamConnectionUpdatedEventCategory {
+	return []TeamConnectionUpdatedEventCategory{
+		TeamConnectionUpdatedEventCategoryRequest,
+		TeamConnectionUpdatedEventCategoryAuth,
+		TeamConnectionUpdatedEventCategorySession,
+		TeamConnectionUpdatedEventCategoryAdmin,
+		TeamConnectionUpdatedEventCategoryEntity,
+		TeamConnectionUpdatedEventCategorySignal,
+		TeamConnectionUpdatedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamConnectionUpdatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamConnectionUpdatedEventCategoryRequest:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategoryAuth:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategorySession:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategoryAdmin:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategoryEntity:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamConnectionUpdatedEventCategory) UnmarshalText(data []byte) error {
+	switch TeamConnectionUpdatedEventCategory(data) {
+	case TeamConnectionUpdatedEventCategoryRequest:
+		*s = TeamConnectionUpdatedEventCategoryRequest
+		return nil
+	case TeamConnectionUpdatedEventCategoryAuth:
+		*s = TeamConnectionUpdatedEventCategoryAuth
+		return nil
+	case TeamConnectionUpdatedEventCategorySession:
+		*s = TeamConnectionUpdatedEventCategorySession
+		return nil
+	case TeamConnectionUpdatedEventCategoryAdmin:
+		*s = TeamConnectionUpdatedEventCategoryAdmin
+		return nil
+	case TeamConnectionUpdatedEventCategoryEntity:
+		*s = TeamConnectionUpdatedEventCategoryEntity
+		return nil
+	case TeamConnectionUpdatedEventCategorySignal:
+		*s = TeamConnectionUpdatedEventCategorySignal
+		return nil
+	case TeamConnectionUpdatedEventCategoryPolicy:
+		*s = TeamConnectionUpdatedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type TeamConnectionUpdatedEventDelegationType string
+
+const (
+	TeamConnectionUpdatedEventDelegationTypeDirect    TeamConnectionUpdatedEventDelegationType = "direct"
+	TeamConnectionUpdatedEventDelegationTypeDelegated TeamConnectionUpdatedEventDelegationType = "delegated"
+	TeamConnectionUpdatedEventDelegationTypePatShared TeamConnectionUpdatedEventDelegationType = "pat_shared"
+	TeamConnectionUpdatedEventDelegationTypeExchanged TeamConnectionUpdatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all TeamConnectionUpdatedEventDelegationType values.
+func (TeamConnectionUpdatedEventDelegationType) AllValues() []TeamConnectionUpdatedEventDelegationType {
+	return []TeamConnectionUpdatedEventDelegationType{
+		TeamConnectionUpdatedEventDelegationTypeDirect,
+		TeamConnectionUpdatedEventDelegationTypeDelegated,
+		TeamConnectionUpdatedEventDelegationTypePatShared,
+		TeamConnectionUpdatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamConnectionUpdatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamConnectionUpdatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case TeamConnectionUpdatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamConnectionUpdatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch TeamConnectionUpdatedEventDelegationType(data) {
+	case TeamConnectionUpdatedEventDelegationTypeDirect:
+		*s = TeamConnectionUpdatedEventDelegationTypeDirect
+		return nil
+	case TeamConnectionUpdatedEventDelegationTypeDelegated:
+		*s = TeamConnectionUpdatedEventDelegationTypeDelegated
+		return nil
+	case TeamConnectionUpdatedEventDelegationTypePatShared:
+		*s = TeamConnectionUpdatedEventDelegationTypePatShared
+		return nil
+	case TeamConnectionUpdatedEventDelegationTypeExchanged:
+		*s = TeamConnectionUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `team.connection.updated` events. It never holds the client secret.
+// Ref: #
+type TeamConnectionUpdatedPayload struct {
+	TeamID string `json:"team_id"`
+	// The identity provider connection the team's people sign in through.
+	IdpID string `json:"idp_id"`
+	// The connection's newest revision after the write.
+	RevisionID string `json:"revision_id"`
+	Enabled    bool   `json:"enabled"`
+	// The email domains whose people this connection signs in and may create.
+	Domains []string `json:"domains"`
+	// True when the write replaced the client secret.
+	ClientSecretChanged bool `json:"client_secret_changed"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamConnectionUpdatedPayload) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetIdpID returns the value of IdpID.
+func (s *TeamConnectionUpdatedPayload) GetIdpID() string {
+	return s.IdpID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *TeamConnectionUpdatedPayload) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *TeamConnectionUpdatedPayload) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetDomains returns the value of Domains.
+func (s *TeamConnectionUpdatedPayload) GetDomains() []string {
+	return s.Domains
+}
+
+// GetClientSecretChanged returns the value of ClientSecretChanged.
+func (s *TeamConnectionUpdatedPayload) GetClientSecretChanged() bool {
+	return s.ClientSecretChanged
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamConnectionUpdatedPayload) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetIdpID sets the value of IdpID.
+func (s *TeamConnectionUpdatedPayload) SetIdpID(val string) {
+	s.IdpID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *TeamConnectionUpdatedPayload) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *TeamConnectionUpdatedPayload) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetDomains sets the value of Domains.
+func (s *TeamConnectionUpdatedPayload) SetDomains(val []string) {
+	s.Domains = val
+}
+
+// SetClientSecretChanged sets the value of ClientSecretChanged.
+func (s *TeamConnectionUpdatedPayload) SetClientSecretChanged(val bool) {
+	s.ClientSecretChanged = val
 }
 
 // Merged schema.
@@ -144611,6 +147456,7 @@ func (*WebhookDelivered) schemaCreatedRes()                  {}
 func (*WebhookDelivered) sessionDeletedRes()                 {}
 func (*WebhookDelivered) sessionEstablishedRes()             {}
 func (*WebhookDelivered) sessionExpiredRes()                 {}
+func (*WebhookDelivered) teamConnectionUpdatedRes()          {}
 func (*WebhookDelivered) teamCreatedRes()                    {}
 func (*WebhookDelivered) teamDeactivatedRes()                {}
 func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
@@ -144694,6 +147540,7 @@ func (*WebhookNotDelivered) schemaCreatedRes()                  {}
 func (*WebhookNotDelivered) sessionDeletedRes()                 {}
 func (*WebhookNotDelivered) sessionEstablishedRes()             {}
 func (*WebhookNotDelivered) sessionExpiredRes()                 {}
+func (*WebhookNotDelivered) teamConnectionUpdatedRes()          {}
 func (*WebhookNotDelivered) teamCreatedRes()                    {}
 func (*WebhookNotDelivered) teamDeactivatedRes()                {}
 func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}

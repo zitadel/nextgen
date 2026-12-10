@@ -28,16 +28,19 @@ type Handler struct {
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
 	idpConnectionService  service.IDPConnectionService
-	applicationService    service.ApplicationService
-	eventService          *service.EventService
-	tokenService          service.TokenService
-	keyService            service.KeyService
-	claimService          service.ClaimService
-	grantService          *service.GrantService
-	invitationService     *service.InvitationService
-	destinationService    *service.DestinationService
-	consentService        service.ConsentService
-	variableService       service.VariableService
+	// teamConnections serves the teams' own connections (see
+	// WithTeamConnections); nil answers them not implemented.
+	teamConnections    *service.TeamConnectionService
+	applicationService service.ApplicationService
+	eventService       *service.EventService
+	tokenService       service.TokenService
+	keyService         service.KeyService
+	claimService       service.ClaimService
+	grantService       *service.GrantService
+	invitationService  *service.InvitationService
+	destinationService *service.DestinationService
+	consentService     service.ConsentService
+	variableService    service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
 	// a server without a platform project.
