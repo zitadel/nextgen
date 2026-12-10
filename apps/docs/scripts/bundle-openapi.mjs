@@ -5,7 +5,7 @@
  * served and the published document.
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseYaml } from "@redocly/openapi-core";
