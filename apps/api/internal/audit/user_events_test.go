@@ -36,6 +36,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitApplicationEvent":   {"application.created", "application.updated", "application.client_secret.rotated"},
 	"emitOperatorEvent":      {"authz.granted", "authz.revoked"},
 	"emitDelegationEvent":    {"authz.delegation.created", "authz.delegation.revoked"},
+	"emitRelationEvent":      {"authz.relation.written", "authz.relation.deleted"},
 	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
 	"emitDestination":        {"destination.created", "destination.deleted"},

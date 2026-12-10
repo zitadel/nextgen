@@ -13,6 +13,7 @@
 export const consentTexts = {
   en: {
     "consent.group.application": "Applications",
+    "consent.group.authorization": "Authorization model",
     "consent.group.branding": "Branding",
     "consent.group.delegation": "Delegations",
     "consent.group.events": "Audit log",
@@ -48,6 +49,8 @@ export const consentTexts = {
     "consent.scope.idp.write": "Connect identity providers",
     "consent.scope.oauth_settings.read": "View OAuth settings",
     "consent.scope.oauth_settings.write": "Publish OAuth settings",
+    "consent.scope.authorization.read": "View the authorization model and relations",
+    "consent.scope.authorization.write": "Change the authorization model and relations",
     "consent.scope.origin.delete": "Remove allowed origins",
     "consent.scope.origin.write": "Add allowed origins",
     "consent.scope.personal_access_token.create": "Create personal access tokens",
@@ -81,6 +84,7 @@ export const consentTexts = {
   },
   de: {
     "consent.group.application": "Anwendungen",
+    "consent.group.authorization": "Berechtigungsmodell",
     "consent.group.branding": "Branding",
     "consent.group.delegation": "Delegationen",
     "consent.group.events": "Audit-Log",
@@ -116,6 +120,8 @@ export const consentTexts = {
     "consent.scope.idp.write": "Identitätsanbieter verbinden",
     "consent.scope.oauth_settings.read": "OAuth-Einstellungen ansehen",
     "consent.scope.oauth_settings.write": "OAuth-Einstellungen veröffentlichen",
+    "consent.scope.authorization.read": "Berechtigungsmodell und Beziehungen ansehen",
+    "consent.scope.authorization.write": "Berechtigungsmodell und Beziehungen ändern",
     "consent.scope.origin.delete": "Erlaubte Origins entfernen",
     "consent.scope.origin.write": "Erlaubte Origins hinzufügen",
     "consent.scope.personal_access_token.create": "Persönliche Zugriffstoken erstellen",
@@ -150,6 +156,7 @@ export const consentTexts = {
   },
   it: {
     "consent.group.application": "Applicazioni",
+    "consent.group.authorization": "Modello di autorizzazione",
     "consent.group.branding": "Branding",
     "consent.group.delegation": "Deleghe",
     "consent.group.events": "Registro di audit",
@@ -185,6 +192,8 @@ export const consentTexts = {
     "consent.scope.idp.write": "Collegare provider di identità",
     "consent.scope.oauth_settings.read": "Vedere le impostazioni OAuth",
     "consent.scope.oauth_settings.write": "Pubblicare le impostazioni OAuth",
+    "consent.scope.authorization.read": "Vedere il modello di autorizzazione e le relazioni",
+    "consent.scope.authorization.write": "Modificare il modello di autorizzazione e le relazioni",
     "consent.scope.origin.delete": "Rimuovere origini consentite",
     "consent.scope.origin.write": "Aggiungere origini consentite",
     "consent.scope.personal_access_token.create": "Creare token di accesso personali",

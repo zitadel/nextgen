@@ -7,6 +7,11 @@ package domain
 const (
 	EventEntityDecision = "decision"
 	EventEntityApproval = "approval"
+	// EventEntityRelation is an object of a project's own model; the
+	// entity id is the object, `type:id`.
+	EventEntityRelation = "relation"
+	// EventEntityAuthorizationModel is an authorization model revision.
+	EventEntityAuthorizationModel = "authorization_model"
 )
 
 // AuthzDecisionPayload is the payload of authz.decision.allowed, .denied

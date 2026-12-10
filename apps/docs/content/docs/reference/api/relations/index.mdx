@@ -1,0 +1,19 @@
+---
+title: Relations
+description: Write, query and check the relations of a project's own authorization model.
+---
+
+A project's authorization model is part of its login config
+(`authorization.model`, OpenFGA DSL 1.1). Relations say who holds what on
+which object, such as `store:s1#manager@team:team_01H...#member`.
+`POST /relations` writes and deletes up to 100 of them in one transaction,
+and `POST /relations/query` lists them. `GET /authorization_model` reads the
+live model.
+
+An app's backend asks `POST /relations/check` with HTTP Basic as a client of
+the project: does a subject, or the caller of an access token, hold a
+relation on an object? A check records nothing. A check that should be on
+record goes into a decision rule as `allowed(relation, object)`. See
+[Model who may do what](/docs/guides/authorization-models).
+
+<Operations />

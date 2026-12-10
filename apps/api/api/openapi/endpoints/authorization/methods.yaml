@@ -1,0 +1,25 @@
+get:
+  operationId: getAuthorizationModel
+  x-zitadel-read-only: true
+  summary: Get the authorization model
+  description: |
+    Returns the project's live authorization model, the `authorization`
+    resource of its login config. Without one it answers
+    `404 azm.not_found`; set one with `applyLoginConfig`.
+  tags:
+    - Relations
+  security:
+    - oauth2:
+        - authorization.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  responses:
+    '200':
+      description: The live model.
+      content:
+        application/json:
+          schema:
+            $ref: authorization-model-response.yaml
+    default:
+      $ref: getAuthorizationModel-error-response.yaml

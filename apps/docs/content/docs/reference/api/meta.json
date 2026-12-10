@@ -10,6 +10,7 @@
     "sessions",
     "decisions",
     "approvals",
+    "relations",
     "---Login config---",
     "login-config",
     "variables",

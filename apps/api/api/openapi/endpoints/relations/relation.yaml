@@ -1,0 +1,33 @@
+title: Relation
+type: object
+description: |
+  One relation: `subject` holds `relation` on `object`.
+additionalProperties: false
+required:
+  - object
+  - relation
+  - subject
+properties:
+  object:
+    type: string
+    minLength: 3
+    maxLength: 512
+    description: |
+      The object, `type:id`, of a type the model declares, such as
+      `store:s1`.
+    example: store:s1
+  relation:
+    type: string
+    minLength: 1
+    maxLength: 254
+    description: A relation the model declares on the object's type.
+    example: manager
+  subject:
+    type: string
+    minLength: 3
+    maxLength: 520
+    description: |
+      Who holds it: `user:<user id>`, `client:<client id>`, an object of
+      your own types (`store:s1`), or the members of a team,
+      `team:<team id>#member`.
+    example: team:team_01KWH1P4MYS7F0N9WD3P2E4YM5#member

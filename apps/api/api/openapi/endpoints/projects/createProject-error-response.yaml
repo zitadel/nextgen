@@ -10,6 +10,8 @@ content:
         - $ref: '../../components/schemas/errors/app-revision_conflict.yaml'
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../components/schemas/errors/azm-in_use.yaml'
+        - $ref: '../../components/schemas/errors/azm-invalid.yaml'
         - $ref: '../../components/schemas/errors/claim-no_personal_team.yaml'
         - $ref: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/dep-conflict.yaml'
@@ -65,6 +67,8 @@ content:
           app.revision_conflict: '../../components/schemas/errors/app-revision_conflict.yaml'
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
+          azm.in_use: '../../components/schemas/errors/azm-in_use.yaml'
+          azm.invalid: '../../components/schemas/errors/azm-invalid.yaml'
           claim.no_personal_team: '../../components/schemas/errors/claim-no_personal_team.yaml'
           enc_key.decrypt_failed: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           dep.conflict: '../../components/schemas/errors/dep-conflict.yaml'
@@ -124,6 +128,10 @@ content:
         $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
+      azm.in_use:
+        $ref: '../../components/examples/errors/azm-in_use.yaml'
+      azm.invalid:
+        $ref: '../../components/examples/errors/azm-invalid.yaml'
       claim.no_personal_team:
         $ref: '../../components/examples/errors/claim-no_personal_team.yaml'
       enc_key.decrypt_failed:
