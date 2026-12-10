@@ -6,6 +6,7 @@ import type { Liquid } from "liquidjs";
 
 import type {
   CreateFlow201StepActionsItem,
+  CreateFlow201StepChallenge,
   CreateFlow201StepConsent,
   CreateFlow201StepFieldsItem,
   CreateFlow201StepIdentifier,
@@ -32,7 +33,7 @@ export type PreparedContext = Omit<
   actions: readonly WithProps<CreateFlow201StepActionsItem>[];
   identifier: WithProps<CreateFlow201StepIdentifier> | null;
   consent: WithProps<CreateFlow201StepConsent> | null;
-  challenge: WithProps<PasskeyChallenge> | null;
+  challenge: WithProps<CreateFlow201StepChallenge> | null;
   messages: readonly WithProps<FlowMessage>[];
   errors: readonly WithProps<FlowError>[];
   sso_props: Props;
@@ -42,38 +43,6 @@ type Env = {
   readonly engine: Liquid;
   readonly context: LiquidContext;
   readonly locale: Locale;
-};
-
-// Only the parts of a field the props read.
-type Field = {
-  name?: string;
-  type?: string;
-  text_key?: string;
-  value?: unknown;
-  autocomplete?: string;
-  read_only?: boolean;
-  required?: boolean;
-  validation?: {
-    const?: unknown;
-    enum?: unknown;
-    min_length?: number;
-  };
-};
-
-// Only the parts of an action the props read.
-type Action = {
-  name?: string;
-  kind?: string;
-  text_key?: string;
-  primary?: boolean;
-};
-
-type PasskeyChallenge = {
-  method?: string;
-  challenge_id?: string;
-  options?: {
-    user?: unknown;
-  };
 };
 
 type FilterHandler = (this: unknown, ...args: unknown[]) => unknown;
@@ -133,7 +102,7 @@ function withProps<T extends object>(
 }
 
 // What every field atom has: its name, test hook, label and inline error.
-function fieldAttributes(field: Field, env: Env): Props {
+function fieldAttributes(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const name = text(field.name);
   const error = filterText(env, "fieldError", name, env.context.errors);
 
@@ -147,7 +116,7 @@ function fieldAttributes(field: Field, env: Env): Props {
 }
 
 // The hint under a field: its help text, or a hint from its rules.
-function fieldHelp(field: Field, env: Env): string | undefined {
+function fieldHelp(field: CreateFlow201StepFieldsItem, env: Env): string | undefined {
   const help = filterText(env, "fieldHelp", field.text_key);
   const hint = filterText(env, "fieldRuleHint", help, field);
   if (hint === "") {
@@ -157,7 +126,7 @@ function fieldHelp(field: Field, env: Env): string | undefined {
 }
 
 // The "forgot password" link of a password field, when the step offers recovery.
-function forgotPassword(field: Field, env: Env): Props {
+function forgotPassword(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const recover = env.context.actions.find((action) => action.name === "recover");
   if (!recover || field.type !== "password") {
     return {};
@@ -170,7 +139,7 @@ function forgotPassword(field: Field, env: Env): Props {
 }
 
 // A text box: any field that is not a checkbox or a select.
-function textFieldProps(field: Field, env: Env): Props {
+function textFieldProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const placeholder = filterText(env, "fieldPlaceholder", field.text_key);
   const props: Props = {
     ...fieldAttributes(field, env),
@@ -190,7 +159,7 @@ function textFieldProps(field: Field, env: Env): Props {
 }
 
 // A checkbox. It is required when the only valid value is true.
-function checkboxProps(field: Field, env: Env): Props {
+function checkboxProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   return {
     ...fieldAttributes(field, env),
     value: "true",
@@ -200,7 +169,7 @@ function checkboxProps(field: Field, env: Env): Props {
 }
 
 // A select: a field with a closed set of values.
-function selectProps(field: Field, env: Env): Props {
+function selectProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const placeholder = filterText(env, "fieldPlaceholder", field.text_key);
   const options = runFilter(env.engine, env.context, "selectOptions", field.validation?.enum);
 
@@ -213,7 +182,7 @@ function selectProps(field: Field, env: Env): Props {
   };
 }
 
-function fieldProps(field: Field, env: Env): Props {
+function fieldProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   if (field.type === "checkbox") {
     return checkboxProps(field, env);
   }
@@ -225,7 +194,7 @@ function fieldProps(field: Field, env: Env): Props {
 
 // Only the control that started a submit shows progress. While a primary
 // action is submitting without a name, the primary button shows it.
-function isLoading(action: Action, env: Env): boolean {
+function isLoading(action: CreateFlow201StepActionsItem, env: Env): boolean {
   if (!env.context.loading) {
     return false;
   }
@@ -238,7 +207,7 @@ function isLoading(action: Action, env: Env): boolean {
 
 // A button, from an action. The primary action submits, any other one is a
 // plain button.
-function buttonProps(action: Action, env: Env): Props {
+function buttonProps(action: CreateFlow201StepActionsItem, env: Env): Props {
   const name = text(action.name);
 
   let hierarchy = "secondary";
@@ -266,11 +235,11 @@ function buttonProps(action: Action, env: Env): Props {
 // unless the step has its own way out to sign-in. The avatar is left off where
 // the password field asks for a new password, because no account exists yet.
 function identifierProps(identifier: CreateFlow201StepIdentifier, env: Env): Props {
-  const actions: readonly Action[] = env.context.actions;
+  const actions: readonly CreateFlow201StepActionsItem[] = env.context.actions;
   const back = actions.find((action) => action.kind === "back");
   const signIn = actions.find((action) => action.name === "sign_in");
 
-  const fields: readonly Field[] = env.context.fields;
+  const fields: readonly CreateFlow201StepFieldsItem[] = env.context.fields;
   const password = fields.find((field) => field.type === "password");
 
   const props: Props = {
@@ -330,7 +299,7 @@ function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
 
 // The passkey ceremony, from the step's challenge. It registers a passkey
 // when the challenge says so, or when its options name a user.
-function passkeyProps(challenge: PasskeyChallenge, env: Env): Props {
+function passkeyProps(challenge: CreateFlow201StepChallenge, env: Env): Props {
   let ceremony = "authenticate";
   let method = challenge.method;
   if (challenge.method === "passkey_register" || challenge.options?.user) {
@@ -417,9 +386,7 @@ export function prepareContext(
     })),
     identifier: withProps(context.identifier, (identifier) => identifierProps(identifier, env)),
     consent: withProps(context.consent, (consent) => consentProps(consent, env)),
-    challenge: withProps(context.challenge, (challenge) =>
-      passkeyProps(challenge as PasskeyChallenge, env),
-    ),
+    challenge: withProps(context.challenge, (challenge) => passkeyProps(challenge, env)),
     messages: context.messages.map((notice) => ({
       ...notice,
       props: messageProps(notice, env),
