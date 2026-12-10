@@ -302,9 +302,24 @@ An API declares the actions it wants decided, with their rules, in its
 ```
 
 - `when` is CEL over `context`, `caller` (`user_id`, `client_id`,
-  `delegated`, `scopes`) and `action`, compiled with the limits of the
-  policy engine ([`internal/policy`](../../apps/api/internal/policy)). A
-  rule without `when` always matches.
+  `delegated`, `scopes`), `action` and `resource` (the call's), compiled
+  with the limits of the policy engine
+  ([`internal/policy`](../../apps/api/internal/policy)). A rule without
+  `when` always matches. A call that leaves out a context key or the
+  `resource` a rule reads is refused with `400 dec.invalid` and records
+  nothing.
+- `allowed(relation, object)` in `when` asks the project's authorization
+  model ([on-ramp.md](on-ramp.md) §5) whether the caller holds `relation`
+  on `object` (`type:id`), for example
+  `allowed("can_refund", "order:" + context.order_id)` or
+  `allowed("can_refund", resource)`. The subject is `user:<id>` for the
+  user acted for, or `client:<id>` when no user is. It reads the model that
+  is live when the call comes. It never answers `false` in place of an
+  error: no model in the login config, a question the model does not fit, a
+  malformed object, or more than 8 distinct checks in one decision refuse
+  the call with `400 dec.invalid` (with a `reason` in its details), and a
+  storage failure is a server error. Each distinct question is asked once
+  per decision and recorded in the decision event's `relations` (section 5).
 - `decide` is `allow`, `deny` or `ask`. `ask` needs `approvals` people
   (default 1) who hold the `approver` relation on the API (below).
 - Context types are `string`, `number`, `boolean`. A call that sends an
@@ -337,7 +352,7 @@ runtime surface (`x-zitadel-surface: runtime`).
   "api": "https://shop.example/mcp",          // must equal the token's aud
   "action": "refund.create",
   "context": { "amount": 600, "currency": "USD", "order_id": "ord_42" },
-  "resource": "order:ord_42"                  // optional, opaque, recorded
+  "resource": "order:ord_42"                  // optional; recorded, and `resource` in rules
 }
 ```
 
@@ -538,7 +553,7 @@ there is one.
 | --- | --- | --- |
 | `authz.delegation.created` | `delegation` | `type`, `resource`, `scopes`, `parent_id`, `expires_at` |
 | `authz.delegation.revoked` | `delegation` | `reason`, `revoked_children` (count) |
-| `authz.decision.allowed` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id` |
+| `authz.decision.allowed` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`, `relations` |
 | `authz.decision.denied` | `decision` | as allowed, plus `reason` |
 | `authz.decision.asked` | `decision` | as allowed, plus `approval_id`, `required` |
 | `authz.approval.answered` | `approval` | `decision_id`, `answer` (`approve`, `decline`), `approver_id`, `method` (`passkey`, `sso`) |
@@ -546,8 +561,10 @@ there is one.
 | `authz.outcome.reported` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
 | `authz.outcome.unknown` | `decision` | `expired_at` |
 
-`context` holds only the keys the action declares. A consent keeps its
-`auth.consent.granted` event and gains `delegation_id`.
+`context` holds only the keys the action declares. `relations` lists each
+`allowed(relation, object)` the rules asked, once and in order, as
+`{relation, object, subject, allowed}`; it is absent when no rule asked one.
+A consent keeps its `auth.consent.granted` event and gains `delegation_id`.
 
 ## 6. Destinations
 
