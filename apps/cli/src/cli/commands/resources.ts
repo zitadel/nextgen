@@ -41,6 +41,9 @@ import {
   GetSchemaResponse,
   GetSessionParams,
   GetSessionResponse,
+  GetDelegationResponse,
+  ListDelegationsBody,
+  ListDelegationsResponse,
   GetTeamResponse,
   GetUserParams,
   GetUserResponse,
@@ -696,6 +699,55 @@ export const RESOURCES = {
       verb: "revoke",
       call: ({ client }, id) => {
         return client.revokeSession(id);
+      },
+    },
+  }),
+
+  delegation: resource({
+    group: CommandGroups.usersAndAccess,
+    groupOrder: 5,
+    singular: "delegation",
+    idField: "id",
+    columns: ["id", "user_id", "client_id", "active", "expires_at"],
+    heading: "id",
+    detail: [
+      "project_id",
+      "type",
+      "user_id",
+      "client_id",
+      "grantor",
+      "issuer",
+      "scopes",
+      "created_at",
+      "expires_at",
+      "revoked_at",
+      "revoked_reason",
+    ],
+    list: list({
+      body: ListDelegationsBody,
+      item: ListDelegationsResponse.shape.delegations.element,
+      filters: [
+        { field: "user_id", operations: ["equals"] },
+        { field: "client_id", operations: ["equals"] },
+        { field: "issuer", operations: ["equals"] },
+        { field: "active", operations: ["equals"] },
+      ],
+      call: ({ client, projectId }, body) => {
+        return client.listDelegations(body, { project_id: projectId });
+      },
+      items: pagedFunctions.listDelegations.items,
+      next: pagedFunctions.listDelegations.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getDelegation(id, { project_id: projectId });
+      },
+      response: GetDelegationResponse,
+    }),
+    delete: {
+      verb: "revoke",
+      call: async ({ client, projectId }, id) => {
+        await client.revokeDelegation(id, { project_id: projectId });
       },
     },
   }),

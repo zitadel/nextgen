@@ -1,5 +1,6 @@
 post:
   operationId: listDelegations
+  x-zitadel-cli: delegation list
   x-zitadel-read-only: true
   summary: List delegations
   description: |

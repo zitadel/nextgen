@@ -1,5 +1,6 @@
 post:
   operationId: revokeDelegation
+  x-zitadel-cli: delegation revoke
   x-zitadel-destructive: true
   summary: Revoke a delegation
   description: |

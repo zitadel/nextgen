@@ -10546,6 +10546,7 @@
     "/delegations/query": {
       "post": {
         "operationId": "listDelegations",
+        "x-zitadel-cli": "delegation list",
         "x-zitadel-read-only": true,
         "summary": "List delegations",
         "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come in the order they were\ncreated. Filter by `user_id`, `client_id`, `resource`, `type`,\n`issuer` or `active`, each with `equals`.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
@@ -10626,6 +10627,7 @@
     "/delegations/{delegation_id}": {
       "get": {
         "operationId": "getDelegation",
+        "x-zitadel-cli": "delegation get",
         "summary": "Get a delegation by ID",
         "description": "Returns a delegation, revoked, expired or not.\n\nSend `project_id` as well as the delegation ID; one of another project\nanswers `404`. Requires the `delegation.read` scope and the admin role on\nthe project.\n",
         "tags": [
@@ -10696,6 +10698,7 @@
     "/delegations/{delegation_id}/revoke": {
       "post": {
         "operationId": "revokeDelegation",
+        "x-zitadel-cli": "delegation revoke",
         "x-zitadel-destructive": true,
         "summary": "Revoke a delegation",
         "description": "Revokes a delegation and the token issued under it: the token is\nrefused from its next call. It writes `authz.delegation.revoked` with\n`reason` `admin_revoked`.\n\nIt answers the delegation as it is afterwards. Revoking one that is\nalready revoked changes nothing and answers it as it is. Send\n`project_id` as well as the delegation ID. Requires the\n`delegation.delete` scope and the admin role on the project.\n",
