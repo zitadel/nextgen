@@ -317,8 +317,10 @@ vouching `client_id`, as the other check types are recorded; `user.created` with
   cost below the deployment's minimum (bcrypt below 10, for example) is
   accepted: the source already held that hash, and the password moves to the
   project's method on the user's next sign-in (ADR 038).
-- `email_verified` is accepted and not stored until verified-email state
-  exists (the Email lane); the Import lane wires it then.
+- `email_verified: true` records the user's email attribute, and only that,
+  as the verified address, for created and re-imported users; a changed
+  verified address on re-import answers `updated`. Without it nothing is
+  recorded, and an address the user proved since is kept.
 - Hashes skip the password policy, as the bootstrap import does; the policy
   applies when the user next sets one.
 - `identity_links` must name an `idp_id` of the project; the link lets the
