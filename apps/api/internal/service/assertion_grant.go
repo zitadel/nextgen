@@ -209,7 +209,7 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 			EntityID:   tokenID,
 			UserID:     userID,
 			ClientID:   input.ClientID,
-			Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID},
+			Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID, GrantType: "urn:ietf:params:oauth:grant-type:jwt-bearer"},
 		}, delegation))
 	})
 	if err != nil {

@@ -26362,6 +26362,17 @@
             "type": "string",
             "description": "The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it."
           },
+          "grant_type": {
+            "type": "string",
+            "enum": [
+              "authorization_code",
+              "refresh_token",
+              "client_credentials",
+              "urn:ietf:params:oauth:grant-type:token-exchange",
+              "urn:ietf:params:oauth:grant-type:jwt-bearer"
+            ],
+            "description": "The OAuth grant the token was issued on: `urn:ietf:params:oauth:grant-type:jwt-bearer`\nfor an identity assertion (ID-JAG). A session's token, a refresh token and a personal access token have none.\n"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -26713,9 +26724,14 @@
             "type": "string",
             "enum": [
               "consent",
-              "exchange"
+              "exchange",
+              "id_jag"
             ],
-            "description": "`consent` when the user consented to the client, `exchange` when the\nclient exchanged a token of the user's (RFC 8693).\n"
+            "description": "`consent` when the user consented to the client, `exchange` when the\nclient exchanged a token of the user's (RFC 8693), `id_jag` when the\nclient presented an identity assertion (ID-JAG) for the user.\n"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer of the identity assertion, for an `id_jag` delegation. Absent for any other."
           },
           "resource": {
             "type": "string",

@@ -22864,6 +22864,12 @@ func (s *AuthTokenIssuedPayload) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.GrantType.Set {
+			e.FieldStart("grant_type")
+			s.GrantType.Encode(e)
+		}
+	}
+	{
 		if s.Type.Set {
 			e.FieldStart("type")
 			s.Type.Encode(e)
@@ -22877,11 +22883,12 @@ func (s *AuthTokenIssuedPayload) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthTokenIssuedPayload = [4]string{
+var jsonFieldsNameOfAuthTokenIssuedPayload = [5]string{
 	0: "scopes",
 	1: "client_id",
-	2: "type",
-	3: "expires_at",
+	2: "grant_type",
+	3: "type",
+	4: "expires_at",
 }
 
 // Decode decodes AuthTokenIssuedPayload from json.
@@ -22920,6 +22927,16 @@ func (s *AuthTokenIssuedPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "grant_type":
+			if err := func() error {
+				s.GrantType.Reset()
+				if err := s.GrantType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grant_type\"")
 			}
 		case "type":
 			if err := func() error {
@@ -22961,6 +22978,52 @@ func (s *AuthTokenIssuedPayload) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AuthTokenIssuedPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthTokenIssuedPayloadGrantType as json.
+func (s AuthTokenIssuedPayloadGrantType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthTokenIssuedPayloadGrantType from json.
+func (s *AuthTokenIssuedPayloadGrantType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthTokenIssuedPayloadGrantType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthTokenIssuedPayloadGrantType(v) {
+	case AuthTokenIssuedPayloadGrantTypeAuthorizationCode:
+		*s = AuthTokenIssuedPayloadGrantTypeAuthorizationCode
+	case AuthTokenIssuedPayloadGrantTypeRefreshToken:
+		*s = AuthTokenIssuedPayloadGrantTypeRefreshToken
+	case AuthTokenIssuedPayloadGrantTypeClientCredentials:
+		*s = AuthTokenIssuedPayloadGrantTypeClientCredentials
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange:
+		*s = AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer:
+		*s = AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer
+	default:
+		*s = AuthTokenIssuedPayloadGrantType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthTokenIssuedPayloadGrantType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthTokenIssuedPayloadGrantType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -28648,6 +28711,12 @@ func (s *AuthzDelegationCreatedPayload) encodeFields(e *jx.Encoder) {
 		s.Type.Encode(e)
 	}
 	{
+		if s.Issuer.Set {
+			e.FieldStart("issuer")
+			s.Issuer.Encode(e)
+		}
+	}
+	{
 		if s.Resource.Set {
 			e.FieldStart("resource")
 			s.Resource.Encode(e)
@@ -28673,12 +28742,13 @@ func (s *AuthzDelegationCreatedPayload) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthzDelegationCreatedPayload = [5]string{
+var jsonFieldsNameOfAuthzDelegationCreatedPayload = [6]string{
 	0: "type",
-	1: "resource",
-	2: "scopes",
-	3: "parent_id",
-	4: "expires_at",
+	1: "issuer",
+	2: "resource",
+	3: "scopes",
+	4: "parent_id",
+	5: "expires_at",
 }
 
 // Decode decodes AuthzDelegationCreatedPayload from json.
@@ -28700,6 +28770,16 @@ func (s *AuthzDelegationCreatedPayload) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"type\"")
 			}
+		case "issuer":
+			if err := func() error {
+				s.Issuer.Reset()
+				if err := s.Issuer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"issuer\"")
+			}
 		case "resource":
 			if err := func() error {
 				s.Resource.Reset()
@@ -28711,7 +28791,7 @@ func (s *AuthzDelegationCreatedPayload) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"resource\"")
 			}
 		case "scopes":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Scopes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -28741,7 +28821,7 @@ func (s *AuthzDelegationCreatedPayload) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
 		case "expires_at":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ExpiresAt = v
@@ -28762,7 +28842,7 @@ func (s *AuthzDelegationCreatedPayload) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010101,
+		0b00101001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -28828,6 +28908,8 @@ func (s *AuthzDelegationCreatedPayloadType) Decode(d *jx.Decoder) error {
 		*s = AuthzDelegationCreatedPayloadTypeConsent
 	case AuthzDelegationCreatedPayloadTypeExchange:
 		*s = AuthzDelegationCreatedPayloadTypeExchange
+	case AuthzDelegationCreatedPayloadTypeIDJag:
+		*s = AuthzDelegationCreatedPayloadTypeIDJag
 	default:
 		*s = AuthzDelegationCreatedPayloadType(v)
 	}
@@ -134579,6 +134661,39 @@ func (s OptAuthTokenIssuedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAuthTokenIssuedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthTokenIssuedPayloadGrantType as json.
+func (o OptAuthTokenIssuedPayloadGrantType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes AuthTokenIssuedPayloadGrantType from json.
+func (o *OptAuthTokenIssuedPayloadGrantType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAuthTokenIssuedPayloadGrantType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAuthTokenIssuedPayloadGrantType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAuthTokenIssuedPayloadGrantType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -14920,6 +14920,10 @@ type AuthTokenIssuedPayload struct {
 	// The client the token was issued to, for a token an authorization code or a refresh token was
 	// exchanged for. No other token has it.
 	ClientID OptString `json:"client_id"`
+	// The OAuth grant the token was issued on: `urn:ietf:params:oauth:grant-type:jwt-bearer` for an
+	// identity assertion (ID-JAG). A session's token, a refresh token and a personal access token have
+	// none.
+	GrantType OptAuthTokenIssuedPayloadGrantType `json:"grant_type"`
 	// The kind of token, for a personal access token. No other token has it.
 	Type OptAuthTokenIssuedPayloadType `json:"type"`
 	// When a personal access token stops working. No other token has it.
@@ -14934,6 +14938,11 @@ func (s *AuthTokenIssuedPayload) GetScopes() []string {
 // GetClientID returns the value of ClientID.
 func (s *AuthTokenIssuedPayload) GetClientID() OptString {
 	return s.ClientID
+}
+
+// GetGrantType returns the value of GrantType.
+func (s *AuthTokenIssuedPayload) GetGrantType() OptAuthTokenIssuedPayloadGrantType {
+	return s.GrantType
 }
 
 // GetType returns the value of Type.
@@ -14956,6 +14965,11 @@ func (s *AuthTokenIssuedPayload) SetClientID(val OptString) {
 	s.ClientID = val
 }
 
+// SetGrantType sets the value of GrantType.
+func (s *AuthTokenIssuedPayload) SetGrantType(val OptAuthTokenIssuedPayloadGrantType) {
+	s.GrantType = val
+}
+
 // SetType sets the value of Type.
 func (s *AuthTokenIssuedPayload) SetType(val OptAuthTokenIssuedPayloadType) {
 	s.Type = val
@@ -14964,6 +14978,71 @@ func (s *AuthTokenIssuedPayload) SetType(val OptAuthTokenIssuedPayloadType) {
 // SetExpiresAt sets the value of ExpiresAt.
 func (s *AuthTokenIssuedPayload) SetExpiresAt(val OptDateTime) {
 	s.ExpiresAt = val
+}
+
+// The OAuth grant the token was issued on: `urn:ietf:params:oauth:grant-type:jwt-bearer` for an
+// identity assertion (ID-JAG). A session's token, a refresh token and a personal access token have
+// none.
+type AuthTokenIssuedPayloadGrantType string
+
+const (
+	AuthTokenIssuedPayloadGrantTypeAuthorizationCode                        AuthTokenIssuedPayloadGrantType = "authorization_code"
+	AuthTokenIssuedPayloadGrantTypeRefreshToken                             AuthTokenIssuedPayloadGrantType = "refresh_token"
+	AuthTokenIssuedPayloadGrantTypeClientCredentials                        AuthTokenIssuedPayloadGrantType = "client_credentials"
+	AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange AuthTokenIssuedPayloadGrantType = "urn:ietf:params:oauth:grant-type:token-exchange"
+	AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer     AuthTokenIssuedPayloadGrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+)
+
+// AllValues returns all AuthTokenIssuedPayloadGrantType values.
+func (AuthTokenIssuedPayloadGrantType) AllValues() []AuthTokenIssuedPayloadGrantType {
+	return []AuthTokenIssuedPayloadGrantType{
+		AuthTokenIssuedPayloadGrantTypeAuthorizationCode,
+		AuthTokenIssuedPayloadGrantTypeRefreshToken,
+		AuthTokenIssuedPayloadGrantTypeClientCredentials,
+		AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange,
+		AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthTokenIssuedPayloadGrantType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthTokenIssuedPayloadGrantTypeAuthorizationCode:
+		return []byte(s), nil
+	case AuthTokenIssuedPayloadGrantTypeRefreshToken:
+		return []byte(s), nil
+	case AuthTokenIssuedPayloadGrantTypeClientCredentials:
+		return []byte(s), nil
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange:
+		return []byte(s), nil
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthTokenIssuedPayloadGrantType) UnmarshalText(data []byte) error {
+	switch AuthTokenIssuedPayloadGrantType(data) {
+	case AuthTokenIssuedPayloadGrantTypeAuthorizationCode:
+		*s = AuthTokenIssuedPayloadGrantTypeAuthorizationCode
+		return nil
+	case AuthTokenIssuedPayloadGrantTypeRefreshToken:
+		*s = AuthTokenIssuedPayloadGrantTypeRefreshToken
+		return nil
+	case AuthTokenIssuedPayloadGrantTypeClientCredentials:
+		*s = AuthTokenIssuedPayloadGrantTypeClientCredentials
+		return nil
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange:
+		*s = AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeTokenExchange
+		return nil
+	case AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer:
+		*s = AuthTokenIssuedPayloadGrantTypeUrnIetfParamsOAuthGrantTypeJwtBearer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The kind of token, for a personal access token. No other token has it.
@@ -19158,8 +19237,10 @@ func (s *AuthzDelegationCreatedEventDelegationType) UnmarshalText(data []byte) e
 // Ref: #
 type AuthzDelegationCreatedPayload struct {
 	// `consent` when the user consented to the client, `exchange` when the client exchanged a token of the
-	// user's (RFC 8693).
+	// user's (RFC 8693), `id_jag` when the client presented an identity assertion (ID-JAG) for the user.
 	Type AuthzDelegationCreatedPayloadType `json:"type"`
+	// The issuer of the identity assertion, for an `id_jag` delegation. Absent for any other.
+	Issuer OptString `json:"issuer"`
 	// The API the delegation is for, by its identifier. Absent when it names none.
 	Resource OptString `json:"resource"`
 	// The scopes the client may use for the user.
@@ -19173,6 +19254,11 @@ type AuthzDelegationCreatedPayload struct {
 // GetType returns the value of Type.
 func (s *AuthzDelegationCreatedPayload) GetType() AuthzDelegationCreatedPayloadType {
 	return s.Type
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *AuthzDelegationCreatedPayload) GetIssuer() OptString {
+	return s.Issuer
 }
 
 // GetResource returns the value of Resource.
@@ -19200,6 +19286,11 @@ func (s *AuthzDelegationCreatedPayload) SetType(val AuthzDelegationCreatedPayloa
 	s.Type = val
 }
 
+// SetIssuer sets the value of Issuer.
+func (s *AuthzDelegationCreatedPayload) SetIssuer(val OptString) {
+	s.Issuer = val
+}
+
 // SetResource sets the value of Resource.
 func (s *AuthzDelegationCreatedPayload) SetResource(val OptString) {
 	s.Resource = val
@@ -19221,12 +19312,13 @@ func (s *AuthzDelegationCreatedPayload) SetExpiresAt(val time.Time) {
 }
 
 // `consent` when the user consented to the client, `exchange` when the client exchanged a token of the
-// user's (RFC 8693).
+// user's (RFC 8693), `id_jag` when the client presented an identity assertion (ID-JAG) for the user.
 type AuthzDelegationCreatedPayloadType string
 
 const (
 	AuthzDelegationCreatedPayloadTypeConsent  AuthzDelegationCreatedPayloadType = "consent"
 	AuthzDelegationCreatedPayloadTypeExchange AuthzDelegationCreatedPayloadType = "exchange"
+	AuthzDelegationCreatedPayloadTypeIDJag    AuthzDelegationCreatedPayloadType = "id_jag"
 )
 
 // AllValues returns all AuthzDelegationCreatedPayloadType values.
@@ -19234,6 +19326,7 @@ func (AuthzDelegationCreatedPayloadType) AllValues() []AuthzDelegationCreatedPay
 	return []AuthzDelegationCreatedPayloadType{
 		AuthzDelegationCreatedPayloadTypeConsent,
 		AuthzDelegationCreatedPayloadTypeExchange,
+		AuthzDelegationCreatedPayloadTypeIDJag,
 	}
 }
 
@@ -19243,6 +19336,8 @@ func (s AuthzDelegationCreatedPayloadType) MarshalText() ([]byte, error) {
 	case AuthzDelegationCreatedPayloadTypeConsent:
 		return []byte(s), nil
 	case AuthzDelegationCreatedPayloadTypeExchange:
+		return []byte(s), nil
+	case AuthzDelegationCreatedPayloadTypeIDJag:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -19257,6 +19352,9 @@ func (s *AuthzDelegationCreatedPayloadType) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzDelegationCreatedPayloadTypeExchange:
 		*s = AuthzDelegationCreatedPayloadTypeExchange
+		return nil
+	case AuthzDelegationCreatedPayloadTypeIDJag:
+		*s = AuthzDelegationCreatedPayloadTypeIDJag
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -85762,6 +85860,52 @@ func (o OptAuthTokenIssuedEventDelegationType) Get() (v AuthTokenIssuedEventDele
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthTokenIssuedEventDelegationType) Or(d AuthTokenIssuedEventDelegationType) AuthTokenIssuedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthTokenIssuedPayloadGrantType returns new OptAuthTokenIssuedPayloadGrantType with value set to v.
+func NewOptAuthTokenIssuedPayloadGrantType(v AuthTokenIssuedPayloadGrantType) OptAuthTokenIssuedPayloadGrantType {
+	return OptAuthTokenIssuedPayloadGrantType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthTokenIssuedPayloadGrantType is optional AuthTokenIssuedPayloadGrantType.
+type OptAuthTokenIssuedPayloadGrantType struct {
+	Value AuthTokenIssuedPayloadGrantType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthTokenIssuedPayloadGrantType was set.
+func (o OptAuthTokenIssuedPayloadGrantType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthTokenIssuedPayloadGrantType) Reset() {
+	var v AuthTokenIssuedPayloadGrantType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthTokenIssuedPayloadGrantType) SetTo(v AuthTokenIssuedPayloadGrantType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthTokenIssuedPayloadGrantType) Get() (v AuthTokenIssuedPayloadGrantType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthTokenIssuedPayloadGrantType) Or(d AuthTokenIssuedPayloadGrantType) AuthTokenIssuedPayloadGrantType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
