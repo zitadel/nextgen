@@ -502,11 +502,11 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-// check across resources, as `createRelease` (`POST /releases`) lists them, answers `rel.invalid` with
-// one message and no `details.resources`. A handle that resolves neither in the bundle nor in the
-// project answers `rel.unresolved_reference`, naming the pointer and the handle. Add the missing
-// resource to the bundle.
+// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+// Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
