@@ -31,6 +31,9 @@ type fakeAPI struct {
 	noHandoff bool
 	// createStatus, when set, is what POST /flows answers instead of a flow.
 	createStatus int
+	// submitConflict makes a submission answer the 409 that ogen decodes into
+	// the bare error schema rather than a type named for its status.
+	submitConflict bool
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
@@ -50,6 +53,11 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 			f.errorf(w, f.getStatus, "flow.cookie_expired", "flow cookie has expired")
 		case http.StatusInternalServerError:
 			f.errorf(w, f.getStatus, "enc_key.decrypt_failed", "the sealed state could not be opened")
+		case http.StatusTooManyRequests:
+			// The 429 carries Retry-After in a header wrapper, so its envelope
+			// holds no status at all.
+			w.Header().Set("Retry-After", "3")
+			f.errorf(w, f.getStatus, "user.password_hashing_busy", "too many sign-ins at once")
 		case 0:
 			f.step(w, http.StatusOK, passwordStep)
 		}
@@ -70,6 +78,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 			} else {
 				f.step(w, http.StatusOK, passwordStep)
 			}
+		case "submit-conflict":
+			f.errorf(w, http.StatusConflict, "flow.step_changed", "the step moved on")
 		case "sso":
 			f.step(w, http.StatusOK, `"name":"sso-redirect","redirect_url":"https://idp.example/authorize","fields":[],"actions":[],"gates":{}`)
 		default:
@@ -240,6 +250,20 @@ func TestFlowErrorStatus(t *testing.T) {
 	_, _, err = flow.Exchange(t.Context(), "hot_stale")
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, http.StatusBadRequest, apiErr.Status)
+	assert.True(t, ClientError(err))
+
+	// A 409 ogen decodes into the bare error schema, which names no status.
+	_, err = flow.Submit(t.Context(), res.ID, "submit-conflict", nil)
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusConflict, apiErr.Status)
+	assert.True(t, ClientError(err))
+
+	// A 429 comes in a wrapper carrying Retry-After, whose envelope holds no
+	// status, so only the type name has it.
+	server.getStatus = http.StatusTooManyRequests
+	_, err = flow.Step(t.Context(), res.ID)
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusTooManyRequests, apiErr.Status)
 	assert.True(t, ClientError(err))
 
 	// The envelope still wins where the operation does not list the status.

@@ -341,8 +341,17 @@ var typeStatus = []struct {
 }
 
 // statusOf is the HTTP status res's type is named for, 0 when it names none.
+// A response that also carries headers is the same name with "Headers" on
+// the end.
 func statusOf(res any) int {
-	name := fmt.Sprintf("%T", res)
+	if _, ok := res.(*api.ErrorDetails); ok {
+		// The one response ogen decodes into the bare schema rather than a
+		// type of its own: SubmitFlowStep's 409. Every other operation names
+		// its 409, and the one place this driver passes the details out of a
+		// 400 envelope tells apiError that status itself.
+		return http.StatusConflict
+	}
+	name := strings.TrimSuffix(fmt.Sprintf("%T", res), "Headers")
 	for _, t := range typeStatus {
 		if strings.HasSuffix(name, t.suffix) {
 			return t.status
@@ -361,8 +370,15 @@ func apiError(op string, status int, res any) error {
 		Response   json.RawMessage
 	}
 	if json.Unmarshal(body, &envelope) == nil && len(envelope.Response) > 0 {
-		body, status = envelope.Response, envelope.StatusCode
-	} else if status == 0 {
+		body = envelope.Response
+		if envelope.StatusCode != 0 {
+			status = envelope.StatusCode
+		}
+	}
+	// A wrapper that carries headers rather than a status — the 429's
+	// Retry-After — leaves the envelope's StatusCode at zero, so the type
+	// name is still the only thing that names the status.
+	if status == 0 {
 		status = statusOf(res)
 	}
 	var details api.ErrorDetails
