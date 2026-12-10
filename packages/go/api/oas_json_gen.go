@@ -116018,6 +116018,22 @@ func (s ImportUsersErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedImportUsersErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidImportUsersErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -116360,6 +116376,9 @@ func (s *ImportUsersErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedImportUsersErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedImportUsersErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidImportUsersErrorResponse
 					found = true
@@ -116445,6 +116464,10 @@ func (s *ImportUsersErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedImportUsersErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedImportUsersErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidImportUsersErrorResponse:

@@ -31990,6 +31990,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -32054,6 +32057,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "internal": "#/components/schemas/internal",
@@ -32088,6 +32092,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"

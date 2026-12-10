@@ -73228,6 +73228,7 @@ type ImportUsersErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
+	ClaimProjectStopped         ClaimProjectStopped
 	EvtInvalid                  EvtInvalid
 	FlowRestartRequired         FlowRestartRequired
 	Internal                    Internal
@@ -73258,6 +73259,7 @@ const (
 	AttNotFoundImportUsersErrorResponse                 ImportUsersErrorResponseType = "att.not_found"
 	AuthScopeInsufficientImportUsersErrorResponse       ImportUsersErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedImportUsersErrorResponse            ImportUsersErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedImportUsersErrorResponse         ImportUsersErrorResponseType = "claim.project_stopped"
 	EvtInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "evt.invalid"
 	FlowRestartRequiredImportUsersErrorResponse         ImportUsersErrorResponseType = "flow.restart_required"
 	InternalImportUsersErrorResponse                    ImportUsersErrorResponseType = "internal"
@@ -73297,6 +73299,11 @@ func (s ImportUsersErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ImportUsersErrorResponse is AuthUnauthorized.
 func (s ImportUsersErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedImportUsersErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ImportUsersErrorResponse is ClaimProjectStopped.
+func (s ImportUsersErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedImportUsersErrorResponse
 }
 
 // IsEvtInvalid reports whether ImportUsersErrorResponse is EvtInvalid.
@@ -73475,6 +73482,27 @@ func (s ImportUsersErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedImportUsersErrorResponse(v AuthUnauthorized) ImportUsersErrorResponse {
 	var s ImportUsersErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ImportUsersErrorResponse to ClaimProjectStopped.
+func (s *ImportUsersErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedImportUsersErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ImportUsersErrorResponse is ClaimProjectStopped.
+func (s ImportUsersErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedImportUsersErrorResponse returns new ImportUsersErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedImportUsersErrorResponse(v ClaimProjectStopped) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
