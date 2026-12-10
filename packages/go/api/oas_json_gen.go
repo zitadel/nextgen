@@ -44721,6 +44721,22 @@ func (s CreateDestinationErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateDestinationErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthApprovalRequiredCreateDestinationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.approval_required")
+		{
+			s := s.AuthApprovalRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthCsrfInvalidCreateDestinationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.csrf_invalid")
@@ -45035,6 +45051,9 @@ func (s *CreateDestinationErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.approval_required":
+					s.Type = AuthApprovalRequiredCreateDestinationErrorResponse
+					found = true
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateDestinationErrorResponse
 					found = true
@@ -45103,6 +45122,10 @@ func (s *CreateDestinationErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthApprovalRequiredCreateDestinationErrorResponse:
+		if err := s.AuthApprovalRequired.Decode(d); err != nil {
+			return err
+		}
 	case AuthCsrfInvalidCreateDestinationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
@@ -59027,6 +59050,22 @@ func (s DeleteDestinationErrorResponse) Encode(e *jx.Encoder) {
 
 func (s DeleteDestinationErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthApprovalRequiredDeleteDestinationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.approval_required")
+		{
+			s := s.AuthApprovalRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthCsrfInvalidDeleteDestinationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.csrf_invalid")
@@ -59229,6 +59268,9 @@ func (s *DeleteDestinationErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.approval_required":
+					s.Type = AuthApprovalRequiredDeleteDestinationErrorResponse
+					found = true
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteDestinationErrorResponse
 					found = true
@@ -59276,6 +59318,10 @@ func (s *DeleteDestinationErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthApprovalRequiredDeleteDestinationErrorResponse:
+		if err := s.AuthApprovalRequired.Decode(d); err != nil {
+			return err
+		}
 	case AuthCsrfInvalidDeleteDestinationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err

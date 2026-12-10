@@ -22,10 +22,12 @@ func ErrAuthScopeInsufficient() Error {
 	return newError("auth.scope_insufficient", "The token was not issued with a scope this operation needs.", nil, nil)
 }
 
-// ErrAuthApprovalRequired is returned when a token no person signed in for,
-// one issued on an identity assertion, calls an operation that lets someone
-// in or locks someone out: a person approves those, and such a token cannot
-// ask for that approval yet (agent-authority contracts §2, §4).
+// ErrAuthApprovalRequired is returned when an agent, with a token a client
+// holds for a person, calls an operation that lets someone in or locks
+// someone out: a person approves each such request (agent-authority
+// contracts §4). Its details name the approval; once it is granted, the same
+// request goes through once. Without details nothing can ask, and only a
+// person signed in makes the call.
 func ErrAuthApprovalRequired() Error {
-	return newError("auth.approval_required", "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet.", nil, nil)
+	return newError("auth.approval_required", "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves.", nil, nil)
 }

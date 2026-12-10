@@ -157,15 +157,16 @@ for this MCP server. A team connection of the platform is never trusted
 for it.
 
 Such a token holds no more than the person: its scopes are a ceiling over
-their own grants, as for a personal access token. It stands in no session,
-so it cannot do what lets someone in or locks someone out (creating a
-grant, invitation, team membership, personal access token or client
-secret, setting a password, revoking a delegation, setting a team's
-connection or trusted issuer, adding an origin) or change the platform
-project's own login config or origins: those answer
-`403 auth.approval_required`. Tell the user to do them signed in, in a
-session of their own. A customer project's login config is open to it,
-within the person's grants.
+their own grants, as for a personal access token. What lets someone in or
+locks someone out (creating a grant, invitation, team membership, personal
+access token, destination or client secret, setting a password, revoking a
+delegation, setting a team's connection or trusted issuer, adding or
+removing an origin) answers `403 auth.approval_required` with an
+`approval_url`: the person, signed in afresh, or an admin of the project
+approves it there, and the same call sent again goes through once. The
+platform project's own login config answers it with no `approval_url`: tell
+the user to change it signed in, in a session of their own. A customer
+project's login config is open to it, within the person's grants.
 
 ## What it never does
 

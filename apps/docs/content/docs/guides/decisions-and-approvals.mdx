@@ -197,6 +197,34 @@ const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.co
 
 `verifyReceipt` checks the signature, that the project issued it for this API, and, given the context, that the receipt records that context. It throws `ZitadelInvalidReceipt` otherwise. A receipt does not expire, and it is never accepted as an access token.
 
+## When an agent manages Zitadel
+
+Zitadel holds its own operations to the same rule. An agent that calls Zitadel with an OAuth token, such as Claude through Zitadel's MCP server, waits for a person before it lets someone in or locks someone out: creating a grant, invitation, team membership, personal access token, destination or client secret, deleting a grant or destination, setting a password or passkey, revoking a delegation, setting a team's connection or trusted issuer, and adding or removing an origin of the platform project.
+
+Such a call answers `403 auth.approval_required` and names the approval:
+
+```json
+{
+  "code": "auth.approval_required",
+  "message": "This operation lets someone in or locks someone out, so a person must approve it. …",
+  "details": {
+    "details": {
+      "decision_id": "dec_…",
+      "approval_id": "apv_…",
+      "approval_url": "https://<your Zitadel>/console/approvals/apv_…"
+    }
+  }
+}
+```
+
+- **Who approves.** The person the agent acts for, signed in afresh with a passkey or their company's identity provider, or an admin of the project the call acts on. They sign in on the platform, where their console account is.
+- **Then the same call.** Once approved, the agent sends the same request again: same method, path, query and body, in any key order. It goes through once. A changed request asks anew, and so does the same one after it ran. Until the approval is answered, the same request returns the same approval.
+- **In MCP.** A client that opens links for its user gets the approval page as a URL question and calls again once the person is done. Others get `approval_url` in the tool result to show the person.
+- **The operation still checks.** The approval comes before the operation's own checks: an approved call the token's scopes or the person's roles do not allow is still refused, and its decision records `failed`.
+- **Where it is recorded.** The decision, the approval and the outcome are `authz` events of the project the call acts on, or of the platform for a call on the person's own account, so [who allowed what](#read-who-allowed-what) reads them as any other decision.
+
+A console session, a personal access token and a project secret ask no one: a person holds the first two themselves, and a backend holds the third.
+
 ## What an approver sees
 
 The approval URL opens Zitadel's approval page. It asks the approver to sign in to your project again, with a passkey or single sign-on, even when they are already signed in. It then shows the action, the context your API sent, and who asks for it: the person and the agent acting for them. The approver approves or declines. A decline ends the decision; it also ends when 24 hours pass without enough approvals.

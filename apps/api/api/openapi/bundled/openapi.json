@@ -13867,7 +13867,7 @@
         }
       },
       "auth-approval_required": {
-        "description": "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet.\n\nError code: auth.approval_required\n",
+        "description": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves.\n\nError code: auth.approval_required\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -30046,7 +30046,7 @@
         "summary": "auth.approval_required",
         "value": {
           "code": "auth.approval_required",
-          "message": "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet."
+          "message": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves."
         }
       },
       "proj-not_found": {
@@ -42514,6 +42514,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -42571,6 +42574,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -42593,6 +42597,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -42739,6 +42746,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -42775,6 +42785,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -42790,6 +42801,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },

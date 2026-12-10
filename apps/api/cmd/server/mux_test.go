@@ -45,7 +45,7 @@ import (
 // apiDouble stands in for a generated server: it routes as one, through a
 // real server on UnimplementedHandler, and hands the request to serve.
 type apiDouble struct {
-	*oasapi.Server
+	api.Router
 	serve http.HandlerFunc
 }
 
@@ -58,7 +58,7 @@ func doubleServers(t *testing.T, serve func(mount string) http.HandlerFunc) api.
 	servers, err := api.NewServers(oasapi.UnimplementedHandler{}, api.NewSecurityHandler(nil))
 	require.NoError(t, err)
 	double := func(server api.Router, mount string) api.Router {
-		return apiDouble{Server: server.(*oasapi.Server), serve: serve(mount)}
+		return apiDouble{Router: server, serve: serve(mount)}
 	}
 	return api.Servers{
 		API:    double(servers.API, "api"),

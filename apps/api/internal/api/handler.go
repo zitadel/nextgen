@@ -52,7 +52,10 @@ type Handler struct {
 	approvalService *service.ApprovalService
 	// approvalClientID is the approval page's client on every issuer.
 	approvalClientID string
-	variableService  service.VariableService
+	// platformIssuer is the platform project's issuer, where one of
+	// Zitadel's own operations is approved.
+	platformIssuer  string
+	variableService service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
 	// a server without a platform project.
