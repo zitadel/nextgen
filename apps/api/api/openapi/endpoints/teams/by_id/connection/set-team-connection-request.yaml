@@ -96,5 +96,8 @@ properties:
       minLength: 1
     description: |
       Maps a verifiable user schema property to the claim that says it is
-      verified. The template's is used when left out (`email` from
-      `email_verified`).
+      verified. The template's is used when left out: `email` from
+      `email_verified`, or from `xms_edov` for `entra`, whose tokens carry
+      no `email_verified` (the app registration adds `xms_edov` as an
+      optional claim). A connection whose email is never verified creates
+      no one.

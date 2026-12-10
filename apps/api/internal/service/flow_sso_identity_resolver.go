@@ -428,21 +428,41 @@ var _ UserAction = (*ssoLinkAction)(nil)
 // scope "", without recording anything on the attempt.
 // Those are the rows a new user with no team collides with: project-unique
 // values, and team-unique values of users with no team. A row of a team does
-// not collide, so it does not count.
-func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, attribute string, value any) (string, error) {
-	user, err := r.db.Statements().GetUser(ctx,
-		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
-		UserQueryOptions{
-			Attributes:           []domain.Attribute{{Key: domain.AttributeKey(attribute), Value: value}},
-			UniqueAttributesOnly: true,
-			UniqueTeamID:         new(""),
-		},
-	)
-	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
-		return "", nil
+// not collide, so it does not count, unless connectionID is the team's own
+// connection: the user it creates belongs to the team, so the team's rows
+// are looked up too.
+func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, connectionID, attribute string, value any) (string, error) {
+	scopes := []string{""}
+	if r.teams != nil && connectionID != "" {
+		team, err := r.teams.ByConnectionID(ctx, projectID, connectionID)
+		if err != nil {
+			return "", fmt.Errorf("find unique owner: %w", err)
+		}
+		if team != nil {
+			scopes = append(scopes, team.TeamID)
+		}
 	}
-	if err != nil {
-		return "", fmt.Errorf("find unique owner: %w", err)
+	var user *domain.User
+	for _, scope := range scopes {
+		found, err := r.db.Statements().GetUser(ctx,
+			database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+			UserQueryOptions{
+				Attributes:           []domain.Attribute{{Key: domain.AttributeKey(attribute), Value: value}},
+				UniqueAttributesOnly: true,
+				UniqueTeamID:         &scope,
+			},
+		)
+		if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("find unique owner: %w", err)
+		}
+		user = found
+		break
+	}
+	if user == nil {
+		return "", nil
 	}
 	// The unique index has no schema column, so the owner can be a user of another
 	// schema that also marks the property project-unique. The flow cannot

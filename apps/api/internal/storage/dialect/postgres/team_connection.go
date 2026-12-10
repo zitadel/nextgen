@@ -28,6 +28,7 @@ const (
 		` enabled = EXCLUDED.enabled, client_secret = EXCLUDED.client_secret, updated_at = EXCLUDED.updated_at` +
 		` RETURNING created_at, updated_at`
 	deleteTeamConnectionDomainsStmt = `DELETE FROM zitadel_nextgen.team_connection_domains WHERE project_id = $1 AND team_id = $2`
+	deleteTeamConnectionStmt        = `DELETE FROM zitadel_nextgen.team_connections WHERE project_id = $1 AND team_id = $2`
 	insertTeamConnectionDomainsStmt = `INSERT INTO zitadel_nextgen.team_connection_domains (project_id, domain, team_id)` +
 		` SELECT $1, d, $2 FROM unnest($3::text[]) AS d`
 )

@@ -131,10 +131,17 @@ const teamSSOLoginOrigin = "https://login.example.test"
 
 func newTeamSSOFixture(t *testing.T) *teamSSOFixture {
 	t.Helper()
+	return newTeamSSOFixtureWithSchema(t, func(idpFixture) string { return defaultSchemaURL() })
+}
+
+// newTeamSSOFixtureWithSchema is newTeamSSOFixture whose login flow runs on
+// the user schema schema returns for the new project.
+func newTeamSSOFixtureWithSchema(t *testing.T, schema func(idpFixture) string) *teamSSOFixture {
+	t.Helper()
 	f := newIdpFixture(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
-		FlowDefinition: teamSSOLoginFlowDefinition(defaultSchemaURL()),
+		FlowDefinition: teamSSOLoginFlowDefinition(schema(f)),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
@@ -440,6 +447,56 @@ func TestTeamConnectionNeverTakesOverAnExistingAccount(t *testing.T) {
 	assert.ErrorIs(t, err, new(database.NoRowFoundError), "nothing links the provider's subject to the account")
 }
 
+// With an email unique per team, the account a team admin made before the
+// person's first sign-in holds the email in the team's scope, the scope the
+// connection would create in: the sign-in asks for that account's proof, as
+// for a project-unique email, rather than failing to create a second one.
+func TestTeamConnectionFindsTheTeamsExistingAccountWithATeamUniqueEmail(t *testing.T) {
+	var schemaURL string
+	f := newTeamSSOFixtureWithSchema(t, func(f idpFixture) string {
+		schemaURL = harness.CreateUserSchema(t, f.project, `{
+			"title": "TeamUniqueEmailUser",
+			"metaSchema": "https://test.example.schemas.com/schemas/user-schema.json",
+			"$id": "https://team-unique-email.example.com/schemas/user.json",
+			"kind": "user-schema",
+			"objectType": "team-unique-email-user",
+			"type": "object",
+			"x-identifier": "handle",
+			"x-auth-methods": {"password": {"enabled": true}},
+			"required": ["email"],
+			"properties": {
+				"handle": {"type": "string", "x-unique": "project"},
+				"email":  {"type": "string", "format": "email", "x-unique": "team"}
+			}
+		}`)
+		return schemaURL
+	})
+	connection := f.connect(t, "acme.example")
+	email, err := domain.NewCreateAttribute("email", "gina@acme.example", domain.AttributeUniquenessTeam)
+	require.NoError(t, err)
+	existing := "user_" + helpers.RandString(8)
+	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+		ProjectID:            f.project.ID,
+		SchemaURL:            schemaURL,
+		ID:                   existing,
+		LifecycleOwnerTeamID: &f.team.ID,
+		Attributes:           domain.CreateAttributes{*email},
+	}))
+
+	flow, _ := f.startFlow(t, api.FlowHint{LoginName: api.NewOptString("gina@acme.example")})
+	f.signInAtOkta(t, flow, "okta-sub-gina", "gina@acme.example")
+	resp := f.getStep(t, flow)
+	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+	got := resp.(*api.FlowResponseHeaders).Response
+	assert.Equal(t, "identifier", got.Step.Name, "user_already_exists asks for the account's proof")
+	assert.False(t, got.HandoffToken.Set)
+	userFactor, ok := domain.CheckAs[*domain.AuthFactorUser](f.attemptOf(t, flow), domain.AuthCheckTypeUser)
+	require.True(t, ok)
+	assert.Equal(t, existing, userFactor.UserID, "the team's account is the one asked for")
+	_, err = f.linkFor(t, connection.IdpID, "okta-sub-gina")
+	assert.ErrorIs(t, err, new(database.NoRowFoundError))
+}
+
 // Turned off, the connection is offered to no one, a submit naming it is
 // refused, and a sign-in already at the provider ends at the callback.
 func TestTeamConnectionTurnedOff(t *testing.T) {
@@ -527,6 +584,19 @@ func TestSetTeamConnectionAnswers(t *testing.T) {
 		assert.Contains(t, helpers.MustMarshal(t, resp), "team.connection_domain_taken")
 	})
 
+	t.Run("a change of the document alone is written", func(t *testing.T) {
+		req := f.oktaRequest("acme.example")
+		req.ClientSecret = api.OptString{}
+		req.DisplayName = api.NewOptString("Acme Corp")
+		resp := f.set(t, req)
+		require.IsType(t, &api.TeamConnection{}, resp, helpers.MustMarshal(t, resp))
+		renamed := resp.(*api.TeamConnection)
+		assert.NotEqual(t, connected.RevisionID, renamed.RevisionID)
+		assert.Equal(t, "Acme Corp", renamed.DisplayName)
+		// The API answers times in seconds: the event the next subtest
+		// counts shows the write.
+	})
+
 	t.Run("the change is an event, without the secret", func(t *testing.T) {
 		// A project's events are listed once it has an owning team (ADR 046).
 		claimProject(t, string(f.projectID()))
@@ -537,10 +607,25 @@ func TestSetTeamConnectionAnswers(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.ListEventsResponse{}, resp, helpers.MustMarshal(t, resp))
 		events := resp.(*api.ListEventsResponse).Events
-		assert.Len(t, events, 1, "one change, one event: the unchanged write and the refused ones wrote none")
+		assert.Len(t, events, 2, "one event per change: the unchanged write and the refused ones wrote none")
 		body := helpers.MustMarshal(t, resp)
 		assert.Contains(t, body, connected.IdpID)
 		assert.Contains(t, body, `"client_secret_changed":true`)
+		assert.Contains(t, body, `"client_secret_changed":false`)
 		assert.NotContains(t, body, teamOktaSecret)
+	})
+
+	t.Run("a deleted team frees its domains", func(t *testing.T) {
+		deleted, err := f.client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: f.teamID()})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeactivateTeamNoContent{}, deleted, helpers.MustMarshal(t, deleted))
+		next, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+			ProjectID: f.project.ID,
+			Name:      "Acme again " + helpers.RandString(6),
+		})
+		require.NoError(t, err)
+		resp, err := f.client.SetTeamConnection(t.Context(), f.oktaRequest("acme.example"), api.SetTeamConnectionParams{TeamID: api.TeamID(next.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.TeamConnection{}, resp, helpers.MustMarshal(t, resp))
 	})
 }

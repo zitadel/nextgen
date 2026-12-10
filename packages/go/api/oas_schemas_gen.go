@@ -126733,7 +126733,9 @@ type SetTeamConnectionRequest struct {
 	// does. The template's mapping is used when left out (`email` from `email`).
 	ClaimMapping OptSetTeamConnectionRequestClaimMapping `json:"claim_mapping"`
 	// Maps a verifiable user schema property to the claim that says it is verified. The template's is used
-	// when left out (`email` from `email_verified`).
+	// when left out: `email` from `email_verified`, or from `xms_edov` for `entra`, whose tokens carry no
+	// `email_verified` (the app registration adds `xms_edov` as an optional claim). A connection whose
+	// email is never verified creates no one.
 	VerifiedClaims OptSetTeamConnectionRequestVerifiedClaims `json:"verified_claims"`
 }
 
@@ -126908,7 +126910,9 @@ func (s *SetTeamConnectionRequestTemplate) UnmarshalText(data []byte) error {
 }
 
 // Maps a verifiable user schema property to the claim that says it is verified. The template's is used
-// when left out (`email` from `email_verified`).
+// when left out: `email` from `email_verified`, or from `xms_edov` for `entra`, whose tokens carry no
+// `email_verified` (the app registration adds `xms_edov` as an optional claim). A connection whose
+// email is never verified creates no one.
 type SetTeamConnectionRequestVerifiedClaims map[string]string
 
 func (s *SetTeamConnectionRequestVerifiedClaims) init() SetTeamConnectionRequestVerifiedClaims {

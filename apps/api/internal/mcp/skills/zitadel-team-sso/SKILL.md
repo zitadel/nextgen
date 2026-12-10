@@ -52,7 +52,10 @@ connection whatever email is typed.
    with it, and gives you the issuer, the client id and the client secret.
    Ask the user for them; never invent one. In Okta the issuer is the org
    URL, `https://<org>.okta.com`; in Entra it is
-   `https://login.microsoftonline.com/<tenant id>/v2.0`.
+   `https://login.microsoftonline.com/<tenant id>/v2.0`, and the app
+   registration must add the optional ID token claims `email` and
+   `xms_edov`: Entra sends no `email_verified`, and without `xms_edov` the
+   connection signs in existing people only and creates no one.
 3. **The connection.** Confirm with the user, then `setTeamConnection` with
    `team_id` and a `body`:
 
@@ -69,7 +72,7 @@ connection whatever email is typed.
 
    `template` is `okta`, `entra`, `google` or `oidc`; it names the button and
    fills the claim mapping (`email` from `email`, verified by
-   `email_verified`). Take the secret from the user or their secret store and
+   `email_verified`, or by `xms_edov` for `entra`). Take the secret from the user or their secret store and
    write it nowhere else: it is stored encrypted and never returned. The
    answer's `redirect_uris` are the ones to register; check they match.
 4. **Check it.** Ask the customer's admin to sign in with an account of the

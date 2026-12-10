@@ -27,6 +27,7 @@ const (
 		` enabled = excluded.enabled, client_secret = excluded.client_secret, updated_at = excluded.updated_at` +
 		` RETURNING created_at, updated_at`
 	deleteTeamConnectionDomainsStmt = `DELETE FROM team_connection_domains WHERE project_id = ? AND team_id = ?`
+	deleteTeamConnectionStmt        = `DELETE FROM team_connections WHERE project_id = ? AND team_id = ?`
 	insertTeamConnectionDomainStmt  = `INSERT INTO team_connection_domains (project_id, domain, team_id) VALUES (?, ?, ?)`
 )
 

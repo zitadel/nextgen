@@ -22,6 +22,17 @@ var TeamConnectionTemplates = []string{"okta", "entra", "google", "oidc"}
 // none.
 var teamConnectionDefaultScopes = []string{"openid", "profile", "email"}
 
+// teamConnectionEmailVerifiedClaim names the claim by which the template's
+// provider vouches for the email. Entra ID sends no email_verified: its
+// xms_edov (an optional claim the app registration adds) says the email's
+// domain is verified by the user's tenant. Without it no one is created.
+func teamConnectionEmailVerifiedClaim(template string) string {
+	if template == "entra" {
+		return "xms_edov"
+	}
+	return "email_verified"
+}
+
 // SetTeamConnectionInput is the whole of a team's connection, except
 // ClientSecret, which is kept when nil.
 type SetTeamConnectionInput struct {
@@ -148,13 +159,14 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 				return domain.ErrTeamConnectionDomainTaken(map[string]string{"domain": d})
 			}
 		}
-		idp, err := s.writeDocument(ctx, stmts, in.ProjectID, existing, domain.TeamConnectionSlug(in.TeamID), document)
+		idp, written, err := s.writeDocument(ctx, stmts, in.ProjectID, existing, domain.TeamConnectionSlug(in.TeamID), document)
 		if err != nil {
 			return err
 		}
-		// Nothing changed: no write and no event, as for an unchanged
-		// document. A secret sent again is a change: its ciphertext differs.
-		if existing != nil && existing.ConnectionID == idp.ID && encrypted == "" &&
+		// Nothing changed (the document, whether it is on, its domains):
+		// no write and no event. A secret sent again is a change: its
+		// ciphertext differs.
+		if existing != nil && !written && existing.ConnectionID == idp.ID && encrypted == "" &&
 			existing.Enabled == in.Enabled && slices.Equal(existing.Domains, domains) {
 			view, err = teamConnectionView(existing, idp)
 			return err
@@ -221,39 +233,43 @@ func (s *TeamConnectionService) redirectOrigins(ctx context.Context, projectID s
 }
 
 // writeDocument creates the team's connection document, or appends a
-// revision when it differs from the newest one. Unlike a login config's
-// publish it never reuses an older revision: sign-ins serve the newest.
-func (s *TeamConnectionService) writeDocument(ctx context.Context, stmts AllStatements, projectID string, existing *domain.TeamConnection, slug string, document []byte) (*domain.IDPConnection, error) {
+// revision when it differs from the newest one, and reports whether it
+// wrote either. Unlike a login config's publish it never reuses an older
+// revision: sign-ins serve the newest.
+func (s *TeamConnectionService) writeDocument(ctx context.Context, stmts AllStatements, projectID string, existing *domain.TeamConnection, slug string, document []byte) (*domain.IDPConnection, bool, error) {
 	if existing == nil {
 		entity := &domain.IDPConnection{ProjectID: projectID, Slug: slug, Document: document}
 		err := s.idps.create(ctx, stmts, entity)
 		if err == nil {
-			return entity, nil
+			return entity, true, nil
 		}
 		if !errors.Is(err, errIDPSlugTaken) {
-			return nil, mapIDPCreateError(err)
+			return nil, false, mapIDPCreateError(err)
 		}
 		// A document with the team's slug and no row: revise it.
 	}
 	current, err := stmts.GetIDPConnection(ctx, idpConnectionBy(projectID, domain.IDPConnectionFieldSlug, slug))
 	if err != nil {
-		return nil, mapIDPConnectionReadError(err)
+		return nil, false, mapIDPConnectionReadError(err)
 	}
 	if err := stmts.LockIDPConnection(ctx, projectID, current.ID); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	same, err := domain.JSONEqual(current.Document, document)
 	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to compare identity provider documents")
+		return nil, false, domain.ErrInternal(err).WithMessage("failed to compare identity provider documents")
 	}
 	if same {
-		return current, nil
+		return current, false, nil
 	}
 	revised, err := s.idps.revise(ctx, stmts, current, document)
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
-		return nil, domain.ErrIDPConnectionRevisionConflict().WithParent(err)
+		return nil, false, domain.ErrIDPConnectionRevisionConflict().WithParent(err)
 	}
-	return revised, err
+	if err != nil {
+		return nil, false, err
+	}
+	return revised, true, nil
 }
 
 // document builds the connection's identity provider document and checks
@@ -275,7 +291,7 @@ func (s *TeamConnectionService) document(in SetTeamConnectionInput, teamName str
 	}
 	verified := map[string]any{}
 	if len(in.VerifiedClaims) == 0 {
-		verified["email"] = "email_verified"
+		verified["email"] = teamConnectionEmailVerifiedClaim(in.Template)
 	}
 	for property, claim := range in.VerifiedClaims {
 		verified[property] = claim

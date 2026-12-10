@@ -17526,6 +17526,7 @@
           },
           "team_id": {
             "type": "string",
+            "maxLength": 64,
             "description": "The team the sign-in is for. A step with `team_connections` offers\nthis team's own connection (`setTeamConnection`), whatever email the\nperson types.\n"
           },
           "user_schema_id": {
@@ -22915,7 +22916,7 @@
               "type": "string",
               "minLength": 1
             },
-            "description": "Maps a verifiable user schema property to the claim that says it is\nverified. The template's is used when left out (`email` from\n`email_verified`).\n"
+            "description": "Maps a verifiable user schema property to the claim that says it is\nverified. The template's is used when left out: `email` from\n`email_verified`, or from `xms_edov` for `entra`, whose tokens carry\nno `email_verified` (the app registration adds `xms_edov` as an\noptional claim). A connection whose email is never verified creates\nno one.\n"
           }
         }
       },

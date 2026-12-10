@@ -11,6 +11,7 @@ properties:
       most 254 characters, as the flow's cookie carries it.
   team_id:
     type: string
+    maxLength: 64
     description: |
       The team the sign-in is for. A step with `team_connections` offers
       this team's own connection (`setTeamConnection`), whatever email the

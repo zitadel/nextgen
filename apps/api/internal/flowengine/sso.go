@@ -395,7 +395,9 @@ func ssoUniqueClaims(schema *jsonschema.Schema, claims map[string]any) (probe, u
 // a unique claim, walked as [domain.CreateAttributes] flattens a user: an object
 // descends, and any other value is a leaf, an array included. The new user
 // has no team, so each of its unique claims has team scope "", whatever the
-// leaf's x-unique scope, and collides with any row of the same scope.
+// leaf's x-unique scope, and collides with any row of the same scope. A
+// team's own connection creates a user of the team, whose team-unique
+// values also collide with the team's rows: FindUniqueOwner looks there too.
 func ssoUniqueLeaves(parent domain.SchemaReader, prefix domain.AttributeKey, values map[string]any) []string {
 	var out []string
 	for name, value := range values {
@@ -437,7 +439,7 @@ func (r *Runtime) bindSSOCollision(ctx context.Context, state *State, step *doma
 		}
 		// A read-only lookup: an identifier submission that misses records a
 		// failed check on the attempt, and a miss here is no sign-in attempt.
-		owner, err := r.ssoIdentities.FindUniqueOwner(ctx, state.ProjectID, state.UserSchemaURL, name, value)
+		owner, err := r.ssoIdentities.FindUniqueOwner(ctx, state.ProjectID, state.UserSchemaURL, parked.ConnectionID, name, value)
 		if err != nil {
 			return false, fmt.Errorf("flow state machine: look up sso claim %q: %w", name, err)
 		}

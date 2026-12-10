@@ -39,11 +39,14 @@ type SSOIdentityService interface {
 	// is expired or handed off.
 	BindCollision(ctx context.Context, in SSOBindInput) error
 	// FindUniqueOwner returns the user whose value at the attribute path
-	// would collide with a new user with no team, or "" with a nil error
-	// when nobody's does. It only reads: unlike an identifier submission it
-	// records nothing on the attempt. It returns ErrSSOOwnerOtherSchema when
-	// the owner is a user of another schema than the flow's.
-	FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, attribute string, value any) (userID string, err error)
+	// would collide with the user connectionID would create, or "" with a
+	// nil error when nobody's does. connectionID "" (no SSO) or a declared
+	// connection creates a user with no team; a team's own connection one
+	// of the team, which also collides with the team's team-unique values.
+	// It only reads: unlike an identifier submission it records nothing on
+	// the attempt. It returns ErrSSOOwnerOtherSchema when the owner is a
+	// user of another schema than the flow's.
+	FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, connectionID, attribute string, value any) (userID string, err error)
 	// CreateLinked creates the user, its identity link and the attempt
 	// factors in one transaction, and returns the new user's id.
 	CreateLinked(ctx context.Context, in SSOCreateInput) (userID string, err error)
