@@ -163,7 +163,10 @@ func (s *idpConnectionService) resolveExistingIDP(
 }
 
 // matchingIDPRevision returns the newest revision of connection whose document
-// equals want, or nil when none match.
+// equals want, or nil when none match. Of an id_jag connection only the
+// newest revision counts: the grant reads the newest, so reusing an older
+// one would leave the connection as the newest says, turned on where want
+// turns it off or open to domains want drops.
 func matchingIDPRevision(
 	ctx context.Context,
 	stmts AllStatements,
@@ -176,6 +179,13 @@ func matchingIDPRevision(
 	}
 	if same {
 		return connection, nil
+	}
+	idjag, err := domain.ParseIDJAGConnection(connection.ID, connection.Document)
+	if err != nil {
+		return nil, err
+	}
+	if idjag != nil {
+		return nil, nil
 	}
 	result, err := stmts.ListIDPConnectionRevisions(WithAuthzListUnrestricted(ctx), connection.ProjectID, connection.ID, database.Page[domain.IDPConnectionField]{
 		Limit:   maxHistoricalRevisions,

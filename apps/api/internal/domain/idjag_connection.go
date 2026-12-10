@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,10 @@ const IDPProtocolIDJAG = "id_jag"
 // AssertionClockSkew is how far an identity assertion's times may be off
 // this server's clock.
 const AssertionClockSkew = 60 * time.Second
+
+// maxIDJAGIssuerLength bounds an id_jag connection's issuer, which every
+// token request compares and every delegation stores.
+const maxIDJAGIssuerLength = 512
 
 // MaxAssertionLifetime bounds an identity assertion's exp after its iat: an
 // assertion is for one exchange, made right away.
@@ -92,12 +97,28 @@ func ParseIDJAGConnection(id string, document []byte) (*IDJAGConnection, error) 
 	if doc.IDJAG.Issuer == "" || len(doc.IDJAG.Domains) == 0 {
 		return nil, ErrRequestInvalid().WithDetails(map[string]any{"field": "id_jag", "reason": "issuer and domains are required"})
 	}
+	if !validIDJAGIssuer(doc.IDJAG.Issuer) {
+		return nil, ErrRequestInvalid().WithDetails(map[string]any{"field": "id_jag.issuer", "reason": "must be a plain https URL of at most 512 characters, without user info, query or fragment"})
+	}
 	return &IDJAGConnection{
 		ID:      id,
 		Issuer:  doc.IDJAG.Issuer,
 		Domains: slices.Clone(doc.IDJAG.Domains),
 		Enabled: doc.IDJAG.Enabled == nil || *doc.IDJAG.Enabled,
 	}, nil
+}
+
+// validIDJAGIssuer reports whether issuer is a plain https URL: the
+// schema's pattern lets through what url.Parse reads otherwise, such as user
+// info that hides the real host, and http on localhost, which no issuer of
+// assertions this server fetches keys from may use.
+func validIDJAGIssuer(issuer string) bool {
+	if len(issuer) > maxIDJAGIssuerLength || strings.TrimSpace(issuer) != issuer {
+		return false
+	}
+	u, err := url.Parse(issuer)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil &&
+		u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.Opaque == ""
 }
 
 // ErrIDPIssuerTaken refuses an id_jag connection whose issuer another

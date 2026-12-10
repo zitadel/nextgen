@@ -235,8 +235,9 @@
       "properties": {
         "issuer": {
           "type": "string",
-          "pattern": "^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)(/[^\\s?#]*)?$",
-          "x-zitadel-pattern-message": "must be an https URL (http is allowed for localhost only)",
+          "maxLength": 512,
+          "pattern": "^https://[^\\s/?#@]+(/[^\\s?#]*)?$",
+          "x-zitadel-pattern-message": "must be an https URL without user info, a query or a fragment",
           "description": "The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery document (`.well-known/openid-configuration`). Fixed for the life of the connection; a project trusts an issuer on one connection at most."
         },
         "domains": {

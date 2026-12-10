@@ -44,7 +44,9 @@ type TrustedAssertionIssuer struct {
 
 // Trusted is the id_jag connection of projectID that trusts issuer,
 // compared whole, or nil when the project trusts no such issuer: no
-// connection names it, the one that does is turned off, or two do.
+// connection turned on names it, or two do. Connections turned off are
+// skipped, so after two creates raced past the uniqueness check, turning
+// one off makes the other trusted again.
 func (s *AssertionGrantService) Trusted(ctx context.Context, projectID, issuer string) (_ *TrustedAssertionIssuer, err error) {
 	ctx, end := startSpan(ctx, "AssertionGrantService.Trusted")
 	defer end(&err)
@@ -58,17 +60,17 @@ func (s *AssertionGrantService) Trusted(ctx context.Context, projectID, issuer s
 	}
 	var trusted *domain.IDJAGConnection
 	for _, connection := range connections {
-		if connection.Issuer != issuer {
+		if connection.Issuer != issuer || !connection.Enabled {
 			continue
 		}
 		if trusted != nil {
-			// Two creates raced past the uniqueness check: the issuer
-			// leads to no one connection, so it is trusted by neither.
+			// The issuer leads to no one connection, so it is trusted
+			// by neither.
 			return nil, nil
 		}
 		trusted = connection
 	}
-	if trusted == nil || !trusted.Enabled {
+	if trusted == nil {
 		return nil, nil
 	}
 	return &TrustedAssertionIssuer{Issuer: trusted.Issuer, Connection: trusted}, nil

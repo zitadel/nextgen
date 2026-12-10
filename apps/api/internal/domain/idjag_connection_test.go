@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,19 @@ func TestParseIDJAGConnection(t *testing.T) {
 	var de domain.Error
 	require.ErrorAs(t, err, &de)
 	assert.Equal(t, domain.ErrIDPProtocolBlockMissing(domain.IDPProtocolIDJAG).Code, de.Code)
+
+	// The schema's pattern lets these through; the server reads keys from
+	// the issuer, so it must be a plain https URL.
+	for _, issuer := range []string{
+		"https://identity.anthropic.com@evil.example/issuers/a",
+		"http://localhost:8080/issuers/a",
+		"https://issuer.example/issuers/a?x=1",
+		"https://issuer.example/issuers/a#x",
+		"https://issuer.example/" + strings.Repeat("a", 512),
+	} {
+		_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"`+issuer+`","domains":["example.com"]}}`))
+		require.ErrorIs(t, err, domain.ErrRequestInvalid(), issuer)
+	}
 }
 
 func TestIDJAGConnectionCovers(t *testing.T) {
