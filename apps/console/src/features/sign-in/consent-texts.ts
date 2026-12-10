@@ -123,7 +123,8 @@ export const consentTexts = {
     "consent.scope.oauth_settings.read": "OAuth-Einstellungen ansehen",
     "consent.scope.oauth_settings.write": "OAuth-Einstellungen veröffentlichen",
     "consent.scope.email.write": "Festlegen, wie das Projekt E-Mails versendet",
-    "consent.scope.dev_inbox.read": "Das Entwicklungs-Postfach des Projekts lesen, auch Anmeldecodes",
+    "consent.scope.dev_inbox.read":
+      "Das Entwicklungs-Postfach des Projekts lesen, auch Anmeldecodes",
     "consent.scope.origin.delete": "Erlaubte Origins entfernen",
     "consent.scope.origin.write": "Erlaubte Origins hinzufügen",
     "consent.scope.personal_access_token.create": "Persönliche Zugriffstoken erstellen",
@@ -196,7 +197,8 @@ export const consentTexts = {
     "consent.scope.oauth_settings.read": "Vedere le impostazioni OAuth",
     "consent.scope.oauth_settings.write": "Pubblicare le impostazioni OAuth",
     "consent.scope.email.write": "Scegliere come il progetto invia le email",
-    "consent.scope.dev_inbox.read": "Leggere la casella di sviluppo del progetto, codici di accesso compresi",
+    "consent.scope.dev_inbox.read":
+      "Leggere la casella di sviluppo del progetto, codici di accesso compresi",
     "consent.scope.origin.delete": "Rimuovere origini consentite",
     "consent.scope.origin.write": "Aggiungere origini consentite",
     "consent.scope.personal_access_token.create": "Creare token di accesso personali",
