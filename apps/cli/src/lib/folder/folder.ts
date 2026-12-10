@@ -486,13 +486,13 @@ export class Folder {
    * Describes what is at a path. A link that points inside the folder is followed, and
    * `isLink` says it was one. A link that points outside the folder is described itself, so
    * it is neither a file nor a folder. A link that points nowhere, or round in a loop, is
-   * missing, as `fs.stat` says. A path that cannot be looked at, such as one below a file or
-   * in a folder that may not be searched, is missing too.
+   * missing, as `fs.stat` says, and so is a path below a file.
    *
    * @param path - A path relative to the folder.
-   * @returns What the entry is, or `undefined` when nothing is there or it cannot be looked at.
-   * @throws `EOUTSIDE` when the path leaves the folder, and `ELINK` when a folder on the path is
-   *   a link that leaves the folder.
+   * @returns What the entry is, or `undefined` when nothing is there.
+   * @throws `EOUTSIDE` when the path leaves the folder, `ELINK` when a folder on the path is
+   *   a link that leaves the folder, and the error of a path that cannot be looked at, such as
+   *   one in a folder that may not be searched.
    */
   async stat(path: string): Promise<FolderEntry | undefined> {
     try {
@@ -510,10 +510,10 @@ export class Folder {
         uid: entry.uid,
       };
     } catch (error) {
-      if (isErrno(error, "EOUTSIDE") || isErrno(error, "ELINK")) {
-        throw error;
+      if (isMissing(error) || isErrno(error, "ELOOP")) {
+        return undefined;
       }
-      return undefined;
+      throw error;
     }
   }
 
@@ -981,10 +981,11 @@ export class File {
 
   /**
    * Describes what the path names, following every link on it, so `isLink` is false. A path
-   * whose links go round in a loop names nothing, so it counts as missing, and so does a path
-   * that cannot be looked at, such as one in a folder that may not be searched.
+   * whose links go round in a loop names nothing, so it counts as missing.
    *
-   * @returns What the entry is, or `undefined` when nothing is there or it cannot be looked at.
+   * @returns What the entry is, or `undefined` when nothing is there.
+   * @throws When the path cannot be looked at for another reason, such as a folder on it that
+   *   may not be searched: a caller decides whether that counts as missing.
    */
   async stat(): Promise<FolderEntry | undefined> {
     try {
@@ -997,8 +998,11 @@ export class File {
         mtimeMs: entry.mtimeMs,
         uid: entry.uid,
       };
-    } catch {
-      return undefined;
+    } catch (error) {
+      if (isMissing(error) || isErrno(error, "ELOOP")) {
+        return undefined;
+      }
+      throw error;
     }
   }
 

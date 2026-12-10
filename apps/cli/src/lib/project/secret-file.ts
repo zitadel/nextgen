@@ -67,7 +67,7 @@ export class SecretFile {
    *
    * @param path - The file.
    * @returns `true` when it is as private as its filesystem lets it be.
-   * @throws An `ENOENT` error when the file is missing or cannot be looked at.
+   * @throws An `ENOENT` error when the file is missing, and any other `stat` error.
    */
   static async isSecure(path: string): Promise<boolean> {
     const entry = await File.of(path).stat();

@@ -254,9 +254,13 @@ async function isOnePath(words: readonly string[], end: number): Promise<boolean
     return index + 1;
   })) {
     const candidate = words.slice(0, length).join(" ");
-    const entry = await File.of(candidate).stat();
-    if (entry?.isFile === true) {
-      return length === end + 1;
+    try {
+      const entry = await File.of(candidate).stat();
+      if (entry?.isFile === true) {
+        return length === end + 1;
+      }
+    } catch {
+      // A path that cannot be looked at is not a file.
     }
   }
   return false;

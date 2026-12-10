@@ -60,6 +60,8 @@ async function detectSrcDir(folder: Folder): Promise<string> {
  * @returns Whether a folder, or a link that is not to a file, is there.
  */
 async function dirExists(folder: Folder, path: string): Promise<boolean> {
-  const entry = await folder.stat(path);
+  const entry = await folder.stat(path).catch(() => {
+    return undefined;
+  });
   return entry?.isDirectory === true || (entry?.isLink === true && !entry.isFile);
 }

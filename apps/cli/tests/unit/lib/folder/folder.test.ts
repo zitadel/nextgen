@@ -744,16 +744,18 @@ describe("Folder", () => {
     });
 
     it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-      "answers undefined for a path in a folder that may not be searched",
+      "refuses a path in a folder that may not be searched",
       async ({ dir }) => {
         await mkdir(join(dir, "locked"));
         await writeFile(join(dir, "locked", "a.txt"), "x");
         await chmod(join(dir, "locked"), 0o000);
 
-        const entry = await Folder.of(dir).stat("locked/a.txt");
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).stat("locked/a.txt");
+        });
         await chmod(join(dir, "locked"), 0o755);
 
-        expect(entry).toBeUndefined();
+        expect(error).toMatchObject({ code: "EACCES" });
       },
     );
 
@@ -1241,6 +1243,22 @@ describe("Folder", () => {
 
       expect(text).toBe("1234");
     });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a file in a folder that may not be searched",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await writeFile(join(dir, "locked", "a.txt"), "x");
+        await chmod(join(dir, "locked"), 0o000);
+
+        const error = await rejectionOf(() => {
+          return File.of(join(dir, "locked", "a.txt")).stat();
+        });
+        await chmod(join(dir, "locked"), 0o755);
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
 
     it("answers undefined for a missing file", async ({ dir }) => {
       const entry = await File.of(join(dir, "missing")).stat();
