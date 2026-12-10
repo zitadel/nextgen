@@ -31,7 +31,7 @@ Check it: a member asks Claude "which Zitadel projects can I act on?". Claude ca
 
 ## What a member can do
 
-- **Read what their roles allow.** A token holds the read scopes of a person, such as `project.read` and `user.read`, and never one that reads a secret. A tool that writes, or that the member's roles don't cover, answers `403`.
+- **Read what their roles allow.** A token holds the read scopes of a person, such as `project.read` and `user.read`, and never one that reads a secret. If Claude asks for scopes that write, the token leaves them out. A tool that writes, or that the member's roles don't cover, answers `403`.
 - **Only Zitadel's MCP endpoint.** The token is for the MCP endpoint alone. The HTTP API and other servers refuse it.
 - **No refresh.** A token lives 5 minutes. Claude asks for a new assertion for the next one, and each assertion is used once.
 
@@ -54,6 +54,8 @@ The token endpoint answers Claude with an OAuth error. Claude shows it as a fail
 | `access_denied` | No active member of the trusting team has the assertion's email. Add the person to the team, or fix their email. |
 | `invalid_grant` | No team trusts the issuer, or it is turned off; or the assertion is expired, lives longer than 5 minutes, was used before, or names another audience or client. |
 | `invalid_target` | Claude asked for something other than Zitadel's MCP endpoint. |
-| `invalid_scope` | Claude asked for a scope that writes, or one that does not exist. |
+| `invalid_scope` | None of the scopes Claude asked for is a read scope. Scopes that write are left out of the token rather than refused, so this means Claude asked only for those, or for scopes that do not exist. |
+| `invalid_client` | Claude's client could not be identified: its client ID metadata document could not be read. |
+| `503` | Zitadel could not reach your organization's issuer to read its signing keys. Try again; if it persists, check the issuer URL. |
 
 An issuer is trusted by one team of a project at a time: trusting it on a second team answers `409 team.trusted_issuer_taken`. Add the person to the first team instead.

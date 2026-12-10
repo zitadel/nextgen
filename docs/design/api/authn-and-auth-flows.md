@@ -435,9 +435,10 @@ sequenceDiagram
     M-->>C: The member's projects
 ```
 
-- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before anything else, so a replay fails even when the grant fails later.
+- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before the member is looked up or anything is written, so a replay fails even when the grant fails later. The assertion, the client, the target and the scopes are checked before it.
+- Requested scopes are narrowed to the read scopes (`api.AssertionScopes`), and to the assertion's `scope` when it names one; `invalid_scope` only when none is left.
 - The grant locks the team (`FOR SHARE`), re-reads its trusted issuer, and locks the membership (`FOR SHARE`) in the transaction that records the delegation, so a concurrent turn-off or removal either waits or sees the delegation and revokes it.
-- Scopes are the person scopes ending in `.read`, without those that read a secret (`api.AssertionScopes`). No refresh token; lifetime `domain.AccessTokenTTL`.
+- `api.AssertionScopes` are the person scopes ending in `.read`, without those that read a secret. No refresh token; lifetime `domain.AccessTokenTTL`.
 
 ## See also
 

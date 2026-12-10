@@ -273,6 +273,13 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		assert.Equal(t, "user.read", got["scope"])
 	})
 
+	t.Run("the reads among the scopes the endpoint advertises", func(t *testing.T) {
+		resp, body := token(t, nil, url.Values{"scope": {"openid user.read user.write project.read project.write"}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		assert.Equal(t, "user.read project.read", body["scope"], "the response names the scopes granted")
+		assert.Equal(t, "user.read project.read", accessTokenClaimsOf(t, body["access_token"].(string))["scope"])
+	})
+
 	for name, tc := range map[string]struct {
 		set   map[string]any
 		form  url.Values

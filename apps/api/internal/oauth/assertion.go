@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -67,6 +68,7 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	if err != nil {
 		return nil, err
 	}
+	audit.BindPublicClient(ctx, clientID)
 	checked, trusted, issuer, err := s.checkAssertion(ctx, projectID, r.Data.Assertion, clientID, time.Now())
 	if err != nil {
 		return nil, err
@@ -139,9 +141,6 @@ func (s opServer) platformAssertionTarget(requested string, checked *assertionCl
 	offered, err := s.platformAPI.AssertedScopes()
 	if err != nil {
 		return "", nil, oidc.ErrServerError().WithParent(err)
-	}
-	if len(scope) == 0 && checked.Scope == "" {
-		scope = offered
 	}
 	scopes, err := assertionScopes(scope, checked.Scope, offered)
 	if err != nil {
@@ -294,28 +293,30 @@ func (s opServer) checkAssertion(ctx context.Context, projectID, assertion, clie
 }
 
 // assertionScopes are the scopes of the token: those the request asks
-// for, which must be within the assertion's when it names some, else the
-// assertion's. Each must be one offered; the standard scopes of a sign-in
-// are left out. The caller passes every offered scope when neither the
-// request nor the assertion names one.
+// for, else the assertion's, narrowed to the ones offered and, when the
+// assertion names some, to those (RFC 6749 §3.3: the token response names
+// the scopes granted). A client may ask for every scope the MCP endpoint
+// advertises, writes included, and gets the reads among them. Standard
+// scopes of a sign-in are left out; a request that names only those names
+// none. Nothing left to grant is invalid_scope.
 func assertionScopes(requested []string, assertionScope string, offered []string) ([]string, error) {
 	asserted := strings.Fields(assertionScope)
-	scopes := requested
+	scopes := slices.DeleteFunc(slices.Clone(requested), func(scope string) bool { return slices.Contains(standardScopes, scope) })
 	if len(scopes) == 0 {
 		scopes = asserted
 	}
+	if len(scopes) == 0 {
+		scopes = offered
+	}
 	granted := []string{}
 	for _, scope := range scopes {
-		switch {
-		case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
-			continue
-		case !slices.Contains(offered, scope):
-			// The scope is not echoed: it is the client's own text.
-			return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one an identity assertion can get")
-		case len(asserted) > 0 && !slices.Contains(asserted, scope):
-			return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one the assertion grants")
+		if slices.Contains(offered, scope) && (len(asserted) == 0 || slices.Contains(asserted, scope)) && !slices.Contains(granted, scope) {
+			granted = append(granted, scope)
 		}
-		granted = append(granted, scope)
+	}
+	if len(granted) == 0 {
+		// The scopes are not echoed: they are the client's own text.
+		return nil, oidc.ErrInvalidScope().WithDescription("no requested scope is one a token from an identity assertion can hold: it only reads")
 	}
 	return granted, nil
 }
