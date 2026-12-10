@@ -1,10 +1,12 @@
-import type { ZitadelCaller } from "@zitadel/sdk-resource";
+import type { ZitadelCaller, ZitadelDecideOptions, ZitadelResource } from "@zitadel/sdk-resource";
 
-import type { DecideOptions, Decisions } from "./decisions";
 import { REFUND_ACTION, REFUND_SCOPE } from "./scopes";
 import { getOrder, type Refund, RefundError, refund } from "./store";
 
 export { READ_SCOPE, REFUND_ACTION, REFUND_SCOPE } from "./scopes";
+
+/** What a refund needs of Shop's API as Zitadel protects it: its decisions. */
+export type Decides = Pick<ZitadelResource, "decided">;
 
 /** Who did it, as the refund records it: the client, and the user it acted for. */
 export const actorOf = (caller: ZitadelCaller): string =>
@@ -16,10 +18,10 @@ export const actorOf = (caller: ZitadelCaller): string =>
  * (amount, currency, order_id), so the rules see the amount.
  */
 export async function refundOrder(
-  decisions: Decisions,
+  zitadel: Decides,
   caller: ZitadelCaller,
   orderId: string,
-  options: Pick<DecideOptions, "decisionId"> = {},
+  options: ZitadelDecideOptions = {},
 ): Promise<Refund> {
   if (!caller.scopes.includes(REFUND_SCOPE)) {
     throw new RefundError(`the token lacks ${REFUND_SCOPE}`);
@@ -28,11 +30,11 @@ export async function refundOrder(
   if (order === undefined) {
     throw new RefundError(`no order ${orderId}`);
   }
-  return decisions.decided(
+  return zitadel.decided(
     caller,
     REFUND_ACTION,
     { amount: order.amount, currency: order.currency, order_id: order.id },
     async () => refund(caller.userId, order.id, actorOf(caller)),
-    { ...options, resource: `order:${order.id}` },
+    options,
   );
 }
