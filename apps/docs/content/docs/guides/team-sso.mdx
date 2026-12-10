@@ -1,0 +1,99 @@
+---
+title: Connect a customer's identity provider
+description: Let a business customer's people sign in through their own Okta, Entra or Google Workspace, live at once, with no login config change.
+---
+
+Each business customer of your app is a team of the project ([Project, team, and user](/docs/concepts/project-team-user)). When a customer wants their people to sign in through their own identity provider, such as their Okta, that provider becomes the team's connection. `setTeamConnection` writes it, and it is live when the call returns: there is no login config change, release or deploy per customer.
+
+Ask your agent in plain words, such as "Connect Acme's Okta for acme.com". It reads the server's `zitadel-team-sso` skill. The sections below name the operations it calls, so you can check its work or call them yourself.
+
+## How a member signs in
+
+A sign-in finds the connection by the team. When the page knows the customer, it names the team with `hint.team_id` on `createFlow`, and the connection is offered whatever email is typed. Otherwise the connection is offered once the person types an email whose domain is one of the connection's `domains`.
+
+```mermaid
+sequenceDiagram
+    actor Hana as Hana (Acme)
+    participant Shop
+    participant Zitadel
+    participant Okta as Acme's Okta
+    Hana->>Shop: Sign in
+    Shop->>Zitadel: createFlow (hint.team_id = Acme's team)
+    Zitadel-->>Hana: Email step, offers "Sign in with Acme"
+    Hana->>Zitadel: hana@acme.com, picks Acme
+    Zitadel->>Okta: Authorization request (the team's connection)
+    Okta-->>Zitadel: Code, then ID token (sub, email, email_verified)
+    Zitadel->>Zitadel: Find the user linked to (connection, sub), else create one in Acme's team
+    Zitadel-->>Shop: Signed in as Hana's user
+```
+
+Who the person is decides what happens:
+
+| The person | What happens |
+| --- | --- |
+| Linked before to the connection's subject | Signed in as that user. |
+| New to the project, email in `domains`, and the provider says it is verified | A user is created, owned by the team and an active member of it, and linked to the subject. |
+| New, but the email is outside `domains` or not verified | No one is created. The person can't sign in through the connection. |
+| An account with the same email exists, made another way | Never taken over by the email: the person first proves that account with its own sign-in method, and only then is it linked. |
+
+## Once per project: offer team connections in the login flow
+
+Ask your agent to offer team connections in the login flow; it calls `applyLoginConfig`. The default login flow doesn't show team connections. A flow step opts in with `"team_connections": true`, which needs the same transitions as `sso_providers`: `sso_authenticated`, and usually `sso_user_not_found` and `user_already_exists`. Add it to the steps shown after the person typed their email, in one `applyLoginConfig` ([Change how users sign in](/docs/guides/login-config)):
+
+```json
+{
+  "id": "password",
+  "team_connections": true,
+  "transitions": {
+    "sso_authenticated": { "target": "done" },
+    "sso_user_not_found": { "target": "register-sso" },
+    "user_already_exists": { "target": "sso-conflict" }
+  }
+}
+```
+
+The step then offers one more button: the connection of the team the page hints, else of the team whose `domains` hold the typed email's domain.
+
+## Connect a customer
+
+1. **Find or create the team.** `queryTeams` finds the customer's team; `createTeam` makes one with the customer's name.
+2. **Give the customer's admin the redirect URI.** It is `<primary origin>/__nextgen/idp/team.<team id>/callback`, one per primary origin of the project. The admin registers a web app (OIDC, authorization code) at their provider with it, and gives you the issuer, the client ID and the client secret. In Okta the issuer is `https://<org>.okta.com`. In Entra it is `https://login.microsoftonline.com/<tenant id>/v2.0`, and the app must add the optional ID token claims `email` and `xms_edov`, since Entra sends no `email_verified`.
+3. **Write the connection.** Give the agent the three values; it calls `setTeamConnection` (`PUT /teams/{team_id}/connection`):
+
+   ```json
+   {
+     "template": "okta",
+     "display_name": "Acme",
+     "issuer": "https://acme.okta.com",
+     "client_id": "<client-id-from-the-admin>",
+     "client_secret": "<client-secret-from-the-admin>",
+     "domains": ["acme.com"]
+   }
+   ```
+
+   `template` is `okta`, `entra`, `google` or `oidc`. It names the button and fills the scopes and the claim mapping: `email` from `email`, verified by `email_verified`, or by `xms_edov` for `entra`. The answer is the connection without its secret, with `client_secret_set` and the `redirect_uris` to register. Check they match what the admin registered.
+4. **Check it.** Ask the customer's admin to sign in with an account of the domain. `listEvents` with `event_type` `team.connection.updated` shows the change, and the `auth.sso.*` events show each sign-in through it ([Find out what happened with events](/docs/guides/investigate-with-events)).
+
+`getTeamConnection` reads the connection back, and answers `404` (`team.connection_not_found`) for a team that has none.
+
+## The client secret
+
+The client secret is write-only: it is stored encrypted and never returned, in an answer, an event or a log. It is required the first time. Leave it out of a later `setTeamConnection` to keep the stored one; send a new one to rotate it.
+
+## Change it or turn it off
+
+`setTeamConnection` again, with the whole connection. `"enabled": false` turns it off at once: no one signs in through it, a sign-in already at the provider fails, and the people's accounts and team memberships stay. `"enabled": true` turns it back on. The `issuer` can't change (`idp.field_immutable`), since the users linked to its subjects would point at another provider. Deactivating the team removes its connection and frees its domains.
+
+## Rules it keeps
+
+- A domain belongs to one team of the project. Another team's connection with it is refused with `409` (`team.connection_domain_taken`). Domains are not proven by DNS yet, so connect only domains the customer owns.
+- An issuer belongs to one team of the project too (`409`, `team.connection_issuer_taken`), since an identity assertion from that issuer finds the team by it.
+- Setting a connection needs the `idp.write` scope.
+
+## It lets people in, so it asks for approval
+
+A connection decides who may sign in, so `setTeamConnection` is one of Zitadel's own let-in operations, as are creating a team's trusted issuer and adding someone to a team that has a connection. When an agent calls one through MCP, Zitadel answers with a decision: out of the box, one approval by a project admin, given with a passkey on the approval page Zitadel opens. The person the agent acts for may give it. The agent retries once it is approved. A project can ask for more with rules on its own operations.
+
+## Let the customer's agents act for their people
+
+The same connection lets an agent platform the customer runs act for its people with an identity assertion (ID-JAG), and a team can trust another issuer, such as Claude's, for its members. The guide on agents acting for users covers both.
