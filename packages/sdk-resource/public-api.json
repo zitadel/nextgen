@@ -5,10 +5,12 @@
       "kind": "other",
       "extras": [
         "ZitadelActor",
+        "ZitadelApprovalDetails",
         "ZitadelApprovalPending",
         "ZitadelCaller",
         "ZitadelDecideOptions",
         "ZitadelDecisionContext",
+        "ZitadelDecisionState",
         "ZitadelDenied",
         "ZitadelResource",
         "ZitadelResourceOptions",

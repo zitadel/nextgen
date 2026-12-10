@@ -145,14 +145,51 @@ export class ZitadelApprovalPending extends Error {
   readonly url: string;
 
   /**
+   * What waits, in the words a person approves it in: the action, its context, the rule that
+   * asked and how many approvals it needs. Empty when only the decision id and URL are known.
+   */
+  readonly approval: ZitadelApprovalDetails;
+
+  /**
    * Creates the error.
    *
    * @param decisionId - The id of the decision.
    * @param url - The approval page.
+   * @param approval - What waits for the approval.
    */
-  constructor(decisionId: string, url: string) {
+  constructor(decisionId: string, url: string, approval: ZitadelApprovalDetails = {}) {
     super(`a person must approve this first: ${url}`);
     this.decisionId = decisionId;
     this.url = url;
+    this.approval = approval;
   }
+}
+
+/**
+ * What a decision that asked waits for, as {@link ZitadelApprovalPending.approval} carries it.
+ *
+ * @example
+ * ```ts
+ * const details: ZitadelApprovalDetails = {
+ *   action: "refund.create",
+ *   context: { amount: 600, currency: "USD" },
+ *   rule: "medium",
+ *   required: 1,
+ *   given: 0,
+ * };
+ * ```
+ */
+export interface ZitadelApprovalDetails {
+  /** The action that waits. */
+  readonly action?: string;
+  /** The facts the rules read, which the approver sees. */
+  readonly context?: Readonly<Record<string, string | number | boolean>>;
+  /** The rule that asked. */
+  readonly rule?: string;
+  /** How many people must approve. */
+  readonly required?: number;
+  /** How many have approved so far. */
+  readonly given?: number;
+  /** When the approval runs out, as an RFC 3339 time. */
+  readonly expiresAt?: string;
 }

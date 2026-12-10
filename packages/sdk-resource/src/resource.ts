@@ -1,6 +1,11 @@
 import { verifyJwt } from "@zitadel/sdk-core/jwt";
 
-import { ZitadelApprovalPending, ZitadelDenied, ZitadelUnauthorized } from "./errors";
+import {
+  type ZitadelApprovalDetails,
+  ZitadelApprovalPending,
+  ZitadelDenied,
+  ZitadelUnauthorized,
+} from "./errors";
 
 /**
  * The options of {@link createZitadelResource}.
@@ -293,6 +298,46 @@ export interface ZitadelResource {
     run: () => Promise<T>,
     options?: ZitadelDecideOptions,
   ): Promise<T>;
+
+  /**
+   * Reads where a decision stands, as {@link ZitadelResource.decided} reads one it resumes, and
+   * runs nothing: for a view or a poll that follows an approval. A decision of another caller
+   * reads as `denied`.
+   *
+   * @param caller - The caller the decision was asked for.
+   * @param decisionId - The decision, from a {@link ZitadelApprovalPending}.
+   * @returns Where it stands.
+   *
+   * @example
+   * ```ts
+   * const { status } = await zitadel.readDecision(caller, "dec_123");
+   * if (status === "allowed") {
+   *   // call decided again with the decision id
+   * }
+   * ```
+   */
+  readDecision(caller: ZitadelCaller, decisionId: string): Promise<ZitadelDecisionState>;
+}
+
+/**
+ * Where a decision stands, as {@link ZitadelResource.readDecision} answers it.
+ *
+ * @example
+ * ```ts
+ * const state: ZitadelDecisionState = { decisionId: "dec_123", status: "pending", required: 1, given: 0 };
+ * ```
+ */
+export interface ZitadelDecisionState extends ZitadelApprovalDetails {
+  /** The decision. */
+  readonly decisionId: string;
+  /**
+   * `pending` while an approval is open; `allowed` once it was granted and the action may run
+   * once; `denied`, `declined` or `expired` when it may not; `succeeded`, `failed` or `unknown`
+   * once the one run it allowed is spent.
+   */
+  readonly status: string;
+  /** The approval page, while one is open. */
+  readonly url?: string;
 }
 
 /**
@@ -329,8 +374,13 @@ interface DecisionDocument {
   readonly status: string;
   readonly reason?: string;
   readonly rule?: string;
+  readonly expires_at?: string;
   readonly caller?: { readonly user_id?: string; readonly client_id?: string };
-  readonly approval?: { readonly url?: string };
+  readonly approval?: {
+    readonly url?: string;
+    readonly required?: number;
+    readonly given?: number;
+  };
 }
 
 /**
@@ -468,6 +518,44 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
     return `${url.origin}/.well-known/oauth-protected-resource${withoutSlash(url.pathname)}`;
   };
 
+  /**
+   * The decision calls, authenticated as one of the API's clients.
+   *
+   * @param method - The method that needs them, for the error without a client.
+   * @returns Where the decisions are, and a call to them.
+   */
+  const decisionCalls = async (
+    method: string,
+  ): Promise<{
+    location: string;
+    call: (url: string, body?: unknown) => Promise<DecisionDocument>;
+  }> => {
+    const { clientId, clientSecret } = options;
+    if (!clientId || !clientSecret) {
+      throw new Error(
+        `[zitadel] ${method} needs clientId and clientSecret: one of the API's clients asks for decisions`,
+      );
+    }
+    const { backChannelIssuer } = await issuerMetadata();
+    const authorization = `Basic ${btoa(`${clientId}:${clientSecret}`)}`;
+    const call = async (url: string, body?: unknown): Promise<DecisionDocument> => {
+      const response = await fetch(url, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          accept: "application/json",
+          authorization,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (!response.ok) {
+        throw new Error(`[zitadel] the decision call to ${url} answered ${response.status}`);
+      }
+      return (await response.json()) as DecisionDocument;
+    };
+    return { location: decisionsLocation(issuer, backChannelIssuer), call };
+  };
+
   return {
     async verify(request) {
       const header = request.headers.get("authorization");
@@ -529,31 +617,7 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
     metadataUrl,
 
     async decided(caller, action, context, run, decideOptions = {}) {
-      const { clientId, clientSecret } = options;
-      if (!clientId || !clientSecret) {
-        throw new Error(
-          "[zitadel] decided needs clientId and clientSecret: one of the API's clients asks for decisions",
-        );
-      }
-      const { backChannelIssuer } = await issuerMetadata();
-      const location = decisionsLocation(issuer, backChannelIssuer);
-      const authorization = `Basic ${btoa(`${clientId}:${clientSecret}`)}`;
-      const call = async (url: string, body?: unknown): Promise<DecisionDocument> => {
-        const response = await fetch(url, {
-          method: body === undefined ? "GET" : "POST",
-          headers: {
-            accept: "application/json",
-            authorization,
-            ...(body === undefined ? {} : { "content-type": "application/json" }),
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        if (!response.ok) {
-          throw new Error(`[zitadel] the decision call to ${url} answered ${response.status}`);
-        }
-        return (await response.json()) as DecisionDocument;
-      };
-
+      const { location, call } = await decisionCalls("decided");
       const decision =
         decideOptions.decisionId === undefined
           ? await call(location, {
@@ -574,7 +638,11 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
         case "allowed":
           break;
         case "pending":
-          throw new ZitadelApprovalPending(decision.decision_id, decision.approval?.url ?? "");
+          throw new ZitadelApprovalPending(decision.decision_id, decision.approval?.url ?? "", {
+            action,
+            context,
+            ...approvalDetails(decision),
+          });
         case "denied":
           throw new ZitadelDenied(decision.decision_id, decision.reason, decision.rule);
         case "declined":
@@ -600,5 +668,37 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
       await report("succeeded");
       return result;
     },
+
+    async readDecision(caller, decisionId) {
+      const { location, call } = await decisionCalls("readDecision");
+      const decision = await call(`${location}/${encodeURIComponent(decisionId)}`);
+      if ((decision.caller?.user_id ?? caller.userId) !== caller.userId) {
+        return { decisionId: decision.decision_id, status: "denied" };
+      }
+      return {
+        decisionId: decision.decision_id,
+        status: decision.status,
+        ...(decision.status === "pending" && decision.approval?.url
+          ? { url: decision.approval.url }
+          : {}),
+        ...approvalDetails(decision),
+      };
+    },
+  };
+}
+
+/**
+ * What a decision says of its approval: the rule, how many must approve and have, and when it
+ * runs out.
+ *
+ * @param decision - The decision.
+ * @returns The details it carries.
+ */
+function approvalDetails(decision: DecisionDocument): ZitadelApprovalDetails {
+  return {
+    ...(decision.rule ? { rule: decision.rule } : {}),
+    ...(decision.approval?.required === undefined ? {} : { required: decision.approval.required }),
+    ...(decision.approval?.given === undefined ? {} : { given: decision.approval.given }),
+    ...(decision.expires_at ? { expiresAt: decision.expires_at } : {}),
   };
 }

@@ -99,6 +99,16 @@
   "plugins": ["./biome-plugins/no-swallowed-chmod.grit", "./biome-plugins/no-removed-key.grit"],
   "overrides": [
     {
+      "includes": ["**/apps/api/internal/mcp/views/app.js"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/__tests__/**", "**/tests/**"],
       "linter": {
         "rules": {

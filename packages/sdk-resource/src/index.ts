@@ -8,13 +8,19 @@
  * @packageDocumentation
  */
 
-export { ZitadelApprovalPending, ZitadelDenied, ZitadelUnauthorized } from "./errors";
+export {
+  type ZitadelApprovalDetails,
+  ZitadelApprovalPending,
+  ZitadelDenied,
+  ZitadelUnauthorized,
+} from "./errors";
 export {
   createZitadelResource,
   type ZitadelActor,
   type ZitadelCaller,
   type ZitadelDecideOptions,
   type ZitadelDecisionContext,
+  type ZitadelDecisionState,
   type ZitadelResource,
   type ZitadelResourceOptions,
   type ZitadelUnauthorizedOptions,

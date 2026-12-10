@@ -62,6 +62,12 @@ sessions end with `revokeSession`.
   `expires_at`, and `active`.
 - `parent_id`: for an exchange, the delegation of the token it exchanged.
 
+In a host that speaks MCP Apps, such as Claude, `getDelegation` also shows
+the person the whole trace as a view: the chain to the root, the decisions
+under the delegation with their rules and context, and who approved them.
+Its revoke buttons only put a request in the chat; you still ask before you
+call `revokeDelegation`.
+
 Follow `parent_id` with `getDelegation` until it is null. The last one is
 the root: the consent the person gave, where the chain began.
 

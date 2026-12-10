@@ -11,10 +11,17 @@ import {
   type CallToolResult,
   type CreateMcpHandlerOptions,
   createMcpHandler,
+  fromJsonSchema,
   type McpServer,
   type ServerContext,
 } from "@modelcontextprotocol/server";
 
+import {
+  approvalStatusTool,
+  approvalViewHtml,
+  approvalViewUri,
+  viewMimeType,
+} from "./approval-view";
 import { ZitadelApprovalPending, ZitadelDenied, ZitadelUnauthorized } from "./errors";
 import type { ZitadelCaller, ZitadelResource } from "./resource";
 
@@ -129,6 +136,27 @@ export interface ZitadelMcp {
   ): (...params: P) => Promise<CallToolResult>;
 
   /**
+   * The `_meta` of a tool whose calls may wait for a person's approval: pass it as the `_meta`
+   * of `registerTool`. A host that speaks MCP Apps (Claude does) then shows the approval view
+   * beside the tool's result: the action and its context in plain words, the rule, how many have
+   * approved, and an Approve button that opens Zitadel's approval page in the browser, since a
+   * passkey cannot run inside a view. The view follows the decision and, once it is granted,
+   * tells the agent to call the tool again with the decision id. A host without MCP Apps reads the
+   * same result as text. A tool whose calls never wait gains nothing from it: the host would
+   * show an empty view beside each result.
+   *
+   * @example
+   * ```ts
+   * server.registerTool(
+   *   "refund_order",
+   *   { inputSchema: z.object({ order_id: z.string() }), _meta: mcp.approvalView },
+   *   mcp.tool({ scope: "refunds.write" }, refund),
+   * );
+   * ```
+   */
+  readonly approvalView: { readonly ui: { readonly resourceUri: string } };
+
+  /**
    * The caller of a tool call, read from its context. Use it in a tool registered on a server
    * that {@link ZitadelMcp.handler} serves; elsewhere there is none, and it throws.
    *
@@ -152,6 +180,101 @@ const text = (message: string, isError = false): CallToolResult => ({
   content: [{ type: "text", text: message }],
   ...(isError ? { isError: true } : {}),
 });
+
+/**
+ * The result of a call that waits for an approval: words the agent acts on, and the approval as
+ * structured content, which the approval view renders.
+ *
+ * @param error - The pending decision.
+ * @returns The result.
+ */
+function pendingResult(error: ZitadelApprovalPending): CallToolResult {
+  const { action, context, rule, required, given, expiresAt } = error.approval;
+  return {
+    ...text(
+      `A person must approve this first. Ask the user to approve it at ${error.url}, ` +
+        `then call this tool again with decision_id "${error.decisionId}".`,
+    ),
+    structuredContent: {
+      approval: {
+        decision_id: error.decisionId,
+        url: error.url,
+        status: "pending",
+        ...(action === undefined ? {} : { action }),
+        ...(context === undefined ? {} : { context }),
+        ...(rule === undefined ? {} : { rule }),
+        ...(required === undefined ? {} : { required }),
+        ...(given === undefined ? {} : { given }),
+        ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+      },
+    },
+  };
+}
+
+/**
+ * The servers that already serve the approval view, so a factory that hands out one server
+ * twice does not register it twice.
+ */
+const servingApprovals = new WeakSet<McpServer>();
+
+/**
+ * Adds the approval view to a server: its resource, and the status tool it reads the decision
+ * through, which only a view may call (MCP Apps visibility `app`). The tool reads the decision
+ * as `decided` resumes one, for the caller of the request, and runs nothing.
+ *
+ * @param server - The server.
+ * @param zitadel - The resource that reads decisions.
+ * @param caller - The caller of the request the server serves.
+ */
+function serveApprovals(server: McpServer, zitadel: ZitadelResource, caller: ZitadelCaller): void {
+  if (servingApprovals.has(server)) {
+    return;
+  }
+  servingApprovals.add(server);
+  const ui = { csp: {}, prefersBorder: true };
+  server.registerResource(
+    "approval",
+    approvalViewUri,
+    {
+      title: "Approval",
+      description:
+        "An action that waits for a person's approval, and the button that opens the approval page.",
+      mimeType: viewMimeType,
+      _meta: { ui },
+    },
+    () => ({
+      contents: [
+        { uri: approvalViewUri, mimeType: viewMimeType, text: approvalViewHtml, _meta: { ui } },
+      ],
+    }),
+  );
+  server.registerTool(
+    approvalStatusTool,
+    {
+      title: "Approval status",
+      description:
+        "Where a decision that waits for approval stands. Only the approval view calls it.",
+      inputSchema: fromJsonSchema<{ decision_id: string }>({
+        type: "object",
+        properties: { decision_id: { type: "string" } },
+        required: ["decision_id"],
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    async ({ decision_id }, ctx) => {
+      try {
+        const state = await zitadel.readDecision(callerOf(ctx) ?? caller, decision_id);
+        return { ...text(JSON.stringify(state)), structuredContent: { ...state } };
+      } catch (error) {
+        return text(
+          error instanceof Error ? error.message : "the decision could not be read",
+          true,
+        );
+      }
+    },
+  );
+}
 
 /**
  * The caller that {@link ZitadelMcp.handler} put in a context's `authInfo`, if any.
@@ -214,7 +337,10 @@ export function zitadelMcp(zitadel: ZitadelResource): ZitadelMcp {
         if (caller === undefined) {
           throw new Error("[zitadel] the MCP request reached the server without a caller");
         }
-        return factory(caller);
+        return Promise.resolve(factory(caller)).then((server) => {
+          serveApprovals(server, zitadel, caller);
+          return server;
+        });
       }, options);
       return async (request) => {
         if (request.method === "GET" && new URL(request.url).pathname === metadataPath) {
@@ -243,6 +369,8 @@ export function zitadelMcp(zitadel: ZitadelResource): ZitadelMcp {
 
     metadataResponse,
 
+    approvalView: { ui: { resourceUri: approvalViewUri } },
+
     tool(options, run) {
       return async (...params) => {
         if (options.scope !== undefined) {
@@ -258,10 +386,7 @@ export function zitadelMcp(zitadel: ZitadelResource): ZitadelMcp {
           return await run(...params);
         } catch (error) {
           if (error instanceof ZitadelApprovalPending) {
-            return text(
-              `A person must approve this first. Ask the user to approve it at ${error.url}, ` +
-                `then call this tool again with decision_id "${error.decisionId}".`,
-            );
+            return pendingResult(error);
           }
           if (error instanceof ZitadelDenied) {
             return text(

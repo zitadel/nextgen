@@ -118,3 +118,26 @@ An MCP client that calls without a token gets `401` with
 `WWW-Authenticate: Bearer resource_metadata="…"`, reads the metadata, finds the project's issuer,
 signs the person in there, and calls again with a token. The types and their doc comments hold
 the rest.
+
+### Actions that wait for a person
+
+A tool whose action asks Zitadel's rules first (`zitadel.decided`) may get `ask`: a person must
+approve. `mcp.tool` turns that into a result that gives the agent the approval link and the
+`decision_id` to call again with. Pass `_meta: mcp.approvalView` to `registerTool` and hosts that
+speak MCP Apps, such as Claude, also show the approval view beside the result: the action and its
+context, the rule, how many have approved, and an Approve button that opens Zitadel's approval page
+in the browser (a passkey cannot run inside the view). The view follows the decision through a
+status tool that only views can call, and tells the agent to call the tool again once it is
+granted.
+
+```ts
+server.registerTool(
+  "refund_order",
+  { inputSchema: z.object({ order_id: z.string(), decision_id: z.string().optional() }), _meta: mcp.approvalView },
+  mcp.tool({ scope: "refunds.write" }, async ({ order_id, decision_id }, ctx) => {
+    const refund = await zitadel.decided(mcp.caller(ctx), "refund.create", { order_id }, () =>
+      payments.refund(order_id), decision_id ? { decisionId: decision_id } : {});
+    return { content: [{ type: "text", text: JSON.stringify(refund) }] };
+  }),
+);
+```

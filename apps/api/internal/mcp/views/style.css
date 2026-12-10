@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, light-dark(#ffffff, #1f1f1e));
+  --bg2: var(--color-background-secondary, light-dark(#f5f5f4, #2a2a28));
+  --fg: var(--color-text-primary, light-dark(#1a1a19, #f5f5f4));
+  --fg2: var(--color-text-secondary, light-dark(#5f5e5a, #b4b2a9));
+  --line: var(--color-border-primary, light-dark(#e5e4df, #3d3d3a));
+  --ok: var(--color-text-success, light-dark(#1a7f37, #57ab5a));
+  --warn: var(--color-text-warning, light-dark(#9a6700, #c69026));
+  --bad: var(--color-text-danger, light-dark(#cf222e, #e5534b));
+  --radius: var(--border-radius-md, 8px);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font-family: var(--font-sans, system-ui, sans-serif); font-size: 14px; line-height: 1.45; color: var(--fg); padding: 12px 14px; }
+h1 { font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 13px; font-weight: 600; color: var(--fg2); margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .03em; }
+header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sub { color: var(--fg2); margin-top: 2px; overflow-wrap: anywhere; }
+.muted { color: var(--fg2); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; }
+dt { color: var(--fg2); }
+dd { margin: 0; overflow-wrap: anywhere; }
+code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { padding: 7px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+.row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.when { color: var(--fg2); font-size: 12px; white-space: nowrap; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--bg2); color: var(--fg2); border: 1px solid var(--line); }
+.badge.ok { color: var(--ok); }
+.badge.warn { color: var(--warn); }
+.badge.bad { color: var(--bad); }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg2); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--fg2); }
+button:disabled { opacity: .6; cursor: default; }
+.chain { border-left: 2px solid var(--line); padding-left: 10px; margin: 4px 0; }
