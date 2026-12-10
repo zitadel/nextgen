@@ -38,7 +38,9 @@ in the app's env file.
 
 1. A server from the MVP branch on `http://localhost:8080`
    (`ZITADEL_URL` to change it). `POST /api/v1/projects` must be open: each
-   journey makes its own project.
+   journey makes its own project. Journeys that sign someone in to Shop need
+   the OAuth server and a public base the host can reach:
+   `NEXTGEN_OAUTH_ENABLED=true NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8080`.
 2. Docker, for the agent's container (`IMAGE`, default `node:24`). The
    container reaches the server as `ZITADEL_URL_IN_CONTAINER`
    (default `http://host.docker.internal:8080`).
@@ -58,6 +60,7 @@ pnpm --filter @zitadel/agent-e2e report                   # out/report.md and ou
 | `EVAL_REPEATS`, `EVAL_PARALLEL` | runs per scenario and journey; how many run at once |
 | `EVAL_AGENT` | `run` (default): the coding agent does the job. `skip`: nobody does, to try the wiring without tokens or Docker (stages fail). `solve`: the stage's `solve` steps do it, to show the checks pass when the job is done |
 | `STAGES` | `1,2`: only those stages; a journey is stateful, so keep 1 |
+| `CHROMIUM_PATH` | a Chromium for the harness's browser when Playwright's own download is missing |
 | `SIM_MODEL`, `MAX_TURNS`, `MAX_QA`, `CALL_TIMEOUT_MS` | the simulated developer's model, the agent's turn limit, follow-up questions, time per turn |
 
 ## Runners

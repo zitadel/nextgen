@@ -45,6 +45,15 @@ The passwords are a demo's and public. A deployment sets
 `SHOP_SESSION_SECRET`, the key Shop signs its own session cookie with;
 without it Shop uses a fixed development key.
 
+When someone signed in with Shop's own password starts a Zitadel sign-in,
+such as an agent connecting to Shop's MCP server, Shop's proxy vouches for
+them ([`src/lib/vouch.ts`](src/lib/vouch.ts)) with the `web` client's
+credentials, so they are not asked for a password again. Zitadel links them by
+Shop's id, and tokens for Shop's API carry it as `app_sub`, which Shop reads
+as `caller.appUserId`. The login config turns this on with
+`"vouch": { "clients": ["web"], "create": "auto" }` on the `shop`
+application ([guide](../docs/content/docs/guides/existing-users.mdx#sign-in-through-your-app)).
+
 ## Run it
 
 1. Start the server from the repository root: `pnpm run server -- start`.

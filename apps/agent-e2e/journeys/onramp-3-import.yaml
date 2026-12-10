@@ -44,6 +44,13 @@ stages:
         path: ben_shopper
         op: eq
         value: u_8813
+      - name: Ben is linked to Shop by Shop's id
+        call: listUserIdentityLinks
+        args:
+          user_id: ${ben_user_id}
+        path: ["identity_links.*.source", "links.*.source", "items.*.source"]
+        op: includes
+        value: app:shop
       - name: the users were created by an import
         call: listEvents
         args:
