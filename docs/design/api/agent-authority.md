@@ -425,15 +425,24 @@ that and nothing else, once.
 
 - `getApproval` `GET /approvals/{approval_id}`: the action, the context, the
   caller chain, the rule, `required`, `given`, the approvers who answered,
-  `expires_at`, `status` (`pending`, `granted`, `declined`, `expired`).
+  `expires_at`, `status` (`pending`, `granted`, `declined`, `expired`), and
+  `asked_by` {`client_name`, `user`} naming the agent and the user it acts
+  for (no `user` when a client acts as itself), so the page can say
+  "Claude for Ann Lee". Its names are read best effort: a name that cannot
+  be read leaves its field out, `caller` keeps the IDs, and the approval
+  still answers. `approve` and `decline` return the same shape.
 - `approve` `POST /approvals/{approval_id}/approve` and `decline`
   `POST /approvals/{approval_id}/decline`: by a user of the project who
   holds `approver` on the API, signed in within the last 5 minutes with a
   passkey with user verification or through the company's identity
   provider ([ADR 097](../../adrs/097-authentication-requirements.md)
   sensitive action). One answer per person. Neither the user the decision
-  acts for nor a person whose client acts may approve it. One decline ends
-  the approval.
+  acts for nor a person whose client acts may approve it: they get `403`
+  `apv.self`, and a user without `approver` on the API gets `403`
+  `apv.forbidden`. One decline ends the approval, and every closing
+  (`granted`, `declined`, `expired`) is an `authz.approval.closed` event, so
+  a destination tells the customer's systems (within about a minute on
+  the cloud, where delivery runs every minute).
 
 **The approval page** is a console route on the server's origin,
 `<public base>/console/approvals/{approval_id}`, and that is the decision's
