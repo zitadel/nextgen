@@ -199,7 +199,7 @@ const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.co
 
 ## When an agent manages Zitadel
 
-Zitadel holds its own operations to the same rule. An agent that calls Zitadel with an OAuth token, such as Claude through Zitadel's MCP server, waits for a person before it lets someone in or locks someone out: creating a grant, invitation, team membership, personal access token, destination or client secret, deleting a grant or destination, setting a password or passkey, revoking a delegation, setting a team's connection or trusted issuer, and adding or removing an origin of the platform project.
+Zitadel holds its own operations to the same rule. An agent that calls Zitadel with an OAuth token, such as Claude through Zitadel's MCP server, waits for a person before it lets someone in or locks someone out: creating a grant, invitation, team membership, personal access token, destination or client secret, deleting a grant or destination, setting a password or passkey, importing users, revoking a delegation, setting a team's connection or trusted issuer, and adding or removing an origin of the platform project.
 
 Such a call answers `403 auth.approval_required` and names the approval:
 
