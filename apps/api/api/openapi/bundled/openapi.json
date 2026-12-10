@@ -94,6 +94,10 @@
       "description": "Grants give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\nrevoke grants. There is no operation to change a grant's role yet.\n"
     },
     {
+      "name": "Delegations",
+      "description": "A delegation is one client's authority to act for one user, given by an\nidentity assertion (ID-JAG) of an issuer a team of the project trusts.\nThese operations query, get and revoke a project's delegations.\n"
+    },
+    {
       "name": "Invitations",
       "description": "Invitations are 72-hour links that grant a project role (or, later, a team\nrole) to whoever redeems them. These operations create, list, read and\ncancel invitations, and look up, accept or decline one by its token.\n"
     },
@@ -6703,7 +6707,7 @@
         "operationId": "deactivateTeam",
         "x-zitadel-cli": "team deactivate",
         "summary": "Deactivate a team",
-        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
+        "description": "Deactivates a team and removes its memberships.\n\nIt also deletes the team's trusted issuer and revokes the delegations\ngranted on that issuer's assertions (reason `team_deactivated`), and the\ndelegations its owned users hold on other teams they are removed from\n(`member_removed`). Each revoked delegation sends an\n`authz.delegation.revoked` event.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
           "Teams"
         ],
@@ -6942,7 +6946,7 @@
         "operationId": "deleteTeamMembership",
         "x-zitadel-cli": "team member rm",
         "summary": "Delete a team membership",
-        "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
+        "description": "Removes a user from a team, and revokes the user's grants that are limited to that team\nand the user's delegations on the team's trusted issuer (reason `member_removed`).\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, an `authz.revoked` event for each\nrevoked grant, and an `authz.delegation.revoked` event for each revoked\ndelegation.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
           "Teams"
         ],
@@ -6987,6 +6991,171 @@
           "409": {
             "$ref": "#/components/responses/deleteTeamMembership-conflict",
             "description": "The user is the last active member of a team that owns a project."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teams/{team_id}/trusted_issuer": {
+      "get": {
+        "operationId": "getTeamTrustedIssuer",
+        "x-zitadel-read-only": true,
+        "summary": "Get a team's trusted issuer",
+        "description": "Returns the issuer of identity assertions the team trusts.\n\nA team without one, an unknown or deactivated team included, answers\n`404 team.trusted_issuer_not_found`.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The team's trusted issuer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-trusted-issuer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/getTeamTrustedIssuer-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/getTeamTrustedIssuer-not-found",
+            "description": "The team trusts no issuer, or is unknown or deactivated."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setTeamTrustedIssuer",
+        "x-zitadel-agent-note": "Prepares the team for an organization's agent platform, such as a Claude organization, to act for the team's members once this server answers the JWT bearer grant. Give the answer's tenant_id to that organization's admin.",
+        "summary": "Set a team's trusted issuer",
+        "description": "Trusts an issuer of identity assertions for the team, such as a Claude\norganization's `https://identity.anthropic.com/issuers/<id>`.\n\nThis server does not answer the JWT bearer grant yet, so no assertion\ngets a token today. Once it does, an agent of that issuer will trade an\nassertion (ID-JAG) for a token for one of the team's members at the\nproject's token endpoint, with no consent screen and no refresh token,\nand each trade is recorded as a delegation.\n\nOne per team. An issuer is enabled by one team of a project at most:\nenabling one another team has enabled answers\n`409 team.trusted_issuer_taken`. Turning it off, or replacing it,\nrevokes the team's active delegations (reason `issuer_disabled`).\nDeactivating the team deletes its trusted issuer and revokes them\n(`team_deactivated`); removing a member revokes that member's\n(`member_removed`).\n\nIt lets people in, so the caller needs to write identity providers on\nthe team's project (`idp.write`).\n\nA change sends a `team.trusted_issuer.updated` event, and an\n`authz.delegation.revoked` event for each delegation it revokes.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-team-trusted-issuer-request"
+              },
+              "examples": {
+                "claude": {
+                  "summary": "A customer's Claude organization",
+                  "value": {
+                    "issuer": "https://identity.anthropic.com/issuers/3f2a9c"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The team's trusted issuer, as it is now live.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-trusted-issuer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/setTeamTrustedIssuer-bad-request",
+            "description": "The issuer is no https URL."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/setTeamTrustedIssuer-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/setTeamTrustedIssuer-not-found",
+            "description": "The team is unknown or deactivated."
+          },
+          "409": {
+            "$ref": "#/components/responses/setTeamTrustedIssuer-conflict",
+            "description": "Another team of the project has the issuer enabled."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11111,6 +11280,233 @@
         }
       }
     },
+    "/delegations/query": {
+      "post": {
+        "operationId": "queryDelegations",
+        "x-zitadel-cli": "delegation list",
+        "x-zitadel-read-only": true,
+        "summary": "Query delegations",
+        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
+        "x-zitadel-agent-note": "To trace what an agent did for a user, filter by `user_id` and read\n`client_id`, `issuer` and `resource`; revokeDelegation ends one.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "description": "Request to query the delegations of a project.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/query-delegations-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of the project's delegations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/query-delegations-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "Invalid request, for example an unsupported filter."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/queryDelegations-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/queryDelegations-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}": {
+      "get": {
+        "operationId": "getDelegation",
+        "x-zitadel-cli": "delegation get",
+        "summary": "Get a delegation by ID",
+        "description": "Returns a delegation, revoked, expired or not.\n\nSend `project_id` as well as the delegation ID; one of another project\nanswers `404`. Requires the `delegation.read` scope and the admin role on\nthe project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/getDelegation-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/getDelegation-not-found",
+            "description": "Delegation not found."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}/revoke": {
+      "post": {
+        "operationId": "revokeDelegation",
+        "x-zitadel-cli": "delegation revoke",
+        "x-zitadel-destructive": true,
+        "summary": "Revoke a delegation",
+        "description": "Revokes a delegation. Once this server answers the JWT bearer grant\nthat creates delegations, the token issued under one is refused from\nits next call after the revoke. It writes `authz.delegation.revoked`\nwith `reason` `admin_revoked`.\n\nIt answers the delegation as it is afterwards. Revoking one that is\nalready revoked changes nothing and answers it as it is. Send\n`project_id` as well as the delegation ID. Requires the\n`delegation.delete` scope and the admin role on the project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.delete"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation, revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/revokeDelegation-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/revokeDelegation-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/revokeDelegation-not-found",
+            "description": "Delegation not found."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/invitations": {
       "post": {
         "operationId": "createInvitation",
@@ -11788,7 +12184,8 @@
                   "admin",
                   "entity",
                   "signal",
-                  "policy"
+                  "policy",
+                  "authz"
                 ]
               }
             }
@@ -13354,6 +13751,35 @@
     }
   },
   "webhooks": {
+    "authz.delegation.revoked": {
+      "post": {
+        "operationId": "authzDelegationRevoked",
+        "summary": "authz.delegation.revoked",
+        "description": "A delegation ended before it expired, with the token issued under it.\nThe payload says why.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "flow.signup_challenge.issued": {
       "post": {
         "operationId": "flowSignupChallengeIssued",
@@ -15009,6 +15435,35 @@
         }
       }
     },
+    "team.trusted_issuer.updated": {
+      "post": {
+        "operationId": "teamTrustedIssuerUpdated",
+        "summary": "team.trusted_issuer.updated",
+        "description": "A team's trusted issuer of identity assertions was set: trusted,\nreplaced, or turned on or off. Turning one off or replacing it revokes\nthe delegations granted on its assertions, each with its own\n`authz.delegation.revoked`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/team-trusted_issuer-updated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "team.updated": {
       "post": {
         "operationId": "teamUpdated",
@@ -15274,6 +15729,8 @@
               "grant.create": "Permission to create grants",
               "grant.read": "Permission to read grants",
               "grant.delete": "Permission to delete grants",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -15339,6 +15796,8 @@
               "grant.create": "Permission to create grants",
               "grant.read": "Permission to read grants",
               "grant.delete": "Permission to delete grants",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -22716,6 +23175,166 @@
           }
         ]
       },
+      "team-trusted-issuer": {
+        "type": "object",
+        "description": "An issuer of identity assertions the team trusts, such as a Claude organization's.",
+        "required": [
+          "team_id",
+          "tenant_id",
+          "issuer",
+          "enabled",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "The team whose members the issuer's assertions are for."
+          },
+          "tenant_id": {
+            "type": "string",
+            "description": "The team's ID again, as the issuer's admin pastes it as the tenant\n(Claude's tenant field). An assertion that names a tenant in\n`aud_tenant` must name this one.\n"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The assertions' `iss`, matched as an exact string."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the issuer's assertions are accepted."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "idp-permission_denied": {
+        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: idp.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "idp-not_found": {
+        "description": "Identity provider connection: not found\n\nError code: idp.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-trusted_issuer_not_found": {
+        "description": "The team has no trusted issuer\n\nError code: team.trusted_issuer_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "set-team-trusted-issuer-request": {
+        "type": "object",
+        "description": "The issuer a team trusts.",
+        "additionalProperties": false,
+        "required": [
+          "issuer"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^https://[^\\s?#]+$",
+            "x-zitadel-pattern-message": "must be an https URL without query or fragment",
+            "description": "The `iss` of the assertions, an `https` URL matched as an exact\nstring, such as `https://identity.anthropic.com/issuers/<id>` from\nClaude's admin settings. Its keys are read from\n`<issuer>/.well-known/openid-configuration`.\n"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether its assertions are accepted. Turning it off revokes the\nteam's delegations (reason `issuer_disabled`) and frees the issuer\nfor another team of the project.\n"
+          }
+        }
+      },
+      "team-trusted_issuer_invalid": {
+        "description": "The trusted issuer is invalid\n\nError code: team.trusted_issuer_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-trusted_issuer_taken": {
+        "description": "The project already trusts this issuer\n\nError code: team.trusted_issuer_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "search-result-type": {
         "type": "string",
         "description": "A type of result `search` (`POST /search`) finds:\n- `user`: a user, matched on the start of the value they carry as\n  `identifier` or of a part of their `display` name\n- `team`: a team, matched on its name\n- `schema`: a user schema at its newest revision, matched on its `title`\n  and its `objectType`\n- `flow_definition`: a flow definition at its newest revision, matched on\n  its name\n- `idp`: an identity provider connection, matched on its `slug` and its\n  `display_name`\n- `application`: an application, matched on its `slug` and its `name`\n",
@@ -23371,46 +23990,6 @@
             "description": "The stored connection document.\n"
           }
         }
-      },
-      "idp-permission_denied": {
-        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: idp.permission_denied\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.permission_denied"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "idp-not_found": {
-        "description": "Identity provider connection: not found\n\nError code: idp.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "idp-revision_conflict": {
         "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: idp.revision_conflict\n",
@@ -26114,6 +26693,282 @@
           }
         }
       },
+      "delegation-sort-field": {
+        "type": "string",
+        "description": "Field to sort delegations by. Default is `created_at` ascending with `id`\nas the tiebreaker.\n",
+        "enum": [
+          "created_at",
+          "expires_at",
+          "id"
+        ]
+      },
+      "delegation-filter-field": {
+        "type": "string",
+        "description": "Field to filter delegations by.\n- `user_id`: the user the client acts for. `equals`.\n- `client_id`: the client that acts. `equals`.\n- `team_id`: the team whose trusted issuer signed the assertion. `equals`.\n- `resource`: the API's identifier. `equals`.\n- `type`: `id_jag`. `equals`.\n- `issuer`: the issuer of the identity assertion it was given on. `equals`.\n- `active`: `true` for the delegations not revoked and not expired at the\n  time of the request, `false` for the others. `equals`.\n- `created_at`, `expires_at`: an RFC 3339 time, with `equals`,\n  `less_than`, `greater_than` or `greater_than_or_equal`.\n",
+        "enum": [
+          "user_id",
+          "client_id",
+          "team_id",
+          "resource",
+          "type",
+          "issuer",
+          "active",
+          "created_at",
+          "expires_at"
+        ]
+      },
+      "query-delegations-request": {
+        "type": "object",
+        "description": "Request to query the delegations of a project.",
+        "properties": {
+          "limit": {
+            "$ref": "#/components/schemas/limit"
+          },
+          "page_token": {
+            "description": "Token to retrieve the next page of results. Must be sent with the same\n`sorting` as the request that issued the token.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sorting": {
+            "type": "object",
+            "required": [
+              "field",
+              "direction"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/components/schemas/delegation-sort-field",
+                "description": "The field to sort by."
+              },
+              "direction": {
+                "$ref": "#/components/schemas/sort-direction",
+                "description": "The direction to sort by."
+              }
+            }
+          },
+          "filter": {
+            "type": "array",
+            "description": "Filter criteria for querying delegations. Combined with AND.",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "operation"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "#/components/schemas/delegation-filter-field",
+                  "description": "The field to filter by."
+                },
+                "value": {
+                  "$ref": "#/components/schemas/filter-value"
+                },
+                "operation": {
+                  "$ref": "#/components/schemas/filter-operation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delegation-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "delegation-type": {
+        "type": "string",
+        "description": "How the delegation came about:\n- `id_jag`: the client traded an identity assertion (ID-JAG) of an issuer\n  the project trusts for a token for the user (jwt-bearer grant).\n",
+        "enum": [
+          "id_jag"
+        ]
+      },
+      "delegation": {
+        "title": "Delegation",
+        "description": "One client's authority to act for one user: an identity assertion of an\nissuer the project trusts that the client traded for a token. Every token\nissued under it carries its `id` as `delegation_id`, and stops working\nwhen it is revoked.\n",
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "type",
+          "user_id",
+          "client_id",
+          "grantor",
+          "team_id",
+          "scopes",
+          "created_at",
+          "expires_at",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/delegation-id"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "The project the delegation belongs to."
+          },
+          "type": {
+            "$ref": "#/components/schemas/delegation-type"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the client acts for."
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Who acts: the client that presented the identity assertion."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it: for an identity assertion, the user it\nnames.\n"
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team whose trusted issuer signed the assertion. The delegation is\nrevoked when the team turns that issuer off or replaces it, when the\nteam is deactivated, and when the user is removed from it.\n"
+          },
+          "resource": {
+            "description": "The API the delegation is for, by its identifier, as the token's audience names it.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes the client holds under it.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issuer": {
+            "description": "For an `id_jag` delegation, the issuer of the identity assertion it\nwas given on: the team's trusted issuer.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation was given."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation ends on its own, with the token issued under it."
+          },
+          "revoked_at": {
+            "description": "When it was revoked. Null while it is not.",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_reason": {
+            "description": "Why it was revoked, as `authz.delegation.revoked` records it:\n`admin_revoked` by `revokeDelegation`, `issuer_disabled` when its\ntrusted issuer was turned off or replaced, `team_deactivated` when\nits team was deactivated, `member_removed` when the user was removed\nfrom the team. Null while it is not revoked.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the delegation stands at the time of the answer: not revoked\nand not expired.\n"
+          }
+        }
+      },
+      "query-delegations-response": {
+        "type": "object",
+        "description": "Paginated list of delegations.",
+        "required": [
+          "delegations"
+        ],
+        "properties": {
+          "delegations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/delegation"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "dlg-permission_denied": {
+        "description": "Delegation: permission denied\n\nError code: dlg.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dlg-not_found": {
+        "description": "Delegation: not found\n\nError code: dlg.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "invitation-status": {
         "title": "InvitationStatus",
         "type": "string",
@@ -27065,7 +27920,8 @@
               "admin",
               "entity",
               "signal",
-              "policy"
+              "policy",
+              "authz"
             ],
             "example": "entity"
           },
@@ -27874,6 +28730,71 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/auth-token-revoked-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-revoked-payload": {
+        "title": "AuthzDelegationRevokedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.revoked` events: why the delegation ended,\nand whose it was. The envelope's `user_id` is the user acted for; its\nactor and `client_id` are those of the request that revoked it.\n",
+        "required": [
+          "reason",
+          "client_id",
+          "grantor",
+          "issuer",
+          "team_id"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "admin_revoked",
+              "issuer_disabled",
+              "team_deactivated",
+              "member_removed"
+            ],
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`).\n`issuer_disabled` when the trusted issuer whose assertion it was\ngranted on was turned off or replaced. `team_deactivated` when the\nteam that trusts the issuer was deactivated. `member_removed` when the\nuser was removed from that team.\n"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client that acted for the user under the delegation."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer of the identity assertion it was given on."
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team whose trusted issuer signed the assertion."
+          }
+        }
+      },
+      "authz-delegation-revoked-event": {
+        "title": "AuthzDelegationRevokedEvent",
+        "description": "An event of type authz.delegation.revoked, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.revoked"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-payload"
               }
             }
           }
@@ -29563,6 +30484,53 @@
           }
         ]
       },
+      "team-trusted-issuer-updated-payload": {
+        "title": "TeamTrustedIssuerUpdatedPayload",
+        "type": "object",
+        "description": "Payload for `team.trusted_issuer.updated` events.",
+        "required": [
+          "issuer",
+          "enabled"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "description": "The issuer the team trusts after the write."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "previous_issuer": {
+            "type": "string",
+            "description": "The issuer the team trusted before the write. Absent when the team had\nnone.\n"
+          }
+        }
+      },
+      "team-trusted_issuer-updated-event": {
+        "title": "TeamTrustedIssuerUpdatedEvent",
+        "description": "An event of type team.trusted_issuer.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "team.trusted_issuer.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/team-trusted-issuer-updated-payload"
+              }
+            }
+          }
+        ]
+      },
       "team-updated-event": {
         "title": "TeamUpdatedEvent",
         "description": "An event of type team.updated, with the shared event fields and its own payload.\n",
@@ -29922,6 +30890,9 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-delegation-revoked-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-granted-event"
           },
           {
@@ -30039,6 +31010,9 @@
             "$ref": "#/components/schemas/team-membership-updated-event"
           },
           {
+            "$ref": "#/components/schemas/team-trusted_issuer-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/team-updated-event"
           },
           {
@@ -30084,6 +31058,7 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
@@ -30123,6 +31098,7 @@
             "team.created": "#/components/schemas/team-created-event",
             "team.deactivated": "#/components/schemas/team-deactivated-event",
             "team.membership.updated": "#/components/schemas/team-membership-updated-event",
+            "team.trusted_issuer.updated": "#/components/schemas/team-trusted_issuer-updated-event",
             "team.updated": "#/components/schemas/team-updated-event",
             "user.create.failed": "#/components/schemas/user-create-failed-event",
             "user.created": "#/components/schemas/user-created-event",
@@ -31870,6 +32846,41 @@
           "message": "The user is not active, so they cannot be added to the team."
         }
       },
+      "idp-permission_denied": {
+        "summary": "idp.permission_denied",
+        "value": {
+          "code": "idp.permission_denied",
+          "message": "identity provider connection: the caller's project role does not allow this operation"
+        }
+      },
+      "idp-not_found": {
+        "summary": "idp.not_found",
+        "value": {
+          "code": "idp.not_found",
+          "message": "identity provider connection: not found"
+        }
+      },
+      "team-trusted_issuer_not_found": {
+        "summary": "team.trusted_issuer_not_found",
+        "value": {
+          "code": "team.trusted_issuer_not_found",
+          "message": "the team has no trusted issuer"
+        }
+      },
+      "team-trusted_issuer_invalid": {
+        "summary": "team.trusted_issuer_invalid",
+        "value": {
+          "code": "team.trusted_issuer_invalid",
+          "message": "the trusted issuer is invalid"
+        }
+      },
+      "team-trusted_issuer_taken": {
+        "summary": "team.trusted_issuer_taken",
+        "value": {
+          "code": "team.trusted_issuer_taken",
+          "message": "the project already trusts this issuer"
+        }
+      },
       "sess-token_invalid": {
         "summary": "sess.token_invalid",
         "value": {
@@ -31917,20 +32928,6 @@
         "value": {
           "code": "oauthset.not_found",
           "message": "oauth settings: not found"
-        }
-      },
-      "idp-permission_denied": {
-        "summary": "idp.permission_denied",
-        "value": {
-          "code": "idp.permission_denied",
-          "message": "identity provider connection: the caller's project role does not allow this operation"
-        }
-      },
-      "idp-not_found": {
-        "summary": "idp.not_found",
-        "value": {
-          "code": "idp.not_found",
-          "message": "identity provider connection: not found"
         }
       },
       "idp-revision_conflict": {
@@ -32113,6 +33110,20 @@
         "value": {
           "code": "grant.already_exists",
           "message": "an unrevoked grant with this principal and relation already exists on the project"
+        }
+      },
+      "dlg-permission_denied": {
+        "summary": "dlg.permission_denied",
+        "value": {
+          "code": "dlg.permission_denied",
+          "message": "delegation: permission denied"
+        }
+      },
+      "dlg-not_found": {
+        "summary": "dlg.not_found",
+        "value": {
+          "code": "dlg.not_found",
+          "message": "delegation: not found"
         }
       },
       "inv-permission_denied": {
@@ -39334,6 +40345,233 @@
           }
         }
       },
+      "getTeamTrustedIssuer-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getTeamTrustedIssuer-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.trusted_issuer_not_found": "#/components/schemas/team-trusted_issuer_not_found"
+                }
+              }
+            },
+            "examples": {
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.trusted_issuer_not_found": {
+                "$ref": "#/components/examples/team-trusted_issuer_not_found"
+              }
+            }
+          }
+        }
+      },
+      "setTeamTrustedIssuer-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.trusted_issuer_invalid": "#/components/schemas/team-trusted_issuer_invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.trusted_issuer_invalid": {
+                "$ref": "#/components/examples/team-trusted_issuer_invalid"
+              }
+            }
+          }
+        }
+      },
+      "setTeamTrustedIssuer-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "setTeamTrustedIssuer-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.project_not_found": "#/components/schemas/team-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.project_not_found": {
+                "$ref": "#/components/examples/team-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "setTeamTrustedIssuer-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_taken"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "team.trusted_issuer_taken": "#/components/schemas/team-trusted_issuer_taken"
+                }
+              }
+            },
+            "examples": {
+              "team.trusted_issuer_taken": {
+                "$ref": "#/components/examples/team-trusted_issuer_taken"
+              }
+            }
+          }
+        }
+      },
       "search-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -41944,6 +43182,209 @@
           }
         }
       },
+      "queryDelegations-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "queryDelegations-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dlg.not_found": "#/components/schemas/dlg-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getDelegation-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getDelegation-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dlg.not_found": "#/components/schemas/dlg-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              }
+            }
+          }
+        }
+      },
+      "revokeDelegation-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "revokeDelegation-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "revokeDelegation-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dlg.not_found": "#/components/schemas/dlg-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              }
+            }
+          }
+        }
+      },
       "listInvitations-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -44030,6 +45471,16 @@
           "type": "string"
         },
         "example": "asgn_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "delegation-id": {
+        "name": "delegation_id",
+        "in": "path",
+        "required": true,
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "schema": {
+          "$ref": "#/components/schemas/delegation-id"
+        },
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
       },
       "invitation-id": {
         "name": "invitation_id",

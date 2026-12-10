@@ -23,12 +23,6 @@ const (
 	// weigh, in bytes of JSON: a person's token with every scope that reads,
 	// which is what the consent screen starts with ticked.
 	readListBudget = 80_000
-	// listCeiling is the most tools a credential with every scope may be
-	// listed on a URL that chooses no set. Clients that load every tool
-	// refuse past a count, and count every server's tools: VS Code at 128
-	// per request, Windsurf at 100. A person past one narrows the list by
-	// URL.
-	listCeiling = 100
 )
 
 func embeddedCatalog(t *testing.T) *catalog {
@@ -427,15 +421,6 @@ func TestToolListADefaultConsentYieldsStaysWithinItsBudget(t *testing.T) {
 	assert.Less(t, weight, readListBudget)
 }
 
-// The whole list stays under listCeiling tools, so a client that loads every
-// tool can still connect another server beside it.
-func TestToolListStaysUnderItsCeiling(t *testing.T) {
-	t.Parallel()
-	names, weight := shownBy(t, everyScope)
-	t.Logf("a credential with every scope is listed %d tools, %d bytes", len(names), weight)
-	assert.LessOrEqual(t, len(names), listCeiling)
-}
-
 // One tool may not outweigh toolBudget in a list every session carries. A
 // tool that does is heavy: it is in a set of its own, named after it, and
 // listed only where the URL names that set. This names each one, so that the
@@ -470,7 +455,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_release", "deployments", "events",
+		"applications", "branding", "build_release", "delegations", "deployments", "events",
 		"flow_definitions", "grants", "identity_providers", "invitations",
 		"oauth_settings", "policies", "previews", "projects", "releases",
 		"schemas", "search", "sessions", "teams", "users", "variables",

@@ -139,6 +139,11 @@ tags:
       Grants give a user or a team the project.viewer, project.editor or
       project.admin role on a project. These operations create, get, query and
       revoke grants. There is no operation to change a grant's role yet.
+  - name: Delegations
+    description: |
+      A delegation is one client's authority to act for one user, given by an
+      identity assertion (ID-JAG) of an issuer a team of the project trusts.
+      These operations query, get and revoke a project's delegations.
   - name: Invitations
     description: |
       Invitations are 72-hour links that grant a project role (or, later, a team
@@ -287,6 +292,8 @@ paths:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
+  /teams/{team_id}/trusted_issuer:
+    $ref: endpoints/teams/by_id/trusted_issuer/methods.yaml
   /search:
     $ref: endpoints/search/methods.yaml
   /branding:
@@ -339,6 +346,12 @@ paths:
     $ref: endpoints/grants/query/methods.yaml
   /grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
+  /delegations/query:
+    $ref: endpoints/delegations/query/methods.yaml
+  /delegations/{delegation_id}:
+    $ref: endpoints/delegations/by_id/methods.yaml
+  /delegations/{delegation_id}/revoke:
+    $ref: endpoints/delegations/by_id/revoke/methods.yaml
   /invitations:
     $ref: endpoints/invitations/methods.yaml
   /invitations/lookup:
@@ -369,6 +382,8 @@ paths:
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.
 webhooks:
+  authz.delegation.revoked:
+    $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   flow.signup_challenge.issued:
     $ref: endpoints/events/webhooks/flow-signup_challenge-issued.yaml
   flow.signup_challenge.consumed:
@@ -483,6 +498,8 @@ webhooks:
     $ref: endpoints/events/webhooks/team-deactivated.yaml
   team.membership.updated:
     $ref: endpoints/events/webhooks/team-membership-updated.yaml
+  team.trusted_issuer.updated:
+    $ref: endpoints/events/webhooks/team-trusted_issuer-updated.yaml
   team.updated:
     $ref: endpoints/events/webhooks/team-updated.yaml
   user.create.failed:

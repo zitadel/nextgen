@@ -54,22 +54,3 @@ SELECT jobid, jobname, schedule, active FROM cron.job;
 
 On Aurora, `cron.schedule_in_database` is not granted to `rds_superuser`;
 the migration uses `cron.schedule`, which runs in `cron.database_name`.
-
-## Datadog datastores
-
-The Software Catalog has one datastore per Aurora database:
-`nextgen-<env>-cp`, `nextgen-<env>-eu1` and `nextgen-<env>-us1`
-([`infra/datadog/modules/aurora-catalog`](../../infra/datadog/modules/aurora-catalog/main.tf)).
-APM by itself names a datastore after the database, `peer.db.name:<database>`,
-which on preview is one per branch. The DB spans also carry `server.address`,
-the endpoint host, which Datadog keeps as `peer.hostname`. One inferred entity
-remapping rule per Datadog org renames them by cluster. It exists only in the
-UI (APM > Catalog > Manage > Service Remapping > Inferred Entity Rules):
-
-- Entities: datastores, query `@peer.hostname:nextgen-*`.
-- New name: `{{peer.hostname}}` with the regular expression
-  `^(nextgen-[a-z]+?-(?:cp|[a-z]+?[0-9]))[.-]`. The cp's global writer and its
-  regional copies map to `nextgen-<env>-cp`. A cell maps to `nextgen-<env>-<cell>`.
-
-If the rule's result differs from the catalog's `metadata.name`, the catalog
-entry gets no traffic: change the module to match, not the rule.

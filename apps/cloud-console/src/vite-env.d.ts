@@ -23,12 +23,10 @@ interface ImportMetaEnv {
    */
   readonly CLOUD_STAGE: string;
   /**
-   * The Datadog RUM application the console reports to; RUM is off while it is
-   * empty (src/datadog-rum.ts).
+   * The Sentry project the console reports to (`CONSOLE_SENTRY_DSN`); Sentry
+   * is off while it is empty (src/sentry.ts).
    */
-  readonly CONSOLE_DATADOG_RUM_APPLICATION_ID: string;
-  /** The Datadog site (`DD_SITE`, from the Vercel integration), `datadoghq.eu` when unset. */
-  readonly CONSOLE_DATADOG_SITE: string;
+  readonly CONSOLE_SENTRY_DSN: string;
 }
 
 interface ImportMeta {

@@ -81,6 +81,10 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzDelegationRevokedRes interface {
+	authzDelegationRevokedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
 }
@@ -249,6 +253,10 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetDelegationRes interface {
+	getDelegationRes()
+}
+
 type GetDeploymentRes interface {
 	getDeploymentRes()
 }
@@ -347,6 +355,10 @@ type GetSessionRes interface {
 
 type GetTeamRes interface {
 	getTeamRes()
+}
+
+type GetTeamTrustedIssuerRes interface {
+	getTeamTrustedIssuerRes()
 }
 
 type GetUserPasswordStateRes interface {
@@ -561,6 +573,10 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
+}
+
 type QueryGrantsRes interface {
 	queryGrantsRes()
 }
@@ -607,6 +623,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {
@@ -665,6 +685,10 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
+type SetTeamTrustedIssuerRes interface {
+	setTeamTrustedIssuerRes()
+}
+
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -687,6 +711,10 @@ type TeamDeactivatedRes interface {
 
 type TeamMembershipUpdatedRes interface {
 	teamMembershipUpdatedRes()
+}
+
+type TeamTrustedIssuerUpdatedRes interface {
+	teamTrustedIssuerUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

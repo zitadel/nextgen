@@ -67,6 +67,9 @@
       "session": {
         "description": "View and revoke sessions."
       },
+      "delegation": {
+        "description": "View and revoke what agents may do for users."
+      },
       "event": {
         "description": "View events."
       },

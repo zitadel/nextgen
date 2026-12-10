@@ -634,3 +634,15 @@ func applicationClientIDs(clients []*ApplicationClient) []string {
 	}
 	return ids
 }
+
+// AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:
+// why the delegation ended, and whose it was. The envelope keeps the actor
+// of the request that revoked it; the delegation's own client, grantor,
+// issuer and team are here.
+type AuthzDelegationRevokedPayload struct {
+	Reason   string `json:"reason"`
+	ClientID string `json:"client_id"`
+	Grantor  string `json:"grantor"`
+	Issuer   string `json:"issuer"`
+	TeamID   string `json:"team_id"`
+}

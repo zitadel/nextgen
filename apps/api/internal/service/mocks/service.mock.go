@@ -1057,6 +1057,44 @@ func (c *MockAllStatementsCreateChallengeCall) DoAndReturn(f func(context.Contex
 	return c
 }
 
+// CreateDelegation mocks base method.
+func (m *MockAllStatements) CreateDelegation(ctx context.Context, delegation *domain.Delegation) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDelegation", ctx, delegation)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateDelegation indicates an expected call of CreateDelegation.
+func (mr *MockAllStatementsMockRecorder) CreateDelegation(ctx, delegation any) *MockAllStatementsCreateDelegationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDelegation", reflect.TypeOf((*MockAllStatements)(nil).CreateDelegation), ctx, delegation)
+	return &MockAllStatementsCreateDelegationCall{Call: call}
+}
+
+// MockAllStatementsCreateDelegationCall wrap *gomock.Call
+type MockAllStatementsCreateDelegationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateDelegationCall) Return(arg0 error) *MockAllStatementsCreateDelegationCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateDelegationCall) Do(f func(context.Context, *domain.Delegation) error) *MockAllStatementsCreateDelegationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateDelegationCall) DoAndReturn(f func(context.Context, *domain.Delegation) error) *MockAllStatementsCreateDelegationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateDeployment mocks base method.
 func (m *MockAllStatements) CreateDeployment(ctx context.Context, entity *domain.Deployment, read []domain.OriginDeployment) error {
 	m.ctrl.T.Helper()
@@ -2779,6 +2817,45 @@ func (c *MockAllStatementsDeleteSessionsCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// DeleteTeamTrustedIssuer mocks base method.
+func (m *MockAllStatements) DeleteTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteTeamTrustedIssuer", ctx, projectID, teamID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteTeamTrustedIssuer indicates an expected call of DeleteTeamTrustedIssuer.
+func (mr *MockAllStatementsMockRecorder) DeleteTeamTrustedIssuer(ctx, projectID, teamID any) *MockAllStatementsDeleteTeamTrustedIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteTeamTrustedIssuer", reflect.TypeOf((*MockAllStatements)(nil).DeleteTeamTrustedIssuer), ctx, projectID, teamID)
+	return &MockAllStatementsDeleteTeamTrustedIssuerCall{Call: call}
+}
+
+// MockAllStatementsDeleteTeamTrustedIssuerCall wrap *gomock.Call
+type MockAllStatementsDeleteTeamTrustedIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteTeamTrustedIssuerCall) Return(arg0 bool, arg1 error) *MockAllStatementsDeleteTeamTrustedIssuerCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteTeamTrustedIssuerCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteTeamTrustedIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteTeamTrustedIssuerCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsDeleteTeamTrustedIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteTokenByID mocks base method.
 func (m *MockAllStatements) DeleteTokenByID(ctx context.Context, projectID, tokenID string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -4014,6 +4091,45 @@ func (c *MockAllStatementsGetConsentCall) Do(f func(context.Context, string, str
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetConsentCall) DoAndReturn(f func(context.Context, string, string, string, string) (*domain.Consent, error)) *MockAllStatementsGetConsentCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetDelegation mocks base method.
+func (m *MockAllStatements) GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDelegation", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.Delegation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDelegation indicates an expected call of GetDelegation.
+func (mr *MockAllStatementsMockRecorder) GetDelegation(ctx, projectID, id any) *MockAllStatementsGetDelegationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDelegation", reflect.TypeOf((*MockAllStatements)(nil).GetDelegation), ctx, projectID, id)
+	return &MockAllStatementsGetDelegationCall{Call: call}
+}
+
+// MockAllStatementsGetDelegationCall wrap *gomock.Call
+type MockAllStatementsGetDelegationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetDelegationCall) Return(arg0 *domain.Delegation, arg1 error) *MockAllStatementsGetDelegationCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetDelegationCall) Do(f func(context.Context, string, string) (*domain.Delegation, error)) *MockAllStatementsGetDelegationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetDelegationCall) DoAndReturn(f func(context.Context, string, string) (*domain.Delegation, error)) *MockAllStatementsGetDelegationCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -5500,6 +5616,45 @@ func (c *MockAllStatementsGetTeamMembershipCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
+// GetTeamTrustedIssuer mocks base method.
+func (m *MockAllStatements) GetTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (*domain.TeamTrustedIssuer, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTeamTrustedIssuer", ctx, projectID, teamID)
+	ret0, _ := ret[0].(*domain.TeamTrustedIssuer)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTeamTrustedIssuer indicates an expected call of GetTeamTrustedIssuer.
+func (mr *MockAllStatementsMockRecorder) GetTeamTrustedIssuer(ctx, projectID, teamID any) *MockAllStatementsGetTeamTrustedIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTeamTrustedIssuer", reflect.TypeOf((*MockAllStatements)(nil).GetTeamTrustedIssuer), ctx, projectID, teamID)
+	return &MockAllStatementsGetTeamTrustedIssuerCall{Call: call}
+}
+
+// MockAllStatementsGetTeamTrustedIssuerCall wrap *gomock.Call
+type MockAllStatementsGetTeamTrustedIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetTeamTrustedIssuerCall) Return(arg0 *domain.TeamTrustedIssuer, arg1 error) *MockAllStatementsGetTeamTrustedIssuerCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetTeamTrustedIssuerCall) Do(f func(context.Context, string, string) (*domain.TeamTrustedIssuer, error)) *MockAllStatementsGetTeamTrustedIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetTeamTrustedIssuerCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamTrustedIssuer, error)) *MockAllStatementsGetTeamTrustedIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetTokenByID mocks base method.
 func (m *MockAllStatements) GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error) {
 	m.ctrl.T.Helper()
@@ -6740,6 +6895,45 @@ func (c *MockAllStatementsListBrandingsCall) Do(f func(context.Context, *databas
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListBrandingsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.BrandingField]) (*database.ListResult[*domain.Branding], error)) *MockAllStatementsListBrandingsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListDelegations mocks base method.
+func (m *MockAllStatements) ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDelegations", ctx, opts)
+	ret0, _ := ret[0].(*database.ListResult[*domain.Delegation])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDelegations indicates an expected call of ListDelegations.
+func (mr *MockAllStatementsMockRecorder) ListDelegations(ctx, opts any) *MockAllStatementsListDelegationsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDelegations", reflect.TypeOf((*MockAllStatements)(nil).ListDelegations), ctx, opts)
+	return &MockAllStatementsListDelegationsCall{Call: call}
+}
+
+// MockAllStatementsListDelegationsCall wrap *gomock.Call
+type MockAllStatementsListDelegationsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListDelegationsCall) Return(arg0 *database.ListResult[*domain.Delegation], arg1 error) *MockAllStatementsListDelegationsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListDelegationsCall) Do(f func(context.Context, *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)) *MockAllStatementsListDelegationsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListDelegationsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)) *MockAllStatementsListDelegationsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -8338,6 +8532,44 @@ func (c *MockAllStatementsLockSignupLimitsCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// LockTeamTrustedIssuer mocks base method.
+func (m *MockAllStatements) LockTeamTrustedIssuer(ctx context.Context, projectID, teamID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockTeamTrustedIssuer", ctx, projectID, teamID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockTeamTrustedIssuer indicates an expected call of LockTeamTrustedIssuer.
+func (mr *MockAllStatementsMockRecorder) LockTeamTrustedIssuer(ctx, projectID, teamID any) *MockAllStatementsLockTeamTrustedIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockTeamTrustedIssuer", reflect.TypeOf((*MockAllStatements)(nil).LockTeamTrustedIssuer), ctx, projectID, teamID)
+	return &MockAllStatementsLockTeamTrustedIssuerCall{Call: call}
+}
+
+// MockAllStatementsLockTeamTrustedIssuerCall wrap *gomock.Call
+type MockAllStatementsLockTeamTrustedIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsLockTeamTrustedIssuerCall) Return(arg0 error) *MockAllStatementsLockTeamTrustedIssuerCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsLockTeamTrustedIssuerCall) Do(f func(context.Context, string, string) error) *MockAllStatementsLockTeamTrustedIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsLockTeamTrustedIssuerCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsLockTeamTrustedIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // LockUser mocks base method.
 func (m *MockAllStatements) LockUser(ctx context.Context, projectID, userID string) error {
 	m.ctrl.T.Helper()
@@ -8682,6 +8914,44 @@ func (c *MockAllStatementsPutConsentCall) DoAndReturn(f func(context.Context, *d
 	return c
 }
 
+// PutTeamTrustedIssuer mocks base method.
+func (m *MockAllStatements) PutTeamTrustedIssuer(ctx context.Context, trusted *domain.TeamTrustedIssuer) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutTeamTrustedIssuer", ctx, trusted)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutTeamTrustedIssuer indicates an expected call of PutTeamTrustedIssuer.
+func (mr *MockAllStatementsMockRecorder) PutTeamTrustedIssuer(ctx, trusted any) *MockAllStatementsPutTeamTrustedIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutTeamTrustedIssuer", reflect.TypeOf((*MockAllStatements)(nil).PutTeamTrustedIssuer), ctx, trusted)
+	return &MockAllStatementsPutTeamTrustedIssuerCall{Call: call}
+}
+
+// MockAllStatementsPutTeamTrustedIssuerCall wrap *gomock.Call
+type MockAllStatementsPutTeamTrustedIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsPutTeamTrustedIssuerCall) Return(arg0 error) *MockAllStatementsPutTeamTrustedIssuerCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsPutTeamTrustedIssuerCall) Do(f func(context.Context, *domain.TeamTrustedIssuer) error) *MockAllStatementsPutTeamTrustedIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsPutTeamTrustedIssuerCall) DoAndReturn(f func(context.Context, *domain.TeamTrustedIssuer) error) *MockAllStatementsPutTeamTrustedIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RedeemAuthRequestCode mocks base method.
 func (m *MockAllStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
 	m.ctrl.T.Helper()
@@ -8951,6 +9221,46 @@ func (c *MockAllStatementsRevokeConsentCall) DoAndReturn(f func(context.Context,
 	return c
 }
 
+// RevokeDelegation mocks base method.
+func (m *MockAllStatements) RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeDelegation", ctx, projectID, id, now, reason)
+	ret0, _ := ret[0].(*domain.Delegation)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// RevokeDelegation indicates an expected call of RevokeDelegation.
+func (mr *MockAllStatementsMockRecorder) RevokeDelegation(ctx, projectID, id, now, reason any) *MockAllStatementsRevokeDelegationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeDelegation", reflect.TypeOf((*MockAllStatements)(nil).RevokeDelegation), ctx, projectID, id, now, reason)
+	return &MockAllStatementsRevokeDelegationCall{Call: call}
+}
+
+// MockAllStatementsRevokeDelegationCall wrap *gomock.Call
+type MockAllStatementsRevokeDelegationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsRevokeDelegationCall) Return(arg0 *domain.Delegation, arg1 bool, arg2 error) *MockAllStatementsRevokeDelegationCall {
+	c.Call = c.Call.Return(arg0, arg1, arg2)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsRevokeDelegationCall) Do(f func(context.Context, string, string, time.Time, string) (*domain.Delegation, bool, error)) *MockAllStatementsRevokeDelegationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsRevokeDelegationCall) DoAndReturn(f func(context.Context, string, string, time.Time, string) (*domain.Delegation, bool, error)) *MockAllStatementsRevokeDelegationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RevokeRelease mocks base method.
 func (m *MockAllStatements) RevokeRelease(ctx context.Context, projectID, id string) (*domain.Release, error) {
 	m.ctrl.T.Helper()
@@ -8986,6 +9296,45 @@ func (c *MockAllStatementsRevokeReleaseCall) Do(f func(context.Context, string, 
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsRevokeReleaseCall) DoAndReturn(f func(context.Context, string, string) (*domain.Release, error)) *MockAllStatementsRevokeReleaseCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RevokeTeamDelegations mocks base method.
+func (m *MockAllStatements) RevokeTeamDelegations(ctx context.Context, projectID, teamID, userID string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeTeamDelegations", ctx, projectID, teamID, userID, now, reason)
+	ret0, _ := ret[0].([]*domain.Delegation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevokeTeamDelegations indicates an expected call of RevokeTeamDelegations.
+func (mr *MockAllStatementsMockRecorder) RevokeTeamDelegations(ctx, projectID, teamID, userID, now, reason any) *MockAllStatementsRevokeTeamDelegationsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeTeamDelegations", reflect.TypeOf((*MockAllStatements)(nil).RevokeTeamDelegations), ctx, projectID, teamID, userID, now, reason)
+	return &MockAllStatementsRevokeTeamDelegationsCall{Call: call}
+}
+
+// MockAllStatementsRevokeTeamDelegationsCall wrap *gomock.Call
+type MockAllStatementsRevokeTeamDelegationsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsRevokeTeamDelegationsCall) Return(arg0 []*domain.Delegation, arg1 error) *MockAllStatementsRevokeTeamDelegationsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsRevokeTeamDelegationsCall) Do(f func(context.Context, string, string, string, time.Time, string) ([]*domain.Delegation, error)) *MockAllStatementsRevokeTeamDelegationsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsRevokeTeamDelegationsCall) DoAndReturn(f func(context.Context, string, string, string, time.Time, string) ([]*domain.Delegation, error)) *MockAllStatementsRevokeTeamDelegationsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

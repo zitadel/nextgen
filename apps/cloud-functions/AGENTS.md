@@ -7,14 +7,10 @@ console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
 Two routes sit outside `/cloud/`. `/telemetry/mixpanel/*` is the product
 analytics relay (`src/telemetry.ts`), at the path released CLIs and
-self-hosted consoles already post to. It forwards to Mixpanel unchanged and,
-while `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` and
-`DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` are set, copies the tracked events
-of those projects to Datadog Product Analytics. `/telemetry/datadog/*` takes
-the cloud console's Datadog RUM batches (`src/rum-relay.ts`) and forwards only
-`api/v2/rum` to `DD_SITE`'s browser intake, signed with the RUM client token
-in `DATADOG_RUM_CLIENT_TOKEN` (the intake refuses API keys) and without the
-visitor's address.
+self-hosted consoles already post to. It forwards to Mixpanel unchanged.
+`/telemetry/sentry` is the cloud console's Sentry tunnel
+(`src/sentry-relay.ts`): it forwards envelopes addressed to the project
+`CONSOLE_SENTRY_DSN` names, and nothing else, without the visitor's address.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.

@@ -211,7 +211,7 @@
       }
     },
     {
-      "source": "/telemetry/datadog/(.*)",
+      "source": "/telemetry/sentry",
       "destination": {
         "service": "cloud-functions"
       }

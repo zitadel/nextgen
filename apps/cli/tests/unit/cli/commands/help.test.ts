@@ -46,6 +46,7 @@ Users and access
   team                   Create and manage teams
   grant                  Manage access grants
   session                View and revoke sessions
+  delegation             View and revoke what agents may do for users
   invitation             Invite people into the project with a link
   login                  Sign in to a Zitadel server as yourself, in the browser
   personal-access-token  Create, list and revoke your personal access tokens

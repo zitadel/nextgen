@@ -21,10 +21,9 @@ var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/po
 // message: they can hold user values. Of a query they name the verb alone,
 // and the database it ran in.
 type pgxTracer struct {
-	// namespace is db.namespace, the database the pool connects to. Datadog
-	// infers the database a service calls from it, as the datastore
-	// peer.db.name:<database>; the Software Catalog's datastore entry has
-	// that name. Empty when the connection string names no database.
+	// namespace is db.namespace, the database the pool connects to; a
+	// backend infers the database a service calls from it. Empty when the
+	// connection string names no database.
 	namespace attribute.KeyValue
 }
 
