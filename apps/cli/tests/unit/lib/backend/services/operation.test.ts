@@ -470,13 +470,13 @@ describe("Operation.uncallable", () => {
   });
 
   it("refuses what only an end user's session authenticates", () => {
-    expect(operationById("updateMyUser").uncallable).toMatch(/session cookie/);
+    expect(operationById("getMySession").uncallable).toMatch(/session cookie/);
   });
 
-  it("refuses what reads the person who calls it, which a project secret is not", () => {
+  it("lets the CLI call what reads the person who calls it, as the person signed in", () => {
     expect(operationById("getMyUser").auth).toBe("person");
-    expect(operationById("getMyUser").uncallable).toMatch(/no person/);
-    expect(operationById("listMyProjects").uncallable).toMatch(/no person/);
+    expect(operationById("getMyUser").uncallable).toBeUndefined();
+    expect(operationById("listMyProjects").uncallable).toBeUndefined();
   });
 
   it("refuses what reads a cookie only a browser carries", () => {

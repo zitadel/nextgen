@@ -91,6 +91,8 @@ import {
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Tabulate } from "@/cli/core/tabulatable";
+import { OnAProject } from "@/cli/commands/on-a-project";
+import type { EnvironmentCommand } from "@/cli/core";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
@@ -1295,9 +1297,11 @@ export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
       };
     },
   },
-  // Every generated command connects to a server and reports on its own run.
+  // Every generated command connects to a server, acts on the project
+  // `--project` names or the folder's, and reports on its own run.
   (Base) => {
-    return Telemetered(ServerCommand(Base));
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
   },
 );
 
