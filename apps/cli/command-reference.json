@@ -1958,7 +1958,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), team_id (equals), issuer (equals), active (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), idp_id (equals), issuer (equals), active (equals).",
           "type": "option",
           "multiple": true
         },
@@ -2774,10 +2774,11 @@
         },
         {
           "name": "protocol",
-          "description": "(required) The protocol used by the identity provider.",
+          "description": "(required) The protocol of the connection.",
           "type": "option",
           "options": [
-            "oidc"
+            "oidc",
+            "id_jag"
           ],
           "helpGroup": "REQUIRED FIELD"
         },
@@ -2902,6 +2903,26 @@
           "type": "option",
           "multiple": true,
           "helpGroup": "OIDC FIELD"
+        },
+        {
+          "name": "id-jag-issuer",
+          "description": "(required with id_jag.*) The assertions' `iss`, compared as an exact string.",
+          "type": "option",
+          "helpGroup": "ID JAG FIELD"
+        },
+        {
+          "name": "id-jag-domains",
+          "description": "(required with id_jag.*) Repeatable, one value each. The email domains whose users the issuer may name, compared exactly with the part of the assertion's `email`…",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "ID JAG FIELD"
+        },
+        {
+          "name": "id-jag-enabled",
+          "description": "Whether assertions of the issuer get tokens.",
+          "type": "boolean",
+          "allowNo": true,
+          "helpGroup": "ID JAG FIELD"
         },
         {
           "name": "data",

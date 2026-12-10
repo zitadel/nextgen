@@ -9,21 +9,17 @@ required:
   - client_id
   - grantor
   - issuer
-  - team_id
+  - idp_id
 properties:
   reason:
     type: string
     enum:
       - admin_revoked
-      - issuer_disabled
-      - team_deactivated
-      - member_removed
+      - idp_revised
     description: |
       `admin_revoked` when an administrator ended it (`revokeDelegation`).
-      `issuer_disabled` when the trusted issuer whose assertion it was
-      granted on was turned off or replaced. `team_deactivated` when the
-      team that trusts the issuer was deactivated. `member_removed` when the
-      user was removed from that team.
+      `idp_revised` when a new revision of the `id_jag` identity provider
+      connection it was granted on was published.
   client_id:
     type: string
     description: The client that acted for the user under the delegation.
@@ -33,6 +29,6 @@ properties:
   issuer:
     type: string
     description: The issuer of the identity assertion it was given on.
-  team_id:
+  idp_id:
     type: string
-    description: The team whose trusted issuer signed the assertion.
+    description: The `id_jag` identity provider connection whose issuer signed the assertion.

@@ -29,25 +29,28 @@ import (
 // in with.
 const claudeClient = "https://claude.example/oauth/client-metadata.json"
 
-// trustedPlatformMember is a person of the platform project who belongs to
-// a team of it, which trusts an issuer that signs identity assertions for
-// them.
+// trustedPlatformMember is a person of the platform project whose email
+// is at the domain of an id_jag connection of it, which trusts an issuer
+// that signs identity assertions for them. They also belong to a team.
 type trustedPlatformMember struct {
-	userID, email, teamID, issuer string
+	userID, email, teamID, issuer, slug string
+	connectionID                        string
 }
 
 // newTrustedPlatformMember makes a person of projectID, the platform
-// project, a member of a new team of it whose trusted issuer is a new issuer
-// of the harness's assertion issuer.
+// project, with an email at a new domain, a member of a new team of it, and
+// trusts a new issuer of the harness's assertion issuer for that domain with
+// a new id_jag connection.
 func newTrustedPlatformMember(t *testing.T, projectID, schemaURL string) trustedPlatformMember {
 	t.Helper()
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: projectID, Name: helpers.TeamName()})
 	require.NoError(t, err)
 	m := trustedPlatformMember{
 		userID: "user_" + helpers.RandString(8),
-		email:  strings.ToLower(helpers.RandString(10)) + "@example.com",
+		email:  strings.ToLower(helpers.RandString(10)) + "@" + strings.ToLower(helpers.RandString(8)) + ".example.com",
 		teamID: team.ID,
 		issuer: harness.EnsureAssertionIssuer(t).Issuer(strings.ToLower(helpers.RandString(10))),
+		slug:   "claude-" + strings.ToLower(helpers.RandString(8)),
 	}
 	email, err := domain.NewCreateAttribute("email", m.email, domain.AttributeUniquenessProject)
 	require.NoError(t, err)
@@ -61,23 +64,36 @@ func newTrustedPlatformMember(t *testing.T, projectID, schemaURL string) trusted
 	t.Cleanup(func() {
 		_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), projectID, m.userID)
 	})
-	m.trust(t, projectID, true)
+	m.connectionID = m.trust(t, projectID, true, m.domain())
 	return m
 }
 
-// trust turns the member's team's trusted issuer on or off.
-func (m trustedPlatformMember) trust(t *testing.T, projectID string, enabled bool) {
+// domain is the part of the member's email after the @.
+func (m trustedPlatformMember) domain() string {
+	return m.email[strings.LastIndexByte(m.email, '@')+1:]
+}
+
+// trust publishes the member's id_jag connection, turned on or off, for
+// domains, and returns its id.
+func (m trustedPlatformMember) trust(t *testing.T, projectID string, enabled bool, domains ...string) string {
 	t.Helper()
-	_, err := service.NewTrustedIssuerService(harness.EnsureServiceDB(t)).Set(middleware.WithCorrelation(t.Context()),
-		service.SetTeamTrustedIssuerInput{ProjectID: projectID, TeamID: m.teamID, Issuer: m.issuer, Enabled: enabled})
+	document, err := json.Marshal(map[string]any{
+		"slug":         m.slug,
+		"protocol":     "id_jag",
+		"display_name": "Claude",
+		"id_jag":       map[string]any{"issuer": m.issuer, "domains": domains, "enabled": enabled},
+	})
 	require.NoError(t, err)
+	out, err := harness.EnsureIDPConnectionService(t).CreateOrRevise(middleware.WithCorrelation(t.Context()), projectID, document)
+	require.NoError(t, err)
+	return out.Connection.ID
 }
 
 // TestPlatformIDJAGOnTheMCPEndpoint pins what a token the platform issuer
 // signs on an identity assertion does through Zitadel's MCP endpoint: it
-// stands in no session, only while its id_jag delegation, its user and the
-// user's membership of the trusting team stand; it reads what the person
-// may read, and changes nothing, whatever the person may change.
+// stands in no session, only while its id_jag delegation and its user
+// stand; it reads what the person may read, and changes nothing, whatever
+// the person may change.
 func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	t.Parallel()
 	platform := harness.EnsurePlatformProject(t)
@@ -139,7 +155,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		require.False(t, read.IsError, mcpText(t, read))
 		me := call(t, "getMyUser", nil)
 		require.False(t, me.IsError, mcpText(t, me))
-		assert.Contains(t, mcpText(t, me), member.userID, "the team's member with the assertion's email")
+		assert.Contains(t, mcpText(t, me), member.userID, "the user with the assertion's email")
 	})
 
 	t.Run("no change, whatever the person may change", func(t *testing.T) {
@@ -154,33 +170,51 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		assert.ErrorIs(t, err, service.ErrAssertionReplayed)
 	})
 
-	t.Run("an email no active member has", func(t *testing.T) {
-		_, err := grant(t, "nobody-"+helpers.RandString(6)+"@example.com", helpers.RandString(16))
+	t.Run("an email no active user has", func(t *testing.T) {
+		_, err := grant(t, "nobody-"+helpers.RandString(6)+"@"+member.domain(), helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound())
 	})
 
-	t.Run("turning the issuer off ends the token", func(t *testing.T) {
+	t.Run("an email outside the connection's domains", func(t *testing.T) {
+		outside := "outside-" + helpers.RandString(6) + "@other.example.com"
+		other, err := domain.NewCreateAttribute("email", outside, domain.AttributeUniquenessProject)
+		require.NoError(t, err)
+		otherID := "user_" + helpers.RandString(8)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  platform.ID,
+			SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+			ID:         otherID,
+			Attributes: domain.CreateAttributes{*other},
+		}))
+		t.Cleanup(func() {
+			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, otherID)
+		})
+		_, err = grant(t, outside, helpers.RandString(16))
+		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user at another domain is not the issuer's to name")
+	})
+
+	t.Run("turning the connection off ends the token", func(t *testing.T) {
 		require.True(t, takes(t, issued.AccessToken))
-		member.trust(t, platform.ID, false)
+		member.trust(t, platform.ID, false, member.domain())
 		assert.False(t, takes(t, issued.AccessToken), "the endpoint takes the token no longer")
 		_, err := grant(t, member.email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "nor trades another assertion")
-		member.trust(t, platform.ID, true)
+		member.trust(t, platform.ID, true, member.domain())
 	})
 
-	t.Run("removing the member ends the token", func(t *testing.T) {
+	t.Run("dropping the user's domain ends the token", func(t *testing.T) {
 		again, err := grant(t, member.email, helpers.RandString(16))
 		require.NoError(t, err)
 		require.True(t, takes(t, again.AccessToken))
-		require.NoError(t, harness.EnsureTeamService(t).RemoveMember(middleware.WithCorrelation(t.Context()), platform.ID, member.teamID, member.userID))
-		assert.False(t, takes(t, again.AccessToken))
+		member.trust(t, platform.ID, true, "elsewhere.example.com")
+		assert.False(t, takes(t, again.AccessToken), "the new revision revoked its delegation")
 		_, err = grant(t, member.email, helpers.RandString(16))
-		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a removed member gets no token")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user outside the domains gets no token")
 	})
 }
 
-// TestOAuthPlatformIDJAG trades an identity assertion of a team's trusted
-// issuer at the platform issuer's token endpoint, as Claude does for a
+// TestOAuthPlatformIDJAG trades an identity assertion of an id_jag
+// connection's issuer at the platform issuer's token endpoint, as Claude does for a
 // company whose Claude organization reaches Zitadel itself. The platform
 // project is outside any test's own project, so this test removes it; it
 // is not parallel because another test bootstraps the same project.
@@ -285,13 +319,15 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		form  url.Values
 		error string
 	}{
-		"the API itself":             {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
-		"a customer issuer's aud":    {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
-		"an assertion for 10 min":    {set: map[string]any{"exp": time.Now().Add(10 * time.Minute).Unix()}, error: "invalid_grant"},
-		"another client's assertion": {set: map[string]any{"client_id": "https://other.example/client.json"}, error: "invalid_grant"},
-		"an email no member has":     {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@example.com"}, error: "access_denied"},
-		"a scope that writes":        {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
-		"a scope no API has":         {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
+		"the API itself":              {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
+		"a customer issuer's aud":     {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
+		"an assertion for 10 min":     {set: map[string]any{"exp": time.Now().Add(10 * time.Minute).Unix()}, error: "invalid_grant"},
+		"another client's assertion":  {set: map[string]any{"client_id": "https://other.example/client.json"}, error: "invalid_grant"},
+		"an email no user has":        {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},
+		"an email at another domain":  {set: map[string]any{"email": member.email + ".other"}, error: "access_denied"},
+		"another connection's tenant": {set: map[string]any{"aud_tenant": "idp_other"}, error: "invalid_grant"},
+		"a scope that writes":         {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
+		"a scope no API has":          {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resp, body := token(t, tc.set, tc.form)
@@ -306,8 +342,13 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		assert.Equal(t, "invalid_grant", body["error"], body)
 	})
 
-	t.Run("an issuer the team no longer trusts", func(t *testing.T) {
-		member.trust(t, domain.PlatformProjectID, false)
+	t.Run("the connection's own tenant", func(t *testing.T) {
+		resp, body := token(t, map[string]any{"aud_tenant": member.connectionID}, nil)
+		assert.Equal(t, http.StatusOK, resp.StatusCode, body)
+	})
+
+	t.Run("an issuer the connection no longer trusts", func(t *testing.T) {
+		member.trust(t, domain.PlatformProjectID, false, member.domain())
 		resp, body := token(t, nil, nil)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
 		assert.Equal(t, "invalid_grant", body["error"])

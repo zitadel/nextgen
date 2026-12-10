@@ -67,6 +67,6 @@ Use your server's address in place of `http://localhost:8080`: it's the `server`
 - **A tool's request can hold a secret.** `setUserPassword` takes a password and `setVariables` a secret variable's value. The question asked before such a call doesn't show the request body, and a consent screen asks you again each time an agent wants `user.set_password` or `variable.write`.
 - **Its calls are marked.** A request an agent made through the endpoint carries `metadata.invoked_by: "mcp"` in its `request.api` event. `metadata.mcp` names the client and the MCP revision it speaks, and says when the client reported your yes to a call (the client reports it, and the server cannot check that it asked you) ([Find out what happened with events](/docs/guides/investigate-with-events)). The server's metrics count tool calls and confirmations (`zitadel.mcp.tool.calls`, `zitadel.mcp.confirmations`), including calls refused because a client can't ask you.
 
-People of a Claude Team or Enterprise organization can reach the endpoint from Claude without signing in, read-only: see [Let your team use Zitadel from Claude](/docs/guides/claude-for-your-team).
+People of a Claude Team or Enterprise organization can reach the endpoint from Claude without signing in, read-only: see [Let your Claude organization read Zitadel](/docs/guides/claude-connection).
 
 An agent with a shell can do the same work with the CLI, which costs its context less: `npx @zitadel/cli@latest api <operationId>` calls any operation.

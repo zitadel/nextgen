@@ -586,8 +586,6 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.UpdateTeamOperation:            true,
 	api.CreateTeamMembershipOperation:  true,
 	api.DeleteTeamMembershipOperation:  true,
-	api.SetTeamTrustedIssuerOperation:  true,
-	api.GetTeamTrustedIssuerOperation:  true,
 	api.ListSchemasOperation:           true,
 	api.GetSchemaOperation:             true,
 	api.ListFlowDefinitionsOperation:   true,

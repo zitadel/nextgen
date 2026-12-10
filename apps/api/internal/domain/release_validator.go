@@ -77,6 +77,14 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 	for _, pointer := range pointers {
 		included[key{pointer.Kind, pointer.Handle}] = true
 	}
+	// An id_jag connection may travel with a release, but nothing in it
+	// signs users in with one.
+	assertionIssuers := make(map[string]bool)
+	for _, connection := range content.IDPConnections {
+		if parsed, err := ParseIDJAGConnection(connection.ID, connection.Document); err == nil && parsed != nil {
+			assertionIssuers[connection.Slug] = true
+		}
+	}
 
 	for _, flow := range content.FlowDefinitions {
 		if !included[key{ReleasePointerKindSchema, flow.UserSchema}] {
@@ -86,6 +94,9 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 			for _, slug := range step.SSOProviders {
 				if !included[key{ReleasePointerKindIDP, slug}] {
 					return errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
+				}
+				if assertionIssuers[slug] {
+					return errReleaseNotSignIn(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
 				}
 			}
 		}
@@ -100,6 +111,9 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 			if !included[key{ReleasePointerKindIDP, slug}] {
 				return errReleaseUnresolved(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug)
 			}
+			if assertionIssuers[slug] {
+				return errReleaseNotSignIn(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug)
+			}
 		}
 	}
 	return nil
@@ -107,6 +121,12 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 
 func errReleaseUnresolved(kind ReleasePointerKind, handle, field, ref string) error {
 	return ErrReleaseUnresolvedReference().WithMessage(fmt.Sprintf("%s %s: %s %s not found", kind, handle, field, ref))
+}
+
+// errReleaseNotSignIn refuses a sign-in provider that is an id_jag
+// connection: it trusts an issuer of identity assertions and signs nobody in.
+func errReleaseNotSignIn(kind ReleasePointerKind, handle, field, ref string) error {
+	return ErrReleaseUnresolvedReference().WithMessage(fmt.Sprintf("%s %s: %s %s is an id_jag connection, which signs nobody in", kind, handle, field, ref))
 }
 
 // SchemaSSOProviderSlugs returns the IDP slugs named by a user schema's

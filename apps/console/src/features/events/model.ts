@@ -239,7 +239,6 @@ export const EVENT_TYPES = [
   "team.created",
   "team.deactivated",
   "team.membership.updated",
-  "team.trusted_issuer.updated",
   "team.updated",
   "user.create.failed",
   "user.created",

@@ -95,6 +95,14 @@ func (s *FlowStepAction) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *IdpConnectionIDJag) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *IdpConnectionOidc) setDefaults() {
 	{
 		val := bool(false)
@@ -232,14 +240,6 @@ func (s *SearchRequest) setDefaults() {
 	{
 		val := int(5)
 		s.LimitPerType.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *SetTeamTrustedIssuerRequest) setDefaults() {
-	{
-		val := bool(true)
-		s.Enabled.SetTo(val)
 	}
 }
 

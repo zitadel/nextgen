@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, team_id, resource, scopes, issuer, created_at, expires_at, revoked_at, revoked_reason`
+	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, idp_connection_id, resource, scopes, issuer, created_at, expires_at, revoked_at, revoked_reason`
 	createDelegationStmt = `INSERT INTO zitadel_nextgen.delegations` +
-		` (project_id, id, type, user_id, client_id, grantor, team_id, resource, scopes, issuer, expires_at)` +
+		` (project_id, id, type, user_id, client_id, grantor, idp_connection_id, resource, scopes, issuer, expires_at)` +
 		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING created_at`
 	getDelegationStmt   = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations WHERE project_id = $1 AND id = $2`
 	listDelegationsStmt = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations`
@@ -25,8 +25,8 @@ const (
 	// the row again, finds it revoked, and updates nothing.
 	revokeDelegationStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $3, revoked_reason = $4` +
 		` WHERE project_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING ` + delegationColumns
-	revokeTeamDelegationsStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $4, revoked_reason = $5` +
-		` WHERE project_id = $1 AND team_id = $2 AND ($3 = '' OR user_id = $3) AND revoked_at IS NULL AND expires_at > $4` +
+	revokeIDPDelegationsStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $3, revoked_reason = $4` +
+		` WHERE project_id = $1 AND idp_connection_id = $2 AND revoked_at IS NULL AND expires_at > $3` +
 		` RETURNING ` + delegationColumns
 )
 
@@ -48,7 +48,7 @@ func (s delegationStatements) CreateDelegation(ctx context.Context, delegation *
 		delegation.UserID,
 		delegation.ClientID,
 		delegation.Grantor,
-		delegation.TeamID,
+		delegation.IDPConnectionID,
 		delegation.Resource,
 		consentScopesArg(delegation.Scopes),
 		delegation.Issuer,
@@ -118,9 +118,9 @@ func (s delegationStatements) RevokeDelegation(ctx context.Context, projectID, i
 	return delegation, false, nil
 }
 
-// RevokeTeamDelegations implements [service.DelegationStatements].
-func (s delegationStatements) RevokeTeamDelegations(ctx context.Context, projectID, teamID, userID string, now time.Time, reason string) ([]*domain.Delegation, error) {
-	rows, err := s.client.Query(ctx, revokeTeamDelegationsStmt, projectID, teamID, userID, now, reason)
+// RevokeIDPDelegations implements [service.DelegationStatements].
+func (s delegationStatements) RevokeIDPDelegations(ctx context.Context, projectID, connectionID string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, revokeIDPDelegationsStmt, projectID, connectionID, now, reason)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -143,7 +143,7 @@ func scanDelegation(row pgx.CollectableRow) (*domain.Delegation, error) {
 		&delegation.UserID,
 		&delegation.ClientID,
 		&delegation.Grantor,
-		&delegation.TeamID,
+		&delegation.IDPConnectionID,
 		&delegation.Resource,
 		&delegation.Scopes,
 		&delegation.Issuer,

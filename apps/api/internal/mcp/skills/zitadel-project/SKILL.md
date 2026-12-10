@@ -60,26 +60,31 @@ it answers the same request over HTTP.
 
 ## Let people of a Claude organization read Zitadel from Claude
 
-A Claude Team or Enterprise organization can sign its members in to this
-server without a sign-in page, read-only, when a team of the platform project
+A Claude Team or Enterprise organization can sign its people in to this
+server without a sign-in page, read-only, as their own platform users, once
+the platform project has an `id_jag` identity provider connection that
 trusts the organization's issuer.
 
 1. Ask the user for the issuer, from Claude's admin settings, such as
-   `https://identity.anthropic.com/issuers/<id>`.
-2. `createTeam`, then `createTeamMembership` for each person, in the platform
-   project (the home project of a console account). A person's `email` must
-   be the address they use in Claude.
-3. Confirm the issuer with the user, then `setTeamTrustedIssuer` with
-   `{"issuer": "<issuer>"}`. It lets the team's members in, so only an
-   operator of the platform may call it: anyone else gets `403`. Its
-   `tenant_id` is what Claude's settings take as the tenant, if they ask.
+   `https://identity.anthropic.com/issuers/<id>`, and the email domains of
+   the people it may act for, such as `example.com`.
+2. Confirm both with the user, then `publishIdp` in the platform project
+   (the home project of a console account) with
+   `{"idp": {"slug": "claude", "protocol": "id_jag", "display_name": "Claude",
+   "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`. It lets
+   people in, so only an operator of the platform may call it: anyone else
+   gets `403`. Its `id` is what Claude's settings take as the tenant, if they
+   ask.
+3. Each person needs a platform user whose `email` is the address they use in
+   Claude, at one of the domains. Nobody is created.
 4. Tell the user to add this MCP endpoint in Claude's admin settings as a
    connector that uses Claude-issued credentials.
 
-`queryDelegations` with `type` `id_jag` shows who has used it.
-`setTeamTrustedIssuer` with `"enabled": false` ends it for everyone at once;
-`deleteTeamMembership` ends it for one person. `revokeDelegation` ends one
-token only, since each token gets its own delegation.
+`queryDelegations` with `type` `id_jag` shows who has used it. Publishing the
+connection again with `"enabled": false` ends it for everyone at once, and
+with fewer domains for the people outside them: every new revision revokes
+what it granted, and the client asks again. `revokeDelegation` ends one token
+only, since each token gets its own delegation.
 
 ## Find out why a user could not sign in
 
