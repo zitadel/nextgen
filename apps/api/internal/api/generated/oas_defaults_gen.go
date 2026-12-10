@@ -216,6 +216,18 @@ func (s *SearchRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *SetTeamConnectionRequest) setDefaults() {
+	{
+		val := SetTeamConnectionRequestTemplate("oidc")
+		s.Template.SetTo(val)
+	}
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *StepAction) setDefaults() {
 	{
 		val := bool(false)

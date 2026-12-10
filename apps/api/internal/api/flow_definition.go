@@ -201,6 +201,10 @@ func mapDomainStepsToAPI(domainSteps []domain.FlowDefinitionStep) []api.FlowDefi
 				Set:   gates != nil,
 			},
 			SSOProviders: nilIfEmpty(step.SSOProviders),
+			TeamConnections: api.OptBool{
+				Value: step.TeamConnections,
+				Set:   step.TeamConnections,
+			},
 			Transitions: api.OptFlowDefinitionStepTransitions{
 				Value: transitions,
 				Set:   transitions != nil,

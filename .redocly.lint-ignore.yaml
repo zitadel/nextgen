@@ -34,9 +34,10 @@ apps/api/api/openapi/components/flows/flow-definition-step.yaml:
     # states the step shapes the engine cannot run without breaking codegen.
     - '#/not/anyOf/0/anyOf/0/not/required/0'
     - '#/not/anyOf/0/anyOf/1/properties/transitions/not/required/0'
-    - '#/not/anyOf/1/required/0'
-    - '#/not/anyOf/2/not/required/0'
-    - '#/not/anyOf/2/properties/transitions/not/required/0'
+    - '#/not/anyOf/1/anyOf/1/properties/transitions/not/required/0'
+    - '#/not/anyOf/2/required/0'
+    - '#/not/anyOf/3/not/required/0'
+    - '#/not/anyOf/3/properties/transitions/not/required/0'
 # rule/path-id-parameter-pattern: ID path parameters that predate the rule and
 # take any string. Each entry goes when its resource gets an ID schema with a
 # pattern (components/schemas/<resource>-id.yaml) and the parameter $refs it.

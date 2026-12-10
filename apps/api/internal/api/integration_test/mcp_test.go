@@ -180,7 +180,7 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam"}, names)
+		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam", "getTeamConnection"}, names)
 
 		read, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
 		require.NoError(t, err)
