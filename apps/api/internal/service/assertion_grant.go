@@ -63,12 +63,16 @@ func (s *AssertionGrantService) Trusted(ctx context.Context, projectID, issuer s
 	if issuer == "" {
 		return nil, nil
 	}
-	connection, err := s.connections.ByIssuer(ctx, projectID, issuer)
-	switch {
-	case err == nil:
-		return &TrustedAssertionIssuer{Issuer: issuer, TeamID: connection.TeamID, ConnectionID: connection.ConnectionID}, nil
-	case !errors.Is(err, domain.ErrTeamConnectionNotFound()):
-		return nil, agentTokenError(err, "failed to read the project's team connections")
+	// The platform project trusts its teams' trusted issuers alone, never
+	// a team connection's provider (agent-authority contracts §2).
+	if projectID != domain.PlatformProjectID {
+		connection, err := s.connections.ByIssuer(ctx, projectID, issuer)
+		switch {
+		case err == nil:
+			return &TrustedAssertionIssuer{Issuer: issuer, TeamID: connection.TeamID, ConnectionID: connection.ConnectionID}, nil
+		case !errors.Is(err, domain.ErrTeamConnectionNotFound()):
+			return nil, agentTokenError(err, "failed to read the project's team connections")
+		}
 	}
 	trusted, err := s.trusted.ByIssuer(ctx, projectID, issuer)
 	if err != nil {

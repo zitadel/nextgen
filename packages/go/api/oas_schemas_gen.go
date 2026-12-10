@@ -542,6 +542,7 @@ func (s *AddOriginResponseKind) UnmarshalText(data []byte) error {
 type AddProjectOriginErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   AddProjectOriginErrorResponseType
+	AuthApprovalRequired   AuthApprovalRequired
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
@@ -575,6 +576,7 @@ type AddProjectOriginErrorResponseType string
 
 // Possible values for AddProjectOriginErrorResponseType.
 const (
+	AuthApprovalRequiredAddProjectOriginErrorResponse   AddProjectOriginErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidAddProjectOriginErrorResponse        AddProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedAddProjectOriginErrorResponse       AddProjectOriginErrorResponseType = "auth.unauthorized"
@@ -602,6 +604,11 @@ const (
 	UnavailableAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "unavailable"
 	VarDocumentTooDeepAddProjectOriginErrorResponse     AddProjectOriginErrorResponseType = "var.document_too_deep"
 )
+
+// IsAuthApprovalRequired reports whether AddProjectOriginErrorResponse is AuthApprovalRequired.
+func (s AddProjectOriginErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredAddProjectOriginErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether AddProjectOriginErrorResponse is AuthCsrfInvalid.
 func (s AddProjectOriginErrorResponse) IsAuthCsrfInvalid() bool {
@@ -731,6 +738,27 @@ func (s AddProjectOriginErrorResponse) IsUnavailable() bool {
 // IsVarDocumentTooDeep reports whether AddProjectOriginErrorResponse is VarDocumentTooDeep.
 func (s AddProjectOriginErrorResponse) IsVarDocumentTooDeep() bool {
 	return s.Type == VarDocumentTooDeepAddProjectOriginErrorResponse
+}
+
+// SetAuthApprovalRequired sets AddProjectOriginErrorResponse to AuthApprovalRequired.
+func (s *AddProjectOriginErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredAddProjectOriginErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if AddProjectOriginErrorResponse is AuthApprovalRequired.
+func (s AddProjectOriginErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredAddProjectOriginErrorResponse(v AuthApprovalRequired) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets AddProjectOriginErrorResponse to AuthCsrfInvalid.
@@ -4448,6 +4476,7 @@ type ApplyLoginConfigErrorResponse struct {
 	AppInvalid               AppInvalid
 	AppRegistered            AppRegistered
 	AppRevisionConflict      AppRevisionConflict
+	AuthApprovalRequired     AuthApprovalRequired
 	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
 	DepConflict              DepConflict
@@ -4496,6 +4525,7 @@ const (
 	AppInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "app.invalid"
 	AppRegisteredApplyLoginConfigErrorResponse            ApplyLoginConfigErrorResponseType = "app.registered"
 	AppRevisionConflictApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "app.revision_conflict"
+	AuthApprovalRequiredApplyLoginConfigErrorResponse     ApplyLoginConfigErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientApplyLoginConfigErrorResponse    ApplyLoginConfigErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedApplyLoginConfigErrorResponse         ApplyLoginConfigErrorResponseType = "auth.unauthorized"
 	DepConflictApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.conflict"
@@ -4553,6 +4583,11 @@ func (s ApplyLoginConfigErrorResponse) IsAppRegistered() bool {
 // IsAppRevisionConflict reports whether ApplyLoginConfigErrorResponse is AppRevisionConflict.
 func (s ApplyLoginConfigErrorResponse) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictApplyLoginConfigErrorResponse
+}
+
+// IsAuthApprovalRequired reports whether ApplyLoginConfigErrorResponse is AuthApprovalRequired.
+func (s ApplyLoginConfigErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredApplyLoginConfigErrorResponse
 }
 
 // IsAuthScopeInsufficient reports whether ApplyLoginConfigErrorResponse is AuthScopeInsufficient.
@@ -4821,6 +4856,27 @@ func (s ApplyLoginConfigErrorResponse) GetAppRevisionConflict() (v AppRevisionCo
 func NewAppRevisionConflictApplyLoginConfigErrorResponse(v AppRevisionConflict) ApplyLoginConfigErrorResponse {
 	var s ApplyLoginConfigErrorResponse
 	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetAuthApprovalRequired sets ApplyLoginConfigErrorResponse to AuthApprovalRequired.
+func (s *ApplyLoginConfigErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredApplyLoginConfigErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if ApplyLoginConfigErrorResponse is AuthApprovalRequired.
+func (s ApplyLoginConfigErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredApplyLoginConfigErrorResponse(v AuthApprovalRequired) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAuthApprovalRequired(v)
 	return s
 }
 
@@ -7109,6 +7165,59 @@ func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
 }
 
 type AttemptID string
+
+// Merged schema.
+// Ref: #
+type AuthApprovalRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAuthApprovalRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AuthApprovalRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AuthApprovalRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AuthApprovalRequired) GetDetails() OptAuthApprovalRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AuthApprovalRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AuthApprovalRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AuthApprovalRequired) SetDetails(val OptAuthApprovalRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AuthApprovalRequiredDetails map[string]jx.Raw
+
+func (s *AuthApprovalRequiredDetails) init() AuthApprovalRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Merged schema.
 // Ref: #
@@ -30777,6 +30886,7 @@ func (*CreateGrantConflict) createGrantRes() {}
 type CreateGrantErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateGrantErrorResponseType
+	AuthApprovalRequired   AuthApprovalRequired
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
@@ -30798,6 +30908,7 @@ type CreateGrantErrorResponseType string
 
 // Possible values for CreateGrantErrorResponseType.
 const (
+	AuthApprovalRequiredCreateGrantErrorResponse   CreateGrantErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidCreateGrantErrorResponse        CreateGrantErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateGrantErrorResponse  CreateGrantErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateGrantErrorResponse       CreateGrantErrorResponseType = "auth.unauthorized"
@@ -30813,6 +30924,11 @@ const (
 	ReqInvalidCreateGrantErrorResponse             CreateGrantErrorResponseType = "req.invalid"
 	UnavailableCreateGrantErrorResponse            CreateGrantErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether CreateGrantErrorResponse is AuthApprovalRequired.
+func (s CreateGrantErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredCreateGrantErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether CreateGrantErrorResponse is AuthCsrfInvalid.
 func (s CreateGrantErrorResponse) IsAuthCsrfInvalid() bool {
@@ -30882,6 +30998,27 @@ func (s CreateGrantErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether CreateGrantErrorResponse is Unavailable.
 func (s CreateGrantErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateGrantErrorResponse
+}
+
+// SetAuthApprovalRequired sets CreateGrantErrorResponse to AuthApprovalRequired.
+func (s *CreateGrantErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredCreateGrantErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if CreateGrantErrorResponse is AuthApprovalRequired.
+func (s CreateGrantErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredCreateGrantErrorResponse returns new CreateGrantErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredCreateGrantErrorResponse(v AuthApprovalRequired) CreateGrantErrorResponse {
+	var s CreateGrantErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets CreateGrantErrorResponse to AuthCsrfInvalid.
@@ -31369,6 +31506,7 @@ func (*CreateInvitationConflict) createInvitationRes() {}
 type CreateInvitationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateInvitationErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
@@ -31395,6 +31533,7 @@ type CreateInvitationErrorResponseType string
 
 // Possible values for CreateInvitationErrorResponseType.
 const (
+	AuthApprovalRequiredCreateInvitationErrorResponse  CreateInvitationErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidCreateInvitationErrorResponse       CreateInvitationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateInvitationErrorResponse CreateInvitationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "auth.unauthorized"
@@ -31415,6 +31554,11 @@ const (
 	EncKeyUnknownAlgCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether CreateInvitationErrorResponse is AuthApprovalRequired.
+func (s CreateInvitationErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredCreateInvitationErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether CreateInvitationErrorResponse is AuthCsrfInvalid.
 func (s CreateInvitationErrorResponse) IsAuthCsrfInvalid() bool {
@@ -31509,6 +31653,27 @@ func (s CreateInvitationErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateInvitationErrorResponse is Unavailable.
 func (s CreateInvitationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateInvitationErrorResponse
+}
+
+// SetAuthApprovalRequired sets CreateInvitationErrorResponse to AuthApprovalRequired.
+func (s *CreateInvitationErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredCreateInvitationErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if CreateInvitationErrorResponse is AuthApprovalRequired.
+func (s CreateInvitationErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredCreateInvitationErrorResponse(v AuthApprovalRequired) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets CreateInvitationErrorResponse to AuthCsrfInvalid.
@@ -32829,6 +32994,7 @@ func (*CreateMyPersonalAccessTokenBadRequest) createMyPersonalAccessTokenRes() {
 type CreateMyPersonalAccessTokenErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateMyPersonalAccessTokenErrorResponseType
+	AuthApprovalRequired   AuthApprovalRequired
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
@@ -32849,6 +33015,7 @@ type CreateMyPersonalAccessTokenErrorResponseType string
 
 // Possible values for CreateMyPersonalAccessTokenErrorResponseType.
 const (
+	AuthApprovalRequiredCreateMyPersonalAccessTokenErrorResponse   CreateMyPersonalAccessTokenErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidCreateMyPersonalAccessTokenErrorResponse        CreateMyPersonalAccessTokenErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateMyPersonalAccessTokenErrorResponse  CreateMyPersonalAccessTokenErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateMyPersonalAccessTokenErrorResponse       CreateMyPersonalAccessTokenErrorResponseType = "auth.unauthorized"
@@ -32863,6 +33030,11 @@ const (
 	SessProjectMismatchCreateMyPersonalAccessTokenErrorResponse    CreateMyPersonalAccessTokenErrorResponseType = "sess.project_mismatch"
 	UnavailableCreateMyPersonalAccessTokenErrorResponse            CreateMyPersonalAccessTokenErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether CreateMyPersonalAccessTokenErrorResponse is AuthApprovalRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredCreateMyPersonalAccessTokenErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether CreateMyPersonalAccessTokenErrorResponse is AuthCsrfInvalid.
 func (s CreateMyPersonalAccessTokenErrorResponse) IsAuthCsrfInvalid() bool {
@@ -32927,6 +33099,27 @@ func (s CreateMyPersonalAccessTokenErrorResponse) IsSessProjectMismatch() bool {
 // IsUnavailable reports whether CreateMyPersonalAccessTokenErrorResponse is Unavailable.
 func (s CreateMyPersonalAccessTokenErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateMyPersonalAccessTokenErrorResponse
+}
+
+// SetAuthApprovalRequired sets CreateMyPersonalAccessTokenErrorResponse to AuthApprovalRequired.
+func (s *CreateMyPersonalAccessTokenErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredCreateMyPersonalAccessTokenErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if CreateMyPersonalAccessTokenErrorResponse is AuthApprovalRequired.
+func (s CreateMyPersonalAccessTokenErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredCreateMyPersonalAccessTokenErrorResponse returns new CreateMyPersonalAccessTokenErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredCreateMyPersonalAccessTokenErrorResponse(v AuthApprovalRequired) CreateMyPersonalAccessTokenErrorResponse {
+	var s CreateMyPersonalAccessTokenErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets CreateMyPersonalAccessTokenErrorResponse to AuthCsrfInvalid.
@@ -36294,6 +36487,7 @@ func (*CreateTeamMembershipConflict) createTeamMembershipRes() {}
 type CreateTeamMembershipErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateTeamMembershipErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
@@ -36313,6 +36507,7 @@ type CreateTeamMembershipErrorResponseType string
 
 // Possible values for CreateTeamMembershipErrorResponseType.
 const (
+	AuthApprovalRequiredCreateTeamMembershipErrorResponse  CreateTeamMembershipErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidCreateTeamMembershipErrorResponse       CreateTeamMembershipErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateTeamMembershipErrorResponse CreateTeamMembershipErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "auth.unauthorized"
@@ -36326,6 +36521,11 @@ const (
 	UnavailableCreateTeamMembershipErrorResponse           CreateTeamMembershipErrorResponseType = "unavailable"
 	UserNotFoundCreateTeamMembershipErrorResponse          CreateTeamMembershipErrorResponseType = "user.not_found"
 )
+
+// IsAuthApprovalRequired reports whether CreateTeamMembershipErrorResponse is AuthApprovalRequired.
+func (s CreateTeamMembershipErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredCreateTeamMembershipErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether CreateTeamMembershipErrorResponse is AuthCsrfInvalid.
 func (s CreateTeamMembershipErrorResponse) IsAuthCsrfInvalid() bool {
@@ -36385,6 +36585,27 @@ func (s CreateTeamMembershipErrorResponse) IsUnavailable() bool {
 // IsUserNotFound reports whether CreateTeamMembershipErrorResponse is UserNotFound.
 func (s CreateTeamMembershipErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundCreateTeamMembershipErrorResponse
+}
+
+// SetAuthApprovalRequired sets CreateTeamMembershipErrorResponse to AuthApprovalRequired.
+func (s *CreateTeamMembershipErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredCreateTeamMembershipErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if CreateTeamMembershipErrorResponse is AuthApprovalRequired.
+func (s CreateTeamMembershipErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredCreateTeamMembershipErrorResponse(v AuthApprovalRequired) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets CreateTeamMembershipErrorResponse to AuthCsrfInvalid.
@@ -39734,6 +39955,7 @@ func (*DeleteDestinationNoContent) deleteDestinationRes() {}
 type DeleteGrantErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteGrantErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
@@ -39751,6 +39973,7 @@ type DeleteGrantErrorResponseType string
 
 // Possible values for DeleteGrantErrorResponseType.
 const (
+	AuthApprovalRequiredDeleteGrantErrorResponse  DeleteGrantErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidDeleteGrantErrorResponse       DeleteGrantErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteGrantErrorResponse DeleteGrantErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteGrantErrorResponse      DeleteGrantErrorResponseType = "auth.unauthorized"
@@ -39762,6 +39985,11 @@ const (
 	ReqInvalidDeleteGrantErrorResponse            DeleteGrantErrorResponseType = "req.invalid"
 	UnavailableDeleteGrantErrorResponse           DeleteGrantErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether DeleteGrantErrorResponse is AuthApprovalRequired.
+func (s DeleteGrantErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredDeleteGrantErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether DeleteGrantErrorResponse is AuthCsrfInvalid.
 func (s DeleteGrantErrorResponse) IsAuthCsrfInvalid() bool {
@@ -39811,6 +40039,27 @@ func (s DeleteGrantErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether DeleteGrantErrorResponse is Unavailable.
 func (s DeleteGrantErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableDeleteGrantErrorResponse
+}
+
+// SetAuthApprovalRequired sets DeleteGrantErrorResponse to AuthApprovalRequired.
+func (s *DeleteGrantErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredDeleteGrantErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if DeleteGrantErrorResponse is AuthApprovalRequired.
+func (s DeleteGrantErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredDeleteGrantErrorResponse(v AuthApprovalRequired) DeleteGrantErrorResponse {
+	var s DeleteGrantErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets DeleteGrantErrorResponse to AuthCsrfInvalid.
@@ -84195,6 +84444,52 @@ func (o OptAttStaleChallengeDetails) Or(d AttStaleChallengeDetails) AttStaleChal
 	return d
 }
 
+// NewOptAuthApprovalRequiredDetails returns new OptAuthApprovalRequiredDetails with value set to v.
+func NewOptAuthApprovalRequiredDetails(v AuthApprovalRequiredDetails) OptAuthApprovalRequiredDetails {
+	return OptAuthApprovalRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthApprovalRequiredDetails is optional AuthApprovalRequiredDetails.
+type OptAuthApprovalRequiredDetails struct {
+	Value AuthApprovalRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAuthApprovalRequiredDetails was set.
+func (o OptAuthApprovalRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthApprovalRequiredDetails) Reset() {
+	var v AuthApprovalRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthApprovalRequiredDetails) SetTo(v AuthApprovalRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthApprovalRequiredDetails) Get() (v AuthApprovalRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthApprovalRequiredDetails) Or(d AuthApprovalRequiredDetails) AuthApprovalRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthAttemptCreatedEventDelegationType returns new OptAuthAttemptCreatedEventDelegationType with value set to v.
 func NewOptAuthAttemptCreatedEventDelegationType(v AuthAttemptCreatedEventDelegationType) OptAuthAttemptCreatedEventDelegationType {
 	return OptAuthAttemptCreatedEventDelegationType{
@@ -122834,6 +123129,7 @@ func (s *ReleaseRevokedPayload) SetContentHash(val ReleaseContentHash) {
 type RemoveProjectOriginErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   RemoveProjectOriginErrorResponseType
+	AuthApprovalRequired   AuthApprovalRequired
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
@@ -122865,6 +123161,7 @@ type RemoveProjectOriginErrorResponseType string
 
 // Possible values for RemoveProjectOriginErrorResponseType.
 const (
+	AuthApprovalRequiredRemoveProjectOriginErrorResponse   RemoveProjectOriginErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidRemoveProjectOriginErrorResponse        RemoveProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientRemoveProjectOriginErrorResponse  RemoveProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRemoveProjectOriginErrorResponse       RemoveProjectOriginErrorResponseType = "auth.unauthorized"
@@ -122890,6 +123187,11 @@ const (
 	UnavailableRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "unavailable"
 	VarDocumentTooDeepRemoveProjectOriginErrorResponse     RemoveProjectOriginErrorResponseType = "var.document_too_deep"
 )
+
+// IsAuthApprovalRequired reports whether RemoveProjectOriginErrorResponse is AuthApprovalRequired.
+func (s RemoveProjectOriginErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredRemoveProjectOriginErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether RemoveProjectOriginErrorResponse is AuthCsrfInvalid.
 func (s RemoveProjectOriginErrorResponse) IsAuthCsrfInvalid() bool {
@@ -123009,6 +123311,27 @@ func (s RemoveProjectOriginErrorResponse) IsUnavailable() bool {
 // IsVarDocumentTooDeep reports whether RemoveProjectOriginErrorResponse is VarDocumentTooDeep.
 func (s RemoveProjectOriginErrorResponse) IsVarDocumentTooDeep() bool {
 	return s.Type == VarDocumentTooDeepRemoveProjectOriginErrorResponse
+}
+
+// SetAuthApprovalRequired sets RemoveProjectOriginErrorResponse to AuthApprovalRequired.
+func (s *RemoveProjectOriginErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredRemoveProjectOriginErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if RemoveProjectOriginErrorResponse is AuthApprovalRequired.
+func (s RemoveProjectOriginErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredRemoveProjectOriginErrorResponse(v AuthApprovalRequired) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets RemoveProjectOriginErrorResponse to AuthCsrfInvalid.
@@ -125476,6 +125799,7 @@ func (s *RequestDecisionRequestContext) init() RequestDecisionRequestContext {
 type RevokeDelegationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeDelegationErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
 	DlgNotFound           DlgNotFound
@@ -125492,6 +125816,7 @@ type RevokeDelegationErrorResponseType string
 
 // Possible values for RevokeDelegationErrorResponseType.
 const (
+	AuthApprovalRequiredRevokeDelegationErrorResponse  RevokeDelegationErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientRevokeDelegationErrorResponse RevokeDelegationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRevokeDelegationErrorResponse      RevokeDelegationErrorResponseType = "auth.unauthorized"
 	DlgNotFoundRevokeDelegationErrorResponse           RevokeDelegationErrorResponseType = "dlg.not_found"
@@ -125502,6 +125827,11 @@ const (
 	ReqInvalidRevokeDelegationErrorResponse            RevokeDelegationErrorResponseType = "req.invalid"
 	UnavailableRevokeDelegationErrorResponse           RevokeDelegationErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether RevokeDelegationErrorResponse is AuthApprovalRequired.
+func (s RevokeDelegationErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredRevokeDelegationErrorResponse
+}
 
 // IsAuthScopeInsufficient reports whether RevokeDelegationErrorResponse is AuthScopeInsufficient.
 func (s RevokeDelegationErrorResponse) IsAuthScopeInsufficient() bool {
@@ -125546,6 +125876,27 @@ func (s RevokeDelegationErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether RevokeDelegationErrorResponse is Unavailable.
 func (s RevokeDelegationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRevokeDelegationErrorResponse
+}
+
+// SetAuthApprovalRequired sets RevokeDelegationErrorResponse to AuthApprovalRequired.
+func (s *RevokeDelegationErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredRevokeDelegationErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if RevokeDelegationErrorResponse is AuthApprovalRequired.
+func (s RevokeDelegationErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredRevokeDelegationErrorResponse returns new RevokeDelegationErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredRevokeDelegationErrorResponse(v AuthApprovalRequired) RevokeDelegationErrorResponse {
+	var s RevokeDelegationErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeDelegationErrorResponse to AuthScopeInsufficient.
@@ -127658,6 +128009,7 @@ type RotateApplicationClientSecretErrorResponse struct {
 	AppInvalid            AppInvalid
 	AppNotFound           AppNotFound
 	AppPermissionDenied   AppPermissionDenied
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
 	EvtInvalid            EvtInvalid
@@ -127677,6 +128029,7 @@ const (
 	AppInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "app.invalid"
 	AppNotFoundRotateApplicationClientSecretErrorResponse           RotateApplicationClientSecretErrorResponseType = "app.not_found"
 	AppPermissionDeniedRotateApplicationClientSecretErrorResponse   RotateApplicationClientSecretErrorResponseType = "app.permission_denied"
+	AuthApprovalRequiredRotateApplicationClientSecretErrorResponse  RotateApplicationClientSecretErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientRotateApplicationClientSecretErrorResponse RotateApplicationClientSecretErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRotateApplicationClientSecretErrorResponse      RotateApplicationClientSecretErrorResponseType = "auth.unauthorized"
 	EvtInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "evt.invalid"
@@ -127709,6 +128062,11 @@ func (s RotateApplicationClientSecretErrorResponse) IsAppNotFound() bool {
 // IsAppPermissionDenied reports whether RotateApplicationClientSecretErrorResponse is AppPermissionDenied.
 func (s RotateApplicationClientSecretErrorResponse) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedRotateApplicationClientSecretErrorResponse
+}
+
+// IsAuthApprovalRequired reports whether RotateApplicationClientSecretErrorResponse is AuthApprovalRequired.
+func (s RotateApplicationClientSecretErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredRotateApplicationClientSecretErrorResponse
 }
 
 // IsAuthScopeInsufficient reports whether RotateApplicationClientSecretErrorResponse is AuthScopeInsufficient.
@@ -127848,6 +128206,27 @@ func (s RotateApplicationClientSecretErrorResponse) GetAppPermissionDenied() (v 
 func NewAppPermissionDeniedRotateApplicationClientSecretErrorResponse(v AppPermissionDenied) RotateApplicationClientSecretErrorResponse {
 	var s RotateApplicationClientSecretErrorResponse
 	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthApprovalRequired sets RotateApplicationClientSecretErrorResponse to AuthApprovalRequired.
+func (s *RotateApplicationClientSecretErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredRotateApplicationClientSecretErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if RotateApplicationClientSecretErrorResponse is AuthApprovalRequired.
+func (s RotateApplicationClientSecretErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredRotateApplicationClientSecretErrorResponse(v AuthApprovalRequired) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetAuthApprovalRequired(v)
 	return s
 }
 
@@ -132804,6 +133183,7 @@ func (*SetTeamConnectionConflict) setTeamConnectionRes() {}
 type SetTeamConnectionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                         SetTeamConnectionErrorResponseType
+	AuthApprovalRequired         AuthApprovalRequired
 	AuthCsrfInvalid              AuthCsrfInvalid
 	AuthScopeInsufficient        AuthScopeInsufficient
 	AuthUnauthorized             AuthUnauthorized
@@ -132839,6 +133219,7 @@ type SetTeamConnectionErrorResponseType string
 
 // Possible values for SetTeamConnectionErrorResponseType.
 const (
+	AuthApprovalRequiredSetTeamConnectionErrorResponse         SetTeamConnectionErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidSetTeamConnectionErrorResponse              SetTeamConnectionErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientSetTeamConnectionErrorResponse        SetTeamConnectionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "auth.unauthorized"
@@ -132868,6 +133249,11 @@ const (
 	TeamProjectNotFoundSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "team.project_not_found"
 	UnavailableSetTeamConnectionErrorResponse                  SetTeamConnectionErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether SetTeamConnectionErrorResponse is AuthApprovalRequired.
+func (s SetTeamConnectionErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredSetTeamConnectionErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether SetTeamConnectionErrorResponse is AuthCsrfInvalid.
 func (s SetTeamConnectionErrorResponse) IsAuthCsrfInvalid() bool {
@@ -133007,6 +133393,27 @@ func (s SetTeamConnectionErrorResponse) IsTeamProjectNotFound() bool {
 // IsUnavailable reports whether SetTeamConnectionErrorResponse is Unavailable.
 func (s SetTeamConnectionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableSetTeamConnectionErrorResponse
+}
+
+// SetAuthApprovalRequired sets SetTeamConnectionErrorResponse to AuthApprovalRequired.
+func (s *SetTeamConnectionErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredSetTeamConnectionErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if SetTeamConnectionErrorResponse is AuthApprovalRequired.
+func (s SetTeamConnectionErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredSetTeamConnectionErrorResponse(v AuthApprovalRequired) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets SetTeamConnectionErrorResponse to AuthCsrfInvalid.
@@ -133876,6 +134283,7 @@ func (*SetTeamTrustedIssuerConflict) setTeamTrustedIssuerRes() {}
 type SetTeamTrustedIssuerErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     SetTeamTrustedIssuerErrorResponseType
+	AuthApprovalRequired     AuthApprovalRequired
 	AuthCsrfInvalid          AuthCsrfInvalid
 	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
@@ -133898,6 +134306,7 @@ type SetTeamTrustedIssuerErrorResponseType string
 
 // Possible values for SetTeamTrustedIssuerErrorResponseType.
 const (
+	AuthApprovalRequiredSetTeamTrustedIssuerErrorResponse     SetTeamTrustedIssuerErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidSetTeamTrustedIssuerErrorResponse          SetTeamTrustedIssuerErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientSetTeamTrustedIssuerErrorResponse    SetTeamTrustedIssuerErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetTeamTrustedIssuerErrorResponse         SetTeamTrustedIssuerErrorResponseType = "auth.unauthorized"
@@ -133914,6 +134323,11 @@ const (
 	TeamTrustedIssuerTakenSetTeamTrustedIssuerErrorResponse   SetTeamTrustedIssuerErrorResponseType = "team.trusted_issuer_taken"
 	UnavailableSetTeamTrustedIssuerErrorResponse              SetTeamTrustedIssuerErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether SetTeamTrustedIssuerErrorResponse is AuthApprovalRequired.
+func (s SetTeamTrustedIssuerErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredSetTeamTrustedIssuerErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether SetTeamTrustedIssuerErrorResponse is AuthCsrfInvalid.
 func (s SetTeamTrustedIssuerErrorResponse) IsAuthCsrfInvalid() bool {
@@ -133988,6 +134402,27 @@ func (s SetTeamTrustedIssuerErrorResponse) IsTeamTrustedIssuerTaken() bool {
 // IsUnavailable reports whether SetTeamTrustedIssuerErrorResponse is Unavailable.
 func (s SetTeamTrustedIssuerErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableSetTeamTrustedIssuerErrorResponse
+}
+
+// SetAuthApprovalRequired sets SetTeamTrustedIssuerErrorResponse to AuthApprovalRequired.
+func (s *SetTeamTrustedIssuerErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredSetTeamTrustedIssuerErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if SetTeamTrustedIssuerErrorResponse is AuthApprovalRequired.
+func (s SetTeamTrustedIssuerErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredSetTeamTrustedIssuerErrorResponse returns new SetTeamTrustedIssuerErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredSetTeamTrustedIssuerErrorResponse(v AuthApprovalRequired) SetTeamTrustedIssuerErrorResponse {
+	var s SetTeamTrustedIssuerErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets SetTeamTrustedIssuerErrorResponse to AuthCsrfInvalid.
@@ -134385,6 +134820,7 @@ func (*SetUserPasswordBadRequest) setUserPasswordRes() {}
 type SetUserPasswordErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        SetUserPasswordErrorResponseType
+	AuthApprovalRequired        AuthApprovalRequired
 	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
@@ -134414,6 +134850,7 @@ type SetUserPasswordErrorResponseType string
 
 // Possible values for SetUserPasswordErrorResponseType.
 const (
+	AuthApprovalRequiredSetUserPasswordErrorResponse        SetUserPasswordErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientSetUserPasswordErrorResponse       SetUserPasswordErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetUserPasswordErrorResponse            SetUserPasswordErrorResponseType = "auth.unauthorized"
 	EvtInvalidSetUserPasswordErrorResponse                  SetUserPasswordErrorResponseType = "evt.invalid"
@@ -134437,6 +134874,11 @@ const (
 	UserPasswordTooLongSetUserPasswordErrorResponse         SetUserPasswordErrorResponseType = "user.password_too_long"
 	UserPermissionDeniedSetUserPasswordErrorResponse        SetUserPasswordErrorResponseType = "user.permission_denied"
 )
+
+// IsAuthApprovalRequired reports whether SetUserPasswordErrorResponse is AuthApprovalRequired.
+func (s SetUserPasswordErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredSetUserPasswordErrorResponse
+}
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordErrorResponse is AuthScopeInsufficient.
 func (s SetUserPasswordErrorResponse) IsAuthScopeInsufficient() bool {
@@ -134546,6 +134988,27 @@ func (s SetUserPasswordErrorResponse) IsUserPasswordTooLong() bool {
 // IsUserPermissionDenied reports whether SetUserPasswordErrorResponse is UserPermissionDenied.
 func (s SetUserPasswordErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedSetUserPasswordErrorResponse
+}
+
+// SetAuthApprovalRequired sets SetUserPasswordErrorResponse to AuthApprovalRequired.
+func (s *SetUserPasswordErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredSetUserPasswordErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if SetUserPasswordErrorResponse is AuthApprovalRequired.
+func (s SetUserPasswordErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredSetUserPasswordErrorResponse(v AuthApprovalRequired) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordErrorResponse to AuthScopeInsufficient.
@@ -142569,6 +143032,7 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 type UndoLoginConfigErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   UndoLoginConfigErrorResponseType
+	AuthApprovalRequired   AuthApprovalRequired
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
 	DepConflict            DepConflict
@@ -142596,6 +143060,7 @@ type UndoLoginConfigErrorResponseType string
 
 // Possible values for UndoLoginConfigErrorResponseType.
 const (
+	AuthApprovalRequiredUndoLoginConfigErrorResponse   UndoLoginConfigErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientUndoLoginConfigErrorResponse  UndoLoginConfigErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedUndoLoginConfigErrorResponse       UndoLoginConfigErrorResponseType = "auth.unauthorized"
 	DepConflictUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "dep.conflict"
@@ -142617,6 +143082,11 @@ const (
 	UnavailableUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "unavailable"
 	VarDocumentTooDeepUndoLoginConfigErrorResponse     UndoLoginConfigErrorResponseType = "var.document_too_deep"
 )
+
+// IsAuthApprovalRequired reports whether UndoLoginConfigErrorResponse is AuthApprovalRequired.
+func (s UndoLoginConfigErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredUndoLoginConfigErrorResponse
+}
 
 // IsAuthScopeInsufficient reports whether UndoLoginConfigErrorResponse is AuthScopeInsufficient.
 func (s UndoLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
@@ -142716,6 +143186,27 @@ func (s UndoLoginConfigErrorResponse) IsUnavailable() bool {
 // IsVarDocumentTooDeep reports whether UndoLoginConfigErrorResponse is VarDocumentTooDeep.
 func (s UndoLoginConfigErrorResponse) IsVarDocumentTooDeep() bool {
 	return s.Type == VarDocumentTooDeepUndoLoginConfigErrorResponse
+}
+
+// SetAuthApprovalRequired sets UndoLoginConfigErrorResponse to AuthApprovalRequired.
+func (s *UndoLoginConfigErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredUndoLoginConfigErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if UndoLoginConfigErrorResponse is AuthApprovalRequired.
+func (s UndoLoginConfigErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredUndoLoginConfigErrorResponse(v AuthApprovalRequired) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets UndoLoginConfigErrorResponse to AuthScopeInsufficient.

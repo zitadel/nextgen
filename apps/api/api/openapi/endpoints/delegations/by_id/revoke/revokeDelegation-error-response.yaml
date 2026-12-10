@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../components/schemas/errors/auth-approval_required.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../components/schemas/errors/dlg-not_found.yaml'
@@ -16,6 +17,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.approval_required: '../../../../components/schemas/errors/auth-approval_required.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
           dlg.not_found: '../../../../components/schemas/errors/dlg-not_found.yaml'
@@ -26,6 +28,8 @@ content:
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
     examples:
+      auth.approval_required:
+        $ref: '../../../../components/examples/errors/auth-approval_required.yaml'
       auth.scope_insufficient:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:

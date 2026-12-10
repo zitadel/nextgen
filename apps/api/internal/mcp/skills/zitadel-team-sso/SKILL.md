@@ -128,6 +128,27 @@ refused at once and every delegation it granted is revoked (reason
 `undoLoginConfig` ends them too when it undoes the version that was live
 when they were granted (reason `config_undone`), as it does for sign-ins.
 
+### Claude managing Zitadel itself
+
+A company's Claude organization can reach this MCP server for its people
+the same way: the trusted issuer goes on a team of the platform project,
+the project the people who run Zitadel belong to. Ask the user for the
+issuer and which team; confirm, then `setTeamTrustedIssuer` on that team.
+Only that team's active members, matched by email, get a token, and only
+for this MCP server. A team connection of the platform is never trusted
+for it.
+
+Such a token holds no more than the person: its scopes are a ceiling over
+their own grants, as for a personal access token. It stands in no session,
+so it cannot do what lets someone in or locks someone out (creating a
+grant, invitation, team membership, personal access token or client
+secret, setting a password, revoking a delegation, setting a team's
+connection or trusted issuer, adding an origin) or change the platform
+project's own login config or origins: those answer
+`403 auth.approval_required`. Tell the user to do them signed in, in a
+session of their own. A customer project's login config is open to it,
+within the person's grants.
+
 ## What it never does
 
 - It creates an account only for an email in `domains` that the provider

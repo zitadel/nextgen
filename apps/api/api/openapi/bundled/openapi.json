@@ -13834,6 +13834,26 @@
           }
         }
       },
+      "auth-approval_required": {
+        "description": "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet.\n\nError code: auth.approval_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "auth.approval_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-not_found": {
         "description": "Project not found\n\nError code: proj.not_found\n",
         "allOf": [
@@ -29872,6 +29892,13 @@
           "message": "The password is too long for the project's password hashing method."
         }
       },
+      "auth-approval_required": {
+        "summary": "auth.approval_required",
+        "value": {
+          "code": "auth.approval_required",
+          "message": "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet."
+        }
+      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -32201,6 +32228,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -32270,6 +32300,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -32296,6 +32327,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
@@ -33148,6 +33182,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -33190,6 +33227,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -33207,6 +33245,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -36243,6 +36284,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -36324,6 +36368,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -36354,6 +36399,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -36443,6 +36491,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -36518,6 +36569,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -36546,6 +36598,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -38248,6 +38303,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -38335,6 +38393,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -38367,6 +38426,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -38557,6 +38619,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -38605,6 +38670,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -38624,6 +38690,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -38680,6 +38749,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -38719,6 +38791,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -38735,6 +38808,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -39695,6 +39771,9 @@
                   "$ref": "#/components/schemas/app-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -39724,6 +39803,7 @@
                   "app.invalid": "#/components/schemas/app-invalid",
                   "app.not_found": "#/components/schemas/app-not_found",
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -39749,6 +39829,9 @@
               },
               "app.permission_denied": {
                 "$ref": "#/components/examples/app-permission_denied"
+              },
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
@@ -40333,6 +40416,9 @@
                   "$ref": "#/components/schemas/app-revision_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -40451,6 +40537,7 @@
                   "app.invalid": "#/components/schemas/app-invalid",
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.conflict": "#/components/schemas/dep-conflict",
@@ -40503,6 +40590,9 @@
               },
               "app.revision_conflict": {
                 "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
@@ -40626,6 +40716,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -40689,6 +40782,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dep.conflict": "#/components/schemas/dep-conflict",
@@ -40713,6 +40807,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
@@ -40784,6 +40881,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -40829,6 +40929,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -40847,6 +40948,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -41076,6 +41180,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -41109,6 +41216,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -41123,6 +41231,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -42307,6 +42418,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
@@ -42367,6 +42481,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -42390,6 +42505,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
               },
@@ -43060,6 +43178,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -43090,6 +43211,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dlg.not_found": "#/components/schemas/dlg-not_found",
@@ -43103,6 +43225,9 @@
               }
             },
             "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
