@@ -64,7 +64,7 @@ rules:
         assertions:
           defined: true
     assertions:
-      pattern: /^(accept|add|apply|approve|cancel|complete|create|deactivate|decline|delete|evaluate|exchange|get|import|list|lookup|query|reject|remove|report|request|revoke|rotate|search|set|submit|undo|update|verify|vouch)([A-Z][a-z0-9]*)*$/
+      pattern: /^(accept|add|apply|approve|cancel|complete|create|deactivate|decline|delete|evaluate|exchange|get|list|lookup|query|reject|remove|report|request|revoke|rotate|search|set|submit|undo|update|verify|vouch)([A-Z][a-z0-9]*)*$/
       notPattern: /By[A-Z][A-Za-z0-9]*$/
     severity: error
 
