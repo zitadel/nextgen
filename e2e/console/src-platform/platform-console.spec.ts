@@ -47,13 +47,10 @@ test("a platform operator finds the project they claimed on the home", async ({
 });
 
 /**
- * A platform operator names themselves (#1801, #1802): the platform project's
- * user schema designates an optional `name` for display, the profile is generated
- * from the operator's own schema — read through the self-access
- * `GET /users/me/schema`, since they hold no grant in the platform project —
- * and once saved the header shows the name in place of the email.
+ * A platform operator reads their own account: the page shows who is signed
+ * in and has nothing to edit (profile changes go through the agent).
  */
-test("a platform operator adds their name from the account page", async ({ page, seed }) => {
+test("a platform operator sees who is signed in on the account page", async ({ page, seed }) => {
   const operator = seed.identity();
 
   await page.goto("/ui/console/");
@@ -63,13 +60,8 @@ test("a platform operator adds their name from the account page", async ({ page,
   await page.getByRole("link", { name: "Account", exact: true }).click();
 
   await expect(page).toHaveURL(/\/account(\?|$)/);
-  await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
-  const name = page.getByLabel("Name", { exact: true });
-  await name.fill("Ada Lovelace");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(operator.email, { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
   await expectNoErrorBoundary(page);
-
-  // The header names the person by the name now, not the email.
-  await page.reload();
-  await expect(page.getByText("Ada Lovelace", { exact: true })).toBeVisible();
 });
