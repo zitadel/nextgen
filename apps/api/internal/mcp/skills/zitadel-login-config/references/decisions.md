@@ -89,6 +89,10 @@ action, its context, and optionally the resource:
   `GET /decisions/{decision_id}` until it is `allowed`, `declined` or
   `expired`.
 
+An answered decision (`allow`, `deny`, and an `ask` once it closes) carries
+`receipt`, a JWS signed with the project's keys: store it with what the API
+did, as proof of who allowed it. It is never a token.
+
 In a TypeScript server, `@zitadel/sdk-resource` makes these calls:
 `createZitadelResource({ issuer, resource, clientId, clientSecret })`, then
 `zitadel.decided(caller, action, context, run, decision_id ? { decisionId } : {})`.

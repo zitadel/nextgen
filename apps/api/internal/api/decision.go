@@ -103,6 +103,9 @@ func (h *Handler) decisionResponse(d *domain.Decision) *api.Decision {
 	if d.Rule != "" {
 		res.Rule = api.NewOptString(d.Rule)
 	}
+	if d.Receipt != "" {
+		res.Receipt = api.NewOptString(d.Receipt)
+	}
 	if d.Caller.UserID != "" {
 		res.Caller.UserID = api.NewOptString(d.Caller.UserID)
 	}
