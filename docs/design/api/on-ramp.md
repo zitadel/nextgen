@@ -446,7 +446,14 @@ nothing; a check that should be on record goes through a decision. An action's `
 `allowed(relation, object)`: true when the caller's user holds `relation` on
 `object` in the project's model. `object` is usually built from `resource` or
 `context`, for example `allowed("can_refund", "order:" + context.order_id)`.
-A decision that used it records the relations it checked in its event.
+The subject is `user:<id>`, or `client:<id>` when no user is acted for;
+each question is asked once per decision, at most 8 per decision. A
+decision that used it records them in its event as `relations: [{ relation,
+object, subject, allowed }]`. `allowed()` never turns an error into
+`false`: a missing model, a question the model does not fit, a malformed
+object or more than 8 checks answer `400` `dec.invalid` with the reason in
+details. A rule reads the call's `resource` through the variable of that
+name; reading it when the call sent none is also `dec.invalid`.
 
 **Events.** `authz.relation.written` and `authz.relation.deleted` (object,
 relation, subject); `authz.model.updated` with the login config version.
