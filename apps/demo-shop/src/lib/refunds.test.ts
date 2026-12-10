@@ -85,6 +85,20 @@ describe("refundOrder", () => {
     expect(listRefunds("user_1")).toHaveLength(1);
   });
 
+  it("refunds the order Shop keeps under its own id when Zitadel knows it", async () => {
+    const { zitadel, calls } = zitadelAnswering({
+      decision_id: "dec_1",
+      status: "allowed",
+      receipt: "receipt.dec_1",
+    });
+    const done = await refundOrder(zitadel, { ...delegated, appUserId: "u_8812" }, "ord_1");
+    expect(done.userId).toBe("u_8812");
+    expect(getOrder("u_8812", "ord_1")?.status).toBe("refunded");
+    expect(listOrders("user_1").every((order) => order.status === "paid")).toBe(true);
+    // The decision is still about Zitadel's user: the SDK sends the token, not Shop's id.
+    expect(calls()[0]?.body).not.toContain("u_8812");
+  });
+
   it("leaves the order paid while an approval is pending", async () => {
     const { zitadel } = zitadelAnswering({
       decision_id: "dec_1",
