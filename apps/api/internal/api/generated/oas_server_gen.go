@@ -565,8 +565,12 @@ type Handler interface {
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
 	// DeleteVariable implements deleteVariable operation.
 	//
-	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-	// keep the values they froze. Each kind removed records a `variable.removed` event.
+	// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+	// records a `variable.removed` event.
+	//
+	// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+	// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+	// without the reference first.
 	//
 	// A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 	// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -1690,7 +1694,12 @@ type Handler interface {
 	// SetVariables implements setVariables operation.
 	//
 	// Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-	// in the body are untouched. Existing deployments keep the values they froze.
+	// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+	// read where a request uses it, so a new secret value applies at once.
+	//
+	// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+	// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+	// them. Apply a login config without the reference first.
 	//
 	// A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 	// under the project's active `secret` key, after which it can be referenced but not read back. `null`

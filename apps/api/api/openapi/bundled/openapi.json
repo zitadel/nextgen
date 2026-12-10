@@ -9271,7 +9271,7 @@
         "x-zitadel-cli": "variable set",
         "x-zitadel-takes-secret": true,
         "summary": "Set a project's variables",
-        "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. Existing\ndeployments keep the values they froze.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
+        "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. A plain value\nreaches the login config with its next change; a secret is read where a\nrequest uses it, so a new secret value applies at once.\n\nA secret the live login config names as a client secret cannot be removed,\nemptied or made plain here: that answers `409` with `var.in_use`, whose\ndetails list the names and the clients that name them. Apply a login\nconfig without the reference first.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
         "tags": [
           "Variables"
         ],
@@ -9381,7 +9381,7 @@
         "operationId": "deleteVariable",
         "x-zitadel-cli": "variable rm",
         "summary": "Delete a variable by name",
-        "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Existing deployments keep the values they froze. Each kind removed\nrecords a `variable.removed` event.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
+        "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Each kind removed records a `variable.removed` event.\n\nA secret the live login config names as a client secret cannot be\ndeleted: that answers `409` with `var.in_use`, whose details list the\nnames and the clients that name them. Apply a login config without the\nreference first.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
         "tags": [
           "Variables"
         ],
@@ -26819,6 +26819,26 @@
           }
         ]
       },
+      "var-in_use": {
+        "description": "The live login config names this secret\n\nError code: var.in_use\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.in_use"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "var-limit_exceeded": {
         "description": "The variables of this kind would not fit in one deployment\n\nError code: var.limit_exceeded\n",
         "allOf": [
@@ -28071,6 +28091,13 @@
         "value": {
           "code": "var.no_project_id",
           "message": "a variable must be owned by a project"
+        }
+      },
+      "var-in_use": {
+        "summary": "var.in_use",
+        "value": {
+          "code": "var.in_use",
+          "message": "the live login config names this secret"
         }
       },
       "var-limit_exceeded": {
@@ -38882,6 +38909,9 @@
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
+                  "$ref": "#/components/schemas/var-in_use"
+                },
+                {
                   "$ref": "#/components/schemas/var-limit_exceeded"
                 },
                 {
@@ -38909,6 +38939,7 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable",
+                  "var.in_use": "#/components/schemas/var-in_use",
                   "var.limit_exceeded": "#/components/schemas/var-limit_exceeded",
                   "var.not_found": "#/components/schemas/var-not_found",
                   "var.permission_denied": "#/components/schemas/var-permission_denied"
@@ -38960,6 +38991,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "var.in_use": {
+                "$ref": "#/components/examples/var-in_use"
               },
               "var.limit_exceeded": {
                 "$ref": "#/components/examples/var-limit_exceeded"
@@ -39076,6 +39110,9 @@
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
+                  "$ref": "#/components/schemas/var-in_use"
+                },
+                {
                   "$ref": "#/components/schemas/var-not_found"
                 },
                 {
@@ -39092,6 +39129,7 @@
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable",
+                  "var.in_use": "#/components/schemas/var-in_use",
                   "var.not_found": "#/components/schemas/var-not_found",
                   "var.permission_denied": "#/components/schemas/var-permission_denied"
                 }
@@ -39118,6 +39156,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "var.in_use": {
+                "$ref": "#/components/examples/var-in_use"
               },
               "var.not_found": {
                 "$ref": "#/components/examples/var-not_found"

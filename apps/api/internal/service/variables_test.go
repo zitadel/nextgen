@@ -48,6 +48,11 @@ func newMockedVariableService(t *testing.T) (service.VariableService, *servicemo
 		},
 	).AnyTimes()
 
+	// No primary deployment: no live login config names a secret, so no
+	// write is refused for it. The refusal is covered against a database.
+	statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.Deployment]{}, nil).AnyTimes()
+
 	keys := servicemocks.NewMockKeyService(ctrl)
 	return service.NewVariableService(service.NewPool(pool), keys), statements, keys, events
 }

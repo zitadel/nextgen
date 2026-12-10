@@ -1,10 +1,12 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -237,4 +239,101 @@ func revisionReadError(err error) error {
 		return domain.ErrInternal(err).WithMessage("pinned revision is missing")
 	}
 	return domain.ErrInternal(err).WithMessage("failed to read a pinned revision")
+}
+
+// refuseRemovingLiveSecrets refuses a write that removes, empties or makes
+// plain one of names in the primary kind while the live login config names
+// it as a client secret: the config reads a secret on every use (see
+// [secretVariable]), so its clients would stop signing in at once. A project
+// with no primary deployment serves no config, and the deploy that first
+// serves one checks the secrets it names.
+//
+// TODO: an apply racing the write can name the secret after this read; the
+// next use then fails like any missing secret.
+func refuseRemovingLiveSecrets(ctx context.Context, stmts AllStatements, projectID string, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	deployment, err := newestPrimary(ctx, stmts, projectID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the live login config")
+	}
+	if deployment == nil {
+		return nil
+	}
+	release, err := stmts.GetReleaseByID(ctx, projectID, deployment.ReleaseID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the live login config")
+	}
+	uses, err := releaseSecretUses(ctx, stmts, projectID, release)
+	if err != nil {
+		return err
+	}
+	var inUse []string
+	var clients []domain.VariableSecretUse
+	for _, name := range names {
+		named := false
+		for _, use := range uses {
+			if use.Variable == name {
+				clients = append(clients, use)
+				named = true
+			}
+		}
+		if named && !slices.Contains(inUse, name) {
+			inUse = append(inUse, name)
+		}
+	}
+	if len(inUse) == 0 {
+		return nil
+	}
+	return domain.ErrVariableInUse().WithDetails(map[string]any{"names": inUse, "clients": clients})
+}
+
+// releaseSecretUses is every client of the release that takes its secret
+// from a variable: application clients and identity provider connections.
+func releaseSecretUses(ctx context.Context, stmts AllStatements, projectID string, release *domain.Release) ([]domain.VariableSecretUse, error) {
+	var uses []domain.VariableSecretUse
+	for _, pointer := range release.Pointers {
+		if pointer.Kind != domain.ReleasePointerKindApplication && pointer.Kind != domain.ReleasePointerKindIDP {
+			continue
+		}
+		raw, err := releasePointerDocument(ctx, stmts, projectID, pointer)
+		if err != nil {
+			return nil, err
+		}
+		if len(raw) == 0 {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindApplication {
+			doc, err := domain.ParseApplicationDocument(raw)
+			if err != nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+			}
+			for _, client := range doc.Clients {
+				if name, ok := client.SecretVariable(); ok {
+					uses = append(uses, domain.VariableSecretUse{Variable: name, Application: pointer.Handle, ClientID: cmp.Or(deref(client.ClientID), client.Slug)})
+				}
+			}
+			continue
+		}
+		var connection struct {
+			OIDC struct {
+				ClientSecret string `json:"client_secret"`
+			} `json:"oidc"`
+		}
+		if err := json.Unmarshal(raw, &connection); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+		}
+		if name, ok := domain.VariableReferenceName(connection.OIDC.ClientSecret); ok {
+			uses = append(uses, domain.VariableSecretUse{Variable: name, IdentityProvider: pointer.Handle})
+		}
+	}
+	return uses, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
