@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -396,8 +395,7 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 }
 
 // RemoveMember sets the user's membership of the team to removed and revokes
-// the user's assignments limited to that team and the user's delegations on
-// the team's trusted issuer. A missing or already removed
+// the user's assignments limited to that team. A missing or already removed
 // membership is success with no event, also when a concurrent request removes
 // it first. The last active member of a team that owns a project is refused
 // with proj.last_owner.
@@ -454,11 +452,6 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 				return err
 			}
 		}
-		// Agents acting for the user on the team's trusted issuer stop with
-		// the membership that let the assertion in.
-		if err := revokeTeamDelegations(ctx, stmts, projectID, teamID, userID, time.Now().UTC(), domain.DelegationRevokedReasonMemberRemoved); err != nil {
-			return err
-		}
 		return emitMembershipUpdated(ctx, stmts, projectID, teamID, userID, domain.MembershipStatusRemoved)
 	})
 	if err != nil {
@@ -486,10 +479,8 @@ func emitMembershipUpdated(ctx context.Context, stmts AllStatements, projectID, 
 	})
 }
 
-// Delete deactivates the team and cascades to its memberships, the users
-// whose lifecycle it owns (ADR 024), its trusted issuer and the delegations
-// granted on that issuer's assertions, and the delegations those users hold
-// on other teams they are removed from. The team is tombstoned, not erased, so it
+// Delete deactivates the team and cascades to its memberships and the users
+// whose lifecycle it owns (ADR 024). The team is tombstoned, not erased, so it
 // stays readable through [TeamService.Get] with status deactivated.
 //
 // Delete is idempotent: DeactivateTeam only touches an active team, so an
@@ -519,20 +510,6 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		}
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
 			return err
-		}
-		now := time.Now().UTC()
-		if err := endTeamTrust(ctx, tx.Statements(), projectID, teamID, now); err != nil {
-			return err
-		}
-		// The cascade also removes the owned users from other teams; agents
-		// acting for them on those teams' issuers stop as on any removal.
-		for _, m := range deactivation.RemovedMemberships {
-			if m.TeamID == teamID {
-				continue
-			}
-			if err := revokeTeamDelegations(ctx, tx.Statements(), projectID, m.TeamID, m.UserID, now, domain.DelegationRevokedReasonMemberRemoved); err != nil {
-				return err
-			}
 		}
 		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,

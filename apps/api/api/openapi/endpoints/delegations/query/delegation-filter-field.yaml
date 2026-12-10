@@ -3,7 +3,8 @@ description: |
   Field to filter delegations by.
   - `user_id`: the user the client acts for. `equals`.
   - `client_id`: the client that acts. `equals`.
-  - `team_id`: the team whose trusted issuer signed the assertion. `equals`.
+  - `idp_id`: the `id_jag` identity provider connection whose issuer signed
+    the assertion. `equals`.
   - `resource`: the API's identifier. `equals`.
   - `type`: `id_jag`. `equals`.
   - `issuer`: the issuer of the identity assertion it was given on. `equals`.
@@ -14,7 +15,7 @@ description: |
 enum:
   - user_id
   - client_id
-  - team_id
+  - idp_id
   - resource
   - type
   - issuer

@@ -5,10 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/idp-revision_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/idp-issuer_taken.yaml'
       discriminator:
         propertyName: code
         mapping:
           idp.revision_conflict: '../../../components/schemas/errors/idp-revision_conflict.yaml'
+          idp.issuer_taken: '../../../components/schemas/errors/idp-issuer_taken.yaml'
     examples:
       idp.revision_conflict:
         $ref: '../../../components/examples/errors/idp-revision_conflict.yaml'
+      idp.issuer_taken:
+        $ref: '../../../components/examples/errors/idp-issuer_taken.yaml'

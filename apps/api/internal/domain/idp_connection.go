@@ -52,6 +52,9 @@ type IDPConnectionDocument struct {
 	OIDC         struct {
 		Issuer *string `json:"issuer"`
 	} `json:"oidc"`
+	IDJAG struct {
+		Issuer *string `json:"issuer"`
+	} `json:"id_jag"`
 }
 
 func ParseIDPConnectionDocument(document []byte) (IDPConnectionDocument, error) {
@@ -62,7 +65,7 @@ func ParseIDPConnectionDocument(document []byte) (IDPConnectionDocument, error) 
 
 // IDPConnectionImmutableFieldsChanged returns the dotted paths of the identity
 // fields that next changes against stored (see ErrIDPConnectionFieldImmutable),
-// in the order protocol, subject_claim, oidc.issuer. An absent subject_claim
+// in the order protocol, subject_claim, oidc.issuer, id_jag.issuer. An absent subject_claim
 // counts as "sub", because the engine resolves it to that claim (internal/idp).
 func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) {
 	before, err := ParseIDPConnectionDocument(stored)
@@ -81,6 +84,7 @@ func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) 
 		{"protocol", before.Protocol, after.Protocol},
 		{"subject_claim", subOrClaim(before.SubjectClaim), subOrClaim(after.SubjectClaim)},
 		{"oidc.issuer", before.OIDC.Issuer, after.OIDC.Issuer},
+		{"id_jag.issuer", before.IDJAG.Issuer, after.IDJAG.Issuer},
 	} {
 		if !sameString(field.before, field.after) {
 			changed = append(changed, field.path)

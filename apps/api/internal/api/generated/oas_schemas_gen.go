@@ -12473,6 +12473,638 @@ func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
 
 // Merged schema.
 // Ref: #
+type AuthzDelegationCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzDelegationCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzDelegationCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzDelegationCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                    `json:"delegation_id"`
+	Grantor        OptString                                    `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                  `json:"correlation_id"`
+	Metadata      OptEventMetadata              `json:"metadata"`
+	Payload       AuthzDelegationCreatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzDelegationCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzDelegationCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzDelegationCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzDelegationCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzDelegationCreatedEvent) GetCategory() AuthzDelegationCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzDelegationCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzDelegationCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzDelegationCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzDelegationCreatedEvent) GetActorType() OptNilAuthzDelegationCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzDelegationCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzDelegationCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzDelegationCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzDelegationCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzDelegationCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzDelegationCreatedEvent) GetDelegationType() OptAuthzDelegationCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzDelegationCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzDelegationCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzDelegationCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzDelegationCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzDelegationCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzDelegationCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzDelegationCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzDelegationCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzDelegationCreatedEvent) GetPayload() AuthzDelegationCreatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzDelegationCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzDelegationCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzDelegationCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzDelegationCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzDelegationCreatedEvent) SetCategory(val AuthzDelegationCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzDelegationCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzDelegationCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzDelegationCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzDelegationCreatedEvent) SetActorType(val OptNilAuthzDelegationCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzDelegationCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzDelegationCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzDelegationCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzDelegationCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzDelegationCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzDelegationCreatedEvent) SetDelegationType(val OptAuthzDelegationCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzDelegationCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzDelegationCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzDelegationCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzDelegationCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzDelegationCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzDelegationCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzDelegationCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzDelegationCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzDelegationCreatedEvent) SetPayload(val AuthzDelegationCreatedPayload) {
+	s.Payload = val
+}
+
+type AuthzDelegationCreatedEventActorType string
+
+const (
+	AuthzDelegationCreatedEventActorTypeHuman   AuthzDelegationCreatedEventActorType = "human"
+	AuthzDelegationCreatedEventActorTypeService AuthzDelegationCreatedEventActorType = "service"
+	AuthzDelegationCreatedEventActorTypeSystem  AuthzDelegationCreatedEventActorType = "system"
+	AuthzDelegationCreatedEventActorTypeAgent   AuthzDelegationCreatedEventActorType = "agent"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventActorType values.
+func (AuthzDelegationCreatedEventActorType) AllValues() []AuthzDelegationCreatedEventActorType {
+	return []AuthzDelegationCreatedEventActorType{
+		AuthzDelegationCreatedEventActorTypeHuman,
+		AuthzDelegationCreatedEventActorTypeService,
+		AuthzDelegationCreatedEventActorTypeSystem,
+		AuthzDelegationCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeService:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventActorType(data) {
+	case AuthzDelegationCreatedEventActorTypeHuman:
+		*s = AuthzDelegationCreatedEventActorTypeHuman
+		return nil
+	case AuthzDelegationCreatedEventActorTypeService:
+		*s = AuthzDelegationCreatedEventActorTypeService
+		return nil
+	case AuthzDelegationCreatedEventActorTypeSystem:
+		*s = AuthzDelegationCreatedEventActorTypeSystem
+		return nil
+	case AuthzDelegationCreatedEventActorTypeAgent:
+		*s = AuthzDelegationCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzDelegationCreatedEventCategory string
+
+const (
+	AuthzDelegationCreatedEventCategoryRequest AuthzDelegationCreatedEventCategory = "request"
+	AuthzDelegationCreatedEventCategoryAuth    AuthzDelegationCreatedEventCategory = "auth"
+	AuthzDelegationCreatedEventCategorySession AuthzDelegationCreatedEventCategory = "session"
+	AuthzDelegationCreatedEventCategoryAdmin   AuthzDelegationCreatedEventCategory = "admin"
+	AuthzDelegationCreatedEventCategoryEntity  AuthzDelegationCreatedEventCategory = "entity"
+	AuthzDelegationCreatedEventCategorySignal  AuthzDelegationCreatedEventCategory = "signal"
+	AuthzDelegationCreatedEventCategoryPolicy  AuthzDelegationCreatedEventCategory = "policy"
+	AuthzDelegationCreatedEventCategoryAuthz   AuthzDelegationCreatedEventCategory = "authz"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventCategory values.
+func (AuthzDelegationCreatedEventCategory) AllValues() []AuthzDelegationCreatedEventCategory {
+	return []AuthzDelegationCreatedEventCategory{
+		AuthzDelegationCreatedEventCategoryRequest,
+		AuthzDelegationCreatedEventCategoryAuth,
+		AuthzDelegationCreatedEventCategorySession,
+		AuthzDelegationCreatedEventCategoryAdmin,
+		AuthzDelegationCreatedEventCategoryEntity,
+		AuthzDelegationCreatedEventCategorySignal,
+		AuthzDelegationCreatedEventCategoryPolicy,
+		AuthzDelegationCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategorySession:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventCategory(data) {
+	case AuthzDelegationCreatedEventCategoryRequest:
+		*s = AuthzDelegationCreatedEventCategoryRequest
+		return nil
+	case AuthzDelegationCreatedEventCategoryAuth:
+		*s = AuthzDelegationCreatedEventCategoryAuth
+		return nil
+	case AuthzDelegationCreatedEventCategorySession:
+		*s = AuthzDelegationCreatedEventCategorySession
+		return nil
+	case AuthzDelegationCreatedEventCategoryAdmin:
+		*s = AuthzDelegationCreatedEventCategoryAdmin
+		return nil
+	case AuthzDelegationCreatedEventCategoryEntity:
+		*s = AuthzDelegationCreatedEventCategoryEntity
+		return nil
+	case AuthzDelegationCreatedEventCategorySignal:
+		*s = AuthzDelegationCreatedEventCategorySignal
+		return nil
+	case AuthzDelegationCreatedEventCategoryPolicy:
+		*s = AuthzDelegationCreatedEventCategoryPolicy
+		return nil
+	case AuthzDelegationCreatedEventCategoryAuthz:
+		*s = AuthzDelegationCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzDelegationCreatedEventDelegationType string
+
+const (
+	AuthzDelegationCreatedEventDelegationTypeDirect    AuthzDelegationCreatedEventDelegationType = "direct"
+	AuthzDelegationCreatedEventDelegationTypeDelegated AuthzDelegationCreatedEventDelegationType = "delegated"
+	AuthzDelegationCreatedEventDelegationTypePatShared AuthzDelegationCreatedEventDelegationType = "pat_shared"
+	AuthzDelegationCreatedEventDelegationTypeExchanged AuthzDelegationCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventDelegationType values.
+func (AuthzDelegationCreatedEventDelegationType) AllValues() []AuthzDelegationCreatedEventDelegationType {
+	return []AuthzDelegationCreatedEventDelegationType{
+		AuthzDelegationCreatedEventDelegationTypeDirect,
+		AuthzDelegationCreatedEventDelegationTypeDelegated,
+		AuthzDelegationCreatedEventDelegationTypePatShared,
+		AuthzDelegationCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventDelegationType(data) {
+	case AuthzDelegationCreatedEventDelegationTypeDirect:
+		*s = AuthzDelegationCreatedEventDelegationTypeDirect
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypeDelegated:
+		*s = AuthzDelegationCreatedEventDelegationTypeDelegated
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypePatShared:
+		*s = AuthzDelegationCreatedEventDelegationTypePatShared
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypeExchanged:
+		*s = AuthzDelegationCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.delegation.created` events: a client was given a user's authority. The envelope's
+// `user_id` is the user acted for and its `client_id` the client that acts; the delegation is the
+// entity.
+// Ref: #
+type AuthzDelegationCreatedPayload struct {
+	// `id_jag` when an identity assertion from the issuer of an `id_jag` identity provider connection was
+	// exchanged with the jwt-bearer grant.
+	Type AuthzDelegationCreatedPayloadType `json:"type"`
+	// The client that acts for the user.
+	ClientID string `json:"client_id"`
+	// The user who allowed it. For `id_jag`, the user acted for: the project trusts the issuer to name
+	// them.
+	Grantor string `json:"grantor"`
+	// The API the token issued under it is for.
+	Resource string `json:"resource"`
+	// The scopes the token holds.
+	Scopes []string `json:"scopes"`
+	// The issuer of the identity assertion it was given on.
+	Issuer string `json:"issuer"`
+	// The `id_jag` identity provider connection whose issuer signed the assertion.
+	IdpID string `json:"idp_id"`
+	// When it ends, unless it is revoked first.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetType returns the value of Type.
+func (s *AuthzDelegationCreatedPayload) GetType() AuthzDelegationCreatedPayloadType {
+	return s.Type
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzDelegationCreatedPayload) GetClientID() string {
+	return s.ClientID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzDelegationCreatedPayload) GetGrantor() string {
+	return s.Grantor
+}
+
+// GetResource returns the value of Resource.
+func (s *AuthzDelegationCreatedPayload) GetResource() string {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *AuthzDelegationCreatedPayload) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *AuthzDelegationCreatedPayload) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetIdpID returns the value of IdpID.
+func (s *AuthzDelegationCreatedPayload) GetIdpID() string {
+	return s.IdpID
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AuthzDelegationCreatedPayload) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetType sets the value of Type.
+func (s *AuthzDelegationCreatedPayload) SetType(val AuthzDelegationCreatedPayloadType) {
+	s.Type = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzDelegationCreatedPayload) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzDelegationCreatedPayload) SetGrantor(val string) {
+	s.Grantor = val
+}
+
+// SetResource sets the value of Resource.
+func (s *AuthzDelegationCreatedPayload) SetResource(val string) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *AuthzDelegationCreatedPayload) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *AuthzDelegationCreatedPayload) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetIdpID sets the value of IdpID.
+func (s *AuthzDelegationCreatedPayload) SetIdpID(val string) {
+	s.IdpID = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AuthzDelegationCreatedPayload) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// `id_jag` when an identity assertion from the issuer of an `id_jag` identity provider connection was
+// exchanged with the jwt-bearer grant.
+type AuthzDelegationCreatedPayloadType string
+
+const (
+	AuthzDelegationCreatedPayloadTypeIDJag AuthzDelegationCreatedPayloadType = "id_jag"
+)
+
+// AllValues returns all AuthzDelegationCreatedPayloadType values.
+func (AuthzDelegationCreatedPayloadType) AllValues() []AuthzDelegationCreatedPayloadType {
+	return []AuthzDelegationCreatedPayloadType{
+		AuthzDelegationCreatedPayloadTypeIDJag,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedPayloadTypeIDJag:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedPayloadType(data) {
+	case AuthzDelegationCreatedPayloadTypeIDJag:
+		*s = AuthzDelegationCreatedPayloadTypeIDJag
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthzDelegationRevokedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -12967,10 +13599,8 @@ func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) e
 // revoked it.
 // Ref: #
 type AuthzDelegationRevokedPayload struct {
-	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `issuer_disabled` when the
-	// trusted issuer whose assertion it was granted on was turned off or replaced. `team_deactivated` when
-	// the team that trusts the issuer was deactivated. `member_removed` when the user was removed from
-	// that team.
+	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
+	// revision of the `id_jag` identity provider connection it was granted on was published.
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
 	// The client that acted for the user under the delegation.
 	ClientID string `json:"client_id"`
@@ -12978,8 +13608,8 @@ type AuthzDelegationRevokedPayload struct {
 	Grantor string `json:"grantor"`
 	// The issuer of the identity assertion it was given on.
 	Issuer string `json:"issuer"`
-	// The team whose trusted issuer signed the assertion.
-	TeamID string `json:"team_id"`
+	// The `id_jag` identity provider connection whose issuer signed the assertion.
+	IdpID string `json:"idp_id"`
 }
 
 // GetReason returns the value of Reason.
@@ -13002,9 +13632,9 @@ func (s *AuthzDelegationRevokedPayload) GetIssuer() string {
 	return s.Issuer
 }
 
-// GetTeamID returns the value of TeamID.
-func (s *AuthzDelegationRevokedPayload) GetTeamID() string {
-	return s.TeamID
+// GetIdpID returns the value of IdpID.
+func (s *AuthzDelegationRevokedPayload) GetIdpID() string {
+	return s.IdpID
 }
 
 // SetReason sets the value of Reason.
@@ -13027,31 +13657,25 @@ func (s *AuthzDelegationRevokedPayload) SetIssuer(val string) {
 	s.Issuer = val
 }
 
-// SetTeamID sets the value of TeamID.
-func (s *AuthzDelegationRevokedPayload) SetTeamID(val string) {
-	s.TeamID = val
+// SetIdpID sets the value of IdpID.
+func (s *AuthzDelegationRevokedPayload) SetIdpID(val string) {
+	s.IdpID = val
 }
 
-// `admin_revoked` when an administrator ended it (`revokeDelegation`). `issuer_disabled` when the
-// trusted issuer whose assertion it was granted on was turned off or replaced. `team_deactivated` when
-// the team that trusts the issuer was deactivated. `member_removed` when the user was removed from
-// that team.
+// `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
+// revision of the `id_jag` identity provider connection it was granted on was published.
 type AuthzDelegationRevokedPayloadReason string
 
 const (
-	AuthzDelegationRevokedPayloadReasonAdminRevoked    AuthzDelegationRevokedPayloadReason = "admin_revoked"
-	AuthzDelegationRevokedPayloadReasonIssuerDisabled  AuthzDelegationRevokedPayloadReason = "issuer_disabled"
-	AuthzDelegationRevokedPayloadReasonTeamDeactivated AuthzDelegationRevokedPayloadReason = "team_deactivated"
-	AuthzDelegationRevokedPayloadReasonMemberRemoved   AuthzDelegationRevokedPayloadReason = "member_removed"
+	AuthzDelegationRevokedPayloadReasonAdminRevoked AuthzDelegationRevokedPayloadReason = "admin_revoked"
+	AuthzDelegationRevokedPayloadReasonIdpRevised   AuthzDelegationRevokedPayloadReason = "idp_revised"
 )
 
 // AllValues returns all AuthzDelegationRevokedPayloadReason values.
 func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedPayloadReason {
 	return []AuthzDelegationRevokedPayloadReason{
 		AuthzDelegationRevokedPayloadReasonAdminRevoked,
-		AuthzDelegationRevokedPayloadReasonIssuerDisabled,
-		AuthzDelegationRevokedPayloadReasonTeamDeactivated,
-		AuthzDelegationRevokedPayloadReasonMemberRemoved,
+		AuthzDelegationRevokedPayloadReasonIdpRevised,
 	}
 }
 
@@ -13060,11 +13684,7 @@ func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
 		return []byte(s), nil
-	case AuthzDelegationRevokedPayloadReasonIssuerDisabled:
-		return []byte(s), nil
-	case AuthzDelegationRevokedPayloadReasonTeamDeactivated:
-		return []byte(s), nil
-	case AuthzDelegationRevokedPayloadReasonMemberRemoved:
+	case AuthzDelegationRevokedPayloadReasonIdpRevised:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13077,14 +13697,8 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
 		*s = AuthzDelegationRevokedPayloadReasonAdminRevoked
 		return nil
-	case AuthzDelegationRevokedPayloadReasonIssuerDisabled:
-		*s = AuthzDelegationRevokedPayloadReasonIssuerDisabled
-		return nil
-	case AuthzDelegationRevokedPayloadReasonTeamDeactivated:
-		*s = AuthzDelegationRevokedPayloadReasonTeamDeactivated
-		return nil
-	case AuthzDelegationRevokedPayloadReasonMemberRemoved:
-		*s = AuthzDelegationRevokedPayloadReasonMemberRemoved
+	case AuthzDelegationRevokedPayloadReasonIdpRevised:
+		*s = AuthzDelegationRevokedPayloadReasonIdpRevised
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -14177,7 +14791,6 @@ func (*BadRequestResponse) getReleaseRes()                 {}
 func (*BadRequestResponse) getSchemaRes()                  {}
 func (*BadRequestResponse) getSessionRes()                 {}
 func (*BadRequestResponse) getTeamRes()                    {}
-func (*BadRequestResponse) getTeamTrustedIssuerRes()       {}
 func (*BadRequestResponse) getUserPasswordStateRes()       {}
 func (*BadRequestResponse) getUserRes()                    {}
 func (*BadRequestResponse) getVariableRes()                {}
@@ -15953,6 +16566,7 @@ type BuildReleaseConflict struct {
 	Type                BuildReleaseConflictType
 	AppRegistered       AppRegistered
 	AppRevisionConflict AppRevisionConflict
+	IdpIssuerTaken      IdpIssuerTaken
 	PolRevisionConflict PolRevisionConflict
 }
 
@@ -15963,6 +16577,7 @@ type BuildReleaseConflictType string
 const (
 	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
 	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
+	IdpIssuerTakenBuildReleaseConflict      BuildReleaseConflictType = "idp.issuer_taken"
 	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
 )
 
@@ -15974,6 +16589,11 @@ func (s BuildReleaseConflict) IsAppRegistered() bool {
 // IsAppRevisionConflict reports whether BuildReleaseConflict is AppRevisionConflict.
 func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictBuildReleaseConflict
+}
+
+// IsIdpIssuerTaken reports whether BuildReleaseConflict is IdpIssuerTaken.
+func (s BuildReleaseConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenBuildReleaseConflict
 }
 
 // IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
@@ -16020,6 +16640,27 @@ func (s BuildReleaseConflict) GetAppRevisionConflict() (v AppRevisionConflict, o
 func NewAppRevisionConflictBuildReleaseConflict(v AppRevisionConflict) BuildReleaseConflict {
 	var s BuildReleaseConflict
 	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets BuildReleaseConflict to IdpIssuerTaken.
+func (s *BuildReleaseConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenBuildReleaseConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if BuildReleaseConflict is IdpIssuerTaken.
+func (s BuildReleaseConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenBuildReleaseConflict returns new BuildReleaseConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenBuildReleaseConflict(v IdpIssuerTaken) BuildReleaseConflict {
+	var s BuildReleaseConflict
+	s.SetIdpIssuerTaken(v)
 	return s
 }
 
@@ -16125,6 +16766,7 @@ func (*BuildReleaseForbidden) buildReleaseRes() {}
 type BuildReleaseInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     BuildReleaseInternalServerErrorType
+	IdpProtocolBlockMissing  IdpProtocolBlockMissing
 	Internal                 Internal
 	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
 }
@@ -16134,9 +16776,15 @@ type BuildReleaseInternalServerErrorType string
 
 // Possible values for BuildReleaseInternalServerErrorType.
 const (
+	IdpProtocolBlockMissingBuildReleaseInternalServerError  BuildReleaseInternalServerErrorType = "idp.protocol_block_missing"
 	InternalBuildReleaseInternalServerError                 BuildReleaseInternalServerErrorType = "internal"
 	FlowdefSchemaFetchFailedBuildReleaseInternalServerError BuildReleaseInternalServerErrorType = "flowdef.schema_fetch_failed"
 )
+
+// IsIdpProtocolBlockMissing reports whether BuildReleaseInternalServerError is IdpProtocolBlockMissing.
+func (s BuildReleaseInternalServerError) IsIdpProtocolBlockMissing() bool {
+	return s.Type == IdpProtocolBlockMissingBuildReleaseInternalServerError
+}
 
 // IsInternal reports whether BuildReleaseInternalServerError is Internal.
 func (s BuildReleaseInternalServerError) IsInternal() bool {
@@ -16146,6 +16794,27 @@ func (s BuildReleaseInternalServerError) IsInternal() bool {
 // IsFlowdefSchemaFetchFailed reports whether BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
 func (s BuildReleaseInternalServerError) IsFlowdefSchemaFetchFailed() bool {
 	return s.Type == FlowdefSchemaFetchFailedBuildReleaseInternalServerError
+}
+
+// SetIdpProtocolBlockMissing sets BuildReleaseInternalServerError to IdpProtocolBlockMissing.
+func (s *BuildReleaseInternalServerError) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
+	s.Type = IdpProtocolBlockMissingBuildReleaseInternalServerError
+	s.IdpProtocolBlockMissing = v
+}
+
+// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if BuildReleaseInternalServerError is IdpProtocolBlockMissing.
+func (s BuildReleaseInternalServerError) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
+	if !s.IsIdpProtocolBlockMissing() {
+		return v, false
+	}
+	return s.IdpProtocolBlockMissing, true
+}
+
+// NewIdpProtocolBlockMissingBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from IdpProtocolBlockMissing.
+func NewIdpProtocolBlockMissingBuildReleaseInternalServerError(v IdpProtocolBlockMissing) BuildReleaseInternalServerError {
+	var s BuildReleaseInternalServerError
+	s.SetIdpProtocolBlockMissing(v)
+	return s
 }
 
 // SetInternal sets BuildReleaseInternalServerError to Internal.
@@ -28629,15 +29298,15 @@ type Delegation struct {
 	ClientID string `json:"client_id"`
 	// The user who allowed it: for an identity assertion, the user it names.
 	Grantor string `json:"grantor"`
-	// The team whose trusted issuer signed the assertion. The delegation is revoked when the team turns
-	// that issuer off or replaces it, when the team is deactivated, and when the user is removed from it.
-	TeamID string `json:"team_id"`
+	// The `id_jag` identity provider connection whose issuer signed the assertion. Publishing a new
+	// revision of the connection revokes the delegation.
+	IdpID string `json:"idp_id"`
 	// The API the delegation is for, by its identifier, as the token's audience names it.
 	Resource OptNilString `json:"resource"`
 	// The scopes the client holds under it.
 	Scopes []string `json:"scopes"`
-	// For an `id_jag` delegation, the issuer of the identity assertion it was given on: the team's trusted
-	// issuer.
+	// For an `id_jag` delegation, the issuer of the identity assertion it was given on: the issuer of its
+	// `id_jag` connection.
 	Issuer OptNilString `json:"issuer"`
 	// When the delegation was given.
 	CreatedAt time.Time `json:"created_at"`
@@ -28646,8 +29315,7 @@ type Delegation struct {
 	// When it was revoked. Null while it is not.
 	RevokedAt OptNilDateTime `json:"revoked_at"`
 	// Why it was revoked, as `authz.delegation.revoked` records it: `admin_revoked` by `revokeDelegation`,
-	// `issuer_disabled` when its trusted issuer was turned off or replaced, `team_deactivated` when its
-	// team was deactivated, `member_removed` when the user was removed from the team. Null while it is not
+	// `idp_revised` when a new revision of its `id_jag` connection was published. Null while it is not
 	// revoked.
 	RevokedReason OptNilString `json:"revoked_reason"`
 	// Whether the delegation stands at the time of the answer: not revoked and not expired.
@@ -28684,9 +29352,9 @@ func (s *Delegation) GetGrantor() string {
 	return s.Grantor
 }
 
-// GetTeamID returns the value of TeamID.
-func (s *Delegation) GetTeamID() string {
-	return s.TeamID
+// GetIdpID returns the value of IdpID.
+func (s *Delegation) GetIdpID() string {
+	return s.IdpID
 }
 
 // GetResource returns the value of Resource.
@@ -28759,9 +29427,9 @@ func (s *Delegation) SetGrantor(val string) {
 	s.Grantor = val
 }
 
-// SetTeamID sets the value of TeamID.
-func (s *Delegation) SetTeamID(val string) {
-	s.TeamID = val
+// SetIdpID sets the value of IdpID.
+func (s *Delegation) SetIdpID(val string) {
+	s.IdpID = val
 }
 
 // SetResource sets the value of Resource.
@@ -28811,7 +29479,7 @@ func (*Delegation) revokeDelegationRes() {}
 //
 //   - `user_id`: the user the client acts for. `equals`.
 //   - `client_id`: the client that acts. `equals`.
-//   - `team_id`: the team whose trusted issuer signed the assertion. `equals`.
+//   - `idp_id`: the `id_jag` identity provider connection whose issuer signed the assertion. `equals`.
 //   - `resource`: the API's identifier. `equals`.
 //   - `type`: `id_jag`. `equals`.
 //   - `issuer`: the issuer of the identity assertion it was given on. `equals`.
@@ -28826,7 +29494,7 @@ type DelegationFilterField string
 const (
 	DelegationFilterFieldUserID    DelegationFilterField = "user_id"
 	DelegationFilterFieldClientID  DelegationFilterField = "client_id"
-	DelegationFilterFieldTeamID    DelegationFilterField = "team_id"
+	DelegationFilterFieldIdpID     DelegationFilterField = "idp_id"
 	DelegationFilterFieldResource  DelegationFilterField = "resource"
 	DelegationFilterFieldType      DelegationFilterField = "type"
 	DelegationFilterFieldIssuer    DelegationFilterField = "issuer"
@@ -28840,7 +29508,7 @@ func (DelegationFilterField) AllValues() []DelegationFilterField {
 	return []DelegationFilterField{
 		DelegationFilterFieldUserID,
 		DelegationFilterFieldClientID,
-		DelegationFilterFieldTeamID,
+		DelegationFilterFieldIdpID,
 		DelegationFilterFieldResource,
 		DelegationFilterFieldType,
 		DelegationFilterFieldIssuer,
@@ -28857,7 +29525,7 @@ func (s DelegationFilterField) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case DelegationFilterFieldClientID:
 		return []byte(s), nil
-	case DelegationFilterFieldTeamID:
+	case DelegationFilterFieldIdpID:
 		return []byte(s), nil
 	case DelegationFilterFieldResource:
 		return []byte(s), nil
@@ -28885,8 +29553,8 @@ func (s *DelegationFilterField) UnmarshalText(data []byte) error {
 	case DelegationFilterFieldClientID:
 		*s = DelegationFilterFieldClientID
 		return nil
-	case DelegationFilterFieldTeamID:
-		*s = DelegationFilterFieldTeamID
+	case DelegationFilterFieldIdpID:
+		*s = DelegationFilterFieldIdpID
 		return nil
 	case DelegationFilterFieldResource:
 		*s = DelegationFilterFieldResource
@@ -32107,7 +32775,6 @@ func (*ErrorDetailsStatusCode) getReleaseRes()                      {}
 func (*ErrorDetailsStatusCode) getSchemaRes()                       {}
 func (*ErrorDetailsStatusCode) getSessionRes()                      {}
 func (*ErrorDetailsStatusCode) getTeamRes()                         {}
-func (*ErrorDetailsStatusCode) getTeamTrustedIssuerRes()            {}
 func (*ErrorDetailsStatusCode) getUserPasswordStateRes()            {}
 func (*ErrorDetailsStatusCode) getUserRes()                         {}
 func (*ErrorDetailsStatusCode) getVariableRes()                     {}
@@ -32164,7 +32831,6 @@ func (*ErrorDetailsStatusCode) revokeUserConsentsRes()              {}
 func (*ErrorDetailsStatusCode) rollbackDeploymentRes()              {}
 func (*ErrorDetailsStatusCode) rotateApplicationClientSecretRes()   {}
 func (*ErrorDetailsStatusCode) searchRes()                          {}
-func (*ErrorDetailsStatusCode) setTeamTrustedIssuerRes()            {}
 func (*ErrorDetailsStatusCode) setUserPasswordRes()                 {}
 func (*ErrorDetailsStatusCode) setVariablesRes()                    {}
 func (*ErrorDetailsStatusCode) submitFlowStepRes()                  {}
@@ -32577,6 +33243,7 @@ type Event struct {
 	AuthSSOExchangeSucceededEvent       AuthSSOExchangeSucceededEvent
 	AuthTokenIssuedEvent                AuthTokenIssuedEvent
 	AuthTokenRevokedEvent               AuthTokenRevokedEvent
+	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
 	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
 	AuthzGrantedEvent                   AuthzGrantedEvent
 	AuthzRevokedEvent                   AuthzRevokedEvent
@@ -32617,7 +33284,6 @@ type Event struct {
 	TeamCreatedEvent                    TeamCreatedEvent
 	TeamDeactivatedEvent                TeamDeactivatedEvent
 	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
-	TeamTrustedIssuerUpdatedEvent       TeamTrustedIssuerUpdatedEvent
 	TeamUpdatedEvent                    TeamUpdatedEvent
 	UserCreateFailedEvent               UserCreateFailedEvent
 	UserCreatedEvent                    UserCreatedEvent
@@ -32651,6 +33317,7 @@ const (
 	AuthSSOExchangeSucceededEventEvent       EventType = "auth.sso.exchange.succeeded"
 	AuthTokenIssuedEventEvent                EventType = "auth.token.issued"
 	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
+	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
 	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
 	AuthzGrantedEventEvent                   EventType = "authz.granted"
 	AuthzRevokedEventEvent                   EventType = "authz.revoked"
@@ -32691,7 +33358,6 @@ const (
 	TeamCreatedEventEvent                    EventType = "team.created"
 	TeamDeactivatedEventEvent                EventType = "team.deactivated"
 	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
-	TeamTrustedIssuerUpdatedEventEvent       EventType = "team.trusted_issuer.updated"
 	TeamUpdatedEventEvent                    EventType = "team.updated"
 	UserCreateFailedEventEvent               EventType = "user.create.failed"
 	UserCreatedEventEvent                    EventType = "user.created"
@@ -32765,6 +33431,11 @@ func (s Event) IsAuthTokenIssuedEvent() bool { return s.Type == AuthTokenIssuedE
 
 // IsAuthTokenRevokedEvent reports whether Event is AuthTokenRevokedEvent.
 func (s Event) IsAuthTokenRevokedEvent() bool { return s.Type == AuthTokenRevokedEventEvent }
+
+// IsAuthzDelegationCreatedEvent reports whether Event is AuthzDelegationCreatedEvent.
+func (s Event) IsAuthzDelegationCreatedEvent() bool {
+	return s.Type == AuthzDelegationCreatedEventEvent
+}
 
 // IsAuthzDelegationRevokedEvent reports whether Event is AuthzDelegationRevokedEvent.
 func (s Event) IsAuthzDelegationRevokedEvent() bool {
@@ -32893,11 +33564,6 @@ func (s Event) IsTeamDeactivatedEvent() bool { return s.Type == TeamDeactivatedE
 
 // IsTeamMembershipUpdatedEvent reports whether Event is TeamMembershipUpdatedEvent.
 func (s Event) IsTeamMembershipUpdatedEvent() bool { return s.Type == TeamMembershipUpdatedEventEvent }
-
-// IsTeamTrustedIssuerUpdatedEvent reports whether Event is TeamTrustedIssuerUpdatedEvent.
-func (s Event) IsTeamTrustedIssuerUpdatedEvent() bool {
-	return s.Type == TeamTrustedIssuerUpdatedEventEvent
-}
 
 // IsTeamUpdatedEvent reports whether Event is TeamUpdatedEvent.
 func (s Event) IsTeamUpdatedEvent() bool { return s.Type == TeamUpdatedEventEvent }
@@ -33298,6 +33964,27 @@ func (s Event) GetAuthTokenRevokedEvent() (v AuthTokenRevokedEvent, ok bool) {
 func NewAuthTokenRevokedEventEvent(v AuthTokenRevokedEvent) Event {
 	var s Event
 	s.SetAuthTokenRevokedEvent(v)
+	return s
+}
+
+// SetAuthzDelegationCreatedEvent sets Event to AuthzDelegationCreatedEvent.
+func (s *Event) SetAuthzDelegationCreatedEvent(v AuthzDelegationCreatedEvent) {
+	s.Type = AuthzDelegationCreatedEventEvent
+	s.AuthzDelegationCreatedEvent = v
+}
+
+// GetAuthzDelegationCreatedEvent returns AuthzDelegationCreatedEvent and true boolean if Event is AuthzDelegationCreatedEvent.
+func (s Event) GetAuthzDelegationCreatedEvent() (v AuthzDelegationCreatedEvent, ok bool) {
+	if !s.IsAuthzDelegationCreatedEvent() {
+		return v, false
+	}
+	return s.AuthzDelegationCreatedEvent, true
+}
+
+// NewAuthzDelegationCreatedEventEvent returns new Event from AuthzDelegationCreatedEvent.
+func NewAuthzDelegationCreatedEventEvent(v AuthzDelegationCreatedEvent) Event {
+	var s Event
+	s.SetAuthzDelegationCreatedEvent(v)
 	return s
 }
 
@@ -34138,27 +34825,6 @@ func (s Event) GetTeamMembershipUpdatedEvent() (v TeamMembershipUpdatedEvent, ok
 func NewTeamMembershipUpdatedEventEvent(v TeamMembershipUpdatedEvent) Event {
 	var s Event
 	s.SetTeamMembershipUpdatedEvent(v)
-	return s
-}
-
-// SetTeamTrustedIssuerUpdatedEvent sets Event to TeamTrustedIssuerUpdatedEvent.
-func (s *Event) SetTeamTrustedIssuerUpdatedEvent(v TeamTrustedIssuerUpdatedEvent) {
-	s.Type = TeamTrustedIssuerUpdatedEventEvent
-	s.TeamTrustedIssuerUpdatedEvent = v
-}
-
-// GetTeamTrustedIssuerUpdatedEvent returns TeamTrustedIssuerUpdatedEvent and true boolean if Event is TeamTrustedIssuerUpdatedEvent.
-func (s Event) GetTeamTrustedIssuerUpdatedEvent() (v TeamTrustedIssuerUpdatedEvent, ok bool) {
-	if !s.IsTeamTrustedIssuerUpdatedEvent() {
-		return v, false
-	}
-	return s.TeamTrustedIssuerUpdatedEvent, true
-}
-
-// NewTeamTrustedIssuerUpdatedEventEvent returns new Event from TeamTrustedIssuerUpdatedEvent.
-func NewTeamTrustedIssuerUpdatedEventEvent(v TeamTrustedIssuerUpdatedEvent) Event {
-	var s Event
-	s.SetTeamTrustedIssuerUpdatedEvent(v)
 	return s
 }
 
@@ -45958,204 +46624,6 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 
 func (*GetTeamNotFound) getTeamRes() {}
 
-// GetTeamTrustedIssuerForbidden represents sum type.
-type GetTeamTrustedIssuerForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetTeamTrustedIssuerForbiddenType
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-	TeamPermissionDenied  TeamPermissionDenied
-}
-
-// GetTeamTrustedIssuerForbiddenType is oneOf type of GetTeamTrustedIssuerForbidden.
-type GetTeamTrustedIssuerForbiddenType string
-
-// Possible values for GetTeamTrustedIssuerForbiddenType.
-const (
-	AuthScopeInsufficientGetTeamTrustedIssuerForbidden GetTeamTrustedIssuerForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedGetTeamTrustedIssuerForbidden   GetTeamTrustedIssuerForbiddenType = "idp.permission_denied"
-	TeamPermissionDeniedGetTeamTrustedIssuerForbidden  GetTeamTrustedIssuerForbiddenType = "team.permission_denied"
-)
-
-// IsAuthScopeInsufficient reports whether GetTeamTrustedIssuerForbidden is AuthScopeInsufficient.
-func (s GetTeamTrustedIssuerForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetTeamTrustedIssuerForbidden
-}
-
-// IsIdpPermissionDenied reports whether GetTeamTrustedIssuerForbidden is IdpPermissionDenied.
-func (s GetTeamTrustedIssuerForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedGetTeamTrustedIssuerForbidden
-}
-
-// IsTeamPermissionDenied reports whether GetTeamTrustedIssuerForbidden is TeamPermissionDenied.
-func (s GetTeamTrustedIssuerForbidden) IsTeamPermissionDenied() bool {
-	return s.Type == TeamPermissionDeniedGetTeamTrustedIssuerForbidden
-}
-
-// SetAuthScopeInsufficient sets GetTeamTrustedIssuerForbidden to AuthScopeInsufficient.
-func (s *GetTeamTrustedIssuerForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetTeamTrustedIssuerForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetTeamTrustedIssuerForbidden is AuthScopeInsufficient.
-func (s GetTeamTrustedIssuerForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetTeamTrustedIssuerForbidden returns new GetTeamTrustedIssuerForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetTeamTrustedIssuerForbidden(v AuthScopeInsufficient) GetTeamTrustedIssuerForbidden {
-	var s GetTeamTrustedIssuerForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets GetTeamTrustedIssuerForbidden to IdpPermissionDenied.
-func (s *GetTeamTrustedIssuerForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedGetTeamTrustedIssuerForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetTeamTrustedIssuerForbidden is IdpPermissionDenied.
-func (s GetTeamTrustedIssuerForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedGetTeamTrustedIssuerForbidden returns new GetTeamTrustedIssuerForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedGetTeamTrustedIssuerForbidden(v IdpPermissionDenied) GetTeamTrustedIssuerForbidden {
-	var s GetTeamTrustedIssuerForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-// SetTeamPermissionDenied sets GetTeamTrustedIssuerForbidden to TeamPermissionDenied.
-func (s *GetTeamTrustedIssuerForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
-	s.Type = TeamPermissionDeniedGetTeamTrustedIssuerForbidden
-	s.TeamPermissionDenied = v
-}
-
-// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if GetTeamTrustedIssuerForbidden is TeamPermissionDenied.
-func (s GetTeamTrustedIssuerForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
-	if !s.IsTeamPermissionDenied() {
-		return v, false
-	}
-	return s.TeamPermissionDenied, true
-}
-
-// NewTeamPermissionDeniedGetTeamTrustedIssuerForbidden returns new GetTeamTrustedIssuerForbidden from TeamPermissionDenied.
-func NewTeamPermissionDeniedGetTeamTrustedIssuerForbidden(v TeamPermissionDenied) GetTeamTrustedIssuerForbidden {
-	var s GetTeamTrustedIssuerForbidden
-	s.SetTeamPermissionDenied(v)
-	return s
-}
-
-func (*GetTeamTrustedIssuerForbidden) getTeamTrustedIssuerRes() {}
-
-// GetTeamTrustedIssuerNotFound represents sum type.
-type GetTeamTrustedIssuerNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                      GetTeamTrustedIssuerNotFoundType
-	IdpNotFound               IdpNotFound
-	TeamTeamNotFound          TeamTeamNotFound
-	TeamTrustedIssuerNotFound TeamTrustedIssuerNotFound
-}
-
-// GetTeamTrustedIssuerNotFoundType is oneOf type of GetTeamTrustedIssuerNotFound.
-type GetTeamTrustedIssuerNotFoundType string
-
-// Possible values for GetTeamTrustedIssuerNotFoundType.
-const (
-	IdpNotFoundGetTeamTrustedIssuerNotFound               GetTeamTrustedIssuerNotFoundType = "idp.not_found"
-	TeamTeamNotFoundGetTeamTrustedIssuerNotFound          GetTeamTrustedIssuerNotFoundType = "team.team_not_found"
-	TeamTrustedIssuerNotFoundGetTeamTrustedIssuerNotFound GetTeamTrustedIssuerNotFoundType = "team.trusted_issuer_not_found"
-)
-
-// IsIdpNotFound reports whether GetTeamTrustedIssuerNotFound is IdpNotFound.
-func (s GetTeamTrustedIssuerNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundGetTeamTrustedIssuerNotFound
-}
-
-// IsTeamTeamNotFound reports whether GetTeamTrustedIssuerNotFound is TeamTeamNotFound.
-func (s GetTeamTrustedIssuerNotFound) IsTeamTeamNotFound() bool {
-	return s.Type == TeamTeamNotFoundGetTeamTrustedIssuerNotFound
-}
-
-// IsTeamTrustedIssuerNotFound reports whether GetTeamTrustedIssuerNotFound is TeamTrustedIssuerNotFound.
-func (s GetTeamTrustedIssuerNotFound) IsTeamTrustedIssuerNotFound() bool {
-	return s.Type == TeamTrustedIssuerNotFoundGetTeamTrustedIssuerNotFound
-}
-
-// SetIdpNotFound sets GetTeamTrustedIssuerNotFound to IdpNotFound.
-func (s *GetTeamTrustedIssuerNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundGetTeamTrustedIssuerNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if GetTeamTrustedIssuerNotFound is IdpNotFound.
-func (s GetTeamTrustedIssuerNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundGetTeamTrustedIssuerNotFound returns new GetTeamTrustedIssuerNotFound from IdpNotFound.
-func NewIdpNotFoundGetTeamTrustedIssuerNotFound(v IdpNotFound) GetTeamTrustedIssuerNotFound {
-	var s GetTeamTrustedIssuerNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-// SetTeamTeamNotFound sets GetTeamTrustedIssuerNotFound to TeamTeamNotFound.
-func (s *GetTeamTrustedIssuerNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
-	s.Type = TeamTeamNotFoundGetTeamTrustedIssuerNotFound
-	s.TeamTeamNotFound = v
-}
-
-// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if GetTeamTrustedIssuerNotFound is TeamTeamNotFound.
-func (s GetTeamTrustedIssuerNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
-	if !s.IsTeamTeamNotFound() {
-		return v, false
-	}
-	return s.TeamTeamNotFound, true
-}
-
-// NewTeamTeamNotFoundGetTeamTrustedIssuerNotFound returns new GetTeamTrustedIssuerNotFound from TeamTeamNotFound.
-func NewTeamTeamNotFoundGetTeamTrustedIssuerNotFound(v TeamTeamNotFound) GetTeamTrustedIssuerNotFound {
-	var s GetTeamTrustedIssuerNotFound
-	s.SetTeamTeamNotFound(v)
-	return s
-}
-
-// SetTeamTrustedIssuerNotFound sets GetTeamTrustedIssuerNotFound to TeamTrustedIssuerNotFound.
-func (s *GetTeamTrustedIssuerNotFound) SetTeamTrustedIssuerNotFound(v TeamTrustedIssuerNotFound) {
-	s.Type = TeamTrustedIssuerNotFoundGetTeamTrustedIssuerNotFound
-	s.TeamTrustedIssuerNotFound = v
-}
-
-// GetTeamTrustedIssuerNotFound returns TeamTrustedIssuerNotFound and true boolean if GetTeamTrustedIssuerNotFound is TeamTrustedIssuerNotFound.
-func (s GetTeamTrustedIssuerNotFound) GetTeamTrustedIssuerNotFound() (v TeamTrustedIssuerNotFound, ok bool) {
-	if !s.IsTeamTrustedIssuerNotFound() {
-		return v, false
-	}
-	return s.TeamTrustedIssuerNotFound, true
-}
-
-// NewTeamTrustedIssuerNotFoundGetTeamTrustedIssuerNotFound returns new GetTeamTrustedIssuerNotFound from TeamTrustedIssuerNotFound.
-func NewTeamTrustedIssuerNotFoundGetTeamTrustedIssuerNotFound(v TeamTrustedIssuerNotFound) GetTeamTrustedIssuerNotFound {
-	var s GetTeamTrustedIssuerNotFound
-	s.SetTeamTrustedIssuerNotFound(v)
-	return s
-}
-
-func (*GetTeamTrustedIssuerNotFound) getTeamTrustedIssuerRes() {}
-
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -47515,6 +47983,16 @@ type IdpConnection struct {
 	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
 	// `idp.endpoints_partial`; set all of them or none.
 	Oidc OptIdpConnectionOidc `json:"oidc"`
+	// Identity assertion settings, for protocol `id_jag`: an issuer whose identity assertions (ID-JAG, the
+	// identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
+	// grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
+	// the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
+	// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
+	// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
+	// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
+	// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
+	// connection's assertions.
+	IDJag OptIdpConnectionIDJag `json:"id_jag"`
 }
 
 // GetSchema returns the value of Schema.
@@ -47567,6 +48045,11 @@ func (s *IdpConnection) GetOidc() OptIdpConnectionOidc {
 	return s.Oidc
 }
 
+// GetIDJag returns the value of IDJag.
+func (s *IdpConnection) GetIDJag() OptIdpConnectionIDJag {
+	return s.IDJag
+}
+
 // SetSchema sets the value of Schema.
 func (s *IdpConnection) SetSchema(val OptString) {
 	s.Schema = val
@@ -47617,6 +48100,11 @@ func (s *IdpConnection) SetOidc(val OptIdpConnectionOidc) {
 	s.Oidc = val
 }
 
+// SetIDJag sets the value of IDJag.
+func (s *IdpConnection) SetIDJag(val OptIdpConnectionIDJag) {
+	s.IDJag = val
+}
+
 // Maps user schema property names (keys) to provider claim names (values). A value is an exact
 // top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
 // are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
@@ -47630,6 +48118,59 @@ func (s *IdpConnectionClaimMapping) init() IdpConnectionClaimMapping {
 		*s = m
 	}
 	return m
+}
+
+// Identity assertion settings, for protocol `id_jag`: an issuer whose identity assertions (ID-JAG, the
+// identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
+// grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
+// the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
+// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
+// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
+// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
+// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
+// connection's assertions.
+type IdpConnectionIDJag struct {
+	// The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery
+	// document (`.well-known/openid-configuration`). Fixed for the life of the connection; a project
+	// trusts an issuer on one connection at most.
+	Issuer string `json:"issuer"`
+	// The email domains whose users the issuer may name, compared exactly with the part of the assertion's
+	// `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for
+	// an address elsewhere gets no token, even when a user has it.
+	Domains []string `json:"domains"`
+	// Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that
+	// does so also revokes its delegations.
+	Enabled OptBool `json:"enabled"`
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *IdpConnectionIDJag) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetDomains returns the value of Domains.
+func (s *IdpConnectionIDJag) GetDomains() []string {
+	return s.Domains
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *IdpConnectionIDJag) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *IdpConnectionIDJag) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetDomains sets the value of Domains.
+func (s *IdpConnectionIDJag) SetDomains(val []string) {
+	s.Domains = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *IdpConnectionIDJag) SetEnabled(val OptBool) {
+	s.Enabled = val
 }
 
 // OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
@@ -49172,6 +49713,59 @@ func (s *IdpIdentityLinkCreatedPayload) SetUserID(val string) {
 
 // Merged schema.
 // Ref: #
+type IdpIssuerTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpIssuerTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpIssuerTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpIssuerTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpIssuerTaken) GetDetails() OptIdpIssuerTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpIssuerTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpIssuerTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpIssuerTaken) SetDetails(val OptIdpIssuerTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpIssuerTakenDetails map[string]jx.Raw
+
+func (s *IdpIssuerTakenDetails) init() IdpIssuerTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type IdpNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -49341,18 +49935,22 @@ func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
 	return m
 }
 
-// The protocol used by the identity provider. OIDC is the only protocol.
+// The protocol of the connection. `oidc` is an identity provider users sign in with. `id_jag` is an
+// issuer of identity assertions (ID-JAG) that get tokens for the project's users, and no sign-in
+// provider.
 // Ref: #
 type IdpProtocol string
 
 const (
-	IdpProtocolOidc IdpProtocol = "oidc"
+	IdpProtocolOidc  IdpProtocol = "oidc"
+	IdpProtocolIDJag IdpProtocol = "id_jag"
 )
 
 // AllValues returns all IdpProtocol values.
 func (IdpProtocol) AllValues() []IdpProtocol {
 	return []IdpProtocol{
 		IdpProtocolOidc,
+		IdpProtocolIDJag,
 	}
 }
 
@@ -49360,6 +49958,8 @@ func (IdpProtocol) AllValues() []IdpProtocol {
 func (s IdpProtocol) MarshalText() ([]byte, error) {
 	switch s {
 	case IdpProtocolOidc:
+		return []byte(s), nil
+	case IdpProtocolIDJag:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -49371,6 +49971,9 @@ func (s *IdpProtocol) UnmarshalText(data []byte) error {
 	switch IdpProtocol(data) {
 	case IdpProtocolOidc:
 		*s = IdpProtocolOidc
+		return nil
+	case IdpProtocolIDJag:
+		*s = IdpProtocolIDJag
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -50299,7 +50902,6 @@ func (*InternalServerErrorResponse) getReleaseRes()                      {}
 func (*InternalServerErrorResponse) getSchemaRes()                       {}
 func (*InternalServerErrorResponse) getSessionRes()                      {}
 func (*InternalServerErrorResponse) getTeamRes()                         {}
-func (*InternalServerErrorResponse) getTeamTrustedIssuerRes()            {}
 func (*InternalServerErrorResponse) getUserPasswordStateRes()            {}
 func (*InternalServerErrorResponse) getUserRes()                         {}
 func (*InternalServerErrorResponse) getVariableRes()                     {}
@@ -50353,7 +50955,6 @@ func (*InternalServerErrorResponse) revokeSessionRes()                   {}
 func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
 func (*InternalServerErrorResponse) searchRes()                          {}
-func (*InternalServerErrorResponse) setTeamTrustedIssuerRes()            {}
 func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
 func (*InternalServerErrorResponse) updateMyUserRes()                    {}
 func (*InternalServerErrorResponse) updateProjectRes()                   {}
@@ -59739,7 +60340,6 @@ func (*NotImplementedResponse) getReleaseRes()                      {}
 func (*NotImplementedResponse) getSchemaRes()                       {}
 func (*NotImplementedResponse) getSessionRes()                      {}
 func (*NotImplementedResponse) getTeamRes()                         {}
-func (*NotImplementedResponse) getTeamTrustedIssuerRes()            {}
 func (*NotImplementedResponse) getUserPasswordStateRes()            {}
 func (*NotImplementedResponse) getUserRes()                         {}
 func (*NotImplementedResponse) getVariableRes()                     {}
@@ -59796,7 +60396,6 @@ func (*NotImplementedResponse) revokeUserConsentsRes()              {}
 func (*NotImplementedResponse) rollbackDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()   {}
 func (*NotImplementedResponse) searchRes()                          {}
-func (*NotImplementedResponse) setTeamTrustedIssuerRes()            {}
 func (*NotImplementedResponse) setUserPasswordRes()                 {}
 func (*NotImplementedResponse) setVariablesRes()                    {}
 func (*NotImplementedResponse) submitFlowStepRes()                  {}
@@ -62546,6 +63145,52 @@ func (o OptAuthreqCodeNotIssuedDetails) Get() (v AuthreqCodeNotIssuedDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthreqCodeNotIssuedDetails) Or(d AuthreqCodeNotIssuedDetails) AuthreqCodeNotIssuedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthzDelegationCreatedEventDelegationType returns new OptAuthzDelegationCreatedEventDelegationType with value set to v.
+func NewOptAuthzDelegationCreatedEventDelegationType(v AuthzDelegationCreatedEventDelegationType) OptAuthzDelegationCreatedEventDelegationType {
+	return OptAuthzDelegationCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzDelegationCreatedEventDelegationType is optional AuthzDelegationCreatedEventDelegationType.
+type OptAuthzDelegationCreatedEventDelegationType struct {
+	Value AuthzDelegationCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzDelegationCreatedEventDelegationType was set.
+func (o OptAuthzDelegationCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzDelegationCreatedEventDelegationType) Reset() {
+	var v AuthzDelegationCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzDelegationCreatedEventDelegationType) SetTo(v AuthzDelegationCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzDelegationCreatedEventDelegationType) Get() (v AuthzDelegationCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzDelegationCreatedEventDelegationType) Or(d AuthzDelegationCreatedEventDelegationType) AuthzDelegationCreatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -68164,6 +68809,52 @@ func (o OptIdpConnectionClaimMapping) Or(d IdpConnectionClaimMapping) IdpConnect
 	return d
 }
 
+// NewOptIdpConnectionIDJag returns new OptIdpConnectionIDJag with value set to v.
+func NewOptIdpConnectionIDJag(v IdpConnectionIDJag) OptIdpConnectionIDJag {
+	return OptIdpConnectionIDJag{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpConnectionIDJag is optional IdpConnectionIDJag.
+type OptIdpConnectionIDJag struct {
+	Value IdpConnectionIDJag
+	Set   bool
+}
+
+// IsSet returns true if OptIdpConnectionIDJag was set.
+func (o OptIdpConnectionIDJag) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpConnectionIDJag) Reset() {
+	var v IdpConnectionIDJag
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpConnectionIDJag) SetTo(v IdpConnectionIDJag) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpConnectionIDJag) Get() (v IdpConnectionIDJag, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpConnectionIDJag) Or(d IdpConnectionIDJag) IdpConnectionIDJag {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpConnectionOidc returns new OptIdpConnectionOidc with value set to v.
 func NewOptIdpConnectionOidc(v IdpConnectionOidc) OptIdpConnectionOidc {
 	return OptIdpConnectionOidc{
@@ -68618,6 +69309,52 @@ func (o OptIdpIdentityLinkCreatedEventDelegationType) Get() (v IdpIdentityLinkCr
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpIdentityLinkCreatedEventDelegationType) Or(d IdpIdentityLinkCreatedEventDelegationType) IdpIdentityLinkCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIdpIssuerTakenDetails returns new OptIdpIssuerTakenDetails with value set to v.
+func NewOptIdpIssuerTakenDetails(v IdpIssuerTakenDetails) OptIdpIssuerTakenDetails {
+	return OptIdpIssuerTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpIssuerTakenDetails is optional IdpIssuerTakenDetails.
+type OptIdpIssuerTakenDetails struct {
+	Value IdpIssuerTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpIssuerTakenDetails was set.
+func (o OptIdpIssuerTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpIssuerTakenDetails) Reset() {
+	var v IdpIssuerTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpIssuerTakenDetails) SetTo(v IdpIssuerTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpIssuerTakenDetails) Get() (v IdpIssuerTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpIssuerTakenDetails) Or(d IdpIssuerTakenDetails) IdpIssuerTakenDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -71452,6 +72189,74 @@ func (o OptNilAuthTokenRevokedEventActorType) Get() (v AuthTokenRevokedEventActo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthTokenRevokedEventActorType) Or(d AuthTokenRevokedEventActorType) AuthTokenRevokedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzDelegationCreatedEventActorType returns new OptNilAuthzDelegationCreatedEventActorType with value set to v.
+func NewOptNilAuthzDelegationCreatedEventActorType(v AuthzDelegationCreatedEventActorType) OptNilAuthzDelegationCreatedEventActorType {
+	return OptNilAuthzDelegationCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzDelegationCreatedEventActorType is optional nullable AuthzDelegationCreatedEventActorType.
+type OptNilAuthzDelegationCreatedEventActorType struct {
+	Value AuthzDelegationCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzDelegationCreatedEventActorType was set.
+func (o OptNilAuthzDelegationCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzDelegationCreatedEventActorType) Reset() {
+	var v AuthzDelegationCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzDelegationCreatedEventActorType) SetTo(v AuthzDelegationCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzDelegationCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzDelegationCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzDelegationCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzDelegationCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzDelegationCreatedEventActorType) Get() (v AuthzDelegationCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzDelegationCreatedEventActorType) Or(d AuthzDelegationCreatedEventActorType) AuthzDelegationCreatedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -75668,74 +76473,6 @@ func (o OptNilTeamResponse) Get() (v TeamResponse, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilTeamResponse) Or(d TeamResponse) TeamResponse {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilTeamTrustedIssuerUpdatedEventActorType returns new OptNilTeamTrustedIssuerUpdatedEventActorType with value set to v.
-func NewOptNilTeamTrustedIssuerUpdatedEventActorType(v TeamTrustedIssuerUpdatedEventActorType) OptNilTeamTrustedIssuerUpdatedEventActorType {
-	return OptNilTeamTrustedIssuerUpdatedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilTeamTrustedIssuerUpdatedEventActorType is optional nullable TeamTrustedIssuerUpdatedEventActorType.
-type OptNilTeamTrustedIssuerUpdatedEventActorType struct {
-	Value TeamTrustedIssuerUpdatedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilTeamTrustedIssuerUpdatedEventActorType was set.
-func (o OptNilTeamTrustedIssuerUpdatedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilTeamTrustedIssuerUpdatedEventActorType) Reset() {
-	var v TeamTrustedIssuerUpdatedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilTeamTrustedIssuerUpdatedEventActorType) SetTo(v TeamTrustedIssuerUpdatedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilTeamTrustedIssuerUpdatedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilTeamTrustedIssuerUpdatedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v TeamTrustedIssuerUpdatedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilTeamTrustedIssuerUpdatedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilTeamTrustedIssuerUpdatedEventActorType) Get() (v TeamTrustedIssuerUpdatedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilTeamTrustedIssuerUpdatedEventActorType) Or(d TeamTrustedIssuerUpdatedEventActorType) TeamTrustedIssuerUpdatedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -81820,190 +82557,6 @@ func (o OptTeamTeamNotFoundDetails) Get() (v TeamTeamNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamTeamNotFoundDetails) Or(d TeamTeamNotFoundDetails) TeamTeamNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTeamTrustedIssuerInvalidDetails returns new OptTeamTrustedIssuerInvalidDetails with value set to v.
-func NewOptTeamTrustedIssuerInvalidDetails(v TeamTrustedIssuerInvalidDetails) OptTeamTrustedIssuerInvalidDetails {
-	return OptTeamTrustedIssuerInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTeamTrustedIssuerInvalidDetails is optional TeamTrustedIssuerInvalidDetails.
-type OptTeamTrustedIssuerInvalidDetails struct {
-	Value TeamTrustedIssuerInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptTeamTrustedIssuerInvalidDetails was set.
-func (o OptTeamTrustedIssuerInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTeamTrustedIssuerInvalidDetails) Reset() {
-	var v TeamTrustedIssuerInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTeamTrustedIssuerInvalidDetails) SetTo(v TeamTrustedIssuerInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTeamTrustedIssuerInvalidDetails) Get() (v TeamTrustedIssuerInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTeamTrustedIssuerInvalidDetails) Or(d TeamTrustedIssuerInvalidDetails) TeamTrustedIssuerInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTeamTrustedIssuerNotFoundDetails returns new OptTeamTrustedIssuerNotFoundDetails with value set to v.
-func NewOptTeamTrustedIssuerNotFoundDetails(v TeamTrustedIssuerNotFoundDetails) OptTeamTrustedIssuerNotFoundDetails {
-	return OptTeamTrustedIssuerNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTeamTrustedIssuerNotFoundDetails is optional TeamTrustedIssuerNotFoundDetails.
-type OptTeamTrustedIssuerNotFoundDetails struct {
-	Value TeamTrustedIssuerNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptTeamTrustedIssuerNotFoundDetails was set.
-func (o OptTeamTrustedIssuerNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTeamTrustedIssuerNotFoundDetails) Reset() {
-	var v TeamTrustedIssuerNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTeamTrustedIssuerNotFoundDetails) SetTo(v TeamTrustedIssuerNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTeamTrustedIssuerNotFoundDetails) Get() (v TeamTrustedIssuerNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTeamTrustedIssuerNotFoundDetails) Or(d TeamTrustedIssuerNotFoundDetails) TeamTrustedIssuerNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTeamTrustedIssuerTakenDetails returns new OptTeamTrustedIssuerTakenDetails with value set to v.
-func NewOptTeamTrustedIssuerTakenDetails(v TeamTrustedIssuerTakenDetails) OptTeamTrustedIssuerTakenDetails {
-	return OptTeamTrustedIssuerTakenDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTeamTrustedIssuerTakenDetails is optional TeamTrustedIssuerTakenDetails.
-type OptTeamTrustedIssuerTakenDetails struct {
-	Value TeamTrustedIssuerTakenDetails
-	Set   bool
-}
-
-// IsSet returns true if OptTeamTrustedIssuerTakenDetails was set.
-func (o OptTeamTrustedIssuerTakenDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTeamTrustedIssuerTakenDetails) Reset() {
-	var v TeamTrustedIssuerTakenDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTeamTrustedIssuerTakenDetails) SetTo(v TeamTrustedIssuerTakenDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTeamTrustedIssuerTakenDetails) Get() (v TeamTrustedIssuerTakenDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTeamTrustedIssuerTakenDetails) Or(d TeamTrustedIssuerTakenDetails) TeamTrustedIssuerTakenDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTeamTrustedIssuerUpdatedEventDelegationType returns new OptTeamTrustedIssuerUpdatedEventDelegationType with value set to v.
-func NewOptTeamTrustedIssuerUpdatedEventDelegationType(v TeamTrustedIssuerUpdatedEventDelegationType) OptTeamTrustedIssuerUpdatedEventDelegationType {
-	return OptTeamTrustedIssuerUpdatedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTeamTrustedIssuerUpdatedEventDelegationType is optional TeamTrustedIssuerUpdatedEventDelegationType.
-type OptTeamTrustedIssuerUpdatedEventDelegationType struct {
-	Value TeamTrustedIssuerUpdatedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptTeamTrustedIssuerUpdatedEventDelegationType was set.
-func (o OptTeamTrustedIssuerUpdatedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTeamTrustedIssuerUpdatedEventDelegationType) Reset() {
-	var v TeamTrustedIssuerUpdatedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTeamTrustedIssuerUpdatedEventDelegationType) SetTo(v TeamTrustedIssuerUpdatedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTeamTrustedIssuerUpdatedEventDelegationType) Get() (v TeamTrustedIssuerUpdatedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTeamTrustedIssuerUpdatedEventDelegationType) Or(d TeamTrustedIssuerUpdatedEventDelegationType) TeamTrustedIssuerUpdatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93610,6 +94163,7 @@ type PublishIdpConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                PublishIdpConflictType
 	IdpRevisionConflict IdpRevisionConflict
+	IdpIssuerTaken      IdpIssuerTaken
 }
 
 // PublishIdpConflictType is oneOf type of PublishIdpConflict.
@@ -93618,11 +94172,17 @@ type PublishIdpConflictType string
 // Possible values for PublishIdpConflictType.
 const (
 	IdpRevisionConflictPublishIdpConflict PublishIdpConflictType = "idp.revision_conflict"
+	IdpIssuerTakenPublishIdpConflict      PublishIdpConflictType = "idp.issuer_taken"
 )
 
 // IsIdpRevisionConflict reports whether PublishIdpConflict is IdpRevisionConflict.
 func (s PublishIdpConflict) IsIdpRevisionConflict() bool {
 	return s.Type == IdpRevisionConflictPublishIdpConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishIdpConflict is IdpIssuerTaken.
+func (s PublishIdpConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishIdpConflict
 }
 
 // SetIdpRevisionConflict sets PublishIdpConflict to IdpRevisionConflict.
@@ -93643,6 +94203,27 @@ func (s PublishIdpConflict) GetIdpRevisionConflict() (v IdpRevisionConflict, ok 
 func NewIdpRevisionConflictPublishIdpConflict(v IdpRevisionConflict) PublishIdpConflict {
 	var s PublishIdpConflict
 	s.SetIdpRevisionConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishIdpConflict to IdpIssuerTaken.
+func (s *PublishIdpConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishIdpConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishIdpConflict is IdpIssuerTaken.
+func (s PublishIdpConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishIdpConflict returns new PublishIdpConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishIdpConflict(v IdpIssuerTaken) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetIdpIssuerTaken(v)
 	return s
 }
 
@@ -105628,7 +106209,6 @@ func (*ServiceUnavailableResponse) getReleaseRes()                      {}
 func (*ServiceUnavailableResponse) getSchemaRes()                       {}
 func (*ServiceUnavailableResponse) getSessionRes()                      {}
 func (*ServiceUnavailableResponse) getTeamRes()                         {}
-func (*ServiceUnavailableResponse) getTeamTrustedIssuerRes()            {}
 func (*ServiceUnavailableResponse) getUserPasswordStateRes()            {}
 func (*ServiceUnavailableResponse) getUserRes()                         {}
 func (*ServiceUnavailableResponse) getVariableRes()                     {}
@@ -105685,7 +106265,6 @@ func (*ServiceUnavailableResponse) revokeUserConsentsRes()              {}
 func (*ServiceUnavailableResponse) rollbackDeploymentRes()              {}
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()   {}
 func (*ServiceUnavailableResponse) searchRes()                          {}
-func (*ServiceUnavailableResponse) setTeamTrustedIssuerRes()            {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setVariablesRes()                    {}
 func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
@@ -108224,406 +108803,6 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 
 func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
-
-// SetTeamTrustedIssuerBadRequest represents sum type.
-type SetTeamTrustedIssuerBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     SetTeamTrustedIssuerBadRequestType
-	EvtInvalid               EvtInvalid
-	ReqInvalid               ReqInvalid
-	TeamTrustedIssuerInvalid TeamTrustedIssuerInvalid
-}
-
-// SetTeamTrustedIssuerBadRequestType is oneOf type of SetTeamTrustedIssuerBadRequest.
-type SetTeamTrustedIssuerBadRequestType string
-
-// Possible values for SetTeamTrustedIssuerBadRequestType.
-const (
-	EvtInvalidSetTeamTrustedIssuerBadRequest               SetTeamTrustedIssuerBadRequestType = "evt.invalid"
-	ReqInvalidSetTeamTrustedIssuerBadRequest               SetTeamTrustedIssuerBadRequestType = "req.invalid"
-	TeamTrustedIssuerInvalidSetTeamTrustedIssuerBadRequest SetTeamTrustedIssuerBadRequestType = "team.trusted_issuer_invalid"
-)
-
-// IsEvtInvalid reports whether SetTeamTrustedIssuerBadRequest is EvtInvalid.
-func (s SetTeamTrustedIssuerBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidSetTeamTrustedIssuerBadRequest
-}
-
-// IsReqInvalid reports whether SetTeamTrustedIssuerBadRequest is ReqInvalid.
-func (s SetTeamTrustedIssuerBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidSetTeamTrustedIssuerBadRequest
-}
-
-// IsTeamTrustedIssuerInvalid reports whether SetTeamTrustedIssuerBadRequest is TeamTrustedIssuerInvalid.
-func (s SetTeamTrustedIssuerBadRequest) IsTeamTrustedIssuerInvalid() bool {
-	return s.Type == TeamTrustedIssuerInvalidSetTeamTrustedIssuerBadRequest
-}
-
-// SetEvtInvalid sets SetTeamTrustedIssuerBadRequest to EvtInvalid.
-func (s *SetTeamTrustedIssuerBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidSetTeamTrustedIssuerBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if SetTeamTrustedIssuerBadRequest is EvtInvalid.
-func (s SetTeamTrustedIssuerBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidSetTeamTrustedIssuerBadRequest returns new SetTeamTrustedIssuerBadRequest from EvtInvalid.
-func NewEvtInvalidSetTeamTrustedIssuerBadRequest(v EvtInvalid) SetTeamTrustedIssuerBadRequest {
-	var s SetTeamTrustedIssuerBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets SetTeamTrustedIssuerBadRequest to ReqInvalid.
-func (s *SetTeamTrustedIssuerBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidSetTeamTrustedIssuerBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if SetTeamTrustedIssuerBadRequest is ReqInvalid.
-func (s SetTeamTrustedIssuerBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidSetTeamTrustedIssuerBadRequest returns new SetTeamTrustedIssuerBadRequest from ReqInvalid.
-func NewReqInvalidSetTeamTrustedIssuerBadRequest(v ReqInvalid) SetTeamTrustedIssuerBadRequest {
-	var s SetTeamTrustedIssuerBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetTeamTrustedIssuerInvalid sets SetTeamTrustedIssuerBadRequest to TeamTrustedIssuerInvalid.
-func (s *SetTeamTrustedIssuerBadRequest) SetTeamTrustedIssuerInvalid(v TeamTrustedIssuerInvalid) {
-	s.Type = TeamTrustedIssuerInvalidSetTeamTrustedIssuerBadRequest
-	s.TeamTrustedIssuerInvalid = v
-}
-
-// GetTeamTrustedIssuerInvalid returns TeamTrustedIssuerInvalid and true boolean if SetTeamTrustedIssuerBadRequest is TeamTrustedIssuerInvalid.
-func (s SetTeamTrustedIssuerBadRequest) GetTeamTrustedIssuerInvalid() (v TeamTrustedIssuerInvalid, ok bool) {
-	if !s.IsTeamTrustedIssuerInvalid() {
-		return v, false
-	}
-	return s.TeamTrustedIssuerInvalid, true
-}
-
-// NewTeamTrustedIssuerInvalidSetTeamTrustedIssuerBadRequest returns new SetTeamTrustedIssuerBadRequest from TeamTrustedIssuerInvalid.
-func NewTeamTrustedIssuerInvalidSetTeamTrustedIssuerBadRequest(v TeamTrustedIssuerInvalid) SetTeamTrustedIssuerBadRequest {
-	var s SetTeamTrustedIssuerBadRequest
-	s.SetTeamTrustedIssuerInvalid(v)
-	return s
-}
-
-func (*SetTeamTrustedIssuerBadRequest) setTeamTrustedIssuerRes() {}
-
-// SetTeamTrustedIssuerConflict represents sum type.
-type SetTeamTrustedIssuerConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   SetTeamTrustedIssuerConflictType
-	TeamTrustedIssuerTaken TeamTrustedIssuerTaken
-}
-
-// SetTeamTrustedIssuerConflictType is oneOf type of SetTeamTrustedIssuerConflict.
-type SetTeamTrustedIssuerConflictType string
-
-// Possible values for SetTeamTrustedIssuerConflictType.
-const (
-	TeamTrustedIssuerTakenSetTeamTrustedIssuerConflict SetTeamTrustedIssuerConflictType = "team.trusted_issuer_taken"
-)
-
-// IsTeamTrustedIssuerTaken reports whether SetTeamTrustedIssuerConflict is TeamTrustedIssuerTaken.
-func (s SetTeamTrustedIssuerConflict) IsTeamTrustedIssuerTaken() bool {
-	return s.Type == TeamTrustedIssuerTakenSetTeamTrustedIssuerConflict
-}
-
-// SetTeamTrustedIssuerTaken sets SetTeamTrustedIssuerConflict to TeamTrustedIssuerTaken.
-func (s *SetTeamTrustedIssuerConflict) SetTeamTrustedIssuerTaken(v TeamTrustedIssuerTaken) {
-	s.Type = TeamTrustedIssuerTakenSetTeamTrustedIssuerConflict
-	s.TeamTrustedIssuerTaken = v
-}
-
-// GetTeamTrustedIssuerTaken returns TeamTrustedIssuerTaken and true boolean if SetTeamTrustedIssuerConflict is TeamTrustedIssuerTaken.
-func (s SetTeamTrustedIssuerConflict) GetTeamTrustedIssuerTaken() (v TeamTrustedIssuerTaken, ok bool) {
-	if !s.IsTeamTrustedIssuerTaken() {
-		return v, false
-	}
-	return s.TeamTrustedIssuerTaken, true
-}
-
-// NewTeamTrustedIssuerTakenSetTeamTrustedIssuerConflict returns new SetTeamTrustedIssuerConflict from TeamTrustedIssuerTaken.
-func NewTeamTrustedIssuerTakenSetTeamTrustedIssuerConflict(v TeamTrustedIssuerTaken) SetTeamTrustedIssuerConflict {
-	var s SetTeamTrustedIssuerConflict
-	s.SetTeamTrustedIssuerTaken(v)
-	return s
-}
-
-func (*SetTeamTrustedIssuerConflict) setTeamTrustedIssuerRes() {}
-
-// SetTeamTrustedIssuerForbidden represents sum type.
-type SetTeamTrustedIssuerForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  SetTeamTrustedIssuerForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-	TeamPermissionDenied  TeamPermissionDenied
-}
-
-// SetTeamTrustedIssuerForbiddenType is oneOf type of SetTeamTrustedIssuerForbidden.
-type SetTeamTrustedIssuerForbiddenType string
-
-// Possible values for SetTeamTrustedIssuerForbiddenType.
-const (
-	AuthCsrfInvalidSetTeamTrustedIssuerForbidden       SetTeamTrustedIssuerForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientSetTeamTrustedIssuerForbidden SetTeamTrustedIssuerForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedSetTeamTrustedIssuerForbidden   SetTeamTrustedIssuerForbiddenType = "idp.permission_denied"
-	TeamPermissionDeniedSetTeamTrustedIssuerForbidden  SetTeamTrustedIssuerForbiddenType = "team.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether SetTeamTrustedIssuerForbidden is AuthCsrfInvalid.
-func (s SetTeamTrustedIssuerForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidSetTeamTrustedIssuerForbidden
-}
-
-// IsAuthScopeInsufficient reports whether SetTeamTrustedIssuerForbidden is AuthScopeInsufficient.
-func (s SetTeamTrustedIssuerForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientSetTeamTrustedIssuerForbidden
-}
-
-// IsIdpPermissionDenied reports whether SetTeamTrustedIssuerForbidden is IdpPermissionDenied.
-func (s SetTeamTrustedIssuerForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedSetTeamTrustedIssuerForbidden
-}
-
-// IsTeamPermissionDenied reports whether SetTeamTrustedIssuerForbidden is TeamPermissionDenied.
-func (s SetTeamTrustedIssuerForbidden) IsTeamPermissionDenied() bool {
-	return s.Type == TeamPermissionDeniedSetTeamTrustedIssuerForbidden
-}
-
-// SetAuthCsrfInvalid sets SetTeamTrustedIssuerForbidden to AuthCsrfInvalid.
-func (s *SetTeamTrustedIssuerForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidSetTeamTrustedIssuerForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetTeamTrustedIssuerForbidden is AuthCsrfInvalid.
-func (s SetTeamTrustedIssuerForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidSetTeamTrustedIssuerForbidden returns new SetTeamTrustedIssuerForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidSetTeamTrustedIssuerForbidden(v AuthCsrfInvalid) SetTeamTrustedIssuerForbidden {
-	var s SetTeamTrustedIssuerForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets SetTeamTrustedIssuerForbidden to AuthScopeInsufficient.
-func (s *SetTeamTrustedIssuerForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientSetTeamTrustedIssuerForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetTeamTrustedIssuerForbidden is AuthScopeInsufficient.
-func (s SetTeamTrustedIssuerForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientSetTeamTrustedIssuerForbidden returns new SetTeamTrustedIssuerForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientSetTeamTrustedIssuerForbidden(v AuthScopeInsufficient) SetTeamTrustedIssuerForbidden {
-	var s SetTeamTrustedIssuerForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets SetTeamTrustedIssuerForbidden to IdpPermissionDenied.
-func (s *SetTeamTrustedIssuerForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedSetTeamTrustedIssuerForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if SetTeamTrustedIssuerForbidden is IdpPermissionDenied.
-func (s SetTeamTrustedIssuerForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedSetTeamTrustedIssuerForbidden returns new SetTeamTrustedIssuerForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedSetTeamTrustedIssuerForbidden(v IdpPermissionDenied) SetTeamTrustedIssuerForbidden {
-	var s SetTeamTrustedIssuerForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-// SetTeamPermissionDenied sets SetTeamTrustedIssuerForbidden to TeamPermissionDenied.
-func (s *SetTeamTrustedIssuerForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
-	s.Type = TeamPermissionDeniedSetTeamTrustedIssuerForbidden
-	s.TeamPermissionDenied = v
-}
-
-// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if SetTeamTrustedIssuerForbidden is TeamPermissionDenied.
-func (s SetTeamTrustedIssuerForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
-	if !s.IsTeamPermissionDenied() {
-		return v, false
-	}
-	return s.TeamPermissionDenied, true
-}
-
-// NewTeamPermissionDeniedSetTeamTrustedIssuerForbidden returns new SetTeamTrustedIssuerForbidden from TeamPermissionDenied.
-func NewTeamPermissionDeniedSetTeamTrustedIssuerForbidden(v TeamPermissionDenied) SetTeamTrustedIssuerForbidden {
-	var s SetTeamTrustedIssuerForbidden
-	s.SetTeamPermissionDenied(v)
-	return s
-}
-
-func (*SetTeamTrustedIssuerForbidden) setTeamTrustedIssuerRes() {}
-
-// SetTeamTrustedIssuerNotFound represents sum type.
-type SetTeamTrustedIssuerNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                SetTeamTrustedIssuerNotFoundType
-	IdpNotFound         IdpNotFound
-	TeamTeamNotFound    TeamTeamNotFound
-	TeamProjectNotFound TeamProjectNotFound
-}
-
-// SetTeamTrustedIssuerNotFoundType is oneOf type of SetTeamTrustedIssuerNotFound.
-type SetTeamTrustedIssuerNotFoundType string
-
-// Possible values for SetTeamTrustedIssuerNotFoundType.
-const (
-	IdpNotFoundSetTeamTrustedIssuerNotFound         SetTeamTrustedIssuerNotFoundType = "idp.not_found"
-	TeamTeamNotFoundSetTeamTrustedIssuerNotFound    SetTeamTrustedIssuerNotFoundType = "team.team_not_found"
-	TeamProjectNotFoundSetTeamTrustedIssuerNotFound SetTeamTrustedIssuerNotFoundType = "team.project_not_found"
-)
-
-// IsIdpNotFound reports whether SetTeamTrustedIssuerNotFound is IdpNotFound.
-func (s SetTeamTrustedIssuerNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundSetTeamTrustedIssuerNotFound
-}
-
-// IsTeamTeamNotFound reports whether SetTeamTrustedIssuerNotFound is TeamTeamNotFound.
-func (s SetTeamTrustedIssuerNotFound) IsTeamTeamNotFound() bool {
-	return s.Type == TeamTeamNotFoundSetTeamTrustedIssuerNotFound
-}
-
-// IsTeamProjectNotFound reports whether SetTeamTrustedIssuerNotFound is TeamProjectNotFound.
-func (s SetTeamTrustedIssuerNotFound) IsTeamProjectNotFound() bool {
-	return s.Type == TeamProjectNotFoundSetTeamTrustedIssuerNotFound
-}
-
-// SetIdpNotFound sets SetTeamTrustedIssuerNotFound to IdpNotFound.
-func (s *SetTeamTrustedIssuerNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundSetTeamTrustedIssuerNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if SetTeamTrustedIssuerNotFound is IdpNotFound.
-func (s SetTeamTrustedIssuerNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundSetTeamTrustedIssuerNotFound returns new SetTeamTrustedIssuerNotFound from IdpNotFound.
-func NewIdpNotFoundSetTeamTrustedIssuerNotFound(v IdpNotFound) SetTeamTrustedIssuerNotFound {
-	var s SetTeamTrustedIssuerNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-// SetTeamTeamNotFound sets SetTeamTrustedIssuerNotFound to TeamTeamNotFound.
-func (s *SetTeamTrustedIssuerNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
-	s.Type = TeamTeamNotFoundSetTeamTrustedIssuerNotFound
-	s.TeamTeamNotFound = v
-}
-
-// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if SetTeamTrustedIssuerNotFound is TeamTeamNotFound.
-func (s SetTeamTrustedIssuerNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
-	if !s.IsTeamTeamNotFound() {
-		return v, false
-	}
-	return s.TeamTeamNotFound, true
-}
-
-// NewTeamTeamNotFoundSetTeamTrustedIssuerNotFound returns new SetTeamTrustedIssuerNotFound from TeamTeamNotFound.
-func NewTeamTeamNotFoundSetTeamTrustedIssuerNotFound(v TeamTeamNotFound) SetTeamTrustedIssuerNotFound {
-	var s SetTeamTrustedIssuerNotFound
-	s.SetTeamTeamNotFound(v)
-	return s
-}
-
-// SetTeamProjectNotFound sets SetTeamTrustedIssuerNotFound to TeamProjectNotFound.
-func (s *SetTeamTrustedIssuerNotFound) SetTeamProjectNotFound(v TeamProjectNotFound) {
-	s.Type = TeamProjectNotFoundSetTeamTrustedIssuerNotFound
-	s.TeamProjectNotFound = v
-}
-
-// GetTeamProjectNotFound returns TeamProjectNotFound and true boolean if SetTeamTrustedIssuerNotFound is TeamProjectNotFound.
-func (s SetTeamTrustedIssuerNotFound) GetTeamProjectNotFound() (v TeamProjectNotFound, ok bool) {
-	if !s.IsTeamProjectNotFound() {
-		return v, false
-	}
-	return s.TeamProjectNotFound, true
-}
-
-// NewTeamProjectNotFoundSetTeamTrustedIssuerNotFound returns new SetTeamTrustedIssuerNotFound from TeamProjectNotFound.
-func NewTeamProjectNotFoundSetTeamTrustedIssuerNotFound(v TeamProjectNotFound) SetTeamTrustedIssuerNotFound {
-	var s SetTeamTrustedIssuerNotFound
-	s.SetTeamProjectNotFound(v)
-	return s
-}
-
-func (*SetTeamTrustedIssuerNotFound) setTeamTrustedIssuerRes() {}
-
-// The issuer a team trusts.
-// Ref: #
-type SetTeamTrustedIssuerRequest struct {
-	// The `iss` of the assertions, an `https` URL matched as an exact string, such as
-	// `https://identity.anthropic.com/issuers/<id>` from Claude's admin settings. Its keys are read from
-	// `<issuer>/.well-known/openid-configuration`.
-	Issuer string `json:"issuer"`
-	// Whether its assertions are accepted. Turning it off revokes the team's delegations (reason
-	// `issuer_disabled`) and frees the issuer for another team of the project.
-	Enabled OptBool `json:"enabled"`
-}
-
-// GetIssuer returns the value of Issuer.
-func (s *SetTeamTrustedIssuerRequest) GetIssuer() string {
-	return s.Issuer
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *SetTeamTrustedIssuerRequest) GetEnabled() OptBool {
-	return s.Enabled
-}
-
-// SetIssuer sets the value of Issuer.
-func (s *SetTeamTrustedIssuerRequest) SetIssuer(val string) {
-	s.Issuer = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *SetTeamTrustedIssuerRequest) SetEnabled(val OptBool) {
-	s.Enabled = val
-}
 
 // SetUserPasswordBadRequest represents sum type.
 type SetUserPasswordBadRequest struct {
@@ -113401,775 +113580,6 @@ func (s *TeamTeamNotFoundDetails) init() TeamTeamNotFoundDetails {
 	return m
 }
 
-// An issuer of identity assertions the team trusts, such as a Claude organization's.
-// Ref: #
-type TeamTrustedIssuer struct {
-	// The team whose members the issuer's assertions are for.
-	TeamID string `json:"team_id"`
-	// The team's ID again, as the issuer's admin pastes it as the tenant (Claude's tenant field). An
-	// assertion that names a tenant in `aud_tenant` must name this one.
-	TenantID string `json:"tenant_id"`
-	// The assertions' `iss`, matched as an exact string.
-	Issuer string `json:"issuer"`
-	// Whether the issuer's assertions are accepted.
-	Enabled   bool      `json:"enabled"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *TeamTrustedIssuer) GetTeamID() string {
-	return s.TeamID
-}
-
-// GetTenantID returns the value of TenantID.
-func (s *TeamTrustedIssuer) GetTenantID() string {
-	return s.TenantID
-}
-
-// GetIssuer returns the value of Issuer.
-func (s *TeamTrustedIssuer) GetIssuer() string {
-	return s.Issuer
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *TeamTrustedIssuer) GetEnabled() bool {
-	return s.Enabled
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *TeamTrustedIssuer) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *TeamTrustedIssuer) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *TeamTrustedIssuer) SetTeamID(val string) {
-	s.TeamID = val
-}
-
-// SetTenantID sets the value of TenantID.
-func (s *TeamTrustedIssuer) SetTenantID(val string) {
-	s.TenantID = val
-}
-
-// SetIssuer sets the value of Issuer.
-func (s *TeamTrustedIssuer) SetIssuer(val string) {
-	s.Issuer = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *TeamTrustedIssuer) SetEnabled(val bool) {
-	s.Enabled = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *TeamTrustedIssuer) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *TeamTrustedIssuer) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-func (*TeamTrustedIssuer) getTeamTrustedIssuerRes() {}
-func (*TeamTrustedIssuer) setTeamTrustedIssuerRes() {}
-
-// Merged schema.
-// Ref: #
-type TeamTrustedIssuerInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptTeamTrustedIssuerInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *TeamTrustedIssuerInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *TeamTrustedIssuerInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *TeamTrustedIssuerInvalid) GetDetails() OptTeamTrustedIssuerInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *TeamTrustedIssuerInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *TeamTrustedIssuerInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *TeamTrustedIssuerInvalid) SetDetails(val OptTeamTrustedIssuerInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type TeamTrustedIssuerInvalidDetails map[string]jx.Raw
-
-func (s *TeamTrustedIssuerInvalidDetails) init() TeamTrustedIssuerInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type TeamTrustedIssuerNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptTeamTrustedIssuerNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *TeamTrustedIssuerNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *TeamTrustedIssuerNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *TeamTrustedIssuerNotFound) GetDetails() OptTeamTrustedIssuerNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *TeamTrustedIssuerNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *TeamTrustedIssuerNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *TeamTrustedIssuerNotFound) SetDetails(val OptTeamTrustedIssuerNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type TeamTrustedIssuerNotFoundDetails map[string]jx.Raw
-
-func (s *TeamTrustedIssuerNotFoundDetails) init() TeamTrustedIssuerNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type TeamTrustedIssuerTaken struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptTeamTrustedIssuerTakenDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *TeamTrustedIssuerTaken) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *TeamTrustedIssuerTaken) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *TeamTrustedIssuerTaken) GetDetails() OptTeamTrustedIssuerTakenDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *TeamTrustedIssuerTaken) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *TeamTrustedIssuerTaken) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *TeamTrustedIssuerTaken) SetDetails(val OptTeamTrustedIssuerTakenDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type TeamTrustedIssuerTakenDetails map[string]jx.Raw
-
-func (s *TeamTrustedIssuerTakenDetails) init() TeamTrustedIssuerTakenDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type TeamTrustedIssuerUpdatedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category TeamTrustedIssuerUpdatedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilTeamTrustedIssuerUpdatedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptTeamTrustedIssuerUpdatedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                                      `json:"delegation_id"`
-	Grantor        OptString                                      `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString                    `json:"correlation_id"`
-	Metadata      OptEventMetadata                `json:"metadata"`
-	Payload       TeamTrustedIssuerUpdatedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *TeamTrustedIssuerUpdatedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *TeamTrustedIssuerUpdatedEvent) GetCategory() TeamTrustedIssuerUpdatedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *TeamTrustedIssuerUpdatedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *TeamTrustedIssuerUpdatedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *TeamTrustedIssuerUpdatedEvent) GetActorType() OptNilTeamTrustedIssuerUpdatedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *TeamTrustedIssuerUpdatedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *TeamTrustedIssuerUpdatedEvent) GetDelegationType() OptTeamTrustedIssuerUpdatedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *TeamTrustedIssuerUpdatedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *TeamTrustedIssuerUpdatedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *TeamTrustedIssuerUpdatedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *TeamTrustedIssuerUpdatedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *TeamTrustedIssuerUpdatedEvent) GetPayload() TeamTrustedIssuerUpdatedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *TeamTrustedIssuerUpdatedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *TeamTrustedIssuerUpdatedEvent) SetCategory(val TeamTrustedIssuerUpdatedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *TeamTrustedIssuerUpdatedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *TeamTrustedIssuerUpdatedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *TeamTrustedIssuerUpdatedEvent) SetActorType(val OptNilTeamTrustedIssuerUpdatedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *TeamTrustedIssuerUpdatedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *TeamTrustedIssuerUpdatedEvent) SetDelegationType(val OptTeamTrustedIssuerUpdatedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *TeamTrustedIssuerUpdatedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *TeamTrustedIssuerUpdatedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *TeamTrustedIssuerUpdatedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *TeamTrustedIssuerUpdatedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *TeamTrustedIssuerUpdatedEvent) SetPayload(val TeamTrustedIssuerUpdatedPayload) {
-	s.Payload = val
-}
-
-type TeamTrustedIssuerUpdatedEventActorType string
-
-const (
-	TeamTrustedIssuerUpdatedEventActorTypeHuman   TeamTrustedIssuerUpdatedEventActorType = "human"
-	TeamTrustedIssuerUpdatedEventActorTypeService TeamTrustedIssuerUpdatedEventActorType = "service"
-	TeamTrustedIssuerUpdatedEventActorTypeSystem  TeamTrustedIssuerUpdatedEventActorType = "system"
-	TeamTrustedIssuerUpdatedEventActorTypeAgent   TeamTrustedIssuerUpdatedEventActorType = "agent"
-)
-
-// AllValues returns all TeamTrustedIssuerUpdatedEventActorType values.
-func (TeamTrustedIssuerUpdatedEventActorType) AllValues() []TeamTrustedIssuerUpdatedEventActorType {
-	return []TeamTrustedIssuerUpdatedEventActorType{
-		TeamTrustedIssuerUpdatedEventActorTypeHuman,
-		TeamTrustedIssuerUpdatedEventActorTypeService,
-		TeamTrustedIssuerUpdatedEventActorTypeSystem,
-		TeamTrustedIssuerUpdatedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TeamTrustedIssuerUpdatedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case TeamTrustedIssuerUpdatedEventActorTypeHuman:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventActorTypeService:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventActorTypeSystem:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TeamTrustedIssuerUpdatedEventActorType) UnmarshalText(data []byte) error {
-	switch TeamTrustedIssuerUpdatedEventActorType(data) {
-	case TeamTrustedIssuerUpdatedEventActorTypeHuman:
-		*s = TeamTrustedIssuerUpdatedEventActorTypeHuman
-		return nil
-	case TeamTrustedIssuerUpdatedEventActorTypeService:
-		*s = TeamTrustedIssuerUpdatedEventActorTypeService
-		return nil
-	case TeamTrustedIssuerUpdatedEventActorTypeSystem:
-		*s = TeamTrustedIssuerUpdatedEventActorTypeSystem
-		return nil
-	case TeamTrustedIssuerUpdatedEventActorTypeAgent:
-		*s = TeamTrustedIssuerUpdatedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type TeamTrustedIssuerUpdatedEventCategory string
-
-const (
-	TeamTrustedIssuerUpdatedEventCategoryRequest TeamTrustedIssuerUpdatedEventCategory = "request"
-	TeamTrustedIssuerUpdatedEventCategoryAuth    TeamTrustedIssuerUpdatedEventCategory = "auth"
-	TeamTrustedIssuerUpdatedEventCategorySession TeamTrustedIssuerUpdatedEventCategory = "session"
-	TeamTrustedIssuerUpdatedEventCategoryAdmin   TeamTrustedIssuerUpdatedEventCategory = "admin"
-	TeamTrustedIssuerUpdatedEventCategoryEntity  TeamTrustedIssuerUpdatedEventCategory = "entity"
-	TeamTrustedIssuerUpdatedEventCategorySignal  TeamTrustedIssuerUpdatedEventCategory = "signal"
-	TeamTrustedIssuerUpdatedEventCategoryPolicy  TeamTrustedIssuerUpdatedEventCategory = "policy"
-	TeamTrustedIssuerUpdatedEventCategoryAuthz   TeamTrustedIssuerUpdatedEventCategory = "authz"
-)
-
-// AllValues returns all TeamTrustedIssuerUpdatedEventCategory values.
-func (TeamTrustedIssuerUpdatedEventCategory) AllValues() []TeamTrustedIssuerUpdatedEventCategory {
-	return []TeamTrustedIssuerUpdatedEventCategory{
-		TeamTrustedIssuerUpdatedEventCategoryRequest,
-		TeamTrustedIssuerUpdatedEventCategoryAuth,
-		TeamTrustedIssuerUpdatedEventCategorySession,
-		TeamTrustedIssuerUpdatedEventCategoryAdmin,
-		TeamTrustedIssuerUpdatedEventCategoryEntity,
-		TeamTrustedIssuerUpdatedEventCategorySignal,
-		TeamTrustedIssuerUpdatedEventCategoryPolicy,
-		TeamTrustedIssuerUpdatedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TeamTrustedIssuerUpdatedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case TeamTrustedIssuerUpdatedEventCategoryRequest:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategoryAuth:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategorySession:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategoryAdmin:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategoryEntity:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategorySignal:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategoryPolicy:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TeamTrustedIssuerUpdatedEventCategory) UnmarshalText(data []byte) error {
-	switch TeamTrustedIssuerUpdatedEventCategory(data) {
-	case TeamTrustedIssuerUpdatedEventCategoryRequest:
-		*s = TeamTrustedIssuerUpdatedEventCategoryRequest
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategoryAuth:
-		*s = TeamTrustedIssuerUpdatedEventCategoryAuth
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategorySession:
-		*s = TeamTrustedIssuerUpdatedEventCategorySession
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategoryAdmin:
-		*s = TeamTrustedIssuerUpdatedEventCategoryAdmin
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategoryEntity:
-		*s = TeamTrustedIssuerUpdatedEventCategoryEntity
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategorySignal:
-		*s = TeamTrustedIssuerUpdatedEventCategorySignal
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategoryPolicy:
-		*s = TeamTrustedIssuerUpdatedEventCategoryPolicy
-		return nil
-	case TeamTrustedIssuerUpdatedEventCategoryAuthz:
-		*s = TeamTrustedIssuerUpdatedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type TeamTrustedIssuerUpdatedEventDelegationType string
-
-const (
-	TeamTrustedIssuerUpdatedEventDelegationTypeDirect    TeamTrustedIssuerUpdatedEventDelegationType = "direct"
-	TeamTrustedIssuerUpdatedEventDelegationTypeDelegated TeamTrustedIssuerUpdatedEventDelegationType = "delegated"
-	TeamTrustedIssuerUpdatedEventDelegationTypePatShared TeamTrustedIssuerUpdatedEventDelegationType = "pat_shared"
-	TeamTrustedIssuerUpdatedEventDelegationTypeExchanged TeamTrustedIssuerUpdatedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all TeamTrustedIssuerUpdatedEventDelegationType values.
-func (TeamTrustedIssuerUpdatedEventDelegationType) AllValues() []TeamTrustedIssuerUpdatedEventDelegationType {
-	return []TeamTrustedIssuerUpdatedEventDelegationType{
-		TeamTrustedIssuerUpdatedEventDelegationTypeDirect,
-		TeamTrustedIssuerUpdatedEventDelegationTypeDelegated,
-		TeamTrustedIssuerUpdatedEventDelegationTypePatShared,
-		TeamTrustedIssuerUpdatedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TeamTrustedIssuerUpdatedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case TeamTrustedIssuerUpdatedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TeamTrustedIssuerUpdatedEventDelegationType) UnmarshalText(data []byte) error {
-	switch TeamTrustedIssuerUpdatedEventDelegationType(data) {
-	case TeamTrustedIssuerUpdatedEventDelegationTypeDirect:
-		*s = TeamTrustedIssuerUpdatedEventDelegationTypeDirect
-		return nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypeDelegated:
-		*s = TeamTrustedIssuerUpdatedEventDelegationTypeDelegated
-		return nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypePatShared:
-		*s = TeamTrustedIssuerUpdatedEventDelegationTypePatShared
-		return nil
-	case TeamTrustedIssuerUpdatedEventDelegationTypeExchanged:
-		*s = TeamTrustedIssuerUpdatedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Payload for `team.trusted_issuer.updated` events.
-// Ref: #
-type TeamTrustedIssuerUpdatedPayload struct {
-	// The issuer the team trusts after the write.
-	Issuer  string `json:"issuer"`
-	Enabled bool   `json:"enabled"`
-	// The issuer the team trusted before the write. Absent when the team had none.
-	PreviousIssuer OptString `json:"previous_issuer"`
-}
-
-// GetIssuer returns the value of Issuer.
-func (s *TeamTrustedIssuerUpdatedPayload) GetIssuer() string {
-	return s.Issuer
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *TeamTrustedIssuerUpdatedPayload) GetEnabled() bool {
-	return s.Enabled
-}
-
-// GetPreviousIssuer returns the value of PreviousIssuer.
-func (s *TeamTrustedIssuerUpdatedPayload) GetPreviousIssuer() OptString {
-	return s.PreviousIssuer
-}
-
-// SetIssuer sets the value of Issuer.
-func (s *TeamTrustedIssuerUpdatedPayload) SetIssuer(val string) {
-	s.Issuer = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *TeamTrustedIssuerUpdatedPayload) SetEnabled(val bool) {
-	s.Enabled = val
-}
-
-// SetPreviousIssuer sets the value of PreviousIssuer.
-func (s *TeamTrustedIssuerUpdatedPayload) SetPreviousIssuer(val OptString) {
-	s.PreviousIssuer = val
-}
-
 // Merged schema.
 // Ref: #
 type TeamUpdatedEvent struct {
@@ -115199,7 +114609,6 @@ func (*UnauthorizedResponse) getReleaseRes()                      {}
 func (*UnauthorizedResponse) getSchemaRes()                       {}
 func (*UnauthorizedResponse) getSessionRes()                      {}
 func (*UnauthorizedResponse) getTeamRes()                         {}
-func (*UnauthorizedResponse) getTeamTrustedIssuerRes()            {}
 func (*UnauthorizedResponse) getUserPasswordStateRes()            {}
 func (*UnauthorizedResponse) getUserRes()                         {}
 func (*UnauthorizedResponse) getVariableRes()                     {}
@@ -115246,7 +114655,6 @@ func (*UnauthorizedResponse) revokeSessionRes()                   {}
 func (*UnauthorizedResponse) revokeUserConsentsRes()              {}
 func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
-func (*UnauthorizedResponse) setTeamTrustedIssuerRes()            {}
 func (*UnauthorizedResponse) setUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setVariablesRes()                    {}
 func (*UnauthorizedResponse) updateMyUserRes()                    {}
@@ -123591,6 +122999,7 @@ func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookDelivered) authTokenIssuedRes()                {}
 func (*WebhookDelivered) authTokenRevokedRes()               {}
+func (*WebhookDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookDelivered) authzGrantedRes()                   {}
 func (*WebhookDelivered) authzRevokedRes()                   {}
@@ -123631,7 +123040,6 @@ func (*WebhookDelivered) sessionExpiredRes()                 {}
 func (*WebhookDelivered) teamCreatedRes()                    {}
 func (*WebhookDelivered) teamDeactivatedRes()                {}
 func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookDelivered) teamTrustedIssuerUpdatedRes()       {}
 func (*WebhookDelivered) teamUpdatedRes()                    {}
 func (*WebhookDelivered) userCreateFailedRes()               {}
 func (*WebhookDelivered) userCreatedRes()                    {}
@@ -123674,6 +123082,7 @@ func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookNotDelivered) authTokenIssuedRes()                {}
 func (*WebhookNotDelivered) authTokenRevokedRes()               {}
+func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookNotDelivered) authzGrantedRes()                   {}
 func (*WebhookNotDelivered) authzRevokedRes()                   {}
@@ -123714,7 +123123,6 @@ func (*WebhookNotDelivered) sessionExpiredRes()                 {}
 func (*WebhookNotDelivered) teamCreatedRes()                    {}
 func (*WebhookNotDelivered) teamDeactivatedRes()                {}
 func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookNotDelivered) teamTrustedIssuerUpdatedRes()       {}
 func (*WebhookNotDelivered) teamUpdatedRes()                    {}
 func (*WebhookNotDelivered) userCreateFailedRes()               {}
 func (*WebhookNotDelivered) userCreatedRes()                    {}

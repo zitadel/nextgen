@@ -67,11 +67,6 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
-  // A team's ID-JAG issuer is set once by an admin over the API or MCP.
-  getTeamTrustedIssuer:
-    "a team's ID-JAG trusted issuer, set over the API or MCP; no CLI command yet",
-  setTeamTrustedIssuer:
-    "a team's ID-JAG trusted issuer, set over the API or MCP; no CLI command yet",
   // Bootstrap and the claim flow belong to their own commands.
   createProject:
     "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",

@@ -288,10 +288,6 @@ var gateRows = []gateRow{
 	{op: "CreateTeam", cookie: true, relation: editor, target: onProject, denied: teamCodes.denied, miss: teamCodes.writeMiss},
 	{op: "QueryTeams", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: teamCodes.readMiss},
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
-	// A team's trusted issuer asks the team first; the second Check, the
-	// project's identity providers, runs only once the first allowed.
-	{op: "SetTeamTrustedIssuer", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
-	{op: "GetTeamTrustedIssuer", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
 	// Adding or removing a member reads what the team confers once the admin

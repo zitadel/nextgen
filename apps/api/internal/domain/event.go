@@ -106,12 +106,14 @@ const (
 	// deactivated (ADR 024).
 	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated              EventType = "team.created"
-	EventTypeTeamUpdated              EventType = "team.updated"
-	EventTypeTeamDeactivated          EventType = "team.deactivated"
-	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
-	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
+	EventTypeTeamCreated           EventType = "team.created"
+	EventTypeTeamUpdated           EventType = "team.updated"
+	EventTypeTeamDeactivated       EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
 
+	// A client was given a user's authority: an identity assertion was
+	// exchanged for a token.
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
 	// A delegation ended before it expired.
 	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 

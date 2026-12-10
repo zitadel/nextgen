@@ -81,6 +81,10 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzDelegationCreatedRes interface {
+	authzDelegationCreatedRes()
+}
+
 type AuthzDelegationRevokedRes interface {
 	authzDelegationRevokedRes()
 }
@@ -355,10 +359,6 @@ type GetSessionRes interface {
 
 type GetTeamRes interface {
 	getTeamRes()
-}
-
-type GetTeamTrustedIssuerRes interface {
-	getTeamTrustedIssuerRes()
 }
 
 type GetUserPasswordStateRes interface {
@@ -685,10 +685,6 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
-type SetTeamTrustedIssuerRes interface {
-	setTeamTrustedIssuerRes()
-}
-
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -711,10 +707,6 @@ type TeamDeactivatedRes interface {
 
 type TeamMembershipUpdatedRes interface {
 	teamMembershipUpdatedRes()
-}
-
-type TeamTrustedIssuerUpdatedRes interface {
-	teamTrustedIssuerUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

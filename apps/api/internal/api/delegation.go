@@ -97,7 +97,7 @@ func delegationToAPI(d *domain.Delegation, now time.Time) api.Delegation {
 		UserID:    d.UserID,
 		ClientID:  d.ClientID,
 		Grantor:   d.Grantor,
-		TeamID:    d.TeamID,
+		IdpID:     d.IDPConnectionID,
 		Scopes:    slices.Clone(d.Scopes),
 		CreatedAt: d.CreatedAt,
 		ExpiresAt: d.ExpiresAt,

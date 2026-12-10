@@ -23,30 +23,32 @@ const (
 	delegationIssuer = "https://identity.anthropic.com/issuers/abc"
 )
 
-// ensureDelegationTeams is ensureConsentUsers with two teams of the
-// project, which the delegations name.
-func ensureDelegationTeams(t *testing.T, d dialect) (projectID, teamID, otherTeamID string) {
+// ensureDelegationConnections is ensureConsentUsers with two id_jag
+// connections of the project, which the delegations name.
+func ensureDelegationConnections(t *testing.T, d dialect) (projectID, connectionID, otherConnectionID string) {
 	t.Helper()
 	projectID = ensureConsentUsers(t, d)
-	teamID, otherTeamID = uniqueTeamID(t), uniqueTeamID(t)
-	require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
-	require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, otherTeamID)))
-	return projectID, teamID, otherTeamID
+	document := func(issuer string) []byte {
+		return []byte(`{"protocol":"id_jag","id_jag":{"issuer":"` + issuer + `","domains":["example.com"]}}`)
+	}
+	connection := createIDPConnection(t, d.stmts, projectID, "claude-"+uniqueTeamID(t), document(delegationIssuer))
+	other := createIDPConnection(t, d.stmts, projectID, "okta-"+uniqueTeamID(t), document("https://acme.okta.com"))
+	return projectID, connection.ID, other.ID
 }
 
-func createDelegation(t *testing.T, d dialect, projectID, teamID, userID, clientID, issuer string, expiresAt time.Time) *domain.Delegation {
+func createDelegation(t *testing.T, d dialect, projectID, connectionID, userID, clientID, issuer string, expiresAt time.Time) *domain.Delegation {
 	t.Helper()
 	delegation := &domain.Delegation{
-		ProjectID: projectID,
-		Type:      domain.DelegationTypeIDJAG,
-		UserID:    userID,
-		ClientID:  clientID,
-		Grantor:   userID,
-		TeamID:    teamID,
-		Resource:  delegationAPI,
-		Scopes:    []string{"project.read", "user.read"},
-		Issuer:    issuer,
-		ExpiresAt: expiresAt,
+		ProjectID:       projectID,
+		Type:            domain.DelegationTypeIDJAG,
+		UserID:          userID,
+		ClientID:        clientID,
+		Grantor:         userID,
+		IDPConnectionID: connectionID,
+		Resource:        delegationAPI,
+		Scopes:          []string{"project.read", "user.read"},
+		Issuer:          issuer,
+		ExpiresAt:       expiresAt,
 	}
 	require.NoError(t, d.stmts.CreateDelegation(t.Context(), delegation))
 	return delegation
@@ -54,9 +56,9 @@ func createDelegation(t *testing.T, d dialect, projectID, teamID, userID, client
 
 func TestDelegationStatements_CreateAndGet(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, teamID, _ := ensureDelegationTeams(t, d)
+		projectID, connectionID, _ := ensureDelegationConnections(t, d)
 		expires := authRequestNow().Add(time.Hour)
-		created := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
+		created := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, expires)
 
 		assert.True(t, domain.PrefixDelegation.Matches(created.ID), "id %q is not dlg_-prefixed", created.ID)
 		assert.False(t, created.CreatedAt.IsZero())
@@ -68,7 +70,7 @@ func TestDelegationStatements_CreateAndGet(t *testing.T) {
 		assert.Equal(t, consentUser, got.UserID)
 		assert.Equal(t, "client_agent", got.ClientID)
 		assert.Equal(t, consentUser, got.Grantor)
-		assert.Equal(t, teamID, got.TeamID)
+		assert.Equal(t, connectionID, got.IDPConnectionID)
 		assert.Equal(t, delegationAPI, got.Resource)
 		assert.Equal(t, []string{"project.read", "user.read"}, got.Scopes)
 		assert.Equal(t, delegationIssuer, got.Issuer)
@@ -86,10 +88,10 @@ func TestDelegationStatements_CreateAndGet(t *testing.T) {
 // and says it revoked nothing.
 func TestDelegationStatements_Revoke(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, teamID, _ := ensureDelegationTeams(t, d)
+		projectID, connectionID, _ := ensureDelegationConnections(t, d)
 		expires := authRequestNow().Add(time.Hour)
-		target := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
-		beside := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
+		target := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, expires)
+		beside := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, expires)
 
 		now := authRequestNow()
 		revoked, changed, err := d.stmts.RevokeDelegation(t.Context(), projectID, target.ID, now, domain.DelegationRevokedReasonAdmin)
@@ -100,7 +102,7 @@ func TestDelegationStatements_Revoke(t *testing.T) {
 		assert.Equal(t, domain.DelegationRevokedReasonAdmin, revoked.RevokedReason)
 		assert.False(t, revoked.Active(now))
 
-		again, changed, err := d.stmts.RevokeDelegation(t.Context(), projectID, target.ID, now.Add(time.Minute), domain.DelegationRevokedReasonIssuerDisabled)
+		again, changed, err := d.stmts.RevokeDelegation(t.Context(), projectID, target.ID, now.Add(time.Minute), domain.DelegationRevokedReasonIDPRevised)
 		require.NoError(t, err)
 		assert.False(t, changed, "a revoked delegation stays revoked as it was")
 		require.NotNil(t, again.RevokedAt)
@@ -126,8 +128,8 @@ func TestDelegationStatements_ConcurrentRevoke(t *testing.T) {
 		if d.name != "postgres" {
 			t.Skip("only Postgres runs two writers at once")
 		}
-		projectID, teamID, _ := ensureDelegationTeams(t, d)
-		target := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, authRequestNow().Add(time.Hour))
+		projectID, connectionID, _ := ensureDelegationConnections(t, d)
+		target := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, authRequestNow().Add(time.Hour))
 		first := authRequestNow()
 
 		type answer struct {
@@ -142,7 +144,7 @@ func TestDelegationStatements_ConcurrentRevoke(t *testing.T) {
 				return fmt.Errorf("first revoke: revoked %v: %w", revoked, err)
 			}
 			go func() {
-				delegation, revoked, err := d.stmts.RevokeDelegation(context.Background(), projectID, target.ID, first.Add(time.Minute), domain.DelegationRevokedReasonIssuerDisabled)
+				delegation, revoked, err := d.stmts.RevokeDelegation(context.Background(), projectID, target.ID, first.Add(time.Minute), domain.DelegationRevokedReasonIDPRevised)
 				second <- answer{delegation, revoked, err}
 			}()
 			select {
@@ -163,47 +165,42 @@ func TestDelegationStatements_ConcurrentRevoke(t *testing.T) {
 	})
 }
 
-func TestDelegationStatements_RevokeTeamDelegations(t *testing.T) {
+func TestDelegationStatements_RevokeIDPDelegations(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, teamID, otherTeamID := ensureDelegationTeams(t, d)
+		projectID, connectionID, otherConnectionID := ensureDelegationConnections(t, d)
 		expires := authRequestNow().Add(time.Hour)
-		mine := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
-		theirs := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, expires)
-		done := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
-		elsewhere := createDelegation(t, d, projectID, otherTeamID, consentUser, "client_agent", "https://acme.okta.com", expires)
-		expired := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, authRequestNow().Add(-time.Minute))
+		mine := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, expires)
+		theirs := createDelegation(t, d, projectID, connectionID, consentOther, "client_agent", delegationIssuer, expires)
+		done := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, expires)
+		elsewhere := createDelegation(t, d, projectID, otherConnectionID, consentUser, "client_agent", "https://acme.okta.com", expires)
+		expired := createDelegation(t, d, projectID, connectionID, consentOther, "client_agent", delegationIssuer, authRequestNow().Add(-time.Minute))
 		_, _, err := d.stmts.RevokeDelegation(t.Context(), projectID, done.ID, authRequestNow(), domain.DelegationRevokedReasonAdmin)
 		require.NoError(t, err)
-		revokedIDs := func(revoked []*domain.Delegation, reason string) []string {
-			t.Helper()
-			ids := []string{}
-			for _, delegation := range revoked {
-				ids = append(ids, delegation.ID)
-				assert.Equal(t, reason, delegation.RevokedReason)
-				assert.NotNil(t, delegation.RevokedAt)
-			}
-			return ids
+
+		revoked, err := d.stmts.RevokeIDPDelegations(t.Context(), projectID, connectionID, authRequestNow(), domain.DelegationRevokedReasonIDPRevised)
+		require.NoError(t, err)
+		ids := []string{}
+		for _, delegation := range revoked {
+			ids = append(ids, delegation.ID)
+			assert.Equal(t, domain.DelegationRevokedReasonIDPRevised, delegation.RevokedReason)
+			assert.NotNil(t, delegation.RevokedAt)
 		}
-
-		revoked, err := d.stmts.RevokeTeamDelegations(t.Context(), projectID, teamID, consentUser, authRequestNow(), domain.DelegationRevokedReasonMemberRemoved)
-		require.NoError(t, err)
-		assert.Equal(t, []string{mine.ID}, revokedIDs(revoked, domain.DelegationRevokedReasonMemberRemoved), "one member's delegations on the team")
-
-		revoked, err = d.stmts.RevokeTeamDelegations(t.Context(), projectID, teamID, "", authRequestNow().Add(time.Minute), domain.DelegationRevokedReasonIssuerDisabled)
-		require.NoError(t, err)
-		assert.Equal(t, []string{theirs.ID}, revokedIDs(revoked, domain.DelegationRevokedReasonIssuerDisabled), "the team's delegations not yet revoked")
+		slices.Sort(ids)
+		want := []string{mine.ID, theirs.ID}
+		slices.Sort(want)
+		assert.Equal(t, want, ids, "the connection's delegations not yet revoked")
 
 		got, err := d.stmts.GetDelegation(t.Context(), projectID, done.ID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.DelegationRevokedReasonAdmin, got.RevokedReason, "one revoked before keeps its revocation")
 		got, err = d.stmts.GetDelegation(t.Context(), projectID, elsewhere.ID)
 		require.NoError(t, err)
-		assert.Nil(t, got.RevokedAt, "another team's delegation is untouched")
+		assert.Nil(t, got.RevokedAt, "another connection's delegation is untouched")
 		got, err = d.stmts.GetDelegation(t.Context(), projectID, expired.ID)
 		require.NoError(t, err)
 		assert.Nil(t, got.RevokedAt, "one that expired ended on its own and is left as it is")
 
-		revoked, err = d.stmts.RevokeTeamDelegations(t.Context(), projectID, teamID, "", authRequestNow(), domain.DelegationRevokedReasonTeamDeactivated)
+		revoked, err = d.stmts.RevokeIDPDelegations(t.Context(), projectID, connectionID, authRequestNow(), domain.DelegationRevokedReasonIDPRevised)
 		require.NoError(t, err)
 		assert.Empty(t, revoked, "nothing left to revoke")
 	})
@@ -211,13 +208,13 @@ func TestDelegationStatements_RevokeTeamDelegations(t *testing.T) {
 
 func TestDelegationStatements_List(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, teamID, otherTeamID := ensureDelegationTeams(t, d)
+		projectID, connectionID, otherConnectionID := ensureDelegationConnections(t, d)
 		now := authRequestNow()
 		live := now.Add(time.Hour)
-		a := createDelegation(t, d, projectID, teamID, consentUser, "client_web", delegationIssuer, live)
-		b := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, live)
-		c := createDelegation(t, d, projectID, otherTeamID, consentOther, "client_agent", "https://acme.okta.com", now.Add(-time.Minute))
-		e := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, live)
+		a := createDelegation(t, d, projectID, connectionID, consentUser, "client_web", delegationIssuer, live)
+		b := createDelegation(t, d, projectID, connectionID, consentUser, "client_agent", delegationIssuer, live)
+		c := createDelegation(t, d, projectID, otherConnectionID, consentOther, "client_agent", "https://acme.okta.com", now.Add(-time.Minute))
+		e := createDelegation(t, d, projectID, connectionID, consentOther, "client_agent", delegationIssuer, live)
 		_, _, err := d.stmts.RevokeDelegation(t.Context(), projectID, e.ID, now, domain.DelegationRevokedReasonAdmin)
 		require.NoError(t, err)
 
@@ -262,7 +259,7 @@ func TestDelegationStatements_List(t *testing.T) {
 		assert.Equal(t, set(a.ID, b.ID, c.ID, e.ID), sorted(ids(nil)), "pages of one walk every delegation")
 		assert.Equal(t, set(a.ID, b.ID), sorted(ids(database.StringEqual(col(domain.DelegationFieldUserID), consentUser))))
 		assert.Equal(t, set(b.ID, c.ID, e.ID), sorted(ids(database.StringEqual(col(domain.DelegationFieldClientID), "client_agent"))))
-		assert.Equal(t, set(a.ID, b.ID, e.ID), sorted(ids(database.StringEqual(col(domain.DelegationFieldTeamID), teamID))))
+		assert.Equal(t, set(a.ID, b.ID, e.ID), sorted(ids(database.StringEqual(col(domain.DelegationFieldIDPConnectionID), connectionID))))
 		assert.Equal(t, set(a.ID, b.ID, e.ID), sorted(ids(database.StringEqual(col(domain.DelegationFieldIssuer), delegationIssuer))))
 		assert.Equal(t, set(a.ID, b.ID), sorted(ids(activeAt)))
 		assert.Equal(t, set(c.ID, e.ID), sorted(ids(database.Not[domain.DelegationField](activeAt))), "expired and revoked are inactive")
@@ -273,8 +270,8 @@ func TestDelegationStatements_List(t *testing.T) {
 // Deleting the user deletes the delegations that act for them.
 func TestDelegationStatements_UserDeleteCascades(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, teamID, _ := ensureDelegationTeams(t, d)
-		delegation := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, authRequestNow().Add(time.Hour))
+		projectID, connectionID, _ := ensureDelegationConnections(t, d)
+		delegation := createDelegation(t, d, projectID, connectionID, consentOther, "client_agent", delegationIssuer, authRequestNow().Add(time.Hour))
 		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), projectID, consentOther))
 		_, err := d.stmts.GetDelegation(t.Context(), projectID, delegation.ID)
 		_, missing := errors.AsType[*database.NoRowFoundError](err)

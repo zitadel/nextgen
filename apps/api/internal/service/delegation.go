@@ -51,7 +51,7 @@ const (
 	delegationFieldID        = "id"
 	delegationFieldUserID    = "user_id"
 	delegationFieldClientID  = "client_id"
-	delegationFieldTeamID    = "team_id"
+	delegationFieldIDPID     = "idp_id"
 	delegationFieldResource  = "resource"
 	delegationFieldType      = "type"
 	delegationFieldIssuer    = "issuer"
@@ -154,8 +154,8 @@ func delegationFilter(f Filter, now time.Time) (database.Filter[domain.Delegatio
 		col = domain.DelegationFieldUserID
 	case delegationFieldClientID:
 		col = domain.DelegationFieldClientID
-	case delegationFieldTeamID:
-		col = domain.DelegationFieldTeamID
+	case delegationFieldIDPID:
+		col = domain.DelegationFieldIDPConnectionID
 	case delegationFieldResource:
 		col = domain.DelegationFieldResource
 	case delegationFieldIssuer:
@@ -217,14 +217,12 @@ func (s *delegationService) Revoke(ctx context.Context, projectID, delegationID 
 	return delegation, nil
 }
 
-// revokeTeamDelegations revokes the active delegations granted on
-// assertions of the team's trusted issuer, of every member or, with userID,
-// of that one, for reason, and writes authz.delegation.revoked for each. The
-// callers that end what a team trusted run it in their own transaction:
-// turning the issuer off or replacing it, deactivating the team, removing a
-// member.
-func revokeTeamDelegations(ctx context.Context, stmts AllStatements, projectID, teamID, userID string, now time.Time, reason string) error {
-	revoked, err := stmts.RevokeTeamDelegations(ctx, projectID, teamID, userID, now, reason)
+// revokeIDPDelegations revokes the active delegations granted on
+// assertions of the id_jag connection's issuer, for reason, and writes
+// authz.delegation.revoked for each, in the caller's transaction: a new
+// revision of the connection.
+func revokeIDPDelegations(ctx context.Context, stmts AllStatements, projectID, connectionID string, now time.Time, reason string) error {
+	revoked, err := stmts.RevokeIDPDelegations(ctx, projectID, connectionID, now, reason)
 	if err != nil {
 		return err
 	}
@@ -252,7 +250,7 @@ func emitDelegationRevoked(ctx context.Context, stmts AllStatements, delegation 
 			ClientID: delegation.ClientID,
 			Grantor:  delegation.Grantor,
 			Issuer:   delegation.Issuer,
-			TeamID:   delegation.TeamID,
+			IDPID:    delegation.IDPConnectionID,
 		},
 	})
 }

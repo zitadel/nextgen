@@ -19,11 +19,4 @@ membership endpoint yet, and team-member invitations answer `501`. See
 [Access and memberships](/docs/concepts/access-and-memberships#team-memberships-vs-lifecycle-ownership)
 and [Project, team, and user](/docs/concepts/project-team-user).
 
-A team can trust one issuer of identity assertions (ID-JAG), such as a Claude
-organization's, at `/teams/{team_id}/trusted_issuer`. An issuer is enabled by
-at most one team of a project. Turning it off or replacing it, deactivating the
-team, and removing a member revoke the team's (or that member's)
-[delegations](/docs/reference/api/delegations). This server does not answer
-the JWT bearer grant that creates delegations yet.
-
 <Operations />

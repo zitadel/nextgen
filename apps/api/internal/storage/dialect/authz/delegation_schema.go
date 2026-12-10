@@ -33,9 +33,9 @@ var DelegationSchema = database.NewSchema(map[domain.DelegationField]database.Fi
 		Accessor: func(d *domain.Delegation) any { return d.ClientID },
 		Coerce:   database.CoerceString,
 	},
-	domain.DelegationFieldTeamID: {
-		SQLName:  "team_id",
-		Accessor: func(d *domain.Delegation) any { return d.TeamID },
+	domain.DelegationFieldIDPConnectionID: {
+		SQLName:  "idp_connection_id",
+		Accessor: func(d *domain.Delegation) any { return d.IDPConnectionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.DelegationFieldResource: {
