@@ -5,6 +5,10 @@ import {
   init,
   replayIntegration,
 } from "@sentry/browser";
+// Replay's compression worker as a file of the build, served from the
+// console's own origin: the SDK's default builds it from a `blob:` URL, which
+// the console's `script-src 'self'` refuses (vite.ts drops that default).
+import replayWorkerUrl from "@sentry/replay/worker-bundler?worker&url";
 
 import { INVITATION_PAGE } from "./invitation-page";
 
@@ -118,6 +122,7 @@ export function sentryOptions(settings: SentrySettings): BrowserOptions {
         maskAllInputs: true,
         blockAllMedia: true,
         networkDetailAllowUrls: [],
+        workerUrl: replayWorkerUrl,
         beforeAddRecordingEvent: (event) => withoutReplayDetail(event),
       }),
     ],

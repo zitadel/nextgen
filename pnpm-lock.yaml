@@ -284,6 +284,9 @@ catalogs:
     '@sentry/browser':
       specifier: ^11.26.0
       version: 11.26.0
+    '@sentry/replay':
+      specifier: ^11.26.0
+      version: 11.26.0
     '@sindresorhus/slugify':
       specifier: ^4.0.1
       version: 4.0.1
@@ -932,6 +935,9 @@ importers:
   apps/cloud-console:
     dependencies:
       '@sentry/browser':
+        specifier: 'catalog:'
+        version: 11.26.0
+      '@sentry/replay':
         specifier: 'catalog:'
         version: 11.26.0
       '@vercel/analytics':

@@ -30,6 +30,10 @@ export default function cloudConsole(): Plugin {
           "import.meta.env.CLOUD_STAGE": JSON.stringify(env.VERCEL_ENV ?? ""),
           // A DSN's key is public by design: it ships in the page.
           "import.meta.env.CONSOLE_SENTRY_DSN": JSON.stringify(env.CONSOLE_SENTRY_DSN ?? ""),
+          // Leaves out Replay's inline compression worker, which it would
+          // start from a `blob:` URL the console's CSP refuses; src/sentry.ts
+          // hands it the same worker as a file of the build instead.
+          __SENTRY_EXCLUDE_REPLAY_WORKER__: "true",
         },
         server:
           command === "serve" && !isPreview

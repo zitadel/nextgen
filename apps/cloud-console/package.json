@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@sentry/browser": "catalog:",
+    "@sentry/replay": "catalog:",
     "@vercel/analytics": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "botid": "catalog:",
