@@ -731,8 +731,8 @@ type UserQueryOptions struct {
 	IncludeLifecycleOwnerTeam bool
 }
 
-// UserSearch finds users by the start of an attribute's search text
-// ([domain.SearchText]), which only the attributes a user's schema designates
+// UserSearch finds users by the start, or with Exact the whole, of an
+// attribute's search text ([domain.SearchText]), which only the attributes a user's schema designates
 // as identifier or display part carry. Every arm is one range of the search
 // index, read in index order, so the cost of a page does not grow with the
 // number of users that match.
@@ -740,6 +740,9 @@ type UserSearch struct {
 	ProjectID string
 	// Prefix is the term as [domain.SearchText] returns it. Never empty.
 	Prefix string
+	// Exact matches only the search texts equal to Prefix, not every text
+	// that starts with it.
+	Exact bool
 	// Arms are the attribute keys searched, each read on its own and merged.
 	// A search with no arm finds nobody. A user matching in two arms is
 	// returned once per arm, so a caller that pages gives the arms disjoint

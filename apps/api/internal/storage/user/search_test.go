@@ -41,6 +41,16 @@ func TestSearchBounds(t *testing.T) {
 	}
 }
 
+func TestSearchRange(t *testing.T) {
+	t.Parallel()
+
+	lower, upper, bounded, inclusive := user.SearchRange("ann", false)
+	assert.Equal(t, []any{"ann", "ano", true, false}, []any{lower, upper, bounded, inclusive}, "a prefix reads SearchBounds")
+
+	lower, upper, bounded, inclusive = user.SearchRange("ann", true)
+	assert.Equal(t, []any{"ann", "ann", true, true}, []any{lower, upper, bounded, inclusive}, "an exact search reads the one text")
+}
+
 func TestSearchLower(t *testing.T) {
 	t.Parallel()
 

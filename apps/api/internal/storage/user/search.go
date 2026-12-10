@@ -74,6 +74,18 @@ const (
 	surrogateMax = 0xDFFF
 )
 
+// SearchRange is the range of search texts a search for term reads: every
+// text that starts with term, or with exact only term itself. Inclusive says
+// upper belongs to the range, which only an exact search's does; otherwise the
+// range is [SearchBounds].
+func SearchRange(term string, exact bool) (lower, upper string, bounded, inclusive bool) {
+	if exact {
+		return term, term, true, true
+	}
+	lower, upper, bounded = SearchBounds(term)
+	return lower, upper, bounded, false
+}
+
 // SearchLower moves the lower bound of a search up to the text the page token
 // stopped at. The keyset comparison alone resumes the page correctly, but as a
 // filter: a dialect that cannot seek on it would read every match of the

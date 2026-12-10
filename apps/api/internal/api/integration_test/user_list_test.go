@@ -190,6 +190,12 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 
 	assert.Empty(t, query(t, &api.QueryUsersRequest{Filter: identifier(api.FilterOperationStartsWith, "example")}).Users)
 
+	// The whole value, whatever its case: an email finds its one user, and a
+	// start of a value finds nobody.
+	assert.Equal(t, []string{"Ann.A@Example.com"},
+		emails(t, query(t, &api.QueryUsersRequest{Filter: identifier(api.FilterOperationEquals, "ann.a@example.COM")})))
+	assert.Empty(t, query(t, &api.QueryUsersRequest{Filter: identifier(api.FilterOperationEquals, "ann")}).Users)
+
 	// No index answers a substring match, and a search has one order.
 	for name, req := range map[string]*api.QueryUsersRequest{
 		"contains": {Filter: identifier(api.FilterOperationContains, "ann")},

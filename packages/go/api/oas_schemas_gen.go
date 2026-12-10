@@ -149914,11 +149914,14 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //   - `created_at`: RFC3339 timestamp
 //   - `id`: user ID
 //   - `identifier`: the value returned as the user's `identifier`: the property designated by
-//     `x-identifier` in the revision of the schema the user is on. `starts_with`, a case-insensitive
-//     match on the start of the value, is the only operation. Case is folded as for a unique property,
-//     so a value found here is the value sign-in resolves. The value may not be empty or longer than
-//     256 characters, only string values match, and the filter may be given once. An index answers it,
-//     and the users come back ordered by identifier, then `id`: `sorting` cannot be combined with it.
+//     `x-identifier` in the revision of the schema the user is on. Two operations, both ignoring case:
+//     `equals` matches the whole value, so it finds a user by their email, and `starts_with` matches
+//     the start of it. Case is folded as for a unique property, so a value found here is the value
+//     sign-in resolves. The value may not be empty or longer than 256 characters, only string values
+//     match, and the filter may be given once. An identifier is compared on its first 256 characters,
+//     so `equals` with 256 characters also finds a longer identifier that starts with them. An index
+//     answers it, and the users come back ordered by identifier, then `id`: `sorting` cannot be
+//     combined with it. `contains` is not offered, because no index answers it.
 //   - `schema`: the schema the user's attributes satisfy, matched against the value the user carries as
 //     `schema`. Each revision of a schema has its own URL, so `equals` selects the users on one
 //     revision and `not_equals` the users on any other.

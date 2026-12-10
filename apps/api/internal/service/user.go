@@ -826,29 +826,35 @@ func userFilter(f Filter, builtinBases domain.BuiltinSchemaBases) (database.Filt
 
 // identifierSearchTerm reads the term of an identifier filter as the search
 // index holds text (see [domain.SearchText]), refusing an operation it has no
-// comparison for before any schema is read. An empty term is refused too: as a
-// prefix it would select every user with an identifier.
-func identifierSearchTerm(f Filter) (string, error) {
-	if f.Operation != filterOpStartsWith {
-		return "", domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("operation %q is not valid for %s", f.Operation, userFieldIdentifier))
+// comparison for before any schema is read. starts_with matches the start of
+// the text and equals the whole of it; both are one range of the index. An
+// empty term is refused too: as a prefix it would select every user with an
+// identifier.
+func identifierSearchTerm(f Filter) (term string, exact bool, err error) {
+	switch f.Operation {
+	case filterOpStartsWith:
+	case filterOpEquals:
+		exact = true
+	default:
+		return "", false, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("operation %q is not valid for %s", f.Operation, userFieldIdentifier))
 	}
 	value, err := stringFilterValue(f)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if utf8.RuneCountInString(value) > domain.SearchTextMaxRunes {
-		return "", domain.ErrRequestInvalid().
+		return "", false, domain.ErrRequestInvalid().
 			WithDetails(fmt.Sprintf("%s filter value may be at most %d characters", userFieldIdentifier, domain.SearchTextMaxRunes))
 	}
 	term, ok := domain.SearchText(value)
 	if !ok {
-		return "", domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("%s filter value must not be empty", userFieldIdentifier))
+		return "", false, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("%s filter value must not be empty", userFieldIdentifier))
 	}
-	return term, nil
+	return term, exact, nil
 }
 
-// userIdentifierSearch finds users by the start of the identifier their own
-// schema designates, from the search index. Each designated property is one
+// userIdentifierSearch finds users by the start, or the whole, of the
+// identifier their own schema designates, from the search index. Each designated property is one
 // arm, counted only for the users on a schema that designates it, as an
 // identifier lookup is (ADR 058 §5): the same property may carry search text
 // under another schema as a display part, and that is not the user's
@@ -857,7 +863,7 @@ func identifierSearchTerm(f Filter) (string, error) {
 // runs, so the page token and the authz list filter are checked as on any
 // other list.
 func userIdentifierSearch(ctx context.Context, stmts AllStatements, projectID string, f Filter) (*UserSearch, error) {
-	term, err := identifierSearchTerm(f)
+	term, exact, err := identifierSearchTerm(f)
 	if err != nil {
 		return nil, err
 	}
@@ -865,7 +871,7 @@ func userIdentifierSearch(ctx context.Context, stmts AllStatements, projectID st
 	if err != nil {
 		return nil, mapListError(err, "failed to list schemas from database")
 	}
-	search := &UserSearch{ProjectID: projectID, Prefix: term, Arms: make([]UserSearchArm, 0, len(designated))}
+	search := &UserSearch{ProjectID: projectID, Prefix: term, Exact: exact, Arms: make([]UserSearchArm, 0, len(designated))}
 	for _, key := range slices.Sorted(maps.Keys(designated)) {
 		search.Arms = append(search.Arms, UserSearchArm{
 			Key:   domain.AttributeKey(key),

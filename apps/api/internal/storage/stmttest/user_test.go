@@ -411,25 +411,55 @@ func TestUserStatements_ListUsers_Search(t *testing.T) {
 		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, "user_search_unmarked", "alexander@example.com", "Sammy")))
 
 		arm := func(key domain.AttributeKey) service.UserSearchArm { return service.UserSearchArm{Key: key} }
-		search := func(t *testing.T, cursor []byte, limit uint32, term string, arms ...service.UserSearchArm) *database.ListResult[*domain.User] {
+		read := func(t *testing.T, cursor []byte, limit uint32, term string, exact bool, arms ...service.UserSearchArm) *database.ListResult[*domain.User] {
 			t.Helper()
 			prefix, ok := domain.SearchText(term)
 			require.True(t, ok)
 			result, err := d.stmts.ListUsers(unfilteredListCtx(t), &database.ListOptions[domain.UserField]{
 				Filter:     database.Equal(database.Col(domain.UserFieldProjectID), projectID),
 				Pagination: database.Page[domain.UserField]{Limit: limit, Cursor: cursor},
-			}, service.UserQueryOptions{Search: &service.UserSearch{ProjectID: projectID, Prefix: prefix, Arms: arms}})
+			}, service.UserQueryOptions{Search: &service.UserSearch{ProjectID: projectID, Prefix: prefix, Exact: exact, Arms: arms}})
 			require.NoError(t, err)
 			return result
+		}
+		search := func(t *testing.T, cursor []byte, limit uint32, term string, arms ...service.UserSearchArm) *database.ListResult[*domain.User] {
+			t.Helper()
+			return read(t, cursor, limit, term, false, arms...)
 		}
 		ids := func(t *testing.T, term string, arms ...service.UserSearchArm) []string {
 			t.Helper()
 			return userIDs(search(t, nil, 0, term, arms...).Items)
 		}
+		exactIDs := func(t *testing.T, term string, arms ...service.UserSearchArm) []string {
+			t.Helper()
+			return userIDs(read(t, nil, 0, term, true, arms...).Items)
+		}
 
 		t.Run("MatchesTheStartIgnoringCase", func(t *testing.T) {
 			assert.Equal(t, []string{"user_search_alex"}, ids(t, "ALEX", arm("email")))
 			assert.Empty(t, ids(t, "example", arm("email")), "a prefix search does not match inside a value")
+		})
+		// An exact search reads the one text, so a longer value that starts
+		// with the term is not a match.
+		t.Run("ExactMatchesTheWholeTextIgnoringCase", func(t *testing.T) {
+			assert.Equal(t, []string{"user_search_alex"}, exactIDs(t, "ALEX@example.COM", arm("email")))
+			assert.Equal(t, []string{"user_search_ss"}, exactIDs(t, "STRASSE@example.com", arm("email")))
+			assert.Empty(t, exactIDs(t, "alex", arm("email")), "an exact search does not match a prefix")
+			assert.Empty(t, exactIDs(t, "alex@example.co", arm("email")))
+			assert.Equal(t, []string{"user_search_alex", "user_search_uml"}, exactIDs(t, "Sam", arm("name")), "equal texts order by user id")
+		})
+		t.Run("ExactPagesThroughEqualTexts", func(t *testing.T) {
+			var got []string
+			var cursor []byte
+			for range 5 {
+				page := read(t, cursor, 1, "sam", true, arm("name"))
+				got = append(got, userIDs(page.Items)...)
+				cursor = page.NextCursor
+				if len(cursor) == 0 {
+					break
+				}
+			}
+			assert.Equal(t, []string{"user_search_alex", "user_search_uml"}, got)
 		})
 		t.Run("ReadsOnlyTheNamedKey", func(t *testing.T) {
 			assert.Equal(t, []string{"user_search_sam"}, ids(t, "sam@", arm("email")))
