@@ -36,7 +36,15 @@ export interface FakeProject {
  * Serves a fresh project's metadata and JWKS through a stubbed `fetch`. Each call names new
  * hosts, so the JWKS cache of one test never serves another.
  */
-export function fakeProject(options: { metadataStatus?: number } = {}): FakeProject {
+export function fakeProject(
+  options: {
+    metadataStatus?: number;
+    /**
+     * Answers the server's decision calls, under `<back-channel base>/api/v1/decisions`.
+     */
+    decisions?: (url: string, init: RequestInit | undefined) => Response | Promise<Response>;
+  } = {},
+): FakeProject {
   const n = ++counter;
   const issuer = `https://auth-${n}.shop.test/oauth/proj_${n}`;
   const backChannel = `https://zitadel-${n}.test/oauth/proj_${n}`;
@@ -45,9 +53,12 @@ export function fakeProject(options: { metadataStatus?: number } = {}): FakeProj
   const metadataUrl = `https://auth-${n}.shop.test/.well-known/oauth-authorization-server/oauth/proj_${n}`;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string | URL | Request) => {
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       fetched.push(url);
+      if (options.decisions && url.startsWith(`https://zitadel-${n}.test/api/v1/decisions`)) {
+        return options.decisions(url, init);
+      }
       if (url === metadataUrl) {
         return options.metadataStatus
           ? new Response("down", { status: options.metadataStatus })
@@ -56,7 +67,12 @@ export function fakeProject(options: { metadataStatus?: number } = {}): FakeProj
       if (url === `${backChannel}/jwks`) {
         return Response.json({
           keys: [
-            { ...keys.publicKey.export({ format: "jwk" }), kid: "k1", alg: "EdDSA", use: "sig" },
+            {
+              ...keys.publicKey.export({ format: "jwk" }),
+              kid: "k1",
+              alg: "EdDSA",
+              use: "sig",
+            },
           ],
         });
       }
