@@ -207,7 +207,7 @@
         "operationId": "createUser",
         "x-zitadel-cli": "user create",
         "summary": "Create a user",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
         "tags": [
           "Users"
         ],
@@ -228,7 +228,15 @@
           {
             "name": "team_id",
             "in": "query",
-            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\neither way. The owning team is reported on reads as\n`metadata.lifecycle_owner_team_id` and cannot be set through this API.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\nThe team must be active, or the request answers `400`.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\nunless `lifecycle_owner_team_id` names a team. The owning team is\nreported on reads as `metadata.lifecycle_owner_team_id`.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "schema": {
+              "$ref": "#/components/schemas/team-id"
+            }
+          },
+          {
+            "name": "lifecycle_owner_team_id",
+            "in": "query",
+            "description": "Makes this team the owner of the new user's lifecycle, and the user an\nactive member of it. Omit it to create a self-owned user.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nA team that owns a user's lifecycle decides when the account ends:\ndeactivating the team deactivates the user and ends their memberships\nin every team. A self-owned user survives the teams they belong to.\n\nThe team must be active. With `team_id` as well, both name the same\nteam, or the request answers `400`: a user is created into one team.\nThe owner is set here only and no operation changes it afterwards.\n",
             "schema": {
               "$ref": "#/components/schemas/team-id"
             }
@@ -256,7 +264,7 @@
             }
           },
           "400": {
-            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
+            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no active team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -8668,7 +8676,7 @@
         "operationId": "listPolicies",
         "x-zitadel-cli": "policy list",
         "summary": "List policies",
-        "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The list is ordered by `created_at` (first publish) and then\n`id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
+        "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. The list is ordered by `created_at` (first\npublish) and then `id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -8741,7 +8749,7 @@
       "post": {
         "operationId": "publishPolicy",
         "summary": "Publish a policy",
-        "description": "Publishes one policy of the project as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The first publish records a `policy.created` event and every\nlater one a `policy.updated` event.\n\nThe request is typed by `policy`. An unknown policy name or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe template of the policy then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
+        "description": "Publishes one policy of the project as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. The first publish records a `policy.created`\nevent and every later one a `policy.updated` event.\n\nThe request is typed by `policy`. An unknown policy name or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe template of the policy then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
         "tags": [
           "Policies"
         ],
@@ -8839,7 +8847,7 @@
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for one operation, such as setting a password.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -8975,7 +8983,7 @@
         "operationId": "getPolicy",
         "x-zitadel-cli": "policy get",
         "summary": "Get a policy by ID",
-        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -9110,7 +9118,7 @@
       "post": {
         "operationId": "createRelease",
         "summary": "Create a release",
-        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
+        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enabled: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
         "tags": [
           "Releases"
         ],
@@ -9425,7 +9433,7 @@
         "operationId": "buildRelease",
         "x-zitadel-cli": "deploy",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. A handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -23275,7 +23283,9 @@
         "type": "string",
         "description": "The name of a policy; the policy catalog lists them.",
         "enum": [
+          "authentication",
           "client_admission",
+          "factor_enrollment",
           "password",
           "sign_up"
         ]
@@ -23333,6 +23343,76 @@
         "pattern": "^polrev_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
+      },
+      "authentication-policy-name": {
+        "title": "AuthenticationPolicyName",
+        "type": "string",
+        "description": "The name of the authentication policy.",
+        "enum": [
+          "authentication"
+        ]
+      },
+      "authentication-config": {
+        "title": "AuthenticationPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "mfa_enabled": {
+            "type": "boolean",
+            "description": "Whether a session has to prove at least two different factor types.\n"
+          }
+        }
+      },
+      "authentication-policy": {
+        "title": "AuthenticationPolicy",
+        "type": "object",
+        "description": "One revision of a project's `authentication` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/authentication-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
       },
       "client-admission-policy-name": {
         "title": "ClientAdmissionPolicyName",
@@ -23398,6 +23478,85 @@
           "config": {
             "readOnly": true,
             "$ref": "#/components/schemas/client-admit-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
+      },
+      "factor-enrollment-policy-name": {
+        "title": "FactorEnrollmentPolicyName",
+        "type": "string",
+        "description": "The name of the factor enrollment policy.",
+        "enum": [
+          "factor_enrollment"
+        ]
+      },
+      "factor-enrollment-config": {
+        "title": "FactorEnrollmentPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of a `factor_enrollment` policy: how a user enrolls an\nauthentication method. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "first_enrollment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ],
+            "description": "Whether a user needs an administrator to enroll the first method of a\nfactor type. `none`: the user needs no administrator.\n"
+          },
+          "factor_enrollment_link_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many seconds an enrollment link is valid after an administrator\nissues it.\n"
+          }
+        }
+      },
+      "factor-enrollment-policy": {
+        "title": "FactorEnrollmentPolicy",
+        "type": "object",
+        "description": "One revision of a project's `factor_enrollment` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/factor-enrollment-config"
           },
           "created_at": {
             "type": "string",
@@ -23575,7 +23734,13 @@
         "description": "One revision of a policy of a project, typed by `policy`.\n`id` is shared by every revision of the policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy"
           },
           {
             "$ref": "#/components/schemas/password-set-policy"
@@ -23587,7 +23752,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy",
             "client_admission": "#/components/schemas/client-admit-policy",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy",
             "password": "#/components/schemas/password-set-policy",
             "sign_up": "#/components/schemas/user-create-policy"
           }
@@ -23619,6 +23786,24 @@
           }
         }
       },
+      "authentication-policy-input": {
+        "title": "AuthenticationPolicyInput",
+        "type": "object",
+        "description": "A publish of the authentication policy, which sets what a session has to\nprove.\n",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/authentication-config"
+          }
+        }
+      },
       "client-admit-policy-input": {
         "title": "ClientAdmitPolicyInput",
         "type": "object",
@@ -23634,6 +23819,24 @@
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
+          }
+        }
+      },
+      "factor-enrollment-policy-input": {
+        "title": "FactorEnrollmentPolicyInput",
+        "type": "object",
+        "description": "A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/factor-enrollment-config"
           }
         }
       },
@@ -23678,7 +23881,13 @@
         "description": "One publish of a policy of the project. `policy` selects\nthe template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each policy accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy-input"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy-input"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy-input"
           },
           {
             "$ref": "#/components/schemas/password-set-policy-input"
@@ -23690,7 +23899,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy-input",
             "client_admission": "#/components/schemas/client-admit-policy-input",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy-input",
             "password": "#/components/schemas/password-set-policy-input",
             "sign_up": "#/components/schemas/user-create-policy-input"
           }
@@ -28656,6 +28867,10 @@
           "attributes": {
             "type": "object",
             "additionalProperties": true
+          },
+          "lifecycle_owner_team_id": {
+            "type": "string",
+            "description": "The team that owns the user's lifecycle, set when the user was created\nwith `lifecycle_owner_team_id`. Absent for a self-owned user.\n"
           }
         }
       },

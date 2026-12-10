@@ -38,10 +38,14 @@ func (o *DeleteUserAction) Prepare(_ context.Context) error {
 }
 
 func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	exists, err := stmts.UserExists(ctx, o.ProjectID, o.UserID)
-	if err != nil {
+	// The user's row is held before the last-owner check, so no membership
+	// is added between the check and the delete.
+	err := stmts.LockUserForDelete(ctx, o.ProjectID, o.UserID)
+	_, missing := errors.AsType[*database.NoRowFoundError](err)
+	if err != nil && !missing {
 		return domain.ErrInternal(err).WithMessage("failed to delete user")
 	}
+	exists := !missing
 	// A missing user stays the idempotent success below, and deletes nothing,
 	// so there is no owner to keep. The check runs first: DeleteUserByID
 	// drops the membership edges it reads.

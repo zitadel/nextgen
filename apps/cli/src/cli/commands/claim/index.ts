@@ -414,8 +414,8 @@ export default class Claim extends Telemetered(ChangeCommand) {
             flags: { noOpen: flags.noOpen, timeout: flags.timeout },
           });
     const projectId = prompted?.projectId ?? this.environment.require("ZITADEL_PROJECT_ID");
-    const localSecret = (await Project.at(this.cwd).hasSecret())
-      ? await Project.at(this.cwd).secret()
+    const localSecret = (await Project.at(this.folder).hasSecret())
+      ? await Project.at(this.folder).secret()
       : undefined;
     const localRecord = localSecret?.data.project_id === projectId ? localSecret : undefined;
 

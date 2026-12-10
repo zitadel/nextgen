@@ -77,7 +77,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async preview({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: true,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -89,7 +89,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     const { plan, breaking, notes } = await this.planned(upgrader);
     const result = await upgrader.apply(plan);
     const refresh =
-      result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())
+      result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())
         ? "skipped"
         : "planned";
 
@@ -158,7 +158,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: false,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -348,7 +348,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     result: UpgradeResult,
     noTelemetry: boolean,
   ): Promise<"done" | "issues" | "failed" | "planned" | "skipped"> {
-    if (result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())) {
+    if (result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())) {
       return "skipped";
     }
 

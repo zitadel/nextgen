@@ -10,7 +10,6 @@ import {
 import { createZitadelClient, DeploymentService, OriginService } from "@/lib/backend";
 import { Consent } from "@/lib/consent";
 import { errorMessage, isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
 import { callbackUriFor } from "@/lib/idp";
 import type { CommandResult } from "@/cli/core";
 import { Orca, createOrca, issuerFromPort } from "@/lib/orca";
@@ -49,6 +48,7 @@ type Deps = Pick<
   | "cliVersion"
   | "consent"
   | "cwd"
+  | "folder"
   | "dryRun"
   | "realRun"
   | "recoverAt"
@@ -134,16 +134,16 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         hint: "Pass --dev-port with the port the app should run on.",
       });
     }
-    const source = await Project.at(this.deps.cwd).server();
+    const source = await Project.at(this.deps.folder).server();
     const moving = this.deps.ui.begin(
       `Moving the app to ${issuerFromPort(devPort)}${this.deps.dryRun ? " (dry run)" : ""}`,
     );
     try {
       const orca = createOrca(LocalRuntime.DIR);
-      const context = await loadPatchContext(this.deps.cwd, orca, this.deps.cliVersion);
+      const context = await loadPatchContext(this.deps.folder, orca, this.deps.cliVersion);
       const previousIssuer = context.issuer;
       const issuer = issuerFromPort(devPort);
-      const secret = await Project.at(this.deps.cwd).secret();
+      const secret = await Project.at(this.deps.folder).secret();
       const moved = previousIssuer !== issuer;
       const ssoProviders = moved
         ? await ZitadelConfig.loadKinds(new DiskStore(this.deps.cwd), ["connections"]).then(
@@ -204,7 +204,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         },
         previousIssuer,
         {
-          cwd: this.deps.cwd,
+          folder: this.deps.folder,
           dryRun: this.deps.dryRun,
           force: false,
         },
@@ -221,9 +221,9 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
             preview_origins: rewrite(secret.data.preview_origins),
           })
           .write();
-        const manifest = await Orca.readManifest(this.deps.cwd);
+        const manifest = await Orca.readManifest(this.deps.folder);
         if (manifest !== undefined) {
-          await updateScaffold(this.deps.cwd, {
+          await updateScaffold(this.deps.folder, {
             ...manifest,
             dev_port: devPort,
           });
@@ -317,7 +317,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
             )
           : previousIssuer;
       const staleOrigin = replacing ? removal : undefined;
-      if ((await Folder.of(this.deps.cwd).stat(RECOVERY_ENV_FILE)) === undefined) {
+      if ((await this.deps.folder.stat(RECOVERY_ENV_FILE)) === undefined) {
         this.deps.recoverAt(source);
       }
       const cleanup =

@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import {
   DEFAULT_FLOW_CONFIG_PATH,
   DEFAULT_SCHEMA_CONFIG_PATH,
@@ -480,6 +481,11 @@ export type SetupServices = Readonly<{
    * The project's directory.
    */
   cwd: string;
+
+  /**
+   * The project's folder, which every file the steps read or write is confined to.
+   */
+  folder: Folder;
 
   /**
    * The run's environment variables.

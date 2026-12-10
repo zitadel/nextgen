@@ -8,9 +8,10 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { AddDepOp } from "@/lib/orca/patchers/rule/file-writer/ops/add-dep";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 function workspaceIn(cwd: string) {
-  return new Workspace({ cwd, dryRun: false, force: false });
+  return new Workspace({ folder: Folder.of(cwd), dryRun: false, force: false });
 }
 
 async function nextOf(

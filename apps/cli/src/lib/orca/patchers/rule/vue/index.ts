@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
@@ -56,8 +57,8 @@ export class VuePatcher extends AbstractRulePatcher implements ViteSupport {
     return buildViteProxyOp(devPort, server, previousPort);
   }
 
-  protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
-    await assertMountsRootComponent(cwd, await viteEntry(cwd), ROOT);
+  protected override async preflight(_ctx: PatchContext, folder: Folder): Promise<void> {
+    await assertMountsRootComponent(folder, await viteEntry(folder), ROOT);
   }
 
   protected devPortOps(ctx: PatchContext, previousPort: number | undefined): FileOp[] {

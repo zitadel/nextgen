@@ -136,7 +136,7 @@ export class SchemaCheck extends AbstractSanityCheck {
    * @throws When a file cannot be read.
    */
   private async inspect(ctx: CheckContext): Promise<Inspection> {
-    const store = new DiskStore(ctx.cwd);
+    const store = new DiskStore(ctx.folder.rootDir);
     const config = await ZitadelConfig.loadUnchecked(store);
     return {
       store,
@@ -186,10 +186,13 @@ export class SchemaCheck extends AbstractSanityCheck {
    */
   private async deployedConnections(ctx: CheckContext): Promise<ReadonlySet<string> | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
+      const secret = await Project.at(ctx.folder).secret();
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: await LocalRuntime.addressFor(ctx.cwd, await Project.at(ctx.cwd).server()),
+        baseUrl: await LocalRuntime.addressFor(
+          ctx.folder.rootDir,
+          await Project.at(ctx.folder).server(),
+        ),
         token: secret.data.project_secret,
         signal: ctx.signal,
       });

@@ -57,6 +57,7 @@ import {
   keepLinkPress,
 } from "@/features/users/components/columns-context-menu";
 import { TeamCell } from "@/features/users/components/team-cell";
+import { AddToTeamDialog } from "@/features/teams/components/add-member-dialog";
 import { UserRowActions } from "@/features/users/components/user-row-actions";
 
 /** The filter's earlier `Latest only` choice; the newest revision is picked by its id now. */
@@ -132,6 +133,10 @@ function UsersScreen() {
 
   const [columns, setColumns] = useState(loaded.columns);
   const [teamsExpanded, setTeamsExpanded] = useState(loaded.teamsExpanded);
+  // The user the Add to team dialog is for. It outlives the dialog's closing,
+  // so the dialog stays mounted and animates out.
+  const [teamCandidate, setTeamCandidate] = useState<{ id: string; name: string }>();
+  const [addingToTeam, setAddingToTeam] = useState(false);
   useEffect(() => {
     setColumns(loaded.columns);
     setTeamsExpanded(loaded.teamsExpanded);
@@ -377,6 +382,10 @@ function UsersScreen() {
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
+                        onAddToTeam={() => {
+                          setTeamCandidate({ id: user.id, name: user.name });
+                          setAddingToTeam(true);
+                        }}
                         onDeleted={() => router.invalidate()}
                       />
                     </ResourceMenuCell>
@@ -389,6 +398,15 @@ function UsersScreen() {
       </ColumnsContextMenu>
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />
+      {/* One dialog for the list, opened by a row's menu. */}
+      {teamCandidate && (
+        <AddToTeamDialog
+          user={teamCandidate}
+          open={addingToTeam}
+          onOpenChange={setAddingToTeam}
+          onAdded={() => router.invalidate()}
+        />
+      )}
     </Page>
   );
 }

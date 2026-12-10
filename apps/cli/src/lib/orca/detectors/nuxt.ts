@@ -1,6 +1,5 @@
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
-import { File } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -23,28 +22,28 @@ export class NuxtDetector implements Detector {
   readonly versionPackage = "nuxt";
   readonly versionFloor = "4";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, this.versionPackage)) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const appDir = await detectSrcDir(cwd);
-    const devPort = await detectDevPort(cwd, pkg);
+    const appDir = await detectSrcDir(folder);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "nuxt", appDir, devPort, url: issuerFromPort(devPort) };
   }
 }
 
-async function detectSrcDir(cwd: string): Promise<string> {
-  if (await dirExists(join(cwd, "app"))) {
+async function detectSrcDir(folder: Folder): Promise<string> {
+  if (await dirExists(folder, "app")) {
     return "app";
   }
   for (const dir of ["assets", "layouts", "middleware", "pages", "plugins"]) {
-    if (await dirExists(join(cwd, dir))) {
+    if (await dirExists(folder, dir)) {
       return ".";
     }
   }
@@ -52,20 +51,19 @@ async function detectSrcDir(cwd: string): Promise<string> {
 }
 
 /**
- * Whether `path` is a folder.
+ * Whether a folder is at `path`. A link to a folder counts as one, and so does a link that
+ * leaves the project: the layout is the user's own, and the link is only looked at, never read
+ * through. A link to a file inside the project does not count.
  *
- * @param path - The path to look at.
- * @returns Whether a folder is there.
+ * @param folder - The folder the path is in.
+ * @param path - The path to look at, relative to the folder.
+ * @returns Whether a folder, or a link that is not to a file, is there.
  */
-async function dirExists(path: string): Promise<boolean> {
-  return File.of(path)
-    .stat()
-    .then(
-      (entry) => {
-        return entry?.isDirectory === true;
-      },
-      () => {
-        return false;
-      },
-    );
+async function dirExists(folder: Folder, path: string): Promise<boolean> {
+  // shortcut: a broken link that leaves the project, or one to a file outside it, counts as a
+  // folder. Setup then fails. This is accepted as too rare to handle.
+  const entry = await folder.stat(path).catch(() => {
+    return undefined;
+  });
+  return entry?.isDirectory === true || (entry?.isLink === true && !entry.isFile);
 }

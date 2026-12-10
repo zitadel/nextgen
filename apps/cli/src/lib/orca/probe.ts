@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { isErrno } from "@/lib/errno";
-import { File, type FolderEntry } from "@/lib/folder";
+import { File, type Folder, type FolderEntry } from "@/lib/folder";
 
 /** The failures that mean a path may not be looked at, which a probe reads as nothing there. */
 const UNREADABLE: ReadonlyArray<string> = ["ELINK", "EACCES", "EPERM", "ELOOP"];
@@ -12,14 +12,14 @@ const UNREADABLE: ReadonlyArray<string> = ["ELINK", "EACCES", "EPERM", "ELOOP"];
  * wherever it points. A path that may not be looked at, a link loop or a link the folder refuses
  * counts as absent, never as a failure.
  *
- * @param cwd - The project folder.
- * @param path - A path relative to `cwd`.
+ * @param folder - The project folder.
+ * @param path - A path relative to the folder.
  * @returns What the entry is, or `undefined` when nothing is there or it may not be looked at.
  * @throws Any other failure to look.
  */
-export async function probe(cwd: string, path: string): Promise<FolderEntry | undefined> {
+export async function probe(folder: Folder, path: string): Promise<FolderEntry | undefined> {
   try {
-    return await File.of(join(cwd, path)).stat();
+    return await File.of(join(folder.rootDir, path)).stat();
   } catch (error) {
     if (
       UNREADABLE.some((code) => {

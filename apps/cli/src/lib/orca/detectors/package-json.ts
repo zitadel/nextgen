@@ -16,8 +16,8 @@ export type { PackageJson } from "@/lib/pm";
  * @returns The parsed file.
  * @throws When there is none, or it is not a JSON object.
  */
-export async function readPackageJson(dir: string): Promise<PackageJson> {
-  return PM.manifest(dir);
+export async function readPackageJson(folder: Folder): Promise<PackageJson> {
+  return PM.manifest(folder);
 }
 
 /**
@@ -165,7 +165,7 @@ async function isWorkspaceRoot(dir: string): Promise<boolean> {
   ) {
     return true;
   }
-  const pkg = await readPackageJson(dir).catch(() => {
+  const pkg = await readPackageJson(Folder.of(dir)).catch(() => {
     return undefined;
   });
   return pkg?.workspaces !== undefined && pkg.workspaces !== null;

@@ -4,7 +4,7 @@ import { LocalRuntime } from "@/lib/server";
 import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { CANCELLED } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { createOrca, Orca } from "@/lib/orca";
@@ -31,7 +31,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * `.env.development.local`) when the framework or its patcher cannot be
  * resolved, so an orphaned/partial project can still be cleaned up.
  */
-async function resolveEjectActions(cwd: string): Promise<EjectActions> {
+async function resolveEjectActions(folder: Folder): Promise<EjectActions> {
   const fallback: EjectActions = {
     markedFiles: [],
     rootConfigFiles: ["zitadel.json"],
@@ -42,12 +42,12 @@ async function resolveEjectActions(cwd: string): Promise<EjectActions> {
     guidanceFiles: ["AGENTS.md", "README.md"],
   };
   const orca = createOrca(LocalRuntime.DIR);
-  const framework = await orca.tryDetect(cwd);
+  const framework = await orca.tryDetect(folder);
   if (!framework) {
     return fallback;
   }
   try {
-    const config = await Project.at(cwd).configOrEmpty();
+    const config = await Project.at(folder).configOrEmpty();
     return orca.patcherFor(framework.id).artifacts({
       framework,
       rendererId: config.rendererId,
@@ -83,22 +83,24 @@ type Ejection = {
  * counts as absent, and a file it may not read as one the user owns, so an ejection never stops
  * halfway through its removals.
  *
- * @param cwd - The project directory.
+ * @param folder - The project folder.
  * @param permit - `"plan"` to only report, or the consent to remove.
  * @returns What was removed, preserved and backed up.
  */
-async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejection> {
+async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<Ejection> {
   const dryRun = permit === "plan";
   if (!dryRun) {
     Consent.assert(permit);
   }
-  const [actions, packageManager] = await Promise.all([resolveEjectActions(cwd), PM.detect(cwd)]);
-  const folder = Folder.of(cwd);
   const present = async (rel: string) => {
     return folder.stat(rel).catch(() => {
       return undefined;
     });
   };
+  const [actions, packageManager] = await Promise.all([
+    resolveEjectActions(folder),
+    PM.detect(folder.rootDir),
+  ]);
   const removed: string[] = [];
   const preserved: string[] = [];
   const backedUp: string[] = [];
@@ -397,7 +399,7 @@ export default class Eject extends Telemetered(
 
     return ejected(
       this.cwd,
-      await ejectProject(this.cwd, "plan"),
+      await ejectProject(this.folder, "plan"),
       dir,
       setItUp,
       await this.again("eject", {
@@ -422,7 +424,7 @@ export default class Eject extends Telemetered(
       name: "remove the managed files and local state",
       message: "Remove the managed files and local Zitadel state?",
       apply: async (consent) => {
-        return ejected(this.cwd, await ejectProject(this.cwd, consent), dir, setItUp);
+        return ejected(this.cwd, await ejectProject(this.folder, consent), dir, setItUp);
       },
     });
 

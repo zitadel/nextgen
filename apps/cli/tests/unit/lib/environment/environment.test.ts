@@ -10,6 +10,7 @@ import { Environment } from "@/lib/environment";
 import { ZitadelRuntime } from "@/lib/server";
 import type { Questions } from "@/lib/ui";
 import { thrownBy } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 vi.mock("@clack/prompts", () => ({
   text: vi.fn(),
@@ -64,7 +65,7 @@ async function writeSecret(dir: string): Promise<void> {
 }
 
 const resolve = (dir: string, input: Partial<Parameters<typeof Environment.resolve>[0]> = {}) =>
-  Environment.resolve({ cwd: dir, env: {}, servers: ZitadelRuntime, ...input });
+  Environment.resolve({ folder: Folder.of(dir), env: {}, servers: ZitadelRuntime, ...input });
 
 /** {@link resolve} from a shell in `dir`, the directory a relative `--env-file` is read from. */
 async function resolveFromDir(
@@ -165,7 +166,7 @@ describe("Environment.resolve", () => {
       vi.spyOn(process, "cwd").mockReturnValue(dir);
 
       const environment = await Environment.resolve({
-        cwd: join(dir, "app"),
+        folder: Folder.of(join(dir, "app")),
         env: {},
         servers: ZitadelRuntime,
         envFile: "staging.env",
@@ -595,7 +596,7 @@ describe("Environment.bound", () => {
     await write(dir, ".env.scratch.local", { ZITADEL_URL: "https://b.example" });
     await write(dir, ".env.local", { ZITADEL_PROJECT_ID: "proj_local" });
 
-    const bound = await Environment.bound(dir);
+    const bound = await Environment.bound(Folder.of(dir));
 
     expect(bound.map((entry) => [entry.name, entry.file])).toEqual([
       ["development", ".env.development.local"],

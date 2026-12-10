@@ -12,6 +12,7 @@ const rosie = vi.hoisted(() => ({ agents: vi.fn() }));
 vi.mock("rosie-skills", () => rosie);
 
 import { Skills } from "@/lib/skills";
+import { Folder } from "@/lib/folder";
 
 const CLAUDE = { name: "claude", display: "Claude Code", detected: true, installPath: "/x" };
 
@@ -47,7 +48,7 @@ describe("Skills.dirs", () => {
   it("adds to the folder most agents read when Claude Code is nowhere", async ({
     other: project,
   }) => {
-    expect(await Skills.dirs(project)).toEqual([".agents/skills"]);
+    expect(await Skills.dirs(Folder.of(project))).toEqual([".agents/skills"]);
   });
 
   it("adds to Claude Code's folder too when Claude Code is installed", async ({
@@ -55,7 +56,7 @@ describe("Skills.dirs", () => {
   }) => {
     rosie.agents.mockResolvedValue([CLAUDE]);
 
-    expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
+    expect(await Skills.dirs(Folder.of(project))).toEqual([".agents/skills", ".claude/skills"]);
   });
 
   it("still adds to the folder most agents read when agent detection fails", async ({
@@ -63,13 +64,13 @@ describe("Skills.dirs", () => {
   }) => {
     rosie.agents.mockRejectedValue(new Error("boom"));
 
-    expect(await Skills.dirs(project)).toEqual([".agents/skills"]);
+    expect(await Skills.dirs(Folder.of(project))).toEqual([".agents/skills"]);
   });
 
   it("adds to Claude Code's folder too when the project has one", async ({ other: project }) => {
     await mkdir(join(project, ".claude"));
 
-    expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
+    expect(await Skills.dirs(Folder.of(project))).toEqual([".agents/skills", ".claude/skills"]);
   });
 });
 
@@ -83,7 +84,7 @@ describe("Skills.add", () => {
 
     await Skills.add({
       packageRoot,
-      projectDir: project,
+      folder: Folder.of(project),
       skills: ["zitadel-cli"],
       dirs: [".agents/skills"],
     });
@@ -103,7 +104,7 @@ describe("Skills.add", () => {
 
     await Skills.add({
       packageRoot,
-      projectDir: project,
+      folder: Folder.of(project),
       skills: ["zitadel-cli"],
       dirs: [".claude/skills"],
     });
