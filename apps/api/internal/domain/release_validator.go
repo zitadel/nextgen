@@ -168,6 +168,12 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 	return nil
 }
 
+// PolicyMFAEnabled reads mfa_enabled from an authentication policy revision.
+func PolicyMFAEnabled(authentication *Policy) (bool, error) {
+	mfaEnabled, _, err := releaseMFASettings([]*Policy{authentication})
+	return mfaEnabled, err
+}
+
 // releaseMFASettings reads mfa_enabled from the authentication policy and
 // first_enrollment from the factor_enrollment policy. A release without the
 // policy leaves the setting at its zero value.
