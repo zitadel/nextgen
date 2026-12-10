@@ -77144,8 +77144,9 @@ type ImportUser struct {
 	// The source's own id for the user, such as the primary key of its users table. The import is
 	// idempotent by it.
 	ID string `json:"id"`
-	// The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.
-	Schema string `json:"schema"`
+	// The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it. Leave it
+	// out for the user schema the project's login config signs the source application's users up with.
+	Schema OptString `json:"schema"`
 	// The user's schema-defined content, validated against `schema`. On an update they replace the user's
 	// attributes.
 	Attributes ImportUserAttributes `json:"attributes"`
@@ -77162,7 +77163,7 @@ func (s *ImportUser) GetID() string {
 }
 
 // GetSchema returns the value of Schema.
-func (s *ImportUser) GetSchema() string {
+func (s *ImportUser) GetSchema() OptString {
 	return s.Schema
 }
 
@@ -77192,7 +77193,7 @@ func (s *ImportUser) SetID(val string) {
 }
 
 // SetSchema sets the value of Schema.
-func (s *ImportUser) SetSchema(val string) {
+func (s *ImportUser) SetSchema(val OptString) {
 	s.Schema = val
 }
 
@@ -77384,6 +77385,7 @@ type ImportUsersErrorResponse struct {
 	Internal                    Internal
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
+	RelNotFound                 RelNotFound
 	ReqInvalid                  ReqInvalid
 	AttSSOStateInvalid          AttSSOStateInvalid
 	Unavailable                 Unavailable
@@ -77415,6 +77417,7 @@ const (
 	InternalImportUsersErrorResponse                    ImportUsersErrorResponseType = "internal"
 	NotImplementedImportUsersErrorResponse              ImportUsersErrorResponseType = "not_implemented"
 	ProjLastOwnerImportUsersErrorResponse               ImportUsersErrorResponseType = "proj.last_owner"
+	RelNotFoundImportUsersErrorResponse                 ImportUsersErrorResponseType = "rel.not_found"
 	ReqInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "req.invalid"
 	AttSSOStateInvalidImportUsersErrorResponse          ImportUsersErrorResponseType = "att.sso_state_invalid"
 	UnavailableImportUsersErrorResponse                 ImportUsersErrorResponseType = "unavailable"
@@ -77479,6 +77482,11 @@ func (s ImportUsersErrorResponse) IsNotImplemented() bool {
 // IsProjLastOwner reports whether ImportUsersErrorResponse is ProjLastOwner.
 func (s ImportUsersErrorResponse) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerImportUsersErrorResponse
+}
+
+// IsRelNotFound reports whether ImportUsersErrorResponse is RelNotFound.
+func (s ImportUsersErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundImportUsersErrorResponse
 }
 
 // IsReqInvalid reports whether ImportUsersErrorResponse is ReqInvalid.
@@ -77758,6 +77766,27 @@ func (s ImportUsersErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) 
 func NewProjLastOwnerImportUsersErrorResponse(v ProjLastOwner) ImportUsersErrorResponse {
 	var s ImportUsersErrorResponse
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetRelNotFound sets ImportUsersErrorResponse to RelNotFound.
+func (s *ImportUsersErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundImportUsersErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if ImportUsersErrorResponse is RelNotFound.
+func (s ImportUsersErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundImportUsersErrorResponse returns new ImportUsersErrorResponse from RelNotFound.
+func NewRelNotFoundImportUsersErrorResponse(v RelNotFound) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetRelNotFound(v)
 	return s
 }
 

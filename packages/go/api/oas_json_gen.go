@@ -122948,8 +122948,10 @@ func (s *ImportUser) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
-		e.FieldStart("schema")
-		e.Str(s.Schema)
+		if s.Schema.Set {
+			e.FieldStart("schema")
+			s.Schema.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("attributes")
@@ -123011,11 +123013,9 @@ func (s *ImportUser) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "schema":
-			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := d.Str()
-				s.Schema = string(v)
-				if err != nil {
+				s.Schema.Reset()
+				if err := s.Schema.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -123079,7 +123079,7 @@ func (s *ImportUser) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -123692,6 +123692,22 @@ func (s ImportUsersErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case RelNotFoundImportUsersErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidImportUsersErrorResponse:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -123972,6 +123988,9 @@ func (s *ImportUsersErrorResponse) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerImportUsersErrorResponse
 					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundImportUsersErrorResponse
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidImportUsersErrorResponse
 					found = true
@@ -124066,6 +124085,10 @@ func (s *ImportUsersErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ProjLastOwnerImportUsersErrorResponse:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundImportUsersErrorResponse:
+		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidImportUsersErrorResponse:
