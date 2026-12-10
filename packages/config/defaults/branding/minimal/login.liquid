@@ -66,7 +66,7 @@
     {% if errors and errors.size > 0 %}
       {% for err in errors %}
         {% if err | formLevelError %}
-          <zl-alert data-zl-step-error{% if err.props.heading %} heading="{{ err.props.heading }}"{% endif %}>{{ err.props.words }}
+          <zl-alert data-zl-step-error{% if err.props.heading %} heading="{{ err.props.heading }}"{% endif %}>{{ err.props.text }}
             {%- if err.detail %}<span slot="detail">{{ err.detail }}</span>{% endif -%}
             {%- if err.uri %}<a slot="link" href="{{ err.uri }}" target="_blank" rel="noopener noreferrer">{{ "error.more_info" | t }}</a>{% endif -%}
           </zl-alert>

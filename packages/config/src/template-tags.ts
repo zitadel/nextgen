@@ -14,6 +14,24 @@ export const MANDATORY_GATES_TAG = "mandatory_gates";
  */
 export const ATOM_TAG = "atom";
 
+/** The atoms `{% atom %}` can draw. A test in `@zitadel/components` keeps it complete. */
+export const ATOM_NAMES: readonly string[] = [
+  "zl-account",
+  "zl-alert",
+  "zl-avatar",
+  "zl-button",
+  "zl-card",
+  "zl-checkbox",
+  "zl-consent",
+  "zl-field",
+  "zl-icon",
+  "zl-page-shell",
+  "zl-passkey",
+  "zl-pill",
+  "zl-select",
+  "zl-sso-providers",
+];
+
 /**
  * Custom Liquid tags the login orchestrator registers beyond the standard
  * set. Validators must register them (as no-ops) or parsing valid templates

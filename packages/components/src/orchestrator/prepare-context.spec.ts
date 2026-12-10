@@ -1402,7 +1402,7 @@ describe("prepareContext: messages and errors", () => {
       }),
     );
 
-    expect(prepared.errors[0]?.props.words).toBe(en["error.sign_in_server.body"]);
+    expect(prepared.errors[0]?.props.text).toBe(en["error.sign_in_server.body"]);
   });
 
   it("gives an error the words of its key when it has no body text", async () => {
@@ -1416,7 +1416,7 @@ describe("prepareContext: messages and errors", () => {
       }),
     );
 
-    expect(prepared.errors[0]?.props.words).toBe(en["error.email_invalid"]);
+    expect(prepared.errors[0]?.props.text).toBe(en["error.email_invalid"]);
   });
 
   it("gives an error without a key the words of its message", async () => {
@@ -1430,7 +1430,7 @@ describe("prepareContext: messages and errors", () => {
       }),
     );
 
-    expect(prepared.errors[0]?.props.words).toBe("The server is busy.");
+    expect(prepared.errors[0]?.props.text).toBe("The server is busy.");
   });
 
   it("gives an error its heading from its title", async () => {

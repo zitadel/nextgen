@@ -47,6 +47,9 @@ export function literal(value: unknown): AtomValue {
   if (typeof plain === "string" || typeof plain === "boolean") {
     return plain;
   }
+  if (typeof plain === "object") {
+    return JSON.stringify(plain);
+  }
   return text(plain);
 }
 

@@ -46,4 +46,6 @@ export type AtomTagOptions<Scope extends AtomScope = AtomScope> = {
   allowAttribute?: (name: string) => boolean;
   // Called when a template names an element that is not registered.
   onUnknownAtom?: (tag: string) => void;
+  // Called when a template writes an attribute the element does not accept.
+  onDroppedAttribute?: (tag: string, name: string) => void;
 };

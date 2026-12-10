@@ -1,4 +1,4 @@
-import { ATOM_TAG } from "@zitadel/config/template-tags";
+import { ATOM_NAMES, ATOM_TAG } from "@zitadel/config/template-tags";
 import { Liquid } from "liquidjs";
 import { describe, expect, it } from "vitest";
 
@@ -161,6 +161,16 @@ describe("registerZitadelAtomTag", () => {
     const html = await engineWithAtomTag().parseAndRender('{% atom tag: "zl-alert" %}');
 
     expect(html.startsWith("<zl-alert")).toBe(true);
+  });
+
+  it("is listed in full for the template validator", () => {
+    expect([...ATOM_NAMES].sort()).toEqual(manifestRegistry.map((manifest) => manifest.tag).sort());
+  });
+
+  it("keeps an attribute the sanitiser keeps on every element", async () => {
+    const html = await engineWithAtomTag().parseAndRender('{% atom tag: "zl-alert", id: "a" %}');
+
+    expect(html).toBe('<zl-alert id="a"></zl-alert>');
   });
 
   it("writes nothing for an atom it does not know", async () => {

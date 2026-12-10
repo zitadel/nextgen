@@ -339,11 +339,12 @@ function errorWords(notice: FlowError, env: Env): string {
   return text(notice.message);
 }
 
-// The heading and words of an error. The heading is left off when the error
+// The heading and text of an error. The heading is left off when the error
 // has no title.
 function errorProps(notice: FlowError, env: Env): Props {
   const props: Props = {
-    words: errorWords(notice, env),
+    data_zl_step_error: true,
+    text: errorWords(notice, env),
   };
   const headingKey = filterText(env, "alertHeading", notice.text_key);
   if (headingKey !== "") {

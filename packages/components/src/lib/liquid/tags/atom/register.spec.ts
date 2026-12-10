@@ -888,7 +888,7 @@ describe("a filter in an argument", () => {
       render('{% atom tag: "x-card", heading: "key" | upcase %}', {
         atoms: [CARD],
       }),
-    ).rejects.toThrow("{% atom %} takes no filters");
+    ).rejects.toThrow('takes only "name: value" pairs');
   });
 
   it("accepts a pipe inside a quoted value", async () => {
@@ -897,5 +897,52 @@ describe("a filter in an argument", () => {
     });
 
     expect(html).toBe('<x-card heading="a | b"></x-card>');
+  });
+});
+
+describe("an override", () => {
+  it("keeps the source's value when its variable is not set", async () => {
+    const html = await render(
+      '{% atom tag: "x-card", from: card, heading: missing %}',
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
+    );
+
+    expect(html).toBe('<x-card heading="Hi"></x-card>');
+  });
+
+  it("reports an attribute the element does not accept", async () => {
+    const dropped: string[] = [];
+
+    await render('{% atom tag: "x-card", lable: "Hi" %}', {
+      atoms: [CARD],
+      onDroppedAttribute: (tag, name) => {
+        dropped.push(`${tag} ${name}`);
+      },
+    });
+
+    expect(dropped).toEqual(["x-card lable"]);
+  });
+});
+
+describe("malformed arguments", () => {
+  it.each([
+    'tag: "x-card", heading = "Hi"',
+    'tag: "x-card", heading: "a" "b"',
+    'tag: "x-card" ; heading: "Hi"',
+    'tag: "x-card", heading: "Hi" if loading',
+    'tag: "x-card", from: (card)',
+  ])("refuses %s", async (args) => {
+    await expect(
+      render(`{% atom ${args} %}`, {
+        atoms: [CARD],
+      }),
+    ).rejects.toThrow('takes only "name: value" pairs');
   });
 });

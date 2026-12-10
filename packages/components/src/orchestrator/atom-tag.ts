@@ -7,6 +7,7 @@ import { ATOM_TAG } from "@zitadel/config/template-tags";
 
 import { registerAtomTag, type AtomDefinition } from "../lib/liquid/tags/atom/index.js";
 import { manifestRegistry } from "../manifests.js";
+import { COMMON_ATTRS } from "./sanitiser/allowlist.js";
 
 export function registerZitadelAtomTag(engine: Liquid): void {
   const atoms: AtomDefinition[] = [];
@@ -20,6 +21,12 @@ export function registerZitadelAtomTag(engine: Liquid): void {
   registerAtomTag(engine, {
     name: ATOM_TAG,
     atoms,
+    // What the sanitiser keeps on a hand-written atom.
+    allowAttribute: (name) =>
+      COMMON_ATTRS.includes(name) || name.startsWith("data-") || name.startsWith("aria-"),
+    onDroppedAttribute: (tag, name) => {
+      console.warn(`[zitadel-login] {% atom %} "${tag}" does not take "${name}"`);
+    },
     onUnknownAtom: (tag) => {
       console.warn(`[zitadel-login] {% atom %} does not know the atom "${tag}"`);
     },

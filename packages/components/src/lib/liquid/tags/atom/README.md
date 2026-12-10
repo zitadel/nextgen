@@ -10,8 +10,8 @@ Without the tag, a template writes each attribute itself:
 
 ```liquid
 <x-card
-  heading="{{ card.title }}"
-  footer-text="{{ card.footer }}"
+  heading="{{ card.heading }}"
+  footer-text="{{ card.footer_text }}"
   {% if card.required %}required{% endif %}
 ></x-card>
 ```
@@ -34,6 +34,8 @@ element's binder set.
 | Written value       | Result                                            |
 | ------------------- | ------------------------------------------------- |
 | `nil` or `false`    | Attribute left off. Removes one the binder set.   |
+| an unset variable   | Ignored. The binder's value stays.                |
+| a list or object    | Attribute with that value as JSON.                |
 | `true`              | Bare attribute, like `required`.                  |
 | `"text"`, `""`      | Attribute with that value. `""` is an empty value. |
 
@@ -53,14 +55,14 @@ attributes:
   non-string value is skipped.
 
 ```liquid
-{% atom tag: "x-card", from: card %}
+{% atom tag: "x-note", from: note %}
 ```
 
-With `card` set to `{ heading: "Hi", data_testid: "card", text: "Body", slot_help: "Need help" }`,
+With `x-note` registered with `attrs: ["heading"]`, and `note` set to `{ heading: "Hi", data_testid: "card", text: "Body", slot_help: "Need help" }`,
 this writes:
 
 ```html
-<x-card heading="Hi" data-testid="card">Body<span slot="help">Need help</span></x-card>
+<x-note heading="Hi" data-testid="card">Body<span slot="help">Need help</span></x-note>
 ```
 
 ## Registering it
@@ -80,8 +82,14 @@ registerAtomTag(engine, {
 
 ```ts
 function bindCard(source, scope) {
-  const card = source as { title: string };
-  return { attributes: { heading: card.title } };
+  const card = source as { title: string; footer: string; mandatory: boolean };
+  return {
+    attributes: {
+      heading: card.title,
+      "footer-text": card.footer,
+      required: card.mandatory,
+    },
+  };
 }
 ```
 
@@ -110,6 +118,7 @@ in the options. Binders then receive the extended scope.
 | `scope`           | Adds what the host's binders need to the base scope.        |
 | `allowAttribute`  | Allows attributes outside `attrs`.                          |
 | `onUnknownAtom`   | Called when a template names an element nobody registered.  |
+| `onDroppedAttribute` | Called when a template writes an attribute the element does not accept. |
 
 ## Files
 

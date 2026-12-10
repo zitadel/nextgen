@@ -35,6 +35,16 @@ describe("validateLoginTemplate", () => {
     ]);
   });
 
+  it("rejects an atom name that does not exist", () => {
+    expect(rules(`{% atom tag: "zl-buton" %}{% mandatory_gates %}`)).toEqual(["parse"]);
+  });
+
+  it("rejects malformed atom tag arguments", () => {
+    expect(rules(`{% atom tag: "zl-button", label = "Go" %}{% mandatory_gates %}`)).toEqual([
+      "parse",
+    ]);
+  });
+
   it("accepts a pipe inside a quoted atom tag argument", () => {
     expect(rules(`{% atom tag: "zl-button", label: "a | b" %}{% mandatory_gates %}`)).toEqual([]);
   });

@@ -135,8 +135,8 @@ describe("literal", () => {
     expect(literal(3)).toBe("3");
   });
 
-  it("returns empty for a value whose valueOf is not a primitive", () => {
-    expect(literal([])).toBe("");
+  it("writes a list as JSON", () => {
+    expect(literal(["de", "fr"])).toBe('["de","fr"]');
   });
 });
 

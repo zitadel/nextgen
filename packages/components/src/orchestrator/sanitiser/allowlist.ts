@@ -20,7 +20,7 @@ const STRUCTURAL_TAGS: readonly string[] = ["img", "label", "fieldset", "legend"
  * attributes come from the manifest registry below — manifests are the single
  * source of truth for "what attributes does `<zl-field>` accept?".
  */
-const COMMON_ATTRS: readonly string[] = [
+export const COMMON_ATTRS: readonly string[] = [
   "id",
   "class",
   "role",
