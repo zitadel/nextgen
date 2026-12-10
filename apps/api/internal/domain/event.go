@@ -21,7 +21,8 @@ const (
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
 	// EventCategoryAuthz holds the record of delegated authority: who acts
-	// for whom, and what was decided (agent-authority contracts §5).
+	// for whom, what was decided, who approved and how it ended
+	// (agent-authority contracts §3-§5).
 	EventCategoryAuthz EventCategory = "authz"
 )
 
@@ -165,6 +166,13 @@ const (
 
 	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
 	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
+	EventTypeAuthzDecisionAllowed EventType = "authz.decision.allowed"
+	EventTypeAuthzDecisionDenied  EventType = "authz.decision.denied"
+	EventTypeAuthzDecisionAsked   EventType = "authz.decision.asked"
+	EventTypeAuthzApprovalClosed  EventType = "authz.approval.closed"
+	EventTypeAuthzOutcomeReported EventType = "authz.outcome.reported"
+	EventTypeAuthzOutcomeUnknown  EventType = "authz.outcome.unknown"
 
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"

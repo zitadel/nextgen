@@ -40,6 +40,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
 	"emitDestination":        {"destination.created", "destination.deleted"},
 	"recordDecision":         {"policy.evaluate.denied", "policy.evaluate.allowed"},
+	"emitDecisionEvent":      {"authz.decision.allowed", "authz.decision.denied", "authz.decision.asked", "authz.approval.closed", "authz.outcome.reported", "authz.outcome.unknown"},
 }
 
 // manualEmitter is the one function that builds its event without an

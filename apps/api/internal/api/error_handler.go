@@ -159,6 +159,10 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return destinationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
 		return consentErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixDecision.ErrorCodePrefix("")):
+		return decisionErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixApproval.ErrorCodePrefix("")):
+		return approvalErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
 		return delegationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):

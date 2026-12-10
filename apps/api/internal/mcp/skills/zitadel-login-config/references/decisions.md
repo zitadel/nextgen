@@ -1,0 +1,56 @@
+# Decide what a caller may do through an API
+
+An API in an application's `apis` lists the actions Zitadel decides, each
+with rules. They are part of the login config: `applyLoginConfig` makes them
+live, `undoLoginConfig` takes them back.
+
+```json
+"actions": [
+  {
+    "name": "refund.create",
+    "description": "Refund an order",
+    "scope": "refunds.write",
+    "context": {"amount": "number", "currency": "string", "order_id": "string"},
+    "rules": [
+      {"name": "small", "when": "context.amount <= 500", "decide": "allow"},
+      {"name": "medium", "when": "context.amount <= 5000", "decide": "ask", "approvals": 1},
+      {"name": "large", "decide": "deny"}
+    ]
+  }
+]
+```
+
+- The first rule whose `when` holds decides; with none, the answer is deny.
+  A rule without `when` matches always, so put it last: a rule after it is
+  refused.
+- `when` is CEL over `context.<key>`, `caller.user_id`, `caller.client_id`,
+  `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. A rule
+  that reads a key the call did not send denies.
+- `context` declares every key the API sends, typed `string`, `number` or
+  `boolean`; a call with another key or type is refused.
+- `ask` waits for `approvals` people (1 to 5); only `ask` takes `approvals`.
+- A caller whose token lacks `scope`, or acts for a user through a delegation
+  that ended, is denied whatever the rules say.
+
+## The API's backend asks
+
+The API's server calls `POST /decisions` with HTTP Basic as one of the API's
+`clients`, sending the access token it received, the API's `identifier`, the
+action, its context, and optionally the resource:
+
+```json
+{"token": "<access token>", "api": "https://shop.example/mcp", "action": "refund.create",
+ "context": {"amount": 600, "currency": "USD", "order_id": "ord_42"}, "resource": "order:ord_42"}
+```
+
+- `allow`: run the action once before `expires_at`, then send its outcome to
+  `POST /decisions/{decision_id}/outcome` as `{"outcome": "succeeded"}` or
+  `"failed"`. An allowed decision with no outcome is recorded as `unknown`.
+- `deny`: do not run it.
+- `ask`: show the person `approval.url`, and read the decision with
+  `GET /decisions/{decision_id}` until it is `allowed`, `declined` or
+  `expired`.
+
+These calls are not tools of this server: the API's backend makes them, not
+you. Every decision and outcome is an event in the `authz` category; read
+them with `listEvents`, and one decision's events with its `correlation_id`.

@@ -50,6 +50,7 @@ type AllStatements interface {
 	AuthRequestStatements
 	RefreshGrantStatements
 	ConsentStatements
+	DecisionStatements
 	DelegationStatements
 	UserStatements
 	UserPasswordStatements
@@ -1059,6 +1060,37 @@ type ConsentStatements interface {
 	// loses its grant too (ADR 082, amendment of 2026-12-03), and returns how
 	// many refresh grants ended. A person with none is no error.
 	EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error)
+}
+
+// DecisionStatements persists the decisions an API asked for and their
+// approvals (docs/design/api/agent-authority.md §3, §4). A decision id and
+// an approval id are unique across projects: the runtime calls name only
+// them.
+type DecisionStatements interface {
+	Statements
+	// CreateDecision inserts decision, mints its id and, when it has an
+	// approval, the approval's id, and sets CreatedAt and UpdatedAt.
+	CreateDecision(ctx context.Context, decision *domain.Decision) error
+	// GetDecision returns the decision, or a [database.NoRowFoundError].
+	GetDecision(ctx context.Context, id string) (*domain.Decision, error)
+	// GetDecisionByApproval returns the decision whose approval id is
+	// approvalID, or a [database.NoRowFoundError].
+	GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error)
+	// UpdateDecision writes decision's status, approval status, approvals
+	// given, outcome detail and expiry, and sets UpdatedAt, only while the
+	// stored status and approval status are still from and fromApproval. A
+	// row that moved on is left as it is and returns a
+	// [database.NoRowFoundError].
+	UpdateDecision(ctx context.Context, decision *domain.Decision, from domain.DecisionStatus, fromApproval domain.ApprovalStatus) error
+	// CreateApprovalAnswer inserts answer and sets CreatedAt. A second
+	// answer of the same person is a [database.UniqueError].
+	CreateApprovalAnswer(ctx context.Context, answer *domain.ApprovalAnswer) error
+	// ListApprovalAnswers returns the answers to the approval, first first.
+	ListApprovalAnswers(ctx context.Context, projectID, approvalID string) ([]*domain.ApprovalAnswer, error)
+	// ListLapsedDecisions returns at most limit decisions, of any project,
+	// whose status is status and whose expiry is at or before now, the
+	// oldest expiry first.
+	ListLapsedDecisions(ctx context.Context, status domain.DecisionStatus, now time.Time, limit int) ([]*domain.Decision, error)
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation

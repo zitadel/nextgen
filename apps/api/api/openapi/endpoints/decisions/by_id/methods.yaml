@@ -1,0 +1,28 @@
+get:
+  operationId: getDecision
+  x-zitadel-surface: runtime
+  summary: Read a decision
+  description: |
+    Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+
+    Call it with HTTP Basic authentication as one of the API's `clients`.
+    Poll it while `status` is `pending`: once the approval is granted the
+    decision is `allowed` with a new `expires_at` 5 minutes ahead, and the
+    API may act once. An approval that is declined or runs out reads
+    `declined` or `expired`. An allowed decision no outcome was reported for
+    reads `unknown` once it expires.
+  tags:
+    - Decisions
+  security:
+    - clientBasic: []
+  parameters:
+    - $ref: ../../../components/parameters/decision-id.yaml
+  responses:
+    '200':
+      description: The decision.
+      content:
+        application/json:
+          schema:
+            $ref: ../decision.yaml
+    default:
+      $ref: getDecision-error-response.yaml

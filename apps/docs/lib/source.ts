@@ -372,10 +372,13 @@ function curlSample(operation: OperationObject, path: string, request: RequestDa
       { mediaAdapters: curlMediaAdapters, custom: null },
     )
     .split(" \\\n  ");
+  const auth = authentication(operation);
   const bearer =
-    authentication(operation) === "secret"
+    auth === "secret"
       ? ['-H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"']
-      : [];
+      : auth === "client"
+        ? ['-u "$ZITADEL_CLIENT_ID:$ZITADEL_CLIENT_SECRET"']
+        : [];
   return [call, ...bearer, ...rest].join(" \\\n  ");
 }
 

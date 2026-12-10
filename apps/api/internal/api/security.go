@@ -899,3 +899,33 @@ func withActorFromToken(ctx context.Context, token *domain.Token) context.Contex
 	}
 	return audit.WithActorContext(ctx, ac)
 }
+
+// clientBasicKey carries the HTTP Basic credentials of an API's client to
+// the decision handlers, which authenticate the client in the project the
+// call names: the security handler cannot know that project yet.
+type clientBasicKey struct{}
+
+// clientBasic is what HandleClientBasic stashes.
+type clientBasic struct {
+	clientID string
+	secret   string
+}
+
+// HandleClientBasic implements the clientBasic scheme of the decision
+// operations. It only keeps the credentials: the decision service checks
+// them against the project of the token or decision the call names
+// (docs/design/api/agent-authority.md §3).
+func (s SecurityHandler) HandleClientBasic(ctx context.Context, _ api.OperationName, t api.ClientBasic) (context.Context, error) {
+	if t.Username == "" || t.Password == "" {
+		return nil, domain.ErrDecisionClientUnauthorized()
+	}
+	return context.WithValue(ctx, clientBasicKey{}, clientBasic{clientID: t.Username, secret: t.Password}), nil
+}
+
+func clientBasicFromContext(ctx context.Context) (clientBasic, error) {
+	c, ok := ctx.Value(clientBasicKey{}).(clientBasic)
+	if !ok {
+		return clientBasic{}, domain.ErrDecisionClientUnauthorized()
+	}
+	return c, nil
+}

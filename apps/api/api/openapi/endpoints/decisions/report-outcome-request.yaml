@@ -1,0 +1,17 @@
+type: object
+description: How the action ended.
+required:
+  - outcome
+properties:
+  outcome:
+    type: string
+    enum:
+      - succeeded
+      - failed
+    description: '`succeeded` or `failed`.'
+  detail:
+    type: object
+    description: Optional, at most 2 KiB of JSON, such as the refund's ID. It is recorded in the event.
+    additionalProperties: true
+    example:
+      refund_id: re_9

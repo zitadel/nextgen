@@ -806,6 +806,20 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetDecision implements getDecision operation.
+//
+// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
+//
+// GET /decisions/{decision_id}
+func (UnimplementedHandler) GetDecision(ctx context.Context, params GetDecisionParams) (r GetDecisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDestination implements getDestination operation.
 //
 // Returns one destination and where its delivery stands: the last event delivered, the last error, and
@@ -1762,6 +1776,51 @@ func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *Invitatio
 //
 // POST /projects/{project_id}/origins/remove
 func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *RemoveProjectOriginReq, params RemoveProjectOriginParams) (r RemoveProjectOriginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReportOutcome implements reportOutcome operation.
+//
+// Records whether an action that a decision allowed succeeded or failed.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
+//
+// POST /decisions/{decision_id}/outcome
+func (UnimplementedHandler) ReportOutcome(ctx context.Context, req *ReportOutcomeRequest, params ReportOutcomeParams) (r ReportOutcomeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RequestDecision implements requestDecision operation.
+//
+// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+//
+// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+// Zitadel's, not what the API claims.
+//
+// The action's `rules` decide in order, and the first that matches wins:
+//
+//   - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+//     `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+//   - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+//     whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+//     with `reason` `no_rule`.
+//   - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+//     the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+//
+// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+// action, a token for another API, or a context that does not fit the action answers `400` with code
+// `dec.invalid`.
+//
+// POST /decisions
+func (UnimplementedHandler) RequestDecision(ctx context.Context, req *RequestDecisionRequest) (r RequestDecisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

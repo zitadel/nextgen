@@ -3034,6 +3034,88 @@ func decodeGetBrandingParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
+// GetDecisionParams is parameters of getDecision operation.
+type GetDecisionParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
+}
+
+func unpackGetDecisionParams(packed middleware.Parameters) (params GetDecisionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "decision_id",
+			In:   "path",
+		}
+		params.DecisionID = packed[key].(DecisionID)
+	}
+	return params
+}
+
+func decodeGetDecisionParams(args [1]string, argsEscaped bool, r *http.Request) (params GetDecisionParams, _ error) {
+	// Decode path: decision_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "decision_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDecisionIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDecisionIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DecisionID = DecisionID(paramsDotDecisionIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DecisionID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "decision_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetDestinationParams is parameters of getDestination operation.
 type GetDestinationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -13713,6 +13795,88 @@ func decodeRemoveProjectOriginParams(args [1]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ReportOutcomeParams is parameters of reportOutcome operation.
+type ReportOutcomeParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
+}
+
+func unpackReportOutcomeParams(packed middleware.Parameters) (params ReportOutcomeParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "decision_id",
+			In:   "path",
+		}
+		params.DecisionID = packed[key].(DecisionID)
+	}
+	return params
+}
+
+func decodeReportOutcomeParams(args [1]string, argsEscaped bool, r *http.Request) (params ReportOutcomeParams, _ error) {
+	// Decode path: decision_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "decision_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDecisionIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDecisionIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DecisionID = DecisionID(paramsDotDecisionIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DecisionID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "decision_id",
 			In:   "path",
 			Err:  err,
 		}

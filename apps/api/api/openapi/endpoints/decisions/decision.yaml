@@ -1,0 +1,65 @@
+type: object
+description: |
+  A decision Zitadel gave about one action, and where it stands.
+required:
+  - decision_id
+  - decision
+  - reason
+  - status
+  - expires_at
+  - caller
+properties:
+  decision_id:
+    $ref: ../../components/schemas/decision-id.yaml
+  decision:
+    type: string
+    enum:
+      - allow
+      - deny
+      - ask
+    description: |
+      `allow`: the API may run the action once, before `expires_at`, and then
+      reports its outcome with `reportOutcome`. `deny`: final. `ask`: a person
+      must approve first; read the decision again with `getDecision` until its
+      `status` is `allowed`.
+  rule:
+    type: string
+    description: The rule that matched; absent when none did.
+    example: medium
+  reason:
+    type: string
+    enum:
+      - rule
+      - scope
+      - delegation
+      - no_rule
+    description: |
+      `rule`: a rule matched. `scope`: the token lacks the action's scope.
+      `delegation`: the delegation the caller acts under is revoked or
+      expired. `no_rule`: no rule matched, which denies.
+  status:
+    type: string
+    enum:
+      - pending
+      - allowed
+      - denied
+      - declined
+      - expired
+      - succeeded
+      - failed
+      - unknown
+    description: |
+      `pending`: an approval is open. `allowed`: act once, then report.
+      `denied`, `declined`, `expired`: do not act. `succeeded`, `failed`: the
+      outcome the API reported. `unknown`: allowed, and no outcome came before
+      it expired.
+  expires_at:
+    type: string
+    format: date-time
+    description: |
+      For `allowed`, when the API may no longer act (5 minutes). For
+      `pending`, when the approval ends (24 hours).
+  caller:
+    $ref: decision-caller.yaml
+  approval:
+    $ref: decision-approval.yaml

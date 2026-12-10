@@ -328,3 +328,7 @@ func (admitAll) HandleOAuth2(ctx context.Context, _ api.OperationName, _ api.OAu
 func (admitAll) HandleSessionCookie(ctx context.Context, _ api.OperationName, _ api.SessionCookie) (context.Context, error) {
 	return ctx, nil
 }
+
+func (admitAll) HandleClientBasic(ctx context.Context, _ api.OperationName, _ api.ClientBasic) (context.Context, error) {
+	return ctx, nil
+}
