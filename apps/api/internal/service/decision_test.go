@@ -171,6 +171,7 @@ func TestDecisionService_Refund(t *testing.T) {
 		assert.Equal(t, domain.EventCategoryAuthz, event.Category)
 		assert.Equal(t, "dlg_1", event.DelegationID)
 		assert.Equal(t, "user_alice", event.Grantor)
+		assert.Equal(t, "exchanged", event.DelegationType, "as auth.token.issued said for the caller's token")
 		require.NotNil(t, event.CorrelationID)
 		assert.Equal(t, "dec_1", *event.CorrelationID)
 		var payload domain.AuthzDecisionPayload

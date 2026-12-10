@@ -25,6 +25,8 @@ func emitDecisionEvent(ctx context.Context, stmts EventStatements, d *domain.Dec
 		ClientID:     d.Caller.ClientID,
 		DelegationID: d.Caller.DelegationID,
 		Grantor:      d.Caller.Grantor,
+		// The actor context says direct: the request is the API's client.
+		DelegationType: d.Caller.EventDelegationType(),
 	}
 	if system {
 		return audit.EmitSystem(ctx, stmts, spec)
