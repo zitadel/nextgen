@@ -18,8 +18,8 @@ import { DiffSince } from "./diff-since";
 export class DiffFilesSince implements Operation<DiffedFile[] | null> {
   private readonly diff: DiffSince;
 
-  /** Diffs `paths` as `options` narrow them since `commit`, uncoloured, with the list of changed files ahead of the patch. */
-  constructor(commit: string, paths: readonly string[], options: Omit<DiffOptions, "color"> = {}) {
+  /** Diffs `paths` as `options` narrow them since `commit`, with the list of changed files ahead of the patch. */
+  constructor(commit: string, paths: readonly string[], options: DiffOptions = {}) {
     this.diff = new DiffSince(commit, paths, { globs: options.globs, excluded: options.excluded }, [
       "--raw",
       "-z",

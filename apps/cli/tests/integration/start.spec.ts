@@ -97,7 +97,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${port}`,
+          source: `http://127.0.0.1:${port}`,
           data: {
             title: "Local Zitadel server is ready",
             runtime: {
@@ -111,8 +111,8 @@ describe("start", () => {
               env: { injected: ["NEXTGEN_HTTPCLIENT_ALLOW_LIST"] },
             },
             urls: {
-              api: `http://localhost:${port}`,
-              console: `http://localhost:${port}/ui/console/`,
+              api: `http://127.0.0.1:${port}`,
+              console: `http://127.0.0.1:${port}/ui/console/`,
             },
             next_actions: [
               "Create an app with authentication. Run setup in this directory or a subdirectory.",
@@ -135,7 +135,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${app.localPortOf(first)}`,
+          source: `http://127.0.0.1:${app.localPortOf(first)}`,
           data: {
             title: "Local Zitadel server is already running",
             runtime: {
@@ -149,8 +149,8 @@ describe("start", () => {
               env: { injected: ["NEXTGEN_HTTPCLIENT_ALLOW_LIST"] },
             },
             urls: {
-              api: `http://localhost:${app.localPortOf(first)}`,
-              console: `http://localhost:${app.localPortOf(first)}/ui/console/`,
+              api: `http://127.0.0.1:${app.localPortOf(first)}`,
+              console: `http://127.0.0.1:${app.localPortOf(first)}/ui/console/`,
             },
             next_actions: [
               "Create an app with authentication. Run setup in this directory or a subdirectory.",
@@ -226,7 +226,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${app.localPortOf(first)}`,
+          source: `http://127.0.0.1:${app.localPortOf(first)}`,
           data: {
             title: "Local Zitadel server is ready",
             runtime: {
@@ -240,8 +240,8 @@ describe("start", () => {
               env: { injected: ["NEXTGEN_HTTPCLIENT_ALLOW_LIST"] },
             },
             urls: {
-              api: `http://localhost:${app.localPortOf(first)}`,
-              console: `http://localhost:${app.localPortOf(first)}/ui/console/`,
+              api: `http://127.0.0.1:${app.localPortOf(first)}`,
+              console: `http://127.0.0.1:${app.localPortOf(first)}/ui/console/`,
             },
             next_actions: [
               "Create an app with authentication. Run setup in this directory or a subdirectory.",
@@ -267,7 +267,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${app.localPortOf(again)}`,
+          source: `http://127.0.0.1:${app.localPortOf(again)}`,
           data: {
             title: "Local Zitadel server is ready",
             runtime: {
@@ -281,8 +281,8 @@ describe("start", () => {
               env: { injected: ["NEXTGEN_HTTPCLIENT_ALLOW_LIST"] },
             },
             urls: {
-              api: `http://localhost:${app.localPortOf(again)}`,
-              console: `http://localhost:${app.localPortOf(again)}/ui/console/`,
+              api: `http://127.0.0.1:${app.localPortOf(again)}`,
+              console: `http://127.0.0.1:${app.localPortOf(again)}/ui/console/`,
             },
             next_actions: [
               "Create an app with authentication. Run setup in this directory or a subdirectory.",
@@ -306,17 +306,17 @@ describe("start", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${owner.localPortOf(held)}`,
+          source: `http://127.0.0.1:${owner.localPortOf(held)}`,
           code: "E_PORT_IN_USE",
           message: `Port ${owner.localPortOf(held)} is already in use`,
-          hint: `Stop the process using http://localhost:${owner.localPortOf(held)}, run ${expectedPublicCliCommand("stop --all")} for managed local runtimes, or choose another port.`,
+          hint: `Stop the process using http://127.0.0.1:${owner.localPortOf(held)}, run ${expectedPublicCliCommand("stop --all")} for managed local runtimes, or choose another port.`,
           next_commands: [
             expectedPublicCliCommand(`stop --all --cwd ${other.path}`),
             expectedPublicCliCommand(`start --port 8080 --cwd ${other.path}`),
           ],
           details: {
             port: owner.localPortOf(held),
-            server_url: `http://localhost:${owner.localPortOf(held)}`,
+            server_url: `http://127.0.0.1:${owner.localPortOf(held)}`,
             listeners: [
               {
                 address: expect.stringContaining(`:${owner.localPortOf(held)}`),
@@ -342,17 +342,17 @@ describe("start", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "start",
-          source: `http://localhost:${owner.localPortOf(held)}`,
+          source: `http://127.0.0.1:${owner.localPortOf(held)}`,
           code: "E_PORT_IN_USE",
           message: `Port ${owner.localPortOf(held)} is already in use`,
-          hint: `Stop the process using http://localhost:${owner.localPortOf(held)}, run ${expectedPublicCliCommand("stop --all")} for managed local runtimes, or choose another port.`,
+          hint: `Stop the process using http://127.0.0.1:${owner.localPortOf(held)}, run ${expectedPublicCliCommand("stop --all")} for managed local runtimes, or choose another port.`,
           next_commands: [
             expectedPublicCliCommand(`stop --all --cwd ${app.path}`),
             expectedPublicCliCommand(`start --port 8080 --cwd ${app.path}`),
           ],
           details: {
             port: owner.localPortOf(held),
-            server_url: `http://localhost:${owner.localPortOf(held)}`,
+            server_url: `http://127.0.0.1:${owner.localPortOf(held)}`,
             listeners: [
               {
                 address: expect.stringContaining(`:${owner.localPortOf(held)}`),
@@ -385,7 +385,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             dry_run: true,
             title: "Would start the local Zitadel server (dry run)",
@@ -393,8 +393,8 @@ describe("start", () => {
             topic: "server",
             runtime: { backend: "binary", port: 8080 },
             urls: {
-              api: "http://localhost:8080",
-              console: "http://localhost:8080/ui/console/",
+              api: "http://127.0.0.1:8080",
+              console: "http://127.0.0.1:8080/ui/console/",
             },
             next_commands: [expectedPublicCliCommand(`start --cwd ${app.path}`)],
           },
@@ -419,7 +419,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: "http://localhost:9000",
+          source: "http://127.0.0.1:9000",
           data: {
             dry_run: true,
             title: "Would start the local Zitadel server (dry run)",
@@ -427,8 +427,8 @@ describe("start", () => {
             topic: "server",
             runtime: { backend: "binary", port: 9000 },
             urls: {
-              api: "http://localhost:9000",
-              console: "http://localhost:9000/ui/console/",
+              api: "http://127.0.0.1:9000",
+              console: "http://127.0.0.1:9000/ui/console/",
             },
             next_commands: [
               expectedPublicCliCommand(`start --port 9000 --runtime binary --cwd ${app.path}`),
@@ -455,7 +455,7 @@ describe("start", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "start",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             dry_run: true,
             title: "Would start the local Zitadel server (dry run)",
@@ -468,8 +468,8 @@ describe("start", () => {
               port: 8080,
             },
             urls: {
-              api: "http://localhost:8080",
-              console: "http://localhost:8080/ui/console/",
+              api: "http://127.0.0.1:8080",
+              console: "http://127.0.0.1:8080/ui/console/",
             },
             next_commands: [
               expectedPublicCliCommand(
@@ -520,7 +520,7 @@ describe("start", () => {
 
         const result = await shown(() => app.run(["start", "--port", "9000", "--dry-run"]));
 
-        expect(result).toPrint("localhost:9000");
+        expect(result).toPrint("127.0.0.1:9000");
       });
 
       it("prints the image it would use in a dry run", async () => {

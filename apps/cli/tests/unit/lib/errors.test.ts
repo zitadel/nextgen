@@ -94,6 +94,22 @@ describe("toZitadelError", () => {
     expect(result.hint).toBe("A file already exists. Use --force to overwrite or remove it first.");
   });
 
+  it.each([
+    [
+      "ELINK",
+      "Replace the link the message names with a real file or folder inside the project, then run the command again.",
+    ],
+    ["EOUTSIDE", "Name a path inside the project; the CLI does not read or write outside it."],
+    [
+      "ELOOP",
+      "Replace one of the links the message names with a real file or folder, then run the command again.",
+    ],
+  ])("gives a %s refusal its hint", (code, hint) => {
+    const errno = Object.assign(new Error("refused"), { code });
+
+    expect(toZitadelError(errno).hint).toBe(hint);
+  });
+
   it("maps ENOENT errno errors to E_VALIDATION", () => {
     const errno = Object.assign(new Error("missing"), { code: "ENOENT" });
     const result = toZitadelError(errno);

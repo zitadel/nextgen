@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const rosie = vi.hoisted(() => ({ agents: vi.fn() }));
 
@@ -29,6 +30,16 @@ afterEach(() => {
 describe("Skills.bundled", () => {
   it("names the skills the package carries", async ({ dir: packageRoot }) => {
     expect(await Skills.bundled(packageRoot)).toEqual(["zitadel", "zitadel-cli"]);
+  });
+
+  it("refuses a package that carries no bundle", async ({ other: packageRoot }) => {
+    const error = await rejectionOf(() => {
+      return Skills.bundled(packageRoot);
+    });
+
+    expect(error).toMatchObject({
+      message: expect.stringContaining("The skills bundle was not found"),
+    });
   });
 });
 

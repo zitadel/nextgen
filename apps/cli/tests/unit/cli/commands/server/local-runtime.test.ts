@@ -348,7 +348,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
     await writeFile(
       join(cwd, ".env.local"),
       "NEXTGEN_GOOGLE_SECRET=canary-local\nUNDECLARED_SECRET=canary-undeclared\n",
@@ -498,7 +498,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
 
     const result = await runCliForTest(["start", "--cwd", cwd, "--json", "--port", String(port)], {
       ZITADEL_SERVER_BINARY: fake.binPath,
@@ -680,7 +680,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeDocker(other, daemon);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
 
     const result = await runCliForTest(
       ["start", "--cwd", cwd, "--json", "--runtime", "docker", "--port", String(port)],
@@ -835,7 +835,7 @@ describe("local runtime commands", () => {
       existingContainerImage: "ghcr.io/zitadel/nextgen:old",
     });
     const fakeBinary = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
     const containerName = LocalRuntime.containerName(cwd);
     await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl));
 
@@ -1251,7 +1251,7 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404).end();
 });
-server.listen(port, "localhost", () => {
+server.listen(port, "127.0.0.1", () => {
   console.log("fake zitadel server listening " + port);
 });
 process.on("SIGTERM", () => {
