@@ -75,9 +75,11 @@ Regional resilience is added later by raising `cp_instance_count` and
 - every pull request touching `infra/`: `fmt` and `validate` for every root,
   then a plan of `aws/preview`, `aws/prod` and `aws/org` with a read-only role. The job
   summary lists only resource addresses and actions.
-- `main`: apply in order preview, org (`aws/org`, then `datadog/org`), then prod, each behind its GitHub
-  environment (`infra-preview`, `infra-org`, `infra-prod`) with required
-  reviewers.
+- `main`: one apply job per GitHub environment (`infra-preview`,
+  `infra-org`, `infra-prod`, each with required reviewers), so every
+  environment is approved once. A job applies `aws/<env>`, writes the
+  Datadog key for the log forwarders, then applies `datadog/<env>`. Preview
+  and org start together; prod waits until preview has applied.
 
 Account ids and role ARNs are Actions secrets, so the public logs mask
 them: repository secrets `AWS_PREVIEW_ACCOUNT_ID`, `AWS_PROD_ACCOUNT_ID`,
@@ -115,7 +117,7 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
    secret, and only `nextgen-org-*` roles that carry the boundary. It can
    never touch the CI roles or the boundary itself.
 3. Put the values it prints into the secrets above, then rerun `infra` on
-   `main` and approve `aws/org`.
+   `main` and approve `apply org`.
 4. For `datadog/org` (Cloud Cost), `infra-org` also needs the secret
    `DD_APP_KEY` (scopes `aws_configuration_*` and `cloud_cost_management_*`)
    and the variable `DD_HOST`; without the key CI skips that root. Run
