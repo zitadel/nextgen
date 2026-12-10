@@ -132,6 +132,9 @@ Every token an agent gets for a user names a delegation (`delegation_id`,
    `parent_revoked` below it). Their tokens stop working at once; the user's
    own sign-in stays. It asks the user first.
 
+To answer "who allowed this?" for one action, from the event or decision to
+the consent it came from, read skill://zitadel-who-allowed/SKILL.md first.
+
 ## Find out why a user could not sign in
 
 1. Find the user's ID: `search` with `types: ["user"]` and the start of their
