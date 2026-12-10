@@ -1,6 +1,6 @@
 ---
 title: Connect a customer's identity provider
-description: Let a business customer's people sign in through their own Okta, Microsoft Entra or Google Workspace, on the customer's team, live at once and with no login config change per customer.
+description: Let a business customer's people sign in through their own Okta, Entra or Google Workspace, live at once, with no login config change.
 ---
 
 Each business customer of your app is a team of the project ([Project, team, and user](/docs/concepts/project-team-user)). When a customer wants their people to sign in through their own identity provider, such as their Okta, that provider becomes the team's connection. `setTeamConnection` writes it, and it is live when the call returns: there is no login config change, release or deploy per customer.
@@ -96,4 +96,4 @@ A connection decides who may sign in, so `setTeamConnection` is one of Zitadel's
 
 ## Let the customer's agents act for their people
 
-The same connection lets an agent platform the customer runs act for its people with an identity assertion (ID-JAG), and a team can trust another issuer, such as Claude's, for its members. See [Let agents act for your users](/docs/guides/agents-acting-for-users).
+The same connection lets an agent platform the customer runs act for its people with an identity assertion (ID-JAG), and a team can trust another issuer, such as Claude's, for its members. The guide on agents acting for users covers both.
