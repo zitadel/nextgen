@@ -1,0 +1,248 @@
+---
+title: Protect your API or MCP server
+description: Declare your API or MCP server in the login config so Zitadel issues access tokens for it, then verify them with @zitadel/sdk-resource before a tool or route runs.
+---
+
+An API or MCP server you protect with Zitadel only answers calls that carry an access token Zitadel issued for it. In OAuth terms it is a **protected resource**. A client, such as Claude calling your MCP server, signs a person in through your project, asks for the API's scopes, and the person approves them on a consent screen. Zitadel then issues a token whose audience (`aud`) is your API's URL, and `@zitadel/sdk-resource` checks that token on every call.
+
+This page uses Shop, a store with a support MCP server at `http://localhost:3000/mcp` that Claude calls for a signed-in customer.
+
+## How a client gets in
+
+The client needs no setup in Zitadel. It learns everything from your server's first answer:
+
+```mermaid
+sequenceDiagram
+  participant C as Claude
+  participant S as Shop MCP server
+  participant Z as Zitadel (Shop's issuer)
+  participant P as Customer
+  C->>S: tools/call, no token
+  S-->>C: 401, WWW-Authenticate: Bearer resource_metadata="…"
+  C->>S: GET /.well-known/oauth-protected-resource/mcp
+  S-->>C: resource, authorization_servers, scopes_supported
+  C->>Z: authorize with resource and scope
+  Z->>P: sign in, then consent with the scope descriptions
+  P-->>Z: approve
+  Z-->>C: authorization code
+  C->>Z: token request with the code and resource
+  Z-->>C: access token (typ at+jwt, aud = the API's identifier)
+  C->>S: tools/call, Authorization: Bearer <token>
+  S->>S: verify signature, iss, aud, expiry and scope
+  S-->>C: tool result
+```
+
+1. The server answers a call without a token with `401` and a `WWW-Authenticate` header that names its metadata (RFC 9728).
+2. The metadata names your project's issuer as the authorization server.
+3. The client signs the person in there with the `resource` parameter (RFC 8707) set to your API's identifier. A client nobody registered identifies itself with a client ID metadata document (CIMD): a URL that serves its name and redirect URIs.
+4. The consent screen shows your API's name and the description of each scope it asks for.
+5. The token's `aud` is your API's identifier and its `scope` holds only scopes your API defines, so it is useless against any other API.
+
+## Before you start
+
+| You need | Why |
+| --- | --- |
+| A project whose app signs users in, such as a Next.js app set up with the [Quickstart](/docs/get-started/quickstart) | The issuer sends the person to your app's sign-in page. Behind the SDK's proxy, the issuer is `<app origin>/__nextgen/oauth/<project-id>`. |
+| The full URL of your MCP endpoint or API, such as `http://localhost:3000/mcp` | It becomes the API's `identifier`: the `resource` clients ask for and the `aud` of their tokens. |
+| A coding agent connected to Zitadel ([Connect an AI agent](/docs/guides/connect-an-agent)) | The agent applies the login config change. It reads the `zitadel-mcp-server` skill for this task. |
+
+## Declare the API
+
+An API lives on an application of the [login config](/docs/guides/login-config). Ask your agent, for example:
+
+> Protect Shop's MCP server at http://localhost:3000/mcp so Claude can call it for a signed-in customer. Customers can see their orders and refund them.
+
+The agent stores the API client's secret with `setVariables` (`"secret": true`), then calls `applyLoginConfig`:
+
+```json
+{
+  "expected_version": "<version from getLoginConfig>",
+  "message": "Protect the Shop MCP server",
+  "set": {
+    "oauth": { "enabled": true },
+    "applications": [
+      {
+        "slug": "shop",
+        "name": "Shop",
+        "clients": [
+          {
+            "slug": "mcp",
+            "client_id": "shop-mcp",
+            "type": "confidential",
+            "grant_types": ["client_credentials"],
+            "secret": "${{ SHOP_MCP_SECRET }}"
+          }
+        ],
+        "apis": [
+          {
+            "slug": "support",
+            "identifier": "http://localhost:3000/mcp",
+            "kind": "mcp",
+            "name": "Shop support",
+            "third_party": true,
+            "access_token_lifetime": "5m",
+            "clients": ["mcp"],
+            "scopes": [
+              { "name": "orders.read", "description": "See your orders" },
+              { "name": "refunds.write", "description": "Refund your orders" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The API is live when the call returns.
+
+| Field | What it does |
+| --- | --- |
+| `identifier` | The URL clients call. `https` in production; `http` only on a loopback host such as `localhost`. No query or fragment. Unique within the project. |
+| `kind` | `mcp` for an MCP server, `http` for any other API. |
+| `name` | Shown on the consent screen. |
+| `scopes` | The only scopes a token for this API carries. Each `description` is what the person reads on the consent screen. `openid`, `profile`, `email` and `offline_access` are refused. |
+| `third_party` | `true` lets any client ask for the API, including MCP clients nobody registered, such as Claude or Codex. `false` (the default) admits only the application's own clients. |
+| `access_token_lifetime` | How long a token for this API lives, such as `5m`. At most `1h`. |
+| `clients` | The application's clients that serve the API. The server uses one to ask Zitadel for decisions; verifying tokens needs no client. |
+
+A refusal names the field. Two common ones: an `identifier` that another application of the project already declares, and a scope listed twice.
+
+## Install the SDK
+
+`@zitadel/sdk-resource` verifies tokens in any server that speaks the Fetch API's `Request` and `Response`. Its `./mcp` entry wires it into the TypeScript MCP SDK.
+
+```sh
+npm install @zitadel/sdk-resource @modelcontextprotocol/server zod
+```
+
+`@zitadel/sdk-resource` is not published to npm yet. Until it is, use it from the Zitadel repository as a workspace package (`"@zitadel/sdk-resource": "workspace:*"`).
+
+Set the issuer in `.env.local`:
+
+```sh
+ZITADEL_ISSUER=http://localhost:3000/__nextgen/oauth/<project-id>
+```
+
+## Protect an MCP server
+
+Create the resource once and share it, in `lib/zitadel.ts`:
+
+```ts
+import { createZitadelResource } from "@zitadel/sdk-resource";
+import { zitadelMcp } from "@zitadel/sdk-resource/mcp";
+
+export const zitadel = createZitadelResource({
+  issuer: process.env.ZITADEL_ISSUER!,
+  resource: "http://localhost:3000/mcp", // the API's identifier
+  scopes: ["orders.read", "refunds.write"],
+  name: "Shop support",
+});
+
+export const mcp = zitadelMcp(zitadel);
+```
+
+Serve the MCP endpoint at the identifier, in `app/mcp/route.ts`:
+
+```ts
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { mcp } from "@/lib/zitadel";
+import { listOrders } from "@/lib/orders";
+
+const handler = mcp.handler((caller) => {
+  const server = new McpServer({ name: "shop", version: "1.0.0" });
+  server.registerTool(
+    "list_orders",
+    { description: "The signed-in customer's orders", inputSchema: z.object({}) },
+    mcp.tool({ scope: "orders.read" }, async () => ({
+      content: [{ type: "text", text: JSON.stringify(await listOrders(caller.userId)) }],
+    })),
+  );
+  return server;
+});
+
+export { handler as DELETE, handler as GET, handler as POST };
+```
+
+Serve the metadata at the identifier's path below `/.well-known/oauth-protected-resource`, in `app/.well-known/oauth-protected-resource/mcp/route.ts`:
+
+```ts
+import { mcp } from "@/lib/zitadel";
+
+export const GET = () => mcp.metadataResponse();
+```
+
+What each part does:
+
+- `mcp.handler` verifies the token on every request. A request without a valid token gets `401` with `WWW-Authenticate: Bearer resource_metadata="…"`, which starts the client's sign-in. A valid one builds the server for that caller.
+- `caller.userId` is the person the client acts for (the token's `sub`). Scope each tool's data to it. `caller.clientId` is the client, and `caller.scopes` the scopes the person granted.
+- `mcp.tool({ scope })` answers a call whose token lacks the scope with an error result, so the client can ask the person for it.
+- `mcp.metadataResponse()` answers the protected-resource metadata: `resource`, `authorization_servers` (your issuer), `bearer_methods_supported`, `scopes_supported` and `resource_name`.
+
+## Protect an HTTP API
+
+Without MCP, call `zitadel.verify(request)` in each handler. It returns the caller or throws `ZitadelUnauthorized`, which `zitadel.unauthorized()` turns into the `401` a client follows:
+
+```ts
+import { ZitadelUnauthorized } from "@zitadel/sdk-resource";
+import { listOrders } from "@/lib/orders";
+import { zitadel } from "@/lib/zitadel";
+
+export async function GET(request: Request) {
+  try {
+    const caller = await zitadel.verify(request);
+    if (!caller.scopes.includes("orders.read")) {
+      return zitadel.unauthorized({ error: "insufficient_scope", scope: "orders.read" });
+    }
+    return Response.json(await listOrders(caller.userId));
+  } catch (error) {
+    if (error instanceof ZitadelUnauthorized) return zitadel.unauthorized();
+    throw error;
+  }
+}
+```
+
+`insufficient_scope` answers `403` instead of `401`, with the scope the call needs.
+
+`verify` accepts a token only when all of these hold:
+
+- Its signature verifies against the issuer's keys (`jwks_uri` from the issuer's metadata, read once).
+- Its `typ` is `at+jwt`, so an ID token is refused.
+- Its `iss` is your issuer.
+- Its `aud` is the `resource` you configured.
+- It has not expired, within 5 seconds of clock skew (`clockSkewMs`).
+- It names a subject (`sub`) and a client (`client_id`).
+
+## Gate risky actions
+
+A token says who the caller is and which scopes the person granted. Some calls need more: a refund above a limit, or one a person must approve first. Declare those as the API's `actions`, with rules, and wrap each call in `zitadel.decided(caller, action, context, run)`. Zitadel then decides each call when it is made: allow, deny, or ask a person. The guide on decisions covers actions, rules and approvals.
+
+## Check it works
+
+1. Call the endpoint without a token:
+
+   ```sh
+   curl -i -X POST http://localhost:3000/mcp
+   ```
+
+   It answers `401` with `WWW-Authenticate: Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"`.
+
+2. Read that URL. Its `authorization_servers` holds your issuer, and `scopes_supported` your scopes.
+3. Add the server to Claude Code and connect:
+
+   ```sh
+   claude mcp add --transport http shop http://localhost:3000/mcp
+   ```
+
+   Run `/mcp` in Claude Code. The browser opens your app's sign-in page, then the consent screen with "Shop support" and the description of each scope. After you approve, Claude lists the tools and `list_orders` answers with your orders.
+
+## Fix a failed sign-in or call
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `invalid_target` at sign-in | The client asked for a `resource` the project does not declare, or a first-party API from another application's client. Make the client ask for the exact `identifier`, or set `third_party: true`. |
+| `invalid_scope` at sign-in | The client asked for a scope the API does not define. Add it to `scopes`, or have the client ask for a defined one. |
+| The client cannot register or is refused at sign-in | A client ID metadata document is admitted only when the project declares a `third_party` API. Set `third_party: true` on the API. |
+| `401` with a token | `aud` is not the configured `resource`, or `iss` is not `ZITADEL_ISSUER`, or the token expired. Use the same URL in `identifier`, in `resource` and in the address clients call. |
+| A tool answers that the token lacks a scope | The person did not grant it. Sign in again and approve it on the consent screen. |
