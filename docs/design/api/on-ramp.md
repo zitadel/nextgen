@@ -387,6 +387,13 @@ while it tests a flow.
   Step errors: `error.code_invalid`,
   `error.code_expired`, `error.totp_required`, `error.recovery_required`.
   Auth checks `EmailCode` and `TOTP`; attempts store only hashes.
+- **Default login:** a new project's default flow verifies the email after
+  register-password (step `verify`, `email_code`) and serves the `recovery`
+  purpose (steps `forgot`, `totp` when `totp_required`, `new_password` with
+  `set_password`); the password step offers `recover`. A project with no
+  provider, or not yet claimed, gets its codes in the dev inbox, so sign-up
+  works locally without mail. Existing projects keep their flows, and the
+  platform project keeps its own sign-up flow.
 - **Invitations:** `createInvitation` takes an optional invitee `email` and
   sends the link to it, and still returns the link. The answer gains
   `email_delivery`: `sent`, `dev_inbox` or `failed`. A failed mail still
