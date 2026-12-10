@@ -101,6 +101,14 @@ type AuthzDecisionDeniedRes interface {
 	authzDecisionDeniedRes()
 }
 
+type AuthzDelegationCreatedRes interface {
+	authzDelegationCreatedRes()
+}
+
+type AuthzDelegationRevokedRes interface {
+	authzDelegationRevokedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
 }

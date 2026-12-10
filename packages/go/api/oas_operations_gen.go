@@ -156,6 +156,8 @@ const (
 	AuthzDecisionAllowedOperation            OperationName = "AuthzDecisionAllowed"
 	AuthzDecisionAskedOperation              OperationName = "AuthzDecisionAsked"
 	AuthzDecisionDeniedOperation             OperationName = "AuthzDecisionDenied"
+	AuthzDelegationCreatedOperation          OperationName = "AuthzDelegationCreated"
+	AuthzDelegationRevokedOperation          OperationName = "AuthzDelegationRevoked"
 	AuthzGrantedOperation                    OperationName = "AuthzGranted"
 	AuthzOutcomeReportedOperation            OperationName = "AuthzOutcomeReported"
 	AuthzOutcomeUnknownOperation             OperationName = "AuthzOutcomeUnknown"

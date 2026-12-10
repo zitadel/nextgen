@@ -113,6 +113,9 @@ var payloadByEventType = map[string]string{
 	"authz.granted": "authz-granted-payload.yaml",
 	"authz.revoked": "authz-granted-payload.yaml",
 
+	"authz.delegation.created": "authz-delegation-created-payload.yaml",
+	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
+
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
@@ -328,6 +331,12 @@ var webhookByEventType = map[string]webhookDoc{
 		"succeeded or failed."},
 	"authz.outcome.unknown": {description: "An allowed decision expired and the API reported no outcome, so " +
 		"nobody knows whether the action ran. The server writes it."},
+	"authz.delegation.created": {description: "A client may now act for a user: the user consented to it, or it " +
+		"exchanged a token of theirs (`type`). `user_id` names the user, `client_id` who acts, `delegation_id` the " +
+		"delegation every token issued under it names, and `grantor` who allowed it."},
+	"authz.delegation.revoked": {description: "A delegation ended before it expired, and every delegation whose " +
+		"parent chain leads to it ended too, with the tokens and refresh tokens issued under them. The payload says " +
+		"why and how many delegations below it ended."},
 }
 
 func main() {

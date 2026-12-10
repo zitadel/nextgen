@@ -170,6 +170,8 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A delegation of a user's authority: `authz.delegation.created`,
+  `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -316,6 +318,8 @@ tracked below.
 | The decision lapse job, when an approval expires unanswered (actor type `system`) | `authz.approval.closed` | `authz` | `approval` | `decision_id`, `status` |
 | DecisionService `reportOutcome` (`POST /decisions/{decision_id}/outcome`) | `authz.outcome.reported` | `authz` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
 | The decision lapse job, for an allowed decision that expired with no outcome (actor type `system`) | `authz.outcome.unknown` | `authz` | `decision` | `expired_at` |
+| A consent the login flow stores that names no live delegation yet, in the transaction of its `auth.consent.granted`; a token exchange (RFC 8693) at the token endpoint, with its `auth.token.issued` ([agent-authority contracts](agent-authority.md) §2). The envelope fills `user_id`, `client_id` (who acts), `delegation_id` and `grantor` | `authz.delegation.created` | `authz` | `delegation` | `type` (`consent`, `exchange`), `resource`, `scopes`, `parent_id`, `expires_at` |
+| `revokeDelegation` (one event per delegation it revoked: the one named, `admin_revoked`, and each below it, `parent_revoked`); a person revoking a consent, `consent_revoked` | `authz.delegation.revoked` | `authz` | `delegation` | `reason`, `revoked_children` (on the one named; 0 below it) |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

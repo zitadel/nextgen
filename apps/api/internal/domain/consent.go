@@ -44,7 +44,11 @@ type Consent struct {
 	ClientDigest string
 	// SessionID is the session the person last answered the step in.
 	SessionID string
-	CreatedAt time.Time
+	// DelegationID is the delegation the consent is: the tokens issued
+	// under it name it (agent-authority contracts §2). Empty for a consent
+	// stored before delegations.
+	DelegationID string
+	CreatedAt    time.Time
 	// UpdatedAt is when the person last answered the step.
 	UpdatedAt time.Time
 	ExpiresAt time.Time

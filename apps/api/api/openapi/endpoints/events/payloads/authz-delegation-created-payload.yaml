@@ -1,0 +1,36 @@
+title: AuthzDelegationCreatedPayload
+type: object
+description: |
+  Payload for `authz.delegation.created` events. The event's `user_id` names
+  the user acted for, `client_id` who acts, `delegation_id` the delegation and
+  `grantor` the user who allowed it.
+required:
+  - type
+  - scopes
+  - expires_at
+properties:
+  type:
+    type: string
+    enum:
+      - consent
+      - exchange
+    description: |
+      `consent` when the user consented to the client, `exchange` when the
+      client exchanged a token of the user's (RFC 8693).
+  resource:
+    type: string
+    description: The API the delegation is for, by its identifier. Absent when it names none.
+  scopes:
+    type: array
+    items:
+      type: string
+    description: The scopes the client may use for the user.
+  parent_id:
+    type: string
+    description: |
+      The delegation of the token the client exchanged. Absent when that token
+      was issued under none.
+  expires_at:
+    type: string
+    format: date-time
+    description: When the delegation ends unless it is revoked first.

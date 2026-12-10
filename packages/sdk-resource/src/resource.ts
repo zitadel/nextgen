@@ -299,7 +299,20 @@ interface IssuerMetadata {
   readonly backChannelIssuer: string | undefined;
 }
 
-const withoutSlash = (value: string): string => value.replace(/\/+$/, "");
+/**
+ * The value without its trailing slashes. A loop rather than `/\/+$/`, which backtracks
+ * quadratically on a value with many slashes that do not end it.
+ *
+ * @param value - The value.
+ * @returns The value without trailing slashes.
+ */
+function withoutSlash(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 0x2f) {
+    end--;
+  }
+  return value.slice(0, end);
+}
 
 /**
  * The URL of an issuer's metadata (RFC 8414 §3.1): `/.well-known/oauth-authorization-server`

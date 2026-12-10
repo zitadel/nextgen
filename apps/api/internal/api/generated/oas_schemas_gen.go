@@ -2511,7 +2511,11 @@ type ApplicationClient struct {
 	// The grant types the client may use, named as in RFC 7591. `authorization_code` signs a user in and
 	// needs `redirect_uris`. `refresh_token` lets the client renew its access tokens without a new
 	// sign-in; a refresh token is issued on sign-in, so it is only valid together with
-	// `authorization_code`.
+	// `authorization_code`. `client_credentials` gets the client a token for an API in its own name.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) trades a user's access token from a
+	// client of the same application for one that acts for the user, such as an agent's.
+	// `urn:ietf:params:oauth:grant-type:jwt-bearer` takes an identity assertion (ID-JAG) from a trusted
+	// identity provider. These three need a `confidential` client and no `redirect_uris`.
 	GrantTypes []ApplicationClientGrantTypesItem `json:"grant_types"`
 	// Where the authorization endpoint may send the user back. Required with `authorization_code`; omit it
 	// otherwise, an empty list is refused. Each is an `https` URL, or an `http` URL on a loopback host for
@@ -2618,8 +2622,11 @@ func (s *ApplicationClient) SetFirstParty(val OptBool) {
 type ApplicationClientGrantTypesItem string
 
 const (
-	ApplicationClientGrantTypesItemAuthorizationCode ApplicationClientGrantTypesItem = "authorization_code"
-	ApplicationClientGrantTypesItemRefreshToken      ApplicationClientGrantTypesItem = "refresh_token"
+	ApplicationClientGrantTypesItemAuthorizationCode                        ApplicationClientGrantTypesItem = "authorization_code"
+	ApplicationClientGrantTypesItemRefreshToken                             ApplicationClientGrantTypesItem = "refresh_token"
+	ApplicationClientGrantTypesItemClientCredentials                        ApplicationClientGrantTypesItem = "client_credentials"
+	ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange ApplicationClientGrantTypesItem = "urn:ietf:params:oauth:grant-type:token-exchange"
+	ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer     ApplicationClientGrantTypesItem = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 )
 
 // AllValues returns all ApplicationClientGrantTypesItem values.
@@ -2627,6 +2634,9 @@ func (ApplicationClientGrantTypesItem) AllValues() []ApplicationClientGrantTypes
 	return []ApplicationClientGrantTypesItem{
 		ApplicationClientGrantTypesItemAuthorizationCode,
 		ApplicationClientGrantTypesItemRefreshToken,
+		ApplicationClientGrantTypesItemClientCredentials,
+		ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange,
+		ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer,
 	}
 }
 
@@ -2636,6 +2646,12 @@ func (s ApplicationClientGrantTypesItem) MarshalText() ([]byte, error) {
 	case ApplicationClientGrantTypesItemAuthorizationCode:
 		return []byte(s), nil
 	case ApplicationClientGrantTypesItemRefreshToken:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemClientCredentials:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2650,6 +2666,15 @@ func (s *ApplicationClientGrantTypesItem) UnmarshalText(data []byte) error {
 		return nil
 	case ApplicationClientGrantTypesItemRefreshToken:
 		*s = ApplicationClientGrantTypesItemRefreshToken
+		return nil
+	case ApplicationClientGrantTypesItemClientCredentials:
+		*s = ApplicationClientGrantTypesItemClientCredentials
+		return nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange
+		return nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -16812,6 +16837,1213 @@ func (s *AuthzDecisionPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzDecisionPayloadReasonDelegation:
 		*s = AuthzDecisionPayloadReasonDelegation
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type AuthzDelegationCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzDelegationCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzDelegationCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzDelegationCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                    `json:"delegation_id"`
+	Grantor        OptString                                    `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                  `json:"correlation_id"`
+	Metadata      OptEventMetadata              `json:"metadata"`
+	Payload       AuthzDelegationCreatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzDelegationCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzDelegationCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzDelegationCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzDelegationCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzDelegationCreatedEvent) GetCategory() AuthzDelegationCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzDelegationCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzDelegationCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzDelegationCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzDelegationCreatedEvent) GetActorType() OptNilAuthzDelegationCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzDelegationCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzDelegationCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzDelegationCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzDelegationCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzDelegationCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzDelegationCreatedEvent) GetDelegationType() OptAuthzDelegationCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzDelegationCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzDelegationCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzDelegationCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzDelegationCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzDelegationCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzDelegationCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzDelegationCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzDelegationCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzDelegationCreatedEvent) GetPayload() AuthzDelegationCreatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzDelegationCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzDelegationCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzDelegationCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzDelegationCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzDelegationCreatedEvent) SetCategory(val AuthzDelegationCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzDelegationCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzDelegationCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzDelegationCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzDelegationCreatedEvent) SetActorType(val OptNilAuthzDelegationCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzDelegationCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzDelegationCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzDelegationCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzDelegationCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzDelegationCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzDelegationCreatedEvent) SetDelegationType(val OptAuthzDelegationCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzDelegationCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzDelegationCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzDelegationCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzDelegationCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzDelegationCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzDelegationCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzDelegationCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzDelegationCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzDelegationCreatedEvent) SetPayload(val AuthzDelegationCreatedPayload) {
+	s.Payload = val
+}
+
+type AuthzDelegationCreatedEventActorType string
+
+const (
+	AuthzDelegationCreatedEventActorTypeHuman   AuthzDelegationCreatedEventActorType = "human"
+	AuthzDelegationCreatedEventActorTypeService AuthzDelegationCreatedEventActorType = "service"
+	AuthzDelegationCreatedEventActorTypeSystem  AuthzDelegationCreatedEventActorType = "system"
+	AuthzDelegationCreatedEventActorTypeAgent   AuthzDelegationCreatedEventActorType = "agent"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventActorType values.
+func (AuthzDelegationCreatedEventActorType) AllValues() []AuthzDelegationCreatedEventActorType {
+	return []AuthzDelegationCreatedEventActorType{
+		AuthzDelegationCreatedEventActorTypeHuman,
+		AuthzDelegationCreatedEventActorTypeService,
+		AuthzDelegationCreatedEventActorTypeSystem,
+		AuthzDelegationCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeService:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventActorType(data) {
+	case AuthzDelegationCreatedEventActorTypeHuman:
+		*s = AuthzDelegationCreatedEventActorTypeHuman
+		return nil
+	case AuthzDelegationCreatedEventActorTypeService:
+		*s = AuthzDelegationCreatedEventActorTypeService
+		return nil
+	case AuthzDelegationCreatedEventActorTypeSystem:
+		*s = AuthzDelegationCreatedEventActorTypeSystem
+		return nil
+	case AuthzDelegationCreatedEventActorTypeAgent:
+		*s = AuthzDelegationCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzDelegationCreatedEventCategory string
+
+const (
+	AuthzDelegationCreatedEventCategoryRequest AuthzDelegationCreatedEventCategory = "request"
+	AuthzDelegationCreatedEventCategoryAuth    AuthzDelegationCreatedEventCategory = "auth"
+	AuthzDelegationCreatedEventCategorySession AuthzDelegationCreatedEventCategory = "session"
+	AuthzDelegationCreatedEventCategoryAdmin   AuthzDelegationCreatedEventCategory = "admin"
+	AuthzDelegationCreatedEventCategoryEntity  AuthzDelegationCreatedEventCategory = "entity"
+	AuthzDelegationCreatedEventCategorySignal  AuthzDelegationCreatedEventCategory = "signal"
+	AuthzDelegationCreatedEventCategoryPolicy  AuthzDelegationCreatedEventCategory = "policy"
+	AuthzDelegationCreatedEventCategoryAuthz   AuthzDelegationCreatedEventCategory = "authz"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventCategory values.
+func (AuthzDelegationCreatedEventCategory) AllValues() []AuthzDelegationCreatedEventCategory {
+	return []AuthzDelegationCreatedEventCategory{
+		AuthzDelegationCreatedEventCategoryRequest,
+		AuthzDelegationCreatedEventCategoryAuth,
+		AuthzDelegationCreatedEventCategorySession,
+		AuthzDelegationCreatedEventCategoryAdmin,
+		AuthzDelegationCreatedEventCategoryEntity,
+		AuthzDelegationCreatedEventCategorySignal,
+		AuthzDelegationCreatedEventCategoryPolicy,
+		AuthzDelegationCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategorySession:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventCategory(data) {
+	case AuthzDelegationCreatedEventCategoryRequest:
+		*s = AuthzDelegationCreatedEventCategoryRequest
+		return nil
+	case AuthzDelegationCreatedEventCategoryAuth:
+		*s = AuthzDelegationCreatedEventCategoryAuth
+		return nil
+	case AuthzDelegationCreatedEventCategorySession:
+		*s = AuthzDelegationCreatedEventCategorySession
+		return nil
+	case AuthzDelegationCreatedEventCategoryAdmin:
+		*s = AuthzDelegationCreatedEventCategoryAdmin
+		return nil
+	case AuthzDelegationCreatedEventCategoryEntity:
+		*s = AuthzDelegationCreatedEventCategoryEntity
+		return nil
+	case AuthzDelegationCreatedEventCategorySignal:
+		*s = AuthzDelegationCreatedEventCategorySignal
+		return nil
+	case AuthzDelegationCreatedEventCategoryPolicy:
+		*s = AuthzDelegationCreatedEventCategoryPolicy
+		return nil
+	case AuthzDelegationCreatedEventCategoryAuthz:
+		*s = AuthzDelegationCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzDelegationCreatedEventDelegationType string
+
+const (
+	AuthzDelegationCreatedEventDelegationTypeDirect    AuthzDelegationCreatedEventDelegationType = "direct"
+	AuthzDelegationCreatedEventDelegationTypeDelegated AuthzDelegationCreatedEventDelegationType = "delegated"
+	AuthzDelegationCreatedEventDelegationTypePatShared AuthzDelegationCreatedEventDelegationType = "pat_shared"
+	AuthzDelegationCreatedEventDelegationTypeExchanged AuthzDelegationCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzDelegationCreatedEventDelegationType values.
+func (AuthzDelegationCreatedEventDelegationType) AllValues() []AuthzDelegationCreatedEventDelegationType {
+	return []AuthzDelegationCreatedEventDelegationType{
+		AuthzDelegationCreatedEventDelegationTypeDirect,
+		AuthzDelegationCreatedEventDelegationTypeDelegated,
+		AuthzDelegationCreatedEventDelegationTypePatShared,
+		AuthzDelegationCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzDelegationCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedEventDelegationType(data) {
+	case AuthzDelegationCreatedEventDelegationTypeDirect:
+		*s = AuthzDelegationCreatedEventDelegationTypeDirect
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypeDelegated:
+		*s = AuthzDelegationCreatedEventDelegationTypeDelegated
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypePatShared:
+		*s = AuthzDelegationCreatedEventDelegationTypePatShared
+		return nil
+	case AuthzDelegationCreatedEventDelegationTypeExchanged:
+		*s = AuthzDelegationCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.delegation.created` events. The event's `user_id` names the user acted for,
+// `client_id` who acts, `delegation_id` the delegation and `grantor` the user who allowed it.
+// Ref: #
+type AuthzDelegationCreatedPayload struct {
+	// `consent` when the user consented to the client, `exchange` when the client exchanged a token of the
+	// user's (RFC 8693).
+	Type AuthzDelegationCreatedPayloadType `json:"type"`
+	// The API the delegation is for, by its identifier. Absent when it names none.
+	Resource OptString `json:"resource"`
+	// The scopes the client may use for the user.
+	Scopes []string `json:"scopes"`
+	// The delegation of the token the client exchanged. Absent when that token was issued under none.
+	ParentID OptString `json:"parent_id"`
+	// When the delegation ends unless it is revoked first.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetType returns the value of Type.
+func (s *AuthzDelegationCreatedPayload) GetType() AuthzDelegationCreatedPayloadType {
+	return s.Type
+}
+
+// GetResource returns the value of Resource.
+func (s *AuthzDelegationCreatedPayload) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *AuthzDelegationCreatedPayload) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetParentID returns the value of ParentID.
+func (s *AuthzDelegationCreatedPayload) GetParentID() OptString {
+	return s.ParentID
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AuthzDelegationCreatedPayload) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetType sets the value of Type.
+func (s *AuthzDelegationCreatedPayload) SetType(val AuthzDelegationCreatedPayloadType) {
+	s.Type = val
+}
+
+// SetResource sets the value of Resource.
+func (s *AuthzDelegationCreatedPayload) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *AuthzDelegationCreatedPayload) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetParentID sets the value of ParentID.
+func (s *AuthzDelegationCreatedPayload) SetParentID(val OptString) {
+	s.ParentID = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AuthzDelegationCreatedPayload) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// `consent` when the user consented to the client, `exchange` when the client exchanged a token of the
+// user's (RFC 8693).
+type AuthzDelegationCreatedPayloadType string
+
+const (
+	AuthzDelegationCreatedPayloadTypeConsent  AuthzDelegationCreatedPayloadType = "consent"
+	AuthzDelegationCreatedPayloadTypeExchange AuthzDelegationCreatedPayloadType = "exchange"
+)
+
+// AllValues returns all AuthzDelegationCreatedPayloadType values.
+func (AuthzDelegationCreatedPayloadType) AllValues() []AuthzDelegationCreatedPayloadType {
+	return []AuthzDelegationCreatedPayloadType{
+		AuthzDelegationCreatedPayloadTypeConsent,
+		AuthzDelegationCreatedPayloadTypeExchange,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationCreatedPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationCreatedPayloadTypeConsent:
+		return []byte(s), nil
+	case AuthzDelegationCreatedPayloadTypeExchange:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationCreatedPayloadType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationCreatedPayloadType(data) {
+	case AuthzDelegationCreatedPayloadTypeConsent:
+		*s = AuthzDelegationCreatedPayloadTypeConsent
+		return nil
+	case AuthzDelegationCreatedPayloadTypeExchange:
+		*s = AuthzDelegationCreatedPayloadTypeExchange
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type AuthzDelegationRevokedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthzDelegationRevokedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthzDelegationRevokedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthzDelegationRevokedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                    `json:"delegation_id"`
+	Grantor        OptString                                    `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                  `json:"correlation_id"`
+	Metadata      OptEventMetadata              `json:"metadata"`
+	Payload       AuthzDelegationRevokedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthzDelegationRevokedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthzDelegationRevokedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzDelegationRevokedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthzDelegationRevokedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthzDelegationRevokedEvent) GetCategory() AuthzDelegationRevokedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthzDelegationRevokedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthzDelegationRevokedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthzDelegationRevokedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthzDelegationRevokedEvent) GetActorType() OptNilAuthzDelegationRevokedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthzDelegationRevokedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthzDelegationRevokedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthzDelegationRevokedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthzDelegationRevokedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthzDelegationRevokedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthzDelegationRevokedEvent) GetDelegationType() OptAuthzDelegationRevokedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthzDelegationRevokedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzDelegationRevokedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthzDelegationRevokedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthzDelegationRevokedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthzDelegationRevokedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthzDelegationRevokedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthzDelegationRevokedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthzDelegationRevokedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthzDelegationRevokedEvent) GetPayload() AuthzDelegationRevokedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthzDelegationRevokedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthzDelegationRevokedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzDelegationRevokedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthzDelegationRevokedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthzDelegationRevokedEvent) SetCategory(val AuthzDelegationRevokedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthzDelegationRevokedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthzDelegationRevokedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthzDelegationRevokedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthzDelegationRevokedEvent) SetActorType(val OptNilAuthzDelegationRevokedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthzDelegationRevokedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthzDelegationRevokedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthzDelegationRevokedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthzDelegationRevokedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthzDelegationRevokedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthzDelegationRevokedEvent) SetDelegationType(val OptAuthzDelegationRevokedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthzDelegationRevokedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzDelegationRevokedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthzDelegationRevokedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthzDelegationRevokedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthzDelegationRevokedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthzDelegationRevokedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthzDelegationRevokedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthzDelegationRevokedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthzDelegationRevokedEvent) SetPayload(val AuthzDelegationRevokedPayload) {
+	s.Payload = val
+}
+
+type AuthzDelegationRevokedEventActorType string
+
+const (
+	AuthzDelegationRevokedEventActorTypeHuman   AuthzDelegationRevokedEventActorType = "human"
+	AuthzDelegationRevokedEventActorTypeService AuthzDelegationRevokedEventActorType = "service"
+	AuthzDelegationRevokedEventActorTypeSystem  AuthzDelegationRevokedEventActorType = "system"
+	AuthzDelegationRevokedEventActorTypeAgent   AuthzDelegationRevokedEventActorType = "agent"
+)
+
+// AllValues returns all AuthzDelegationRevokedEventActorType values.
+func (AuthzDelegationRevokedEventActorType) AllValues() []AuthzDelegationRevokedEventActorType {
+	return []AuthzDelegationRevokedEventActorType{
+		AuthzDelegationRevokedEventActorTypeHuman,
+		AuthzDelegationRevokedEventActorTypeService,
+		AuthzDelegationRevokedEventActorTypeSystem,
+		AuthzDelegationRevokedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationRevokedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationRevokedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventActorTypeService:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationRevokedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationRevokedEventActorType(data) {
+	case AuthzDelegationRevokedEventActorTypeHuman:
+		*s = AuthzDelegationRevokedEventActorTypeHuman
+		return nil
+	case AuthzDelegationRevokedEventActorTypeService:
+		*s = AuthzDelegationRevokedEventActorTypeService
+		return nil
+	case AuthzDelegationRevokedEventActorTypeSystem:
+		*s = AuthzDelegationRevokedEventActorTypeSystem
+		return nil
+	case AuthzDelegationRevokedEventActorTypeAgent:
+		*s = AuthzDelegationRevokedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthzDelegationRevokedEventCategory string
+
+const (
+	AuthzDelegationRevokedEventCategoryRequest AuthzDelegationRevokedEventCategory = "request"
+	AuthzDelegationRevokedEventCategoryAuth    AuthzDelegationRevokedEventCategory = "auth"
+	AuthzDelegationRevokedEventCategorySession AuthzDelegationRevokedEventCategory = "session"
+	AuthzDelegationRevokedEventCategoryAdmin   AuthzDelegationRevokedEventCategory = "admin"
+	AuthzDelegationRevokedEventCategoryEntity  AuthzDelegationRevokedEventCategory = "entity"
+	AuthzDelegationRevokedEventCategorySignal  AuthzDelegationRevokedEventCategory = "signal"
+	AuthzDelegationRevokedEventCategoryPolicy  AuthzDelegationRevokedEventCategory = "policy"
+	AuthzDelegationRevokedEventCategoryAuthz   AuthzDelegationRevokedEventCategory = "authz"
+)
+
+// AllValues returns all AuthzDelegationRevokedEventCategory values.
+func (AuthzDelegationRevokedEventCategory) AllValues() []AuthzDelegationRevokedEventCategory {
+	return []AuthzDelegationRevokedEventCategory{
+		AuthzDelegationRevokedEventCategoryRequest,
+		AuthzDelegationRevokedEventCategoryAuth,
+		AuthzDelegationRevokedEventCategorySession,
+		AuthzDelegationRevokedEventCategoryAdmin,
+		AuthzDelegationRevokedEventCategoryEntity,
+		AuthzDelegationRevokedEventCategorySignal,
+		AuthzDelegationRevokedEventCategoryPolicy,
+		AuthzDelegationRevokedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationRevokedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationRevokedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategorySession:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategorySignal:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationRevokedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthzDelegationRevokedEventCategory(data) {
+	case AuthzDelegationRevokedEventCategoryRequest:
+		*s = AuthzDelegationRevokedEventCategoryRequest
+		return nil
+	case AuthzDelegationRevokedEventCategoryAuth:
+		*s = AuthzDelegationRevokedEventCategoryAuth
+		return nil
+	case AuthzDelegationRevokedEventCategorySession:
+		*s = AuthzDelegationRevokedEventCategorySession
+		return nil
+	case AuthzDelegationRevokedEventCategoryAdmin:
+		*s = AuthzDelegationRevokedEventCategoryAdmin
+		return nil
+	case AuthzDelegationRevokedEventCategoryEntity:
+		*s = AuthzDelegationRevokedEventCategoryEntity
+		return nil
+	case AuthzDelegationRevokedEventCategorySignal:
+		*s = AuthzDelegationRevokedEventCategorySignal
+		return nil
+	case AuthzDelegationRevokedEventCategoryPolicy:
+		*s = AuthzDelegationRevokedEventCategoryPolicy
+		return nil
+	case AuthzDelegationRevokedEventCategoryAuthz:
+		*s = AuthzDelegationRevokedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthzDelegationRevokedEventDelegationType string
+
+const (
+	AuthzDelegationRevokedEventDelegationTypeDirect    AuthzDelegationRevokedEventDelegationType = "direct"
+	AuthzDelegationRevokedEventDelegationTypeDelegated AuthzDelegationRevokedEventDelegationType = "delegated"
+	AuthzDelegationRevokedEventDelegationTypePatShared AuthzDelegationRevokedEventDelegationType = "pat_shared"
+	AuthzDelegationRevokedEventDelegationTypeExchanged AuthzDelegationRevokedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthzDelegationRevokedEventDelegationType values.
+func (AuthzDelegationRevokedEventDelegationType) AllValues() []AuthzDelegationRevokedEventDelegationType {
+	return []AuthzDelegationRevokedEventDelegationType{
+		AuthzDelegationRevokedEventDelegationTypeDirect,
+		AuthzDelegationRevokedEventDelegationTypeDelegated,
+		AuthzDelegationRevokedEventDelegationTypePatShared,
+		AuthzDelegationRevokedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationRevokedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationRevokedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthzDelegationRevokedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthzDelegationRevokedEventDelegationType(data) {
+	case AuthzDelegationRevokedEventDelegationTypeDirect:
+		*s = AuthzDelegationRevokedEventDelegationTypeDirect
+		return nil
+	case AuthzDelegationRevokedEventDelegationTypeDelegated:
+		*s = AuthzDelegationRevokedEventDelegationTypeDelegated
+		return nil
+	case AuthzDelegationRevokedEventDelegationTypePatShared:
+		*s = AuthzDelegationRevokedEventDelegationTypePatShared
+		return nil
+	case AuthzDelegationRevokedEventDelegationTypeExchanged:
+		*s = AuthzDelegationRevokedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `authz.delegation.revoked` events: why the delegation ended, and how many delegations
+// below it ended with it.
+// Ref: #
+type AuthzDelegationRevokedPayload struct {
+	// `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
+	// `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
+	// revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
+	// of the user ended: they disconnected all apps, set a new password, or were deleted. `config_undone`
+	// when the login config version it was given under was undone (`undoLoginConfig`).
+	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
+	// How many delegations below this one were revoked with it.
+	RevokedChildren int `json:"revoked_children"`
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthzDelegationRevokedPayload) GetReason() AuthzDelegationRevokedPayloadReason {
+	return s.Reason
+}
+
+// GetRevokedChildren returns the value of RevokedChildren.
+func (s *AuthzDelegationRevokedPayload) GetRevokedChildren() int {
+	return s.RevokedChildren
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthzDelegationRevokedPayload) SetReason(val AuthzDelegationRevokedPayloadReason) {
+	s.Reason = val
+}
+
+// SetRevokedChildren sets the value of RevokedChildren.
+func (s *AuthzDelegationRevokedPayload) SetRevokedChildren(val int) {
+	s.RevokedChildren = val
+}
+
+// `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
+// `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
+// revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
+// of the user ended: they disconnected all apps, set a new password, or were deleted. `config_undone`
+// when the login config version it was given under was undone (`undoLoginConfig`).
+type AuthzDelegationRevokedPayloadReason string
+
+const (
+	AuthzDelegationRevokedPayloadReasonAdminRevoked     AuthzDelegationRevokedPayloadReason = "admin_revoked"
+	AuthzDelegationRevokedPayloadReasonParentRevoked    AuthzDelegationRevokedPayloadReason = "parent_revoked"
+	AuthzDelegationRevokedPayloadReasonConsentRevoked   AuthzDelegationRevokedPayloadReason = "consent_revoked"
+	AuthzDelegationRevokedPayloadReasonAppsDisconnected AuthzDelegationRevokedPayloadReason = "apps_disconnected"
+	AuthzDelegationRevokedPayloadReasonPasswordSet      AuthzDelegationRevokedPayloadReason = "password_set"
+	AuthzDelegationRevokedPayloadReasonUserDeleted      AuthzDelegationRevokedPayloadReason = "user_deleted"
+	AuthzDelegationRevokedPayloadReasonConfigUndone     AuthzDelegationRevokedPayloadReason = "config_undone"
+)
+
+// AllValues returns all AuthzDelegationRevokedPayloadReason values.
+func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedPayloadReason {
+	return []AuthzDelegationRevokedPayloadReason{
+		AuthzDelegationRevokedPayloadReasonAdminRevoked,
+		AuthzDelegationRevokedPayloadReasonParentRevoked,
+		AuthzDelegationRevokedPayloadReasonConsentRevoked,
+		AuthzDelegationRevokedPayloadReasonAppsDisconnected,
+		AuthzDelegationRevokedPayloadReasonPasswordSet,
+		AuthzDelegationRevokedPayloadReasonUserDeleted,
+		AuthzDelegationRevokedPayloadReasonConfigUndone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonParentRevoked:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonConsentRevoked:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonAppsDisconnected:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonConfigUndone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthzDelegationRevokedPayloadReason(data) {
+	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
+		*s = AuthzDelegationRevokedPayloadReasonAdminRevoked
+		return nil
+	case AuthzDelegationRevokedPayloadReasonParentRevoked:
+		*s = AuthzDelegationRevokedPayloadReasonParentRevoked
+		return nil
+	case AuthzDelegationRevokedPayloadReasonConsentRevoked:
+		*s = AuthzDelegationRevokedPayloadReasonConsentRevoked
+		return nil
+	case AuthzDelegationRevokedPayloadReasonAppsDisconnected:
+		*s = AuthzDelegationRevokedPayloadReasonAppsDisconnected
+		return nil
+	case AuthzDelegationRevokedPayloadReasonPasswordSet:
+		*s = AuthzDelegationRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthzDelegationRevokedPayloadReasonUserDeleted:
+		*s = AuthzDelegationRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthzDelegationRevokedPayloadReasonConfigUndone:
+		*s = AuthzDelegationRevokedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -41881,6 +43113,8 @@ type Event struct {
 	AuthzDecisionAllowedEvent           AuthzDecisionAllowedEvent
 	AuthzDecisionAskedEvent             AuthzDecisionAskedEvent
 	AuthzDecisionDeniedEvent            AuthzDecisionDeniedEvent
+	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
+	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
 	AuthzGrantedEvent                   AuthzGrantedEvent
 	AuthzOutcomeReportedEvent           AuthzOutcomeReportedEvent
 	AuthzOutcomeUnknownEvent            AuthzOutcomeUnknownEvent
@@ -41960,6 +43194,8 @@ const (
 	AuthzDecisionAllowedEventEvent           EventType = "authz.decision.allowed"
 	AuthzDecisionAskedEventEvent             EventType = "authz.decision.asked"
 	AuthzDecisionDeniedEventEvent            EventType = "authz.decision.denied"
+	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
+	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
 	AuthzGrantedEventEvent                   EventType = "authz.granted"
 	AuthzOutcomeReportedEventEvent           EventType = "authz.outcome.reported"
 	AuthzOutcomeUnknownEventEvent            EventType = "authz.outcome.unknown"
@@ -42087,6 +43323,16 @@ func (s Event) IsAuthzDecisionAskedEvent() bool { return s.Type == AuthzDecision
 
 // IsAuthzDecisionDeniedEvent reports whether Event is AuthzDecisionDeniedEvent.
 func (s Event) IsAuthzDecisionDeniedEvent() bool { return s.Type == AuthzDecisionDeniedEventEvent }
+
+// IsAuthzDelegationCreatedEvent reports whether Event is AuthzDelegationCreatedEvent.
+func (s Event) IsAuthzDelegationCreatedEvent() bool {
+	return s.Type == AuthzDelegationCreatedEventEvent
+}
+
+// IsAuthzDelegationRevokedEvent reports whether Event is AuthzDelegationRevokedEvent.
+func (s Event) IsAuthzDelegationRevokedEvent() bool {
+	return s.Type == AuthzDelegationRevokedEventEvent
+}
 
 // IsAuthzGrantedEvent reports whether Event is AuthzGrantedEvent.
 func (s Event) IsAuthzGrantedEvent() bool { return s.Type == AuthzGrantedEventEvent }
@@ -42703,6 +43949,48 @@ func (s Event) GetAuthzDecisionDeniedEvent() (v AuthzDecisionDeniedEvent, ok boo
 func NewAuthzDecisionDeniedEventEvent(v AuthzDecisionDeniedEvent) Event {
 	var s Event
 	s.SetAuthzDecisionDeniedEvent(v)
+	return s
+}
+
+// SetAuthzDelegationCreatedEvent sets Event to AuthzDelegationCreatedEvent.
+func (s *Event) SetAuthzDelegationCreatedEvent(v AuthzDelegationCreatedEvent) {
+	s.Type = AuthzDelegationCreatedEventEvent
+	s.AuthzDelegationCreatedEvent = v
+}
+
+// GetAuthzDelegationCreatedEvent returns AuthzDelegationCreatedEvent and true boolean if Event is AuthzDelegationCreatedEvent.
+func (s Event) GetAuthzDelegationCreatedEvent() (v AuthzDelegationCreatedEvent, ok bool) {
+	if !s.IsAuthzDelegationCreatedEvent() {
+		return v, false
+	}
+	return s.AuthzDelegationCreatedEvent, true
+}
+
+// NewAuthzDelegationCreatedEventEvent returns new Event from AuthzDelegationCreatedEvent.
+func NewAuthzDelegationCreatedEventEvent(v AuthzDelegationCreatedEvent) Event {
+	var s Event
+	s.SetAuthzDelegationCreatedEvent(v)
+	return s
+}
+
+// SetAuthzDelegationRevokedEvent sets Event to AuthzDelegationRevokedEvent.
+func (s *Event) SetAuthzDelegationRevokedEvent(v AuthzDelegationRevokedEvent) {
+	s.Type = AuthzDelegationRevokedEventEvent
+	s.AuthzDelegationRevokedEvent = v
+}
+
+// GetAuthzDelegationRevokedEvent returns AuthzDelegationRevokedEvent and true boolean if Event is AuthzDelegationRevokedEvent.
+func (s Event) GetAuthzDelegationRevokedEvent() (v AuthzDelegationRevokedEvent, ok bool) {
+	if !s.IsAuthzDelegationRevokedEvent() {
+		return v, false
+	}
+	return s.AuthzDelegationRevokedEvent, true
+}
+
+// NewAuthzDelegationRevokedEventEvent returns new Event from AuthzDelegationRevokedEvent.
+func NewAuthzDelegationRevokedEventEvent(v AuthzDelegationRevokedEvent) Event {
+	var s Event
+	s.SetAuthzDelegationRevokedEvent(v)
 	return s
 }
 
@@ -82110,6 +83398,98 @@ func (o OptAuthzDecisionPayloadReason) Or(d AuthzDecisionPayloadReason) AuthzDec
 	return d
 }
 
+// NewOptAuthzDelegationCreatedEventDelegationType returns new OptAuthzDelegationCreatedEventDelegationType with value set to v.
+func NewOptAuthzDelegationCreatedEventDelegationType(v AuthzDelegationCreatedEventDelegationType) OptAuthzDelegationCreatedEventDelegationType {
+	return OptAuthzDelegationCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzDelegationCreatedEventDelegationType is optional AuthzDelegationCreatedEventDelegationType.
+type OptAuthzDelegationCreatedEventDelegationType struct {
+	Value AuthzDelegationCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzDelegationCreatedEventDelegationType was set.
+func (o OptAuthzDelegationCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzDelegationCreatedEventDelegationType) Reset() {
+	var v AuthzDelegationCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzDelegationCreatedEventDelegationType) SetTo(v AuthzDelegationCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzDelegationCreatedEventDelegationType) Get() (v AuthzDelegationCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzDelegationCreatedEventDelegationType) Or(d AuthzDelegationCreatedEventDelegationType) AuthzDelegationCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthzDelegationRevokedEventDelegationType returns new OptAuthzDelegationRevokedEventDelegationType with value set to v.
+func NewOptAuthzDelegationRevokedEventDelegationType(v AuthzDelegationRevokedEventDelegationType) OptAuthzDelegationRevokedEventDelegationType {
+	return OptAuthzDelegationRevokedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthzDelegationRevokedEventDelegationType is optional AuthzDelegationRevokedEventDelegationType.
+type OptAuthzDelegationRevokedEventDelegationType struct {
+	Value AuthzDelegationRevokedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthzDelegationRevokedEventDelegationType was set.
+func (o OptAuthzDelegationRevokedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthzDelegationRevokedEventDelegationType) Reset() {
+	var v AuthzDelegationRevokedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthzDelegationRevokedEventDelegationType) SetTo(v AuthzDelegationRevokedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthzDelegationRevokedEventDelegationType) Get() (v AuthzDelegationRevokedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthzDelegationRevokedEventDelegationType) Or(d AuthzDelegationRevokedEventDelegationType) AuthzDelegationRevokedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthzGrantedEventDelegationType returns new OptAuthzGrantedEventDelegationType with value set to v.
 func NewOptAuthzGrantedEventDelegationType(v AuthzGrantedEventDelegationType) OptAuthzGrantedEventDelegationType {
 	return OptAuthzGrantedEventDelegationType{
@@ -91696,6 +93076,142 @@ func (o OptNilAuthzDecisionDeniedEventActorType) Get() (v AuthzDecisionDeniedEve
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthzDecisionDeniedEventActorType) Or(d AuthzDecisionDeniedEventActorType) AuthzDecisionDeniedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzDelegationCreatedEventActorType returns new OptNilAuthzDelegationCreatedEventActorType with value set to v.
+func NewOptNilAuthzDelegationCreatedEventActorType(v AuthzDelegationCreatedEventActorType) OptNilAuthzDelegationCreatedEventActorType {
+	return OptNilAuthzDelegationCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzDelegationCreatedEventActorType is optional nullable AuthzDelegationCreatedEventActorType.
+type OptNilAuthzDelegationCreatedEventActorType struct {
+	Value AuthzDelegationCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzDelegationCreatedEventActorType was set.
+func (o OptNilAuthzDelegationCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzDelegationCreatedEventActorType) Reset() {
+	var v AuthzDelegationCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzDelegationCreatedEventActorType) SetTo(v AuthzDelegationCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzDelegationCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzDelegationCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzDelegationCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzDelegationCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzDelegationCreatedEventActorType) Get() (v AuthzDelegationCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzDelegationCreatedEventActorType) Or(d AuthzDelegationCreatedEventActorType) AuthzDelegationCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthzDelegationRevokedEventActorType returns new OptNilAuthzDelegationRevokedEventActorType with value set to v.
+func NewOptNilAuthzDelegationRevokedEventActorType(v AuthzDelegationRevokedEventActorType) OptNilAuthzDelegationRevokedEventActorType {
+	return OptNilAuthzDelegationRevokedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthzDelegationRevokedEventActorType is optional nullable AuthzDelegationRevokedEventActorType.
+type OptNilAuthzDelegationRevokedEventActorType struct {
+	Value AuthzDelegationRevokedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthzDelegationRevokedEventActorType was set.
+func (o OptNilAuthzDelegationRevokedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthzDelegationRevokedEventActorType) Reset() {
+	var v AuthzDelegationRevokedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthzDelegationRevokedEventActorType) SetTo(v AuthzDelegationRevokedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthzDelegationRevokedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthzDelegationRevokedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthzDelegationRevokedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthzDelegationRevokedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthzDelegationRevokedEventActorType) Get() (v AuthzDelegationRevokedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthzDelegationRevokedEventActorType) Or(d AuthzDelegationRevokedEventActorType) AuthzDelegationRevokedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -150522,6 +152038,8 @@ func (*WebhookDelivered) authzApprovalClosedRes()            {}
 func (*WebhookDelivered) authzDecisionAllowedRes()           {}
 func (*WebhookDelivered) authzDecisionAskedRes()             {}
 func (*WebhookDelivered) authzDecisionDeniedRes()            {}
+func (*WebhookDelivered) authzDelegationCreatedRes()         {}
+func (*WebhookDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookDelivered) authzGrantedRes()                   {}
 func (*WebhookDelivered) authzOutcomeReportedRes()           {}
 func (*WebhookDelivered) authzOutcomeUnknownRes()            {}
@@ -150610,6 +152128,8 @@ func (*WebhookNotDelivered) authzApprovalClosedRes()            {}
 func (*WebhookNotDelivered) authzDecisionAllowedRes()           {}
 func (*WebhookNotDelivered) authzDecisionAskedRes()             {}
 func (*WebhookNotDelivered) authzDecisionDeniedRes()            {}
+func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
+func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookNotDelivered) authzGrantedRes()                   {}
 func (*WebhookNotDelivered) authzOutcomeReportedRes()           {}
 func (*WebhookNotDelivered) authzOutcomeUnknownRes()            {}

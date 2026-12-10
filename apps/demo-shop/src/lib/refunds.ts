@@ -1,9 +1,10 @@
-import type { DecideOptions, ZitadelCaller, ZitadelResource } from "./sdk-resource";
+import type { ZitadelCaller } from "@zitadel/sdk-resource";
+
+import type { DecideOptions, Decisions } from "./decisions";
+import { REFUND_ACTION, REFUND_SCOPE } from "./scopes";
 import { getOrder, type Refund, RefundError, refund } from "./store";
 
-export const REFUND_ACTION = "refund.create";
-export const REFUND_SCOPE = "refunds.write";
-export const READ_SCOPE = "orders.read";
+export { READ_SCOPE, REFUND_ACTION, REFUND_SCOPE } from "./scopes";
 
 /** Who did it, as the refund records it: the client, and the user it acted for. */
 export const actorOf = (caller: ZitadelCaller): string =>
@@ -15,7 +16,7 @@ export const actorOf = (caller: ZitadelCaller): string =>
  * (amount, currency, order_id), so the rules see the amount.
  */
 export async function refundOrder(
-  zitadel: ZitadelResource,
+  decisions: Decisions,
   caller: ZitadelCaller,
   orderId: string,
   options: Pick<DecideOptions, "decisionId"> = {},
@@ -27,7 +28,7 @@ export async function refundOrder(
   if (order === undefined) {
     throw new RefundError(`no order ${orderId}`);
   }
-  return zitadel.decided(
+  return decisions.decided(
     caller,
     REFUND_ACTION,
     { amount: order.amount, currency: order.currency, order_id: order.id },

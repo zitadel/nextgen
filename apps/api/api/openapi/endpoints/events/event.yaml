@@ -26,6 +26,8 @@ oneOf:
   - $ref: types/authz-decision-allowed-event.yaml
   - $ref: types/authz-decision-asked-event.yaml
   - $ref: types/authz-decision-denied-event.yaml
+  - $ref: types/authz-delegation-created-event.yaml
+  - $ref: types/authz-delegation-revoked-event.yaml
   - $ref: types/authz-granted-event.yaml
   - $ref: types/authz-outcome-reported-event.yaml
   - $ref: types/authz-outcome-unknown-event.yaml
@@ -101,6 +103,8 @@ discriminator:
     authz.decision.allowed: types/authz-decision-allowed-event.yaml
     authz.decision.asked: types/authz-decision-asked-event.yaml
     authz.decision.denied: types/authz-decision-denied-event.yaml
+    authz.delegation.created: types/authz-delegation-created-event.yaml
+    authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
     authz.granted: types/authz-granted-event.yaml
     authz.outcome.reported: types/authz-outcome-reported-event.yaml
     authz.outcome.unknown: types/authz-outcome-unknown-event.yaml

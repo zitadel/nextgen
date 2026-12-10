@@ -50,6 +50,7 @@ type AllStatements interface {
 	RefreshGrantStatements
 	ConsentStatements
 	DecisionStatements
+	DelegationStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
@@ -992,6 +993,39 @@ type RefreshGrantStatements interface {
 	// ListRefreshGrantsByLoginConfigVersion returns the project's grants
 	// given under the login config version, ordered by id.
 	ListRefreshGrantsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.RefreshGrant, error)
+}
+
+// DelegationStatements persists delegations: who acts for whom, under which
+// consent or token exchange (agent-authority contracts §2).
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns at most limit delegations of the project that
+	// match filter, in id order, starting after the id afterID ("" for the
+	// first page).
+	ListDelegations(ctx context.Context, filter domain.DelegationFilter, afterID string, limit int) ([]*domain.Delegation, error)
+	// UpdateDelegation replaces the scopes, session and expiry of a
+	// delegation that is not revoked, as a re-answered consent does. One
+	// that is unknown or revoked returns a [database.NoRowFoundError].
+	UpdateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// RevokeDelegations revokes the delegation id and every delegation whose
+	// parent chain leads to it, at now: id with reason, the others with
+	// [domain.DelegationRevokedReasonParent]. A delegation already revoked
+	// keeps its revocation. It returns the delegations it revoked.
+	RevokeDelegations(ctx context.Context, projectID, id string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeUserDelegations revokes every delegation of the user that is
+	// not revoked, at now with reason, and returns them. A chain holds the
+	// delegations of one user, so it ends whole.
+	RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// ListDelegationsByLoginConfigVersion returns the project's delegations
+	// given under the login config version that are not revoked, in id
+	// order: what an undo of that version ends.
+	ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

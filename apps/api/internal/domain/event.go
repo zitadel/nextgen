@@ -20,8 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
-	// EventCategoryAuthz holds delegations, decisions, approvals and
-	// outcomes (docs/design/api/agent-authority.md §8).
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom, what was decided, who approved and how it ended
+	// (agent-authority contracts §3-§5).
 	EventCategoryAuthz EventCategory = "authz"
 )
 
@@ -197,6 +198,13 @@ const (
 
 	EventTypeAuthzGranted EventType = "authz.granted"
 	EventTypeAuthzRevoked EventType = "authz.revoked"
+
+	// A client may now act for a user: a person consented to it, or it
+	// exchanged their token (agent-authority contracts §2, §5).
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired, with every delegation its chain
+	// leads to.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"

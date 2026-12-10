@@ -33,11 +33,12 @@ type EmitSpec struct {
 	// whose code or refresh token it is. The OAuth endpoints authenticate no
 	// bearer, so the request's own is empty there (ADR 048 §5).
 	ClientID string
-	// DelegationID and Grantor, when set, name the delegation the event's
-	// user was acted for under, in place of the request's: a decision names
-	// the delegation of the token it decided, not of the API that asked.
-	DelegationID string
-	Grantor      string
+	// DelegationID, Grantor and DelegationType, when set, name the delegation
+	// the event concerns in place of the request's: the one a consent, a
+	// token exchange or a revocation writes (agent-authority contracts §5).
+	DelegationID   string
+	Grantor        string
+	DelegationType string
 }
 
 // EmitSystem is [Emit] with the system as actor: configuration, not a
@@ -82,6 +83,9 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	}
 	if spec.Grantor != "" {
 		ev.Grantor = spec.Grantor
+	}
+	if spec.DelegationType != "" {
+		ev.DelegationType = spec.DelegationType
 	}
 	ev, err := WithPayload(ev, spec.Payload)
 	if err != nil {

@@ -7,14 +7,17 @@
       "dependsOn": ["@zitadel/sdk-next#build"]
     },
     "build": {
-      "dependsOn": ["@zitadel/sdk-next#build"],
+      "dependsOn": ["@zitadel/sdk-next#build", "@zitadel/sdk-resource#build"],
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "dev": {
-      "dependsOn": ["@zitadel/sdk-next#build"]
+      "dependsOn": ["@zitadel/sdk-next#build", "@zitadel/sdk-resource#build"]
     },
     "start": {
       "dependsOn": ["build"]
+    },
+    "test": {
+      "dependsOn": ["@zitadel/sdk-resource#build"]
     }
   }
 }
