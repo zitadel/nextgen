@@ -327,9 +327,15 @@ func TestPolicies(t *testing.T) {
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
 	})
 
-	// The earlier subtests count this project's policies, so these are set
-	// last.
 	t.Run("the authentication and factor enrollment policies apply and read back", func(t *testing.T) {
+		// A project of its own: this project's login flow offers no passkey,
+		// which mfa_enabled needs, and the earlier subtests count its policies.
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, client, project)
+
 		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
 			t.Helper()
 			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
@@ -338,22 +344,13 @@ func TestPolicies(t *testing.T) {
 			return resp.(*api.Policy)
 		}
 
-		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
-		applied := helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
-			Policy: api.AuthenticationPolicyNameAuthentication,
-			Config: authenticationConfig,
-		}))
-		authentication, ok := applied.GetAuthenticationPolicy()
-		require.True(t, ok, helpers.MustMarshal(t, applied))
-		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
-		require.True(t, ok)
-		assert.Equal(t, authenticationConfig, readAuthentication.Config)
-
+		// factor_enrollment goes live first: mfa_enabled needs its
+		// first_enrollment.
 		enrollmentConfig := api.FactorEnrollmentConfig{
 			FirstEnrollment:             api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
 			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
 		}
-		applied = helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+		applied := helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
 			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
 			Config: enrollmentConfig,
 		}))
@@ -362,6 +359,17 @@ func TestPolicies(t *testing.T) {
 		readEnrollment, ok := readBack(t, enrollment.ID).GetFactorEnrollmentPolicy()
 		require.True(t, ok)
 		assert.Equal(t, enrollmentConfig, readEnrollment.Config)
+
+		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		applied = helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: authenticationConfig,
+		}))
+		authentication, ok := applied.GetAuthenticationPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, applied))
+		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
+		require.True(t, ok)
+		assert.Equal(t, authenticationConfig, readAuthentication.Config)
 	})
 }
 
