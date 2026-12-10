@@ -32,10 +32,12 @@ func TestPasskeyUserVerification_FlowWithoutPasswordIsRequired(t *testing.T) {
 	project, _ := uvProject(t)
 	show := domain.FlowStepCompleteShow
 	uvDeploy(t, project.ID, uvPasskeyOnly, true, []service.BuildFlowDefinition{{Request: service.FlowDefinitionRequest{
-		ProjectID:  project.ID,
-		Name:       "uv-login",
-		UserSchema: uvObjectType,
-		Purposes:   map[string]string{"login": "passkey-step"},
+		ProjectID: project.ID,
+		Name:      "uv-login",
+		// The API sets this for every definition, and Postgres refuses it empty.
+		SchemaVersion: "1.0.0",
+		UserSchema:    uvObjectType,
+		Purposes:      map[string]string{"login": "passkey-step"},
 		Steps: []domain.FlowDefinitionStep{
 			{
 				Name:        "passkey-step",
