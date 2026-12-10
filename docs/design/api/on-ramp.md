@@ -206,7 +206,7 @@ and sets the flow cookie.
 
 **Links and tokens.** A vouched user has an identity link with source
 `app:<application slug>` and the app's id as subject; `listUserIdentityLinks`
-shows it with `source` instead of `idp_id`. An access token for an API of
+shows it with `source` instead of `connection_id`. An access token for an API of
 that application, issued for a user who has such a link, carries
 `app_sub`: the app's id for that user. The SDK's `caller` exposes it as
 `appUserId`, so the MCP server finds its own user without a lookup.
@@ -270,14 +270,22 @@ client; `user.created` with `source: "vouch"` when one was created;
 
 - One user is one transaction. The answer lists every user with `status`
   `created`, `updated`, `unchanged` or `failed` and, when failed, the error
-  `code`. The call answers `200` even when some failed.
+  `code` and `message` as flat fields of that entry. The call answers `200`
+  even when some failed.
+- `source` must be the slug of an application of the project; otherwise the
+  whole call answers `400` `user.invalid`.
 - A user already linked to `app:<source>` with that id is updated: its
   attributes are replaced, its password is set only if it has none.
 - `encoded_hash` takes every format the server verifies (argon2, bcrypt,
   scrypt, pbkdf2, sha2, the md5 forms, phpass, drupal7) plus Firebase's
   scrypt, which the Import lane adds. An unknown format fails that user with
-  `user.password_hash_unsupported`. A password moves to the project's method
-  on the user's next sign-in (ADR 038).
+  `user.password_hash_unsupported`; a hash that cannot be read, or whose cost
+  is above the deployment's maximum, with `user.password_hash_invalid`. A
+  cost below the deployment's minimum (bcrypt below 10, for example) is
+  accepted: the source already held that hash, and the password moves to the
+  project's method on the user's next sign-in (ADR 038).
+- `email_verified` is accepted and not stored until verified-email state
+  exists (the Email lane); the Import lane wires it then.
 - Hashes skip the password policy, as the bootstrap import does; the policy
   applies when the user next sets one.
 - `identity_links` must name an `idp_id` of the project; the link lets the
@@ -287,7 +295,7 @@ client; `user.created` with `source: "vouch"` when one was created;
 - It creates sign-ins, so it is one of Zitadel's own let-in operations
   (agent-authority.md section 4): called with an agent's OAuth token it
   answers `403` `auth.approval_required` and goes through once a person
-  approves. It joins `approvedOperations` in `internal/api/security.go`.
+  approves. It is in `approvedOperations` in `internal/api/own_operation.go`.
 
 The `zitadel-bring-users` skill holds a recipe per source: where the export
 is, which hash format it uses, and what to do without hashes (vouch, then a
@@ -417,7 +425,7 @@ merge of the MVP branch. Each lane adds a guide, a skill change and a
 diagram, as the MVP lanes did. Migration numbers: take the branch's highest
 plus one at merge time, never a lower gap (pg 000080 / sqlite 000067 at
 fe6638307). An operation that lets someone in or locks them out joins
-`approvedOperations` in `internal/api/security.go` and
+`approvedOperations` in `internal/api/own_operation.go` and
 `api/cmd/gen_openapi_errors` (a test keeps them in step); tell the MVP
 integrator so agent-authority.md section 4 lists it. Branch from the MVP
 branch at fe6638307 or later.
