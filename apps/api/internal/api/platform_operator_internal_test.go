@@ -160,7 +160,7 @@ func operatorHandler(t *testing.T, operator *bool) (Handler, *servicemocks.MockP
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts := mockStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	if operator != nil {
 		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)

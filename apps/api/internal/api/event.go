@@ -20,10 +20,10 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 	}
 
 	req := service.ListEventsRequest{
-		ProjectID:        string(params.ProjectID),
-		Limit:            int(params.Limit.Value),
-		PageToken:        string(params.PageToken.Value),
-		UnclaimedReader:  h.eventsUnclaimedReader(string(params.ProjectID)),
+		ProjectID:       string(params.ProjectID),
+		Limit:           int(params.Limit.Value),
+		PageToken:       string(params.PageToken.Value),
+		UnclaimedReader: h.eventsUnclaimedReader(string(params.ProjectID)),
 	}
 	if len(params.Category) > 0 {
 		req.Categories = make([]string, len(params.Category))

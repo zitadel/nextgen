@@ -46,7 +46,7 @@ func TestQueryTeams_ProjectScope(t *testing.T) {
 				t.Run(tt.name, func(t *testing.T) {
 					ctrl := gomock.NewController(t)
 					pool := servicemocks.NewMockPool(ctrl)
-					stmts := servicemocks.NewMockAllStatements(ctrl)
+					stmts := mockStatements(ctrl)
 					pool.EXPECT().Statements().Return(stmts).AnyTimes()
 					stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 					check := stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
