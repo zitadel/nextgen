@@ -14,8 +14,9 @@ const PrefixDelegation ResourcePrefix = "dlg"
 type DelegationType string
 
 const (
-	// DelegationTypeIDJAG is an identity assertion (ID-JAG) a trusted issuer
-	// signed for the user, exchanged with the JWT bearer grant (RFC 7523).
+	// DelegationTypeIDJAG is an identity assertion (ID-JAG) the issuer of an
+	// id_jag connection signed for the user, exchanged with the JWT bearer
+	// grant (RFC 7523).
 	DelegationTypeIDJAG DelegationType = "id_jag"
 )
 
@@ -35,15 +36,9 @@ const (
 	// DelegationRevokedReasonAdmin: a project admin revoked it
 	// (revokeDelegation).
 	DelegationRevokedReasonAdmin = "admin_revoked"
-	// DelegationRevokedReasonIssuerDisabled: the trusted issuer whose
-	// assertion it was granted on was turned off or replaced.
-	DelegationRevokedReasonIssuerDisabled = "issuer_disabled"
-	// DelegationRevokedReasonTeamDeactivated: the team that trusts the
-	// issuer was deactivated.
-	DelegationRevokedReasonTeamDeactivated = "team_deactivated"
-	// DelegationRevokedReasonMemberRemoved: the user was removed from the
-	// team that trusts the issuer.
-	DelegationRevokedReasonMemberRemoved = "member_removed"
+	// DelegationRevokedReasonIDPRevised: a new revision of the id_jag
+	// connection it was granted on was published (publishIdp).
+	DelegationRevokedReasonIDPRevised = "idp_revised"
 )
 
 // ErrDelegationNotFound is a delegation the project does not have.
@@ -63,7 +58,7 @@ func ErrDelegationInvalid() Error {
 }
 
 // Delegation is one client's authority to act for one user, given by an
-// identity assertion of an issuer the project trusts. Tokens issued under it
+// identity assertion of an issuer an id_jag connection of the project trusts. Tokens issued under it
 // carry its id as `delegation_id`, and end when it is revoked.
 type Delegation struct {
 	ProjectID string
@@ -79,9 +74,9 @@ type Delegation struct {
 	// Resource is the API, by its identifier.
 	Resource string
 	Scopes   []string
-	// TeamID is the team whose trusted issuer signed the assertion: the
-	// delegation ends with the team, and with the user's membership of it.
-	TeamID string
+	// IDPConnectionID is the id_jag connection whose issuer signed the
+	// assertion: a new revision of it revokes the delegation.
+	IDPConnectionID string
 	// Issuer is the issuer of the identity assertion it was given on.
 	Issuer    string
 	CreatedAt time.Time
@@ -109,7 +104,7 @@ const (
 	DelegationFieldType
 	DelegationFieldUserID
 	DelegationFieldClientID
-	DelegationFieldTeamID
+	DelegationFieldIDPConnectionID
 	DelegationFieldResource
 	DelegationFieldIssuer
 	DelegationFieldCreatedAt

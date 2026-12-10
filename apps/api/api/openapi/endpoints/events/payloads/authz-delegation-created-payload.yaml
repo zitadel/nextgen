@@ -11,7 +11,7 @@ required:
   - resource
   - scopes
   - issuer
-  - team_id
+  - idp_id
   - expires_at
 properties:
   type:
@@ -19,16 +19,16 @@ properties:
     enum:
       - id_jag
     description: |
-      `id_jag` when an identity assertion of a team's trusted issuer was
-      exchanged with the jwt-bearer grant.
+      `id_jag` when an identity assertion from the issuer of an `id_jag`
+      identity provider connection was exchanged with the jwt-bearer grant.
   client_id:
     type: string
     description: The client that acts for the user.
   grantor:
     type: string
     description: |
-      The user who allowed it. For `id_jag`, the user acted for: their team
-      trusts the issuer.
+      The user who allowed it. For `id_jag`, the user acted for: the
+      project trusts the issuer to name them.
   resource:
     type: string
     description: The API the token issued under it is for.
@@ -40,9 +40,9 @@ properties:
   issuer:
     type: string
     description: The issuer of the identity assertion it was given on.
-  team_id:
+  idp_id:
     type: string
-    description: The team whose trusted issuer signed the assertion.
+    description: The `id_jag` identity provider connection whose issuer signed the assertion.
   expires_at:
     type: string
     format: date-time

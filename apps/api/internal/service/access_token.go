@@ -225,8 +225,8 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 
 // assertionStands checks what a token issued on an identity assertion stands
 // on, on every call: its delegation is an id_jag one of its user and client,
-// neither revoked nor expired; its user is active; and the user is still an
-// active member of the team whose trusted issuer signed the assertion.
+// neither revoked nor expired, and its user is active. A new revision of
+// the id_jag connection it was granted on revokes the delegation.
 func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) error {
 	stmts := v.db.Statements()
 	delegation, err := stmts.GetDelegation(ctx, v.projectID, claims.DelegationID)
@@ -245,16 +245,6 @@ func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims access
 		return verifierFault(err, "failed to read the token's user")
 	}
 	if user == nil {
-		return domain.ErrTokenRevoked()
-	}
-	membership, err := stmts.GetTeamMembership(ctx, v.projectID, delegation.TeamID, claims.Subject)
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return domain.ErrTokenRevoked()
-	}
-	if err != nil {
-		return verifierFault(err, "failed to read the token's team membership")
-	}
-	if membership.Status != domain.MembershipStatusActive {
 		return domain.ErrTokenRevoked()
 	}
 	return nil

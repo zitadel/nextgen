@@ -46,7 +46,8 @@ type Config struct {
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
 	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
-	// assertions (ID-JAG) of the platform project's teams' trusted issuers,
+	// assertions (ID-JAG) of the issuers the platform project's id_jag
+	// connections trust,
 	// for PlatformAPI.Asserted. Nil, it is not served.
 	Assertions AssertionGrants
 	IssuerKeys IssuerKeys

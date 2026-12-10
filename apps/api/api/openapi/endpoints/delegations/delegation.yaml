@@ -12,7 +12,7 @@ required:
   - user_id
   - client_id
   - grantor
-  - team_id
+  - idp_id
   - scopes
   - created_at
   - expires_at
@@ -36,12 +36,12 @@ properties:
     description: |
       The user who allowed it: for an identity assertion, the user it
       names.
-  team_id:
+  idp_id:
     type: string
     description: |
-      The team whose trusted issuer signed the assertion. The delegation is
-      revoked when the team turns that issuer off or replaces it, when the
-      team is deactivated, and when the user is removed from it.
+      The `id_jag` identity provider connection whose issuer signed the
+      assertion. Publishing a new revision of the connection revokes the
+      delegation.
   resource:
     description: The API the delegation is for, by its identifier, as the token's audience names it.
     oneOf:
@@ -55,7 +55,7 @@ properties:
   issuer:
     description: |
       For an `id_jag` delegation, the issuer of the identity assertion it
-      was given on: the team's trusted issuer.
+      was given on: the issuer of its `id_jag` connection.
     oneOf:
       - type: string
       - type: 'null'
@@ -76,10 +76,9 @@ properties:
   revoked_reason:
     description: |
       Why it was revoked, as `authz.delegation.revoked` records it:
-      `admin_revoked` by `revokeDelegation`, `issuer_disabled` when its
-      trusted issuer was turned off or replaced, `team_deactivated` when
-      its team was deactivated, `member_removed` when the user was removed
-      from the team. Null while it is not revoked.
+      `admin_revoked` by `revokeDelegation`, `idp_revised` when a new
+      revision of its `id_jag` connection was published. Null while it is
+      not revoked.
     oneOf:
       - type: string
       - type: 'null'

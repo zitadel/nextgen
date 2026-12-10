@@ -19,8 +19,8 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// IssuerKeys finds the public keys of the trusted issuers of identity
-// assertions. The caller has checked that the issuer is trusted: nothing is
+// IssuerKeys finds the public keys of the issuers of identity assertions
+// that id_jag connections trust. The caller has checked that the issuer is trusted: nothing is
 // fetched for any other.
 type IssuerKeys interface {
 	// Key is the issuer's signing key keyID, for alg. An issuer that does
