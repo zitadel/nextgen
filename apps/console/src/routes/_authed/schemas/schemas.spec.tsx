@@ -634,7 +634,11 @@ describe("user schema detail", () => {
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    expect(screen.getByText(/Deploying creates a new revision/)).toBeInTheDocument();
+    expect(screen.getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(screen.queryByText(/creates a new revision/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("npx @zitadel/cli@latest deploy")).toBeInTheDocument();
   });
 });

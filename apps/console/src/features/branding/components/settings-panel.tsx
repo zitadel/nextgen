@@ -8,6 +8,7 @@ import { parseCssColor } from "@zitadel/config/css-color";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { CLI_DEPLOY, CLI_DEPLOY_HINT, CliHint } from "@/components/cli-hint";
 import { Badge } from "@/components/ui/badge";
 import { PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { IssueMarker } from "@/components/issue-marker";
@@ -156,6 +157,10 @@ export function SettingsPanel({ revision }: Props) {
         />
       ))}
       <Separator />
+
+      <CliHint command={CLI_DEPLOY} className="py-2">
+        {CLI_DEPLOY_HINT}
+      </CliHint>
     </section>
   );
 }
