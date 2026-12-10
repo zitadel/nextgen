@@ -2069,10 +2069,10 @@ type Handler interface {
 	// Trusts an issuer of identity assertions for the team, such as a Claude organization's
 	// `https://identity.anthropic.com/issuers/<id>`.
 	//
-	// This server does not answer the JWT bearer grant yet, so no assertion gets a token today. Once it
-	// does, an agent of that issuer will trade an assertion (ID-JAG) for a token for one of the team's
-	// members at the project's token endpoint, with no consent screen and no refresh token, and each trade
-	// is recorded as a delegation.
+	// On the platform project, an agent of that issuer trades an assertion (ID-JAG) for a read-only token
+	// for Zitadel's MCP endpoint, for the team's active member with the assertion's email, at the
+	// platform's token endpoint (JWT bearer grant). There is no consent screen and no refresh token, and
+	// each trade is recorded as a delegation. Customer projects do not answer the grant yet.
 	//
 	// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
 	// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's

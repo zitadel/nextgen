@@ -24,7 +24,7 @@ Here is what happens on each new token:
 
 1. **Make a team for the people who may use Zitadel from Claude.** Ask your agent to create it; it calls `createTeam`. Your own personal team works too, if only you use it.
 2. **Add each person to the team.** Ask your agent; it calls `createTeamMembership` with the person's user ID. A person's `email` in Zitadel must be the address they use in Claude.
-3. **Trust the issuer on the team.** Ask your agent; it calls `setTeamTrustedIssuer` with the team's ID and `{"issuer": "<issuer>"}`. This lets the team's members in through Claude, so check the issuer before you confirm.
+3. **Trust the issuer on the team.** Ask your agent; it calls `setTeamTrustedIssuer` with the team's ID and `{"issuer": "<issuer>"}`. This lets the team's members in through Claude, so check the issuer before you confirm. The answer's `tenant_id` is the team's ID: if Claude's settings ask for a tenant, give it that.
 4. **Add Zitadel in Claude.** In Claude's admin settings, add your Zitadel server's MCP endpoint, such as `https://<your server>/api/v1/mcp`, as a custom connector, and set it to connect with Claude-issued credentials. A URL below the endpoint, such as `/api/v1/mcp/readonly`, works too.
 
 Check it: a member asks Claude "which Zitadel projects can I act on?". Claude calls `listMyProjects` without asking them to sign in. `queryDelegations` with `type` `id_jag` then shows a delegation for that member, with `issuer` set to your organization's.

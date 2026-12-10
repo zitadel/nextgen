@@ -45,17 +45,18 @@ get:
 
 put:
   operationId: setTeamTrustedIssuer
-  x-zitadel-agent-note: "Prepares the team for an organization's agent platform, such as a Claude organization, to act for the team's members once this server answers the JWT bearer grant. Give the answer's tenant_id to that organization's admin."
+  x-zitadel-agent-note: "Lets an organization's agent platform, such as a Claude organization, act for the team's members without a sign-in. On the platform project its members then reach Zitadel's MCP endpoint from Claude, read-only. Confirm the issuer with the user first: it lets people in. Give the answer's tenant_id to that organization's admin when their platform asks for a tenant."
   summary: Set a team's trusted issuer
   description: |
     Trusts an issuer of identity assertions for the team, such as a Claude
     organization's `https://identity.anthropic.com/issuers/<id>`.
 
-    This server does not answer the JWT bearer grant yet, so no assertion
-    gets a token today. Once it does, an agent of that issuer will trade an
-    assertion (ID-JAG) for a token for one of the team's members at the
-    project's token endpoint, with no consent screen and no refresh token,
-    and each trade is recorded as a delegation.
+    On the platform project, an agent of that issuer trades an assertion
+    (ID-JAG) for a read-only token for Zitadel's MCP endpoint, for the
+    team's active member with the assertion's email, at the platform's token
+    endpoint (JWT bearer grant). There is no consent screen and no refresh
+    token, and each trade is recorded as a delegation. Customer projects do
+    not answer the grant yet.
 
     One per team. An issuer is enabled by one team of a project at most:
     enabling one another team has enabled answers

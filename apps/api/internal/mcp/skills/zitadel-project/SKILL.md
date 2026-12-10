@@ -71,7 +71,8 @@ trusts the organization's issuer.
    be the address they use in Claude.
 3. Confirm the issuer with the user, then `setTeamTrustedIssuer` with
    `{"issuer": "<issuer>"}`. It lets the team's members in, so only an
-   operator of the platform may call it: anyone else gets `403`.
+   operator of the platform may call it: anyone else gets `403`. Its
+   `tenant_id` is what Claude's settings take as the tenant, if they ask.
 4. Tell the user to add this MCP endpoint in Claude's admin settings as a
    connector that uses Claude-issued credentials.
 
