@@ -142,11 +142,16 @@ func webSignIn(t *testing.T, f signInFixture) string {
 }
 
 // agentToken posts form to the project's token endpoint as clientID.
-func agentToken(t *testing.T, f signInFixture, clientID string, form url.Values) (*http.Response, map[string]any) {
+func agentToken(t *testing.T, f signInFixture, clientID string, form url.Values, headers ...map[string]string) (*http.Response, map[string]any) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+f.project.ID+"/token", strings.NewReader(form.Encode()))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for _, set := range headers {
+		for k, v := range set {
+			req.Header.Set(k, v)
+		}
+	}
 	req.SetBasicAuth(url.QueryEscape(clientID), url.QueryEscape(agentSecrets[clientID]))
 	//egress:allow integration-test harness talking to the server under test
 	resp, err := http.DefaultClient.Do(req)
