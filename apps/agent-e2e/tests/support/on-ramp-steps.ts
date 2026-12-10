@@ -335,13 +335,25 @@ async function devInboxCode(
   to: string,
   template: string,
 ): Promise<string | undefined> {
-  const inbox = (await must(context, "listDevMessages", {
-    project_id: context.vars.project_id,
-  })) as { messages?: Array<{ to?: string; template?: string; code?: string }> };
-  return (inbox.messages ?? []).find(
-    (message) => message.to === to && message.template === template,
-  )?.code;
+  // The server writes a reset mail apart from the request that asked for it,
+  // so it can land a moment after the answer: look a few times.
+  const deadline = Date.now() + DEV_INBOX_WAIT_MS;
+  for (;;) {
+    const inbox = (await must(context, "listDevMessages", {
+      project_id: context.vars.project_id,
+    })) as { messages?: Array<{ to?: string; template?: string; code?: string }> };
+    const code = (inbox.messages ?? []).find(
+      (message) => message.to === to && message.template === template,
+    )?.code;
+    if (code !== undefined || Date.now() >= deadline) {
+      return code;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
 }
+
+/** How long `devInboxCode` waits for a mail to reach the dev inbox. */
+const DEV_INBOX_WAIT_MS = 10_000;
 
 /** The browser of the running Shop. */
 const browserOf = (context: StoryContext, step: string) => {
