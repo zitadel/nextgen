@@ -85,9 +85,11 @@ none of this section applies to it.
   "code": "claim.required",
   "message": "A person must claim this project first.",
   "details": {
-    "claim_url": "https://<zitadel>/console/claim?project_id=proj_...&challenge_id=clm_...",
-    "challenge_id": "clm_...",
-    "expires_at": "2026-12-24T06:00:00Z"   // the project's claim window end
+    "details": {                           // the ADR 030 producer slot, as auth.approval_required uses
+      "claim_url": "https://<zitadel>/console/claim?project_id=proj_...&challenge_id=ch_...",
+      "challenge_id": "ch_...",            // the existing challenge id prefix
+      "expires_at": "2026-12-24T06:00:00Z" // the project's claim window end
+    }
   }
 }
 ```
@@ -111,19 +113,26 @@ pattern answers it; later paid capabilities will too.
 - `createProject` keeps returning `preview_secret` in this round; the Claim
   lane does not touch it.
 - Completing a claim emits `claim.completed` as today; the server also writes
-  a `project.updated` with the owning team.
+  a `project.updated` with `owning_team_id`.
+- Before the claim, the project's own secret reads its events; a platform
+  user with a grant still reads none until the claim.
 
 **After the window.** The claim window is 14 days from `created_at`. When it
 ends unclaimed:
 
-- The project is **stopped**: sign-ins, token requests, flows and the
-  management API answer `403` `claim.project_stopped` (the project secret
-  included), except `getProject` and `getProjectClaimWindow`.
+- The project is **stopped**: sign-ins, token requests, flows and OAuth
+  admission refuse it for everyone. The management API answers the project
+  secret `403` `claim.project_stopped` (details `window_ended_at` and
+  `deletes_at`), except `getProject` and `getProjectClaimWindow`; platform
+  operators and people are not refused there. `claim.required` likewise
+  applies to project-secret callers.
 - A job deletes a stopped project 7 days after the window ended, with
-  `project.deleted` (reason `claim_window_lapsed`).
+  `project.deleted` with payload `{ "reason": "claim_window_lapsed" }`
+  (the `claims.lapse` job).
 - `getProject` gains `claim`: `{ "status": "unclaimed" | "claimed" |
   "stopped", "window_ends_at": "...", "deletes_at": "..." }`, so an agent can
-  warn the person early. `deletes_at` is absent once claimed.
+  warn the person early. `window_ends_at` and `deletes_at` are absent once
+  claimed.
 
 **The agent's path without an account.** The `zitadel` skill changes:
 
@@ -152,10 +161,17 @@ vouching on is part of `applyLoginConfig`, as a client secret is.
 ```jsonc
 "vouch": {
   "clients": ["web"],           // this application's confidential clients that may vouch
-  "create": "auto",             // "auto": create an unknown user; "link_only": only existing links
-  "schema": "default"           // the user schema a created user follows
+  "create": "auto"              // "auto": create an unknown user; "link_only": only existing links
+  // "schema": optional, the id of a user schema (listSchemas); absent means
+  // the flow's user schema. Pinned like a flow's user_schema when the config
+  // is applied: a project schema the change does not carry is pinned at its
+  // newest revision, and one the project does not have is refused with 400
+  // release.unresolved_reference.
 }
 ```
+
+A vouch that still meets an unpinned schema answers 403 `vouch.not_allowed`
+naming `vouch.schema`; it never answers 500.
 
 Absent means the application cannot vouch. Only confidential clients may be
 named.
@@ -177,7 +193,7 @@ whose flow it vouches. Runtime surface.
   "user": {
     "id": "u_8812",                 // the app's own user id; required, at most 255 bytes
     "email": "ana@example.com",     // optional
-    "email_verified": true,         // optional; accepted and dropped until users carry verified-email state (Email lane)
+    "email_verified": true,         // optional; recorded as the user's verified email when it equals the user's email attribute
     "name": "Ana Lima"              // optional
   }
 }
@@ -197,7 +213,15 @@ The server:
    holds as a unique attribute answers `409` `vouch.email_taken` and creates
    nothing: vouching never merges accounts.
 3. Records a `vouch` check on the flow's attempt and lets the flow finish as
-   a signed-in user. The session's `amr` holds `vouch`.
+   a signed-in user. The session's factor method is `vouch` (there is no
+   `amr` claim today).
+
+Other answers: `401` `vouch.client_unauthorized` for a wrong client secret
+(no Basic header at all is the server's `401` `auth.unauthorized`); `403`
+`vouch.not_allowed` for a client not in `vouch.clients` or a public one;
+`403` `vouch.user_inactive` when the linked user is deactivated; `400`
+`vouch.invalid` for a malformed `user.id`. A client unknown to the flow's
+project is `404` `flow.not_found`, as above.
 
 It answers `200` with the flow response `submitFlowStep` gives (the terminal
 step with handoff and redirect, or the consent step for a third-party client
@@ -206,10 +230,10 @@ and sets the flow cookie.
 
 **Links and tokens.** A vouched user has an identity link with source
 `app:<application slug>` and the app's id as subject; `listUserIdentityLinks`
-shows it with `source` instead of `idp_id`. An access token for an API of
+shows it with `source` instead of `connection_id`. An access token for an API of
 that application, issued for a user who has such a link, carries
 `app_sub`: the app's id for that user. The SDK's `caller` exposes it as
-`appUserId`, so the MCP server finds its own user without a lookup.
+`appUserId` (`appUserId?: string`), so the MCP server finds its own user without a lookup.
 `ZitadelCaller.userId` stays Zitadel's user id, which decisions and
 `readDecision`'s match compare; `appUserId` is added beside it, optional, and
 `verify()` and `decided()` keep their shapes (agent-authority.md section 8
@@ -217,8 +241,10 @@ gains the field).
 
 **What a vouched session may do.** It signs in. It does not count as a
 passkey or a second factor: an approval (agent-authority.md section 4) still
-needs a fresh passkey or SSO step-up, and a login config that requires MFA
-refuses a vouch-only session with the usual step-up.
+needs a fresh passkey or SSO step-up. A vouch stands for one credential:
+a flow definition that asks for a second one lands on that step instead of
+completing. Only sign-in and registration flows take a vouch; any other
+flow (reauthentication, recovery) answers `404` `flow.not_found`.
 
 **SDK.** The server SDKs that serve the sign-in proxy take a `vouch`
 callback and the credentials of a client in `vouch.clients`
@@ -241,10 +267,17 @@ only (the `Sec-Fetch-Site` rule of the handoff exchange): when the callback
 returns a user, it calls `vouchFlow` with the new flow's cookie and hands the
 browser the vouched answer. `null`, `404` `vouch.user_unknown` or `409`
 `vouch.email_taken` hand back the original `createFlow` answer, so the person
-signs in as usual.
+signs in as usual; so do `403` `vouch.user_inactive` and any other failure.
+The callback gets a copy of the browser's request without its body and
+returns `{ id, email?, emailVerified?, name? }` or `null`. All six server
+SDKs take it, through sdk-core. The Nuxt module cannot carry a function in
+runtime config, so a Nuxt app answers the `zitadel:vouch` Nitro hook
+(`answer.user = ...`) and sets the client with `NUXT_ZITADEL_CLIENT_ID` and
+`NUXT_ZITADEL_CLIENT_SECRET`; `createZitadelMiddleware` built by hand still
+takes the option.
 
-**Events.** `auth.check.succeeded` with `method: "vouch"` and the vouching
-client; `user.created` with `source: "vouch"` when one was created;
+**Events.** `auth.check.succeeded` with `check_type: "Vouch"` and the
+vouching `client_id`, as the other check types are recorded; `user.created` with `source: "vouch"` when one was created;
 `idp.identity_link.created` with `source: "app:<slug>"`.
 
 ## 3. Import users
@@ -258,7 +291,7 @@ client; `user.created` with `source: "vouch"` when one was created;
   "users": [                              // 1 to 500
     {
       "id": "u_8812",                     // the source's id; the import is idempotent by it
-      "schema": "default",
+      // "schema": optional, a schema id from listSchemas; absent means the login config's user schema
       "attributes": { "email": "ana@example.com", "name": "Ana Lima" },
       "email_verified": true,
       "password": { "encoded_hash": "$2a$10$..." },   // optional
@@ -270,14 +303,24 @@ client; `user.created` with `source: "vouch"` when one was created;
 
 - One user is one transaction. The answer lists every user with `status`
   `created`, `updated`, `unchanged` or `failed` and, when failed, the error
-  `code`. The call answers `200` even when some failed.
+  `code` and `message` as flat fields of that entry. The call answers `200`
+  even when some failed.
+- `source` must be the slug of an application of the project; otherwise the
+  whole call answers `400` `user.invalid`.
 - A user already linked to `app:<source>` with that id is updated: its
   attributes are replaced, its password is set only if it has none.
 - `encoded_hash` takes every format the server verifies (argon2, bcrypt,
   scrypt, pbkdf2, sha2, the md5 forms, phpass, drupal7) plus Firebase's
   scrypt, which the Import lane adds. An unknown format fails that user with
-  `user.password_hash_unsupported`. A password moves to the project's method
-  on the user's next sign-in (ADR 038).
+  `user.password_hash_unsupported`; a hash that cannot be read, or whose cost
+  is above the deployment's maximum, with `user.password_hash_invalid`. A
+  cost below the deployment's minimum (bcrypt below 10, for example) is
+  accepted: the source already held that hash, and the password moves to the
+  project's method on the user's next sign-in (ADR 038).
+- `email_verified: true` records the user's email attribute, and only that,
+  as the verified address, for created and re-imported users; a changed
+  verified address on re-import answers `updated`. Without it nothing is
+  recorded, and an address the user proved since is kept.
 - Hashes skip the password policy, as the bootstrap import does; the policy
   applies when the user next sets one.
 - `identity_links` must name an `idp_id` of the project; the link lets the
@@ -287,7 +330,7 @@ client; `user.created` with `source: "vouch"` when one was created;
 - It creates sign-ins, so it is one of Zitadel's own let-in operations
   (agent-authority.md section 4): called with an agent's OAuth token it
   answers `403` `auth.approval_required` and goes through once a person
-  approves. It joins `approvedOperations` in `internal/api/security.go`.
+  approves. It is in `approvedOperations` in `internal/api/own_operation.go`.
 
 The `zitadel-bring-users` skill holds a recipe per source: where the export
 is, which hash format it uses, and what to do without hashes (vouch, then a
@@ -311,37 +354,70 @@ case; Cognito gives none, so Cognito apps vouch.
 }
 ```
 
-Secrets are secret variables, read live as for client secrets. Outbound
+Writing `email` needs the scope `email.write`. Secrets are secret
+variables, read live as for client secrets. Outbound
 connections follow the egress policy of
 [ADR 061](../../adrs/061-egress-policy-user-injectable-urls.md).
 
 **Dev inbox.** An unclaimed project, and a claimed one without `email`, sends
 nothing: every message lands in the project's dev inbox. `listDevMessages`
-`GET /dev_inbox/messages` (project secret or admin token) lists them, newest
-first, kept 24 hours. The MCP tool of the same name lets an agent read a code
+`GET /dev_inbox/messages` (project secret or an admin's token with
+`dev_inbox.read`; admin only, since messages hold sign-in codes) lists them,
+newest first, kept 24 hours. The MCP tool of the same name lets an agent read a code
 while it tests a flow.
 
 **What sends mail in this round.**
 
-- **Email verification:** a challenge method `email_code` (6 digits, 10
-  minutes, 5 tries) that a flow step can ask for after sign-up, and that sets
-  the user's email as verified.
-- **Password reset:** a forgotten password is recovered with an `email_code`
-  check and a new password, under ADR 097's recovery rules (a user with TOTP
-  also needs it).
-- **Invitations:** `createInvitation` sends the link by email when the
-  invitee has an email and the project sends mail, and still returns it.
+- **Email verification:** a flow action `email_code` (6 digits, 10 minutes,
+  5 tries, resend after 30 seconds) mails the code as the flow enters the
+  step, answers a step `challenge` with `method: "email_code"`, takes
+  `{"code": "..."}` as proof, and marks the user's email verified. A sign-up
+  flow asks for it in a step after `create_user`. A flow action `totp` checks
+  an authenticator app code the same way.
+- **Password reset:** a `recovery` flow mails the code only to a verified
+  address; an unknown or unverified address sees the same step and nothing is
+  mailed. A user with TOTP is routed by the implicit outcome `totp_required`
+  (ADR 097). The `on_success` `set_password` sets the new password once the
+  checks passed and signs the user in; a user who has passkeys and no
+  password is refused with `error.recovery_required`. The step that sends the
+  code answers after a fixed 1.5 seconds for real and unknown addresses alike
+  and mails in the background; a provider failure is recorded as
+  `email.failed`, never a step error. On a serverless host a mail still
+  sending after the answer may wait for the instance's next request.
+  Step errors: `error.code_invalid`,
+  `error.code_expired`, `error.totp_required`, `error.recovery_required`.
+  Auth checks `EmailCode` and `TOTP`; attempts store only hashes.
+- **Default login:** a new project's default flow verifies the email after
+  register-password (step `verify`, `email_code`) and serves the `recovery`
+  purpose (steps `forgot`, `totp` when `totp_required`, `new_password` with
+  `set_password`); the password step offers `recover`. A project with no
+  provider, or not yet claimed, gets its codes in the dev inbox, so sign-up
+  works locally without mail. Existing projects keep their flows, and the
+  platform project keeps its own sign-up flow.
+- **Invitations:** `createInvitation` takes an optional invitee `email` and
+  sends the link to it, and still returns the link. The answer gains
+  `email_delivery`: `sent`, `dev_inbox` or `failed`. A failed mail still
+  creates the invitation.
 
-Events: `email.sent` and `email.failed` (provider, template, recipient's user
-id; never the code or the address).
+**Verified email.** A user's verified address is kept in its own store
+(`user_verified_emails`); `email_code` writes it, and so does a vouch or an
+import whose `email_verified` is true, for the address that is the user's
+email attribute only. An address the user does not hold is never recorded.
+
+Events: `email_settings.created` when a login config sets how the project
+sends mail (provider and variable references, never a secret), and
+`email.sent` and `email.failed` (provider, template, recipient's user id;
+never the code or the address).
 
 ## 5. Customer authorization models
 
 A project defines its own types and relations, writes relations about its own
-objects, and asks Zitadel whether a user may do something. It uses the
-compiler and resolver that serve Zitadel's own access (ADR 032), in the
-app-group catalog (ADR 034). It answers ADR 034's open questions for this
-round below.
+objects, and asks Zitadel whether a user may do something. It shares the
+OpenFGA parser and the profile validator with Zitadel's own access (ADR 032)
+and the app-group catalog (ADR 034); relations live in their own
+`relation_tuples` table and a small checker of their own answers them,
+because the system resolver's tables take fixed principal kinds. It answers
+ADR 034's open questions for this round below.
 
 **The model.** The login config gains `authorization`:
 
@@ -360,7 +436,13 @@ round below.
   project's users, teams and clients; every other type is the customer's,
   with opaque ids (`[A-Za-z0-9_.:-]{1,255}`).
 - Applying a model that removes a type or relation still used by stored
-  relations answers `409` with the counts; undo restores the previous model.
+  relations answers `409` with the counts. Undo restores the previous model
+  without that check; a stored relation the model no longer allows is
+  ignored by checks (it never allows).
+- `getAuthorizationModel` `GET /authorization_model` reads the live model.
+- Scopes: `authorization.read` (read the model, `queryRelations`, viewer
+  role) and `authorization.write` (`writeRelations`, editor role; also needed
+  by `applyLoginConfig` when the config carries `authorization`).
 
 **Relations.** Management surface for writes, runtime surface for checks.
 
@@ -375,8 +457,10 @@ round below.
 - `checkRelation` `POST /relations/check`: `{ "subject": "user:user_...",
   "relation": "can_refund", "object": "order:ord_42" }` answers `{
   "allowed": true }`. Called by the app's server with HTTP Basic as a client
-  of the project. Instead of `subject` it may send `token`: the user is the
-  token's `sub`. For a token where someone acts for the user (`act`), the
+  of the project; with `subject` the body also names `project_id`, since a
+  client id alone does not name the project. Instead of `subject` it may send
+  `token`: the user is the token's `sub`, and the project is the token
+  issuer's. For a token where someone acts for the user (`act`), the
   answer is the user's relation, and the token must hold a scope of an API of
   the calling client's application; the decision call (below) is where
   delegation and limits are judged.
@@ -391,7 +475,14 @@ nothing; a check that should be on record goes through a decision. An action's `
 `allowed(relation, object)`: true when the caller's user holds `relation` on
 `object` in the project's model. `object` is usually built from `resource` or
 `context`, for example `allowed("can_refund", "order:" + context.order_id)`.
-A decision that used it records the relations it checked in its event.
+The subject is `user:<id>`, or `client:<id>` when no user is acted for;
+each question is asked once per decision, at most 8 per decision. A
+decision that used it records them in its event as `relations: [{ relation,
+object, subject, allowed }]`. `allowed()` never turns an error into
+`false`: a missing model, a question the model does not fit, a malformed
+object or more than 8 checks answer `400` `dec.invalid` with the reason in
+details. A rule reads the call's `resource` through the variable of that
+name; reading it when the call sent none is also `dec.invalid`.
 
 **Events.** `authz.relation.written` and `authz.relation.deleted` (object,
 relation, subject); `authz.model.updated` with the login config version.
@@ -417,7 +508,7 @@ merge of the MVP branch. Each lane adds a guide, a skill change and a
 diagram, as the MVP lanes did. Migration numbers: take the branch's highest
 plus one at merge time, never a lower gap (pg 000080 / sqlite 000067 at
 fe6638307). An operation that lets someone in or locks them out joins
-`approvedOperations` in `internal/api/security.go` and
+`approvedOperations` in `internal/api/own_operation.go` and
 `api/cmd/gen_openapi_errors` (a test keeps them in step); tell the MVP
 integrator so agent-authority.md section 4 lists it. Branch from the MVP
 branch at fe6638307 or later.
