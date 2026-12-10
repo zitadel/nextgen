@@ -20,7 +20,7 @@ func (h *Harness) EnsureLiveConfigService(t testing.TB) *service.LiveConfigServi
 	defer h.liveConfigService.mutex.Unlock()
 
 	if h.liveConfigService.value == nil {
-		h.liveConfigService.value = service.NewLiveConfigService(h.EnsureReleaseService(t), h.EnsureDeploymentService(t), BuiltinSchemaBaseURL)
+		h.liveConfigService.value = service.NewLiveConfigService(h.EnsureReleaseService(t), h.EnsureDeploymentService(t), BuiltinSchemaBaseURL, service.NewUndoneVersionEnder(h.EnsureServiceDB(t)))
 	}
 	return h.liveConfigService.value
 }
