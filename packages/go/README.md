@@ -104,11 +104,12 @@ it and a successful external sign-in ends on the host's 404. That needs a
 same-origin callback proxy, which this package does not have; `Flow.SubmitSSO`
 is there for a host that builds one.
 
-Signing up costs this server a little CPU. The API gates any submission that
-creates a user with a proof of work, which the browser widget solves in the
-visitor's browser; with no browser to spend, the driver solves it here, in a
-fraction of a second. That makes the gate a weaker signal against bots than it
-is in the widget.
+The API gates any submission that creates a user with a proof of work, and the
+answer has to come from the visitor's browser: that cost is what the gate is
+for, and a login that paid it here would spend its own CPU on every attempt.
+The driver takes the answer from the form, under `gate_proof.<gate>`, and
+never solves anything itself. Sign-up therefore needs JavaScript, where
+password sign-in does not.
 
 The client is generated from the OpenAPI source in
 [`apps/api/api/openapi`](../../apps/api/api/openapi) by `turbo run generate
