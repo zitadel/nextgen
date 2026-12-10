@@ -41,11 +41,11 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
     }
     case "expired":
       return (
-        <StandaloneMessage title="Claim link expired">
+        <StandaloneMessage title="Claim window closed">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           <p className={STANDALONE_BODY}>
-            Ask the agent that set up your project for a new claim link. This one can&rsquo;t be
-            used again.
+            Nobody claimed this project within 14 days of its creation, so it has stopped and will be
+            deleted. Ask your agent to start a new project, and claim that one when it asks you to.
           </p>
         </StandaloneMessage>
       );
