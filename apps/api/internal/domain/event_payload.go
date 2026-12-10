@@ -695,3 +695,19 @@ type AuthzDelegationRevokedPayload struct {
 	Reason          string `json:"reason"`
 	RevokedChildren int    `json:"revoked_children"`
 }
+
+// AuthzRelationPayload is the authz.relation.written and
+// authz.relation.deleted payload: the relation, as writeRelations takes it.
+type AuthzRelationPayload struct {
+	Object   string `json:"object"`
+	Relation string `json:"relation"`
+	Subject  string `json:"subject"`
+}
+
+// AuthzModelUpdatedPayload is the authz.model.updated payload: the login
+// config version that made the model live, and the model's revision; empty
+// when that version carries no model.
+type AuthzModelUpdatedPayload struct {
+	LoginConfigVersion string `json:"login_config_version"`
+	ModelID            string `json:"model_id,omitempty"`
+}

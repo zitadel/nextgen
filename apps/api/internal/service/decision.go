@@ -27,6 +27,8 @@ type DecisionAPI struct {
 	Identifier string
 	// Clients are the client IDs that may ask for decisions about it.
 	Clients []string
+	// Scopes are the scopes the API defines.
+	Scopes  []string
 	Actions []domain.DecisionAction
 }
 

@@ -1,0 +1,18 @@
+title: AuthorizationModelResponse
+type: object
+description: The project's live authorization model.
+required:
+  - id
+  - model
+  - login_config_version
+properties:
+  id:
+    type: string
+    description: The model's revision, as the login config pins it.
+    example: azm_01KWH1P4MYS7F0N9WD3P2E4YM5
+  model:
+    type: string
+    description: The model in the OpenFGA DSL.
+  login_config_version:
+    type: string
+    description: The login config version live now, which pins the model.

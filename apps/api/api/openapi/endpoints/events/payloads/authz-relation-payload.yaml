@@ -1,0 +1,19 @@
+title: AuthzRelationPayload
+type: object
+description: |
+  Payload for `authz.relation.written` and `authz.relation.deleted` events:
+  the relation, as `writeRelations` takes it.
+required:
+  - object
+  - relation
+  - subject
+properties:
+  object:
+    type: string
+    description: The object, `type:id`.
+  relation:
+    type: string
+    description: The relation.
+  subject:
+    type: string
+    description: Who holds it, `type:id` or `team:<team id>#member`.

@@ -462,7 +462,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	assert.Equal(t, []string{
 		"applications", "branding", "delegations", "destinations", "events", "flow_definitions", "grants",
 		"identity_providers", "invitations", "login_config", "oauth_settings",
-		"policies", "projects", "schemas", "search", "sessions", "teams",
+		"policies", "projects", "relations", "schemas", "search", "sessions", "teams",
 		"users", "variables",
 	}, sets)
 	for _, op := range embeddedCatalog(t).operations {

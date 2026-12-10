@@ -78,7 +78,12 @@ func (d *DecisionDirectory) ResolveDecisionAPI(ctx context.Context, projectID, i
 			clients = append(clients, id)
 		}
 	}
+	var scopes []string
+	if names := served.API.ScopeNames(); len(names) > 0 {
+		scopes = names
+	}
 	return &DecisionAPI{
+		Scopes:        scopes,
 		ApplicationID: served.Application.ID,
 		RevisionID:    served.Application.RevisionID,
 		Identifier:    served.API.Identifier,

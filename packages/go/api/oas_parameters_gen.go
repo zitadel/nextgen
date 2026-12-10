@@ -265,6 +265,13 @@ type GetAuthAttemptParams struct {
 	AttemptID AttemptID
 }
 
+// GetAuthorizationModelParams is parameters of getAuthorizationModel operation.
+type GetAuthorizationModelParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // GetBrandingParams is parameters of getBranding operation.
 type GetBrandingParams struct {
 	// The branding revision ID: the `id` that `listBranding` (`GET /branding`) lists or `getLoginConfig`
@@ -1033,6 +1040,13 @@ type QueryIdpsParams struct {
 	ProjectID ProjectID
 }
 
+// QueryRelationsParams is parameters of queryRelations operation.
+type QueryRelationsParams struct {
+	// The project the request addresses, by the `id` that `createProject` (`POST /projects`) returns. Omit
+	// it to address the credential's own project.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
 // QuerySessionsParams is parameters of querySessions operation.
 type QuerySessionsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
@@ -1273,4 +1287,11 @@ type VouchFlowParams struct {
 	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
 	// response.
 	FlowID string
+}
+
+// WriteRelationsParams is parameters of writeRelations operation.
+type WriteRelationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }
