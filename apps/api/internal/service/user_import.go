@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -240,6 +241,16 @@ func (s *userService) importUser(ctx context.Context, input ImportUsersInput, so
 	}
 }
 
+// importedVerifiedEmail is the email the source says the user proved: the
+// email attribute, when the import marks it verified. Empty for none.
+func importedVerifiedEmail(user ImportUser) string {
+	if !user.EmailVerified {
+		return ""
+	}
+	email, _ := user.Attributes["email"].(string)
+	return strings.TrimSpace(email)
+}
+
 func isNoRow(err error) bool {
 	_, ok := errors.AsType[*database.NoRowFoundError](err)
 	return ok
@@ -281,6 +292,9 @@ func (s *userService) createImportedUser(ctx context.Context, input ImportUsersI
 			}); err != nil {
 				return err
 			}
+		}
+		if email := importedVerifiedEmail(user); email != "" {
+			return SetUserVerifiedEmail(ctx, stmts, input.ProjectID, userID, email)
 		}
 		return nil
 	})
@@ -352,7 +366,19 @@ func (s *userService) updateImportedUser(ctx context.Context, input ImportUsersI
 			ProjectID: input.ProjectID, ConnectionID: link.ConnectionID, Subject: link.Subject, UserID: userID,
 		})
 	}
-	if len(actions) == 0 && len(links) == 0 {
+	// A verified email the source sends is recorded unless it is the one
+	// recorded; an unverified one leaves what the user proved since.
+	verifiedEmail := importedVerifiedEmail(user)
+	if verifiedEmail != "" {
+		recorded, err := s.v2Pool.Statements().GetUserVerifiedEmail(ctx, input.ProjectID, userID)
+		if err != nil {
+			return userID, "", domain.ErrInternal(err).WithMessage("failed to read the user's verified email")
+		}
+		if recorded == verifiedEmail {
+			verifiedEmail = ""
+		}
+	}
+	if len(actions) == 0 && len(links) == 0 && verifiedEmail == "" {
 		return userID, ImportUserUnchanged, nil
 	}
 	if input.CheckExisting != nil {
@@ -371,6 +397,9 @@ func (s *userService) updateImportedUser(ctx context.Context, input ImportUsersI
 			if err := createImportLink(ctx, tx.Statements(), link); err != nil {
 				return err
 			}
+		}
+		if verifiedEmail != "" {
+			return SetUserVerifiedEmail(ctx, tx.Statements(), input.ProjectID, userID, verifiedEmail)
 		}
 		return nil
 	})

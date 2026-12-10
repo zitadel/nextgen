@@ -79111,7 +79111,9 @@ type ImportUser struct {
 	// The user's schema-defined content, validated against `schema`. On an update they replace the user's
 	// attributes.
 	Attributes ImportUserAttributes `json:"attributes"`
-	// Whether the source verified the user's email.
+	// Whether the source verified the user's email. When set, the `email` attribute is recorded as the
+	// address the user proved, and stays verified while the attribute holds it. Left out or false, the
+	// import records none and keeps one the user proved before.
 	EmailVerified OptBool               `json:"email_verified"`
 	Password      OptImportUserPassword `json:"password"`
 	// Identity provider accounts to link the user to.

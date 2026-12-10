@@ -43,6 +43,7 @@ flowchart TD
 
 - `source` is the slug of the application the users come from. Each user is linked to `app:<source>` by the `id` they had there, so importing the same users again updates them rather than copying them: their attributes are replaced, and a password is set only when they have none.
 - Each user is its own transaction. The answer lists every user, in order, as `created`, `updated`, `unchanged` or `failed`, with an error `code` for a failure. One failed user never stops the rest.
+- `email_verified: true` records the `email` attribute as an address the user proved, so Zitadel can mail it, for example a password reset. It stays verified while the attribute holds that address. Send it only for users whose email the source verified.
 - `identity_links` (an `idp_id` of the project and the user's `subject` there) lets a user sign in through that provider, such as Google, at once.
 - Each import is in the project's events (`user.created`, `user.updated`, `auth.factor.password.set`) with `source: "import"`. The hash is never in an event.
 

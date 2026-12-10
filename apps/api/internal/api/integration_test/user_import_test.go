@@ -90,6 +90,13 @@ func getUserSchema(t *testing.T, client *helpers.ApiClient, userID string) strin
 	return user.Schema
 }
 
+func verifiedEmail(t *testing.T, projectID, userID string) string {
+	t.Helper()
+	email, err := harness.EnsureServiceDB(t).Statements().GetUserVerifiedEmail(t.Context(), projectID, userID)
+	require.NoError(t, err)
+	return email
+}
+
 func storedHash(t *testing.T, projectID, userID string) string {
 	t.Helper()
 	pw, err := harness.EnsureServiceDB(t).Statements().GetUserPassword(t.Context(), database.And(
@@ -173,6 +180,21 @@ func TestImportUsers_EveryHashFormatSignsIn(t *testing.T) {
 	assert.Equal(t, api.ImportUserResultStatusUpdated, updated[0].Status, helpers.MustMarshal(t, updated[0]))
 	assert.Equal(t, clerk.hash, storedHash(t, f.project.ID, userIDs[clerk.recipe]))
 	signInWithPassword(t, client, f.project, "renamed@shop.example", clerk.password)
+
+	// A verified email is recorded with the user, and a changed one again;
+	// the same call after that changes nothing.
+	verified := importUser("u_verified", "verified@shop.example", "")
+	verified.EmailVerified = api.NewOptBool(true)
+	created := importUsers(t, client, f.project.ID, verified)
+	require.Equal(t, api.ImportUserResultStatusCreated, created[0].Status, helpers.MustMarshal(t, created[0]))
+	assert.Equal(t, "verified@shop.example", verifiedEmail(t, f.project.ID, created[0].UserID.Value))
+	unchanged := importUsers(t, client, f.project.ID, verified)
+	assert.Equal(t, api.ImportUserResultStatusUnchanged, unchanged[0].Status, helpers.MustMarshal(t, unchanged[0]))
+	verified.Attributes["email"] = []byte(`"moved@shop.example"`)
+	changed := importUsers(t, client, f.project.ID, verified)
+	assert.Equal(t, api.ImportUserResultStatusUpdated, changed[0].Status, helpers.MustMarshal(t, changed[0]))
+	assert.Equal(t, "moved@shop.example", verifiedEmail(t, f.project.ID, created[0].UserID.Value))
+	assert.Empty(t, verifiedEmail(t, f.project.ID, userIDs[clerk.recipe]), "no email_verified, none recorded")
 
 	// The user carries the app link the import is idempotent by.
 	links, err := client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(userIDs[clerk.recipe])})

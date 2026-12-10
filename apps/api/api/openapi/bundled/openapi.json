@@ -13822,7 +13822,7 @@
           "email_verified": {
             "type": "boolean",
             "default": false,
-            "description": "Whether the source verified the user's email."
+            "description": "Whether the source verified the user's email. When set, the `email`\nattribute is recorded as the address the user proved, and stays\nverified while the attribute holds it. Left out or false, the import\nrecords none and keeps one the user proved before.\n"
           },
           "password": {
             "$ref": "#/components/schemas/import-user-password"
