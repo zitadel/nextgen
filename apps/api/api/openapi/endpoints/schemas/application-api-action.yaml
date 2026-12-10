@@ -1,0 +1,61 @@
+title: ApplicationAPIAction
+description: |
+  A call of the API that Zitadel decides each time it is made. The API asks
+  with `requestDecision`, passing the context this declares, and Zitadel
+  answers allow, deny or ask by the first rule that matches.
+type: object
+required:
+  - name
+  - scope
+  - rules
+additionalProperties: false
+properties:
+  name:
+    type: string
+    pattern: ^[a-z][a-z0-9_.-]*$
+    x-zitadel-pattern-message: "must start with a lowercase letter, followed by lowercase letters, digits, _ . or -"
+    maxLength: 64
+    description: The action's name, unique in the API.
+    examples:
+      - refund.create
+  description:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: What the action does, shown to a person asked to approve it.
+    examples:
+      - Refund an order
+  scope:
+    type: string
+    minLength: 1
+    maxLength: 128
+    description: One of the API's scopes. The caller's token must hold it.
+    examples:
+      - refunds.write
+  context:
+    type: object
+    maxProperties: 32
+    propertyNames:
+      pattern: ^[a-z][a-z0-9_]*$
+      x-zitadel-pattern-message: "must start with a lowercase letter, followed by lowercase letters, digits or _"
+      maxLength: 64
+    additionalProperties:
+      type: string
+      enum:
+        - string
+        - number
+        - boolean
+    description: |
+      The values the API passes with each call, by name and type. A call that
+      sends a key not declared here, or a value of another type, is refused.
+    examples:
+      - amount: number
+        currency: string
+        order_id: string
+  rules:
+    type: array
+    minItems: 1
+    maxItems: 20
+    items:
+      $ref: application-api-rule.yaml
+    description: Tried in order; the first that matches decides. When none matches, the answer is deny.

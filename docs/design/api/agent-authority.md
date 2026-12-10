@@ -44,9 +44,9 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   "slug": "shop",
   "name": "Shop",
   "clients": [
-    { "slug": "web", "type": "confidential", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
-    { "slug": "support-agent", "type": "confidential", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
-    { "slug": "mcp", "type": "confidential", "grant_types": ["client_credentials"] }
+    { "slug": "web", "type": "confidential", "secret": "${{ SHOP_WEB_SECRET }}", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
+    { "slug": "support-agent", "type": "confidential", "secret": "${{ SHOP_AGENT_SECRET }}", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
+    { "slug": "mcp", "type": "confidential", "secret": "${{ SHOP_MCP_SECRET }}", "grant_types": ["client_credentials"] }
   ],
   "apis": [
     {
@@ -66,6 +66,16 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   ]
 }
 ```
+
+A confidential client's `secret` names a project variable, never the value.
+The server generates no client secrets in the MVP: the agent generates one
+(32 random bytes, base64url), stores it as a secret with `setVariables`
+before `applyLoginConfig` (`PUT /login_config`, the only write of the
+config), and writes the same value to the product's environment. A secret
+variable is read when a request uses it, not frozen with the config
+version: `setVariables` rotates it at once, and `undoLoginConfig` never
+brings back a secret that was replaced. Plain variables stay frozen with
+the version.
 
 Rules the server enforces:
 
@@ -130,7 +140,7 @@ Its lifetime ends no later than the subject token's session.
 **Delegation.** A delegation is a consent, a token exchange, or an
 operator's act-as ([ADR 082 §7](../../adrs/082-oauth-and-oidc-server.md#7-tokens)).
 Each has one id, `dlg_<ulid>`, shared by its record, every token issued
-under it and every event. The record holds: `type` (`consent`, `exchange`),
+under it and every event. The record holds: `type` (`consent`, `exchange`, `id_jag`),
 `user_id`, `client_id` (who acts), `grantor` (the user who consented, or for
 an exchange the user of the subject token), `parent_id` (the delegation of
 the subject token, if any), `resource`, `scopes`, `created_at`,
@@ -145,11 +155,41 @@ Management operations (MCP tools and HTTP, project admin):
   delegation, every delegation whose `parent_id` chain leads to it, and every
   token and refresh grant issued under them. Destructive.
 
+Records also carry `revoked_reason`, `session_id` and a computed `active`.
+The operations need `delegation.read` and `delegation.delete`, and form the
+MCP tool set `delegations`.
+
 **ID-JAG** (identity assertion authorization grant, the MCP
-enterprise-managed authorization) comes after token exchange in the same
-lane: a `urn:ietf:params:oauth:grant-type:jwt-bearer` request whose
-assertion is an ID-JAG issued by an identity provider the project trusts.
-It reuses the assertion checks of draft PR 3657.
+enterprise-managed authorization; Claude calls it Enterprise Managed Auth)
+comes after token exchange in the same lane: a
+`urn:ietf:params:oauth:grant-type:jwt-bearer` request whose `assertion` is
+an ID-JAG. It reuses the assertion checks of draft PR 3657.
+
+- Trusted issuers: the `issuer` of an enabled team connection (section 10)
+  in the project. Nothing else is trusted; turning the connection off stops
+  new grants at once.
+- The assertion: JOSE `typ` `oauth-id-jag+jwt`, signed by that issuer's
+  keys, `aud` = the issuer the request derives or the back-channel issuer,
+  `client_id` equal to the requesting client, `exp` at most 5 minutes
+  ahead, `jti` used once.
+- The client may be public, a client ID metadata document with
+  `token_endpoint_auth_method` `none`, as Claude is: the IdP-signed
+  assertion binds it. It may ask only for an API with `third_party: true`.
+- `resource`: from the request, else from the assertion's `resource`
+  claim; when both are there they must be equal. Exactly one declared
+  `identifier`, as everywhere.
+- The user: the assertion's `sub` resolved through the identity link to
+  that team connection; when there is none, created as section 10 creates
+  one (owned by the team, email in its `domains`, never linked to an
+  existing account by email).
+- No consent screen (the company's IdP decided) and no refresh token (the
+  client asks its IdP for a new assertion). The token carries no `sid`, so
+  it cannot be the subject of a token exchange. It is issued under a new
+  delegation of `type` `id_jag` with `grantor` the user and the connection's
+  `idp_id`.
+- Metadata advertises the grant type in `grant_types_supported`,
+  `client_id_metadata_document_supported`, and `none` among the token
+  endpoint's auth methods.
 
 ## 3. Decisions at use
 
@@ -193,7 +233,12 @@ FGA resolver ([ADR 033](../../adrs/033-internal-permission-management.md)):
 - The system catalog gains the object type `api` with the relation
   `approver: [user, team#member]`. It is written and revoked as a grant
   (`createGrant`, `deleteGrant`), so who may approve is itself recorded
-  authority.
+  authority. `createGrant` takes relation `approver` with an `api` field
+  holding the API's `identifier`; the object is that API in the project,
+  and the user or team is one of the project's own (not the platform's).
+  `queryGrants` and `deleteGrant` work on these rows unchanged. Only a
+  project admin writes them. Creating one gives authority, so it is one of
+  Zitadel's own operations of section 4; deleting one answers at once.
 
 **The decision call.** The API's backend calls it with HTTP Basic
 authentication as one of the API's `clients` (as for introspection). It is
@@ -284,8 +329,13 @@ customer's product, through components, comes later.
 someone in or locks someone out (granting or revoking project admin,
 changing a sign-in method or identity provider of the platform project,
 revoking a delegation, creating a personal access token or project secret,
-setting or turning off a team's connection (section 10), deleting a project) answers an agent's MCP call with a decision. Out of the
-box that decision is `ask` with one approval by a project admin. The MCP
+setting or turning off a team's connection (section 10), making someone an
+approver of an API (section 3), deleting a project) answers an agent's MCP call with a decision. Out of the
+box that decision is `ask` with one approval by a project admin, and the
+person the agent acts for may give it: that is their passkey on their own
+agent's act. The exclusion above (neither the user acted for nor the actor
+approves) holds for an API's decisions only. A rule can ask for more, such
+as two admins other than the actor. The MCP
 server sends the approval page as a URL-mode elicitation, and the agent
 retries once the approval is granted. A project can set rules for its own
 operations in the same `rules` shape, keyed by `operationId`, through its
@@ -425,13 +475,16 @@ epic 3354). One per team in the MVP.
   first time, kept when left out), `domains` (email domains, unique in the
   project), `enabled`, and optional `scopes`, `claim_mapping` and
   `verified_claims`, which the template fills. It answers the connection
-  without the secret: `id`, `team_id`, `revision_id`, `client_secret_set`,
+  without the secret: `idp_id`, `slug` (`team.<team_id>`), `team_id`,
+  `revision_id`, `template`, `issuer`, `client_id`, `client_secret_set`,
   `redirect_uris` (one per primary origin, to register at the provider),
   `enabled`, `domains`. `enabled: false` turns it off; there is no delete
   yet. It is one write, so the decision of section 4 can wrap it.
 - `getTeamConnection` `GET /teams/{team_id}/connection` (`idp.read`).
-- Sign-in: a flow step opts in once with `"team_connections": true` (it
-  needs `sso_authenticated`, like `sso_providers`). It then offers the
+- Sign-in: the default flow is unchanged. A flow step opts in once with
+  `"team_connections": true` (it needs `sso_authenticated`, like
+  `sso_providers`); the `zitadel-team-sso` skill has the agent add it to the
+  steps after the email step, once per project. It then offers the
   enabled connection of the team the page hints (`createFlow`
   `hint.team_id`), else of the team whose `domains` hold the email's domain
   (`login_hint` or the typed identifier). A new user is created owned by
@@ -439,8 +492,9 @@ epic 3354). One per team in the MVP.
   connection's `domains`. An existing account with the same email is never
   linked by that match: the person proves another factor, as today.
 - Events: `idp.created` and `idp.updated` for the revision, and a new
-  `team.connection.updated` (`team_id`, `idp_id`, `enabled`, `domains`,
-  `client_secret_changed`; never the secret).
+  `team.connection.updated` (category `admin`, entity `team`; payload
+  `idp_id`, `slug`, `template`, `issuer`, `client_id`, `enabled`,
+  `domains`, `client_secret_changed`; never the secret).
 
 Domains are not proven by DNS in the MVP; only a holder of `idp.write`
 sets them, and that write asks a project admin first.

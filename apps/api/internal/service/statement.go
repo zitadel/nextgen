@@ -555,6 +555,10 @@ type SessionStatements interface {
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
 	// tokens and resource_scope for those sessions; checks cascade from sessions.
 	DeleteSessions(ctx context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error)
+	// DeleteSessionsByLoginConfigVersion deletes the project's sessions
+	// signed in under the login config version, with their tokens and
+	// resource_scope rows, and returns them (project_id, id, user_id).
+	DeleteSessionsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Session, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -569,6 +573,9 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteAuthAttemptsByRelease deletes the project's attempts sealed to
+	// the release, so none of them can still end in a session.
+	DeleteAuthAttemptsByRelease(ctx context.Context, projectID, releaseID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
@@ -929,6 +936,10 @@ type AuthRequestStatements interface {
 	// at now, or already has a code is left as it is, and returns a
 	// [database.NoRowFoundError].
 	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
+	// DeleteAuthRequestsByRelease deletes the project's authorization
+	// requests sealed to the release, so no code of theirs can still be
+	// issued or redeemed.
+	DeleteAuthRequestsByRelease(ctx context.Context, projectID, releaseID string) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
@@ -956,6 +967,9 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// ListRefreshGrantsByLoginConfigVersion returns the project's grants
+	// given under the login config version, ordered by id.
+	ListRefreshGrantsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.RefreshGrant, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

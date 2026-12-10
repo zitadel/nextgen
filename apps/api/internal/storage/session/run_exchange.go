@@ -18,7 +18,9 @@ type ExchangeStore interface {
 	LoadVerifiedChecks(ctx context.Context, projectID, id string, onAttempt bool) ([]StoredCheck, error)
 	ApplyExchange(ctx context.Context, projectID, sessionID string, last map[domain.AuthCheckType]StoredCheck) error
 	UserIDFromLastVerifiedChecks(ctx context.Context, projectID string, last map[domain.AuthCheckType]StoredCheck) (*string, error)
-	UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error
+	// UpdateSessionAfterExchange also records loginConfigVersion, the release
+	// the attempt was sealed to, when it is not empty.
+	UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration, loginConfigVersion string) error
 	DeleteAuthAttempt(ctx context.Context, projectID, attemptID string) error
 	// CreateSessionToken mints the session's new token and, when
 	// previousTokenID names a row that still exists, deletes it. The bool is
@@ -107,7 +109,7 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	// brand-new InsertSession both leave token_id empty until
 	// CreateSessionToken below — neither is a rotation a client observed.
 	hadClientToken := attempt.SessionID != nil && HasRealSessionToken(oldTokenID)
-	if err := store.UpdateSessionAfterExchange(ctx, projectID, target.ID, userID, ttl); err != nil {
+	if err := store.UpdateSessionAfterExchange(ctx, projectID, target.ID, userID, ttl, attempt.ReleaseID); err != nil {
 		return nil, exchangeConflict(err)
 	}
 	if err := store.DeleteAuthAttempt(ctx, projectID, attempt.ID); err != nil {

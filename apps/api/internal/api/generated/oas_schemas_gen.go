@@ -1945,6 +1945,9 @@ type Application struct {
 	Name string `json:"name"`
 	// The application's OAuth clients. Each slug is unique within the application.
 	Clients []ApplicationClient `json:"clients"`
+	// The APIs and MCP servers the application serves, which Zitadel issues access tokens for. Each slug
+	// is unique within the application, and each identifier within the project.
+	Apis []ApplicationAPI `json:"apis"`
 }
 
 // GetSchema returns the value of Schema.
@@ -1967,6 +1970,11 @@ func (s *Application) GetClients() []ApplicationClient {
 	return s.Clients
 }
 
+// GetApis returns the value of Apis.
+func (s *Application) GetApis() []ApplicationAPI {
+	return s.Apis
+}
+
 // SetSchema sets the value of Schema.
 func (s *Application) SetSchema(val OptString) {
 	s.Schema = val
@@ -1985,6 +1993,442 @@ func (s *Application) SetName(val string) {
 // SetClients sets the value of Clients.
 func (s *Application) SetClients(val []ApplicationClient) {
 	s.Clients = val
+}
+
+// SetApis sets the value of Apis.
+func (s *Application) SetApis(val []ApplicationAPI) {
+	s.Apis = val
+}
+
+// An API or MCP server the application serves, which Zitadel issues access tokens for (ADR 082 §5,
+// §10). A client names it with the `resource` parameter (RFC 8707), and the token's `aud` is its
+// `identifier`. Its `scopes` are the only ones a token for it carries, and its `actions` are the calls
+// Zitadel decides at use.
+// Ref: #
+type ApplicationAPI struct {
+	// Stable identifier of the API, unique among the application's APIs.
+	Slug string `json:"slug"`
+	// The API's resource indicator (RFC 8707): the value a client sends as `resource` and the `aud` of
+	// every token issued for the API. An `https` URL, or an `http` URL on a loopback host for local
+	// development, with no query or fragment, in its canonical form. Unique in the project. For an MCP
+	// server it is the server's URL.
+	Identifier string `json:"identifier"`
+	// `mcp` for an MCP server, `http` for any other HTTP API.
+	Kind ApplicationAPIKind `json:"kind"`
+	// The API's name, shown to the user on the consent screen.
+	Name string `json:"name"`
+	// Whether a third-party client, such as an MCP client that presents a client ID metadata document, may
+	// ask for a token for the API. A project with such an API admits client ID metadata documents. A
+	// first-party client of the application may always ask.
+	ThirdParty OptBool `json:"third_party"`
+	// How long an access token for the API lives, at most `1h`. A token never outlives the session it was
+	// issued in, unless a refresh grant carries it.
+	AccessTokenLifetime OptString `json:"access_token_lifetime"`
+	// Slugs of this application's clients that serve the API: they verify its tokens and ask Zitadel for
+	// decisions, authenticating with their own secret.
+	Clients []string `json:"clients"`
+	// The scopes the API defines. A token for the API carries only these; a request for any other is
+	// refused with `invalid_scope`.
+	Scopes []ApplicationAPIScope `json:"scopes"`
+	// The calls of the API that Zitadel decides at use, each with its rules (`requestDecision`).
+	Actions []ApplicationAPIAction `json:"actions"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *ApplicationAPI) GetSlug() string {
+	return s.Slug
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *ApplicationAPI) GetIdentifier() string {
+	return s.Identifier
+}
+
+// GetKind returns the value of Kind.
+func (s *ApplicationAPI) GetKind() ApplicationAPIKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *ApplicationAPI) GetName() string {
+	return s.Name
+}
+
+// GetThirdParty returns the value of ThirdParty.
+func (s *ApplicationAPI) GetThirdParty() OptBool {
+	return s.ThirdParty
+}
+
+// GetAccessTokenLifetime returns the value of AccessTokenLifetime.
+func (s *ApplicationAPI) GetAccessTokenLifetime() OptString {
+	return s.AccessTokenLifetime
+}
+
+// GetClients returns the value of Clients.
+func (s *ApplicationAPI) GetClients() []string {
+	return s.Clients
+}
+
+// GetScopes returns the value of Scopes.
+func (s *ApplicationAPI) GetScopes() []ApplicationAPIScope {
+	return s.Scopes
+}
+
+// GetActions returns the value of Actions.
+func (s *ApplicationAPI) GetActions() []ApplicationAPIAction {
+	return s.Actions
+}
+
+// SetSlug sets the value of Slug.
+func (s *ApplicationAPI) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *ApplicationAPI) SetIdentifier(val string) {
+	s.Identifier = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ApplicationAPI) SetKind(val ApplicationAPIKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *ApplicationAPI) SetName(val string) {
+	s.Name = val
+}
+
+// SetThirdParty sets the value of ThirdParty.
+func (s *ApplicationAPI) SetThirdParty(val OptBool) {
+	s.ThirdParty = val
+}
+
+// SetAccessTokenLifetime sets the value of AccessTokenLifetime.
+func (s *ApplicationAPI) SetAccessTokenLifetime(val OptString) {
+	s.AccessTokenLifetime = val
+}
+
+// SetClients sets the value of Clients.
+func (s *ApplicationAPI) SetClients(val []string) {
+	s.Clients = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *ApplicationAPI) SetScopes(val []ApplicationAPIScope) {
+	s.Scopes = val
+}
+
+// SetActions sets the value of Actions.
+func (s *ApplicationAPI) SetActions(val []ApplicationAPIAction) {
+	s.Actions = val
+}
+
+// A call of the API that Zitadel decides each time it is made. The API asks with `requestDecision`,
+// passing the context this declares, and Zitadel answers allow, deny or ask by the first rule that
+// matches.
+// Ref: #
+type ApplicationAPIAction struct {
+	// The action's name, unique in the API.
+	Name string `json:"name"`
+	// What the action does, shown to a person asked to approve it.
+	Description OptString `json:"description"`
+	// One of the API's scopes. The caller's token must hold it.
+	Scope string `json:"scope"`
+	// The values the API passes with each call, by name and type. A call that sends a key not declared
+	// here, or a value of another type, is refused.
+	Context OptApplicationAPIActionContext `json:"context"`
+	// Tried in order; the first that matches decides. When none matches, the answer is deny.
+	Rules []ApplicationAPIRule `json:"rules"`
+}
+
+// GetName returns the value of Name.
+func (s *ApplicationAPIAction) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *ApplicationAPIAction) GetDescription() OptString {
+	return s.Description
+}
+
+// GetScope returns the value of Scope.
+func (s *ApplicationAPIAction) GetScope() string {
+	return s.Scope
+}
+
+// GetContext returns the value of Context.
+func (s *ApplicationAPIAction) GetContext() OptApplicationAPIActionContext {
+	return s.Context
+}
+
+// GetRules returns the value of Rules.
+func (s *ApplicationAPIAction) GetRules() []ApplicationAPIRule {
+	return s.Rules
+}
+
+// SetName sets the value of Name.
+func (s *ApplicationAPIAction) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *ApplicationAPIAction) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetScope sets the value of Scope.
+func (s *ApplicationAPIAction) SetScope(val string) {
+	s.Scope = val
+}
+
+// SetContext sets the value of Context.
+func (s *ApplicationAPIAction) SetContext(val OptApplicationAPIActionContext) {
+	s.Context = val
+}
+
+// SetRules sets the value of Rules.
+func (s *ApplicationAPIAction) SetRules(val []ApplicationAPIRule) {
+	s.Rules = val
+}
+
+// The values the API passes with each call, by name and type. A call that sends a key not declared
+// here, or a value of another type, is refused.
+type ApplicationAPIActionContext map[string]ApplicationAPIActionContextItem
+
+func (s *ApplicationAPIActionContext) init() ApplicationAPIActionContext {
+	m := *s
+	if m == nil {
+		m = map[string]ApplicationAPIActionContextItem{}
+		*s = m
+	}
+	return m
+}
+
+type ApplicationAPIActionContextItem string
+
+const (
+	ApplicationAPIActionContextItemString  ApplicationAPIActionContextItem = "string"
+	ApplicationAPIActionContextItemNumber  ApplicationAPIActionContextItem = "number"
+	ApplicationAPIActionContextItemBoolean ApplicationAPIActionContextItem = "boolean"
+)
+
+// AllValues returns all ApplicationAPIActionContextItem values.
+func (ApplicationAPIActionContextItem) AllValues() []ApplicationAPIActionContextItem {
+	return []ApplicationAPIActionContextItem{
+		ApplicationAPIActionContextItemString,
+		ApplicationAPIActionContextItemNumber,
+		ApplicationAPIActionContextItemBoolean,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationAPIActionContextItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationAPIActionContextItemString:
+		return []byte(s), nil
+	case ApplicationAPIActionContextItemNumber:
+		return []byte(s), nil
+	case ApplicationAPIActionContextItemBoolean:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationAPIActionContextItem) UnmarshalText(data []byte) error {
+	switch ApplicationAPIActionContextItem(data) {
+	case ApplicationAPIActionContextItemString:
+		*s = ApplicationAPIActionContextItemString
+		return nil
+	case ApplicationAPIActionContextItemNumber:
+		*s = ApplicationAPIActionContextItemNumber
+		return nil
+	case ApplicationAPIActionContextItemBoolean:
+		*s = ApplicationAPIActionContextItemBoolean
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// `mcp` for an MCP server, `http` for any other HTTP API.
+type ApplicationAPIKind string
+
+const (
+	ApplicationAPIKindMcp  ApplicationAPIKind = "mcp"
+	ApplicationAPIKindHTTP ApplicationAPIKind = "http"
+)
+
+// AllValues returns all ApplicationAPIKind values.
+func (ApplicationAPIKind) AllValues() []ApplicationAPIKind {
+	return []ApplicationAPIKind{
+		ApplicationAPIKindMcp,
+		ApplicationAPIKindHTTP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationAPIKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationAPIKindMcp:
+		return []byte(s), nil
+	case ApplicationAPIKindHTTP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationAPIKind) UnmarshalText(data []byte) error {
+	switch ApplicationAPIKind(data) {
+	case ApplicationAPIKindMcp:
+		*s = ApplicationAPIKindMcp
+		return nil
+	case ApplicationAPIKindHTTP:
+		*s = ApplicationAPIKindHTTP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One rule of an action.
+// Ref: #
+type ApplicationAPIRule struct {
+	// The rule's name, unique in the action, recorded with every decision it makes.
+	Name string `json:"name"`
+	// A CEL expression over `context`, `caller` (`user_id`, `client_id`, `delegated`, `scopes`) and
+	// `action` that must be true for the rule to match. A rule without it always matches.
+	When OptString `json:"when"`
+	// `allow` lets the call run once, `deny` refuses it, and `ask` waits for people who hold `approver` on
+	// the API.
+	Decide ApplicationAPIRuleDecide `json:"decide"`
+	// How many people must approve, only with `decide` `ask`. Defaults to 1.
+	Approvals OptInt `json:"approvals"`
+}
+
+// GetName returns the value of Name.
+func (s *ApplicationAPIRule) GetName() string {
+	return s.Name
+}
+
+// GetWhen returns the value of When.
+func (s *ApplicationAPIRule) GetWhen() OptString {
+	return s.When
+}
+
+// GetDecide returns the value of Decide.
+func (s *ApplicationAPIRule) GetDecide() ApplicationAPIRuleDecide {
+	return s.Decide
+}
+
+// GetApprovals returns the value of Approvals.
+func (s *ApplicationAPIRule) GetApprovals() OptInt {
+	return s.Approvals
+}
+
+// SetName sets the value of Name.
+func (s *ApplicationAPIRule) SetName(val string) {
+	s.Name = val
+}
+
+// SetWhen sets the value of When.
+func (s *ApplicationAPIRule) SetWhen(val OptString) {
+	s.When = val
+}
+
+// SetDecide sets the value of Decide.
+func (s *ApplicationAPIRule) SetDecide(val ApplicationAPIRuleDecide) {
+	s.Decide = val
+}
+
+// SetApprovals sets the value of Approvals.
+func (s *ApplicationAPIRule) SetApprovals(val OptInt) {
+	s.Approvals = val
+}
+
+// `allow` lets the call run once, `deny` refuses it, and `ask` waits for people who hold `approver` on
+// the API.
+type ApplicationAPIRuleDecide string
+
+const (
+	ApplicationAPIRuleDecideAllow ApplicationAPIRuleDecide = "allow"
+	ApplicationAPIRuleDecideDeny  ApplicationAPIRuleDecide = "deny"
+	ApplicationAPIRuleDecideAsk   ApplicationAPIRuleDecide = "ask"
+)
+
+// AllValues returns all ApplicationAPIRuleDecide values.
+func (ApplicationAPIRuleDecide) AllValues() []ApplicationAPIRuleDecide {
+	return []ApplicationAPIRuleDecide{
+		ApplicationAPIRuleDecideAllow,
+		ApplicationAPIRuleDecideDeny,
+		ApplicationAPIRuleDecideAsk,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationAPIRuleDecide) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationAPIRuleDecideAllow:
+		return []byte(s), nil
+	case ApplicationAPIRuleDecideDeny:
+		return []byte(s), nil
+	case ApplicationAPIRuleDecideAsk:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationAPIRuleDecide) UnmarshalText(data []byte) error {
+	switch ApplicationAPIRuleDecide(data) {
+	case ApplicationAPIRuleDecideAllow:
+		*s = ApplicationAPIRuleDecideAllow
+		return nil
+	case ApplicationAPIRuleDecideDeny:
+		*s = ApplicationAPIRuleDecideDeny
+		return nil
+	case ApplicationAPIRuleDecideAsk:
+		*s = ApplicationAPIRuleDecideAsk
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One scope an API defines.
+// Ref: #
+type ApplicationAPIScope struct {
+	// The scope's name, unique in the API, by the naming rule `<resource>.<verb>`: `.read` reads,
+	// `.delete` deletes, any other verb changes, which decides whether the consent screen ticks it before
+	// the user chooses. The OpenID Connect scopes are built in and not declared.
+	Name string `json:"name"`
+	// What the scope lets a client do, shown to the user on the consent screen.
+	Description string `json:"description"`
+}
+
+// GetName returns the value of Name.
+func (s *ApplicationAPIScope) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *ApplicationAPIScope) GetDescription() string {
+	return s.Description
+}
+
+// SetName sets the value of Name.
+func (s *ApplicationAPIScope) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *ApplicationAPIScope) SetDescription(val string) {
+	s.Description = val
 }
 
 // One OAuth client of the application: one way it talks to Zitadel, such as its web backend. Its
@@ -13789,7 +14233,8 @@ type AuthTokenRevokedPayload struct {
 	// an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
 	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
 	// `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-	// tokens. Absent for a token that ended otherwise.
+	// tokens. `config_undone`: an undo (`undoLoginConfig`) took back the login config version they were
+	// issued under, which had let more in. Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13833,7 +14278,8 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
 // client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
 // `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-// tokens. Absent for a token that ended otherwise.
+// tokens. `config_undone`: an undo (`undoLoginConfig`) took back the login config version they were
+// issued under, which had let more in. Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
@@ -13843,6 +14289,7 @@ const (
 	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
 	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonConfigUndone     AuthTokenRevokedPayloadReason = "config_undone"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -13854,6 +14301,7 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonAdminRevoked,
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
+		AuthTokenRevokedPayloadReasonConfigUndone,
 	}
 }
 
@@ -13871,6 +14319,8 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonConfigUndone:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13897,6 +14347,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthTokenRevokedPayloadReasonConfigUndone:
+		*s = AuthTokenRevokedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -79228,6 +79681,52 @@ func (o OptAppRevisionConflictDetails) Or(d AppRevisionConflictDetails) AppRevis
 	return d
 }
 
+// NewOptApplicationAPIActionContext returns new OptApplicationAPIActionContext with value set to v.
+func NewOptApplicationAPIActionContext(v ApplicationAPIActionContext) OptApplicationAPIActionContext {
+	return OptApplicationAPIActionContext{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationAPIActionContext is optional ApplicationAPIActionContext.
+type OptApplicationAPIActionContext struct {
+	Value ApplicationAPIActionContext
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationAPIActionContext was set.
+func (o OptApplicationAPIActionContext) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationAPIActionContext) Reset() {
+	var v ApplicationAPIActionContext
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationAPIActionContext) SetTo(v ApplicationAPIActionContext) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationAPIActionContext) Get() (v ApplicationAPIActionContext, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationAPIActionContext) Or(d ApplicationAPIActionContext) ApplicationAPIActionContext {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptApplicationClientSecretRotatedEventDelegationType returns new OptApplicationClientSecretRotatedEventDelegationType with value set to v.
 func NewOptApplicationClientSecretRotatedEventDelegationType(v ApplicationClientSecretRotatedEventDelegationType) OptApplicationClientSecretRotatedEventDelegationType {
 	return OptApplicationClientSecretRotatedEventDelegationType{
@@ -129519,7 +130018,9 @@ func (s *SessionDeletedEventDelegationType) UnmarshalText(data []byte) error {
 // Ref: #
 type SessionDeletedPayload struct {
 	// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-	// deleted.
+	// deleted. `config_undone`: an undo (`undoLoginConfig`) took back the login config version it was
+	// signed in under, and that version had added a sign-in method, an identity provider, a client or an
+	// API.
 	Reason OptSessionDeletedPayloadReason `json:"reason"`
 }
 
@@ -129534,12 +130035,15 @@ func (s *SessionDeletedPayload) SetReason(val OptSessionDeletedPayloadReason) {
 }
 
 // Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-// deleted.
+// deleted. `config_undone`: an undo (`undoLoginConfig`) took back the login config version it was
+// signed in under, and that version had added a sign-in method, an identity provider, a client or an
+// API.
 type SessionDeletedPayloadReason string
 
 const (
-	SessionDeletedPayloadReasonRevoked     SessionDeletedPayloadReason = "revoked"
-	SessionDeletedPayloadReasonUserDeleted SessionDeletedPayloadReason = "user_deleted"
+	SessionDeletedPayloadReasonRevoked      SessionDeletedPayloadReason = "revoked"
+	SessionDeletedPayloadReasonUserDeleted  SessionDeletedPayloadReason = "user_deleted"
+	SessionDeletedPayloadReasonConfigUndone SessionDeletedPayloadReason = "config_undone"
 )
 
 // AllValues returns all SessionDeletedPayloadReason values.
@@ -129547,6 +130051,7 @@ func (SessionDeletedPayloadReason) AllValues() []SessionDeletedPayloadReason {
 	return []SessionDeletedPayloadReason{
 		SessionDeletedPayloadReasonRevoked,
 		SessionDeletedPayloadReasonUserDeleted,
+		SessionDeletedPayloadReasonConfigUndone,
 	}
 }
 
@@ -129556,6 +130061,8 @@ func (s SessionDeletedPayloadReason) MarshalText() ([]byte, error) {
 	case SessionDeletedPayloadReasonRevoked:
 		return []byte(s), nil
 	case SessionDeletedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case SessionDeletedPayloadReasonConfigUndone:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -129570,6 +130077,9 @@ func (s *SessionDeletedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case SessionDeletedPayloadReasonUserDeleted:
 		*s = SessionDeletedPayloadReasonUserDeleted
+		return nil
+	case SessionDeletedPayloadReasonConfigUndone:
+		*s = SessionDeletedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

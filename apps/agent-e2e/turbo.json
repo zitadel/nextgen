@@ -1,0 +1,38 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test": {
+      "outputs": []
+    },
+    "eval": {
+      "cache": false,
+      "passThroughEnv": [
+        "EVAL_*",
+        "STAGES",
+        "IMAGE",
+        "ENV_FILE",
+        "ANTHROPIC_API_KEY",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "ZITADEL_URL",
+        "ZITADEL_URL_IN_CONTAINER",
+        "SHOP_URL",
+        "SIM_MODEL",
+        "MAX_TURNS",
+        "MAX_QA",
+        "CALL_TIMEOUT_MS",
+        "OUT",
+        "CI"
+      ]
+    },
+    "report": {
+      "cache": false,
+      "passThroughEnv": [
+        "OUT"
+      ]
+    }
+  }
+}
