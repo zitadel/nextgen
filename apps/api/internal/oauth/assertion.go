@@ -296,7 +296,8 @@ func (s opServer) checkAssertion(ctx context.Context, projectID, assertion, clie
 // assertionScopes are the scopes of the token: those the request asks
 // for, which must be within the assertion's when it names some, else the
 // assertion's. Each must be one offered; the standard scopes of a sign-in
-// are left out. None asked is none granted.
+// are left out. The caller passes every offered scope when neither the
+// request nor the assertion names one.
 func assertionScopes(requested []string, assertionScope string, offered []string) ([]string, error) {
 	asserted := strings.Fields(assertionScope)
 	scopes := requested
@@ -320,12 +321,15 @@ func assertionScopes(requested []string, assertionScope string, offered []string
 }
 
 // assertionGrantError is the answer to a grant the service refused or
-// failed: a jti used before is invalid_grant, and nobody to act for
+// failed: a jti used before or an assertion expired by then is
+// invalid_grant, and nobody to act for
 // access_denied.
 func assertionGrantError(err error) error {
 	switch {
 	case errors.Is(err, service.ErrAssertionReplayed):
 		return oidc.ErrInvalidGrant().WithDescription("the assertion was used before").WithParent(err)
+	case errors.Is(err, service.ErrAssertionExpired):
+		return oidc.ErrInvalidGrant().WithDescription("the assertion expired").WithParent(err)
 	case errors.Is(err, domain.ErrUserNotFound()):
 		return oidc.ErrAccessDenied().WithDescription("no active member of the issuer's team matches the assertion").WithParent(err)
 	}

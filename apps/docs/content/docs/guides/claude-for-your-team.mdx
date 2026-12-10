@@ -18,7 +18,7 @@ Here is what happens on each new token:
 ## Before you start
 
 - **Your Claude organization's issuer.** It is in Claude's admin settings, under the organization's identity, and looks like `https://identity.anthropic.com/issuers/<id>`.
-- **An agent connected to Zitadel's MCP endpoint** as you, with a role that may change teams of the platform project. A call without `project_id` works in the project of the person signed in, which for a console account is the platform project.
+- **An agent connected to Zitadel's MCP endpoint** as an operator of the platform: an admin of the platform project who may also change its identity providers, such as its owner. Trusting an issuer lets people in, as an identity provider does, so other roles get `403`. A call without `project_id` works in the project of the person signed in, which for a console account is the platform project.
 
 ## Trust your Claude organization
 
@@ -41,10 +41,9 @@ Access ends at once, on the next call, when:
 
 - you turn the issuer off with `setTeamTrustedIssuer` and `"enabled": false`, or replace it;
 - a member leaves the team (`deleteTeamMembership`) or the team is deactivated;
-- the member's account is deactivated;
-- a project admin revokes the member's delegation with `revokeDelegation`.
+- the member's account is deactivated.
 
-The first two also revoke the delegations, so `queryDelegations` shows them with a `revoked_reason`.
+The first two also revoke the delegations, so `queryDelegations` shows them with a `revoked_reason`. Revoking one delegation with `revokeDelegation` ends only the token issued under it: each new token gets a delegation of its own, so remove the person from the team to keep them out.
 
 ## Troubleshooting
 

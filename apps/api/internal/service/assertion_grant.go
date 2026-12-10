@@ -86,6 +86,10 @@ type AssertionGrantInput struct {
 // ErrAssertionReplayed refuses an assertion whose jti its issuer used before.
 var ErrAssertionReplayed = errors.New("the assertion was used before")
 
+// ErrAssertionExpired refuses an assertion that expired, by this server's
+// clock, before its jti could be used.
+var ErrAssertionExpired = errors.New("the assertion expired")
+
 // Grant answers a checked assertion with an access token under a new id_jag
 // delegation, and no refresh token: the client asks for another assertion
 // instead. The token names no session; its delegation is what ends it. The
@@ -106,10 +110,17 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 		return IssuedTokens{}, domain.ErrInternal(nil).WithMessage("an assertion grant needs a checked assertion")
 	}
 	now := s.now()
+	// The store forgets a jti once it is past its expires_at by now, so the
+	// assertion is checked against the same now: one the store could have
+	// forgotten is refused here. The jti is kept a skew longer still, for
+	// the clocks of other instances.
+	if !now.Before(input.ExpiresAt.Add(domain.AssertionClockSkew)) {
+		return IssuedTokens{}, ErrAssertionExpired
+	}
 	// The jti is hashed, so text of any length is stored in a fixed width.
 	sum := sha256.Sum256([]byte(input.JTI))
 	fresh, err := s.db.Statements().UseAssertionJTI(ctx, input.ProjectID, input.Trusted.Issuer, hex.EncodeToString(sum[:]),
-		input.ExpiresAt.Add(domain.AssertionClockSkew), now)
+		input.ExpiresAt.Add(2*domain.AssertionClockSkew), now)
 	if err != nil {
 		return IssuedTokens{}, assertionGrantError(err, "failed to use the assertion's jti")
 	}

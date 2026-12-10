@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
+	"golang.org/x/sync/singleflight"
 )
 
 // IssuerKeys finds the public keys of the trusted issuers of identity
@@ -68,15 +69,27 @@ const (
 // assertion carries is used. Keys are held for a while, and fetched again
 // sooner for a kid the issuer did not publish.
 func NewIssuerKeys(client *http.Client) IssuerKeys {
-	return &issuerKeys{client: client, sets: map[string]issuerKeySet{}, now: time.Now}
+	return &issuerKeys{client: client, sets: map[string]issuerKeySet{}, failed: map[string]issuerKeysFailure{}, now: time.Now}
 }
 
 type issuerKeys struct {
 	client *http.Client
 	now    func() time.Time
 
+	// fetches makes concurrent misses for one issuer share one fetch.
+	fetches singleflight.Group
+
 	mu   sync.Mutex
 	sets map[string]issuerKeySet
+	// failed holds why the last fetch of an issuer's keys failed, for
+	// issuerKeysRefetch, so requests naming an issuer that does not answer
+	// do not each fetch again.
+	failed map[string]issuerKeysFailure
+}
+
+type issuerKeysFailure struct {
+	err error
+	at  time.Time
 }
 
 type issuerKeySet struct {
@@ -101,7 +114,14 @@ func (k *issuerKeys) Key(ctx context.Context, issuer, keyID string, alg jose.Sig
 	now := k.now()
 	k.mu.Lock()
 	cached, ok := k.sets[issuer]
+	failure, failed := k.failed[issuer]
 	k.mu.Unlock()
+	if failed && now.Sub(failure.at) < issuerKeysRefetch {
+		if key := cached.find(keyID, alg); ok && key != nil && now.Sub(cached.fetchedAt) < issuerKeysTTL {
+			return key, nil
+		}
+		return nil, failure.err
+	}
 	if ok {
 		if key := cached.find(keyID, alg); key != nil && now.Sub(cached.fetchedAt) < issuerKeysTTL {
 			return key, nil
@@ -110,14 +130,25 @@ func (k *issuerKeys) Key(ctx context.Context, issuer, keyID string, alg jose.Sig
 			return nil, issuerKeysInvalid("the issuer publishes no key %.100q for %s", keyID, alg)
 		}
 	}
-	keys, err := k.fetch(ctx, issuer)
+	result, err, _ := k.fetches.Do(issuer, func() (any, error) {
+		// The fetch outlives a caller that gives up, so the others waiting
+		// on it still get its answer.
+		keys, err := k.fetch(context.WithoutCancel(ctx), issuer)
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if err != nil {
+			k.failed[issuer] = issuerKeysFailure{err: err, at: now}
+			return nil, err
+		}
+		delete(k.failed, issuer)
+		fetched := issuerKeySet{keys: keys, fetchedAt: now}
+		k.sets[issuer] = fetched
+		return fetched, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	fetched := issuerKeySet{keys: keys, fetchedAt: now}
-	k.mu.Lock()
-	k.sets[issuer] = fetched
-	k.mu.Unlock()
+	fetched := result.(issuerKeySet)
 	if key := fetched.find(keyID, alg); key != nil {
 		return key, nil
 	}

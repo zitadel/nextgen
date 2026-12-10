@@ -126,3 +126,26 @@ func TestIssuerKeysRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestIssuerKeysHoldAFailedFetch(t *testing.T) {
+	t.Parallel()
+	k := newKeyIssuer(t)
+	k.keys = []jose.JSONWebKey{ecPublic(t, "ec-1")}
+	k.status = http.StatusBadGateway
+	keys := NewIssuerKeys(k.server.Client()).(*issuerKeys)
+
+	for _, kid := range []string{"ec-1", "made-up-1", "made-up-2"} {
+		_, err := keys.Key(context.Background(), k.issuer, kid, jose.ES256)
+		var keysErr *IssuerKeysError
+		require.ErrorAs(t, err, &keysErr)
+	}
+	assert.EqualValues(t, 1, k.fetches.Load(), "an issuer that failed is not asked again for a while, whatever kid a request names")
+
+	k.status = http.StatusOK
+	now := time.Now().Add(issuerKeysRefetch + time.Second)
+	keys.now = func() time.Time { return now }
+	key, err := keys.Key(context.Background(), k.issuer, "ec-1", jose.ES256)
+	require.NoError(t, err)
+	assert.Equal(t, "ec-1", key.KeyID)
+	assert.EqualValues(t, 2, k.fetches.Load())
+}

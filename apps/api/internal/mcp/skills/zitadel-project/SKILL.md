@@ -70,12 +70,15 @@ trusts the organization's issuer.
    project (the home project of a console account). A person's `email` must
    be the address they use in Claude.
 3. Confirm the issuer with the user, then `setTeamTrustedIssuer` with
-   `{"issuer": "<issuer>"}`. It lets the team's members in.
+   `{"issuer": "<issuer>"}`. It lets the team's members in, so only an
+   operator of the platform may call it: anyone else gets `403`.
 4. Tell the user to add this MCP endpoint in Claude's admin settings as a
    connector that uses Claude-issued credentials.
 
 `queryDelegations` with `type` `id_jag` shows who has used it.
-`setTeamTrustedIssuer` with `"enabled": false` ends it for everyone at once.
+`setTeamTrustedIssuer` with `"enabled": false` ends it for everyone at once;
+`deleteTeamMembership` ends it for one person. `revokeDelegation` ends one
+token only, since each token gets its own delegation.
 
 ## Find out why a user could not sign in
 
