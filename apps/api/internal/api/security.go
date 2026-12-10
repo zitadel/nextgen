@@ -715,6 +715,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListDestinationsOperation:  true,
 	api.GetDestinationOperation:    true,
 	api.DeleteDestinationOperation: true,
+	// The dev inbox (on-ramp.md §4): an agent testing a flow reads the code
+	// a message carries, at the admin gate its handler asks.
+	api.ListDevMessagesOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

@@ -348,6 +348,29 @@ type OAuthSettingsPayload struct {
 	Enabled bool `json:"enabled"`
 }
 
+// EmailSettingsPayload records a published email settings revision for
+// email_settings.created: the provider, the sender and the SMTP server.
+// Secrets are references to variables and never appear.
+type EmailSettingsPayload struct {
+	Provider string `json:"provider"`
+	From     string `json:"from"`
+	SMTPHost string `json:"smtp_host,omitempty"`
+	SMTPPort int    `json:"smtp_port,omitempty"`
+}
+
+// EmailPayload is the email.sent and email.failed payload: which provider
+// sent which kind of message. The recipient is the event's user_id; the
+// address and any code or link never appear. Status and Reason say why a
+// message failed: the provider's status or reply code, and what refused it.
+type EmailPayload struct {
+	// Provider is resend, smtp, or dev_inbox for a message kept in the
+	// project's dev inbox.
+	Provider string `json:"provider"`
+	Template string `json:"template"`
+	Status   int    `json:"status,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+}
+
 // PolicyPayload records a published policy revision for policy.created (the
 // first publish of a policy) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,

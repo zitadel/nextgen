@@ -173,6 +173,8 @@ event's payload equals its `correlation_id`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
+- A message to a user: `email.sent`, `email.failed` (empty for an invitee,
+  who is no user yet).
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
@@ -288,6 +290,9 @@ tracked below.
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `authz.granted`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
+| ReleaseService build (new email settings revision) | `email_settings.created` | `admin` | `email_settings` | `provider`, `from`, `smtp_host`, `smtp_port`; never a secret or its reference's value |
+| Mailer: a message went to the project's provider, or to its dev inbox (unclaimed, or no `email` in the login config) | `email.sent` | `auth` | `email` (`entity_id` is the template) | `provider` (`resend`, `smtp` or `dev_inbox`), `template`; never the address, the code or the link |
+| Mailer: the provider refused the message or could not be reached | `email.failed` | `auth` | `email` (`entity_id` is the template) | `provider`, `template`, `reason` (`provider_refused`, `egress_denied`, `secret_missing`, `timeout`, `connection_failed`), `status` (the provider's reply code, when it gave one); never the address, the code or the link |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |

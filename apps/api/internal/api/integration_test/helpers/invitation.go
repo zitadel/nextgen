@@ -25,6 +25,7 @@ func (h *Harness) EnsureInvitationService(t testing.TB) *service.InvitationServi
 			api.ProjectRoleCheck(platformID),
 			ConsoleOrigin+"/ui/console",
 			platformID,
+			h.EnsureMailer(t),
 		)
 	}
 	return h.invitationService.value

@@ -58,6 +58,7 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
+	Email           *domain.EmailSettings
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
@@ -134,6 +135,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		preparedOAuth, err = domain.NewOAuthSettings(input.OAuth.ProjectID, input.OAuth.Enabled)
 		if err != nil {
 			failures.add(domain.ReleasePointerKindOauth, 0, domain.ReleaseOAuthHandle, err)
+		}
+	}
+	var preparedEmail *domain.EmailSettings
+	if input.Email != nil {
+		preparedEmail = input.Email
+		preparedEmail.ProjectID = input.ProjectID
+		if err := domain.ValidateEmailSettings(preparedEmail); err != nil {
+			failures.add(domain.ReleasePointerKindEmail, 0, domain.ReleaseEmailHandle, err)
 		}
 	}
 	// In-tx checks (flows, schema-URL resolve, IDP immutables, application
@@ -246,6 +255,13 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			}
 			content.OAuth = settings
 		}
+		if preparedEmail != nil {
+			settings, err := resolveOrCreateEmailSettings(ctx, stmts, input.ProjectID, preparedEmail)
+			if err != nil {
+				return err
+			}
+			content.Email = settings
+		}
 
 		if err := s.mergeBase(ctx, stmts, input, &content); err != nil {
 			return err
@@ -325,6 +341,7 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 		Policies:     policies,
 		HasBranding:  input.Branding != nil,
 		HasOAuth:     input.OAuth != nil,
+		HasEmail:     input.Email != nil,
 	}
 }
 
@@ -718,6 +735,9 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 		if pointer.Kind == domain.ReleasePointerKindOauth && content.OAuth != nil {
 			continue
 		}
+		if pointer.Kind == domain.ReleasePointerKindEmail && content.Email != nil {
+			continue
+		}
 		missing = append(missing, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
 	}
 	base, err := s.loadContentOn(ctx, stmts, input.ProjectID, missing)
@@ -734,6 +754,9 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 	}
 	if base.OAuth != nil {
 		content.OAuth = base.OAuth
+	}
+	if base.Email != nil {
+		content.Email = base.Email
 	}
 	return nil
 }

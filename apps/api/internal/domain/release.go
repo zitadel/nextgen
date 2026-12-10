@@ -33,6 +33,9 @@ const (
 	// wire value oauth rather than o_auth.
 	ReleasePointerKindOauth
 	ReleasePointerKindApplication
+	// ReleasePointerKindEmail pins a project's email settings revision
+	// (on-ramp.md §4).
+	ReleasePointerKindEmail
 )
 
 // ReleaseBrandingHandle is the handle every branding pointer carries. Branding
@@ -218,6 +221,7 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
+	Email           *EmailSettings
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -258,6 +262,9 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 	}
 	if c.OAuth != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})
+	}
+	if c.Email != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindEmail, Handle: ReleaseEmailHandle, RevisionID: c.Email.ID})
 	}
 
 	for _, pointer := range pointers {

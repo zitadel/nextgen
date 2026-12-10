@@ -127,6 +127,10 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return schemaErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixBranding.ErrorCodePrefix("")):
 		return brandingErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixEmailSettings.ErrorCodePrefix("")),
+		strings.HasPrefix(e.Code, domain.PrefixDevMessage.ErrorCodePrefix("")),
+		e.Code == domain.ErrEmailNotSent(nil).Code:
+		return emailErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixOAuthSettings.ErrorCodePrefix("")):
 		return oauthSettingsErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixPolicy.ErrorCodePrefix("")):

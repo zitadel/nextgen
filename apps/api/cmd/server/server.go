@@ -48,6 +48,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/email"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -369,7 +370,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -670,6 +670,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
+	liveConfigService := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's mail goes out through its own provider, over the hardened
+	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
+	mailer, err := service.NewMailer(serviceDBPool, liveConfigService, variableService, service.MailerConfig{
+		Egress:            cfg.HTTPClient,
+		ResendBaseURL:     cfg.Email.ResendBaseURL,
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
+	})
+	if err != nil {
+		return err
+	}
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID(), mailer)
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -708,7 +720,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithDecisionService(decisionService, approvalPage.base).
 			WithApprovalService(approvalService, approvalPage.clientID, platformIssuer).
-			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
+			WithLiveConfig(liveConfigService).
+			WithDevInboxService(service.NewDevInboxService(serviceDBPool)).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
@@ -1237,6 +1250,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("httpclient.allow_https_downgrade", false)
 	v.SetDefault("httpclient.deny_list", httputil.DefaultDenyList)
 	v.SetDefault("httpclient.allow_list", []string{})
+	v.SetDefault("email.resend_base_url", email.ResendBaseURL)
 	// origins.shared_hosts is not SetDefault'd: viper merges map defaults with
 	// overrides, which would break replace-defaults. Nil after unmarshal means
 	// "use DefaultSharedHosts"; an explicit empty map disables the checks.

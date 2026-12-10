@@ -5,6 +5,17 @@ properties:
   metadata:
     description: Optional label for who the link is for. Displayed only; never matched.
     $ref: invitation-metadata.yaml
+  email:
+    type: string
+    format: email
+    maxLength: 320
+    description: |
+      Where to send the link. The server mails it through the project's email
+      provider (the `email` of its login config), or keeps it in the
+      project's dev inbox (`listDevMessages`) when the login config names
+      none, and returns it all the same. `email_delivery` in the answer says
+      which. The address is not stored.
+    example: ana@example.com
   replaces_invitation_id:
     description: |
       When set, this create replaces that invitation: the new invitation keeps

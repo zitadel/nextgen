@@ -1,0 +1,35 @@
+title: EmailPayload
+type: object
+description: |
+  Payload for `email.sent` and `email.failed`: which provider sent which
+  kind of message. The recipient is the event's `user_id`; the address, the
+  code and the link never appear.
+required:
+  - provider
+  - template
+properties:
+  provider:
+    type: string
+    description: '`resend`, `smtp`, or `dev_inbox` for a message kept in the dev inbox.'
+    enum:
+      - resend
+      - smtp
+      - dev_inbox
+  template:
+    type: string
+    enum:
+      - email_verification
+      - password_reset
+      - invitation
+  status:
+    type: integer
+    description: '`email.failed` only: the provider''s HTTP status or SMTP reply code, when it answered.'
+  reason:
+    type: string
+    description: '`email.failed` only: what kept the message from going out.'
+    enum:
+      - provider_refused
+      - egress_denied
+      - secret_missing
+      - timeout
+      - connection_failed

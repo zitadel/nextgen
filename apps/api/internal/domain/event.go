@@ -162,6 +162,12 @@ const (
 
 	EventTypeOAuthSettingsCreated EventType = "oauth_settings.created"
 
+	// How a project sends mail, and each message it sent or could not send
+	// (on-ramp.md §4).
+	EventTypeEmailSettingsCreated EventType = "email_settings.created"
+	EventTypeEmailSent            EventType = "email.sent"
+	EventTypeEmailFailed          EventType = "email.failed"
+
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 

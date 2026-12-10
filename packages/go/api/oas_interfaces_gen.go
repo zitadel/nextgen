@@ -257,6 +257,18 @@ type DestinationDeletedRes interface {
 	destinationDeletedRes()
 }
 
+type EmailFailedRes interface {
+	emailFailedRes()
+}
+
+type EmailSentRes interface {
+	emailSentRes()
+}
+
+type EmailSettingsCreatedRes interface {
+	emailSettingsCreatedRes()
+}
+
 type EvaluatePolicyRes interface {
 	evaluatePolicyRes()
 }
@@ -475,6 +487,10 @@ type ListDelegationsRes interface {
 
 type ListDestinationsRes interface {
 	listDestinationsRes()
+}
+
+type ListDevMessagesRes interface {
+	listDevMessagesRes()
 }
 
 type ListEventsRes interface {

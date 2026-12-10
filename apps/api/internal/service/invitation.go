@@ -12,6 +12,8 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/email"
+	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/invitation"
 )
@@ -33,9 +35,21 @@ type InvitationService struct {
 	// consoleBaseURL never ends in a slash.
 	consoleBaseURL    string
 	platformProjectID string
+	// mailer sends the link to an invitee's address; nil sends nothing.
+	mailer *Mailer
 }
 
-func NewInvitationService(db *DB, keys KeyService, grants *GrantService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string) *InvitationService {
+// Email deliveries of an invitation link, as createInvitation answers them.
+const (
+	InvitationEmailSent     = "sent"
+	InvitationEmailDevInbox = "dev_inbox"
+	InvitationEmailFailed   = "failed"
+)
+
+// NewInvitationService answers the invitation service. mailer sends the link
+// to an invitee's address when the request names one (on-ramp.md §4); nil
+// sends nothing.
+func NewInvitationService(db *DB, keys KeyService, grants *GrantService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string, mailer *Mailer) *InvitationService {
 	return &InvitationService{
 		db:                db,
 		keys:              keys,
@@ -44,6 +58,7 @@ func NewInvitationService(db *DB, keys KeyService, grants *GrantService, refs Us
 		projectRole:       projectRole,
 		consoleBaseURL:    consoleBaseURL,
 		platformProjectID: platformProjectID,
+		mailer:            mailer,
 	}
 }
 
@@ -60,6 +75,9 @@ type Invitation struct {
 type CreatedInvitation struct {
 	Invitation
 	Link string
+	// EmailDelivery says where the link went when the request named an
+	// email: one of the InvitationEmail values, empty when it named none.
+	EmailDelivery string
 }
 
 type CreateInvitationInput struct {
@@ -69,6 +87,8 @@ type CreateInvitationInput struct {
 	Metadata      *domain.InvitationMetadata
 	// ReplacesInvitationID makes this create a replace.
 	ReplacesInvitationID string
+	// Email, when set, is where the link is sent. It is not stored.
+	Email string
 }
 
 type ListInvitationsRequest struct {
@@ -202,10 +222,35 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to create invitation")
 	}
-	return &CreatedInvitation{
+	out := &CreatedInvitation{
 		Invitation: Invitation{Invitation: created, Metadata: metadata},
 		Link:       s.consoleBaseURL + "/invitations/accept#token=" + token,
-	}, nil
+	}
+	if input.Email != "" && s.mailer != nil {
+		out.EmailDelivery = s.mailInvitation(ctx, input.ProjectID, input.Email, out.Link)
+	}
+	return out, nil
+}
+
+// mailInvitation sends the link and says where it went. A provider that
+// refuses it fails the delivery, not the invitation: the link is returned
+// either way, and email.failed says why.
+func (s *InvitationService) mailInvitation(ctx context.Context, projectID, address, link string) string {
+	outcome, err := s.mailer.Send(ctx, Mail{
+		ProjectID: projectID,
+		To:        address,
+		Template:  email.TemplateInvitation,
+		Content:   email.Content{Link: link},
+	})
+	switch {
+	case err != nil:
+		errlog.Log(ctx, err)
+		return InvitationEmailFailed
+	case outcome.DevInbox:
+		return InvitationEmailDevInbox
+	default:
+		return InvitationEmailSent
+	}
 }
 
 // releaseReplaced deletes the original a replace names, unless it was accepted.
