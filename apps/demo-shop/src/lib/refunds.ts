@@ -15,7 +15,8 @@ export const actorOf = (caller: ZitadelCaller): string =>
 /**
  * Refund one of the caller's user's orders, once Zitadel decides it may. The
  * decision context is exactly what the `refund.create` action declares
- * (amount, currency, order_id), so the rules see the amount.
+ * (amount, currency, order_id), so the rules see the amount. The refund keeps
+ * the decision's receipt as proof of who allowed it.
  */
 export async function refundOrder(
   zitadel: Decides,
@@ -34,7 +35,7 @@ export async function refundOrder(
     caller,
     REFUND_ACTION,
     { amount: order.amount, currency: order.currency, order_id: order.id },
-    async () => refund(caller.userId, order.id, actorOf(caller)),
+    async (receipt) => refund(caller.userId, order.id, actorOf(caller), receipt),
     options,
   );
 }
