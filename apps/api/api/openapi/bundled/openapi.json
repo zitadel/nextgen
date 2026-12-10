@@ -102,6 +102,10 @@
       "description": "Approvals are how people let an action through that a rule asks about.\nThe approval page on Zitadel signs an approver in through the project's\nissuer and calls these operations; an approver reads exactly what is\nasked, then approves or declines it once.\n"
     },
     {
+      "name": "Destinations",
+      "description": "Destinations send a project's events to your own systems, as signed\nwebhooks or over OTLP/HTTP. These operations create, list, read and\ndelete them; reading one says where its delivery stands.\n"
+    },
+    {
       "name": "Events",
       "description": "Events are the project's audit trail: identity, session, admin and entity\nevents. These operations list and read them; filter the list by `category`\nor `event_type`. An event's `event_type` selects its typed payload.\n"
     },
@@ -8435,6 +8439,198 @@
         }
       }
     },
+    "/destinations": {
+      "post": {
+        "operationId": "createDestination",
+        "x-zitadel-returns-secret": true,
+        "summary": "Create a destination",
+        "description": "Creates a destination that sends every event of the project to your own\nsystem, from now on, as a signed webhook or over OTLP/HTTP.\n\nA `webhook` destination is sent `POST` requests of\n`{ \"events\": [ ... ] }`, each event in the shape `getEvent`\n(`GET /events/{event_id}`) answers, in order and at least once: a\nreceiver drops an event `id` it has seen. Each request carries a\n`Zitadel-Signature: t=<unix>,v1=<hex>` header, the hex HMAC-SHA256 of\n`<t>.<body>` with the `signing_secret`, which only this response holds.\nAnswer `2xx` to take the batch; anything else is retried, backing off\nfrom 5 seconds to 10 minutes, and a destination that has failed for 24\nhours is paused (`getDestination` says so).\n\nAn `otlp` destination is sent one OTLP/HTTP log record per event, as\nJSON, to the `url` you give (the collector's `/v1/logs`): the envelope\nas attributes and the event as the body.\n\nCreating a destination lets the project's events out, so it needs the\nproject `admin` role. A project holds at most 10. Records a\n`destination.created` event.\n",
+        "x-zitadel-agent-note": "The signing_secret is in this answer only; hand it to whoever runs the receiver. Ask the user before creating one: it sends every event out of the project.\n",
+        "tags": [
+          "Destinations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "destination.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-destination-request"
+              },
+              "examples": {
+                "webhook": {
+                  "summary": "A signed webhook",
+                  "value": {
+                    "name": "siem",
+                    "type": "webhook",
+                    "url": "https://siem.example.com/zitadel"
+                  }
+                },
+                "otlp": {
+                  "summary": "An OpenTelemetry collector",
+                  "value": {
+                    "name": "logs",
+                    "type": "otlp",
+                    "url": "https://collector.example.com/v1/logs"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The destination, and for a webhook its signing secret, shown once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-destination-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/createDestination-error-response"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listDestinations",
+        "summary": "List destinations",
+        "description": "Lists the project's destinations, oldest first, each with where its\ndelivery stands, paginated with `limit` and `page_token`. The signing\nsecret never appears.\n",
+        "tags": [
+          "Destinations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "destination.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's destinations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-destinations-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listDestinations-error-response"
+          }
+        }
+      }
+    },
+    "/destinations/{destination_id}": {
+      "get": {
+        "operationId": "getDestination",
+        "summary": "Get a destination",
+        "description": "Returns one destination and where its delivery stands: the last event\ndelivered, the last error, and whether it is failing or paused. The\nsigning secret never appears.\n",
+        "tags": [
+          "Destinations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "destination.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/destination-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The destination.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/destination"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getDestination-error-response"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDestination",
+        "x-zitadel-destructive": true,
+        "summary": "Delete a destination",
+        "description": "Deletes a destination; nothing more is sent to it. A delivery already\nunder way may still arrive. Records a `destination.deleted` event. Needs\nthe project `admin` role.\n",
+        "tags": [
+          "Destinations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "destination.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/destination-id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The destination was deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/deleteDestination-error-response"
+          }
+        }
+      }
+    },
     "/invitations": {
       "post": {
         "operationId": "createInvitation",
@@ -10894,6 +11090,64 @@
         }
       }
     },
+    "destination.created": {
+      "post": {
+        "operationId": "destinationCreated",
+        "summary": "destination.created",
+        "description": "A destination was created: the project's events are sent from now on to\nthe payload's `url`, as a signed webhook or over OTLP/HTTP. The signing\nsecret never appears.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/destination-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "destination.deleted": {
+      "post": {
+        "operationId": "destinationDeleted",
+        "summary": "destination.deleted",
+        "description": "A destination was deleted; nothing more is sent to it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/destination-deleted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "flowdef.created": {
       "post": {
         "operationId": "flowdefCreated",
@@ -12115,9 +12369,9 @@
               "signing_key.create": "Permission to create signing keys (reserved; endpoints not yet available)",
               "signing_key.read": "Permission to read signing keys (reserved; endpoints not yet available)",
               "signing_key.delete": "Permission to delete signing keys (reserved; endpoints not yet available)",
-              "webhook.read": "Permission to read webhooks (reserved; endpoints not yet available)",
-              "webhook.write": "Permission to create and manage webhooks (reserved; endpoints not yet available)",
-              "webhook.delete": "Permission to delete webhooks (reserved; endpoints not yet available)",
+              "destination.read": "Permission to read the project's event destinations and their delivery status",
+              "destination.write": "Permission to create event destinations, which send the project's events out",
+              "destination.delete": "Permission to delete event destinations",
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
@@ -12180,9 +12434,9 @@
               "signing_key.create": "Permission to create signing keys (reserved; endpoints not yet available)",
               "signing_key.read": "Permission to read signing keys (reserved; endpoints not yet available)",
               "signing_key.delete": "Permission to delete signing keys (reserved; endpoints not yet available)",
-              "webhook.read": "Permission to read webhooks (reserved; endpoints not yet available)",
-              "webhook.write": "Permission to create and manage webhooks (reserved; endpoints not yet available)",
-              "webhook.delete": "Permission to delete webhooks (reserved; endpoints not yet available)",
+              "destination.read": "Permission to read the project's event destinations and their delivery status",
+              "destination.write": "Permission to create event destinations, which send the project's events out",
+              "destination.delete": "Permission to delete event destinations",
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
@@ -23517,6 +23771,286 @@
           }
         ]
       },
+      "dst-already_exists": {
+        "description": "A destination with this name already exists in the project\n\nError code: dst.already_exists\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dst.already_exists"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dst-not_found": {
+        "description": "Destination not found\n\nError code: dst.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dst.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dst-permission_denied": {
+        "description": "Insufficient permissions to manage destinations\n\nError code: dst.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dst.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "destination-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The destination ID (`dst_<opaque>`): the `id` that `createDestination`\n(`POST /destinations`) returns or `listDestinations` (`GET /destinations`) lists.\n",
+        "example": "dst_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "destination-type": {
+        "title": "DestinationType",
+        "type": "string",
+        "description": "How the destination receives events. `webhook` is a signed `POST` of\n`{ \"events\": [ ... ] }`; `otlp` is one OTLP/HTTP log record per event,\nsent as JSON.\n",
+        "enum": [
+          "webhook",
+          "otlp"
+        ]
+      },
+      "destination-delivery": {
+        "title": "DestinationDelivery",
+        "type": "object",
+        "description": "Where delivery stands. Events go out in order, at least once: a failed\nattempt is retried from the same event, backing off from 5 seconds to 10\nminutes, and a destination that has failed for 24 hours is `paused` and\nsent nothing more. Delete a paused destination and create it again to\nstart over from the time of creation.\n",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`delivering` while the last attempt succeeded (or none was needed),\n`failing` while attempts fail and are retried, `paused` after 24 hours\nof failures.\n",
+            "enum": [
+              "delivering",
+              "failing",
+              "paused"
+            ]
+          },
+          "last_event_id": {
+            "type": "string",
+            "description": "The last event delivered, as `getEvent` (`GET /events/{event_id}`)\nreads it. Absent until the first event is delivered.\n",
+            "example": "evt_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "last_delivered_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When events were last delivered."
+          },
+          "last_error": {
+            "type": "string",
+            "description": "The last attempt's error, such as `502 Bad Gateway`. Kept after\ndelivery recovers, with `last_error_at`.\n",
+            "example": "502 Bad Gateway"
+          },
+          "last_error_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the last attempt failed."
+          },
+          "failing_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the attempts started failing. Absent while delivering."
+          },
+          "next_attempt_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the next attempt runs, while failing."
+          },
+          "paused_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the destination was paused."
+          }
+        }
+      },
+      "destination": {
+        "title": "Destination",
+        "type": "object",
+        "description": "A destination sends every event of its project to the customer's own\nsystem, from the time it was created on.\n",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "url",
+          "created_at",
+          "delivery"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/destination-id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The destination's name, unique in the project.",
+            "example": "siem"
+          },
+          "type": {
+            "$ref": "#/components/schemas/destination-type"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where events are sent.",
+            "example": "https://siem.example.com/zitadel"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the destination was created; it is sent the events from then on."
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/destination-delivery"
+          }
+        }
+      },
+      "list-destinations-response": {
+        "title": "ListDestinationsResponse",
+        "description": "A page of a project's destinations, oldest first.",
+        "type": "object",
+        "required": [
+          "destinations"
+        ],
+        "properties": {
+          "destinations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/destination"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "create-destination-request": {
+        "title": "CreateDestinationRequest",
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A name for the destination, unique in the project.",
+            "example": "siem"
+          },
+          "type": {
+            "$ref": "#/components/schemas/destination-type"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Where events are sent: an `https` URL, or `http` on `localhost` for\nlocal development. For `otlp`, the full logs path, such as\n`https://collector.example.com/v1/logs`.\n",
+            "example": "https://siem.example.com/zitadel"
+          }
+        }
+      },
+      "dst-invalid": {
+        "description": "Destination: invalid\n\nError code: dst.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dst.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dst-limit": {
+        "description": "A project holds at most 10 destinations\n\nError code: dst.limit\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dst.limit"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "create-destination-response": {
+        "title": "CreateDestinationResponse",
+        "type": "object",
+        "required": [
+          "destination"
+        ],
+        "properties": {
+          "destination": {
+            "$ref": "#/components/schemas/destination"
+          },
+          "signing_secret": {
+            "type": "string",
+            "description": "The secret a webhook destination's deliveries are signed with, shown\nonly in this response. Verify each delivery's `Zitadel-Signature`\nheader, `t=<unix>,v1=<hex>`, as the hex HMAC-SHA256 of `<t>.<body>`\nwith this secret, and refuse a `t` more than 5 minutes old. Absent for\n`otlp`.\n",
+            "example": "whsec_kQ2v8XfZ0bLr4mN6pT1sW3yA5cE7gJ9h"
+          }
+        }
+      },
       "invitation-status": {
         "title": "InvitationStatus",
         "type": "string",
@@ -26280,6 +26814,81 @@
           }
         ]
       },
+      "destination-payload": {
+        "title": "DestinationPayload",
+        "type": "object",
+        "description": "Payload for `destination.created` and `destination.deleted`. The signing\nsecret never appears.\n",
+        "required": [
+          "name",
+          "type",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "webhook",
+              "otlp"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "destination-created-event": {
+        "title": "DestinationCreatedEvent",
+        "description": "An event of type destination.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "destination.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/destination-payload"
+              }
+            }
+          }
+        ]
+      },
+      "destination-deleted-event": {
+        "title": "DestinationDeletedEvent",
+        "description": "An event of type destination.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "destination.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/destination-payload"
+              }
+            }
+          }
+        ]
+      },
       "flow-signup_challenge-consumed-event": {
         "title": "FlowSignupChallengeConsumedEvent",
         "description": "An event of type flow.signup_challenge.consumed, with the shared event fields and its own payload.\n",
@@ -28211,6 +28820,12 @@
             "$ref": "#/components/schemas/deployment-created-event"
           },
           {
+            "$ref": "#/components/schemas/destination-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/destination-deleted-event"
+          },
+          {
             "$ref": "#/components/schemas/flow-signup_challenge-consumed-event"
           },
           {
@@ -28373,6 +28988,8 @@
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
             "claim.completed": "#/components/schemas/claim-completed-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
+            "destination.created": "#/components/schemas/destination-created-event",
+            "destination.deleted": "#/components/schemas/destination-deleted-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
             "flowdef.created": "#/components/schemas/flowdef-created-event",
@@ -29932,6 +30549,41 @@
         "value": {
           "code": "dec.conflict",
           "message": "decision: an outcome is accepted once, for an allowed decision"
+        }
+      },
+      "dst-already_exists": {
+        "summary": "dst.already_exists",
+        "value": {
+          "code": "dst.already_exists",
+          "message": "a destination with this name already exists in the project"
+        }
+      },
+      "dst-not_found": {
+        "summary": "dst.not_found",
+        "value": {
+          "code": "dst.not_found",
+          "message": "destination not found"
+        }
+      },
+      "dst-permission_denied": {
+        "summary": "dst.permission_denied",
+        "value": {
+          "code": "dst.permission_denied",
+          "message": "insufficient permissions to manage destinations"
+        }
+      },
+      "dst-invalid": {
+        "summary": "dst.invalid",
+        "value": {
+          "code": "dst.invalid",
+          "message": "destination: invalid"
+        }
+      },
+      "dst-limit": {
+        "summary": "dst.limit",
+        "value": {
+          "code": "dst.limit",
+          "message": "a project holds at most 10 destinations"
         }
       },
       "inv-not_found": {
@@ -40598,6 +41250,407 @@
           }
         }
       },
+      "listDestinations-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dst.already_exists": "#/components/schemas/dst-already_exists",
+                  "dst.not_found": "#/components/schemas/dst-not_found",
+                  "dst.permission_denied": "#/components/schemas/dst-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dst.already_exists": {
+                "$ref": "#/components/examples/dst-already_exists"
+              },
+              "dst.not_found": {
+                "$ref": "#/components/examples/dst-not_found"
+              },
+              "dst.permission_denied": {
+                "$ref": "#/components/examples/dst-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "createDestination-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-limit"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dst.already_exists": "#/components/schemas/dst-already_exists",
+                  "dst.invalid": "#/components/schemas/dst-invalid",
+                  "dst.limit": "#/components/schemas/dst-limit",
+                  "dst.not_found": "#/components/schemas/dst-not_found",
+                  "dst.permission_denied": "#/components/schemas/dst-permission_denied",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dst.already_exists": {
+                "$ref": "#/components/examples/dst-already_exists"
+              },
+              "dst.invalid": {
+                "$ref": "#/components/examples/dst-invalid"
+              },
+              "dst.limit": {
+                "$ref": "#/components/examples/dst-limit"
+              },
+              "dst.not_found": {
+                "$ref": "#/components/examples/dst-not_found"
+              },
+              "dst.permission_denied": {
+                "$ref": "#/components/examples/dst-permission_denied"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getDestination-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dst.already_exists": "#/components/schemas/dst-already_exists",
+                  "dst.not_found": "#/components/schemas/dst-not_found",
+                  "dst.permission_denied": "#/components/schemas/dst-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dst.already_exists": {
+                "$ref": "#/components/examples/dst-already_exists"
+              },
+              "dst.not_found": {
+                "$ref": "#/components/examples/dst-not_found"
+              },
+              "dst.permission_denied": {
+                "$ref": "#/components/examples/dst-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "deleteDestination-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dst-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dst.already_exists": "#/components/schemas/dst-already_exists",
+                  "dst.not_found": "#/components/schemas/dst-not_found",
+                  "dst.permission_denied": "#/components/schemas/dst-permission_denied",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dst.already_exists": {
+                "$ref": "#/components/examples/dst-already_exists"
+              },
+              "dst.not_found": {
+                "$ref": "#/components/examples/dst-not_found"
+              },
+              "dst.permission_denied": {
+                "$ref": "#/components/examples/dst-permission_denied"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
       "listInvitations-error-response": {
         "description": "Error response",
         "content": {
@@ -42366,6 +43419,16 @@
           "$ref": "#/components/schemas/decision-id"
         },
         "example": "dec_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "destination-id": {
+        "name": "destination_id",
+        "in": "path",
+        "required": true,
+        "description": "The destination ID (`dst_<opaque>`): the `id` that `createDestination`\n(`POST /destinations`) returns or `listDestinations` (`GET /destinations`) lists.\n",
+        "schema": {
+          "$ref": "#/components/schemas/destination-id"
+        },
+        "example": "dst_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "invitation-id": {
         "name": "invitation_id",

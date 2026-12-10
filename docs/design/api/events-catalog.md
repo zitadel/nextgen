@@ -302,6 +302,8 @@ tracked below.
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
+| DestinationService create (`createDestination`; agent-authority.md §6) | `destination.created` | `admin` | `destination` | `name`, `type` (`webhook`, `otlp`), `url`; never the signing secret |
+| DestinationService delete (`deleteDestination`) | `destination.deleted` | `admin` | `destination` | `name`, `type`, `url` |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin, or api.approver) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation`, `api` for an approver |
 | GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation`, `api` for an approver |

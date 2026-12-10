@@ -99,6 +99,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateAuthAttemptHandoffOperation: []string{
 		"auth_attempt.write",
 	},
+	CreateDestinationOperation: []string{
+		"destination.write",
+	},
 	CreateGrantOperation: []string{
 		"grant.create",
 	},
@@ -132,6 +135,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeactivateTeamOperation: []string{
 		"team.delete",
 	},
+	DeleteDestinationOperation: []string{
+		"destination.delete",
+	},
 	DeleteGrantOperation: []string{
 		"grant.delete",
 	},
@@ -164,6 +170,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetDelegationOperation: []string{
 		"delegation.read",
+	},
+	GetDestinationOperation: []string{
+		"destination.read",
 	},
 	GetEventOperation: []string{
 		"events.read",
@@ -236,6 +245,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListDelegationsOperation: []string{
 		"delegation.read",
+	},
+	ListDestinationsOperation: []string{
+		"destination.read",
 	},
 	ListEventsOperation: []string{
 		"events.read",
@@ -428,12 +440,14 @@ var operationRolesSessionCookie = map[string][]string{
 	AddProjectOriginOperation:            []string{},
 	CancelInvitationOperation:            []string{},
 	CompleteProjectClaimOperation:        []string{},
+	CreateDestinationOperation:           []string{},
 	CreateGrantOperation:                 []string{},
 	CreateInvitationOperation:            []string{},
 	CreateMyPersonalAccessTokenOperation: []string{},
 	CreateTeamOperation:                  []string{},
 	CreateTeamMembershipOperation:        []string{},
 	CreateUserOperation:                  []string{},
+	DeleteDestinationOperation:           []string{},
 	DeleteGrantOperation:                 []string{},
 	DeleteTeamMembershipOperation:        []string{},
 	DeleteUserOperation:                  []string{},
@@ -441,6 +455,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetApplicationOperation:              []string{},
 	GetApplicationRevisionOperation:      []string{},
 	GetBrandingOperation:                 []string{},
+	GetDestinationOperation:              []string{},
 	GetEventOperation:                    []string{},
 	GetFlowDefinitionOperation:           []string{},
 	GetGrantOperation:                    []string{},
@@ -464,6 +479,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetUserPasswordStateOperation:        []string{},
 	GetVariableOperation:                 []string{},
 	ListBrandingOperation:                []string{},
+	ListDestinationsOperation:            []string{},
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},

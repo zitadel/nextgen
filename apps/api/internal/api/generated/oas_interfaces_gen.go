@@ -169,6 +169,10 @@ type CreateAuthAttemptRes interface {
 	createAuthAttemptRes()
 }
 
+type CreateDestinationRes interface {
+	createDestinationRes()
+}
+
 type CreateFlowRes interface {
 	createFlowRes()
 }
@@ -221,6 +225,10 @@ type DeclineRes interface {
 	declineRes()
 }
 
+type DeleteDestinationRes interface {
+	deleteDestinationRes()
+}
+
 type DeleteGrantRes interface {
 	deleteGrantRes()
 }
@@ -239,6 +247,14 @@ type DeleteVariableRes interface {
 
 type DeploymentCreatedRes interface {
 	deploymentCreatedRes()
+}
+
+type DestinationCreatedRes interface {
+	destinationCreatedRes()
+}
+
+type DestinationDeletedRes interface {
+	destinationDeletedRes()
 }
 
 type EvaluatePolicyRes interface {
@@ -295,6 +311,10 @@ type GetDecisionRes interface {
 
 type GetDelegationRes interface {
 	getDelegationRes()
+}
+
+type GetDestinationRes interface {
+	getDestinationRes()
 }
 
 type GetEventRes interface {
@@ -443,6 +463,10 @@ type ListBrandingRes interface {
 
 type ListDelegationsRes interface {
 	listDelegationsRes()
+}
+
+type ListDestinationsRes interface {
+	listDestinationsRes()
 }
 
 type ListEventsRes interface {

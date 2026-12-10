@@ -1,0 +1,53 @@
+title: DestinationDelivery
+type: object
+description: |
+  Where delivery stands. Events go out in order, at least once: a failed
+  attempt is retried from the same event, backing off from 5 seconds to 10
+  minutes, and a destination that has failed for 24 hours is `paused` and
+  sent nothing more. Delete a paused destination and create it again to
+  start over from the time of creation.
+required:
+  - status
+properties:
+  status:
+    type: string
+    description: |
+      `delivering` while the last attempt succeeded (or none was needed),
+      `failing` while attempts fail and are retried, `paused` after 24 hours
+      of failures.
+    enum:
+      - delivering
+      - failing
+      - paused
+  last_event_id:
+    type: string
+    description: |
+      The last event delivered, as `getEvent` (`GET /events/{event_id}`)
+      reads it. Absent until the first event is delivered.
+    example: evt_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  last_delivered_at:
+    type: string
+    format: date-time
+    description: When events were last delivered.
+  last_error:
+    type: string
+    description: |
+      The last attempt's error, such as `502 Bad Gateway`. Kept after
+      delivery recovers, with `last_error_at`.
+    example: 502 Bad Gateway
+  last_error_at:
+    type: string
+    format: date-time
+    description: When the last attempt failed.
+  failing_since:
+    type: string
+    format: date-time
+    description: When the attempts started failing. Absent while delivering.
+  next_attempt_at:
+    type: string
+    format: date-time
+    description: When the next attempt runs, while failing.
+  paused_at:
+    type: string
+    format: date-time
+    description: When the destination was paused.

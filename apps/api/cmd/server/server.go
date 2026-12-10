@@ -583,7 +583,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	retentionJob.Start()
 	defer retentionJob.Close()
 
-	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	// A destination's URL is the customer's: delivery uses the hardened
+	// egress client (ADR 061).
+	destinationDelivery := audit.NewDestinationDelivery(serviceDBPool.Statements(), service.DestinationSecrets(keyService), egressClient)
+	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC, destinationDelivery)
 	if err != nil {
 		return fmt.Errorf("start jobs engine: %w", err)
 	}
@@ -654,6 +657,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithDestinationService(service.NewDestinationService(serviceDBPool, keyService)).
 			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
@@ -819,9 +823,25 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 // startJobsEngine builds the shared jobs.Engine, optionally registers
 // sessions.gc and SetPeriodic from config, and Start()s the poll loop when
 // jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
-func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, destinations *audit.DestinationDelivery) (*jobs.Engine, error) {
 	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	if err := engine.RegisterWorker("destinations", audit.JobNameDestinationDelivery, func(ctx context.Context, _ jobs.Work) error {
+		return destinations.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setDestinations := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, audit.JobNameDestinationDelivery, audit.DestinationDeliveryPeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setDestinations(ctx); err != nil {
+		// Soft-fail like sessions.gc: delivery catches up once the schedule lands.
+		slog.Warn("jobs: could not SetPeriodic destinations.deliver; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setDestinations)
+	}
 	if gcCfg.Enabled {
 		reaper := service.NewSessionsGC(pool, gcCfg)
 		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {

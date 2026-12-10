@@ -197,6 +197,10 @@ const (
 
 	EventTypePreviewRemoved EventType = "preview.removed"
 
+	// A project's events destination (agent-authority.md §6).
+	EventTypeDestinationCreated EventType = "destination.created"
+	EventTypeDestinationDeleted EventType = "destination.deleted"
+
 	EventTypeAuthzGranted EventType = "authz.granted"
 	EventTypeAuthzRevoked EventType = "authz.revoked"
 
