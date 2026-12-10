@@ -682,8 +682,7 @@ function claimWindowClosed(createdAt: string): boolean {
  */
 const PERSON_SCOPES = [
   "project.read",
-  "deployment.read",
-  "release.read",
+  "login_config.read",
   "personal_access_token.create",
   "personal_access_token.read",
   "personal_access_token.delete",
