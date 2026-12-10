@@ -327,7 +327,7 @@ through environment variables, which win over `turbo.json`:
 | --- | --- |
 | `TURBO_EXPERIMENTAL_OTEL_ENABLED` | `1` |
 | `TURBO_EXPERIMENTAL_OTEL_HEADERS` | `Authorization=Bearer <ingest token>,X-Axiom-Metrics-Dataset=ci-turbo-metrics` |
-| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `ci.provider=github-actions,…` in CI, `ci.provider=vercel` on Vercel |
+| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `build.host=github-actions,…` in CI, `build.host=vercel` in the Vercel deploy builds |
 
 Each variable replaces its whole field in `turbo.json`, so the headers carry
 the dataset as well as the token, and `turbo.json` sets no headers or

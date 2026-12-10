@@ -62,4 +62,4 @@ jobs:
           otelServiceName: github-actions
           githubToken: ${{ github.token }}
           runId: ${{ github.event.workflow_run.id }}
-          extraAttributes: ci.provider=github-actions
+          extraAttributes: build.host=github-actions

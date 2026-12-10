@@ -193,7 +193,7 @@ jobs:
           # export is logged and never fails the run.
           TURBO_EXPERIMENTAL_OTEL_ENABLED: ${{ secrets.AXIOM_CI_TOKEN != '' && '1' || '0' }}
           TURBO_EXPERIMENTAL_OTEL_HEADERS: Authorization=Bearer ${{ secrets.AXIOM_CI_TOKEN }},X-Axiom-Metrics-Dataset=ci-turbo-metrics
-          TURBO_EXPERIMENTAL_OTEL_RESOURCE: ci.provider=github-actions,github.workflow=${{ github.workflow }},github.event_name=${{ github.event_name }}
+          TURBO_EXPERIMENTAL_OTEL_RESOURCE: build.host=github-actions,github.workflow=${{ github.workflow }},github.event_name=${{ github.event_name }}
 
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
