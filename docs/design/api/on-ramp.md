@@ -162,11 +162,16 @@ vouching on is part of `applyLoginConfig`, as a client secret is.
 "vouch": {
   "clients": ["web"],           // this application's confidential clients that may vouch
   "create": "auto"              // "auto": create an unknown user; "link_only": only existing links
-  // "schema": optional, the id of a user schema the login config pins (listSchemas);
-  // absent means the flow's user schema. A schema the config does not pin is
-  // refused when the config is applied (400), never at vouch time.
+  // "schema": optional, the id of a user schema (listSchemas); absent means
+  // the flow's user schema. Pinned like a flow's user_schema when the config
+  // is applied: a project schema the change does not carry is pinned at its
+  // newest revision, and one the project does not have is refused with 400
+  // release.unresolved_reference.
 }
 ```
+
+A vouch that still meets an unpinned schema answers 403 `vouch.not_allowed`
+naming `vouch.schema`; it never answers 500.
 
 Absent means the application cannot vouch. Only confidential clients may be
 named.
