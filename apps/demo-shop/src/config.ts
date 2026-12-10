@@ -10,15 +10,14 @@
  *   (the issuer a customer project gets behind the SDK proxy). The browser's
  *   sign-in, the code flow and the token endpoint all go through it.
  * - Directly, for the decision call (`POST /decisions`), which an API's backend
- *   makes with its own client credentials.
+ *   makes with its own client credentials. `@zitadel/sdk-resource` finds it
+ *   from the issuer's metadata.
  */
 export interface ShopConfig {
   /** Where Shop runs, such as `http://localhost:3003`. */
   readonly shopUrl: string;
   /** The Zitadel server the proxy forwards to, such as `http://localhost:8080`. */
   readonly zitadelUrl: string;
-  /** The base of the Zitadel API, for the decision call. */
-  readonly zitadelApiUrl: string;
   readonly projectId: string;
   /** The project's issuer as Shop's users and tokens see it. */
   readonly issuer: string;
@@ -49,7 +48,6 @@ export function readConfig(
   return {
     shopUrl,
     zitadelUrl,
-    zitadelApiUrl: trimSlash(env.ZITADEL_API_URL ?? `${zitadelUrl}/api/v1`),
     projectId,
     issuer: trimSlash(env.ZITADEL_ISSUER ?? `${shopUrl}/__nextgen/oauth/${projectId}`),
     resource: env.SHOP_RESOURCE ?? `${shopUrl}/mcp`,

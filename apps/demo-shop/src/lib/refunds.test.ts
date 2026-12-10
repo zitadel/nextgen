@@ -1,12 +1,14 @@
-import { ZitadelApprovalPending } from "@zitadel/sdk-resource";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createZitadelResource, ZitadelApprovalPending } from "@zitadel/sdk-resource";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { actorOf, refundOrder } from "./refunds";
-import { createDecisions } from "./decisions";
 import { getOrder, listOrders, listRefunds, RefundError, refund, resetStore } from "./store";
-import { API, fakeFetch, RESOURCE } from "./testing";
+import { API, BACK_CHANNEL, fakeFetch, ISSUER, ISSUER_METADATA, RESOURCE } from "./testing";
 
 beforeEach(resetStore);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const delegated = {
   userId: "user_1",
@@ -18,17 +20,21 @@ const delegated = {
 
 function zitadelAnswering(decision: Record<string, unknown>) {
   const fake = fakeFetch({
+    [`GET ${ISSUER_METADATA}`]: () =>
+      Response.json({ issuer: ISSUER, jwks_uri: `${BACK_CHANNEL}/jwks` }),
     [`POST ${API}/decisions`]: () => Response.json(decision),
     [`POST ${API}/decisions/dec_1/outcome`]: () => Response.json({}),
   });
-  const zitadel = createDecisions({
-    apiUrl: API,
+  // The SDK asks with the global fetch.
+  vi.stubGlobal("fetch", fake.fetch);
+  const zitadel = createZitadelResource({
+    issuer: ISSUER,
+    resource: RESOURCE,
     clientId: "c",
     clientSecret: "s",
-    resource: RESOURCE,
-    fetch: fake.fetch,
   });
-  return { zitadel, calls: fake.calls };
+  const decisionCalls = () => fake.calls.filter((call) => call.url.startsWith(`${API}/decisions`));
+  return { zitadel, calls: decisionCalls };
 }
 
 describe("store", () => {
@@ -48,21 +54,22 @@ describe("store", () => {
 
 describe("refundOrder", () => {
   it("asks for refund.create with the declared context and refunds on allow", async () => {
-    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", decision: "allow" });
+    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", status: "allowed" });
     const done = await refundOrder(zitadel, delegated, "ord_1");
     expect(done).toMatchObject({ orderId: "ord_1", amount: 120, by: "client_agent for user_1" });
-    expect(JSON.parse(calls[0]?.body ?? "")).toMatchObject({
+    expect(JSON.parse(calls()[0]?.body ?? "")).toMatchObject({
+      api: RESOURCE,
       action: "refund.create",
       context: { amount: 120, currency: "USD", order_id: "ord_1" },
-      resource: "order:ord_1",
     });
+    expect(calls()[1]?.url).toBe(`${API}/decisions/dec_1/outcome`);
     expect(listRefunds("user_1")).toHaveLength(1);
   });
 
   it("leaves the order paid while an approval is pending", async () => {
     const { zitadel } = zitadelAnswering({
       decision_id: "dec_1",
-      decision: "ask",
+      status: "pending",
       approval: { url: "u" },
     });
     await expect(refundOrder(zitadel, delegated, "ord_2")).rejects.toBeInstanceOf(
@@ -72,11 +79,11 @@ describe("refundOrder", () => {
   });
 
   it("refuses a token without refunds.write before asking Zitadel", async () => {
-    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", decision: "allow" });
+    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", status: "allowed" });
     await expect(
       refundOrder(zitadel, { ...delegated, scopes: ["orders.read"] }, "ord_1"),
     ).rejects.toBeInstanceOf(RefundError);
-    expect(calls).toHaveLength(0);
+    expect(calls()).toHaveLength(0);
   });
 
   it("names the user alone when nobody acts for them", () => {
