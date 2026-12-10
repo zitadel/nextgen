@@ -279,7 +279,9 @@ the sidebar.
 > while the platform project is selected, with its Overview as home; headings
 > that led back to Projects lead to `/`. `/account` shows the Settings list
 > with Profile as its first row (`useAccountSettingsListItems`); the account
-> menu is the one way in. This replaces D44's root selection and crumb and
+> menu is the one way in. On `/account` and `/settings` the bar shows
+> `Account settings` in place of the project pill, and the list's first row
+> reads `Back to <project>`; the URL still keeps `?project=` for that way back. This replaces D44's root selection and crumb and
 > D42's Projects row and Overview exclusion.
 
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the

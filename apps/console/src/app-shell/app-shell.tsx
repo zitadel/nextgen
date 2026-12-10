@@ -31,7 +31,11 @@ import {
   useAccountSettingsListItems,
   useNavItems,
 } from "./use-nav-items";
-import { usePlatformSelected, useProjectScope } from "@/features/projects/project-scope";
+import {
+  usePlatformSelected,
+  useProjectScope,
+  useSelectedProject,
+} from "@/features/projects/project-scope";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
 import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
@@ -273,6 +277,10 @@ function NavList({ view }: { view: NavView }) {
   const atPlatform = usePlatformSelected();
   // What a heading row's way back is called.
   const home = atPlatform ? PLATFORM : "the project";
+  // The account's list says which project the way back leads to, by name
+  // once it is read.
+  const selected = useSelectedProject();
+  const backTo = atPlatform ? PLATFORM : (selected?.name ?? "project");
 
   return (
     // Keyed by the list, so a new one mounts and plays its entrance once.
@@ -280,7 +288,8 @@ function NavList({ view }: { view: NavView }) {
       <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="pt-2 pb-0">
         <SidebarMenu className="gap-px">
           {/* Home is the selection's Overview, the root's too (D93). */}
-          {view === "settings" && <ListHeading name="Settings" to="/" back={home} />}
+          {/* The bar names no project here, so the row does (D93). */}
+          {view === "settings" && <ListHeading to="/" back={backTo} />}
           {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
           {/* `/` is where a project lands, whichever screen that is. */}
           {view === "events" && <ListHeading name="Events" to="/" back={home} />}
@@ -405,7 +414,8 @@ function ListHeading({
   to,
   back,
 }: {
-  name: string;
+  /** The list's name. Left out, the row reads as the way back alone. */
+  name?: string;
   to: "/" | "/teams";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
@@ -414,9 +424,9 @@ function ListHeading({
     <SidebarMenuItem>
       <SidebarMenuButton asChild tooltip={`Back to ${back}`} className="font-medium">
         {/* The name keeps the visible label and says where the row leads. */}
-        <Link to={to} aria-label={`${name}: back to ${back}`}>
+        <Link to={to} aria-label={name ? `${name}: back to ${back}` : undefined}>
           <ChevronLeft aria-hidden />
-          <span>{name}</span>
+          <span className="truncate">{name ?? `Back to ${back}`}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -432,15 +442,29 @@ function ListHeading({
 function ContextBar({ userId }: { userId?: string }) {
   // The root's screens are those drawn for the platform project (D42): the
   // bar names the root on them. Everywhere else it names the selected
-  // project, on Settings and the profile too (D93).
+  // project.
   const root = usePlatformSelected();
+  // The person's profile and the account's Settings pages are above every
+  // project (D93): the bar names them and offers no project to switch, though
+  // the URL keeps the one the person came from for the way back.
+  const matchRoute = useMatchRoute();
+  const account =
+    !!matchRoute({ to: ACCOUNT_PATH, fuzzy: true }) ||
+    !!matchRoute({ to: SETTINGS_PATH, fuzzy: true });
   return (
     <div className={TOP_BAR}>
-      {/* The signed-in person, whose recent projects the switcher keeps. */}
-      <ContextSwitcher userId={userId} root={root} />
+      {account ? (
+        <p className="mx-auto truncate text-sm font-medium text-foreground">{ACCOUNT_SETTINGS}</p>
+      ) : (
+        // The signed-in person, whose recent projects the switcher keeps.
+        <ContextSwitcher userId={userId} root={root} />
+      )}
     </div>
   );
 }
+
+/** What the bar says on the profile and the account's Settings pages. */
+const ACCOUNT_SETTINGS = "Account settings";
 
 /** 56px, ruled underneath, level with the sidebar's brand header. */
 const TOP_BAR =

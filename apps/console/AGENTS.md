@@ -82,7 +82,8 @@ between files are the sign the component is missing.
 - The chrome treats that selection as the root (`usePlatformSelected`): never
   show the platform project's name, or list or remember it as a project.
 - The bar is one pill (D93): the selected project, or `Platform` on a screen
-  drawn for the platform project.
+  drawn for the platform project. `/account` and `/settings` show
+  `Account settings` instead: never offer a project switch there.
 - A project's Settings opens its own list too (`nav.view: "project-settings"`,
   D40); add a project setting as a page there, never as a tab.
 - An open team shows a list of its own (`nav.view: "team"`, [ADR 0005](docs/adrs/0005-team-navigation.md) §2);
