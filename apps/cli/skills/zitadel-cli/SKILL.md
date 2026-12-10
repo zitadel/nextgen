@@ -1376,7 +1376,8 @@ step with a `kind: passkey_register` action (the message starts with
 `flow_definition` and the flow's name; the details list the steps that
 count). A flow without a `login` or `register` purpose is checked the same
 way from the step that `user_already_exists` (sign-in) or `user_not_found`
-or `sso_user_not_found` (sign-up) routes to. The default login flow has no passkey action and is refused. To
+or `sso_user_not_found` (sign-up) routes to. A purpose that reaches only
+steps with `complete` is not checked. The default login flow has no passkey action and is refused. To
 recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
 one of the listed login steps and a `passkey_register` action to a register
 step, each with a transition of the same name ("Offer a password or a

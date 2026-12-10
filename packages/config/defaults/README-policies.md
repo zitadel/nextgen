@@ -115,7 +115,8 @@ With `"mfa_enabled": true`, a release is refused unless all of these hold:
   not count either. A flow definition without one of the two purposes is still
   checked for it when a step routes `user_already_exists` (to sign-in), or
   `user_not_found` or `sso_user_not_found` (to sign-up). The check then starts
-  at the step that the transition points to.
+  at the step that the transition points to. A purpose that reaches only
+  steps with `complete` is not checked.
 
 The error shows the policy, the schema or the flow definition to change. For
 a flow definition it lists the steps that count.

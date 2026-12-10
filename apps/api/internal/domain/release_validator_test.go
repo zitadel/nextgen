@@ -641,6 +641,15 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 			message: flowInvalid, details: registerNeeds + "signup)",
 		},
 		{
+			name:     "no register purpose: user_not_found goes to an end step",
+			policies: mfa, schema: withPasskey,
+			flow: flow(map[domain.FlowDefinitionPurpose]string{login: "identify"},
+				step("identify",
+					map[string]domain.FlowStepTransition{"passkey": to("done"), domain.FlowImplicitOutcomeUserNotFound: to("no-account")},
+					act("passkey", domain.FlowActionKindPasskey)),
+				domain.FlowDefinitionStep{Name: "no-account", Complete: new(domain.FlowStepCompleteShow)}),
+		},
+		{
 			name:     "no register purpose: user_not_found with a purpose restarts sign-in",
 			policies: mfa, schema: withPasskey,
 			flow: flow(map[domain.FlowDefinitionPurpose]string{login: "identify"},

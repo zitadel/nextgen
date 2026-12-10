@@ -268,7 +268,8 @@ func validateReleaseMFAFlow(flow *FlowDefinition) error {
 			counted = append(counted, step.Name)
 			found = found || slices.ContainsFunc(step.Actions, func(a FlowStepAction) bool { return a.Kind == need.kind })
 		}
-		if !found {
+		// A purpose that reaches only end steps lets nobody in.
+		if !found && len(counted) > 0 {
 			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enabled: true needs it",
 				need.kind, need.purpose, strings.Join(counted, ", ")), nil).
 				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))

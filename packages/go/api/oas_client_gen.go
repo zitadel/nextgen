@@ -472,6 +472,11 @@ type Invoker interface {
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+	//    Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+	//    purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+	//    flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+	//    fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+	//    that count in `details`.
 	//
 	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 	// `200` with the existing release. A new release answers `201`.
@@ -4949,6 +4954,11 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.

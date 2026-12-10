@@ -45,7 +45,8 @@ With `"mfa_enabled": true`, Zitadel refuses a
   `user_already_exists` does not count either. A flow without one of the two
   purposes is still checked for it when a step routes `user_already_exists`
   (to sign-in), or `user_not_found` or `sso_user_not_found` (to sign-up). The
-  check then starts at the step that the transition points to.
+  check then starts at the step that the transition points to. A purpose that
+  reaches only steps with `complete` is not checked.
 
 The error shows the policy, the schema or the flow to change. Set
 `first_enrollment`, or enable `passkey` in the schema's `x-auth-methods`, and
