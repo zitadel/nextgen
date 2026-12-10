@@ -211,12 +211,6 @@
       }
     },
     {
-      "source": "/telemetry/datadog/(.*)",
-      "destination": {
-        "service": "cloud-functions"
-      }
-    },
-    {
       "source": "/docs",
       "destination": {
         "service": "docs"

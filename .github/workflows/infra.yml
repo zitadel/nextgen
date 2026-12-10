@@ -1,6 +1,6 @@
 name: infra
 
-# OpenTofu for the AWS accounts and Datadog (infra/). This repository is
+# OpenTofu for the AWS accounts (infra/). This repository is
 # public, so the job logs are too: plans print only which resources change,
 # never attribute values, and no plan file is uploaded.
 
@@ -118,6 +118,8 @@ jobs:
         include:
           - root: aws/preview
             environment: infra-preview
+          # The datadog/* roots declare nothing any more: their apply
+          # destroys what they made. A follow-up removes them.
           - root: datadog/preview
             environment: infra-preview
           - root: aws/org
@@ -135,7 +137,6 @@ jobs:
       - id: ready
         env:
           ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
-          DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
         run: |
           if [ -z "$ROLE" ]; then
@@ -146,11 +147,6 @@ jobs:
             # roots after this one.
             echo "::warning::${{ matrix.environment }} has no DD_APP_KEY secret; skipping ${{ matrix.root }}."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$DD_API_KEY" ]; then
-            # The AWS roots' log forwarders read it from Secrets Manager; the
-            # step below writes it there after apply.
-            echo "::error::${{ matrix.environment }} has no DD_API_KEY secret; set it before applying ${{ matrix.root }}."
-            exit 1
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
@@ -172,7 +168,6 @@ jobs:
         env:
           TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
-          TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
           DD_HOST: ${{ vars.DD_HOST }}
@@ -189,23 +184,3 @@ jobs:
             | sed -E 's/\[id=[^]]*\]//' || true
           rm -f apply.log
           exit "$rc"
-      # The Datadog API key goes into the log forwarders' Secrets Manager
-      # secrets here, never into OpenTofu state (the plan roles can read
-      # state). The version token is derived from the value, so a run with an
-      # unchanged key changes nothing.
-      - name: write the Datadog key for the log forwarders
-        if: steps.ready.outputs.ok == 'true' && startsWith(matrix.root, 'aws/')
-        env:
-          DD_API_KEY: ${{ secrets.DD_API_KEY }}
-        run: |
-          umask 077
-          body="$RUNNER_TEMP/dd-api-key.json"
-          jq -n --arg k "$DD_API_KEY" '{api_key: $k}' >"$body"
-          token=$(sha256sum "$body" | cut -c1-64)
-          tofu -chdir="infra/${{ matrix.root }}" output -json datadog_secret_arns | jq -r '.[]' |
-            while read -r arn; do
-              aws secretsmanager put-secret-value --region "$(cut -d: -f4 <<<"$arn")" --secret-id "$arn" \
-                --client-request-token "$token" --secret-string "file://$body" >/dev/null
-            done
-          rm -f "$body"
-          echo "Datadog key is in place for the log forwarders."

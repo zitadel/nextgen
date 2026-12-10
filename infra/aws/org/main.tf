@@ -1,6 +1,6 @@
 # The AWS Organization itself, in the management account: one organization
 # CloudTrail trail (management events, every account, every region), kept in
-# S3 for a year and shipped to Datadog through CloudWatch Logs and Firehose.
+# S3 for a year.
 #
 # Applied by CI in the infra-org GitHub environment, with a role that can
 # only touch what this root manages (made by bootstrap.sh next to this file,
@@ -47,14 +47,11 @@ variable "vercel_egress_cidrs" {
 
 data "aws_organizations_organization" "this" {}
 
-# boundary is made by bootstrap.sh. The apply role may only create or change
-# roles that carry it, so no role made here can hold more than it allows.
 locals {
   name      = "nextgen-org"
   trail     = "${local.name}-trail"
   trail_arn = "arn:aws:cloudtrail:eu-central-1:${var.account_id}:trail/${local.trail}"
   tags      = { "nextgen:environment" = "org" }
-  boundary  = "arn:aws:iam::${var.account_id}:policy/${local.name}-boundary"
 }
 
 # --- S3: the durable copy ------------------------------------------------------
@@ -130,42 +127,6 @@ resource "aws_s3_bucket_policy" "trail" {
   })
 }
 
-# --- CloudWatch Logs: the copy that goes to Datadog ----------------------------
-
-resource "aws_cloudwatch_log_group" "trail" {
-  name              = "/aws/cloudtrail/${local.name}"
-  retention_in_days = 30
-  tags              = local.tags
-}
-
-resource "aws_iam_role" "trail_to_logs" {
-  name                 = "${local.name}-cloudtrail-logs"
-  permissions_boundary = local.boundary
-  tags                 = local.tags
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "cloudtrail.amazonaws.com" }
-      Action    = "sts:AssumeRole"
-      Condition = { StringEquals = { "aws:SourceArn" = local.trail_arn } }
-    }]
-  })
-}
-
-resource "aws_iam_role_policy" "trail_to_logs" {
-  name = "write-log-group"
-  role = aws_iam_role.trail_to_logs.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-      Resource = "${aws_cloudwatch_log_group.trail.arn}:*"
-    }]
-  })
-}
-
 # --- the trail -------------------------------------------------------------------
 
 resource "aws_cloudtrail" "org" {
@@ -175,27 +136,11 @@ resource "aws_cloudtrail" "org" {
   is_multi_region_trail         = true
   include_global_service_events = true
   enable_log_file_validation    = true
-  cloud_watch_logs_group_arn    = "${aws_cloudwatch_log_group.trail.arn}:*"
-  cloud_watch_logs_role_arn     = aws_iam_role.trail_to_logs.arn
   tags                          = local.tags
 
-  depends_on = [aws_s3_bucket_policy.trail, aws_iam_role_policy.trail_to_logs]
-}
-
-module "logs" {
-  source               = "../modules/log-forwarder"
-  name                 = "${local.name}-logs"
-  log_group_names      = [aws_cloudwatch_log_group.trail.name]
-  datadog_tags         = { env = "org" }
-  permissions_boundary = local.boundary
-  tags                 = local.tags
+  depends_on = [aws_s3_bucket_policy.trail]
 }
 
 output "trail_bucket" {
   value = aws_s3_bucket.trail.bucket
-}
-
-output "datadog_secret_arns" {
-  description = "The apply job writes the Datadog API key into these."
-  value       = [module.logs.datadog_secret_arn]
 }

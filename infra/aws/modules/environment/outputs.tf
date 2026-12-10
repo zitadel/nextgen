@@ -24,16 +24,11 @@ output "cell_writer_endpoints" {
 }
 
 output "cluster_ids" {
-  description = "For the Datadog monitors."
+  description = "Aurora cluster ids, by database."
   value = {
     cp_euc1 = module.cp_euc1.cluster_id
     cp_use1 = module.cp_use1.cluster_id
     eu1     = module.cell_eu1.cluster_id
     us1     = module.cell_us1.cluster_id
   }
-}
-
-output "datadog_secret_arns" {
-  description = "Secrets the apply job fills with the Datadog API key."
-  value       = [module.logs_euc1.datadog_secret_arn, module.logs_use1.datadog_secret_arn]
 }

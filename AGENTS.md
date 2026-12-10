@@ -36,7 +36,7 @@ conflict.
 | `packages/testing/` | `@zitadel/testing`, the published test kit | [testing](packages/testing/AGENTS.md) |
 | `turbo.json` files, `scripts/` | task graph; scripts behind the root `package.json` | [turbo](docs/design/build/turborepo.md) |
 | `docs/` | ADRs, design notes, runbooks | [ADR index](docs/adrs/README.md) |
-| `infra/` | OpenTofu for the hosted cloud's AWS accounts and Datadog | [infra](infra/AGENTS.md) |
+| `infra/` | OpenTofu for the hosted cloud's AWS accounts | [infra](infra/AGENTS.md) |
 
 ## Workflow Front Doors
 
