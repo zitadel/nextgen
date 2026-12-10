@@ -85,9 +85,11 @@ none of this section applies to it.
   "code": "claim.required",
   "message": "A person must claim this project first.",
   "details": {
-    "claim_url": "https://<zitadel>/console/claim?project_id=proj_...&challenge_id=clm_...",
-    "challenge_id": "clm_...",
-    "expires_at": "2026-12-24T06:00:00Z"   // the project's claim window end
+    "details": {                           // the ADR 030 producer slot, as auth.approval_required uses
+      "claim_url": "https://<zitadel>/console/claim?project_id=proj_...&challenge_id=ch_...",
+      "challenge_id": "ch_...",            // the existing challenge id prefix
+      "expires_at": "2026-12-24T06:00:00Z" // the project's claim window end
+    }
   }
 }
 ```
@@ -111,19 +113,26 @@ pattern answers it; later paid capabilities will too.
 - `createProject` keeps returning `preview_secret` in this round; the Claim
   lane does not touch it.
 - Completing a claim emits `claim.completed` as today; the server also writes
-  a `project.updated` with the owning team.
+  a `project.updated` with `owning_team_id`.
+- Before the claim, the project's own secret reads its events; a platform
+  user with a grant still reads none until the claim.
 
 **After the window.** The claim window is 14 days from `created_at`. When it
 ends unclaimed:
 
-- The project is **stopped**: sign-ins, token requests, flows and the
-  management API answer `403` `claim.project_stopped` (the project secret
-  included), except `getProject` and `getProjectClaimWindow`.
+- The project is **stopped**: sign-ins, token requests, flows and OAuth
+  admission refuse it for everyone. The management API answers the project
+  secret `403` `claim.project_stopped` (details `window_ended_at` and
+  `deletes_at`), except `getProject` and `getProjectClaimWindow`; platform
+  operators and people are not refused there. `claim.required` likewise
+  applies to project-secret callers.
 - A job deletes a stopped project 7 days after the window ended, with
-  `project.deleted` (reason `claim_window_lapsed`).
+  `project.deleted` with payload `{ "reason": "claim_window_lapsed" }`
+  (the `claims.lapse` job).
 - `getProject` gains `claim`: `{ "status": "unclaimed" | "claimed" |
   "stopped", "window_ends_at": "...", "deletes_at": "..." }`, so an agent can
-  warn the person early. `deletes_at` is absent once claimed.
+  warn the person early. `window_ends_at` and `deletes_at` are absent once
+  claimed.
 
 **The agent's path without an account.** The `zitadel` skill changes:
 
