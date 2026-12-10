@@ -19,6 +19,27 @@ with a token whose `aud` is the server's URL. Zitadel issues that token only
 for an API the project declares, and `@zitadel/sdk-resource` checks it on
 every call.
 
+```mermaid
+sequenceDiagram
+  participant C as Claude
+  participant S as Shop MCP server
+  participant Z as Zitadel (Shop's issuer)
+  participant P as Customer
+  C->>S: tools/call, no token
+  S-->>C: 401, WWW-Authenticate: Bearer resource_metadata="…"
+  C->>S: GET /.well-known/oauth-protected-resource/mcp
+  S-->>C: resource, authorization_servers, scopes_supported
+  C->>Z: authorize with resource and scope
+  Z->>P: sign in, then consent with the scope descriptions
+  P-->>Z: approve
+  Z-->>C: authorization code
+  C->>Z: token request with the code and resource
+  Z-->>C: access token (typ at+jwt, aud = the API's identifier)
+  C->>S: tools/call, Authorization: Bearer <token>
+  S->>S: verify signature, iss, aud, expiry and scope
+  S-->>C: tool result
+```
+
 ## 1. Sign-in first
 
 The issuer sends the person to the app's own sign-in page, so the app needs
@@ -71,8 +92,12 @@ on its own.
 ## 3. Wire the server
 
 ```bash
-npm install @zitadel/sdk-resource@latest @modelcontextprotocol/server zod
+npm install @zitadel/sdk-resource @modelcontextprotocol/server zod
 ```
+
+`@zitadel/sdk-resource` is not on npm yet. If the install fails with
+`404`, tell the user so; inside the Zitadel repository depend on it as
+`"@zitadel/sdk-resource": "workspace:*"`.
 
 `.env.local`:
 
@@ -129,7 +154,11 @@ export const GET = () => mcp.metadataResponse();
 `caller.userId` is the person the client acts for; scope each tool's data to
 it. `mcp.tool({ scope })` refuses a call whose token lacks the scope. For an
 HTTP API without MCP, call `zitadel.verify(request)` in each handler and
-answer a `ZitadelUnauthorized` with `zitadel.unauthorized()`.
+answer a `ZitadelUnauthorized` with `zitadel.unauthorized()`; a missing
+scope with `zitadel.unauthorized({ error: "insufficient_scope", scope })`
+(`403`). A call that needs a limit or a person's approval, such as a large
+refund, goes through `zitadel.decided(caller, action, context, run)`, with
+the API's `actions` and rules declared in the login config.
 
 ## 4. Check it
 
