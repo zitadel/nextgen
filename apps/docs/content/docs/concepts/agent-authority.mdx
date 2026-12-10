@@ -32,7 +32,7 @@ sequenceDiagram
 
 ## Authentication: who the person and the agent are
 
-A person signs in to your product as they always do: with a password, a passkey, or their company's identity provider through their [team](/docs/concepts/project-team-user)'s connection.
+A person signs in to your product as they always do: with a password, a passkey, or their company's identity provider through their [team](/docs/concepts/project-team-user)'s [connection](/docs/guides/team-sso).
 
 An agent is a client of your application, with its own identity.
 
@@ -67,5 +67,6 @@ Every grant, decision, approval and revocation is an [event](/docs/guides/invest
 
 - [Connect an AI agent](/docs/guides/connect-an-agent) to Zitadel's own MCP server, to set all of this up by asking.
 - [Access and memberships](/docs/concepts/access-and-memberships): who may manage a project.
+- [Connect a customer's identity provider](/docs/guides/team-sso): a team's connection to the company's identity provider, and the approval it asks for.
 - [Send events to your systems and undo a change](/docs/guides/destinations-and-undo): destinations, the 2 a.m. trace from an act to the person who allowed it, and what undo ends.
 - [Personal access tokens](/docs/guides/personal-access-tokens), for an agent that works while nobody is at the keyboard.
