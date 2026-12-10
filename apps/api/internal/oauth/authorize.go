@@ -157,6 +157,9 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	if err := checkAuthRequest(req, r.Form.Get("request_uri"), c); err != nil {
 		return nil, err
 	}
+	if err := s.checkFreshSignIn(req, c); err != nil {
+		return nil, err
+	}
 	issuer, _ := IssuerFromContext(ctx)
 	resource := r.Form.Get("resource")
 	if issuer.Platform {
@@ -210,6 +213,20 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	login.RawQuery = url.Values{"auth_request": {request.ID}}.Encode()
 	header := http.Header{"Set-Cookie": bindingCookies(issuer, r.Header, request.ID, nonce)}
 	return &op.Redirect{URL: login.String(), Header: header}, nil
+}
+
+// checkFreshSignIn refuses a request of the approval page's client that
+// would let a sign-in from before stand: every approval is answered by a
+// person who has just signed in (docs/design/api/agent-authority.md §4).
+// `prompt=login` arrives as max_age 0 too.
+func (s opServer) checkFreshSignIn(req *oidc.AuthRequest, c *client) error {
+	if s.approvalClient == "" || c.id != s.approvalClient {
+		return nil
+	}
+	if req.MaxAge == nil || *req.MaxAge != 0 {
+		return oidc.ErrInvalidRequest().WithDescription("the approval page signs in afresh: send max_age=0")
+	}
+	return nil
 }
 
 // documentReason is why a client's document cannot be used, as the domain
@@ -481,11 +498,16 @@ type namedAPI struct {
 // the platform project's issuer, the server's own; on a customer project's,
 // one its login config declares, which c may ask for only when the API is
 // open to third parties or c is a first-party client of the application
-// that declares it (ADR 082 §5). Any other resource is invalid_target. No
-// resource names no API.
+// that declares it (ADR 082 §5). Any other resource is invalid_target, and
+// so is every resource for the approval page's client. No resource names no
+// API.
 func (s opServer) apiFor(ctx context.Context, projectID, deploymentID, resource string, c *client) (namedAPI, error) {
 	if resource == "" {
 		return namedAPI{}, nil
+	}
+	// The approval page's tokens answer approvals and call no API.
+	if s.approvalClient != "" && c.id == s.approvalClient {
+		return namedAPI{}, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the approval page's client is issued no token for an API")
 	}
 	unknown := (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
 	if projectID == domain.PlatformProjectID {

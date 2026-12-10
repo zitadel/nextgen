@@ -137,6 +137,8 @@ func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 		require.NoError(t, err)
 		h.clientDirectory.value = service.NewClientDirectory(h.EnsureApplicationService(t), documents,
 			admittedClientDocuments{projects: &h.clientDocumentProjects, server: service.IssuerClientDocuments{Admitted: true, APIs: h.EnsureApplicationService(t)}}, admission, ConsoleOrigin)
+		// Every project's issuer serves the approval page's client.
+		h.clientDirectory.value.ServeApprovalClient(ApprovalPageClientID(), ApprovalPageCallback())
 	}
 	return h.clientDirectory.value
 }

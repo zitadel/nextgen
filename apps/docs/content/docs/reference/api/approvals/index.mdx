@@ -12,6 +12,13 @@ answers once, after a passkey or single sign-on in the last 5 minutes.
 Neither the user an agent acts for nor the agent may approve its own
 request.
 
+The approval page in the console, the decision's `approval.url`
+(`/console/approvals/{approval_id}`), does this for a person. It learns
+where to sign them in from `GET /approvals/{approval_id}/sign_in`, which
+takes no credential and answers `404` once nothing waits, and signs them in
+afresh on the project's issuer as a client built into every issuer. That
+client's tokens answer approvals and nothing else.
+
 A decline ends the approval and the decision. Enough approvals allow the
 decision once. Every answer is an `authz.approval.answered` event.
 

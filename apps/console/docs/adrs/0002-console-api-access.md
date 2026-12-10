@@ -1,7 +1,8 @@
 # Console ADR 0002: API access and auth interceptors
 
 > **Status:** Accepted
-> **Date:** 2026-06-29 (accepted 2026-06-30; revised 2026-08-12 — §1/§4: the
+> **Date:** 2026-06-29 (accepted 2026-06-30; revised 2026-12-10 — §6: the
+> approval page holds an approver's token in memory; revised 2026-08-12 — §1/§4: the
 > Go-side `/api` shim is withdrawn, the production API base is the origin
 > root; revised 2026-08-13 — the first-party session cookie is the embedded
 > Console's operator credential; revised 2026-10-25 — the server serves the
@@ -243,6 +244,20 @@ the missing target-project authorization contract (§§1–3) and the CSRF
 requirements for unsafe cookie-authenticated requests (§5). ADR 046 concluded
 the opposite — that SameSite alone is sufficient and no CSRF token is needed —
 and ADR 053 amends it; cite 053, not 046, for the CSRF contract.
+
+### 6. The approval page holds an approver's token, in memory
+
+The approval page (`/approvals/$approvalId`, agent-authority.md §4) is the
+one exception to §1. Its reader is a person of the approval's project, not
+the console's operator, and the API takes their answer only with an access
+token of that project's issuer, through the page's built-in public client.
+The page signs them in afresh with PKCE, keeps the verifier in
+`sessionStorage` across the issuer's redirect, and holds the token in memory
+for that document only: never in storage, a cookie or the URL. The token is
+good for `getApproval`, `approve` and `decline` alone, so a script that read
+it could answer that one approval and nothing more. The requests live in
+`src/features/approvals/api.ts`, through `configureZitadel()`'s client with
+the token set.
 
 ## Consequences
 

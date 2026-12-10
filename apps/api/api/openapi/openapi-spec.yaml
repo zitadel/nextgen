@@ -334,6 +334,8 @@ paths:
     $ref: endpoints/approvals/by_id/approve/methods.yaml
   /approvals/{approval_id}/decline:
     $ref: endpoints/approvals/by_id/decline/methods.yaml
+  /approvals/{approval_id}/sign_in:
+    $ref: endpoints/approvals/by_id/sign_in/methods.yaml
   /decisions:
     $ref: endpoints/decisions/methods.yaml
   /decisions/{decision_id}:

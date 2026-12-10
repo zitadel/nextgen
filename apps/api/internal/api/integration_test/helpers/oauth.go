@@ -66,6 +66,8 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 				Asserted:       EndpointAudience,
 				AssertedScopes: api.PersonScopes,
 			},
+			// Every approval is a fresh sign-in.
+			ApprovalClientID: ApprovalPageClientID(),
 		})
 	}
 	return h.oauthHandlers.value
