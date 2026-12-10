@@ -11,7 +11,7 @@ post:
     Pass `expected_version` to undo only while the version you read is live.
 
     An undo may change any kind the config holds, so besides
-    `release.write` and `deployment.write` it needs the write scope of every
+    `login_config.write` it needs the write scope of every
     kind: `schema.write`, `flow_definition.write`, `branding.write`,
     `idp.write`, `application.write`, `policy.write` and
     `oauth_settings.write`.
@@ -19,8 +19,7 @@ post:
     - Login Config
   security:
     - oauth2:
-        - release.write
-        - deployment.write
+        - login_config.write
   parameters:
     - $ref: ../../../components/parameters/project-id.yaml
   requestBody:

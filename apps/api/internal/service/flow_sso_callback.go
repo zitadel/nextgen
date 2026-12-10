@@ -268,7 +268,7 @@ func (c *FlowSSOCallback) resolveClientSecret(ctx context.Context, projectID, de
 		// logged.
 		return "", errors.New("client_secret is not a variable reference")
 	}
-	secret, err := secretVariable(ctx, c.variables, decrypterOfWritingKey(ctx, c.keys), projectID, deploymentID, name)
+	secret, err := secretVariable(ctx, c.variables, projectID, deploymentID, name)
 	if err != nil {
 		return "", err
 	}

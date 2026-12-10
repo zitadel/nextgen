@@ -38366,6 +38366,7 @@ type DeleteVariableErrorResponse struct {
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
 	Unavailable           Unavailable
+	VarInUse              VarInUse
 	VarNotFound           VarNotFound
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -38382,6 +38383,7 @@ const (
 	NotImplementedDeleteVariableErrorResponse        DeleteVariableErrorResponseType = "not_implemented"
 	ReqInvalidDeleteVariableErrorResponse            DeleteVariableErrorResponseType = "req.invalid"
 	UnavailableDeleteVariableErrorResponse           DeleteVariableErrorResponseType = "unavailable"
+	VarInUseDeleteVariableErrorResponse              DeleteVariableErrorResponseType = "var.in_use"
 	VarNotFoundDeleteVariableErrorResponse           DeleteVariableErrorResponseType = "var.not_found"
 	VarPermissionDeniedDeleteVariableErrorResponse   DeleteVariableErrorResponseType = "var.permission_denied"
 )
@@ -38419,6 +38421,11 @@ func (s DeleteVariableErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether DeleteVariableErrorResponse is Unavailable.
 func (s DeleteVariableErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableDeleteVariableErrorResponse
+}
+
+// IsVarInUse reports whether DeleteVariableErrorResponse is VarInUse.
+func (s DeleteVariableErrorResponse) IsVarInUse() bool {
+	return s.Type == VarInUseDeleteVariableErrorResponse
 }
 
 // IsVarNotFound reports whether DeleteVariableErrorResponse is VarNotFound.
@@ -38575,6 +38582,27 @@ func (s DeleteVariableErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
 func NewUnavailableDeleteVariableErrorResponse(v Unavailable) DeleteVariableErrorResponse {
 	var s DeleteVariableErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarInUse sets DeleteVariableErrorResponse to VarInUse.
+func (s *DeleteVariableErrorResponse) SetVarInUse(v VarInUse) {
+	s.Type = VarInUseDeleteVariableErrorResponse
+	s.VarInUse = v
+}
+
+// GetVarInUse returns VarInUse and true boolean if DeleteVariableErrorResponse is VarInUse.
+func (s DeleteVariableErrorResponse) GetVarInUse() (v VarInUse, ok bool) {
+	if !s.IsVarInUse() {
+		return v, false
+	}
+	return s.VarInUse, true
+}
+
+// NewVarInUseDeleteVariableErrorResponse returns new DeleteVariableErrorResponse from VarInUse.
+func NewVarInUseDeleteVariableErrorResponse(v VarInUse) DeleteVariableErrorResponse {
+	var s DeleteVariableErrorResponse
+	s.SetVarInUse(v)
 	return s
 }
 
@@ -103151,6 +103179,52 @@ func (o OptVarDocumentTooDeepDetails) Or(d VarDocumentTooDeepDetails) VarDocumen
 	return d
 }
 
+// NewOptVarInUseDetails returns new OptVarInUseDetails with value set to v.
+func NewOptVarInUseDetails(v VarInUseDetails) OptVarInUseDetails {
+	return OptVarInUseDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVarInUseDetails is optional VarInUseDetails.
+type OptVarInUseDetails struct {
+	Value VarInUseDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVarInUseDetails was set.
+func (o OptVarInUseDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVarInUseDetails) Reset() {
+	var v VarInUseDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVarInUseDetails) SetTo(v VarInUseDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVarInUseDetails) Get() (v VarInUseDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVarInUseDetails) Or(d VarInUseDetails) VarInUseDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptVarInvalidNameDetails returns new OptVarInvalidNameDetails with value set to v.
 func NewOptVarInvalidNameDetails(v VarInvalidNameDetails) OptVarInvalidNameDetails {
 	return OptVarInvalidNameDetails{
@@ -128442,6 +128516,7 @@ type SetVariablesErrorResponse struct {
 	ReqInvalid            ReqInvalid
 	EncKeyUnknownAlg      EncKeyUnknownAlg
 	Unavailable           Unavailable
+	VarInUse              VarInUse
 	VarLimitExceeded      VarLimitExceeded
 	VarNotFound           VarNotFound
 	VarPermissionDenied   VarPermissionDenied
@@ -128467,6 +128542,7 @@ const (
 	ReqInvalidSetVariablesErrorResponse            SetVariablesErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgSetVariablesErrorResponse      SetVariablesErrorResponseType = "enc_key.unknown_alg"
 	UnavailableSetVariablesErrorResponse           SetVariablesErrorResponseType = "unavailable"
+	VarInUseSetVariablesErrorResponse              SetVariablesErrorResponseType = "var.in_use"
 	VarLimitExceededSetVariablesErrorResponse      SetVariablesErrorResponseType = "var.limit_exceeded"
 	VarNotFoundSetVariablesErrorResponse           SetVariablesErrorResponseType = "var.not_found"
 	VarPermissionDeniedSetVariablesErrorResponse   SetVariablesErrorResponseType = "var.permission_denied"
@@ -128545,6 +128621,11 @@ func (s SetVariablesErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether SetVariablesErrorResponse is Unavailable.
 func (s SetVariablesErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableSetVariablesErrorResponse
+}
+
+// IsVarInUse reports whether SetVariablesErrorResponse is VarInUse.
+func (s SetVariablesErrorResponse) IsVarInUse() bool {
+	return s.Type == VarInUseSetVariablesErrorResponse
 }
 
 // IsVarLimitExceeded reports whether SetVariablesErrorResponse is VarLimitExceeded.
@@ -128874,6 +128955,27 @@ func (s SetVariablesErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
 func NewUnavailableSetVariablesErrorResponse(v Unavailable) SetVariablesErrorResponse {
 	var s SetVariablesErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarInUse sets SetVariablesErrorResponse to VarInUse.
+func (s *SetVariablesErrorResponse) SetVarInUse(v VarInUse) {
+	s.Type = VarInUseSetVariablesErrorResponse
+	s.VarInUse = v
+}
+
+// GetVarInUse returns VarInUse and true boolean if SetVariablesErrorResponse is VarInUse.
+func (s SetVariablesErrorResponse) GetVarInUse() (v VarInUse, ok bool) {
+	if !s.IsVarInUse() {
+		return v, false
+	}
+	return s.VarInUse, true
+}
+
+// NewVarInUseSetVariablesErrorResponse returns new SetVariablesErrorResponse from VarInUse.
+func NewVarInUseSetVariablesErrorResponse(v VarInUse) SetVariablesErrorResponse {
+	var s SetVariablesErrorResponse
+	s.SetVarInUse(v)
 	return s
 }
 
@@ -142104,6 +142206,59 @@ func (s *VarDocumentTooDeep) SetDetails(val OptVarDocumentTooDeepDetails) {
 type VarDocumentTooDeepDetails map[string]jx.Raw
 
 func (s *VarDocumentTooDeepDetails) init() VarDocumentTooDeepDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type VarInUse struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVarInUseDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VarInUse) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VarInUse) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VarInUse) GetDetails() OptVarInUseDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VarInUse) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VarInUse) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VarInUse) SetDetails(val OptVarInUseDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VarInUseDetails map[string]jx.Raw
+
+func (s *VarInUseDetails) init() VarInUseDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

@@ -76,8 +76,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"origin.write",
 	},
 	ApplyLoginConfigOperation: []string{
-		"release.write",
-		"deployment.write",
+		"login_config.write",
 	},
 	CancelInvitationOperation: []string{
 		"grant.delete",
@@ -185,7 +184,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"grant.read",
 	},
 	GetLoginConfigOperation: []string{
-		"release.read",
+		"login_config.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -351,8 +350,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"variable.write",
 	},
 	UndoLoginConfigOperation: []string{
-		"release.write",
-		"deployment.write",
+		"login_config.write",
 	},
 	UpdateMyUserOperation: []string{
 		"user.write",

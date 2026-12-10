@@ -196,9 +196,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 					Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: revisionDoc}, nil)
 			},
 			variables: func(m *servicemocks.MockVariableService) {
-				set, err := domain.NewVariableSet("proj-1", nil)
-				require.NoError(t, err)
-				m.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").Return(set, nil)
+				m.EXPECT().GetDecryptedVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj-1"}, gomock.Any(), "GOOGLE_SECRET").Return(nil, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -211,9 +209,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 					Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: revisionDoc}, nil)
 			},
 			variables: func(m *servicemocks.MockVariableService) {
-				set, err := domain.NewVariableSet("proj-1", []*domain.Variable{{Name: "GOOGLE_SECRET", Value: "plain", IsSecret: false}})
-				require.NoError(t, err)
-				m.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").Return(set, nil)
+				m.EXPECT().GetDecryptedVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj-1"}, gomock.Any(), "GOOGLE_SECRET").
+					Return([]*domain.Variable{{Name: "GOOGLE_SECRET", Value: "plain", IsSecret: false}}, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -488,17 +485,11 @@ func TestFlowSSOCallback_Process_StoresTheIdentity(t *testing.T) {
 			connections := servicemocks.NewMockIDPConnectionService(ctrl)
 			connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
 				Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: doc}, nil)
-			const keyID = "key-1"
-			ciphertext, err := testCrypter(keyID).Encrypt(`"secret-1"`)
-			require.NoError(t, err)
-			set, err := domain.NewVariableSet("proj-1", []*domain.Variable{{
-				Name: "GOOGLE_SECRET", Value: ciphertext, IsSecret: true,
-			}})
-			require.NoError(t, err)
+			// The secret is read live, never from the deployment's frozen set.
 			variables := servicemocks.NewMockVariableService(ctrl)
-			variables.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").Return(set, nil)
+			variables.EXPECT().GetDecryptedVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj-1"}, gomock.Any(), "GOOGLE_SECRET").
+				Return([]*domain.Variable{{Name: "GOOGLE_SECRET", Value: "secret-1", IsSecret: true}}, nil)
 			keys := servicemocks.NewMockKeyService(ctrl)
-			keys.EXPECT().GetCrypter(gomock.Any(), keyID, jose.A256GCM).Return(testCrypter(keyID), nil)
 			attempts := &fakeAuthAttempts{
 				consumeCheck:  &domain.SSOCallbackCheck{AuthAttemptID: "attempt-1", Pending: ssoCallbackPending()},
 				createAttempt: &domain.AuthAttempt{ID: "attempt-1", DeploymentID: "dep_1"},
@@ -531,25 +522,21 @@ func TestFlowSSOCallback_Process_StoresTheIdentity(t *testing.T) {
 	}
 }
 
-func TestFlowSSOCallback_FrozenSecret(t *testing.T) {
+// TestFlowSSOCallback_LiveSecret: the client secret is the variable's value
+// now, read live, so a rotation applies at once and an undo never brings a
+// replaced secret back. The deployment's frozen set is not read for it.
+func TestFlowSSOCallback_LiveSecret(t *testing.T) {
 	t.Parallel()
-	const keyID = "key-1"
-	ciphertext, err := testCrypter(keyID).Encrypt(`"secret-1"`)
-	require.NoError(t, err)
-	set, err := domain.NewVariableSet("proj-1", []*domain.Variable{{
-		Name: "GOOGLE_SECRET", Value: ciphertext, IsSecret: true,
-	}})
-	require.NoError(t, err)
-
 	ctrl := gomock.NewController(t)
 	doc, _ := ssoCallbackProvider(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
 		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: doc}, nil)
 	variables := servicemocks.NewMockVariableService(ctrl)
-	variables.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").Return(set, nil)
+	primary := domain.DeploymentOriginKindPrimary
+	variables.EXPECT().GetDecryptedVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj-1"}, &primary, "GOOGLE_SECRET").
+		Return([]*domain.Variable{{Name: "GOOGLE_SECRET", Value: "secret-1", IsSecret: true}}, nil)
 	keys := servicemocks.NewMockKeyService(ctrl)
-	keys.EXPECT().GetCrypter(gomock.Any(), keyID, jose.A256GCM).Return(testCrypter(keyID), nil)
 	attempts := &fakeAuthAttempts{
 		consumeCheck:  &domain.SSOCallbackCheck{AuthAttemptID: "attempt-1", Pending: ssoCallbackPending()},
 		createAttempt: &domain.AuthAttempt{ID: "attempt-1", DeploymentID: "dep_1"},
@@ -566,15 +553,15 @@ func TestFlowSSOCallback_FrozenSecret(t *testing.T) {
 	assert.Equal(t, "attempt-1", attempts.getByIDAttemptID)
 }
 
-func TestFlowSSOCallback_SealedDeploymentWithoutVariablesFailsTheStep(t *testing.T) {
+func TestFlowSSOCallback_FailedSecretReadFailsTheStep(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
 		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: ssoConnectionDocument(false)}, nil)
 	variables := servicemocks.NewMockVariableService(ctrl)
-	variables.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").
-		Return(nil, errors.New("deployment has no frozen variables"))
+	variables.EXPECT().GetDecryptedVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj-1"}, gomock.Any(), gomock.Any()).
+		Return(nil, errors.New("database unavailable"))
 	attempts := &fakeAuthAttempts{
 		consumeCheck:  &domain.SSOCallbackCheck{AuthAttemptID: "attempt-1", Pending: ssoCallbackPending()},
 		createAttempt: &domain.AuthAttempt{ID: "attempt-1", DeploymentID: "dep_1"},
