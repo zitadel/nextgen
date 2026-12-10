@@ -582,6 +582,8 @@ describe("platform root", () => {
     );
     const dialog = within(await screen.findByRole("dialog", { name: "All projects" }));
     const platform = await dialog.findByRole("link", { name: "Platform" });
+    // Told from a project as the pill's list tells it.
+    expect(dialog.getByText("Above every project")).toBeInTheDocument();
     // Not one of the projects: the list leaves the platform project out.
     expect(
       within(await dialog.findByRole("list", { name: "Projects" })).queryByRole("link", {

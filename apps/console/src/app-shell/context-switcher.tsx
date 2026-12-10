@@ -81,7 +81,7 @@ const NO_PROJECTS = "No projects";
 /** What the project pill says while projects exist but none is selected. */
 const NO_SELECTION = "Select a project";
 
-/** What tells the platform's row from a project's in the list. */
+/** What tells the platform's row from a project's, in the list and in the dialog. */
 const PLATFORM_DESCRIPTION = "Above every project";
 
 /** The project list's search field, label and placeholder alike. */
@@ -267,7 +267,7 @@ function ProjectSwitcher({
             ? {
                 id: platform,
                 name: PLATFORM,
-                beneath: "This deployment's own project",
+                beneath: PLATFORM_DESCRIPTION,
                 icon: RootIcon,
               }
             : undefined
