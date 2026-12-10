@@ -1402,6 +1402,59 @@ func (s *AlreadyClaimedResponseDetailsAdditional) init() AlreadyClaimedResponseD
 
 // Merged schema.
 // Ref: #
+type AppAPINotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAppAPINotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AppAPINotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AppAPINotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AppAPINotFound) GetDetails() OptAppAPINotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AppAPINotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AppAPINotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AppAPINotFound) SetDetails(val OptAppAPINotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AppAPINotFoundDetails map[string]jx.Raw
+
+func (s *AppAPINotFoundDetails) init() AppAPINotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AppClientIDTaken struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -28274,6 +28327,7 @@ func (s *CreateFlowDefinitionRequest) SetFlowDefinition(val FlowDefinition) {
 type CreateFlowErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     CreateFlowErrorResponseType
+	AppAPINotFound           AppAPINotFound
 	AppClientNotFound        AppClientNotFound
 	AttInvalidRequest        AttInvalidRequest
 	AuthreqCodeNotIssued     AuthreqCodeNotIssued
@@ -28312,6 +28366,7 @@ type CreateFlowErrorResponseType string
 
 // Possible values for CreateFlowErrorResponseType.
 const (
+	AppAPINotFoundCreateFlowErrorResponse           CreateFlowErrorResponseType = "app.api_not_found"
 	AppClientNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "app.client_not_found"
 	AttInvalidRequestCreateFlowErrorResponse        CreateFlowErrorResponseType = "att.invalid_request"
 	AuthreqCodeNotIssuedCreateFlowErrorResponse     CreateFlowErrorResponseType = "authreq.code_not_issued"
@@ -28344,6 +28399,11 @@ const (
 	EncKeyUnknownAlgCreateFlowErrorResponse         CreateFlowErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateFlowErrorResponse              CreateFlowErrorResponseType = "unavailable"
 )
+
+// IsAppAPINotFound reports whether CreateFlowErrorResponse is AppAPINotFound.
+func (s CreateFlowErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundCreateFlowErrorResponse
+}
 
 // IsAppClientNotFound reports whether CreateFlowErrorResponse is AppClientNotFound.
 func (s CreateFlowErrorResponse) IsAppClientNotFound() bool {
@@ -28496,6 +28556,27 @@ func (s CreateFlowErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateFlowErrorResponse is Unavailable.
 func (s CreateFlowErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateFlowErrorResponse
+}
+
+// SetAppAPINotFound sets CreateFlowErrorResponse to AppAPINotFound.
+func (s *CreateFlowErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundCreateFlowErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if CreateFlowErrorResponse is AppAPINotFound.
+func (s CreateFlowErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundCreateFlowErrorResponse returns new CreateFlowErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundCreateFlowErrorResponse(v AppAPINotFound) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
 }
 
 // SetAppClientNotFound sets CreateFlowErrorResponse to AppClientNotFound.
@@ -48829,6 +48910,9 @@ type FlowStepConsent struct {
 	// The API the client asks a token for, by its identifier (RFC 8707). Absent when the request names
 	// none: the token is then for the client itself.
 	Resource OptString `json:"resource"`
+	// The name the API gives itself in its application's `apis`, to show beside or in place of `resource`.
+	// Absent for the server's own API and when the request names no API.
+	ResourceName OptString `json:"resource_name"`
 	// The scopes the client asks for, in the request's order.
 	Scopes []FlowStepConsentScopesItem `json:"scopes"`
 }
@@ -48841,6 +48925,11 @@ func (s *FlowStepConsent) GetClient() FlowStepConsentClient {
 // GetResource returns the value of Resource.
 func (s *FlowStepConsent) GetResource() OptString {
 	return s.Resource
+}
+
+// GetResourceName returns the value of ResourceName.
+func (s *FlowStepConsent) GetResourceName() OptString {
+	return s.ResourceName
 }
 
 // GetScopes returns the value of Scopes.
@@ -48856,6 +48945,11 @@ func (s *FlowStepConsent) SetClient(val FlowStepConsentClient) {
 // SetResource sets the value of Resource.
 func (s *FlowStepConsent) SetResource(val OptString) {
 	s.Resource = val
+}
+
+// SetResourceName sets the value of ResourceName.
+func (s *FlowStepConsent) SetResourceName(val OptString) {
+	s.ResourceName = val
 }
 
 // SetScopes sets the value of Scopes.
@@ -48947,8 +49041,13 @@ type FlowStepConsentScopesItem struct {
 	// `delete`.
 	Selected bool `json:"selected"`
 	// Localization key for the scope's line, resolved client-side from a locale dictionary:
-	// `consent.scope.<name>`. A client with no text for the key shows `name`.
+	// `consent.scope.<name>`. A client with no text for the key shows `description` when there is one, and
+	// `name` otherwise.
 	TextKey string `json:"text_key"`
+	// What the scope lets the client do, as the API that defines it describes it in its application's
+	// `apis`. The API's own text, in its own language: show it as text, never as markup, in place of a
+	// dictionary text the client has none for. Absent for the server's own scopes and `offline_access`.
+	Description OptString `json:"description"`
 }
 
 // GetName returns the value of Name.
@@ -48976,6 +49075,11 @@ func (s *FlowStepConsentScopesItem) GetTextKey() string {
 	return s.TextKey
 }
 
+// GetDescription returns the value of Description.
+func (s *FlowStepConsentScopesItem) GetDescription() OptString {
+	return s.Description
+}
+
 // SetName sets the value of Name.
 func (s *FlowStepConsentScopesItem) SetName(val string) {
 	s.Name = val
@@ -48999,6 +49103,11 @@ func (s *FlowStepConsentScopesItem) SetSelected(val bool) {
 // SetTextKey sets the value of TextKey.
 func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
 	s.TextKey = val
+}
+
+// SetDescription sets the value of Description.
+func (s *FlowStepConsentScopesItem) SetDescription(val OptString) {
+	s.Description = val
 }
 
 // What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
@@ -53681,6 +53790,7 @@ func (*GetFlowStepConflict) getFlowStepRes() {}
 type GetFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        GetFlowStepErrorResponseType
+	AppAPINotFound              AppAPINotFound
 	AppClientNotFound           AppClientNotFound
 	AttAlreadyHandedOff         AttAlreadyHandedOff
 	AttInvalidRequest           AttInvalidRequest
@@ -53738,6 +53848,7 @@ type GetFlowStepErrorResponseType string
 
 // Possible values for GetFlowStepErrorResponseType.
 const (
+	AppAPINotFoundGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "app.api_not_found"
 	AppClientNotFoundGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "app.client_not_found"
 	AttAlreadyHandedOffGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "att.already_handed_off"
 	AttInvalidRequestGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "att.invalid_request"
@@ -53789,6 +53900,11 @@ const (
 	UserPasswordPolicyViolationGetFlowStepErrorResponse GetFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.password_too_long"
 )
+
+// IsAppAPINotFound reports whether GetFlowStepErrorResponse is AppAPINotFound.
+func (s GetFlowStepErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundGetFlowStepErrorResponse
+}
 
 // IsAppClientNotFound reports whether GetFlowStepErrorResponse is AppClientNotFound.
 func (s GetFlowStepErrorResponse) IsAppClientNotFound() bool {
@@ -54038,6 +54154,27 @@ func (s GetFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether GetFlowStepErrorResponse is UserPasswordTooLong.
 func (s GetFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongGetFlowStepErrorResponse
+}
+
+// SetAppAPINotFound sets GetFlowStepErrorResponse to AppAPINotFound.
+func (s *GetFlowStepErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundGetFlowStepErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if GetFlowStepErrorResponse is AppAPINotFound.
+func (s GetFlowStepErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundGetFlowStepErrorResponse(v AppAPINotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
 }
 
 // SetAppClientNotFound sets GetFlowStepErrorResponse to AppClientNotFound.
@@ -79625,6 +79762,52 @@ func (s *OauthsetPermissionDeniedDetails) init() OauthsetPermissionDeniedDetails
 		*s = m
 	}
 	return m
+}
+
+// NewOptAppAPINotFoundDetails returns new OptAppAPINotFoundDetails with value set to v.
+func NewOptAppAPINotFoundDetails(v AppAPINotFoundDetails) OptAppAPINotFoundDetails {
+	return OptAppAPINotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAppAPINotFoundDetails is optional AppAPINotFoundDetails.
+type OptAppAPINotFoundDetails struct {
+	Value AppAPINotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAppAPINotFoundDetails was set.
+func (o OptAppAPINotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAppAPINotFoundDetails) Reset() {
+	var v AppAPINotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAppAPINotFoundDetails) SetTo(v AppAPINotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAppAPINotFoundDetails) Get() (v AppAPINotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAppAPINotFoundDetails) Or(d AppAPINotFoundDetails) AppAPINotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
 }
 
 // NewOptAppClientIDTakenDetails returns new OptAppClientIDTakenDetails with value set to v.
@@ -135033,6 +135216,7 @@ func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
 type SubmitFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                        SubmitFlowStepErrorResponseType
+	AppAPINotFound              AppAPINotFound
 	AppClientNotFound           AppClientNotFound
 	AttAlreadyHandedOff         AttAlreadyHandedOff
 	AttInvalidRequest           AttInvalidRequest
@@ -135093,6 +135277,7 @@ type SubmitFlowStepErrorResponseType string
 
 // Possible values for SubmitFlowStepErrorResponseType.
 const (
+	AppAPINotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "app.api_not_found"
 	AppClientNotFoundSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "app.client_not_found"
 	AttAlreadyHandedOffSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "att.already_handed_off"
 	AttInvalidRequestSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.invalid_request"
@@ -135147,6 +135332,11 @@ const (
 	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
 )
+
+// IsAppAPINotFound reports whether SubmitFlowStepErrorResponse is AppAPINotFound.
+func (s SubmitFlowStepErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundSubmitFlowStepErrorResponse
+}
 
 // IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
 func (s SubmitFlowStepErrorResponse) IsAppClientNotFound() bool {
@@ -135411,6 +135601,27 @@ func (s SubmitFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether SubmitFlowStepErrorResponse is UserPasswordTooLong.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongSubmitFlowStepErrorResponse
+}
+
+// SetAppAPINotFound sets SubmitFlowStepErrorResponse to AppAPINotFound.
+func (s *SubmitFlowStepErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundSubmitFlowStepErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if SubmitFlowStepErrorResponse is AppAPINotFound.
+func (s SubmitFlowStepErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundSubmitFlowStepErrorResponse(v AppAPINotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
 }
 
 // SetAppClientNotFound sets SubmitFlowStepErrorResponse to AppClientNotFound.

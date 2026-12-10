@@ -1,4 +1,4 @@
-import { createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
+import { sign as cryptoSign, createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -314,5 +314,64 @@ describe("clearJwksCache", () => {
       await verifyJwt(sign(issuer, "k1", "RS256", rsa.privateKey), opts(issuer)),
     ).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("verifyJwt with a JWKS outside the issuer", () => {
+  it("fetches the keys from jwksUri and accepts the additional issuers", async () => {
+    const issuer = freshIssuer();
+    const backChannel = freshIssuer();
+    const fetchMock = serveJwks(() => [jwk(rsa.publicKey, { kid: "k1", alg: "RS256" })]);
+    const options: ZitadelVerifyJwtOptions = {
+      ...opts(issuer),
+      jwksUri: `${backChannel}/jwks`,
+      additionalIssuers: [`${backChannel}/`],
+    };
+
+    expect(await verifyJwt(sign(issuer, "k1", "RS256", rsa.privateKey), options)).not.toBeNull();
+    expect(
+      await verifyJwt(sign(backChannel, "k1", "RS256", rsa.privateKey), options),
+    ).not.toBeNull();
+    expect(await verifyJwt(sign(freshIssuer(), "k1", "RS256", rsa.privateKey), options)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0] as unknown[] | undefined)?.[0]).toBe(`${backChannel}/jwks`);
+  });
+
+  it("accepts only the issuer URL without additional issuers", async () => {
+    const issuer = freshIssuer();
+    serveJwks(() => [jwk(rsa.publicKey, { kid: "k1", alg: "RS256" })]);
+
+    expect(
+      await verifyJwt(sign(freshIssuer(), "k1", "RS256", rsa.privateKey), opts(issuer)),
+    ).toBeNull();
+  });
+});
+
+describe("verifyJwt with an Ed25519 key", () => {
+  const ed = generateKeyPairSync("ed25519");
+
+  function signEdDSA(issuer: string): string {
+    const now = Math.floor(Date.now() / 1000);
+    const header = b64url(Buffer.from(JSON.stringify({ alg: "EdDSA", typ: "JWT", kid: "ed1" })));
+    const body = b64url(
+      Buffer.from(JSON.stringify({ iss: issuer, sub: "u1", exp: now + 60, iat: now })),
+    );
+    return `${header}.${body}.${b64url(cryptoSign(null, Buffer.from(`${header}.${body}`), ed.privateKey))}`;
+  }
+
+  it("verifies EdDSA, which Zitadel signs a project's OAuth tokens with", async () => {
+    const issuer = freshIssuer();
+    serveJwks(() => [jwk(ed.publicKey, { kid: "ed1", alg: "EdDSA" })]);
+
+    expect(
+      await verifyJwt(signEdDSA(issuer), { ...opts(issuer), allowedAlgorithms: undefined }),
+    ).not.toBeNull();
+  });
+
+  it("refuses EdDSA where the allowed algorithms leave it out", async () => {
+    const issuer = freshIssuer();
+    serveJwks(() => [jwk(ed.publicKey, { kid: "ed1", alg: "EdDSA" })]);
+
+    expect(await verifyJwt(signEdDSA(issuer), opts(issuer))).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ const EXPECTED_SDK_DIRS = [
   "sdk-qwik",
   "sdk-qwik-router",
   "sdk-react",
+  "sdk-resource",
   "sdk-solid",
   "sdk-solid-start",
   "sdk-svelte",
@@ -219,8 +220,8 @@ describe("SDK READMEs ↔ opening structure", () => {
     return { title, sections };
   };
 
-  it("covers all twelve framework SDKs", () => {
-    expect(readmeDirs).toHaveLength(12);
+  it("covers the twelve framework SDKs and sdk-resource", () => {
+    expect(readmeDirs).toHaveLength(13);
   });
 
   // The TypeScript floor is stated once, in packages/AGENTS.md; every README links it

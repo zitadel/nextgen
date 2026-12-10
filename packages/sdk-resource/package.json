@@ -1,0 +1,66 @@
+{
+  "name": "@zitadel/sdk-resource",
+  "private": true,
+  "version": "0.11.0",
+  "description": "Protect an API or MCP server with Zitadel: verify access tokens, answer 401 with the protected-resource metadata, and wire it into the TypeScript MCP SDK",
+  "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-resource#readme",
+  "bugs": {
+    "url": "https://github.com/zitadel/nextgen/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zitadel/nextgen.git",
+    "directory": "packages/sdk-resource"
+  },
+  "files": [
+    "dist",
+    "!dist/api-docs"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
+    "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run --coverage",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-resource --reporter symbols --reporter github-actions",
+    "docs:api": "typedoc",
+    "prepack": "publint --strict"
+  },
+  "exports": {
+    ".": {
+      "@zitadel/source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./mcp": {
+      "@zitadel/source": "./src/mcp.ts",
+      "types": "./dist/mcp.d.mts",
+      "import": "./dist/mcp.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@zitadel/sdk-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/server": "^2.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@zitadel/vitest-config": "workspace:*",
+    "typescript": "catalog:",
+    "unplugin-dts": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

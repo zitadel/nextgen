@@ -99,6 +99,12 @@ type ApplicationService interface {
 	// confidential or the secret does not match, and dep.not_found when
 	// deploymentID names no deployment of the project.
 	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
+	// ServedAPI finds the API a resource names in the login config the
+	// deployment serves, or the live one when deploymentID is empty.
+	ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error)
+	// HasThirdPartyAPI reports whether the live login config serves an API
+	// with third_party: true.
+	HasThirdPartyAPI(ctx context.Context, projectID string) (bool, error)
 	// RotateClientSecret gives a registered confidential client a new
 	// secret, returned once, and revokes the secrets it held or keeps them
 	// working for [domain.ApplicationClientSecretOverlap]. It records

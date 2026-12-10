@@ -178,13 +178,15 @@ type flowAnswer struct {
 				DocumentHost string `json:"document_host"`
 				Loopback     bool   `json:"loopback"`
 			} `json:"client"`
-			Resource string `json:"resource"`
-			Scopes   []struct {
-				Name     string `json:"name"`
-				TextKey  string `json:"text_key"`
-				Group    string `json:"group"`
-				Access   string `json:"access"`
-				Selected bool   `json:"selected"`
+			Resource     string `json:"resource"`
+			ResourceName string `json:"resource_name"`
+			Scopes       []struct {
+				Name        string `json:"name"`
+				TextKey     string `json:"text_key"`
+				Description string `json:"description"`
+				Group       string `json:"group"`
+				Access      string `json:"access"`
+				Selected    bool   `json:"selected"`
 			} `json:"scopes"`
 		} `json:"consent"`
 	} `json:"step"`

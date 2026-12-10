@@ -21857,6 +21857,45 @@ func (c *MockApplicationServiceGetRevisionCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// HasThirdPartyAPI mocks base method.
+func (m *MockApplicationService) HasThirdPartyAPI(ctx context.Context, projectID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasThirdPartyAPI", ctx, projectID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasThirdPartyAPI indicates an expected call of HasThirdPartyAPI.
+func (mr *MockApplicationServiceMockRecorder) HasThirdPartyAPI(ctx, projectID any) *MockApplicationServiceHasThirdPartyAPICall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasThirdPartyAPI", reflect.TypeOf((*MockApplicationService)(nil).HasThirdPartyAPI), ctx, projectID)
+	return &MockApplicationServiceHasThirdPartyAPICall{Call: call}
+}
+
+// MockApplicationServiceHasThirdPartyAPICall wrap *gomock.Call
+type MockApplicationServiceHasThirdPartyAPICall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockApplicationServiceHasThirdPartyAPICall) Return(arg0 bool, arg1 error) *MockApplicationServiceHasThirdPartyAPICall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockApplicationServiceHasThirdPartyAPICall) Do(f func(context.Context, string) (bool, error)) *MockApplicationServiceHasThirdPartyAPICall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockApplicationServiceHasThirdPartyAPICall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockApplicationServiceHasThirdPartyAPICall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // List mocks base method.
 func (m *MockApplicationService) List(ctx context.Context, input service.ListApplicationsInput) (*service.ListApplicationsOutput, error) {
 	m.ctrl.T.Helper()
@@ -21931,6 +21970,45 @@ func (c *MockApplicationServiceRotateClientSecretCall) Do(f func(context.Context
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockApplicationServiceRotateClientSecretCall) DoAndReturn(f func(context.Context, service.RotateClientSecretInput) (*service.RotateClientSecretOutput, error)) *MockApplicationServiceRotateClientSecretCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ServedAPI mocks base method.
+func (m *MockApplicationService) ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*service.ServedAPI, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ServedAPI", ctx, projectID, deploymentID, identifier)
+	ret0, _ := ret[0].(*service.ServedAPI)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ServedAPI indicates an expected call of ServedAPI.
+func (mr *MockApplicationServiceMockRecorder) ServedAPI(ctx, projectID, deploymentID, identifier any) *MockApplicationServiceServedAPICall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ServedAPI", reflect.TypeOf((*MockApplicationService)(nil).ServedAPI), ctx, projectID, deploymentID, identifier)
+	return &MockApplicationServiceServedAPICall{Call: call}
+}
+
+// MockApplicationServiceServedAPICall wrap *gomock.Call
+type MockApplicationServiceServedAPICall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockApplicationServiceServedAPICall) Return(arg0 *service.ServedAPI, arg1 error) *MockApplicationServiceServedAPICall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockApplicationServiceServedAPICall) Do(f func(context.Context, string, string, string) (*service.ServedAPI, error)) *MockApplicationServiceServedAPICall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockApplicationServiceServedAPICall) DoAndReturn(f func(context.Context, string, string, string) (*service.ServedAPI, error)) *MockApplicationServiceServedAPICall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
