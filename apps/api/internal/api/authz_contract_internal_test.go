@@ -122,6 +122,7 @@ var (
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
 	relationCodes    = gateCodes{domain.ErrRelationPermissionDenied().Code, domain.ErrRelationNotFound().Code, domain.ErrRelationNotFound().Code}
 	destinationCodes = gateCodes{domain.ErrDestinationPermissionDenied().Code, domain.ErrDestinationNotFound().Code, domain.ErrDestinationNotFound().Code}
+	devInboxCodes    = gateCodes{domain.ErrDevInboxPermissionDenied().Code, domain.ErrDevInboxNotFound().Code, domain.ErrDevInboxNotFound().Code}
 	invitationCodes  = gateCodes{domain.ErrInvitationPermissionDenied().Code, domain.ErrInvitationNotFound().Code, domain.ErrInvitationNotFound().Code}
 	originCodes      = gateCodes{domain.ErrOriginPermissionDenied().Code, domain.ErrOriginNotFound().Code, domain.ErrOriginNotFound().Code}
 	policyCodes      = gateCodes{domain.ErrPolicyPermissionDenied().Code, domain.ErrPolicyNotFound().Code, domain.ErrPolicyInvalid(nil, nil).Code}
@@ -150,6 +151,7 @@ const (
 	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
 	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
 	whyDestinationCreate    = "a destination sends every event of the project out of it (agent-authority.md §6)"
+	whyDevInboxRead         = "a dev inbox message holds a code or link that signs a user in (on-ramp.md §4)"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
@@ -233,6 +235,7 @@ var gateRows = []gateRow{
 	{op: "CreateDestination", cookie: true, relation: admin, why: whyDestinationCreate, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
 	{op: "ListDestinations", cookie: true, relation: viewer, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
 	{op: "GetDestination", cookie: true, relation: viewer, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
+	{op: "ListDevMessages", cookie: true, relation: admin, why: whyDevInboxRead, target: onProject, denied: devInboxCodes.denied, miss: devInboxCodes.readMiss},
 	{op: "DeleteDestination", cookie: true, relation: admin, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
 
 	// Invitations.

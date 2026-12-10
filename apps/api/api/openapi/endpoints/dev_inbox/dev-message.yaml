@@ -1,0 +1,55 @@
+title: DevMessage
+type: object
+description: |
+  A message the project would have sent: kept in its dev inbox because the
+  project is unclaimed or its login config names no `email`.
+required:
+  - id
+  - template
+  - from
+  - to
+  - subject
+  - text
+  - created_at
+properties:
+  id:
+    type: string
+    example: devmsg_01JDV2X0Q0D3M0M3VAZ8Z9F6YQ
+  template:
+    type: string
+    description: |
+      What the message is: `email_verification` and `password_reset` carry a
+      `code`, `invitation` a `link`.
+    enum:
+      - email_verification
+      - password_reset
+      - invitation
+  user_id:
+    type: string
+    description: The user the message is for; absent for an invitee who is no user yet.
+    example: user_01JDV2X0Q0D3M0M3VAZ8Z9F6YQ
+  from:
+    type: string
+    example: Zitadel dev inbox <dev-inbox@zitadel.invalid>
+  to:
+    type: string
+    example: ana@example.com
+  subject:
+    type: string
+    example: 042917 is your verification code
+  text:
+    type: string
+    description: The plain-text body.
+  html:
+    type: string
+    description: The HTML body.
+  code:
+    type: string
+    description: The one-time code the message carries, so a test need not parse `text`.
+    example: '042917'
+  link:
+    type: string
+    description: The link the message carries.
+  created_at:
+    type: string
+    format: date-time

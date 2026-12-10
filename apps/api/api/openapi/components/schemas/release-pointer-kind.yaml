@@ -20,5 +20,6 @@ enum:
   - policy
   - oauth
   - application
+  - email
   - authorization
 example: schema

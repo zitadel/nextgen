@@ -40,6 +40,7 @@ type Handler struct {
 	grantService       *service.GrantService
 	invitationService  *service.InvitationService
 	destinationService *service.DestinationService
+	devInboxService    *service.DevInboxService
 	consentService     service.ConsentService
 	delegationService  service.DelegationService
 	trustedIssuers     *service.TrustedIssuerService

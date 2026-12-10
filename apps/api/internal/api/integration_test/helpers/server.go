@@ -234,6 +234,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
 			WithLiveConfig(h.EnsureLiveConfigService(t)).
+			WithDevInboxService(service.NewDevInboxService(db)).
 			WithDecisionService(h.decisionService(t), ApprovalBase()).
 			WithAuthorizationService(h.EnsureAuthorizationService(t)).
 			WithApprovalService(h.approvalService(t), ApprovalPageClientID(), AccessTokenIssuer)

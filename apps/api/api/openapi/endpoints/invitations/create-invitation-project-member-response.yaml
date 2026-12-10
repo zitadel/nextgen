@@ -14,3 +14,15 @@ allOf:
           The browser URL to share. It carries the redeem token in the fragment.
           Only this create or replace response returns it.
         example: https://console.example.com/invitations/accept#token=dGhpc2lzYXRva2Vu
+      email_delivery:
+        type: string
+        enum:
+          - sent
+          - dev_inbox
+          - failed
+        description: |
+          Only when the request named an `email`: `sent` when the project's
+          provider took the message, `dev_inbox` when the project keeps its
+          mail in the dev inbox, `failed` when the provider refused it (the
+          `email.failed` event says why). The invitation exists either way;
+          share the `link` yourself when it failed.

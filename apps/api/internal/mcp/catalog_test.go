@@ -460,7 +460,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "delegations", "destinations", "events", "flow_definitions", "grants",
+		"applications", "branding", "delegations", "destinations", "dev_inbox", "events", "flow_definitions", "grants",
 		"identity_providers", "invitations", "login_config", "oauth_settings",
 		"policies", "projects", "relations", "schemas", "search", "sessions", "teams",
 		"users", "variables",

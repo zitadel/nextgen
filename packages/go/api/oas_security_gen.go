@@ -260,6 +260,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListDestinationsOperation: []string{
 		"destination.read",
 	},
+	ListDevMessagesOperation: []string{
+		"dev_inbox.read",
+	},
 	ListEventsOperation: []string{
 		"events.read",
 	},
@@ -502,6 +505,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetVariableOperation:                 []string{},
 	ListBrandingOperation:                []string{},
 	ListDestinationsOperation:            []string{},
+	ListDevMessagesOperation:             []string{},
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},

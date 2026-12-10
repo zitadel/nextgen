@@ -110,6 +110,10 @@
       "description": "Destinations send a project's events to your own systems, as signed\nwebhooks or over OTLP/HTTP. These operations create, list, read and\ndelete them; reading one says where its delivery stands.\n"
     },
     {
+      "name": "Dev Inbox",
+      "description": "The dev inbox keeps the mail a project would have sent while it is\nunclaimed or names no email provider, for 24 hours, so an agent can\nread a code while it tests a flow.\n"
+    },
+    {
       "name": "Events",
       "description": "Events are the project's audit trail: identity, session, admin and entity\nevents. These operations list and read them; filter the list by `category`\nor `event_type`. An event's `event_type` selects its typed payload.\n"
     },
@@ -8022,7 +8026,7 @@
         "x-zitadel-agent-schema": "shallow",
         "x-zitadel-agent-note": "Read skill://zitadel-login-config/SKILL.md first; it holds each kind's fields and worked examples. Send only what changes; it is live on return.",
         "summary": "Apply a change to the login config",
-        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`login_config.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
+        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`login_config.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write`, `oauth_settings.write` and\n`email.write`.\n",
         "tags": [
           "Login Config"
         ],
@@ -8098,7 +8102,7 @@
         "operationId": "undoLoginConfig",
         "x-zitadel-surface": "runtime",
         "summary": "Undo the last login config change",
-        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`login_config.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
+        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`login_config.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write`,\n`oauth_settings.write` and `email.write`.\n",
         "tags": [
           "Login Config"
         ],
@@ -9043,6 +9047,53 @@
           },
           "default": {
             "$ref": "#/components/responses/listDestinations-error-response"
+          }
+        }
+      }
+    },
+    "/dev_inbox/messages": {
+      "get": {
+        "operationId": "listDevMessages",
+        "summary": "List dev inbox messages",
+        "description": "Lists the messages the project kept instead of sending them, newest\nfirst, from the last 24 hours, paginated with `limit` and `page_token`.\n\nAn unclaimed project sends no mail, and a claimed one whose login config\nnames no `email` neither: verification codes, password reset codes and\ninvitations land here, so an agent can read a code while it tests a\nflow. Each message holds its `code` or `link` beside the text.\n\nIt needs the project secret or the project `admin` role: a message holds\na code that signs a user in.\n",
+        "x-zitadel-agent-note": "Read the newest message's code to finish a sign-up or reset you are testing; a project with `email` in its login config and a claim sends real mail instead, and this list stays empty.\n",
+        "tags": [
+          "Dev Inbox"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "dev_inbox.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's dev inbox.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-dev-messages-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listDevMessages-error-response"
           }
         }
       }
@@ -12040,6 +12091,93 @@
         }
       }
     },
+    "email_settings.created": {
+      "post": {
+        "operationId": "emailSettingsCreated",
+        "summary": "email_settings.created",
+        "description": "A project set how it sends mail in its login config: a new revision of\nits email settings. Secrets never appear.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email_settings-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "email.sent": {
+      "post": {
+        "operationId": "emailSent",
+        "summary": "email.sent",
+        "description": "A message went out through the project's email provider, or into its dev\ninbox (`provider: dev_inbox`). The recipient is `user_id`; the address\nand any code never appear.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email-sent-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "email.failed": {
+      "post": {
+        "operationId": "emailFailed",
+        "summary": "email.failed",
+        "description": "The project's email provider did not take a message; `reason` and\n`status` say why. The address and any code never appear.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/email-failed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "origin.added": {
       "post": {
         "operationId": "originAdded",
@@ -12947,6 +13085,8 @@
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
               "oauth_settings.write": "Permission to set OAuth settings in the login config",
+              "email.write": "Permission to set how the project sends mail in the login config",
+              "dev_inbox.read": "Permission to read the project's dev inbox, which holds sign-in codes",
               "authorization.read": "Permission to read the authorization model and relations",
               "authorization.write": "Permission to set the authorization model and write relations",
               "policy.read": "Permission to read operation policies",
@@ -13014,6 +13154,8 @@
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
               "oauth_settings.write": "Permission to set OAuth settings in the login config",
+              "email.write": "Permission to set how the project sends mail in the login config",
+              "dev_inbox.read": "Permission to read the project's dev inbox, which holds sign-in codes",
               "authorization.read": "Permission to read the authorization model and relations",
               "authorization.write": "Permission to set the authorization model and write relations",
               "policy.read": "Permission to read operation policies",
@@ -23897,6 +24039,7 @@
           "policy",
           "oauth",
           "application",
+          "email",
           "authorization"
         ],
         "example": "schema"
@@ -24116,6 +24259,79 @@
           }
         }
       },
+      "email-settings": {
+        "x-meta-schema": true,
+        "type": "object",
+        "description": "How the project sends mail: verification codes, password reset codes and\ninvitations, through the customer's own provider. It is the `email` entry\nof the login config that `applyLoginConfig` (`PUT /login_config`) sets,\nstored as a new immutable revision.\n\nSecrets are `${{ NAME }}` references to secret variables (`setVariables`),\nread when a message is sent, never values. A change is refused while a\nvariable it names has no value or holds a plain value.\n\nA project without `email`, and every unclaimed project whatever its login\nconfig says, sends nothing: its messages land in its dev inbox, which\n`listDevMessages` (`GET /dev_inbox/messages`) reads. Connections to the\nprovider follow the server's egress policy, so a private or loopback host\nis refused unless the operator allows it.\n",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "from"
+        ],
+        "properties": {
+          "$schema": {
+            "type": "string",
+            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The server ignores it.\n"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "resend",
+              "smtp"
+            ],
+            "description": "`resend` sends through Resend's HTTP API with `api_key`; `smtp` through\nthe server `smtp` names.\n",
+            "example": "resend"
+          },
+          "from": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "The sender, as an address or `Name <address>`. The provider must\naccept it: for Resend, the domain must be verified there.\n",
+            "example": "Shop <no-reply@shop.example>"
+          },
+          "api_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "`resend` only, and required there: the API key as a reference to a\nsecret variable.\n",
+            "example": "${{ RESEND_API_KEY }}"
+          },
+          "smtp": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "`smtp` only, and required there. Port 465 speaks TLS from the first\nbyte; any other port must offer STARTTLS.\n",
+            "required": [
+              "host",
+              "port"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253,
+                "example": "smtp.example.com"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "example": 587
+              },
+              "username": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "The user name as a reference to a secret variable; with `password` or not at all.",
+                "example": "${{ SMTP_USER }}"
+              },
+              "password": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "The password as a reference to a secret variable; with `username` or not at all.",
+                "example": "${{ SMTP_PASSWORD }}"
+              }
+            }
+          }
+        }
+      },
       "authorization-model": {
         "title": "AuthorizationModel",
         "type": "object",
@@ -24137,7 +24353,7 @@
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
-        "description": "The resources of a project's login config, grouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this set. Failing that, it resolves to the\nlive login config's resource of that kind and handle, which the new version\nthen pins as well. A handle that neither holds refuses the change, naming\nthe pointer and the handle.\n\nA handle names one resource of its kind in a set. The server refuses the\nchange with `rel.invalid`, with an entry for each such resource, when the\nset holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty. `branding`, `oauth`\nand `authorization` are single objects, because a project has one of each. The login config\npins at most 50 resources, which counts the resources the set carries plus\nthose resolved from the live login config. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "description": "The resources of a project's login config, grouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this set. Failing that, it resolves to the\nlive login config's resource of that kind and handle, which the new version\nthen pins as well. A handle that neither holds refuses the change, naming\nthe pointer and the handle.\n\nA handle names one resource of its kind in a set. The server refuses the\nchange with `rel.invalid`, with an entry for each such resource, when the\nset holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty. `branding`, `oauth`,\n`email` and `authorization` are single objects, because a project has one of each. The login config\npins at most 50 resources, which counts the resources the set carries plus\nthose resolved from the live login config. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
         "additionalProperties": false,
         "properties": {
           "schemas": {
@@ -24201,6 +24417,10 @@
           "oauth": {
             "$ref": "#/components/schemas/oauth-settings",
             "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the login config is its only writer. Omit it to leave the project's OAuth\nauthorization server off.\n"
+          },
+          "email": {
+            "$ref": "#/components/schemas/email-settings",
+            "description": "How the project sends mail. A project has one set of email settings,\nso this is a single object, and the login config is its only writer.\nOmit it to keep every message in the project's dev inbox.\n"
           },
           "authorization": {
             "$ref": "#/components/schemas/authorization-model",
@@ -25975,6 +26195,140 @@
           }
         }
       },
+      "devmsg-not_found": {
+        "description": "Dev inbox: project not found\n\nError code: devmsg.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "devmsg.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "devmsg-permission_denied": {
+        "description": "Dev inbox: requires the project secret or the project admin role\n\nError code: devmsg.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "devmsg.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dev-message": {
+        "title": "DevMessage",
+        "type": "object",
+        "description": "A message the project would have sent: kept in its dev inbox because the\nproject is unclaimed or its login config names no `email`.\n",
+        "required": [
+          "id",
+          "template",
+          "from",
+          "to",
+          "subject",
+          "text",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "devmsg_01JDV2X0Q0D3M0M3VAZ8Z9F6YQ"
+          },
+          "template": {
+            "type": "string",
+            "description": "What the message is: `email_verification` and `password_reset` carry a\n`code`, `invitation` a `link`.\n",
+            "enum": [
+              "email_verification",
+              "password_reset",
+              "invitation"
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the message is for; absent for an invitee who is no user yet.",
+            "example": "user_01JDV2X0Q0D3M0M3VAZ8Z9F6YQ"
+          },
+          "from": {
+            "type": "string",
+            "example": "Zitadel dev inbox <dev-inbox@zitadel.invalid>"
+          },
+          "to": {
+            "type": "string",
+            "example": "ana@example.com"
+          },
+          "subject": {
+            "type": "string",
+            "example": "042917 is your verification code"
+          },
+          "text": {
+            "type": "string",
+            "description": "The plain-text body."
+          },
+          "html": {
+            "type": "string",
+            "description": "The HTML body."
+          },
+          "code": {
+            "type": "string",
+            "description": "The one-time code the message carries, so a test need not parse `text`.",
+            "example": "042917"
+          },
+          "link": {
+            "type": "string",
+            "description": "The link the message carries."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "list-dev-messages-response": {
+        "title": "ListDevMessagesResponse",
+        "description": "A page of the project's dev inbox, newest first.",
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/dev-message"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "invitation-status": {
         "title": "InvitationStatus",
         "type": "string",
@@ -26328,6 +26682,13 @@
             "description": "Optional label for who the link is for. Displayed only; never matched.",
             "$ref": "#/components/schemas/invitation-metadata"
           },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "description": "Where to send the link. The server mails it through the project's email\nprovider (the `email` of its login config), or keeps it in the\nproject's dev inbox (`listDevMessages`) when the login config names\nnone, and returns it all the same. `email_delivery` in the answer says\nwhich. The address is not stored.\n",
+            "example": "ana@example.com"
+          },
           "replaces_invitation_id": {
             "description": "When set, this create replaces that invitation: the new invitation keeps\nthe original's `journey_id` and, without `metadata` of its own, the\noriginal's metadata. The original is deleted in the same transaction. An\naccepted invitation cannot be replaced. Use the `id` that\n`createInvitation` (`POST /invitations`) or `listInvitations`\n(`GET /invitations`) returns.\n",
             "$ref": "#/components/schemas/invitation-id"
@@ -26504,6 +26865,15 @@
                 "type": "string",
                 "description": "The browser URL to share. It carries the redeem token in the fragment.\nOnly this create or replace response returns it.\n",
                 "example": "https://console.example.com/invitations/accept#token=dGhpc2lzYXRva2Vu"
+              },
+              "email_delivery": {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "dev_inbox",
+                  "failed"
+                ],
+                "description": "Only when the request named an `email`: `sent` when the project's\nprovider took the message, `dev_inbox` when the project keeps its\nmail in the dev inbox, `failed` when the provider refused it (the\n`email.failed` event says why). The invitation exists either way;\nshare the `link` yourself when it failed.\n"
               }
             }
           }
@@ -29001,6 +29371,151 @@
           }
         ]
       },
+      "email-payload": {
+        "title": "EmailPayload",
+        "type": "object",
+        "description": "Payload for `email.sent` and `email.failed`: which provider sent which\nkind of message. The recipient is the event's `user_id`; the address, the\ncode and the link never appear.\n",
+        "required": [
+          "provider",
+          "template"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "`resend`, `smtp`, or `dev_inbox` for a message kept in the dev inbox.",
+            "enum": [
+              "resend",
+              "smtp",
+              "dev_inbox"
+            ]
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "email_verification",
+              "password_reset",
+              "invitation"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "description": "`email.failed` only: the provider's HTTP status or SMTP reply code, when it answered."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`email.failed` only: what kept the message from going out.",
+            "enum": [
+              "provider_refused",
+              "egress_denied",
+              "secret_missing",
+              "timeout",
+              "connection_failed"
+            ]
+          }
+        }
+      },
+      "email-failed-event": {
+        "title": "EmailFailedEvent",
+        "description": "An event of type email.failed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "email.failed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/email-payload"
+              }
+            }
+          }
+        ]
+      },
+      "email-sent-event": {
+        "title": "EmailSentEvent",
+        "description": "An event of type email.sent, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "email.sent"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/email-payload"
+              }
+            }
+          }
+        ]
+      },
+      "email-settings-created-payload": {
+        "title": "EmailSettingsCreatedPayload",
+        "type": "object",
+        "description": "Payload for `email_settings.created`: how the project sends mail. Secrets\nare references to variables and never appear.\n",
+        "required": [
+          "provider",
+          "from"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "resend",
+              "smtp"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "smtp_host": {
+            "type": "string"
+          },
+          "smtp_port": {
+            "type": "integer"
+          }
+        }
+      },
+      "email_settings-created-event": {
+        "title": "EmailSettingsCreatedEvent",
+        "description": "An event of type email_settings.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "email_settings.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/email-settings-created-payload"
+              }
+            }
+          }
+        ]
+      },
       "flow-signup_challenge-consumed-event": {
         "title": "FlowSignupChallengeConsumedEvent",
         "description": "An event of type flow.signup_challenge.consumed, with the shared event fields and its own payload.\n",
@@ -31008,6 +31523,15 @@
             "$ref": "#/components/schemas/destination-deleted-event"
           },
           {
+            "$ref": "#/components/schemas/email-failed-event"
+          },
+          {
+            "$ref": "#/components/schemas/email-sent-event"
+          },
+          {
+            "$ref": "#/components/schemas/email_settings-created-event"
+          },
+          {
             "$ref": "#/components/schemas/flow-signup_challenge-consumed-event"
           },
           {
@@ -31178,6 +31702,9 @@
             "deployment.created": "#/components/schemas/deployment-created-event",
             "destination.created": "#/components/schemas/destination-created-event",
             "destination.deleted": "#/components/schemas/destination-deleted-event",
+            "email.failed": "#/components/schemas/email-failed-event",
+            "email.sent": "#/components/schemas/email-sent-event",
+            "email_settings.created": "#/components/schemas/email_settings-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
             "flowdef.created": "#/components/schemas/flowdef-created-event",
@@ -32941,6 +33468,20 @@
         "value": {
           "code": "dst.limit",
           "message": "a project holds at most 10 destinations"
+        }
+      },
+      "devmsg-not_found": {
+        "summary": "devmsg.not_found",
+        "value": {
+          "code": "devmsg.not_found",
+          "message": "dev inbox: project not found"
+        }
+      },
+      "devmsg-permission_denied": {
+        "summary": "devmsg.permission_denied",
+        "value": {
+          "code": "devmsg.permission_denied",
+          "message": "dev inbox: requires the project secret or the project admin role"
         }
       },
       "inv-not_found": {
@@ -45575,6 +46116,80 @@
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "listDevMessages-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/devmsg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/devmsg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "devmsg.not_found": "#/components/schemas/devmsg-not_found",
+                  "devmsg.permission_denied": "#/components/schemas/devmsg-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "devmsg.not_found": {
+                "$ref": "#/components/examples/devmsg-not_found"
+              },
+              "devmsg.permission_denied": {
+                "$ref": "#/components/examples/devmsg-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

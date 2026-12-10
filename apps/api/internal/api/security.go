@@ -718,6 +718,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListDestinationsOperation:  true,
 	api.GetDestinationOperation:    true,
 	api.DeleteDestinationOperation: true,
+	// The dev inbox (on-ramp.md §4): an agent testing a flow reads the code
+	// a message carries, at the admin gate its handler asks.
+	api.ListDevMessagesOperation: true,
 	// An agent brings an app's users into the project with their password
 	// hashes (on-ramp.md), at the admin gate and the cover check for a user
 	// it changes. Agent tokens need a person's approval for it.

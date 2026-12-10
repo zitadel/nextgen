@@ -1,0 +1,81 @@
+x-meta-schema: true
+type: object
+description: |
+  How the project sends mail: verification codes, password reset codes and
+  invitations, through the customer's own provider. It is the `email` entry
+  of the login config that `applyLoginConfig` (`PUT /login_config`) sets,
+  stored as a new immutable revision.
+
+  Secrets are `${{ NAME }}` references to secret variables (`setVariables`),
+  read when a message is sent, never values. A change is refused while a
+  variable it names has no value or holds a plain value.
+
+  A project without `email`, and every unclaimed project whatever its login
+  config says, sends nothing: its messages land in its dev inbox, which
+  `listDevMessages` (`GET /dev_inbox/messages`) reads. Connections to the
+  provider follow the server's egress policy, so a private or loopback host
+  is refused unless the operator allows it.
+additionalProperties: false
+required:
+  - provider
+  - from
+properties:
+  "$schema":
+    type: string
+    description: |
+      Editor affordance: path or URL of this file's JSON meta-schema, so an
+      editor validates and autocompletes it. The server ignores it.
+  provider:
+    type: string
+    enum:
+      - resend
+      - smtp
+    description: |
+      `resend` sends through Resend's HTTP API with `api_key`; `smtp` through
+      the server `smtp` names.
+    example: resend
+  from:
+    type: string
+    minLength: 3
+    maxLength: 320
+    description: |
+      The sender, as an address or `Name <address>`. The provider must
+      accept it: for Resend, the domain must be verified there.
+    example: Shop <no-reply@shop.example>
+  api_key:
+    type: string
+    maxLength: 200
+    description: |
+      `resend` only, and required there: the API key as a reference to a
+      secret variable.
+    example: ${{ RESEND_API_KEY }}
+  smtp:
+    type: object
+    additionalProperties: false
+    description: |
+      `smtp` only, and required there. Port 465 speaks TLS from the first
+      byte; any other port must offer STARTTLS.
+    required:
+      - host
+      - port
+    properties:
+      host:
+        type: string
+        minLength: 1
+        maxLength: 253
+        example: smtp.example.com
+      port:
+        type: integer
+        minimum: 1
+        maximum: 65535
+        example: 587
+      username:
+        type: string
+        maxLength: 200
+        description: The user name as a reference to a secret variable; with `password` or not at all.
+        example: ${{ SMTP_USER }}
+      password:
+        type: string
+        maxLength: 200
+        description: The password as a reference to a secret variable; with `username` or not at all.
+        example: ${{ SMTP_PASSWORD }}

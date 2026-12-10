@@ -131,6 +131,7 @@ var kindWriteScope = map[domain.ReleasePointerKind]string{
 	domain.ReleasePointerKindPolicy:         buildScopePolicies,
 	domain.ReleasePointerKindBranding:       buildScopeBranding,
 	domain.ReleasePointerKindOauth:          buildScopeOAuth,
+	domain.ReleasePointerKindEmail:          buildScopeEmail,
 	domain.ReleasePointerKindAuthorization:  buildScopeAuthorization,
 }
 

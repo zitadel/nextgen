@@ -64,7 +64,8 @@ type Handler interface {
 	//
 	// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
 	// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
-	// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+	// `branding.write`, `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+	// `email.write`.
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
@@ -1225,6 +1226,20 @@ type Handler interface {
 	//
 	// GET /destinations
 	ListDestinations(ctx context.Context, params ListDestinationsParams) (ListDestinationsRes, error)
+	// ListDevMessages implements listDevMessages operation.
+	//
+	// Lists the messages the project kept instead of sending them, newest first, from the last 24 hours,
+	// paginated with `limit` and `page_token`.
+	//
+	// An unclaimed project sends no mail, and a claimed one whose login config names no `email` neither:
+	// verification codes, password reset codes and invitations land here, so an agent can read a code
+	// while it tests a flow. Each message holds its `code` or `link` beside the text.
+	//
+	// It needs the project secret or the project `admin` role: a message holds a code that signs a user
+	// in.
+	//
+	// GET /dev_inbox/messages
+	ListDevMessages(ctx context.Context, params ListDevMessagesParams) (ListDevMessagesRes, error)
 	// ListEvents implements listEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -2064,7 +2079,7 @@ type Handler interface {
 	//
 	// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
 	// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
-	// `application.write`, `policy.write` and `oauth_settings.write`.
+	// `application.write`, `policy.write`, `oauth_settings.write` and `email.write`.
 	//
 	// POST /login_config/undo
 	UndoLoginConfig(ctx context.Context, req OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)

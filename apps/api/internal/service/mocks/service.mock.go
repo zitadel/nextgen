@@ -1363,6 +1363,82 @@ func (c *MockAllStatementsCreateDestinationCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
+// CreateDevMessage mocks base method.
+func (m_2 *MockAllStatements) CreateDevMessage(ctx context.Context, m *domain.DevMessage, expiredBefore time.Time) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "CreateDevMessage", ctx, m, expiredBefore)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateDevMessage indicates an expected call of CreateDevMessage.
+func (mr *MockAllStatementsMockRecorder) CreateDevMessage(ctx, m, expiredBefore any) *MockAllStatementsCreateDevMessageCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDevMessage", reflect.TypeOf((*MockAllStatements)(nil).CreateDevMessage), ctx, m, expiredBefore)
+	return &MockAllStatementsCreateDevMessageCall{Call: call}
+}
+
+// MockAllStatementsCreateDevMessageCall wrap *gomock.Call
+type MockAllStatementsCreateDevMessageCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateDevMessageCall) Return(arg0 error) *MockAllStatementsCreateDevMessageCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateDevMessageCall) Do(f func(context.Context, *domain.DevMessage, time.Time) error) *MockAllStatementsCreateDevMessageCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateDevMessageCall) DoAndReturn(f func(context.Context, *domain.DevMessage, time.Time) error) *MockAllStatementsCreateDevMessageCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CreateEmailSettings mocks base method.
+func (m *MockAllStatements) CreateEmailSettings(ctx context.Context, s *domain.EmailSettings) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateEmailSettings", ctx, s)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateEmailSettings indicates an expected call of CreateEmailSettings.
+func (mr *MockAllStatementsMockRecorder) CreateEmailSettings(ctx, s any) *MockAllStatementsCreateEmailSettingsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEmailSettings", reflect.TypeOf((*MockAllStatements)(nil).CreateEmailSettings), ctx, s)
+	return &MockAllStatementsCreateEmailSettingsCall{Call: call}
+}
+
+// MockAllStatementsCreateEmailSettingsCall wrap *gomock.Call
+type MockAllStatementsCreateEmailSettingsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateEmailSettingsCall) Return(arg0 error) *MockAllStatementsCreateEmailSettingsCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateEmailSettingsCall) Do(f func(context.Context, *domain.EmailSettings) error) *MockAllStatementsCreateEmailSettingsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateEmailSettingsCall) DoAndReturn(f func(context.Context, *domain.EmailSettings) error) *MockAllStatementsCreateEmailSettingsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateEncryptionKey mocks base method.
 func (m *MockAllStatements) CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error {
 	m.ctrl.T.Helper()
@@ -4908,6 +4984,45 @@ func (c *MockAllStatementsGetEarliestTeamMembershipCall) DoAndReturn(f func(cont
 	return c
 }
 
+// GetEmailSettings mocks base method.
+func (m *MockAllStatements) GetEmailSettings(ctx context.Context, projectID, id string) (*domain.EmailSettings, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEmailSettings", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.EmailSettings)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEmailSettings indicates an expected call of GetEmailSettings.
+func (mr *MockAllStatementsMockRecorder) GetEmailSettings(ctx, projectID, id any) *MockAllStatementsGetEmailSettingsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEmailSettings", reflect.TypeOf((*MockAllStatements)(nil).GetEmailSettings), ctx, projectID, id)
+	return &MockAllStatementsGetEmailSettingsCall{Call: call}
+}
+
+// MockAllStatementsGetEmailSettingsCall wrap *gomock.Call
+type MockAllStatementsGetEmailSettingsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetEmailSettingsCall) Return(arg0 *domain.EmailSettings, arg1 error) *MockAllStatementsGetEmailSettingsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetEmailSettingsCall) Do(f func(context.Context, string, string) (*domain.EmailSettings, error)) *MockAllStatementsGetEmailSettingsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetEmailSettingsCall) DoAndReturn(f func(context.Context, string, string) (*domain.EmailSettings, error)) *MockAllStatementsGetEmailSettingsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetEncryptionKey mocks base method.
 func (m *MockAllStatements) GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error) {
 	m.ctrl.T.Helper()
@@ -6741,6 +6856,45 @@ func (c *MockAllStatementsGetUserUniqueAttributeScopesCall) DoAndReturn(f func(c
 	return c
 }
 
+// GetUserVerifiedEmail mocks base method.
+func (m *MockAllStatements) GetUserVerifiedEmail(ctx context.Context, projectID, userID string) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetUserVerifiedEmail", ctx, projectID, userID)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetUserVerifiedEmail indicates an expected call of GetUserVerifiedEmail.
+func (mr *MockAllStatementsMockRecorder) GetUserVerifiedEmail(ctx, projectID, userID any) *MockAllStatementsGetUserVerifiedEmailCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUserVerifiedEmail", reflect.TypeOf((*MockAllStatements)(nil).GetUserVerifiedEmail), ctx, projectID, userID)
+	return &MockAllStatementsGetUserVerifiedEmailCall{Call: call}
+}
+
+// MockAllStatementsGetUserVerifiedEmailCall wrap *gomock.Call
+type MockAllStatementsGetUserVerifiedEmailCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetUserVerifiedEmailCall) Return(arg0 string, arg1 error) *MockAllStatementsGetUserVerifiedEmailCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetUserVerifiedEmailCall) Do(f func(context.Context, string, string) (string, error)) *MockAllStatementsGetUserVerifiedEmailCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetUserVerifiedEmailCall) DoAndReturn(f func(context.Context, string, string) (string, error)) *MockAllStatementsGetUserVerifiedEmailCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetVariables mocks base method.
 func (m *MockAllStatements) GetVariables(ctx context.Context, owner domain.VariableOwner, kind domain.DeploymentOriginKind, names ...string) ([]*domain.Variable, error) {
 	m.ctrl.T.Helper()
@@ -7985,6 +8139,45 @@ func (c *MockAllStatementsListDestinationsCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// ListDevMessages mocks base method.
+func (m *MockAllStatements) ListDevMessages(ctx context.Context, projectID string, since time.Time, limit int) ([]*domain.DevMessage, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDevMessages", ctx, projectID, since, limit)
+	ret0, _ := ret[0].([]*domain.DevMessage)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDevMessages indicates an expected call of ListDevMessages.
+func (mr *MockAllStatementsMockRecorder) ListDevMessages(ctx, projectID, since, limit any) *MockAllStatementsListDevMessagesCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDevMessages", reflect.TypeOf((*MockAllStatements)(nil).ListDevMessages), ctx, projectID, since, limit)
+	return &MockAllStatementsListDevMessagesCall{Call: call}
+}
+
+// MockAllStatementsListDevMessagesCall wrap *gomock.Call
+type MockAllStatementsListDevMessagesCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListDevMessagesCall) Return(arg0 []*domain.DevMessage, arg1 error) *MockAllStatementsListDevMessagesCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListDevMessagesCall) Do(f func(context.Context, string, time.Time, int) ([]*domain.DevMessage, error)) *MockAllStatementsListDevMessagesCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListDevMessagesCall) DoAndReturn(f func(context.Context, string, time.Time, int) ([]*domain.DevMessage, error)) *MockAllStatementsListDevMessagesCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListDueDestinations mocks base method.
 func (m *MockAllStatements) ListDueDestinations(ctx context.Context, now time.Time, limit int) ([]*domain.Destination, error) {
 	m.ctrl.T.Helper()
@@ -8020,6 +8213,45 @@ func (c *MockAllStatementsListDueDestinationsCall) Do(f func(context.Context, ti
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListDueDestinationsCall) DoAndReturn(f func(context.Context, time.Time, int) ([]*domain.Destination, error)) *MockAllStatementsListDueDestinationsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListEmailSettings mocks base method.
+func (m *MockAllStatements) ListEmailSettings(ctx context.Context, projectID string, limit int) ([]*domain.EmailSettings, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEmailSettings", ctx, projectID, limit)
+	ret0, _ := ret[0].([]*domain.EmailSettings)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEmailSettings indicates an expected call of ListEmailSettings.
+func (mr *MockAllStatementsMockRecorder) ListEmailSettings(ctx, projectID, limit any) *MockAllStatementsListEmailSettingsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEmailSettings", reflect.TypeOf((*MockAllStatements)(nil).ListEmailSettings), ctx, projectID, limit)
+	return &MockAllStatementsListEmailSettingsCall{Call: call}
+}
+
+// MockAllStatementsListEmailSettingsCall wrap *gomock.Call
+type MockAllStatementsListEmailSettingsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListEmailSettingsCall) Return(arg0 []*domain.EmailSettings, arg1 error) *MockAllStatementsListEmailSettingsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListEmailSettingsCall) Do(f func(context.Context, string, int) ([]*domain.EmailSettings, error)) *MockAllStatementsListEmailSettingsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListEmailSettingsCall) DoAndReturn(f func(context.Context, string, int) ([]*domain.EmailSettings, error)) *MockAllStatementsListEmailSettingsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11078,6 +11310,44 @@ func (c *MockAllStatementsSetUserPasswordCall) Do(f func(context.Context, *domai
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsSetUserPasswordCall) DoAndReturn(f func(context.Context, *domain.SetUserPassword) error) *MockAllStatementsSetUserPasswordCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetUserVerifiedEmail mocks base method.
+func (m *MockAllStatements) SetUserVerifiedEmail(ctx context.Context, projectID, userID, email string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetUserVerifiedEmail", ctx, projectID, userID, email)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetUserVerifiedEmail indicates an expected call of SetUserVerifiedEmail.
+func (mr *MockAllStatementsMockRecorder) SetUserVerifiedEmail(ctx, projectID, userID, email any) *MockAllStatementsSetUserVerifiedEmailCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetUserVerifiedEmail", reflect.TypeOf((*MockAllStatements)(nil).SetUserVerifiedEmail), ctx, projectID, userID, email)
+	return &MockAllStatementsSetUserVerifiedEmailCall{Call: call}
+}
+
+// MockAllStatementsSetUserVerifiedEmailCall wrap *gomock.Call
+type MockAllStatementsSetUserVerifiedEmailCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetUserVerifiedEmailCall) Return(arg0 error) *MockAllStatementsSetUserVerifiedEmailCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetUserVerifiedEmailCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsSetUserVerifiedEmailCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetUserVerifiedEmailCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsSetUserVerifiedEmailCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

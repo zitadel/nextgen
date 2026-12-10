@@ -60,7 +60,8 @@ put:
     `login_config.write` it needs the write scope of every
     kind `set` carries or `remove` names: `schema.write`,
     `flow_definition.write`, `branding.write`, `idp.write`,
-    `application.write`, `policy.write` and `oauth_settings.write`.
+    `application.write`, `policy.write`, `oauth_settings.write` and
+    `email.write`.
   tags:
     - Login Config
   security:

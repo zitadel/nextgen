@@ -47,6 +47,7 @@ type AllStatements interface {
 	TokenStatements
 	SessionStatements
 	DestinationStatements
+	EmailStatements
 	AuthorizationStatements
 	AuthAttemptStatements
 	AuthRequestStatements
@@ -1459,6 +1460,30 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// EmailStatements store a project's email settings revisions and its dev
+// inbox (on-ramp.md §4).
+type EmailStatements interface {
+	// CreateEmailSettings stores a revision, minting its ID when empty.
+	CreateEmailSettings(ctx context.Context, s *domain.EmailSettings) error
+	// GetEmailSettings returns a revision, or a not-found error.
+	GetEmailSettings(ctx context.Context, projectID, id string) (*domain.EmailSettings, error)
+	// ListEmailSettings returns up to limit of the project's revisions,
+	// newest first.
+	ListEmailSettings(ctx context.Context, projectID string, limit int) ([]*domain.EmailSettings, error)
+	// CreateDevMessage stores m in the project's dev inbox, minting its ID,
+	// and deletes the project's messages created before expiredBefore.
+	CreateDevMessage(ctx context.Context, m *domain.DevMessage, expiredBefore time.Time) error
+	// ListDevMessages returns up to limit of the project's messages created
+	// at or after since, newest first.
+	ListDevMessages(ctx context.Context, projectID string, since time.Time, limit int) ([]*domain.DevMessage, error)
+	// SetUserVerifiedEmail records email as the address the user proved, in
+	// place of any earlier one.
+	SetUserVerifiedEmail(ctx context.Context, projectID, userID, email string) error
+	// GetUserVerifiedEmail returns the address the user proved, empty when
+	// none.
+	GetUserVerifiedEmail(ctx context.Context, projectID, userID string) (string, error)
 }
 
 // AuthorizationStatements store a project's authorization model revisions

@@ -33,6 +33,9 @@ const (
 	// wire value oauth rather than o_auth.
 	ReleasePointerKindOauth
 	ReleasePointerKindApplication
+	// ReleasePointerKindEmail pins a project's email settings revision
+	// (on-ramp.md §4).
+	ReleasePointerKindEmail
 	// ReleasePointerKindAuthorization pins a project's authorization model
 	// revision (docs/design/api/on-ramp.md §5).
 	ReleasePointerKindAuthorization
@@ -221,6 +224,7 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
+	Email           *EmailSettings
 	Authorization   *AuthorizationModel
 }
 
@@ -262,6 +266,9 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 	}
 	if c.OAuth != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})
+	}
+	if c.Email != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindEmail, Handle: ReleaseEmailHandle, RevisionID: c.Email.ID})
 	}
 	if c.Authorization != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindAuthorization, Handle: ReleaseAuthorizationHandle, RevisionID: c.Authorization.ID})

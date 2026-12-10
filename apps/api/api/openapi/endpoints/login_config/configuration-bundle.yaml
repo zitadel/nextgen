@@ -22,8 +22,8 @@ description: |
   - two policies with the same `policy`;
   - a schema without an `objectType`.
 
-  Each kind is optional, and the arrays may be empty. `branding`, `oauth`
-  and `authorization` are single objects, because a project has one of each. The login config
+  Each kind is optional, and the arrays may be empty. `branding`, `oauth`,
+  `email` and `authorization` are single objects, because a project has one of each. The login config
   pins at most 50 resources, which counts the resources the set carries plus
   those resolved from the live login config. The server refuses anything outside that with `rel.invalid`.
   Unknown keys are refused.
@@ -129,6 +129,12 @@ properties:
       The project's OAuth settings. A project has one set of them, so this is
       a single object, and the login config is its only writer. Omit it to leave the project's OAuth
       authorization server off.
+  email:
+    $ref: ../../components/email/email-settings.yaml
+    description: |
+      How the project sends mail. A project has one set of email settings,
+      so this is a single object, and the login config is its only writer.
+      Omit it to keep every message in the project's dev inbox.
   authorization:
     $ref: ../authorization/authorization-model.yaml
     description: |

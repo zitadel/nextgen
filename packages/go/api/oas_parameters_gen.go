@@ -622,6 +622,19 @@ type ListDestinationsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListDevMessagesParams is parameters of listDevMessages operation.
+type ListDevMessagesParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListEventsParams is parameters of listEvents operation.
 type ListEventsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as

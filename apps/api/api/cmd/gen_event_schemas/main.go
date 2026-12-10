@@ -82,6 +82,9 @@ var payloadByEventType = map[string]string{
 	"branding.created": "branding-created-payload.yaml",
 
 	"oauth_settings.created": "oauth-settings-created-payload.yaml",
+	"email_settings.created": "email-settings-created-payload.yaml",
+	"email.sent":             "email-payload.yaml",
+	"email.failed":           "email-payload.yaml",
 
 	"policy.created": "policy-payload.yaml",
 	"policy.updated": "policy-payload.yaml",
@@ -255,6 +258,12 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"branding.created": {description: "A branding revision was created."},
 
+	"email_settings.created": {description: "A project set how it sends mail in its login config: a new revision of its " +
+		"email settings. Secrets never appear."},
+	"email.sent": {description: "A message went out through the project's email provider, or into its dev inbox " +
+		"(`provider: dev_inbox`). The recipient is `user_id`; the address and any code never appear."},
+	"email.failed": {description: "The project's email provider did not take a message; `reason` and `status` say why. " +
+		"The address and any code never appear."},
 	"oauth_settings.created": {description: "A project published a new revision of its OAuth settings, " +
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},

@@ -31071,10 +31071,10 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - two policies with the same `policy`;
 //   - a schema without an `objectType`.
 //
-// Each kind is optional, and the arrays may be empty. `branding`, `oauth` and `authorization` are
-// single objects, because a project has one of each. The login config pins at most 50 resources, which
-// counts the resources the set carries plus those resolved from the live login config. The server
-// refuses anything outside that with `rel.invalid`. Unknown keys are refused.
+// Each kind is optional, and the arrays may be empty. `branding`, `oauth`, `email` and `authorization`
+// are single objects, because a project has one of each. The login config pins at most 50 resources,
+// which counts the resources the set carries plus those resolved from the live login config. The
+// server refuses anything outside that with `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, each an inline `user-schema` or a `schema-url`.
@@ -31128,6 +31128,9 @@ type ConfigurationBundle struct {
 	// The project's OAuth settings. A project has one set of them, so this is a single object, and the
 	// login config is its only writer. Omit it to leave the project's OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
+	// How the project sends mail. A project has one set of email settings, so this is a single object, and
+	// the login config is its only writer. Omit it to keep every message in the project's dev inbox.
+	Email OptEmailSettings `json:"email"`
 	// The project's own authorization model: the types of its objects, and the relations users, teams and
 	// clients hold on them. A project has one model, so this is a single object. Removing a type or
 	// relation that stored relations still use is refused with `409 azm.in_use`; delete those relations
@@ -31171,6 +31174,11 @@ func (s *ConfigurationBundle) GetOAuth() OptOAuthSettings {
 	return s.OAuth
 }
 
+// GetEmail returns the value of Email.
+func (s *ConfigurationBundle) GetEmail() OptEmailSettings {
+	return s.Email
+}
+
 // GetAuthorization returns the value of Authorization.
 func (s *ConfigurationBundle) GetAuthorization() OptAuthorizationModel {
 	return s.Authorization
@@ -31209,6 +31217,11 @@ func (s *ConfigurationBundle) SetBranding(val OptBranding) {
 // SetOAuth sets the value of OAuth.
 func (s *ConfigurationBundle) SetOAuth(val OptOAuthSettings) {
 	s.OAuth = val
+}
+
+// SetEmail sets the value of Email.
+func (s *ConfigurationBundle) SetEmail(val OptEmailSettings) {
+	s.Email = val
 }
 
 // SetAuthorization sets the value of Authorization.
@@ -35721,6 +35734,11 @@ func (*CreateInvitationNotFound) createInvitationRes() {}
 type CreateInvitationProjectMemberRequest struct {
 	// Optional label for who the link is for. Displayed only; never matched.
 	Metadata OptInvitationMetadata `json:"metadata"`
+	// Where to send the link. The server mails it through the project's email provider (the `email` of its
+	// login config), or keeps it in the project's dev inbox (`listDevMessages`) when the login config
+	// names none, and returns it all the same. `email_delivery` in the answer says which. The address is
+	// not stored.
+	Email OptString `json:"email"`
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
@@ -35733,6 +35751,11 @@ type CreateInvitationProjectMemberRequest struct {
 // GetMetadata returns the value of Metadata.
 func (s *CreateInvitationProjectMemberRequest) GetMetadata() OptInvitationMetadata {
 	return s.Metadata
+}
+
+// GetEmail returns the value of Email.
+func (s *CreateInvitationProjectMemberRequest) GetEmail() OptString {
+	return s.Email
 }
 
 // GetReplacesInvitationID returns the value of ReplacesInvitationID.
@@ -35753,6 +35776,11 @@ func (s *CreateInvitationProjectMemberRequest) GetProjectMember() InvitationProj
 // SetMetadata sets the value of Metadata.
 func (s *CreateInvitationProjectMemberRequest) SetMetadata(val OptInvitationMetadata) {
 	s.Metadata = val
+}
+
+// SetEmail sets the value of Email.
+func (s *CreateInvitationProjectMemberRequest) SetEmail(val OptString) {
+	s.Email = val
 }
 
 // SetReplacesInvitationID sets the value of ReplacesInvitationID.
@@ -35838,6 +35866,11 @@ type CreateInvitationProjectMemberResponse struct {
 	// The browser URL to share. It carries the redeem token in the fragment. Only this create or replace
 	// response returns it.
 	Link string `json:"link"`
+	// Only when the request named an `email`: `sent` when the project's provider took the message,
+	// `dev_inbox` when the project keeps its mail in the dev inbox, `failed` when the provider refused it
+	// (the `email.failed` event says why). The invitation exists either way; share the `link` yourself
+	// when it failed.
+	EmailDelivery OptCreateInvitationProjectMemberResponseEmailDelivery `json:"email_delivery"`
 }
 
 // GetID returns the value of ID.
@@ -35915,6 +35948,11 @@ func (s *CreateInvitationProjectMemberResponse) GetLink() string {
 	return s.Link
 }
 
+// GetEmailDelivery returns the value of EmailDelivery.
+func (s *CreateInvitationProjectMemberResponse) GetEmailDelivery() OptCreateInvitationProjectMemberResponseEmailDelivery {
+	return s.EmailDelivery
+}
+
 // SetID sets the value of ID.
 func (s *CreateInvitationProjectMemberResponse) SetID(val InvitationID) {
 	s.ID = val
@@ -35990,6 +36028,11 @@ func (s *CreateInvitationProjectMemberResponse) SetLink(val string) {
 	s.Link = val
 }
 
+// SetEmailDelivery sets the value of EmailDelivery.
+func (s *CreateInvitationProjectMemberResponse) SetEmailDelivery(val OptCreateInvitationProjectMemberResponseEmailDelivery) {
+	s.EmailDelivery = val
+}
+
 type CreateInvitationProjectMemberResponseCreatedByType string
 
 const (
@@ -36039,6 +36082,58 @@ func (s *CreateInvitationProjectMemberResponseCreatedByType) UnmarshalText(data 
 		return nil
 	case CreateInvitationProjectMemberResponseCreatedByTypeAgent:
 		*s = CreateInvitationProjectMemberResponseCreatedByTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Only when the request named an `email`: `sent` when the project's provider took the message,
+// `dev_inbox` when the project keeps its mail in the dev inbox, `failed` when the provider refused it
+// (the `email.failed` event says why). The invitation exists either way; share the `link` yourself
+// when it failed.
+type CreateInvitationProjectMemberResponseEmailDelivery string
+
+const (
+	CreateInvitationProjectMemberResponseEmailDeliverySent     CreateInvitationProjectMemberResponseEmailDelivery = "sent"
+	CreateInvitationProjectMemberResponseEmailDeliveryDevInbox CreateInvitationProjectMemberResponseEmailDelivery = "dev_inbox"
+	CreateInvitationProjectMemberResponseEmailDeliveryFailed   CreateInvitationProjectMemberResponseEmailDelivery = "failed"
+)
+
+// AllValues returns all CreateInvitationProjectMemberResponseEmailDelivery values.
+func (CreateInvitationProjectMemberResponseEmailDelivery) AllValues() []CreateInvitationProjectMemberResponseEmailDelivery {
+	return []CreateInvitationProjectMemberResponseEmailDelivery{
+		CreateInvitationProjectMemberResponseEmailDeliverySent,
+		CreateInvitationProjectMemberResponseEmailDeliveryDevInbox,
+		CreateInvitationProjectMemberResponseEmailDeliveryFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateInvitationProjectMemberResponseEmailDelivery) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateInvitationProjectMemberResponseEmailDeliverySent:
+		return []byte(s), nil
+	case CreateInvitationProjectMemberResponseEmailDeliveryDevInbox:
+		return []byte(s), nil
+	case CreateInvitationProjectMemberResponseEmailDeliveryFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateInvitationProjectMemberResponseEmailDelivery) UnmarshalText(data []byte) error {
+	switch CreateInvitationProjectMemberResponseEmailDelivery(data) {
+	case CreateInvitationProjectMemberResponseEmailDeliverySent:
+		*s = CreateInvitationProjectMemberResponseEmailDeliverySent
+		return nil
+	case CreateInvitationProjectMemberResponseEmailDeliveryDevInbox:
+		*s = CreateInvitationProjectMemberResponseEmailDeliveryDevInbox
+		return nil
+	case CreateInvitationProjectMemberResponseEmailDeliveryFailed:
+		*s = CreateInvitationProjectMemberResponseEmailDeliveryFailed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36229,6 +36324,11 @@ func (*CreateInvitationResponse) createInvitationRes() {}
 type CreateInvitationTeamMemberRequest struct {
 	// Optional label for who the link is for. Displayed only; never matched.
 	Metadata OptInvitationMetadata `json:"metadata"`
+	// Where to send the link. The server mails it through the project's email provider (the `email` of its
+	// login config), or keeps it in the project's dev inbox (`listDevMessages`) when the login config
+	// names none, and returns it all the same. `email_delivery` in the answer says which. The address is
+	// not stored.
+	Email OptString `json:"email"`
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
@@ -36241,6 +36341,11 @@ type CreateInvitationTeamMemberRequest struct {
 // GetMetadata returns the value of Metadata.
 func (s *CreateInvitationTeamMemberRequest) GetMetadata() OptInvitationMetadata {
 	return s.Metadata
+}
+
+// GetEmail returns the value of Email.
+func (s *CreateInvitationTeamMemberRequest) GetEmail() OptString {
+	return s.Email
 }
 
 // GetReplacesInvitationID returns the value of ReplacesInvitationID.
@@ -36261,6 +36366,11 @@ func (s *CreateInvitationTeamMemberRequest) GetTeamMember() InvitationTeamMember
 // SetMetadata sets the value of Metadata.
 func (s *CreateInvitationTeamMemberRequest) SetMetadata(val OptInvitationMetadata) {
 	s.Metadata = val
+}
+
+// SetEmail sets the value of Email.
+func (s *CreateInvitationTeamMemberRequest) SetEmail(val OptString) {
+	s.Email = val
 }
 
 // SetReplacesInvitationID sets the value of ReplacesInvitationID.
@@ -47465,6 +47575,296 @@ func (s *DestinationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// A message the project would have sent: kept in its dev inbox because the project is unclaimed or its
+// login config names no `email`.
+// Ref: #
+type DevMessage struct {
+	ID string `json:"id"`
+	// What the message is: `email_verification` and `password_reset` carry a `code`, `invitation` a
+	// `link`.
+	Template DevMessageTemplate `json:"template"`
+	// The user the message is for; absent for an invitee who is no user yet.
+	UserID  OptString `json:"user_id"`
+	From    string    `json:"from"`
+	To      string    `json:"to"`
+	Subject string    `json:"subject"`
+	// The plain-text body.
+	Text string `json:"text"`
+	// The HTML body.
+	HTML OptString `json:"html"`
+	// The one-time code the message carries, so a test need not parse `text`.
+	Code OptString `json:"code"`
+	// The link the message carries.
+	Link      OptString `json:"link"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *DevMessage) GetID() string {
+	return s.ID
+}
+
+// GetTemplate returns the value of Template.
+func (s *DevMessage) GetTemplate() DevMessageTemplate {
+	return s.Template
+}
+
+// GetUserID returns the value of UserID.
+func (s *DevMessage) GetUserID() OptString {
+	return s.UserID
+}
+
+// GetFrom returns the value of From.
+func (s *DevMessage) GetFrom() string {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *DevMessage) GetTo() string {
+	return s.To
+}
+
+// GetSubject returns the value of Subject.
+func (s *DevMessage) GetSubject() string {
+	return s.Subject
+}
+
+// GetText returns the value of Text.
+func (s *DevMessage) GetText() string {
+	return s.Text
+}
+
+// GetHTML returns the value of HTML.
+func (s *DevMessage) GetHTML() OptString {
+	return s.HTML
+}
+
+// GetCode returns the value of Code.
+func (s *DevMessage) GetCode() OptString {
+	return s.Code
+}
+
+// GetLink returns the value of Link.
+func (s *DevMessage) GetLink() OptString {
+	return s.Link
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DevMessage) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *DevMessage) SetID(val string) {
+	s.ID = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *DevMessage) SetTemplate(val DevMessageTemplate) {
+	s.Template = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DevMessage) SetUserID(val OptString) {
+	s.UserID = val
+}
+
+// SetFrom sets the value of From.
+func (s *DevMessage) SetFrom(val string) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *DevMessage) SetTo(val string) {
+	s.To = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *DevMessage) SetSubject(val string) {
+	s.Subject = val
+}
+
+// SetText sets the value of Text.
+func (s *DevMessage) SetText(val string) {
+	s.Text = val
+}
+
+// SetHTML sets the value of HTML.
+func (s *DevMessage) SetHTML(val OptString) {
+	s.HTML = val
+}
+
+// SetCode sets the value of Code.
+func (s *DevMessage) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetLink sets the value of Link.
+func (s *DevMessage) SetLink(val OptString) {
+	s.Link = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DevMessage) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// What the message is: `email_verification` and `password_reset` carry a `code`, `invitation` a
+// `link`.
+type DevMessageTemplate string
+
+const (
+	DevMessageTemplateEmailVerification DevMessageTemplate = "email_verification"
+	DevMessageTemplatePasswordReset     DevMessageTemplate = "password_reset"
+	DevMessageTemplateInvitation        DevMessageTemplate = "invitation"
+)
+
+// AllValues returns all DevMessageTemplate values.
+func (DevMessageTemplate) AllValues() []DevMessageTemplate {
+	return []DevMessageTemplate{
+		DevMessageTemplateEmailVerification,
+		DevMessageTemplatePasswordReset,
+		DevMessageTemplateInvitation,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DevMessageTemplate) MarshalText() ([]byte, error) {
+	switch s {
+	case DevMessageTemplateEmailVerification:
+		return []byte(s), nil
+	case DevMessageTemplatePasswordReset:
+		return []byte(s), nil
+	case DevMessageTemplateInvitation:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DevMessageTemplate) UnmarshalText(data []byte) error {
+	switch DevMessageTemplate(data) {
+	case DevMessageTemplateEmailVerification:
+		*s = DevMessageTemplateEmailVerification
+		return nil
+	case DevMessageTemplatePasswordReset:
+		*s = DevMessageTemplatePasswordReset
+		return nil
+	case DevMessageTemplateInvitation:
+		*s = DevMessageTemplateInvitation
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type DevmsgNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDevmsgNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DevmsgNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DevmsgNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DevmsgNotFound) GetDetails() OptDevmsgNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DevmsgNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DevmsgNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DevmsgNotFound) SetDetails(val OptDevmsgNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DevmsgNotFoundDetails map[string]jx.Raw
+
+func (s *DevmsgNotFoundDetails) init() DevmsgNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DevmsgPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDevmsgPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DevmsgPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DevmsgPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DevmsgPermissionDenied) GetDetails() OptDevmsgPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DevmsgPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DevmsgPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DevmsgPermissionDenied) SetDetails(val OptDevmsgPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DevmsgPermissionDeniedDetails map[string]jx.Raw
+
+func (s *DevmsgPermissionDeniedDetails) init() DevmsgPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Merged schema.
 // Ref: #
 type DlgInvalid struct {
@@ -47887,6 +48287,1955 @@ func (s *DstPermissionDeniedDetails) init() DstPermissionDeniedDetails {
 		*s = m
 	}
 	return m
+}
+
+// Merged schema.
+// Ref: #
+type EmailFailedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category EmailFailedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilEmailFailedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptEmailFailedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                         `json:"delegation_id"`
+	Grantor        OptString                         `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       EmailPayload     `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *EmailFailedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *EmailFailedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *EmailFailedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *EmailFailedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *EmailFailedEvent) GetCategory() EmailFailedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *EmailFailedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *EmailFailedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *EmailFailedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *EmailFailedEvent) GetActorType() OptNilEmailFailedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *EmailFailedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *EmailFailedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *EmailFailedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *EmailFailedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *EmailFailedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *EmailFailedEvent) GetDelegationType() OptEmailFailedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *EmailFailedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *EmailFailedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *EmailFailedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *EmailFailedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *EmailFailedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *EmailFailedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *EmailFailedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *EmailFailedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *EmailFailedEvent) GetPayload() EmailPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *EmailFailedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *EmailFailedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *EmailFailedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *EmailFailedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *EmailFailedEvent) SetCategory(val EmailFailedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *EmailFailedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *EmailFailedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *EmailFailedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *EmailFailedEvent) SetActorType(val OptNilEmailFailedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *EmailFailedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *EmailFailedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *EmailFailedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *EmailFailedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *EmailFailedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *EmailFailedEvent) SetDelegationType(val OptEmailFailedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *EmailFailedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *EmailFailedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *EmailFailedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *EmailFailedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *EmailFailedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *EmailFailedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *EmailFailedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *EmailFailedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *EmailFailedEvent) SetPayload(val EmailPayload) {
+	s.Payload = val
+}
+
+type EmailFailedEventActorType string
+
+const (
+	EmailFailedEventActorTypeHuman   EmailFailedEventActorType = "human"
+	EmailFailedEventActorTypeService EmailFailedEventActorType = "service"
+	EmailFailedEventActorTypeSystem  EmailFailedEventActorType = "system"
+	EmailFailedEventActorTypeAgent   EmailFailedEventActorType = "agent"
+)
+
+// AllValues returns all EmailFailedEventActorType values.
+func (EmailFailedEventActorType) AllValues() []EmailFailedEventActorType {
+	return []EmailFailedEventActorType{
+		EmailFailedEventActorTypeHuman,
+		EmailFailedEventActorTypeService,
+		EmailFailedEventActorTypeSystem,
+		EmailFailedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailFailedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailFailedEventActorTypeHuman:
+		return []byte(s), nil
+	case EmailFailedEventActorTypeService:
+		return []byte(s), nil
+	case EmailFailedEventActorTypeSystem:
+		return []byte(s), nil
+	case EmailFailedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailFailedEventActorType) UnmarshalText(data []byte) error {
+	switch EmailFailedEventActorType(data) {
+	case EmailFailedEventActorTypeHuman:
+		*s = EmailFailedEventActorTypeHuman
+		return nil
+	case EmailFailedEventActorTypeService:
+		*s = EmailFailedEventActorTypeService
+		return nil
+	case EmailFailedEventActorTypeSystem:
+		*s = EmailFailedEventActorTypeSystem
+		return nil
+	case EmailFailedEventActorTypeAgent:
+		*s = EmailFailedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type EmailFailedEventCategory string
+
+const (
+	EmailFailedEventCategoryRequest EmailFailedEventCategory = "request"
+	EmailFailedEventCategoryAuth    EmailFailedEventCategory = "auth"
+	EmailFailedEventCategorySession EmailFailedEventCategory = "session"
+	EmailFailedEventCategoryAdmin   EmailFailedEventCategory = "admin"
+	EmailFailedEventCategoryEntity  EmailFailedEventCategory = "entity"
+	EmailFailedEventCategorySignal  EmailFailedEventCategory = "signal"
+	EmailFailedEventCategoryPolicy  EmailFailedEventCategory = "policy"
+	EmailFailedEventCategoryAuthz   EmailFailedEventCategory = "authz"
+)
+
+// AllValues returns all EmailFailedEventCategory values.
+func (EmailFailedEventCategory) AllValues() []EmailFailedEventCategory {
+	return []EmailFailedEventCategory{
+		EmailFailedEventCategoryRequest,
+		EmailFailedEventCategoryAuth,
+		EmailFailedEventCategorySession,
+		EmailFailedEventCategoryAdmin,
+		EmailFailedEventCategoryEntity,
+		EmailFailedEventCategorySignal,
+		EmailFailedEventCategoryPolicy,
+		EmailFailedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailFailedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailFailedEventCategoryRequest:
+		return []byte(s), nil
+	case EmailFailedEventCategoryAuth:
+		return []byte(s), nil
+	case EmailFailedEventCategorySession:
+		return []byte(s), nil
+	case EmailFailedEventCategoryAdmin:
+		return []byte(s), nil
+	case EmailFailedEventCategoryEntity:
+		return []byte(s), nil
+	case EmailFailedEventCategorySignal:
+		return []byte(s), nil
+	case EmailFailedEventCategoryPolicy:
+		return []byte(s), nil
+	case EmailFailedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailFailedEventCategory) UnmarshalText(data []byte) error {
+	switch EmailFailedEventCategory(data) {
+	case EmailFailedEventCategoryRequest:
+		*s = EmailFailedEventCategoryRequest
+		return nil
+	case EmailFailedEventCategoryAuth:
+		*s = EmailFailedEventCategoryAuth
+		return nil
+	case EmailFailedEventCategorySession:
+		*s = EmailFailedEventCategorySession
+		return nil
+	case EmailFailedEventCategoryAdmin:
+		*s = EmailFailedEventCategoryAdmin
+		return nil
+	case EmailFailedEventCategoryEntity:
+		*s = EmailFailedEventCategoryEntity
+		return nil
+	case EmailFailedEventCategorySignal:
+		*s = EmailFailedEventCategorySignal
+		return nil
+	case EmailFailedEventCategoryPolicy:
+		*s = EmailFailedEventCategoryPolicy
+		return nil
+	case EmailFailedEventCategoryAuthz:
+		*s = EmailFailedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type EmailFailedEventDelegationType string
+
+const (
+	EmailFailedEventDelegationTypeDirect    EmailFailedEventDelegationType = "direct"
+	EmailFailedEventDelegationTypeDelegated EmailFailedEventDelegationType = "delegated"
+	EmailFailedEventDelegationTypePatShared EmailFailedEventDelegationType = "pat_shared"
+	EmailFailedEventDelegationTypeExchanged EmailFailedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all EmailFailedEventDelegationType values.
+func (EmailFailedEventDelegationType) AllValues() []EmailFailedEventDelegationType {
+	return []EmailFailedEventDelegationType{
+		EmailFailedEventDelegationTypeDirect,
+		EmailFailedEventDelegationTypeDelegated,
+		EmailFailedEventDelegationTypePatShared,
+		EmailFailedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailFailedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailFailedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case EmailFailedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case EmailFailedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case EmailFailedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailFailedEventDelegationType) UnmarshalText(data []byte) error {
+	switch EmailFailedEventDelegationType(data) {
+	case EmailFailedEventDelegationTypeDirect:
+		*s = EmailFailedEventDelegationTypeDirect
+		return nil
+	case EmailFailedEventDelegationTypeDelegated:
+		*s = EmailFailedEventDelegationTypeDelegated
+		return nil
+	case EmailFailedEventDelegationTypePatShared:
+		*s = EmailFailedEventDelegationTypePatShared
+		return nil
+	case EmailFailedEventDelegationTypeExchanged:
+		*s = EmailFailedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `email.sent` and `email.failed`: which provider sent which kind of message. The
+// recipient is the event's `user_id`; the address, the code and the link never appear.
+// Ref: #
+type EmailPayload struct {
+	// `resend`, `smtp`, or `dev_inbox` for a message kept in the dev inbox.
+	Provider EmailPayloadProvider `json:"provider"`
+	Template EmailPayloadTemplate `json:"template"`
+	// `email.failed` only: the provider's HTTP status or SMTP reply code, when it answered.
+	Status OptInt `json:"status"`
+	// `email.failed` only: what kept the message from going out.
+	Reason OptEmailPayloadReason `json:"reason"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *EmailPayload) GetProvider() EmailPayloadProvider {
+	return s.Provider
+}
+
+// GetTemplate returns the value of Template.
+func (s *EmailPayload) GetTemplate() EmailPayloadTemplate {
+	return s.Template
+}
+
+// GetStatus returns the value of Status.
+func (s *EmailPayload) GetStatus() OptInt {
+	return s.Status
+}
+
+// GetReason returns the value of Reason.
+func (s *EmailPayload) GetReason() OptEmailPayloadReason {
+	return s.Reason
+}
+
+// SetProvider sets the value of Provider.
+func (s *EmailPayload) SetProvider(val EmailPayloadProvider) {
+	s.Provider = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *EmailPayload) SetTemplate(val EmailPayloadTemplate) {
+	s.Template = val
+}
+
+// SetStatus sets the value of Status.
+func (s *EmailPayload) SetStatus(val OptInt) {
+	s.Status = val
+}
+
+// SetReason sets the value of Reason.
+func (s *EmailPayload) SetReason(val OptEmailPayloadReason) {
+	s.Reason = val
+}
+
+// `resend`, `smtp`, or `dev_inbox` for a message kept in the dev inbox.
+type EmailPayloadProvider string
+
+const (
+	EmailPayloadProviderResend   EmailPayloadProvider = "resend"
+	EmailPayloadProviderSMTP     EmailPayloadProvider = "smtp"
+	EmailPayloadProviderDevInbox EmailPayloadProvider = "dev_inbox"
+)
+
+// AllValues returns all EmailPayloadProvider values.
+func (EmailPayloadProvider) AllValues() []EmailPayloadProvider {
+	return []EmailPayloadProvider{
+		EmailPayloadProviderResend,
+		EmailPayloadProviderSMTP,
+		EmailPayloadProviderDevInbox,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailPayloadProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailPayloadProviderResend:
+		return []byte(s), nil
+	case EmailPayloadProviderSMTP:
+		return []byte(s), nil
+	case EmailPayloadProviderDevInbox:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailPayloadProvider) UnmarshalText(data []byte) error {
+	switch EmailPayloadProvider(data) {
+	case EmailPayloadProviderResend:
+		*s = EmailPayloadProviderResend
+		return nil
+	case EmailPayloadProviderSMTP:
+		*s = EmailPayloadProviderSMTP
+		return nil
+	case EmailPayloadProviderDevInbox:
+		*s = EmailPayloadProviderDevInbox
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// `email.failed` only: what kept the message from going out.
+type EmailPayloadReason string
+
+const (
+	EmailPayloadReasonProviderRefused  EmailPayloadReason = "provider_refused"
+	EmailPayloadReasonEgressDenied     EmailPayloadReason = "egress_denied"
+	EmailPayloadReasonSecretMissing    EmailPayloadReason = "secret_missing"
+	EmailPayloadReasonTimeout          EmailPayloadReason = "timeout"
+	EmailPayloadReasonConnectionFailed EmailPayloadReason = "connection_failed"
+)
+
+// AllValues returns all EmailPayloadReason values.
+func (EmailPayloadReason) AllValues() []EmailPayloadReason {
+	return []EmailPayloadReason{
+		EmailPayloadReasonProviderRefused,
+		EmailPayloadReasonEgressDenied,
+		EmailPayloadReasonSecretMissing,
+		EmailPayloadReasonTimeout,
+		EmailPayloadReasonConnectionFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailPayloadReasonProviderRefused:
+		return []byte(s), nil
+	case EmailPayloadReasonEgressDenied:
+		return []byte(s), nil
+	case EmailPayloadReasonSecretMissing:
+		return []byte(s), nil
+	case EmailPayloadReasonTimeout:
+		return []byte(s), nil
+	case EmailPayloadReasonConnectionFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailPayloadReason) UnmarshalText(data []byte) error {
+	switch EmailPayloadReason(data) {
+	case EmailPayloadReasonProviderRefused:
+		*s = EmailPayloadReasonProviderRefused
+		return nil
+	case EmailPayloadReasonEgressDenied:
+		*s = EmailPayloadReasonEgressDenied
+		return nil
+	case EmailPayloadReasonSecretMissing:
+		*s = EmailPayloadReasonSecretMissing
+		return nil
+	case EmailPayloadReasonTimeout:
+		*s = EmailPayloadReasonTimeout
+		return nil
+	case EmailPayloadReasonConnectionFailed:
+		*s = EmailPayloadReasonConnectionFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type EmailPayloadTemplate string
+
+const (
+	EmailPayloadTemplateEmailVerification EmailPayloadTemplate = "email_verification"
+	EmailPayloadTemplatePasswordReset     EmailPayloadTemplate = "password_reset"
+	EmailPayloadTemplateInvitation        EmailPayloadTemplate = "invitation"
+)
+
+// AllValues returns all EmailPayloadTemplate values.
+func (EmailPayloadTemplate) AllValues() []EmailPayloadTemplate {
+	return []EmailPayloadTemplate{
+		EmailPayloadTemplateEmailVerification,
+		EmailPayloadTemplatePasswordReset,
+		EmailPayloadTemplateInvitation,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailPayloadTemplate) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailPayloadTemplateEmailVerification:
+		return []byte(s), nil
+	case EmailPayloadTemplatePasswordReset:
+		return []byte(s), nil
+	case EmailPayloadTemplateInvitation:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailPayloadTemplate) UnmarshalText(data []byte) error {
+	switch EmailPayloadTemplate(data) {
+	case EmailPayloadTemplateEmailVerification:
+		*s = EmailPayloadTemplateEmailVerification
+		return nil
+	case EmailPayloadTemplatePasswordReset:
+		*s = EmailPayloadTemplatePasswordReset
+		return nil
+	case EmailPayloadTemplateInvitation:
+		*s = EmailPayloadTemplateInvitation
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type EmailSentEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category EmailSentEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilEmailSentEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptEmailSentEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                       `json:"delegation_id"`
+	Grantor        OptString                       `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       EmailPayload     `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *EmailSentEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *EmailSentEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *EmailSentEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *EmailSentEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *EmailSentEvent) GetCategory() EmailSentEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *EmailSentEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *EmailSentEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *EmailSentEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *EmailSentEvent) GetActorType() OptNilEmailSentEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *EmailSentEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *EmailSentEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *EmailSentEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *EmailSentEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *EmailSentEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *EmailSentEvent) GetDelegationType() OptEmailSentEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *EmailSentEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *EmailSentEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *EmailSentEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *EmailSentEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *EmailSentEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *EmailSentEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *EmailSentEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *EmailSentEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *EmailSentEvent) GetPayload() EmailPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *EmailSentEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *EmailSentEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *EmailSentEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *EmailSentEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *EmailSentEvent) SetCategory(val EmailSentEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *EmailSentEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *EmailSentEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *EmailSentEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *EmailSentEvent) SetActorType(val OptNilEmailSentEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *EmailSentEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *EmailSentEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *EmailSentEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *EmailSentEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *EmailSentEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *EmailSentEvent) SetDelegationType(val OptEmailSentEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *EmailSentEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *EmailSentEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *EmailSentEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *EmailSentEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *EmailSentEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *EmailSentEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *EmailSentEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *EmailSentEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *EmailSentEvent) SetPayload(val EmailPayload) {
+	s.Payload = val
+}
+
+type EmailSentEventActorType string
+
+const (
+	EmailSentEventActorTypeHuman   EmailSentEventActorType = "human"
+	EmailSentEventActorTypeService EmailSentEventActorType = "service"
+	EmailSentEventActorTypeSystem  EmailSentEventActorType = "system"
+	EmailSentEventActorTypeAgent   EmailSentEventActorType = "agent"
+)
+
+// AllValues returns all EmailSentEventActorType values.
+func (EmailSentEventActorType) AllValues() []EmailSentEventActorType {
+	return []EmailSentEventActorType{
+		EmailSentEventActorTypeHuman,
+		EmailSentEventActorTypeService,
+		EmailSentEventActorTypeSystem,
+		EmailSentEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSentEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSentEventActorTypeHuman:
+		return []byte(s), nil
+	case EmailSentEventActorTypeService:
+		return []byte(s), nil
+	case EmailSentEventActorTypeSystem:
+		return []byte(s), nil
+	case EmailSentEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSentEventActorType) UnmarshalText(data []byte) error {
+	switch EmailSentEventActorType(data) {
+	case EmailSentEventActorTypeHuman:
+		*s = EmailSentEventActorTypeHuman
+		return nil
+	case EmailSentEventActorTypeService:
+		*s = EmailSentEventActorTypeService
+		return nil
+	case EmailSentEventActorTypeSystem:
+		*s = EmailSentEventActorTypeSystem
+		return nil
+	case EmailSentEventActorTypeAgent:
+		*s = EmailSentEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type EmailSentEventCategory string
+
+const (
+	EmailSentEventCategoryRequest EmailSentEventCategory = "request"
+	EmailSentEventCategoryAuth    EmailSentEventCategory = "auth"
+	EmailSentEventCategorySession EmailSentEventCategory = "session"
+	EmailSentEventCategoryAdmin   EmailSentEventCategory = "admin"
+	EmailSentEventCategoryEntity  EmailSentEventCategory = "entity"
+	EmailSentEventCategorySignal  EmailSentEventCategory = "signal"
+	EmailSentEventCategoryPolicy  EmailSentEventCategory = "policy"
+	EmailSentEventCategoryAuthz   EmailSentEventCategory = "authz"
+)
+
+// AllValues returns all EmailSentEventCategory values.
+func (EmailSentEventCategory) AllValues() []EmailSentEventCategory {
+	return []EmailSentEventCategory{
+		EmailSentEventCategoryRequest,
+		EmailSentEventCategoryAuth,
+		EmailSentEventCategorySession,
+		EmailSentEventCategoryAdmin,
+		EmailSentEventCategoryEntity,
+		EmailSentEventCategorySignal,
+		EmailSentEventCategoryPolicy,
+		EmailSentEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSentEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSentEventCategoryRequest:
+		return []byte(s), nil
+	case EmailSentEventCategoryAuth:
+		return []byte(s), nil
+	case EmailSentEventCategorySession:
+		return []byte(s), nil
+	case EmailSentEventCategoryAdmin:
+		return []byte(s), nil
+	case EmailSentEventCategoryEntity:
+		return []byte(s), nil
+	case EmailSentEventCategorySignal:
+		return []byte(s), nil
+	case EmailSentEventCategoryPolicy:
+		return []byte(s), nil
+	case EmailSentEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSentEventCategory) UnmarshalText(data []byte) error {
+	switch EmailSentEventCategory(data) {
+	case EmailSentEventCategoryRequest:
+		*s = EmailSentEventCategoryRequest
+		return nil
+	case EmailSentEventCategoryAuth:
+		*s = EmailSentEventCategoryAuth
+		return nil
+	case EmailSentEventCategorySession:
+		*s = EmailSentEventCategorySession
+		return nil
+	case EmailSentEventCategoryAdmin:
+		*s = EmailSentEventCategoryAdmin
+		return nil
+	case EmailSentEventCategoryEntity:
+		*s = EmailSentEventCategoryEntity
+		return nil
+	case EmailSentEventCategorySignal:
+		*s = EmailSentEventCategorySignal
+		return nil
+	case EmailSentEventCategoryPolicy:
+		*s = EmailSentEventCategoryPolicy
+		return nil
+	case EmailSentEventCategoryAuthz:
+		*s = EmailSentEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type EmailSentEventDelegationType string
+
+const (
+	EmailSentEventDelegationTypeDirect    EmailSentEventDelegationType = "direct"
+	EmailSentEventDelegationTypeDelegated EmailSentEventDelegationType = "delegated"
+	EmailSentEventDelegationTypePatShared EmailSentEventDelegationType = "pat_shared"
+	EmailSentEventDelegationTypeExchanged EmailSentEventDelegationType = "exchanged"
+)
+
+// AllValues returns all EmailSentEventDelegationType values.
+func (EmailSentEventDelegationType) AllValues() []EmailSentEventDelegationType {
+	return []EmailSentEventDelegationType{
+		EmailSentEventDelegationTypeDirect,
+		EmailSentEventDelegationTypeDelegated,
+		EmailSentEventDelegationTypePatShared,
+		EmailSentEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSentEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSentEventDelegationTypeDirect:
+		return []byte(s), nil
+	case EmailSentEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case EmailSentEventDelegationTypePatShared:
+		return []byte(s), nil
+	case EmailSentEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSentEventDelegationType) UnmarshalText(data []byte) error {
+	switch EmailSentEventDelegationType(data) {
+	case EmailSentEventDelegationTypeDirect:
+		*s = EmailSentEventDelegationTypeDirect
+		return nil
+	case EmailSentEventDelegationTypeDelegated:
+		*s = EmailSentEventDelegationTypeDelegated
+		return nil
+	case EmailSentEventDelegationTypePatShared:
+		*s = EmailSentEventDelegationTypePatShared
+		return nil
+	case EmailSentEventDelegationTypeExchanged:
+		*s = EmailSentEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the project sends mail: verification codes, password reset codes and invitations, through the
+// customer's own provider. It is the `email` entry of the login config that `applyLoginConfig`
+// (`PUT /login_config`) sets, stored as a new immutable revision.
+//
+// Secrets are `${{ NAME }}` references to secret variables (`setVariables`), read when a message is
+// sent, never values. A change is refused while a variable it names has no value or holds a plain
+// value.
+//
+// A project without `email`, and every unclaimed project whatever its login config says, sends
+// nothing: its messages land in its dev inbox, which `listDevMessages` (`GET /dev_inbox/messages`)
+// reads. Connections to the provider follow the server's egress policy, so a private or loopback host
+// is refused unless the operator allows it.
+// Ref: #
+type EmailSettings struct {
+	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
+	// autocompletes it. The server ignores it.
+	Schema OptString `json:"$schema"`
+	// `resend` sends through Resend's HTTP API with `api_key`; `smtp` through the server `smtp` names.
+	Provider EmailSettingsProvider `json:"provider"`
+	// The sender, as an address or `Name <address>`. The provider must accept it: for Resend, the domain
+	// must be verified there.
+	From string `json:"from"`
+	// `resend` only, and required there: the API key as a reference to a secret variable.
+	APIKey OptString `json:"api_key"`
+	// `smtp` only, and required there. Port 465 speaks TLS from the first byte; any other port must offer
+	// STARTTLS.
+	SMTP OptEmailSettingsSMTP `json:"smtp"`
+}
+
+// GetSchema returns the value of Schema.
+func (s *EmailSettings) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetProvider returns the value of Provider.
+func (s *EmailSettings) GetProvider() EmailSettingsProvider {
+	return s.Provider
+}
+
+// GetFrom returns the value of From.
+func (s *EmailSettings) GetFrom() string {
+	return s.From
+}
+
+// GetAPIKey returns the value of APIKey.
+func (s *EmailSettings) GetAPIKey() OptString {
+	return s.APIKey
+}
+
+// GetSMTP returns the value of SMTP.
+func (s *EmailSettings) GetSMTP() OptEmailSettingsSMTP {
+	return s.SMTP
+}
+
+// SetSchema sets the value of Schema.
+func (s *EmailSettings) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *EmailSettings) SetProvider(val EmailSettingsProvider) {
+	s.Provider = val
+}
+
+// SetFrom sets the value of From.
+func (s *EmailSettings) SetFrom(val string) {
+	s.From = val
+}
+
+// SetAPIKey sets the value of APIKey.
+func (s *EmailSettings) SetAPIKey(val OptString) {
+	s.APIKey = val
+}
+
+// SetSMTP sets the value of SMTP.
+func (s *EmailSettings) SetSMTP(val OptEmailSettingsSMTP) {
+	s.SMTP = val
+}
+
+// Merged schema.
+// Ref: #
+type EmailSettingsCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category EmailSettingsCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilEmailSettingsCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptEmailSettingsCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                `json:"correlation_id"`
+	Metadata      OptEventMetadata            `json:"metadata"`
+	Payload       EmailSettingsCreatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *EmailSettingsCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *EmailSettingsCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *EmailSettingsCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *EmailSettingsCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *EmailSettingsCreatedEvent) GetCategory() EmailSettingsCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *EmailSettingsCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *EmailSettingsCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *EmailSettingsCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *EmailSettingsCreatedEvent) GetActorType() OptNilEmailSettingsCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *EmailSettingsCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *EmailSettingsCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *EmailSettingsCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *EmailSettingsCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *EmailSettingsCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *EmailSettingsCreatedEvent) GetDelegationType() OptEmailSettingsCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *EmailSettingsCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *EmailSettingsCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *EmailSettingsCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *EmailSettingsCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *EmailSettingsCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *EmailSettingsCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *EmailSettingsCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *EmailSettingsCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *EmailSettingsCreatedEvent) GetPayload() EmailSettingsCreatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *EmailSettingsCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *EmailSettingsCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *EmailSettingsCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *EmailSettingsCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *EmailSettingsCreatedEvent) SetCategory(val EmailSettingsCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *EmailSettingsCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *EmailSettingsCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *EmailSettingsCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *EmailSettingsCreatedEvent) SetActorType(val OptNilEmailSettingsCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *EmailSettingsCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *EmailSettingsCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *EmailSettingsCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *EmailSettingsCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *EmailSettingsCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *EmailSettingsCreatedEvent) SetDelegationType(val OptEmailSettingsCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *EmailSettingsCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *EmailSettingsCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *EmailSettingsCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *EmailSettingsCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *EmailSettingsCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *EmailSettingsCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *EmailSettingsCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *EmailSettingsCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *EmailSettingsCreatedEvent) SetPayload(val EmailSettingsCreatedPayload) {
+	s.Payload = val
+}
+
+type EmailSettingsCreatedEventActorType string
+
+const (
+	EmailSettingsCreatedEventActorTypeHuman   EmailSettingsCreatedEventActorType = "human"
+	EmailSettingsCreatedEventActorTypeService EmailSettingsCreatedEventActorType = "service"
+	EmailSettingsCreatedEventActorTypeSystem  EmailSettingsCreatedEventActorType = "system"
+	EmailSettingsCreatedEventActorTypeAgent   EmailSettingsCreatedEventActorType = "agent"
+)
+
+// AllValues returns all EmailSettingsCreatedEventActorType values.
+func (EmailSettingsCreatedEventActorType) AllValues() []EmailSettingsCreatedEventActorType {
+	return []EmailSettingsCreatedEventActorType{
+		EmailSettingsCreatedEventActorTypeHuman,
+		EmailSettingsCreatedEventActorTypeService,
+		EmailSettingsCreatedEventActorTypeSystem,
+		EmailSettingsCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSettingsCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSettingsCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventActorTypeService:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSettingsCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch EmailSettingsCreatedEventActorType(data) {
+	case EmailSettingsCreatedEventActorTypeHuman:
+		*s = EmailSettingsCreatedEventActorTypeHuman
+		return nil
+	case EmailSettingsCreatedEventActorTypeService:
+		*s = EmailSettingsCreatedEventActorTypeService
+		return nil
+	case EmailSettingsCreatedEventActorTypeSystem:
+		*s = EmailSettingsCreatedEventActorTypeSystem
+		return nil
+	case EmailSettingsCreatedEventActorTypeAgent:
+		*s = EmailSettingsCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type EmailSettingsCreatedEventCategory string
+
+const (
+	EmailSettingsCreatedEventCategoryRequest EmailSettingsCreatedEventCategory = "request"
+	EmailSettingsCreatedEventCategoryAuth    EmailSettingsCreatedEventCategory = "auth"
+	EmailSettingsCreatedEventCategorySession EmailSettingsCreatedEventCategory = "session"
+	EmailSettingsCreatedEventCategoryAdmin   EmailSettingsCreatedEventCategory = "admin"
+	EmailSettingsCreatedEventCategoryEntity  EmailSettingsCreatedEventCategory = "entity"
+	EmailSettingsCreatedEventCategorySignal  EmailSettingsCreatedEventCategory = "signal"
+	EmailSettingsCreatedEventCategoryPolicy  EmailSettingsCreatedEventCategory = "policy"
+	EmailSettingsCreatedEventCategoryAuthz   EmailSettingsCreatedEventCategory = "authz"
+)
+
+// AllValues returns all EmailSettingsCreatedEventCategory values.
+func (EmailSettingsCreatedEventCategory) AllValues() []EmailSettingsCreatedEventCategory {
+	return []EmailSettingsCreatedEventCategory{
+		EmailSettingsCreatedEventCategoryRequest,
+		EmailSettingsCreatedEventCategoryAuth,
+		EmailSettingsCreatedEventCategorySession,
+		EmailSettingsCreatedEventCategoryAdmin,
+		EmailSettingsCreatedEventCategoryEntity,
+		EmailSettingsCreatedEventCategorySignal,
+		EmailSettingsCreatedEventCategoryPolicy,
+		EmailSettingsCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSettingsCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSettingsCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategorySession:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategorySignal:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSettingsCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch EmailSettingsCreatedEventCategory(data) {
+	case EmailSettingsCreatedEventCategoryRequest:
+		*s = EmailSettingsCreatedEventCategoryRequest
+		return nil
+	case EmailSettingsCreatedEventCategoryAuth:
+		*s = EmailSettingsCreatedEventCategoryAuth
+		return nil
+	case EmailSettingsCreatedEventCategorySession:
+		*s = EmailSettingsCreatedEventCategorySession
+		return nil
+	case EmailSettingsCreatedEventCategoryAdmin:
+		*s = EmailSettingsCreatedEventCategoryAdmin
+		return nil
+	case EmailSettingsCreatedEventCategoryEntity:
+		*s = EmailSettingsCreatedEventCategoryEntity
+		return nil
+	case EmailSettingsCreatedEventCategorySignal:
+		*s = EmailSettingsCreatedEventCategorySignal
+		return nil
+	case EmailSettingsCreatedEventCategoryPolicy:
+		*s = EmailSettingsCreatedEventCategoryPolicy
+		return nil
+	case EmailSettingsCreatedEventCategoryAuthz:
+		*s = EmailSettingsCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type EmailSettingsCreatedEventDelegationType string
+
+const (
+	EmailSettingsCreatedEventDelegationTypeDirect    EmailSettingsCreatedEventDelegationType = "direct"
+	EmailSettingsCreatedEventDelegationTypeDelegated EmailSettingsCreatedEventDelegationType = "delegated"
+	EmailSettingsCreatedEventDelegationTypePatShared EmailSettingsCreatedEventDelegationType = "pat_shared"
+	EmailSettingsCreatedEventDelegationTypeExchanged EmailSettingsCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all EmailSettingsCreatedEventDelegationType values.
+func (EmailSettingsCreatedEventDelegationType) AllValues() []EmailSettingsCreatedEventDelegationType {
+	return []EmailSettingsCreatedEventDelegationType{
+		EmailSettingsCreatedEventDelegationTypeDirect,
+		EmailSettingsCreatedEventDelegationTypeDelegated,
+		EmailSettingsCreatedEventDelegationTypePatShared,
+		EmailSettingsCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSettingsCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSettingsCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case EmailSettingsCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSettingsCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch EmailSettingsCreatedEventDelegationType(data) {
+	case EmailSettingsCreatedEventDelegationTypeDirect:
+		*s = EmailSettingsCreatedEventDelegationTypeDirect
+		return nil
+	case EmailSettingsCreatedEventDelegationTypeDelegated:
+		*s = EmailSettingsCreatedEventDelegationTypeDelegated
+		return nil
+	case EmailSettingsCreatedEventDelegationTypePatShared:
+		*s = EmailSettingsCreatedEventDelegationTypePatShared
+		return nil
+	case EmailSettingsCreatedEventDelegationTypeExchanged:
+		*s = EmailSettingsCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `email_settings.created`: how the project sends mail. Secrets are references to
+// variables and never appear.
+// Ref: #
+type EmailSettingsCreatedPayload struct {
+	Provider EmailSettingsCreatedPayloadProvider `json:"provider"`
+	From     string                              `json:"from"`
+	SMTPHost OptString                           `json:"smtp_host"`
+	SMTPPort OptInt                              `json:"smtp_port"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *EmailSettingsCreatedPayload) GetProvider() EmailSettingsCreatedPayloadProvider {
+	return s.Provider
+}
+
+// GetFrom returns the value of From.
+func (s *EmailSettingsCreatedPayload) GetFrom() string {
+	return s.From
+}
+
+// GetSMTPHost returns the value of SMTPHost.
+func (s *EmailSettingsCreatedPayload) GetSMTPHost() OptString {
+	return s.SMTPHost
+}
+
+// GetSMTPPort returns the value of SMTPPort.
+func (s *EmailSettingsCreatedPayload) GetSMTPPort() OptInt {
+	return s.SMTPPort
+}
+
+// SetProvider sets the value of Provider.
+func (s *EmailSettingsCreatedPayload) SetProvider(val EmailSettingsCreatedPayloadProvider) {
+	s.Provider = val
+}
+
+// SetFrom sets the value of From.
+func (s *EmailSettingsCreatedPayload) SetFrom(val string) {
+	s.From = val
+}
+
+// SetSMTPHost sets the value of SMTPHost.
+func (s *EmailSettingsCreatedPayload) SetSMTPHost(val OptString) {
+	s.SMTPHost = val
+}
+
+// SetSMTPPort sets the value of SMTPPort.
+func (s *EmailSettingsCreatedPayload) SetSMTPPort(val OptInt) {
+	s.SMTPPort = val
+}
+
+type EmailSettingsCreatedPayloadProvider string
+
+const (
+	EmailSettingsCreatedPayloadProviderResend EmailSettingsCreatedPayloadProvider = "resend"
+	EmailSettingsCreatedPayloadProviderSMTP   EmailSettingsCreatedPayloadProvider = "smtp"
+)
+
+// AllValues returns all EmailSettingsCreatedPayloadProvider values.
+func (EmailSettingsCreatedPayloadProvider) AllValues() []EmailSettingsCreatedPayloadProvider {
+	return []EmailSettingsCreatedPayloadProvider{
+		EmailSettingsCreatedPayloadProviderResend,
+		EmailSettingsCreatedPayloadProviderSMTP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSettingsCreatedPayloadProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSettingsCreatedPayloadProviderResend:
+		return []byte(s), nil
+	case EmailSettingsCreatedPayloadProviderSMTP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSettingsCreatedPayloadProvider) UnmarshalText(data []byte) error {
+	switch EmailSettingsCreatedPayloadProvider(data) {
+	case EmailSettingsCreatedPayloadProviderResend:
+		*s = EmailSettingsCreatedPayloadProviderResend
+		return nil
+	case EmailSettingsCreatedPayloadProviderSMTP:
+		*s = EmailSettingsCreatedPayloadProviderSMTP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// `resend` sends through Resend's HTTP API with `api_key`; `smtp` through the server `smtp` names.
+type EmailSettingsProvider string
+
+const (
+	EmailSettingsProviderResend EmailSettingsProvider = "resend"
+	EmailSettingsProviderSMTP   EmailSettingsProvider = "smtp"
+)
+
+// AllValues returns all EmailSettingsProvider values.
+func (EmailSettingsProvider) AllValues() []EmailSettingsProvider {
+	return []EmailSettingsProvider{
+		EmailSettingsProviderResend,
+		EmailSettingsProviderSMTP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSettingsProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSettingsProviderResend:
+		return []byte(s), nil
+	case EmailSettingsProviderSMTP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSettingsProvider) UnmarshalText(data []byte) error {
+	switch EmailSettingsProvider(data) {
+	case EmailSettingsProviderResend:
+		*s = EmailSettingsProviderResend
+		return nil
+	case EmailSettingsProviderSMTP:
+		*s = EmailSettingsProviderSMTP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// `smtp` only, and required there. Port 465 speaks TLS from the first byte; any other port must offer
+// STARTTLS.
+type EmailSettingsSMTP struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	// The user name as a reference to a secret variable; with `password` or not at all.
+	Username OptString `json:"username"`
+	// The password as a reference to a secret variable; with `username` or not at all.
+	Password OptString `json:"password"`
+}
+
+// GetHost returns the value of Host.
+func (s *EmailSettingsSMTP) GetHost() string {
+	return s.Host
+}
+
+// GetPort returns the value of Port.
+func (s *EmailSettingsSMTP) GetPort() int {
+	return s.Port
+}
+
+// GetUsername returns the value of Username.
+func (s *EmailSettingsSMTP) GetUsername() OptString {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *EmailSettingsSMTP) GetPassword() OptString {
+	return s.Password
+}
+
+// SetHost sets the value of Host.
+func (s *EmailSettingsSMTP) SetHost(val string) {
+	s.Host = val
+}
+
+// SetPort sets the value of Port.
+func (s *EmailSettingsSMTP) SetPort(val int) {
+	s.Port = val
+}
+
+// SetUsername sets the value of Username.
+func (s *EmailSettingsSMTP) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *EmailSettingsSMTP) SetPassword(val OptString) {
+	s.Password = val
 }
 
 // Empty payload for event types with no typed fields, for example `project.deleted`, `user.deleted`
@@ -48736,6 +51085,9 @@ type Event struct {
 	DeploymentCreatedEvent              DeploymentCreatedEvent
 	DestinationCreatedEvent             DestinationCreatedEvent
 	DestinationDeletedEvent             DestinationDeletedEvent
+	EmailFailedEvent                    EmailFailedEvent
+	EmailSentEvent                      EmailSentEvent
+	EmailSettingsCreatedEvent           EmailSettingsCreatedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                 FlowdefCreatedEvent
@@ -48824,6 +51176,9 @@ const (
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
 	DestinationCreatedEventEvent             EventType = "destination.created"
 	DestinationDeletedEventEvent             EventType = "destination.deleted"
+	EmailFailedEventEvent                    EventType = "email.failed"
+	EmailSentEventEvent                      EventType = "email.sent"
+	EmailSettingsCreatedEventEvent           EventType = "email_settings.created"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
@@ -48996,6 +51351,15 @@ func (s Event) IsDestinationCreatedEvent() bool { return s.Type == DestinationCr
 
 // IsDestinationDeletedEvent reports whether Event is DestinationDeletedEvent.
 func (s Event) IsDestinationDeletedEvent() bool { return s.Type == DestinationDeletedEventEvent }
+
+// IsEmailFailedEvent reports whether Event is EmailFailedEvent.
+func (s Event) IsEmailFailedEvent() bool { return s.Type == EmailFailedEventEvent }
+
+// IsEmailSentEvent reports whether Event is EmailSentEvent.
+func (s Event) IsEmailSentEvent() bool { return s.Type == EmailSentEventEvent }
+
+// IsEmailSettingsCreatedEvent reports whether Event is EmailSettingsCreatedEvent.
+func (s Event) IsEmailSettingsCreatedEvent() bool { return s.Type == EmailSettingsCreatedEventEvent }
 
 // IsFlowSignupChallengeConsumedEvent reports whether Event is FlowSignupChallengeConsumedEvent.
 func (s Event) IsFlowSignupChallengeConsumedEvent() bool {
@@ -49929,6 +52293,69 @@ func (s Event) GetDestinationDeletedEvent() (v DestinationDeletedEvent, ok bool)
 func NewDestinationDeletedEventEvent(v DestinationDeletedEvent) Event {
 	var s Event
 	s.SetDestinationDeletedEvent(v)
+	return s
+}
+
+// SetEmailFailedEvent sets Event to EmailFailedEvent.
+func (s *Event) SetEmailFailedEvent(v EmailFailedEvent) {
+	s.Type = EmailFailedEventEvent
+	s.EmailFailedEvent = v
+}
+
+// GetEmailFailedEvent returns EmailFailedEvent and true boolean if Event is EmailFailedEvent.
+func (s Event) GetEmailFailedEvent() (v EmailFailedEvent, ok bool) {
+	if !s.IsEmailFailedEvent() {
+		return v, false
+	}
+	return s.EmailFailedEvent, true
+}
+
+// NewEmailFailedEventEvent returns new Event from EmailFailedEvent.
+func NewEmailFailedEventEvent(v EmailFailedEvent) Event {
+	var s Event
+	s.SetEmailFailedEvent(v)
+	return s
+}
+
+// SetEmailSentEvent sets Event to EmailSentEvent.
+func (s *Event) SetEmailSentEvent(v EmailSentEvent) {
+	s.Type = EmailSentEventEvent
+	s.EmailSentEvent = v
+}
+
+// GetEmailSentEvent returns EmailSentEvent and true boolean if Event is EmailSentEvent.
+func (s Event) GetEmailSentEvent() (v EmailSentEvent, ok bool) {
+	if !s.IsEmailSentEvent() {
+		return v, false
+	}
+	return s.EmailSentEvent, true
+}
+
+// NewEmailSentEventEvent returns new Event from EmailSentEvent.
+func NewEmailSentEventEvent(v EmailSentEvent) Event {
+	var s Event
+	s.SetEmailSentEvent(v)
+	return s
+}
+
+// SetEmailSettingsCreatedEvent sets Event to EmailSettingsCreatedEvent.
+func (s *Event) SetEmailSettingsCreatedEvent(v EmailSettingsCreatedEvent) {
+	s.Type = EmailSettingsCreatedEventEvent
+	s.EmailSettingsCreatedEvent = v
+}
+
+// GetEmailSettingsCreatedEvent returns EmailSettingsCreatedEvent and true boolean if Event is EmailSettingsCreatedEvent.
+func (s Event) GetEmailSettingsCreatedEvent() (v EmailSettingsCreatedEvent, ok bool) {
+	if !s.IsEmailSettingsCreatedEvent() {
+		return v, false
+	}
+	return s.EmailSettingsCreatedEvent, true
+}
+
+// NewEmailSettingsCreatedEventEvent returns new Event from EmailSettingsCreatedEvent.
+func NewEmailSettingsCreatedEventEvent(v EmailSettingsCreatedEvent) Event {
+	var s Event
+	s.SetEmailSettingsCreatedEvent(v)
 	return s
 }
 
@@ -81615,6 +84042,302 @@ func (s *ListDestinationsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListDestinationsResponse) listDestinationsRes() {}
 
+// ListDevMessagesErrorResponse represents sum type.
+type ListDevMessagesErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   ListDevMessagesErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	DevmsgNotFound         DevmsgNotFound
+	DevmsgPermissionDenied DevmsgPermissionDenied
+	Internal               Internal
+	NotImplemented         NotImplemented
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
+}
+
+// ListDevMessagesErrorResponseType is oneOf type of ListDevMessagesErrorResponse.
+type ListDevMessagesErrorResponseType string
+
+// Possible values for ListDevMessagesErrorResponseType.
+const (
+	AuthScopeInsufficientListDevMessagesErrorResponse  ListDevMessagesErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListDevMessagesErrorResponse       ListDevMessagesErrorResponseType = "auth.unauthorized"
+	DevmsgNotFoundListDevMessagesErrorResponse         ListDevMessagesErrorResponseType = "devmsg.not_found"
+	DevmsgPermissionDeniedListDevMessagesErrorResponse ListDevMessagesErrorResponseType = "devmsg.permission_denied"
+	InternalListDevMessagesErrorResponse               ListDevMessagesErrorResponseType = "internal"
+	NotImplementedListDevMessagesErrorResponse         ListDevMessagesErrorResponseType = "not_implemented"
+	ReqInvalidListDevMessagesErrorResponse             ListDevMessagesErrorResponseType = "req.invalid"
+	UnavailableListDevMessagesErrorResponse            ListDevMessagesErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListDevMessagesErrorResponse is AuthScopeInsufficient.
+func (s ListDevMessagesErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListDevMessagesErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListDevMessagesErrorResponse is AuthUnauthorized.
+func (s ListDevMessagesErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListDevMessagesErrorResponse
+}
+
+// IsDevmsgNotFound reports whether ListDevMessagesErrorResponse is DevmsgNotFound.
+func (s ListDevMessagesErrorResponse) IsDevmsgNotFound() bool {
+	return s.Type == DevmsgNotFoundListDevMessagesErrorResponse
+}
+
+// IsDevmsgPermissionDenied reports whether ListDevMessagesErrorResponse is DevmsgPermissionDenied.
+func (s ListDevMessagesErrorResponse) IsDevmsgPermissionDenied() bool {
+	return s.Type == DevmsgPermissionDeniedListDevMessagesErrorResponse
+}
+
+// IsInternal reports whether ListDevMessagesErrorResponse is Internal.
+func (s ListDevMessagesErrorResponse) IsInternal() bool {
+	return s.Type == InternalListDevMessagesErrorResponse
+}
+
+// IsNotImplemented reports whether ListDevMessagesErrorResponse is NotImplemented.
+func (s ListDevMessagesErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListDevMessagesErrorResponse
+}
+
+// IsReqInvalid reports whether ListDevMessagesErrorResponse is ReqInvalid.
+func (s ListDevMessagesErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListDevMessagesErrorResponse
+}
+
+// IsUnavailable reports whether ListDevMessagesErrorResponse is Unavailable.
+func (s ListDevMessagesErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListDevMessagesErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListDevMessagesErrorResponse to AuthScopeInsufficient.
+func (s *ListDevMessagesErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListDevMessagesErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDevMessagesErrorResponse is AuthScopeInsufficient.
+func (s ListDevMessagesErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListDevMessagesErrorResponse(v AuthScopeInsufficient) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListDevMessagesErrorResponse to AuthUnauthorized.
+func (s *ListDevMessagesErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListDevMessagesErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListDevMessagesErrorResponse is AuthUnauthorized.
+func (s ListDevMessagesErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListDevMessagesErrorResponse(v AuthUnauthorized) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDevmsgNotFound sets ListDevMessagesErrorResponse to DevmsgNotFound.
+func (s *ListDevMessagesErrorResponse) SetDevmsgNotFound(v DevmsgNotFound) {
+	s.Type = DevmsgNotFoundListDevMessagesErrorResponse
+	s.DevmsgNotFound = v
+}
+
+// GetDevmsgNotFound returns DevmsgNotFound and true boolean if ListDevMessagesErrorResponse is DevmsgNotFound.
+func (s ListDevMessagesErrorResponse) GetDevmsgNotFound() (v DevmsgNotFound, ok bool) {
+	if !s.IsDevmsgNotFound() {
+		return v, false
+	}
+	return s.DevmsgNotFound, true
+}
+
+// NewDevmsgNotFoundListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from DevmsgNotFound.
+func NewDevmsgNotFoundListDevMessagesErrorResponse(v DevmsgNotFound) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetDevmsgNotFound(v)
+	return s
+}
+
+// SetDevmsgPermissionDenied sets ListDevMessagesErrorResponse to DevmsgPermissionDenied.
+func (s *ListDevMessagesErrorResponse) SetDevmsgPermissionDenied(v DevmsgPermissionDenied) {
+	s.Type = DevmsgPermissionDeniedListDevMessagesErrorResponse
+	s.DevmsgPermissionDenied = v
+}
+
+// GetDevmsgPermissionDenied returns DevmsgPermissionDenied and true boolean if ListDevMessagesErrorResponse is DevmsgPermissionDenied.
+func (s ListDevMessagesErrorResponse) GetDevmsgPermissionDenied() (v DevmsgPermissionDenied, ok bool) {
+	if !s.IsDevmsgPermissionDenied() {
+		return v, false
+	}
+	return s.DevmsgPermissionDenied, true
+}
+
+// NewDevmsgPermissionDeniedListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from DevmsgPermissionDenied.
+func NewDevmsgPermissionDeniedListDevMessagesErrorResponse(v DevmsgPermissionDenied) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetDevmsgPermissionDenied(v)
+	return s
+}
+
+// SetInternal sets ListDevMessagesErrorResponse to Internal.
+func (s *ListDevMessagesErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListDevMessagesErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListDevMessagesErrorResponse is Internal.
+func (s ListDevMessagesErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from Internal.
+func NewInternalListDevMessagesErrorResponse(v Internal) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListDevMessagesErrorResponse to NotImplemented.
+func (s *ListDevMessagesErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListDevMessagesErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListDevMessagesErrorResponse is NotImplemented.
+func (s ListDevMessagesErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from NotImplemented.
+func NewNotImplementedListDevMessagesErrorResponse(v NotImplemented) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListDevMessagesErrorResponse to ReqInvalid.
+func (s *ListDevMessagesErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListDevMessagesErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListDevMessagesErrorResponse is ReqInvalid.
+func (s ListDevMessagesErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from ReqInvalid.
+func NewReqInvalidListDevMessagesErrorResponse(v ReqInvalid) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ListDevMessagesErrorResponse to Unavailable.
+func (s *ListDevMessagesErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListDevMessagesErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListDevMessagesErrorResponse is Unavailable.
+func (s ListDevMessagesErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from Unavailable.
+func NewUnavailableListDevMessagesErrorResponse(v Unavailable) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListDevMessagesErrorResponseStatusCode wraps ListDevMessagesErrorResponse with StatusCode.
+type ListDevMessagesErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListDevMessagesErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListDevMessagesErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListDevMessagesErrorResponseStatusCode) GetResponse() ListDevMessagesErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListDevMessagesErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListDevMessagesErrorResponseStatusCode) SetResponse(val ListDevMessagesErrorResponse) {
+	s.Response = val
+}
+
+func (*ListDevMessagesErrorResponseStatusCode) listDevMessagesRes() {}
+
+// A page of the project's dev inbox, newest first.
+// Ref: #
+type ListDevMessagesResponse struct {
+	Messages []DevMessage `json:"messages"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetMessages returns the value of Messages.
+func (s *ListDevMessagesResponse) GetMessages() []DevMessage {
+	return s.Messages
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListDevMessagesResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetMessages sets the value of Messages.
+func (s *ListDevMessagesResponse) SetMessages(val []DevMessage) {
+	s.Messages = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListDevMessagesResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*ListDevMessagesResponse) listDevMessagesRes() {}
+
 type ListEventsBadRequest ErrorDetails
 
 func (*ListEventsBadRequest) listEventsRes() {}
@@ -94262,6 +96985,52 @@ func (o OptConsentNotFoundDetails) Or(d ConsentNotFoundDetails) ConsentNotFoundD
 	return d
 }
 
+// NewOptCreateInvitationProjectMemberResponseEmailDelivery returns new OptCreateInvitationProjectMemberResponseEmailDelivery with value set to v.
+func NewOptCreateInvitationProjectMemberResponseEmailDelivery(v CreateInvitationProjectMemberResponseEmailDelivery) OptCreateInvitationProjectMemberResponseEmailDelivery {
+	return OptCreateInvitationProjectMemberResponseEmailDelivery{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateInvitationProjectMemberResponseEmailDelivery is optional CreateInvitationProjectMemberResponseEmailDelivery.
+type OptCreateInvitationProjectMemberResponseEmailDelivery struct {
+	Value CreateInvitationProjectMemberResponseEmailDelivery
+	Set   bool
+}
+
+// IsSet returns true if OptCreateInvitationProjectMemberResponseEmailDelivery was set.
+func (o OptCreateInvitationProjectMemberResponseEmailDelivery) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateInvitationProjectMemberResponseEmailDelivery) Reset() {
+	var v CreateInvitationProjectMemberResponseEmailDelivery
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateInvitationProjectMemberResponseEmailDelivery) SetTo(v CreateInvitationProjectMemberResponseEmailDelivery) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateInvitationProjectMemberResponseEmailDelivery) Get() (v CreateInvitationProjectMemberResponseEmailDelivery, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateInvitationProjectMemberResponseEmailDelivery) Or(d CreateInvitationProjectMemberResponseEmailDelivery) CreateInvitationProjectMemberResponseEmailDelivery {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateSessionRequestUserAgent returns new OptCreateSessionRequestUserAgent with value set to v.
 func NewOptCreateSessionRequestUserAgent(v CreateSessionRequestUserAgent) OptCreateSessionRequestUserAgent {
 	return OptCreateSessionRequestUserAgent{
@@ -95044,6 +97813,98 @@ func (o OptDestinationDeletedEventDelegationType) Or(d DestinationDeletedEventDe
 	return d
 }
 
+// NewOptDevmsgNotFoundDetails returns new OptDevmsgNotFoundDetails with value set to v.
+func NewOptDevmsgNotFoundDetails(v DevmsgNotFoundDetails) OptDevmsgNotFoundDetails {
+	return OptDevmsgNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDevmsgNotFoundDetails is optional DevmsgNotFoundDetails.
+type OptDevmsgNotFoundDetails struct {
+	Value DevmsgNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDevmsgNotFoundDetails was set.
+func (o OptDevmsgNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDevmsgNotFoundDetails) Reset() {
+	var v DevmsgNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDevmsgNotFoundDetails) SetTo(v DevmsgNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDevmsgNotFoundDetails) Get() (v DevmsgNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDevmsgNotFoundDetails) Or(d DevmsgNotFoundDetails) DevmsgNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDevmsgPermissionDeniedDetails returns new OptDevmsgPermissionDeniedDetails with value set to v.
+func NewOptDevmsgPermissionDeniedDetails(v DevmsgPermissionDeniedDetails) OptDevmsgPermissionDeniedDetails {
+	return OptDevmsgPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDevmsgPermissionDeniedDetails is optional DevmsgPermissionDeniedDetails.
+type OptDevmsgPermissionDeniedDetails struct {
+	Value DevmsgPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDevmsgPermissionDeniedDetails was set.
+func (o OptDevmsgPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDevmsgPermissionDeniedDetails) Reset() {
+	var v DevmsgPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDevmsgPermissionDeniedDetails) SetTo(v DevmsgPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDevmsgPermissionDeniedDetails) Get() (v DevmsgPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDevmsgPermissionDeniedDetails) Or(d DevmsgPermissionDeniedDetails) DevmsgPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDlgInvalidDetails returns new OptDlgInvalidDetails with value set to v.
 func NewOptDlgInvalidDetails(v DlgInvalidDetails) OptDlgInvalidDetails {
 	return OptDlgInvalidDetails{
@@ -95452,6 +98313,282 @@ func (o OptDuration) Get() (v ogenx.ISODuration, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDuration) Or(d ogenx.ISODuration) ogenx.ISODuration {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailFailedEventDelegationType returns new OptEmailFailedEventDelegationType with value set to v.
+func NewOptEmailFailedEventDelegationType(v EmailFailedEventDelegationType) OptEmailFailedEventDelegationType {
+	return OptEmailFailedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailFailedEventDelegationType is optional EmailFailedEventDelegationType.
+type OptEmailFailedEventDelegationType struct {
+	Value EmailFailedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptEmailFailedEventDelegationType was set.
+func (o OptEmailFailedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailFailedEventDelegationType) Reset() {
+	var v EmailFailedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailFailedEventDelegationType) SetTo(v EmailFailedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailFailedEventDelegationType) Get() (v EmailFailedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailFailedEventDelegationType) Or(d EmailFailedEventDelegationType) EmailFailedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailPayloadReason returns new OptEmailPayloadReason with value set to v.
+func NewOptEmailPayloadReason(v EmailPayloadReason) OptEmailPayloadReason {
+	return OptEmailPayloadReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailPayloadReason is optional EmailPayloadReason.
+type OptEmailPayloadReason struct {
+	Value EmailPayloadReason
+	Set   bool
+}
+
+// IsSet returns true if OptEmailPayloadReason was set.
+func (o OptEmailPayloadReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailPayloadReason) Reset() {
+	var v EmailPayloadReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailPayloadReason) SetTo(v EmailPayloadReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailPayloadReason) Get() (v EmailPayloadReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailPayloadReason) Or(d EmailPayloadReason) EmailPayloadReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailSentEventDelegationType returns new OptEmailSentEventDelegationType with value set to v.
+func NewOptEmailSentEventDelegationType(v EmailSentEventDelegationType) OptEmailSentEventDelegationType {
+	return OptEmailSentEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailSentEventDelegationType is optional EmailSentEventDelegationType.
+type OptEmailSentEventDelegationType struct {
+	Value EmailSentEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptEmailSentEventDelegationType was set.
+func (o OptEmailSentEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailSentEventDelegationType) Reset() {
+	var v EmailSentEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailSentEventDelegationType) SetTo(v EmailSentEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailSentEventDelegationType) Get() (v EmailSentEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailSentEventDelegationType) Or(d EmailSentEventDelegationType) EmailSentEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailSettings returns new OptEmailSettings with value set to v.
+func NewOptEmailSettings(v EmailSettings) OptEmailSettings {
+	return OptEmailSettings{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailSettings is optional EmailSettings.
+type OptEmailSettings struct {
+	Value EmailSettings
+	Set   bool
+}
+
+// IsSet returns true if OptEmailSettings was set.
+func (o OptEmailSettings) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailSettings) Reset() {
+	var v EmailSettings
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailSettings) SetTo(v EmailSettings) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailSettings) Get() (v EmailSettings, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailSettings) Or(d EmailSettings) EmailSettings {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailSettingsCreatedEventDelegationType returns new OptEmailSettingsCreatedEventDelegationType with value set to v.
+func NewOptEmailSettingsCreatedEventDelegationType(v EmailSettingsCreatedEventDelegationType) OptEmailSettingsCreatedEventDelegationType {
+	return OptEmailSettingsCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailSettingsCreatedEventDelegationType is optional EmailSettingsCreatedEventDelegationType.
+type OptEmailSettingsCreatedEventDelegationType struct {
+	Value EmailSettingsCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptEmailSettingsCreatedEventDelegationType was set.
+func (o OptEmailSettingsCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailSettingsCreatedEventDelegationType) Reset() {
+	var v EmailSettingsCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailSettingsCreatedEventDelegationType) SetTo(v EmailSettingsCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailSettingsCreatedEventDelegationType) Get() (v EmailSettingsCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailSettingsCreatedEventDelegationType) Or(d EmailSettingsCreatedEventDelegationType) EmailSettingsCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailSettingsSMTP returns new OptEmailSettingsSMTP with value set to v.
+func NewOptEmailSettingsSMTP(v EmailSettingsSMTP) OptEmailSettingsSMTP {
+	return OptEmailSettingsSMTP{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailSettingsSMTP is optional EmailSettingsSMTP.
+type OptEmailSettingsSMTP struct {
+	Value EmailSettingsSMTP
+	Set   bool
+}
+
+// IsSet returns true if OptEmailSettingsSMTP was set.
+func (o OptEmailSettingsSMTP) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailSettingsSMTP) Reset() {
+	var v EmailSettingsSMTP
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailSettingsSMTP) SetTo(v EmailSettingsSMTP) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailSettingsSMTP) Get() (v EmailSettingsSMTP, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailSettingsSMTP) Or(d EmailSettingsSMTP) EmailSettingsSMTP {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -103920,6 +107057,210 @@ func (o OptNilDestinationDeletedEventActorType) Get() (v DestinationDeletedEvent
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilDestinationDeletedEventActorType) Or(d DestinationDeletedEventActorType) DestinationDeletedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilEmailFailedEventActorType returns new OptNilEmailFailedEventActorType with value set to v.
+func NewOptNilEmailFailedEventActorType(v EmailFailedEventActorType) OptNilEmailFailedEventActorType {
+	return OptNilEmailFailedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilEmailFailedEventActorType is optional nullable EmailFailedEventActorType.
+type OptNilEmailFailedEventActorType struct {
+	Value EmailFailedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilEmailFailedEventActorType was set.
+func (o OptNilEmailFailedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilEmailFailedEventActorType) Reset() {
+	var v EmailFailedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilEmailFailedEventActorType) SetTo(v EmailFailedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilEmailFailedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilEmailFailedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v EmailFailedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilEmailFailedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilEmailFailedEventActorType) Get() (v EmailFailedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilEmailFailedEventActorType) Or(d EmailFailedEventActorType) EmailFailedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilEmailSentEventActorType returns new OptNilEmailSentEventActorType with value set to v.
+func NewOptNilEmailSentEventActorType(v EmailSentEventActorType) OptNilEmailSentEventActorType {
+	return OptNilEmailSentEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilEmailSentEventActorType is optional nullable EmailSentEventActorType.
+type OptNilEmailSentEventActorType struct {
+	Value EmailSentEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilEmailSentEventActorType was set.
+func (o OptNilEmailSentEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilEmailSentEventActorType) Reset() {
+	var v EmailSentEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilEmailSentEventActorType) SetTo(v EmailSentEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilEmailSentEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilEmailSentEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v EmailSentEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilEmailSentEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilEmailSentEventActorType) Get() (v EmailSentEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilEmailSentEventActorType) Or(d EmailSentEventActorType) EmailSentEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilEmailSettingsCreatedEventActorType returns new OptNilEmailSettingsCreatedEventActorType with value set to v.
+func NewOptNilEmailSettingsCreatedEventActorType(v EmailSettingsCreatedEventActorType) OptNilEmailSettingsCreatedEventActorType {
+	return OptNilEmailSettingsCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilEmailSettingsCreatedEventActorType is optional nullable EmailSettingsCreatedEventActorType.
+type OptNilEmailSettingsCreatedEventActorType struct {
+	Value EmailSettingsCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilEmailSettingsCreatedEventActorType was set.
+func (o OptNilEmailSettingsCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilEmailSettingsCreatedEventActorType) Reset() {
+	var v EmailSettingsCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilEmailSettingsCreatedEventActorType) SetTo(v EmailSettingsCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilEmailSettingsCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilEmailSettingsCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v EmailSettingsCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilEmailSettingsCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilEmailSettingsCreatedEventActorType) Get() (v EmailSettingsCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilEmailSettingsCreatedEventActorType) Or(d EmailSettingsCreatedEventActorType) EmailSettingsCreatedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -130946,6 +134287,7 @@ const (
 	ReleasePointerKindPolicy         ReleasePointerKind = "policy"
 	ReleasePointerKindOAuth          ReleasePointerKind = "oauth"
 	ReleasePointerKindApplication    ReleasePointerKind = "application"
+	ReleasePointerKindEmail          ReleasePointerKind = "email"
 	ReleasePointerKindAuthorization  ReleasePointerKind = "authorization"
 )
 
@@ -130959,6 +134301,7 @@ func (ReleasePointerKind) AllValues() []ReleasePointerKind {
 		ReleasePointerKindPolicy,
 		ReleasePointerKindOAuth,
 		ReleasePointerKindApplication,
+		ReleasePointerKindEmail,
 		ReleasePointerKindAuthorization,
 	}
 }
@@ -130979,6 +134322,8 @@ func (s ReleasePointerKind) MarshalText() ([]byte, error) {
 	case ReleasePointerKindOAuth:
 		return []byte(s), nil
 	case ReleasePointerKindApplication:
+		return []byte(s), nil
+	case ReleasePointerKindEmail:
 		return []byte(s), nil
 	case ReleasePointerKindAuthorization:
 		return []byte(s), nil
@@ -131010,6 +134355,9 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 		return nil
 	case ReleasePointerKindApplication:
 		*s = ReleasePointerKindApplication
+		return nil
+	case ReleasePointerKindEmail:
+		*s = ReleasePointerKindEmail
 		return nil
 	case ReleasePointerKindAuthorization:
 		*s = ReleasePointerKindAuthorization
@@ -164228,6 +167576,9 @@ func (*WebhookDelivered) claimCompletedRes()                 {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
 func (*WebhookDelivered) destinationCreatedRes()             {}
 func (*WebhookDelivered) destinationDeletedRes()             {}
+func (*WebhookDelivered) emailFailedRes()                    {}
+func (*WebhookDelivered) emailSentRes()                      {}
+func (*WebhookDelivered) emailSettingsCreatedRes()           {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookDelivered) flowdefCreatedRes()                 {}
@@ -164325,6 +167676,9 @@ func (*WebhookNotDelivered) claimCompletedRes()                 {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
 func (*WebhookNotDelivered) destinationCreatedRes()             {}
 func (*WebhookNotDelivered) destinationDeletedRes()             {}
+func (*WebhookNotDelivered) emailFailedRes()                    {}
+func (*WebhookNotDelivered) emailSentRes()                      {}
+func (*WebhookNotDelivered) emailSettingsCreatedRes()           {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                 {}

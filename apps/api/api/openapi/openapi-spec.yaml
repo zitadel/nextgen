@@ -147,6 +147,11 @@ tags:
       Destinations send a project's events to your own systems, as signed
       webhooks or over OTLP/HTTP. These operations create, list, read and
       delete them; reading one says where its delivery stands.
+  - name: Dev Inbox
+    description: |
+      The dev inbox keeps the mail a project would have sent while it is
+      unclaimed or names no email provider, for 24 hours, so an agent can
+      read a code while it tests a flow.
   - name: Events
     description: |
       Events are the project's audit trail: identity, session, admin and entity
@@ -362,6 +367,8 @@ paths:
     $ref: endpoints/decisions/by_id/outcome/methods.yaml
   /destinations:
     $ref: endpoints/destinations/methods.yaml
+  /dev_inbox/messages:
+    $ref: endpoints/dev_inbox/methods.yaml
   /destinations/{destination_id}:
     $ref: endpoints/destinations/by_id/methods.yaml
   /invitations:
@@ -494,6 +501,12 @@ webhooks:
     $ref: endpoints/events/webhooks/invitation-rejected.yaml
   oauth_settings.created:
     $ref: endpoints/events/webhooks/oauth_settings-created.yaml
+  email_settings.created:
+    $ref: endpoints/events/webhooks/email_settings-created.yaml
+  email.sent:
+    $ref: endpoints/events/webhooks/email-sent.yaml
+  email.failed:
+    $ref: endpoints/events/webhooks/email-failed.yaml
   origin.added:
     $ref: endpoints/events/webhooks/origin-added.yaml
   origin.removed:
