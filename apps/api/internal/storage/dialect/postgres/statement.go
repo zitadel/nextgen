@@ -31,6 +31,7 @@ type statements struct {
 	teamStatements
 	teamMembershipStatements
 	teamConnectionStatements
+	trustedIssuerStatements
 	tokenStatements
 	sessionStatements
 	destinationStatements
@@ -87,6 +88,7 @@ func newStatements(client queryExecutor) statements {
 		teamStatements:                newTeamStatements(client),
 		teamMembershipStatements:      newTeamMembershipStatements(client),
 		teamConnectionStatements:      newTeamConnectionStatements(client),
+		trustedIssuerStatements:       newTrustedIssuerStatements(client),
 		tokenStatements:               newTokenStatements(client),
 		sessionStatements:             newSessionStatements(client),
 		destinationStatements:         newDestinationStatements(client),

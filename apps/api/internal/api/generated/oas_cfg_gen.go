@@ -41,6 +41,7 @@ var regexMap = map[string]ogenregex.Regexp{
 	"^apprev_[a-zA-Z0-9_-]+$":                  ogenregex.MustCompile("^apprev_[a-zA-Z0-9_-]+$"),
 	"^att_[a-zA-Z0-9_-]+$":                     ogenregex.MustCompile("^att_[a-zA-Z0-9_-]+$"),
 	"^ch_[a-zA-Z0-9_-]+$":                      ogenregex.MustCompile("^ch_[a-zA-Z0-9_-]+$"),
+	"^https://[^\\s?#]+$":                      ogenregex.MustCompile("^https://[^\\s?#]+$"),
 	"^pol_[a-zA-Z0-9_-]+$":                     ogenregex.MustCompile("^pol_[a-zA-Z0-9_-]+$"),
 	"^polrev_[a-zA-Z0-9_-]+$":                  ogenregex.MustCompile("^polrev_[a-zA-Z0-9_-]+$"),
 	"^rel_[a-zA-Z0-9_-]+$":                     ogenregex.MustCompile("^rel_[a-zA-Z0-9_-]+$"),

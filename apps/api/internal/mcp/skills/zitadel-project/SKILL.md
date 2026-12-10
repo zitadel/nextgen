@@ -121,7 +121,9 @@ never holds its value.
 ## Find and end what an agent holds for a user
 
 Every token an agent gets for a user names a delegation (`delegation_id`,
-`dlg_...`); a consent the user gave is one too.
+`dlg_...`): `type` is `consent` for a consent the user gave, `exchange` for
+a token exchange, and `id_jag` for an identity assertion of a trusted
+issuer, which names that `issuer` (see skill://zitadel-team-sso/SKILL.md).
 
 1. `listDelegations` with `filter` on `user_id`, `client_id` (the agent),
    `resource`, `type` or `active` lists them; each names its `parent_id`,
@@ -131,6 +133,9 @@ Every token an agent gets for a user names a delegation (`delegation_id`,
    (`authz.delegation.revoked`, reason `admin_revoked` on the one you named,
    `parent_revoked` below it). Their tokens stop working at once; the user's
    own sign-in stays. It asks the user first.
+
+To answer "who allowed this?" for one action, from the event or decision to
+the consent it came from, read skill://zitadel-who-allowed/SKILL.md first.
 
 ## Find out why a user could not sign in
 

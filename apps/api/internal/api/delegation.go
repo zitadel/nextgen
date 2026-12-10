@@ -156,6 +156,9 @@ func delegationToAPI(d *domain.Delegation, now time.Time) api.Delegation {
 	if d.Resource != "" {
 		resp.Resource = api.NewOptNilString(d.Resource)
 	}
+	if d.Issuer != "" {
+		resp.Issuer = api.NewOptNilString(d.Issuer)
+	}
 	if d.SessionID != "" {
 		resp.SessionID = api.NewOptNilString(d.SessionID)
 	}

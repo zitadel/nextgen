@@ -49,6 +49,9 @@ const (
 	// DelegationRevokedReasonConfigUndone: the login config version it was
 	// given under was undone (agent-authority contracts §7).
 	DelegationRevokedReasonConfigUndone = "config_undone"
+	// DelegationRevokedReasonIssuerDisabled: the trusted issuer or team
+	// connection whose assertion it was granted on was turned off.
+	DelegationRevokedReasonIssuerDisabled = "issuer_disabled"
 )
 
 // DelegationExchangeMaxTTL bounds an exchange's delegation when the

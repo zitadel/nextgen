@@ -73,6 +73,7 @@ oneOf:
   - $ref: types/team-created-event.yaml
   - $ref: types/team-deactivated-event.yaml
   - $ref: types/team-membership-updated-event.yaml
+  - $ref: types/team-trusted_issuer-updated-event.yaml
   - $ref: types/team-updated-event.yaml
   - $ref: types/user-create-failed-event.yaml
   - $ref: types/user-created-event.yaml
@@ -153,6 +154,7 @@ discriminator:
     team.created: types/team-created-event.yaml
     team.deactivated: types/team-deactivated-event.yaml
     team.membership.updated: types/team-membership-updated-event.yaml
+    team.trusted_issuer.updated: types/team-trusted_issuer-updated-event.yaml
     team.updated: types/team-updated-event.yaml
     user.create.failed: types/user-create-failed-event.yaml
     user.created: types/user-created-event.yaml

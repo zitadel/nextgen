@@ -17,6 +17,7 @@ properties:
       - password_set
       - user_deleted
       - config_undone
+      - issuer_disabled
     description: |
       `admin_revoked` when an administrator ended it (`revokeDelegation`, or
       every consent of the user), `parent_revoked` when a delegation its
@@ -25,6 +26,8 @@ properties:
       when every grant of the user ended: they disconnected all apps, set a
       new password, or were deleted. `config_undone` when the login config
       version it was given under was undone (`undoLoginConfig`).
+      `issuer_disabled` when the trusted issuer or team connection whose
+      assertion it was granted on was turned off or replaced.
   revoked_children:
     type: integer
     minimum: 0

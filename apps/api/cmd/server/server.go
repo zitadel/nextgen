@@ -489,6 +489,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, within the bounds of a key set.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -708,8 +717,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			AgentTokens:     service.NewAgentTokenService(serviceDBPool, keyService),
-			SigningKeys:     keyService,
-			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			// The jwt-bearer grant takes identity assertions (ID-JAG) of the
+			// issuers a project trusts.
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService, teamConnectionService,
+				service.NewTrustedIssuerService(serviceDBPool),
+				service.NewTeamSubjectService(serviceDBPool, teamConnectionService, flowService, userService, schemaStore, builtinBases)),
+			IssuerKeys:  oauth.NewIssuerKeys(issuerKeysClient),
+			SigningKeys: keyService,
+			JWKSMaxAge:  cfg.OAuth.JWKSMaxAge,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's

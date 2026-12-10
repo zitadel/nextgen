@@ -428,12 +428,17 @@ func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token stri
 		DelegationID: claims.DelegationID,
 		Actor:        claims.Actor,
 	}
-	// A client's own token names no session; it acts for nobody.
 	if claims.SessionID == "" {
-		if claims.Subject != claims.ClientID || claims.GrantID != "" || claims.DelegationID != "" || claims.Actor != nil {
-			return nil, domain.ErrInvalidToken()
+		switch {
+		// A client's own token names no session; it acts for nobody.
+		case claims.Subject == claims.ClientID && claims.GrantID == "" && claims.DelegationID == "" && claims.Actor == nil:
+			return verified, nil
+		// A token issued on an identity assertion names a user and no
+		// session: its id_jag delegation stands in for one.
+		case claims.Subject != claims.ClientID && claims.GrantID == "" && claims.DelegationID != "" && claims.Actor == nil:
+			return v.assertionToken(ctx, projectID, claims, verified, now)
 		}
-		return verified, nil
+		return nil, domain.ErrInvalidToken()
 	}
 	verified.UserID = claims.Subject
 	checker := &accessTokenVerifier{keys: v.keys, db: v.db, projectID: projectID, now: v.now}
@@ -452,6 +457,28 @@ func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token stri
 	if delegation != nil {
 		verified.Grantor = delegation.Grantor
 	}
+	return verified, nil
+}
+
+// assertionToken checks a token issued on an identity assertion: its
+// delegation is an id_jag one that stands, and its user is active.
+func (v *projectTokenVerifier) assertionToken(ctx context.Context, projectID string, claims accessTokenClaims, verified *ProjectAccessToken, now time.Time) (*ProjectAccessToken, error) {
+	delegation, err := liveDelegation(ctx, v.db, projectID, claims, now)
+	if err != nil {
+		return nil, err
+	}
+	if delegation.Type != domain.DelegationTypeIDJAG {
+		return nil, domain.ErrInvalidToken()
+	}
+	user, err := activeUser(ctx, v.db.Statements(), projectID, claims.Subject)
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
+		return nil, domain.ErrTokenRevoked()
+	}
+	verified.UserID = claims.Subject
+	verified.Grantor = delegation.Grantor
 	return verified, nil
 }
 

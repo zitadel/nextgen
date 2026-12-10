@@ -299,18 +299,32 @@ func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, 
 	return deploymentOf(s.settings.Get(ctx, issuer))
 }
 
+// issuerSettings are the settings that serve issuer, with the deployment
+// and login config version they were read from; zero when its
+// authorization server is off.
+func (s opServer) issuerSettings(ctx context.Context, issuer Issuer) (Settings, error) {
+	return enabledSettings(s.settings.Get(ctx, issuer))
+}
+
 // deploymentOf is the deployment settings name, none when their
 // authorization server is off, or the answer to the error reading them.
 func deploymentOf(settings Settings, err error) (string, error) {
+	settings, err = enabledSettings(settings, err)
+	return settings.DeploymentID, err
+}
+
+// enabledSettings are settings whose authorization server is on, zero when
+// it is off, or the answer to the error reading them.
+func enabledSettings(settings Settings, err error) (Settings, error) {
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
-		return "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		return Settings{}, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
-		return "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		return Settings{}, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	case !settings.Enabled:
-		return "", nil
+		return Settings{}, nil
 	}
-	return settings.DeploymentID, nil
+	return settings, nil
 }
 
 // resourceFor is the resource a token request names as the issuer reads it:

@@ -1,8 +1,9 @@
 title: Delegation
 description: |
   One client's authority to act for one user: a consent the user gave the
-  client, or a token exchange in which a client of the same application
-  exchanged the user's token for one of its own. Every token issued under it
+  client, a token exchange in which a client of the same application
+  exchanged the user's token for one of its own, or an identity assertion
+  of an issuer the project trusts that the client traded for a token. Every token issued under it
   carries its `id` as `delegation_id`, and stops working when it is revoked.
 type: object
 required:
@@ -35,8 +36,9 @@ properties:
   grantor:
     type: string
     description: |
-      The user who allowed it: the user who consented, or for an exchange
-      the user of the subject token.
+      The user who allowed it: the user who consented, for an exchange the
+      user of the subject token, and for an identity assertion the user it
+      names.
   parent_id:
     description: |
       The delegation of an exchange's subject token. Revoking the parent
@@ -62,6 +64,15 @@ properties:
       The session the delegation was given in: the one the consent was last
       answered in, or the exchange's subject token's. Null when there was
       none.
+    oneOf:
+      - type: string
+      - type: 'null'
+  issuer:
+    description: |
+      For an `id_jag` delegation, the issuer of the identity assertion it
+      was given on: a team connection's provider or a team's trusted
+      issuer. Turning that issuer off revokes the delegation. Null for the
+      other types.
     oneOf:
       - type: string
       - type: 'null'

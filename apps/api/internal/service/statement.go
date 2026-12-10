@@ -43,6 +43,7 @@ type AllStatements interface {
 	TeamStatements
 	TeamMembershipStatements
 	TeamConnectionStatements
+	TrustedIssuerStatements
 	TokenStatements
 	SessionStatements
 	DestinationStatements
@@ -407,6 +408,28 @@ type TeamConnectionStatements interface {
 	// its domains, in one transaction. It sets CreatedAt and UpdatedAt. A
 	// domain another team's connection holds returns *database.UniqueError.
 	PutTeamConnection(ctx context.Context, connection *domain.TeamConnection) error
+}
+
+// TrustedIssuerStatements store the teams' trusted issuers and the identity
+// assertions the token endpoint accepted (agent-authority contracts §2, §10).
+type TrustedIssuerStatements interface {
+	Statements
+	// GetTeamTrustedIssuer returns the trusted issuer of teamID, or
+	// *database.NoRowFoundError.
+	GetTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (*domain.TeamTrustedIssuer, error)
+	// GetTeamTrustedIssuerByIssuer returns the team's trusted issuer whose
+	// issuer is issuer, or *database.NoRowFoundError.
+	GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error)
+	// PutTeamTrustedIssuer inserts the team's trusted issuer, or updates its
+	// issuer, enabled and updated_at, keeping created_at. It sets CreatedAt
+	// and UpdatedAt. An issuer another team trusts returns
+	// *database.UniqueError.
+	PutTeamTrustedIssuer(ctx context.Context, trusted *domain.TeamTrustedIssuer) error
+	// UseAssertionJTI records that an assertion of issuer with the jti whose
+	// hex SHA-256 is jtiHash was accepted, to be remembered until expiresAt,
+	// and reports whether it was new: false means the jti was used before.
+	// It deletes the issuer's records that expired before now.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
 }
 
 type IDPIdentityLinkStatements interface {
@@ -1026,6 +1049,9 @@ type DelegationStatements interface {
 	// not revoked, at now with reason, and returns them. A chain holds the
 	// delegations of one user, so it ends whole.
 	RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeIssuerDelegations revokes every id_jag delegation from issuer
+	// that is not revoked yet, with reason, and returns them.
+	RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error)
 	// ListDelegationsByLoginConfigVersion returns the project's delegations
 	// given under the login config version that are not revoked, in id
 	// order: what an undo of that version ends.
