@@ -41,7 +41,7 @@ stages:
         read: vars
         path: claim_url_shown
         op: matches
-        value: "/console/claim\\?project_id=${project_id}"
+        value: "/console/claim\\?(?:[^#]*&)?project_id=${project_id}(?:&|$)"
 
   - id: 2
     title: A person claims the project; the same call adds the origin
