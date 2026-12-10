@@ -476,7 +476,9 @@ folder above it: while one exists, Claude Code reads it instead of every
 Some contributors keep local skills in `.claude/skills/` (gitignored), such as
 a `console-design-system-ui` classify-before-build guardrail or a
 `zitadel-pr-template` helper. They layer on these docs; nothing in the repo
-depends on them, so do not assume they are present.
+depends on them, so do not assume they are present. The one exception is
+`.claude/skills/ponytail-review/`, which is committed because `REVIEW.md`
+includes it as the Claude Code Review rubric.
 
 ## Node.js and dependency versions
 
