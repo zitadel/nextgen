@@ -1508,6 +1508,59 @@ func (s *AppClientNotFoundDetails) init() AppClientNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type AppClientSecretInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAppClientSecretInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AppClientSecretInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AppClientSecretInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AppClientSecretInvalid) GetDetails() OptAppClientSecretInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AppClientSecretInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AppClientSecretInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AppClientSecretInvalid) SetDetails(val OptAppClientSecretInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AppClientSecretInvalidDetails map[string]jx.Raw
+
+func (s *AppClientSecretInvalidDetails) init() AppClientSecretInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AppDeclared struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -52280,14 +52333,22 @@ func (*GetBrandingErrorResponseStatusCode) getBrandingRes() {}
 // GetDecisionErrorResponse represents sum type.
 type GetDecisionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  GetDecisionErrorResponseType
-	AuthUnauthorized      AuthUnauthorized
-	DecClientUnauthorized DecClientUnauthorized
-	DecNotFound           DecNotFound
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                   GetDecisionErrorResponseType
+	AppAPINotFound         AppAPINotFound
+	AppClientNotFound      AppClientNotFound
+	AppClientSecretInvalid AppClientSecretInvalid
+	AppNotFound            AppNotFound
+	AuthUnauthorized       AuthUnauthorized
+	DecClientUnauthorized  DecClientUnauthorized
+	DecNotFound            DecNotFound
+	DepNotFound            DepNotFound
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	NotImplemented         NotImplemented
+	RelNotDeployed         RelNotDeployed
+	RelRevoked             RelRevoked
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
 }
 
 // GetDecisionErrorResponseType is oneOf type of GetDecisionErrorResponse.
@@ -52295,14 +52356,42 @@ type GetDecisionErrorResponseType string
 
 // Possible values for GetDecisionErrorResponseType.
 const (
-	AuthUnauthorizedGetDecisionErrorResponse      GetDecisionErrorResponseType = "auth.unauthorized"
-	DecClientUnauthorizedGetDecisionErrorResponse GetDecisionErrorResponseType = "dec.client_unauthorized"
-	DecNotFoundGetDecisionErrorResponse           GetDecisionErrorResponseType = "dec.not_found"
-	InternalGetDecisionErrorResponse              GetDecisionErrorResponseType = "internal"
-	NotImplementedGetDecisionErrorResponse        GetDecisionErrorResponseType = "not_implemented"
-	ReqInvalidGetDecisionErrorResponse            GetDecisionErrorResponseType = "req.invalid"
-	UnavailableGetDecisionErrorResponse           GetDecisionErrorResponseType = "unavailable"
+	AppAPINotFoundGetDecisionErrorResponse         GetDecisionErrorResponseType = "app.api_not_found"
+	AppClientNotFoundGetDecisionErrorResponse      GetDecisionErrorResponseType = "app.client_not_found"
+	AppClientSecretInvalidGetDecisionErrorResponse GetDecisionErrorResponseType = "app.client_secret_invalid"
+	AppNotFoundGetDecisionErrorResponse            GetDecisionErrorResponseType = "app.not_found"
+	AuthUnauthorizedGetDecisionErrorResponse       GetDecisionErrorResponseType = "auth.unauthorized"
+	DecClientUnauthorizedGetDecisionErrorResponse  GetDecisionErrorResponseType = "dec.client_unauthorized"
+	DecNotFoundGetDecisionErrorResponse            GetDecisionErrorResponseType = "dec.not_found"
+	DepNotFoundGetDecisionErrorResponse            GetDecisionErrorResponseType = "dep.not_found"
+	VarDecryptionFailedGetDecisionErrorResponse    GetDecisionErrorResponseType = "var.decryption_failed"
+	InternalGetDecisionErrorResponse               GetDecisionErrorResponseType = "internal"
+	NotImplementedGetDecisionErrorResponse         GetDecisionErrorResponseType = "not_implemented"
+	RelNotDeployedGetDecisionErrorResponse         GetDecisionErrorResponseType = "rel.not_deployed"
+	RelRevokedGetDecisionErrorResponse             GetDecisionErrorResponseType = "rel.revoked"
+	ReqInvalidGetDecisionErrorResponse             GetDecisionErrorResponseType = "req.invalid"
+	UnavailableGetDecisionErrorResponse            GetDecisionErrorResponseType = "unavailable"
 )
+
+// IsAppAPINotFound reports whether GetDecisionErrorResponse is AppAPINotFound.
+func (s GetDecisionErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundGetDecisionErrorResponse
+}
+
+// IsAppClientNotFound reports whether GetDecisionErrorResponse is AppClientNotFound.
+func (s GetDecisionErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundGetDecisionErrorResponse
+}
+
+// IsAppClientSecretInvalid reports whether GetDecisionErrorResponse is AppClientSecretInvalid.
+func (s GetDecisionErrorResponse) IsAppClientSecretInvalid() bool {
+	return s.Type == AppClientSecretInvalidGetDecisionErrorResponse
+}
+
+// IsAppNotFound reports whether GetDecisionErrorResponse is AppNotFound.
+func (s GetDecisionErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundGetDecisionErrorResponse
+}
 
 // IsAuthUnauthorized reports whether GetDecisionErrorResponse is AuthUnauthorized.
 func (s GetDecisionErrorResponse) IsAuthUnauthorized() bool {
@@ -52319,6 +52408,16 @@ func (s GetDecisionErrorResponse) IsDecNotFound() bool {
 	return s.Type == DecNotFoundGetDecisionErrorResponse
 }
 
+// IsDepNotFound reports whether GetDecisionErrorResponse is DepNotFound.
+func (s GetDecisionErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundGetDecisionErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether GetDecisionErrorResponse is VarDecryptionFailed.
+func (s GetDecisionErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedGetDecisionErrorResponse
+}
+
 // IsInternal reports whether GetDecisionErrorResponse is Internal.
 func (s GetDecisionErrorResponse) IsInternal() bool {
 	return s.Type == InternalGetDecisionErrorResponse
@@ -52329,6 +52428,16 @@ func (s GetDecisionErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedGetDecisionErrorResponse
 }
 
+// IsRelNotDeployed reports whether GetDecisionErrorResponse is RelNotDeployed.
+func (s GetDecisionErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedGetDecisionErrorResponse
+}
+
+// IsRelRevoked reports whether GetDecisionErrorResponse is RelRevoked.
+func (s GetDecisionErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedGetDecisionErrorResponse
+}
+
 // IsReqInvalid reports whether GetDecisionErrorResponse is ReqInvalid.
 func (s GetDecisionErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidGetDecisionErrorResponse
@@ -52337,6 +52446,90 @@ func (s GetDecisionErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether GetDecisionErrorResponse is Unavailable.
 func (s GetDecisionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableGetDecisionErrorResponse
+}
+
+// SetAppAPINotFound sets GetDecisionErrorResponse to AppAPINotFound.
+func (s *GetDecisionErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundGetDecisionErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if GetDecisionErrorResponse is AppAPINotFound.
+func (s GetDecisionErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundGetDecisionErrorResponse(v AppAPINotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
+}
+
+// SetAppClientNotFound sets GetDecisionErrorResponse to AppClientNotFound.
+func (s *GetDecisionErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundGetDecisionErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if GetDecisionErrorResponse is AppClientNotFound.
+func (s GetDecisionErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundGetDecisionErrorResponse(v AppClientNotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppClientSecretInvalid sets GetDecisionErrorResponse to AppClientSecretInvalid.
+func (s *GetDecisionErrorResponse) SetAppClientSecretInvalid(v AppClientSecretInvalid) {
+	s.Type = AppClientSecretInvalidGetDecisionErrorResponse
+	s.AppClientSecretInvalid = v
+}
+
+// GetAppClientSecretInvalid returns AppClientSecretInvalid and true boolean if GetDecisionErrorResponse is AppClientSecretInvalid.
+func (s GetDecisionErrorResponse) GetAppClientSecretInvalid() (v AppClientSecretInvalid, ok bool) {
+	if !s.IsAppClientSecretInvalid() {
+		return v, false
+	}
+	return s.AppClientSecretInvalid, true
+}
+
+// NewAppClientSecretInvalidGetDecisionErrorResponse returns new GetDecisionErrorResponse from AppClientSecretInvalid.
+func NewAppClientSecretInvalidGetDecisionErrorResponse(v AppClientSecretInvalid) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetAppClientSecretInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets GetDecisionErrorResponse to AppNotFound.
+func (s *GetDecisionErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundGetDecisionErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if GetDecisionErrorResponse is AppNotFound.
+func (s GetDecisionErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from AppNotFound.
+func NewAppNotFoundGetDecisionErrorResponse(v AppNotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetAppNotFound(v)
+	return s
 }
 
 // SetAuthUnauthorized sets GetDecisionErrorResponse to AuthUnauthorized.
@@ -52402,6 +52595,48 @@ func NewDecNotFoundGetDecisionErrorResponse(v DecNotFound) GetDecisionErrorRespo
 	return s
 }
 
+// SetDepNotFound sets GetDecisionErrorResponse to DepNotFound.
+func (s *GetDecisionErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundGetDecisionErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if GetDecisionErrorResponse is DepNotFound.
+func (s GetDecisionErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from DepNotFound.
+func NewDepNotFoundGetDecisionErrorResponse(v DepNotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets GetDecisionErrorResponse to VarDecryptionFailed.
+func (s *GetDecisionErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedGetDecisionErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if GetDecisionErrorResponse is VarDecryptionFailed.
+func (s GetDecisionErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedGetDecisionErrorResponse returns new GetDecisionErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedGetDecisionErrorResponse(v VarDecryptionFailed) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
 // SetInternal sets GetDecisionErrorResponse to Internal.
 func (s *GetDecisionErrorResponse) SetInternal(v Internal) {
 	s.Type = InternalGetDecisionErrorResponse
@@ -52441,6 +52676,48 @@ func (s GetDecisionErrorResponse) GetNotImplemented() (v NotImplemented, ok bool
 func NewNotImplementedGetDecisionErrorResponse(v NotImplemented) GetDecisionErrorResponse {
 	var s GetDecisionErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRelNotDeployed sets GetDecisionErrorResponse to RelNotDeployed.
+func (s *GetDecisionErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedGetDecisionErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if GetDecisionErrorResponse is RelNotDeployed.
+func (s GetDecisionErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedGetDecisionErrorResponse returns new GetDecisionErrorResponse from RelNotDeployed.
+func NewRelNotDeployedGetDecisionErrorResponse(v RelNotDeployed) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets GetDecisionErrorResponse to RelRevoked.
+func (s *GetDecisionErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedGetDecisionErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if GetDecisionErrorResponse is RelRevoked.
+func (s GetDecisionErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedGetDecisionErrorResponse returns new GetDecisionErrorResponse from RelRevoked.
+func NewRelRevokedGetDecisionErrorResponse(v RelRevoked) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -77808,6 +78085,52 @@ func (o OptAppClientNotFoundDetails) Get() (v AppClientNotFoundDetails, ok bool)
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAppClientNotFoundDetails) Or(d AppClientNotFoundDetails) AppClientNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAppClientSecretInvalidDetails returns new OptAppClientSecretInvalidDetails with value set to v.
+func NewOptAppClientSecretInvalidDetails(v AppClientSecretInvalidDetails) OptAppClientSecretInvalidDetails {
+	return OptAppClientSecretInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAppClientSecretInvalidDetails is optional AppClientSecretInvalidDetails.
+type OptAppClientSecretInvalidDetails struct {
+	Value AppClientSecretInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAppClientSecretInvalidDetails was set.
+func (o OptAppClientSecretInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAppClientSecretInvalidDetails) Reset() {
+	var v AppClientSecretInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAppClientSecretInvalidDetails) SetTo(v AppClientSecretInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAppClientSecretInvalidDetails) Get() (v AppClientSecretInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAppClientSecretInvalidDetails) Or(d AppClientSecretInvalidDetails) AppClientSecretInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -117083,15 +117406,23 @@ func (s *RemoveProjectOriginReq) SetPattern(val string) {
 // ReportOutcomeErrorResponse represents sum type.
 type ReportOutcomeErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  ReportOutcomeErrorResponseType
-	AuthUnauthorized      AuthUnauthorized
-	DecClientUnauthorized DecClientUnauthorized
-	DecNotFound           DecNotFound
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                   ReportOutcomeErrorResponseType
+	AppAPINotFound         AppAPINotFound
+	AppClientNotFound      AppClientNotFound
+	AppClientSecretInvalid AppClientSecretInvalid
+	AppNotFound            AppNotFound
+	AuthUnauthorized       AuthUnauthorized
+	DecClientUnauthorized  DecClientUnauthorized
+	DecNotFound            DecNotFound
+	DepNotFound            DepNotFound
+	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	NotImplemented         NotImplemented
+	RelNotDeployed         RelNotDeployed
+	RelRevoked             RelRevoked
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
 }
 
 // ReportOutcomeErrorResponseType is oneOf type of ReportOutcomeErrorResponse.
@@ -117099,15 +117430,43 @@ type ReportOutcomeErrorResponseType string
 
 // Possible values for ReportOutcomeErrorResponseType.
 const (
-	AuthUnauthorizedReportOutcomeErrorResponse      ReportOutcomeErrorResponseType = "auth.unauthorized"
-	DecClientUnauthorizedReportOutcomeErrorResponse ReportOutcomeErrorResponseType = "dec.client_unauthorized"
-	DecNotFoundReportOutcomeErrorResponse           ReportOutcomeErrorResponseType = "dec.not_found"
-	EvtInvalidReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "evt.invalid"
-	InternalReportOutcomeErrorResponse              ReportOutcomeErrorResponseType = "internal"
-	NotImplementedReportOutcomeErrorResponse        ReportOutcomeErrorResponseType = "not_implemented"
-	ReqInvalidReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "req.invalid"
-	UnavailableReportOutcomeErrorResponse           ReportOutcomeErrorResponseType = "unavailable"
+	AppAPINotFoundReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "app.api_not_found"
+	AppClientNotFoundReportOutcomeErrorResponse      ReportOutcomeErrorResponseType = "app.client_not_found"
+	AppClientSecretInvalidReportOutcomeErrorResponse ReportOutcomeErrorResponseType = "app.client_secret_invalid"
+	AppNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "app.not_found"
+	AuthUnauthorizedReportOutcomeErrorResponse       ReportOutcomeErrorResponseType = "auth.unauthorized"
+	DecClientUnauthorizedReportOutcomeErrorResponse  ReportOutcomeErrorResponseType = "dec.client_unauthorized"
+	DecNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dec.not_found"
+	DepNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dep.not_found"
+	EvtInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "evt.invalid"
+	VarDecryptionFailedReportOutcomeErrorResponse    ReportOutcomeErrorResponseType = "var.decryption_failed"
+	InternalReportOutcomeErrorResponse               ReportOutcomeErrorResponseType = "internal"
+	NotImplementedReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "not_implemented"
+	RelNotDeployedReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "rel.not_deployed"
+	RelRevokedReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "rel.revoked"
+	ReqInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "req.invalid"
+	UnavailableReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "unavailable"
 )
+
+// IsAppAPINotFound reports whether ReportOutcomeErrorResponse is AppAPINotFound.
+func (s ReportOutcomeErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundReportOutcomeErrorResponse
+}
+
+// IsAppClientNotFound reports whether ReportOutcomeErrorResponse is AppClientNotFound.
+func (s ReportOutcomeErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundReportOutcomeErrorResponse
+}
+
+// IsAppClientSecretInvalid reports whether ReportOutcomeErrorResponse is AppClientSecretInvalid.
+func (s ReportOutcomeErrorResponse) IsAppClientSecretInvalid() bool {
+	return s.Type == AppClientSecretInvalidReportOutcomeErrorResponse
+}
+
+// IsAppNotFound reports whether ReportOutcomeErrorResponse is AppNotFound.
+func (s ReportOutcomeErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundReportOutcomeErrorResponse
+}
 
 // IsAuthUnauthorized reports whether ReportOutcomeErrorResponse is AuthUnauthorized.
 func (s ReportOutcomeErrorResponse) IsAuthUnauthorized() bool {
@@ -117124,9 +117483,19 @@ func (s ReportOutcomeErrorResponse) IsDecNotFound() bool {
 	return s.Type == DecNotFoundReportOutcomeErrorResponse
 }
 
+// IsDepNotFound reports whether ReportOutcomeErrorResponse is DepNotFound.
+func (s ReportOutcomeErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundReportOutcomeErrorResponse
+}
+
 // IsEvtInvalid reports whether ReportOutcomeErrorResponse is EvtInvalid.
 func (s ReportOutcomeErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidReportOutcomeErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether ReportOutcomeErrorResponse is VarDecryptionFailed.
+func (s ReportOutcomeErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedReportOutcomeErrorResponse
 }
 
 // IsInternal reports whether ReportOutcomeErrorResponse is Internal.
@@ -117139,6 +117508,16 @@ func (s ReportOutcomeErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedReportOutcomeErrorResponse
 }
 
+// IsRelNotDeployed reports whether ReportOutcomeErrorResponse is RelNotDeployed.
+func (s ReportOutcomeErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedReportOutcomeErrorResponse
+}
+
+// IsRelRevoked reports whether ReportOutcomeErrorResponse is RelRevoked.
+func (s ReportOutcomeErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedReportOutcomeErrorResponse
+}
+
 // IsReqInvalid reports whether ReportOutcomeErrorResponse is ReqInvalid.
 func (s ReportOutcomeErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidReportOutcomeErrorResponse
@@ -117147,6 +117526,90 @@ func (s ReportOutcomeErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether ReportOutcomeErrorResponse is Unavailable.
 func (s ReportOutcomeErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableReportOutcomeErrorResponse
+}
+
+// SetAppAPINotFound sets ReportOutcomeErrorResponse to AppAPINotFound.
+func (s *ReportOutcomeErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundReportOutcomeErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if ReportOutcomeErrorResponse is AppAPINotFound.
+func (s ReportOutcomeErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundReportOutcomeErrorResponse(v AppAPINotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
+}
+
+// SetAppClientNotFound sets ReportOutcomeErrorResponse to AppClientNotFound.
+func (s *ReportOutcomeErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundReportOutcomeErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if ReportOutcomeErrorResponse is AppClientNotFound.
+func (s ReportOutcomeErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundReportOutcomeErrorResponse(v AppClientNotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppClientSecretInvalid sets ReportOutcomeErrorResponse to AppClientSecretInvalid.
+func (s *ReportOutcomeErrorResponse) SetAppClientSecretInvalid(v AppClientSecretInvalid) {
+	s.Type = AppClientSecretInvalidReportOutcomeErrorResponse
+	s.AppClientSecretInvalid = v
+}
+
+// GetAppClientSecretInvalid returns AppClientSecretInvalid and true boolean if ReportOutcomeErrorResponse is AppClientSecretInvalid.
+func (s ReportOutcomeErrorResponse) GetAppClientSecretInvalid() (v AppClientSecretInvalid, ok bool) {
+	if !s.IsAppClientSecretInvalid() {
+		return v, false
+	}
+	return s.AppClientSecretInvalid, true
+}
+
+// NewAppClientSecretInvalidReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from AppClientSecretInvalid.
+func NewAppClientSecretInvalidReportOutcomeErrorResponse(v AppClientSecretInvalid) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetAppClientSecretInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets ReportOutcomeErrorResponse to AppNotFound.
+func (s *ReportOutcomeErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundReportOutcomeErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if ReportOutcomeErrorResponse is AppNotFound.
+func (s ReportOutcomeErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from AppNotFound.
+func NewAppNotFoundReportOutcomeErrorResponse(v AppNotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetAppNotFound(v)
+	return s
 }
 
 // SetAuthUnauthorized sets ReportOutcomeErrorResponse to AuthUnauthorized.
@@ -117212,6 +117675,27 @@ func NewDecNotFoundReportOutcomeErrorResponse(v DecNotFound) ReportOutcomeErrorR
 	return s
 }
 
+// SetDepNotFound sets ReportOutcomeErrorResponse to DepNotFound.
+func (s *ReportOutcomeErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundReportOutcomeErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if ReportOutcomeErrorResponse is DepNotFound.
+func (s ReportOutcomeErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from DepNotFound.
+func NewDepNotFoundReportOutcomeErrorResponse(v DepNotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets ReportOutcomeErrorResponse to EvtInvalid.
 func (s *ReportOutcomeErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidReportOutcomeErrorResponse
@@ -117230,6 +117714,27 @@ func (s ReportOutcomeErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidReportOutcomeErrorResponse(v EvtInvalid) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets ReportOutcomeErrorResponse to VarDecryptionFailed.
+func (s *ReportOutcomeErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedReportOutcomeErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if ReportOutcomeErrorResponse is VarDecryptionFailed.
+func (s ReportOutcomeErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedReportOutcomeErrorResponse(v VarDecryptionFailed) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -117272,6 +117777,48 @@ func (s ReportOutcomeErrorResponse) GetNotImplemented() (v NotImplemented, ok bo
 func NewNotImplementedReportOutcomeErrorResponse(v NotImplemented) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRelNotDeployed sets ReportOutcomeErrorResponse to RelNotDeployed.
+func (s *ReportOutcomeErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedReportOutcomeErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if ReportOutcomeErrorResponse is RelNotDeployed.
+func (s ReportOutcomeErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from RelNotDeployed.
+func NewRelNotDeployedReportOutcomeErrorResponse(v RelNotDeployed) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets ReportOutcomeErrorResponse to RelRevoked.
+func (s *ReportOutcomeErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedReportOutcomeErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if ReportOutcomeErrorResponse is RelRevoked.
+func (s ReportOutcomeErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from RelRevoked.
+func NewRelRevokedReportOutcomeErrorResponse(v RelRevoked) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -118113,15 +118660,23 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 // RequestDecisionErrorResponse represents sum type.
 type RequestDecisionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  RequestDecisionErrorResponseType
-	AuthUnauthorized      AuthUnauthorized
-	DecClientUnauthorized DecClientUnauthorized
-	DecTokenInvalid       DecTokenInvalid
-	EvtInvalid            EvtInvalid
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
+	Type                   RequestDecisionErrorResponseType
+	AppAPINotFound         AppAPINotFound
+	AppClientNotFound      AppClientNotFound
+	AppClientSecretInvalid AppClientSecretInvalid
+	AppNotFound            AppNotFound
+	AuthUnauthorized       AuthUnauthorized
+	DecClientUnauthorized  DecClientUnauthorized
+	DecTokenInvalid        DecTokenInvalid
+	DepNotFound            DepNotFound
+	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	NotImplemented         NotImplemented
+	RelNotDeployed         RelNotDeployed
+	RelRevoked             RelRevoked
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
 }
 
 // RequestDecisionErrorResponseType is oneOf type of RequestDecisionErrorResponse.
@@ -118129,15 +118684,43 @@ type RequestDecisionErrorResponseType string
 
 // Possible values for RequestDecisionErrorResponseType.
 const (
-	AuthUnauthorizedRequestDecisionErrorResponse      RequestDecisionErrorResponseType = "auth.unauthorized"
-	DecClientUnauthorizedRequestDecisionErrorResponse RequestDecisionErrorResponseType = "dec.client_unauthorized"
-	DecTokenInvalidRequestDecisionErrorResponse       RequestDecisionErrorResponseType = "dec.token_invalid"
-	EvtInvalidRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "evt.invalid"
-	InternalRequestDecisionErrorResponse              RequestDecisionErrorResponseType = "internal"
-	NotImplementedRequestDecisionErrorResponse        RequestDecisionErrorResponseType = "not_implemented"
-	ReqInvalidRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "req.invalid"
-	UnavailableRequestDecisionErrorResponse           RequestDecisionErrorResponseType = "unavailable"
+	AppAPINotFoundRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "app.api_not_found"
+	AppClientNotFoundRequestDecisionErrorResponse      RequestDecisionErrorResponseType = "app.client_not_found"
+	AppClientSecretInvalidRequestDecisionErrorResponse RequestDecisionErrorResponseType = "app.client_secret_invalid"
+	AppNotFoundRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "app.not_found"
+	AuthUnauthorizedRequestDecisionErrorResponse       RequestDecisionErrorResponseType = "auth.unauthorized"
+	DecClientUnauthorizedRequestDecisionErrorResponse  RequestDecisionErrorResponseType = "dec.client_unauthorized"
+	DecTokenInvalidRequestDecisionErrorResponse        RequestDecisionErrorResponseType = "dec.token_invalid"
+	DepNotFoundRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "dep.not_found"
+	EvtInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "evt.invalid"
+	VarDecryptionFailedRequestDecisionErrorResponse    RequestDecisionErrorResponseType = "var.decryption_failed"
+	InternalRequestDecisionErrorResponse               RequestDecisionErrorResponseType = "internal"
+	NotImplementedRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "not_implemented"
+	RelNotDeployedRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "rel.not_deployed"
+	RelRevokedRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "rel.revoked"
+	ReqInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "req.invalid"
+	UnavailableRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "unavailable"
 )
+
+// IsAppAPINotFound reports whether RequestDecisionErrorResponse is AppAPINotFound.
+func (s RequestDecisionErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundRequestDecisionErrorResponse
+}
+
+// IsAppClientNotFound reports whether RequestDecisionErrorResponse is AppClientNotFound.
+func (s RequestDecisionErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundRequestDecisionErrorResponse
+}
+
+// IsAppClientSecretInvalid reports whether RequestDecisionErrorResponse is AppClientSecretInvalid.
+func (s RequestDecisionErrorResponse) IsAppClientSecretInvalid() bool {
+	return s.Type == AppClientSecretInvalidRequestDecisionErrorResponse
+}
+
+// IsAppNotFound reports whether RequestDecisionErrorResponse is AppNotFound.
+func (s RequestDecisionErrorResponse) IsAppNotFound() bool {
+	return s.Type == AppNotFoundRequestDecisionErrorResponse
+}
 
 // IsAuthUnauthorized reports whether RequestDecisionErrorResponse is AuthUnauthorized.
 func (s RequestDecisionErrorResponse) IsAuthUnauthorized() bool {
@@ -118154,9 +118737,19 @@ func (s RequestDecisionErrorResponse) IsDecTokenInvalid() bool {
 	return s.Type == DecTokenInvalidRequestDecisionErrorResponse
 }
 
+// IsDepNotFound reports whether RequestDecisionErrorResponse is DepNotFound.
+func (s RequestDecisionErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundRequestDecisionErrorResponse
+}
+
 // IsEvtInvalid reports whether RequestDecisionErrorResponse is EvtInvalid.
 func (s RequestDecisionErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidRequestDecisionErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether RequestDecisionErrorResponse is VarDecryptionFailed.
+func (s RequestDecisionErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedRequestDecisionErrorResponse
 }
 
 // IsInternal reports whether RequestDecisionErrorResponse is Internal.
@@ -118169,6 +118762,16 @@ func (s RequestDecisionErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedRequestDecisionErrorResponse
 }
 
+// IsRelNotDeployed reports whether RequestDecisionErrorResponse is RelNotDeployed.
+func (s RequestDecisionErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedRequestDecisionErrorResponse
+}
+
+// IsRelRevoked reports whether RequestDecisionErrorResponse is RelRevoked.
+func (s RequestDecisionErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedRequestDecisionErrorResponse
+}
+
 // IsReqInvalid reports whether RequestDecisionErrorResponse is ReqInvalid.
 func (s RequestDecisionErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidRequestDecisionErrorResponse
@@ -118177,6 +118780,90 @@ func (s RequestDecisionErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether RequestDecisionErrorResponse is Unavailable.
 func (s RequestDecisionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRequestDecisionErrorResponse
+}
+
+// SetAppAPINotFound sets RequestDecisionErrorResponse to AppAPINotFound.
+func (s *RequestDecisionErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundRequestDecisionErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if RequestDecisionErrorResponse is AppAPINotFound.
+func (s RequestDecisionErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundRequestDecisionErrorResponse(v AppAPINotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
+}
+
+// SetAppClientNotFound sets RequestDecisionErrorResponse to AppClientNotFound.
+func (s *RequestDecisionErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundRequestDecisionErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if RequestDecisionErrorResponse is AppClientNotFound.
+func (s RequestDecisionErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundRequestDecisionErrorResponse(v AppClientNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppClientSecretInvalid sets RequestDecisionErrorResponse to AppClientSecretInvalid.
+func (s *RequestDecisionErrorResponse) SetAppClientSecretInvalid(v AppClientSecretInvalid) {
+	s.Type = AppClientSecretInvalidRequestDecisionErrorResponse
+	s.AppClientSecretInvalid = v
+}
+
+// GetAppClientSecretInvalid returns AppClientSecretInvalid and true boolean if RequestDecisionErrorResponse is AppClientSecretInvalid.
+func (s RequestDecisionErrorResponse) GetAppClientSecretInvalid() (v AppClientSecretInvalid, ok bool) {
+	if !s.IsAppClientSecretInvalid() {
+		return v, false
+	}
+	return s.AppClientSecretInvalid, true
+}
+
+// NewAppClientSecretInvalidRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from AppClientSecretInvalid.
+func NewAppClientSecretInvalidRequestDecisionErrorResponse(v AppClientSecretInvalid) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetAppClientSecretInvalid(v)
+	return s
+}
+
+// SetAppNotFound sets RequestDecisionErrorResponse to AppNotFound.
+func (s *RequestDecisionErrorResponse) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundRequestDecisionErrorResponse
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if RequestDecisionErrorResponse is AppNotFound.
+func (s RequestDecisionErrorResponse) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from AppNotFound.
+func NewAppNotFoundRequestDecisionErrorResponse(v AppNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetAppNotFound(v)
+	return s
 }
 
 // SetAuthUnauthorized sets RequestDecisionErrorResponse to AuthUnauthorized.
@@ -118242,6 +118929,27 @@ func NewDecTokenInvalidRequestDecisionErrorResponse(v DecTokenInvalid) RequestDe
 	return s
 }
 
+// SetDepNotFound sets RequestDecisionErrorResponse to DepNotFound.
+func (s *RequestDecisionErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundRequestDecisionErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if RequestDecisionErrorResponse is DepNotFound.
+func (s RequestDecisionErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from DepNotFound.
+func NewDepNotFoundRequestDecisionErrorResponse(v DepNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets RequestDecisionErrorResponse to EvtInvalid.
 func (s *RequestDecisionErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidRequestDecisionErrorResponse
@@ -118260,6 +118968,27 @@ func (s RequestDecisionErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidRequestDecisionErrorResponse(v EvtInvalid) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets RequestDecisionErrorResponse to VarDecryptionFailed.
+func (s *RequestDecisionErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedRequestDecisionErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if RequestDecisionErrorResponse is VarDecryptionFailed.
+func (s RequestDecisionErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedRequestDecisionErrorResponse(v VarDecryptionFailed) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -118302,6 +119031,48 @@ func (s RequestDecisionErrorResponse) GetNotImplemented() (v NotImplemented, ok 
 func NewNotImplementedRequestDecisionErrorResponse(v NotImplemented) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRelNotDeployed sets RequestDecisionErrorResponse to RelNotDeployed.
+func (s *RequestDecisionErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedRequestDecisionErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if RequestDecisionErrorResponse is RelNotDeployed.
+func (s RequestDecisionErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from RelNotDeployed.
+func NewRelNotDeployedRequestDecisionErrorResponse(v RelNotDeployed) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets RequestDecisionErrorResponse to RelRevoked.
+func (s *RequestDecisionErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedRequestDecisionErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if RequestDecisionErrorResponse is RelRevoked.
+func (s RequestDecisionErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from RelRevoked.
+func NewRelRevokedRequestDecisionErrorResponse(v RelRevoked) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetRelRevoked(v)
 	return s
 }
 

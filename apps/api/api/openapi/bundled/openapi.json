@@ -23024,6 +23024,26 @@
           }
         }
       },
+      "app-client_secret_invalid": {
+        "description": "Application: the client secret is invalid\n\nError code: app.client_secret_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_secret_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "dec-client_unauthorized": {
         "description": "Decision: authenticate as one of the API's clients with HTTP Basic\n\nError code: dec.client_unauthorized\n",
         "allOf": [
@@ -29287,6 +29307,13 @@
         "value": {
           "code": "apv.step_up_required",
           "message": "approval: sign in again with a passkey or your company's identity provider, then answer within five minutes"
+        }
+      },
+      "app-client_secret_invalid": {
+        "summary": "app.client_secret_invalid",
+        "value": {
+          "code": "app.client_secret_invalid",
+          "message": "application: the client secret is invalid"
         }
       },
       "dec-client_unauthorized": {
@@ -39535,6 +39562,18 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39544,13 +39583,25 @@
                   "$ref": "#/components/schemas/dec-token_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -39562,18 +39613,38 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.token_invalid": "#/components/schemas/dec-token_invalid",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -39583,14 +39654,26 @@
               "dec.token_invalid": {
                 "$ref": "#/components/examples/dec-token_invalid"
               },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -39609,6 +39692,18 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39618,10 +39713,22 @@
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -39633,17 +39740,37 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -39653,11 +39780,23 @@
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -39676,6 +39815,18 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -39685,13 +39836,25 @@
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -39703,18 +39866,38 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -39724,14 +39907,26 @@
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"

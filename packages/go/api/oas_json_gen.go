@@ -2105,6 +2105,194 @@ func (s *AppClientNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AppClientSecretInvalid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AppClientSecretInvalid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("app.client_secret_invalid")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAppClientSecretInvalid = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes AppClientSecretInvalid from json.
+func (s *AppClientSecretInvalid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AppClientSecretInvalid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AppClientSecretInvalid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAppClientSecretInvalid) {
+					name = jsonFieldsNameOfAppClientSecretInvalid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AppClientSecretInvalid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AppClientSecretInvalid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s AppClientSecretInvalidDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s AppClientSecretInvalidDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes AppClientSecretInvalidDetails from json.
+func (s *AppClientSecretInvalidDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AppClientSecretInvalidDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AppClientSecretInvalidDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AppClientSecretInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AppClientSecretInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AppDeclared) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -86931,6 +87119,70 @@ func (s GetDecisionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppAPINotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.api_not_found")
+		{
+			s := s.AppAPINotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientNotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_not_found")
+		{
+			s := s.AppClientNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientSecretInvalidGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_secret_invalid")
+		{
+			s := s.AppClientSecretInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppNotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.not_found")
+		{
+			s := s.AppNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedGetDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -86979,6 +87231,38 @@ func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepNotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDecryptionFailedGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -87000,6 +87284,38 @@ func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("not_implemented")
 		{
 			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -87069,6 +87385,18 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.api_not_found":
+					s.Type = AppAPINotFoundGetDecisionErrorResponse
+					found = true
+				case "app.client_not_found":
+					s.Type = AppClientNotFoundGetDecisionErrorResponse
+					found = true
+				case "app.client_secret_invalid":
+					s.Type = AppClientSecretInvalidGetDecisionErrorResponse
+					found = true
+				case "app.not_found":
+					s.Type = AppNotFoundGetDecisionErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetDecisionErrorResponse
 					found = true
@@ -87078,11 +87406,23 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.not_found":
 					s.Type = DecNotFoundGetDecisionErrorResponse
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundGetDecisionErrorResponse
+					found = true
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedGetDecisionErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetDecisionErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedGetDecisionErrorResponse
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedGetDecisionErrorResponse
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedGetDecisionErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidGetDecisionErrorResponse
@@ -87104,6 +87444,22 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppAPINotFoundGetDecisionErrorResponse:
+		if err := s.AppAPINotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientNotFoundGetDecisionErrorResponse:
+		if err := s.AppClientNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientSecretInvalidGetDecisionErrorResponse:
+		if err := s.AppClientSecretInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AppNotFoundGetDecisionErrorResponse:
+		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedGetDecisionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -87116,12 +87472,28 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecNotFound.Decode(d); err != nil {
 			return err
 		}
+	case DepNotFoundGetDecisionErrorResponse:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case VarDecryptionFailedGetDecisionErrorResponse:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
 	case InternalGetDecisionErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedGetDecisionErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedGetDecisionErrorResponse:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedGetDecisionErrorResponse:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidGetDecisionErrorResponse:
@@ -124133,6 +124505,40 @@ func (s OptAppClientNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAppClientNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AppClientSecretInvalidDetails as json.
+func (o OptAppClientSecretInvalidDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AppClientSecretInvalidDetails from json.
+func (o *OptAppClientSecretInvalidDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAppClientSecretInvalidDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(AppClientSecretInvalidDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAppClientSecretInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAppClientSecretInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -168807,6 +169213,70 @@ func (s ReportOutcomeErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppAPINotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.api_not_found")
+		{
+			s := s.AppAPINotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientNotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_not_found")
+		{
+			s := s.AppClientNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientSecretInvalidReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_secret_invalid")
+		{
+			s := s.AppClientSecretInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppNotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.not_found")
+		{
+			s := s.AppNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedReportOutcomeErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -168855,11 +169325,43 @@ func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepNotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidReportOutcomeErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDecryptionFailedReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168892,6 +169394,38 @@ func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("not_implemented")
 		{
 			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168961,6 +169495,18 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.api_not_found":
+					s.Type = AppAPINotFoundReportOutcomeErrorResponse
+					found = true
+				case "app.client_not_found":
+					s.Type = AppClientNotFoundReportOutcomeErrorResponse
+					found = true
+				case "app.client_secret_invalid":
+					s.Type = AppClientSecretInvalidReportOutcomeErrorResponse
+					found = true
+				case "app.not_found":
+					s.Type = AppNotFoundReportOutcomeErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedReportOutcomeErrorResponse
 					found = true
@@ -168970,14 +169516,26 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.not_found":
 					s.Type = DecNotFoundReportOutcomeErrorResponse
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundReportOutcomeErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidReportOutcomeErrorResponse
+					found = true
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedReportOutcomeErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalReportOutcomeErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedReportOutcomeErrorResponse
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedReportOutcomeErrorResponse
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedReportOutcomeErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidReportOutcomeErrorResponse
@@ -168999,6 +169557,22 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppAPINotFoundReportOutcomeErrorResponse:
+		if err := s.AppAPINotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientNotFoundReportOutcomeErrorResponse:
+		if err := s.AppClientNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientSecretInvalidReportOutcomeErrorResponse:
+		if err := s.AppClientSecretInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AppNotFoundReportOutcomeErrorResponse:
+		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedReportOutcomeErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -169011,8 +169585,16 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecNotFound.Decode(d); err != nil {
 			return err
 		}
+	case DepNotFoundReportOutcomeErrorResponse:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidReportOutcomeErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDecryptionFailedReportOutcomeErrorResponse:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case InternalReportOutcomeErrorResponse:
@@ -169021,6 +169603,14 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case NotImplementedReportOutcomeErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedReportOutcomeErrorResponse:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedReportOutcomeErrorResponse:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidReportOutcomeErrorResponse:
@@ -170291,6 +170881,70 @@ func (s RequestDecisionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppAPINotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.api_not_found")
+		{
+			s := s.AppAPINotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_not_found")
+		{
+			s := s.AppClientNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppClientSecretInvalidRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.client_secret_invalid")
+		{
+			s := s.AppClientSecretInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("app.not_found")
+		{
+			s := s.AppNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRequestDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -170339,11 +170993,43 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidRequestDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDecryptionFailedRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -170376,6 +171062,38 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("not_implemented")
 		{
 			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -170445,6 +171163,18 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.api_not_found":
+					s.Type = AppAPINotFoundRequestDecisionErrorResponse
+					found = true
+				case "app.client_not_found":
+					s.Type = AppClientNotFoundRequestDecisionErrorResponse
+					found = true
+				case "app.client_secret_invalid":
+					s.Type = AppClientSecretInvalidRequestDecisionErrorResponse
+					found = true
+				case "app.not_found":
+					s.Type = AppNotFoundRequestDecisionErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRequestDecisionErrorResponse
 					found = true
@@ -170454,14 +171184,26 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.token_invalid":
 					s.Type = DecTokenInvalidRequestDecisionErrorResponse
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundRequestDecisionErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidRequestDecisionErrorResponse
+					found = true
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedRequestDecisionErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalRequestDecisionErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedRequestDecisionErrorResponse
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedRequestDecisionErrorResponse
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedRequestDecisionErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidRequestDecisionErrorResponse
@@ -170483,6 +171225,22 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppAPINotFoundRequestDecisionErrorResponse:
+		if err := s.AppAPINotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientNotFoundRequestDecisionErrorResponse:
+		if err := s.AppClientNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AppClientSecretInvalidRequestDecisionErrorResponse:
+		if err := s.AppClientSecretInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AppNotFoundRequestDecisionErrorResponse:
+		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedRequestDecisionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -170495,8 +171253,16 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecTokenInvalid.Decode(d); err != nil {
 			return err
 		}
+	case DepNotFoundRequestDecisionErrorResponse:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidRequestDecisionErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDecryptionFailedRequestDecisionErrorResponse:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case InternalRequestDecisionErrorResponse:
@@ -170505,6 +171271,14 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case NotImplementedRequestDecisionErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedRequestDecisionErrorResponse:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedRequestDecisionErrorResponse:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidRequestDecisionErrorResponse:
