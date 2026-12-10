@@ -3,7 +3,6 @@ type: object
 additionalProperties: false
 required:
   - id
-  - schema
   - attributes
 properties:
   id:
@@ -17,7 +16,10 @@ properties:
   schema:
     type: string
     minLength: 1
-    description: The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.
+    description: |
+      The ID of the schema that defines `attributes`, as `listSchemas`
+      (`GET /schemas`) lists it. Leave it out for the user schema the
+      project's login config signs the source application's users up with.
     example: default
   attributes:
     type: object

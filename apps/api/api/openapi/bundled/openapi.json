@@ -13364,7 +13364,6 @@
         "additionalProperties": false,
         "required": [
           "id",
-          "schema",
           "attributes"
         ],
         "properties": {
@@ -13378,7 +13377,7 @@
           "schema": {
             "type": "string",
             "minLength": 1,
-            "description": "The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.",
+            "description": "The ID of the schema that defines `attributes`, as `listSchemas`\n(`GET /schemas`) lists it. Leave it out for the user schema the\nproject's login config signs the source application's users up with.\n",
             "example": "default"
           },
           "attributes": {
@@ -13521,6 +13520,26 @@
               "code": {
                 "type": "string",
                 "const": "proj.last_owner"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-not_found": {
+        "description": "Release: not found\n\nError code: rel.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.not_found"
               }
             },
             "required": [
@@ -14399,26 +14418,6 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_deployed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-not_found": {
-        "description": "Release: not found\n\nError code: rel.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.not_found"
               }
             },
             "required": [
@@ -30643,6 +30642,13 @@
           "message": "This user is the last active member of the team that owns a project. Add another member to that team, then try again."
         }
       },
+      "rel-not_found": {
+        "summary": "rel.not_found",
+        "value": {
+          "code": "rel.not_found",
+          "message": "release: not found"
+        }
+      },
       "att-sso_state_invalid": {
         "summary": "att.sso_state_invalid",
         "value": {
@@ -30774,13 +30780,6 @@
         "value": {
           "code": "rel.not_deployed",
           "message": "nothing is deployed to this origin"
-        }
-      },
-      "rel-not_found": {
-        "summary": "rel.not_found",
-        "value": {
-          "code": "rel.not_found",
-          "message": "release: not found"
         }
       },
       "rel-revoked": {
@@ -32220,6 +32219,9 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -32275,6 +32277,7 @@
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "att.sso_state_invalid": "#/components/schemas/att-sso_state_invalid",
                   "unavailable": "#/components/schemas/unavailable",
@@ -32322,6 +32325,9 @@
               },
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"

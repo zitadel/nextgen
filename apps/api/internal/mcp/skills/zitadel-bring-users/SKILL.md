@@ -41,7 +41,7 @@ project's secret.
   users updates them instead of making copies. Create the application first
   if the project has none for this app (`skill://zitadel-login-config/SKILL.md`).
 - **Attributes follow the schema.** `attributes` must validate against the
-  user schema (`schema`, the project's default when left out). Read it with
+  user schema (`schema`; left out, the one the project's sign-up uses). Read it with
   `getLoginConfig` or `getSchema` and map the export's columns onto it.
   An email already used by another user fails that user.
 - **Signed in as an agent, each call waits for a person.** `importUsers`
