@@ -1,0 +1,101 @@
+/* Styles for `<zl-code>` — shadow host rules first, then the painted surface. */
+
+:host {
+  display: block;
+}
+.zr-code__help[hidden],
+.zr-code__error[hidden],
+.zr-code__resend[hidden] {
+  display: none;
+}
+
+.zr-code {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--zl-spacing-3);
+  font-family: var(--zl-font-family-sans);
+}
+.zr-code__label {
+  font-family: var(--zl-font-family-heading);
+  font-size: var(--zl-text-sm-size);
+  line-height: var(--zl-text-sm-leading);
+  color: var(--zl-foreground);
+}
+/* One box, wide letter spacing: the digits read as a code, and paste, autofill
+   from the mail app and a screen reader all see one plain input. */
+.zr-code__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--zl-spacing-9);
+  padding-block: var(--zl-spacing-1);
+  padding-inline: var(--zl-spacing-2-5);
+  border: 1px solid var(--zl-input);
+  border-radius: var(--zl-radius-md);
+  background: var(--zl-input-fill);
+  box-shadow: var(--zl-shadow-xs);
+  color: var(--zl-foreground);
+  font-family: var(--zl-font-family-mono, var(--zl-font-family-sans));
+  font-size: var(--zl-text-base-size);
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--zl-duration-fast) var(--zl-easing-standard),
+    box-shadow var(--zl-duration-fast) var(--zl-easing-standard);
+}
+.zr-code__input:hover:not(:focus):not(:disabled) {
+  border-color: var(--zl-ring);
+}
+.zr-code__input:focus {
+  border-color: var(--zl-ring);
+  box-shadow:
+    0 0 0 3px var(--zl-ring-outline),
+    var(--zl-shadow-xs);
+  outline: none;
+}
+.zr-code--invalid .zr-code__input {
+  border-color: var(--zl-destructive);
+}
+.zr-code--invalid .zr-code__input:focus {
+  box-shadow:
+    0 0 0 3px var(--zl-destructive-ring),
+    var(--zl-shadow-xs);
+}
+.zr-code__input:disabled {
+  background: var(--zl-muted);
+  opacity: 0.5;
+}
+.zr-code__help {
+  font-size: var(--zl-text-sm-size);
+  line-height: var(--zl-text-sm-leading);
+  color: var(--zl-muted-foreground);
+}
+.zr-code__error {
+  font-size: var(--zl-text-sm-size);
+  line-height: var(--zl-text-sm-leading);
+  color: var(--zl-destructive);
+}
+/* The resend affordance reads like the field's forgot-password link: no colour
+   of its own, an underline on hover. Waiting, it is plain muted text. */
+.zr-code__resend {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--zl-text-sm-size);
+  line-height: var(--zl-text-sm-leading);
+  color: var(--zl-foreground);
+  text-underline-offset: var(--zl-spacing-1);
+  cursor: pointer;
+}
+.zr-code__resend:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.zr-code__resend:focus-visible {
+  border-radius: var(--zl-radius-xs);
+}
+.zr-code__resend:disabled {
+  color: var(--zl-muted-foreground);
+  cursor: default;
+}

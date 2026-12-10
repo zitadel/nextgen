@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"time"
+
+	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/email"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -334,6 +338,7 @@ type codeOptions struct {
 // an address gets a blind challenge, as an unknown one does, so the step
 // says nothing about the account.
 func (a *FlowAuthAttempts) issueEmailCode(ctx context.Context, in flowengine.IssueChallengeInput, params flowengine.EmailCodeChallengeParams) (flowengine.IssuedChallenge, error) {
+	started := time.Now()
 	var address, code string
 	if params.UserID != "" && a.mailer != nil {
 		var err error
@@ -359,18 +364,24 @@ func (a *FlowAuthAttempts) issueEmailCode(ctx context.Context, in flowengine.Iss
 	if !ok {
 		return flowengine.IssuedChallenge{}, fmt.Errorf("flow auth attempts: email code challenge missing after issue")
 	}
+	var mail *Mail
 	if code != "" {
 		template := email.TemplateEmailVerification
 		if params.Purpose == domain.EmailCodePurposeRecovery {
 			template = email.TemplatePasswordReset
 		}
-		if _, err := a.mailer.Send(ctx, Mail{
+		mail = &Mail{
 			ProjectID: in.ProjectID,
 			UserID:    params.UserID,
 			To:        address,
 			Template:  template,
 			Content:   email.Content{Code: code, Minutes: int(domain.EmailCodeTTL.Minutes())},
-		}); err != nil {
+		}
+	}
+	if params.Purpose == domain.EmailCodePurposeRecovery {
+		a.answerRecovery(ctx, started, mail)
+	} else if mail != nil {
+		if _, err := a.mailer.Send(ctx, *mail); err != nil {
 			return flowengine.IssuedChallenge{}, err
 		}
 	}
@@ -383,6 +394,41 @@ func (a *FlowAuthAttempts) issueEmailCode(ctx context.Context, in flowengine.Iss
 		return flowengine.IssuedChallenge{}, domain.ErrInternal(err)
 	}
 	return flowengine.IssuedChallenge{ChallengeID: ch.GetID(), Options: options}, nil
+}
+
+// RecoveryAnswerAfter is how long a recovery code step takes to answer,
+// counted from when its code is issued, whether a mail goes out or not: an
+// address with an account answers no sooner than one without, so the time
+// of the answer does not tell them apart. It covers a provider's usual
+// answer time, so the mail is normally out before the response.
+const RecoveryAnswerAfter = 1500 * time.Millisecond
+
+// recoveryMailTimeout bounds a recovery mail that outlasts the answer.
+const recoveryMailTimeout = 30 * time.Second
+
+// answerRecovery sends mail, when there is one, apart from the request, and
+// returns once [RecoveryAnswerAfter] has passed since started. A mail that
+// fails is logged and never answered: an error only an address with an
+// account could cause would tell the addresses apart, and the person can ask
+// for a new code. A mail still sending at the answer finishes after it,
+// unless the host pauses the instance first (Vercel does once no request is
+// in flight), which then delays it to the instance's next request.
+func (a *FlowAuthAttempts) answerRecovery(ctx context.Context, started time.Time, mail *Mail) {
+	if mail != nil {
+		sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recoveryMailTimeout)
+		go func() {
+			defer cancel()
+			if _, err := a.mailer.Send(sendCtx, *mail); err != nil {
+				slog.WarnContext(sendCtx, "recovery mail not sent", slogctx.Err(err))
+			}
+		}()
+	}
+	wait := time.NewTimer(time.Until(started.Add(RecoveryAnswerAfter)))
+	defer wait.Stop()
+	select {
+	case <-wait.C:
+	case <-ctx.Done():
+	}
 }
 
 // emailCodeAddress is where a code for params goes, empty when nowhere.

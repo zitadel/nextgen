@@ -1,4 +1,5 @@
 import type { ZlCheckboxChangeDetail } from "./zl-checkbox.js";
+import type { ZlCodeResendDetail } from "./zl-code.js";
 import type { ZlFieldInputDetail } from "./zl-field.js";
 import type {
   ZlPasskeyErrorDetail,
@@ -18,6 +19,7 @@ declare global {
     "zl-change": CustomEvent<ZlCheckboxChangeDetail | ZlSelectChangeDetail>;
     "zl-dismiss": CustomEvent<null>;
     "zl-sso-select": CustomEvent<ZlSsoSelectDetail>;
+    "zl-code-resend": CustomEvent<ZlCodeResendDetail>;
     "zl-passkey-started": CustomEvent<ZlPasskeyStartedDetail>;
     "zl-passkey-result": CustomEvent<ZlPasskeyResultDetail>;
     "zl-passkey-error": CustomEvent<ZlPasskeyErrorDetail>;

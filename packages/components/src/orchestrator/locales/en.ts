@@ -269,6 +269,19 @@ export const en: Record<string, string> = {
   "error.passkey_unsupported": "This device does not support passkeys",
   "error.passkey_failed": "Something went wrong. Please try again.",
   "error.passkey_invalid": "This passkey could not be verified. Please try again.",
+
+  // --- One-time codes (email_code, totp) ---
+  "code.label": "Code",
+  "code.help.email_code": "Enter the code we emailed you. It is valid for 10 minutes.",
+  "code.help.totp": "Enter the code your authenticator app shows.",
+  "code.resend": "Send a new code",
+  "code.resend_wait": "New code in {seconds} s",
+  "code.action.verify": "Verify",
+  "error.code_invalid": "That code is not right. Please check it and try again.",
+  "error.code_expired": "This code has expired. Please ask for a new one.",
+  "error.totp_required": "Enter the code from your authenticator app to continue.",
+  "error.recovery_required":
+    "You can't set a password here. Confirm your email first, or sign in with your passkey.",
   "error.sso_creation_disabled":
     "There is no account for this sign-in, and new accounts cannot be created with this provider.",
   "error.flow_restart_required": "Your sign-in could not be continued. Please start again.",

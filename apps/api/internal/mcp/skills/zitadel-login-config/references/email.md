@@ -81,8 +81,12 @@ flowchart TD
   with no account then shows the same code step, and nothing tells it apart.
 - The code goes only to an email the user verified. Users created before
   verification existed need a verified email first.
+- The `send` action answers after the same 1.5 seconds whether a mail goes
+  out or not, and a provider failure is only logged (`email.failed`), so
+  neither the time nor an error tells addresses apart.
 - Without the `totp_required` transition, a user with an authenticator app
   stops on `error.totp_required`. `set_password` refuses a password before
-  the code with `error.recovery_required`.
+  the code, and for a user who has passkeys and no password, with
+  `error.recovery_required`.
 - Start the flow with `purpose: "recovery"` and link to it from the sign-in
   page as "Forgot password?".

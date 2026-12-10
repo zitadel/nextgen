@@ -12,6 +12,7 @@ describe("manifest registry", () => {
         "zl-button",
         "zl-card",
         "zl-checkbox",
+        "zl-code",
         "zl-consent",
         "zl-field",
         "zl-icon",
