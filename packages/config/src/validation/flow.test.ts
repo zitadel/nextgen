@@ -26,6 +26,7 @@ type TestStep = {
   actions: Array<{ name: string; kind: string; primary?: boolean; text_key?: string }>;
   transitions: Record<string, { target?: string; action?: string; purpose?: string }>;
   sso_providers?: string[];
+  team_connections?: boolean;
   on_success?: string;
   complete?: string;
 };
@@ -195,7 +196,7 @@ describe("steps", () => {
     const def = flow();
     step(def, "done").fields = ["email"];
     expect(messages(validateFlowDefinition(def))).toContain(
-      'step "done" is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers',
+      'step "done" is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or team_connections',
     );
   });
 
@@ -272,6 +273,15 @@ describe("steps", () => {
     s.sso_providers = ["idp"];
     expect(messages(validateFlowDefinition(def))).toContain(
       'step "identifier": has sso_providers but is missing transitions.sso_authenticated',
+    );
+  });
+
+  it("rejects team_connections without transitions.sso_authenticated", () => {
+    const def = flow();
+    const s = step(def, "identifier");
+    s.team_connections = true;
+    expect(messages(validateFlowDefinition(def))).toContain(
+      'step "identifier": has team_connections but is missing transitions.sso_authenticated',
     );
   });
 

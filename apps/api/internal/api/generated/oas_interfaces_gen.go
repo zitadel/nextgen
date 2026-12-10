@@ -353,6 +353,10 @@ type GetSessionRes interface {
 	getSessionRes()
 }
 
+type GetTeamConnectionRes interface {
+	getTeamConnectionRes()
+}
+
 type GetTeamRes interface {
 	getTeamRes()
 }
@@ -673,6 +677,10 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
+type SetTeamConnectionRes interface {
+	setTeamConnectionRes()
+}
+
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -683,6 +691,10 @@ type SetVariablesRes interface {
 
 type SubmitFlowStepRes interface {
 	submitFlowStepRes()
+}
+
+type TeamConnectionUpdatedRes interface {
+	teamConnectionUpdatedRes()
 }
 
 type TeamCreatedRes interface {

@@ -78,6 +78,7 @@ type Harness struct {
 	releaseService        dependency[service.ReleaseService]
 	deploymentService     dependency[*service.DeploymentService]
 	idpConnectionService  dependency[service.IDPConnectionService]
+	teamConnections       dependency[*service.TeamConnectionService]
 	applicationService    dependency[service.ApplicationService]
 	eventService          dependency[*service.EventService]
 	keyService            dependency[service.KeyService]

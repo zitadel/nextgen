@@ -56,7 +56,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 			h.EnsureKeyService(t),
 			h.EnsureVariableService(t),
 			h.EnsureHttpClient(t),
-		)))
+		).WithTeamConnections(h.EnsureTeamConnectionService(t))))
 		// The same paths as the production mux (buildHTTPMux), not its
 		// middleware chain: the callback on both its spellings, then the API's
 		// mounts (prefix, OpenAPI document, probes and root alias). Only the
@@ -226,6 +226,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithTeamConnections(h.EnsureTeamConnectionService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}

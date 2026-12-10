@@ -192,7 +192,7 @@ func (r *Runtime) resolveTakenUniqueValue(pc *processCtx, fields domain.FlowReso
 		// An attribute can be unique across the whole project (like email) or
 		// only within a team (like a handle). Before the sign-up starts, count
 		// only the values a new user, who has no team, would actually clash with.
-		owner, err := r.ssoIdentities.FindUniqueOwner(pc.ctx, state.ProjectID, state.UserSchemaURL, candidate[0], candidate[1])
+		owner, err := r.ssoIdentities.FindUniqueOwner(pc.ctx, state.ProjectID, state.UserSchemaURL, "", candidate[0], candidate[1])
 		if errors.Is(err, domain.ErrSSOOwnerOtherSchema) {
 			// Creation would collide, but the flow cannot continue with that
 			// user; a later field may still name one it can.
