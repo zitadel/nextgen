@@ -12,6 +12,7 @@ import (
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -115,6 +116,54 @@ func TestApplyLoginConfigRefusals(t *testing.T) {
 		assert.Equal(t, apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
 			helpers.LiveRevision(t, config, api.ReleasePointerKindSchema, "human-user"))
 	})
+}
+
+// TestApplyLoginConfigMFA pins the mfa_enabled refusal on a project that
+// serves the default login config: its login flow offers no passkey, so
+// mfa_enabled cannot go live, and each refusal leaves the config as it was.
+func TestApplyLoginConfigMFA(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	live := service.NewLiveConfigService(harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t), helpers.BuiltinSchemaBaseURL, service.NewUndoneVersionEnder(harness.DB))
+	require.NoError(t, live.Seed(t.Context(), project.ID))
+	seeded := liveNow(t, live, project.ID).Release.ID
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	refused := func(t *testing.T, policies ...api.PublishPolicyRequest) *api.LoginConfigBadRequest {
+		t.Helper()
+		resp, err := client.ApplyLoginConfig(t.Context(), &api.ApplyLoginConfigRequest{
+			Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{Policies: policies}),
+		}, api.ApplyLoginConfigParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.LoginConfigBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.LoginConfigBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), body.Code)
+		assert.Empty(t, body.Details.Value.Resources)
+		assert.Equal(t, seeded, liveNow(t, live, project.ID).Release.ID)
+		return body
+	}
+	mfa := api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+		Policy: api.AuthenticationPolicyNameAuthentication,
+		Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+	})
+	enrollment := api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+		Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+		Config: api.FactorEnrollmentConfig{
+			FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+		},
+	})
+
+	body := refused(t, mfa)
+	assert.Equal(t, "policy factor_enrollment: invalid", body.Message)
+	assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "first_enrollment")
+
+	body = refused(t, mfa, enrollment)
+	assert.Equal(t, "flow_definition default-login: invalid", body.Message)
+	assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "passkey")
 }
 
 // passwordPolicyRequest is a password policy for a login config, with config.
