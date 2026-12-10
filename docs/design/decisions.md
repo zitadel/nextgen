@@ -51,7 +51,7 @@ Amends D24, D42 and D44. Most self-hosted and hosted customers have one project,
 - `All projects` in the pill's list opens a dialog over the screen: search, every project, Load more and New project.
 - Projects, the profile and Settings keep the selected project, and no sidebar has a Projects row.
 - The profile, opened only from the account menu, heads a list of its own: Profile, then the Settings pages (the hosted cloud's Billing, Support and Email), under the heading `Account settings`, which leads back to the project as every list's heading does. The bar there reads `Account settings` too, centred, with no project pill: the account is above every project, and a pill would offer a switch that means nothing there.
-- The platform project keeps its own list for someone who may act on it (D42), now with Overview as its home and reached from the pill's list.
+- The platform project is a project the console marks, for someone who may act on it: its list is a project's whole list with Overview as its home, its General and Members are its Project settings and no longer join the account's list, and the `All projects` dialog holds it above the projects as the pill's list does. It stays out of every customer's sight, and the pill still reads `Platform` on its screens.
 
 → Open: Projects as a page is no longer linked from the chrome; decide whether to remove the route once the first-project step has another home.
 

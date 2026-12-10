@@ -70,10 +70,12 @@ between files are the sign the component is missing.
   project the console signs into, not the one being managed.
 - A project's sidebar lists its screens; opened without a selection, a screen
   asks for a project first (Projects with `?next=`, D31).
-- The root's sidebar, shown while the platform project is selected, lists its
-  screens and Settings (`useAccountListItems`, D42). `/account`, opened only from
-  the account menu, and `/settings` list Profile, the platform project's
-  Settings pages and the add-on's (`useAccountSettingsListItems`, D93).
+- The platform project's sidebar is a project's whole list, its Settings
+  included (`useAccountListItems`, D93). `/account`, opened only from the
+  account menu, and `/settings` list Profile and the add-on's pages
+  (`useAccountSettingsListItems`): never the platform project's Settings.
+- The `All projects` dialog holds the platform above the projects, for someone
+  who may act on it (D93).
 - The reserved platform project is the root, never a project to choose (D42):
   read its id only from `getPlatformProjectId()`, and send `exclude_platform`
   with every `listMyProjects`.

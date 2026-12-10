@@ -259,7 +259,19 @@ function ProjectSwitcher({
       <ProjectsDialog
         open={choosing}
         onOpenChange={setChoosing}
-        linkFor={(projectId) => scopeTo(projectId, false)}
+        linkFor={(projectId) => scopeTo(projectId, projectId === platform)}
+        // The platform is a project the console marks (D93): above the
+        // others, for someone who may act on it.
+        pinned={
+          platform
+            ? {
+                id: platform,
+                name: PLATFORM,
+                beneath: "This deployment's own project",
+                icon: RootIcon,
+              }
+            : undefined
+        }
       />
       <Combobox open={open} onOpenChange={changeOpen}>
         <ComboboxAnchor asChild>

@@ -6,8 +6,6 @@ import { usePlatformAccess } from "@/features/platform/access";
 import { withoutTrailingSlash } from "@/lib/base-path";
 import type { NavMeta, NavView } from "@/nav";
 
-import { SETTINGS_PATH } from "./user-menu";
-
 /** Route prefix of the selected project's Settings, whose pages have a list of their own (D40). */
 export const PROJECT_SETTINGS_PATH = "/project";
 
@@ -57,47 +55,25 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
 }
 
 /**
- * The root's list as the sidebar draws it (D42, D93): the reserved platform
- * project's screens, for someone who may act on it, then Settings.
- *
- * The platform project is the root, so its screens are a project's own, under
- * a project's names (Overview, Teams, Users and the rest), each drawn for the
- * platform project: the row selects it (`project`). The project's Settings
- * row is left out: its pages join the root's Settings list
- * (`useSettingsListItems`). Projects is no row: the project switcher opens
- * the list of them.
- *
- * Settings opens a list (D29): with nothing in it the row would open nothing,
- * so it is left out.
+ * The platform project's list as the sidebar draws it (D42, D93), for someone
+ * who may act on it: a project's own screens under a project's names
+ * (Overview, Teams, Users and the rest, Settings among them), each drawn for
+ * the platform project: the row selects it (`project`). The platform is a
+ * project the console marks, so its list is a project's whole list.
  */
 export function useAccountListItems(): NavItem[] {
-  const account = useNavItems("account");
   const portal = useNavItems("portal");
-  const settings = useSettingsListItems();
   const platform = usePlatformAccess();
-
-  const own = platform
-    ? portal
-        .filter(({ to }) => to !== PROJECT_SETTINGS_PATH)
-        .map((item) => ({ ...item, project: platform }))
-    : [];
-  return [
-    ...own,
-    ...(settings.length > 0 ? account.filter((item) => item.to === SETTINGS_PATH) : []),
-  ];
+  return platform ? portal.map((item) => ({ ...item, project: platform })) : [];
 }
 
 /**
- * The root's Settings list (D29, D42): the platform project's own Settings
- * pages (General, Members) for someone who may act on it, each drawn for that
- * project, then what an add-on adds (the hosted cloud's Billing, Support and
- * Email).
+ * The account's Settings pages (D29): what an add-on adds (the hosted cloud's
+ * Billing, Support and Email). The platform project's own Settings pages are
+ * not among them: they are its Project settings, as any project's are (D93).
  */
 export function useSettingsListItems(): NavItem[] {
-  const addon = useNavItems("settings");
-  const project = useNavItems("project-settings");
-  const platform = usePlatformAccess();
-  return platform ? [...project.map((item) => ({ ...item, project: platform })), ...addon] : addon;
+  return useNavItems("settings");
 }
 
 /** The person's profile, which the account menu opens (D42). */
@@ -105,9 +81,8 @@ export const ACCOUNT_PATH = "/account";
 
 /**
  * The account's list as the sidebar draws it (D93), on the person's profile
- * and on every Settings page: Profile, then the root's Settings pages
- * (`useSettingsListItems`), which for a customer are what an add-on adds (the
- * hosted cloud's Billing, Support and Email). The account menu is the one way
+ * and on every Settings page: Profile, then what an add-on adds
+ * (`useSettingsListItems`: the hosted cloud's Billing, Support and Email). The account menu is the one way
  * in. The profile's route declares no entry of its own, so search and the
  * Settings row's landing keep to the Settings pages.
  */

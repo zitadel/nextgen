@@ -134,9 +134,8 @@ function useShellView(): NavView {
   if (matchRoute({ to: SETTINGS_PATH, fuzzy: true })) return "settings";
   // The person's profile heads that list (D93).
   if (matchRoute({ to: ACCOUNT_PATH, fuzzy: true })) return "settings";
-  if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) {
-    return atPlatform ? "settings" : "project-settings";
-  }
+  // The platform project's Settings are a project's, as any other's (D93).
+  if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) return "project-settings";
   if (matchRoute({ to: EVENTS_PATH, fuzzy: true })) return "events";
   if (matchRoute({ to: TEAM_PATH, fuzzy: true })) return "team";
   return atPlatform ? "account" : "portal";
@@ -290,7 +289,7 @@ function NavList({ view }: { view: NavView }) {
           {/* Home is the selection's Overview, the root's too (D93). */}
           {/* Named as the bar names it; the way back names the project (D93). */}
           {view === "settings" && <ListHeading name={ACCOUNT_SETTINGS} to="/" back={backTo} />}
-          {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
+          {view === "project-settings" && <ListHeading name="Settings" to="/" back={home} />}
           {/* `/` is where a project lands, whichever screen that is. */}
           {view === "events" && <ListHeading name="Events" to="/" back={home} />}
           {view === "events" && <EventViewPicker />}

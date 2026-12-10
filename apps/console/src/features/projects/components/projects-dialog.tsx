@@ -15,7 +15,7 @@ import { useLoadMore } from "@/hooks/use-load-more";
 import { describeError } from "@/lib/api-error";
 
 import { listProjectsPage } from "../my-projects";
-import { ProjectChoices } from "./project-picker";
+import { type PinnedChoice, ProjectChoices } from "./project-picker";
 
 type ProjectsPage = Awaited<ReturnType<typeof listProjectsPage>>;
 
@@ -29,11 +29,17 @@ export function ProjectsDialog({
   open,
   onOpenChange,
   linkFor,
+  pinned,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where choosing a project goes. */
   linkFor: (projectId: string) => Pick<LinkProps, "to" | "params" | "search">;
+  /**
+   * The platform project, for someone who may act on it (D93): the list
+   * leaves it out, so it is held above it, marked.
+   */
+  pinned?: PinnedChoice;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -43,7 +49,7 @@ export function ProjectsDialog({
           <DialogDescription>Choose the project to work in.</DialogDescription>
         </DialogHeader>
         {/* Mounted with the dialog, so each opening reads the list anew. */}
-        {open && <Choices linkFor={linkFor} onChoose={() => onOpenChange(false)} />}
+        {open && <Choices linkFor={linkFor} pinned={pinned} onChoose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );
@@ -51,9 +57,11 @@ export function ProjectsDialog({
 
 function Choices({
   linkFor,
+  pinned,
   onChoose,
 }: {
   linkFor: (projectId: string) => Pick<LinkProps, "to" | "params" | "search">;
+  pinned: PinnedChoice | undefined;
   onChoose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -91,6 +99,8 @@ function Choices({
       query={query}
       onSearch={setQuery}
       linkFor={linkFor}
+      // Searched as a project is: by its name.
+      pinned={pinned?.name.toLowerCase().includes(query.trim().toLowerCase()) ? pinned : undefined}
       onChoose={onChoose}
     />
   );
@@ -102,6 +112,7 @@ function Loaded({
   query,
   onSearch,
   linkFor,
+  pinned,
   onChoose,
 }: {
   loaded: ProjectsPage;
@@ -109,6 +120,7 @@ function Loaded({
   query: string;
   onSearch: (q: string) => void;
   linkFor: (projectId: string) => Pick<LinkProps, "to" | "params" | "search">;
+  pinned: PinnedChoice | undefined;
   onChoose: () => void;
 }) {
   const paging = useLoadMore(
@@ -131,6 +143,7 @@ function Loaded({
         onSearch={onSearch}
         paging={paging}
         linkFor={linkFor}
+        pinned={pinned}
         onChoose={onChoose}
       />
     </div>

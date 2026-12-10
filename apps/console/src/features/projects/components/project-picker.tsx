@@ -1,5 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { type LucideIcon, Plus } from "lucide-react";
 
 import { ProjectMark } from "@/components/project-mark";
 import { LoadMore } from "@/components/resource-list";
@@ -86,6 +86,15 @@ export function ProjectPicker({
   );
 }
 
+/** A row `ProjectChoices` holds above the projects. */
+export interface PinnedChoice {
+  id: string;
+  name: string;
+  /** What the row says under its name. */
+  beneath: string;
+  icon: LucideIcon;
+}
+
 /**
  * The choice itself, which the step above and the project switcher's dialog
  * (`ProjectsDialog`) share: the search, the projects, `Load more` and
@@ -100,6 +109,7 @@ export function ProjectChoices({
   paging,
   linkFor,
   onChoose,
+  pinned,
 }: {
   projects: ReadonlyArray<ProjectRead>;
   query: string;
@@ -110,6 +120,8 @@ export function ProjectChoices({
   linkFor?: (projectId: string) => Pick<LinkProps, "to" | "params" | "search">;
   /** Runs as a row is followed, for what holds the list to close. */
   onChoose?: () => void;
+  /** A row held above the projects, whatever the search: the platform (D93). */
+  pinned?: PinnedChoice;
 }) {
   const selectTarget = useSelectProjectTarget();
   const target = linkFor ?? selectTarget;
@@ -117,6 +129,24 @@ export function ProjectChoices({
   return (
     <>
       <SearchField label="Search projects" query={query} onSearch={onSearch} className="w-full" />
+
+      {pinned && (
+        <div className="hover:bg-accent dark:hover:bg-accent/50 relative flex min-h-9 items-center gap-2.5 rounded-md px-2 py-1.5">
+          <span className="bg-muted text-foreground flex size-6 shrink-0 items-center justify-center rounded-md">
+            <pinned.icon aria-hidden className="size-3.5" />
+          </span>
+          <span className="min-w-0">
+            <Link
+              {...target(pinned.id)}
+              onClick={onChoose}
+              className="text-foreground block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            >
+              {pinned.name}
+            </Link>
+            <span className="text-muted-foreground block truncate text-xs">{pinned.beneath}</span>
+          </span>
+        </div>
+      )}
 
       {projects.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center">

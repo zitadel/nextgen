@@ -81,9 +81,6 @@ const PLATFORM_ROOT_ORDER = [
 // The account's list (D93): the heading that leads back, the person's
 // profile, then what the add-on adds.
 const SETTINGS_ORDER = ["Account settings", "Profile", "Invoices"];
-// For someone who may act on the platform project, its own Settings pages
-// come before the add-on's: that project is the root (D42).
-const PLATFORM_SETTINGS_ORDER = ["Account settings", "Profile", "General", "Members", "Invoices"];
 // The project's Settings list (D40): the heading that leads back, then its pages.
 const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
@@ -535,28 +532,20 @@ describe("platform root", () => {
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
   });
 
-  it("lists the platform project's Settings pages in the root's Settings, before the add-on's", async () => {
+  it("keeps the platform project's Settings pages out of the account's list (D93)", async () => {
     renderShell("/settings/invoices?project=proj_platform");
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
     await waitFor(() =>
       expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
-        PLATFORM_SETTINGS_ORDER,
+        SETTINGS_ORDER,
       ),
-    );
-    expect(nav.getByRole("link", { name: "General" })).toHaveAttribute(
-      "href",
-      scopedPath("/project/general", "proj_platform"),
-    );
-    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute(
-      "href",
-      scopedPath("/project/members", "proj_platform"),
     );
     expect(
       nav.getByRole("link", { name: "Account settings: back to Platform" }),
     ).toBeInTheDocument();
   });
 
-  it("draws the platform project's Settings pages under the root's Settings list", async () => {
+  it("draws the platform project's Settings pages under Project settings, as any project's", async () => {
     server.use(
       http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
@@ -567,16 +556,44 @@ describe("platform root", () => {
     );
     renderShell("/project/members?project=proj_platform");
 
-    // Not the project's Settings list, whose heading leads back to a project.
-    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
     await waitFor(() =>
       expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
-        PLATFORM_SETTINGS_ORDER,
+        PROJECT_SETTINGS_ORDER,
       ),
     );
     expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute("data-active", "true");
-    expect(screen.queryByRole("navigation", { name: "Project settings" })).not.toBeInTheDocument();
+    // The heading leads back to the platform, which the pill still names.
+    expect(nav.getByRole("link", { name: "Settings: back to Platform" })).toHaveAttribute(
+      "href",
+      scopedPath("/", "proj_platform"),
+    );
     expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform");
+  });
+
+  it("holds the platform above the projects in the All projects dialog (D93)", async () => {
+    const router = renderShell("/users?project=proj_1");
+    const pill = await screen.findByRole("button", { name: /^Switch project/ });
+    await userEvent.click(pill);
+    await userEvent.click(
+      await within(await screen.findByRole("listbox")).findByRole("option", {
+        name: "All projects",
+      }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: "All projects" }));
+    const platform = await dialog.findByRole("link", { name: "Platform" });
+    // Not one of the projects: the list leaves the platform project out.
+    expect(
+      within(await dialog.findByRole("list", { name: "Projects" })).queryByRole("link", {
+        name: "Platform",
+      }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(platform);
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
+    );
+    await waitFor(() => expect(pill).toHaveTextContent("Platform"));
   });
 
   it("opens the platform project's Events under a heading that leads back to the platform", async () => {
