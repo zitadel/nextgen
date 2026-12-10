@@ -1,0 +1,18 @@
+---
+title: Approvals
+description: Read an approval a decision waits for, and approve or decline it.
+---
+
+A decision that asks waits for an approval: the number of people its rule
+names, each one holding `approver` on the API. An approver reads the
+approval with `GET /approvals/{approval_id}` and answers it with
+`POST /approvals/{approval_id}/approve` or `POST /approvals/{approval_id}/decline`,
+with an access token the project issued when they signed in. Each approver
+answers once, after a passkey or single sign-on in the last 5 minutes.
+Neither the user an agent acts for nor the agent may approve its own
+request.
+
+A decline ends the approval and the decision. Enough approvals allow the
+decision once. Every answer is an `authz.approval.answered` event.
+
+<Operations />
