@@ -1,6 +1,6 @@
 -- +goose Up
 -- A client's authority to act for a user; see the postgres migration
--- (000072_delegations.sql). scopes is a JSON array; times are unix nanos set
+-- (000073_delegations.sql). scopes is a JSON array; times are unix nanos set
 -- in Go, revoked_at NULL while the delegation is not revoked.
 
 -- +goose StatementBegin
@@ -19,9 +19,12 @@ CREATE TABLE delegations (
     expires_at     INTEGER NOT NULL,
     revoked_at     INTEGER,
     revoked_reason TEXT    NOT NULL DEFAULT '',
+    login_config_version TEXT NOT NULL DEFAULT '',
+    issuer         TEXT    NOT NULL DEFAULT '',
+    idp_id         TEXT    NOT NULL DEFAULT '',
     PRIMARY KEY (project_id, id),
     CONSTRAINT chk_delegations_id CHECK (id <> ''),
-    CONSTRAINT chk_delegations_type CHECK (type IN ('consent', 'exchange')),
+    CONSTRAINT chk_delegations_type CHECK (type IN ('consent', 'exchange', 'id_jag')),
     CONSTRAINT chk_delegations_client_id CHECK (client_id <> ''),
     CONSTRAINT fk_delegations_project
         FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
@@ -38,6 +41,10 @@ CREATE INDEX idx_delegations_user ON delegations (project_id, user_id, id);
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE INDEX idx_delegations_client ON delegations (project_id, client_id, id);
+-- +goose StatementEnd
+-- +goose StatementBegin
+CREATE INDEX idx_delegations_login_config_version ON delegations (project_id, login_config_version)
+    WHERE login_config_version <> '';
 -- +goose StatementEnd
 
 -- +goose StatementBegin

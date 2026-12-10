@@ -27772,9 +27772,10 @@
               "consent_revoked",
               "apps_disconnected",
               "password_set",
-              "user_deleted"
+              "user_deleted",
+              "config_undone"
             ],
-            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted.\n"
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted. `config_undone` when the login config\nversion it was given under was undone (`undoLoginConfig`).\n"
           },
           "revoked_children": {
             "type": "integer",

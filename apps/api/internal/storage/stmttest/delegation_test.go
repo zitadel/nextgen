@@ -230,3 +230,60 @@ func TestConsentStatements_DelegationID(t *testing.T) {
 		assert.Equal(t, "dlg_second", got.DelegationID)
 	})
 }
+
+// A delegation keeps the login config version it was given under and, for
+// an ID-JAG, its issuer and connection; an undo lists the version's
+// delegations not revoked yet, and an update moves one to a new version.
+func TestDelegationStatements_LoginConfigVersion(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureConsentUsers(t, d)
+		expires := authRequestNow().Add(time.Hour)
+		create := func(version string) *domain.Delegation {
+			delegation := &domain.Delegation{
+				ProjectID: projectID, Type: domain.DelegationTypeConsent, UserID: consentUser,
+				ClientID: "client_web", Grantor: consentUser, Resource: delegationAPI,
+				Scopes: []string{"orders.read"}, ExpiresAt: expires, LoginConfigVersion: version,
+			}
+			require.NoError(t, d.stmts.CreateDelegation(t.Context(), delegation))
+			return delegation
+		}
+		first := create("rel_1")
+		revoked := create("rel_1")
+		other := create("rel_2")
+		_, err := d.stmts.RevokeDelegations(t.Context(), projectID, revoked.ID, authRequestNow(), domain.DelegationRevokedReasonAdmin)
+		require.NoError(t, err)
+
+		assertIDs := func(version string, want ...string) {
+			t.Helper()
+			listed, err := d.stmts.ListDelegationsByLoginConfigVersion(t.Context(), projectID, version)
+			require.NoError(t, err)
+			ids := make([]string, 0, len(listed))
+			for _, delegation := range listed {
+				ids = append(ids, delegation.ID)
+			}
+			assert.ElementsMatch(t, want, ids, "version %s", version)
+		}
+		assertIDs("rel_1", first.ID)
+		assertIDs("rel_2", other.ID)
+		assertIDs("rel_3")
+
+		first.LoginConfigVersion = "rel_3"
+		require.NoError(t, d.stmts.UpdateDelegation(t.Context(), first))
+		assertIDs("rel_1")
+		assertIDs("rel_3", first.ID)
+
+		jag := &domain.Delegation{
+			ProjectID: projectID, Type: domain.DelegationTypeIDJAG, UserID: consentUser,
+			ClientID: "https://claude.ai/oauth/mcp-oauth-client-metadata", Grantor: consentUser,
+			Resource: delegationAPI, Scopes: []string{}, ExpiresAt: expires,
+			Issuer: "https://identity.anthropic.com/issuers/abc", IDPID: "idp_1",
+		}
+		require.NoError(t, d.stmts.CreateDelegation(t.Context(), jag))
+		got, err := d.stmts.GetDelegation(t.Context(), projectID, jag.ID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.DelegationTypeIDJAG, got.Type)
+		assert.Equal(t, "https://identity.anthropic.com/issuers/abc", got.Issuer)
+		assert.Equal(t, "idp_1", got.IDPID)
+		assert.Empty(t, got.LoginConfigVersion)
+	})
+}

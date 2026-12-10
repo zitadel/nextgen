@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at, revoked_at, revoked_reason`
+	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at, revoked_at, revoked_reason, login_config_version, issuer, idp_id`
 	createDelegationStmt = `INSERT INTO delegations` +
-		` (project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` (project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at, login_config_version, issuer, idp_id)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getDelegationStmt    = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = ? AND id = ?`
 	listDelegationsBase  = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = `
-	updateDelegationStmt = `UPDATE delegations SET scopes = ?, session_id = ?, expires_at = ?` +
+	updateDelegationStmt = `UPDATE delegations SET scopes = ?, session_id = ?, expires_at = ?, login_config_version = ?` +
 		` WHERE project_id = ? AND id = ? AND revoked_at IS NULL`
 	// revokeDelegationsStmt walks the chain from the root down its children;
 	// see the postgres peer.
@@ -29,6 +29,8 @@ const (
 		` revoked_reason = CASE WHEN id = ?2 THEN ?4 ELSE ?5 END` +
 		` WHERE project_id = ?1 AND revoked_at IS NULL AND id IN (SELECT id FROM chain)` +
 		` RETURNING ` + delegationColumns
+	listDelegationsByVersionStmt = `SELECT ` + delegationColumns + ` FROM delegations` +
+		` WHERE project_id = ? AND login_config_version = ? AND revoked_at IS NULL ORDER BY id`
 	revokeUserDelegationsStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
 		` WHERE project_id = ?1 AND user_id = ?2 AND revoked_at IS NULL` +
 		` RETURNING ` + delegationColumns
@@ -63,6 +65,9 @@ func (s delegationStatements) CreateDelegation(ctx context.Context, delegation *
 		delegation.SessionID,
 		now,
 		delegation.ExpiresAt.UnixNano(),
+		delegation.LoginConfigVersion,
+		delegation.Issuer,
+		delegation.IDPID,
 	); err != nil {
 		return wrapError(err)
 	}
@@ -140,6 +145,7 @@ func (s delegationStatements) UpdateDelegation(ctx context.Context, delegation *
 		scopes,
 		delegation.SessionID,
 		delegation.ExpiresAt.UnixNano(),
+		delegation.LoginConfigVersion,
 		delegation.ProjectID,
 		delegation.ID,
 	)
@@ -182,6 +188,19 @@ func (s delegationStatements) RevokeUserDelegations(ctx context.Context, project
 	return revoked, nil
 }
 
+// ListDelegationsByLoginConfigVersion implements [service.DelegationStatements].
+func (s delegationStatements) ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, listDelegationsByVersionStmt, projectID, version)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	delegations, err := collectRows(rows, scanDelegation)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return delegations, nil
+}
+
 func scanDelegation(rows *sql.Rows) (*domain.Delegation, error) {
 	var (
 		delegation               domain.Delegation
@@ -204,6 +223,9 @@ func scanDelegation(rows *sql.Rows) (*domain.Delegation, error) {
 		&expiresNano,
 		&revokedNano,
 		&delegation.RevokedReason,
+		&delegation.LoginConfigVersion,
+		&delegation.Issuer,
+		&delegation.IDPID,
 	); err != nil {
 		return nil, err
 	}

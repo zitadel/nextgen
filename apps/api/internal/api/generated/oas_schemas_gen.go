@@ -15663,7 +15663,8 @@ type AuthzDelegationRevokedPayload struct {
 	// `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
 	// `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
 	// revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
-	// of the user ended: they disconnected all apps, set a new password, or were deleted.
+	// of the user ended: they disconnected all apps, set a new password, or were deleted. `config_undone`
+	// when the login config version it was given under was undone (`undoLoginConfig`).
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
 	// How many delegations below this one were revoked with it.
 	RevokedChildren int `json:"revoked_children"`
@@ -15692,7 +15693,8 @@ func (s *AuthzDelegationRevokedPayload) SetRevokedChildren(val int) {
 // `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
 // `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
 // revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
-// of the user ended: they disconnected all apps, set a new password, or were deleted.
+// of the user ended: they disconnected all apps, set a new password, or were deleted. `config_undone`
+// when the login config version it was given under was undone (`undoLoginConfig`).
 type AuthzDelegationRevokedPayloadReason string
 
 const (
@@ -15702,6 +15704,7 @@ const (
 	AuthzDelegationRevokedPayloadReasonAppsDisconnected AuthzDelegationRevokedPayloadReason = "apps_disconnected"
 	AuthzDelegationRevokedPayloadReasonPasswordSet      AuthzDelegationRevokedPayloadReason = "password_set"
 	AuthzDelegationRevokedPayloadReasonUserDeleted      AuthzDelegationRevokedPayloadReason = "user_deleted"
+	AuthzDelegationRevokedPayloadReasonConfigUndone     AuthzDelegationRevokedPayloadReason = "config_undone"
 )
 
 // AllValues returns all AuthzDelegationRevokedPayloadReason values.
@@ -15713,6 +15716,7 @@ func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedP
 		AuthzDelegationRevokedPayloadReasonAppsDisconnected,
 		AuthzDelegationRevokedPayloadReasonPasswordSet,
 		AuthzDelegationRevokedPayloadReasonUserDeleted,
+		AuthzDelegationRevokedPayloadReasonConfigUndone,
 	}
 }
 
@@ -15730,6 +15734,8 @@ func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthzDelegationRevokedPayloadReasonPasswordSet:
 		return []byte(s), nil
 	case AuthzDelegationRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonConfigUndone:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -15756,6 +15762,9 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzDelegationRevokedPayloadReasonUserDeleted:
 		*s = AuthzDelegationRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthzDelegationRevokedPayloadReasonConfigUndone:
+		*s = AuthzDelegationRevokedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

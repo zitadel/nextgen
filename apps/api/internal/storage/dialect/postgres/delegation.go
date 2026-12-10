@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at, revoked_at, revoked_reason`
+	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, created_at, expires_at, revoked_at, revoked_reason, login_config_version, issuer, idp_id`
 	createDelegationStmt = `INSERT INTO zitadel_nextgen.delegations` +
-		` (project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, expires_at)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING created_at`
+		` (project_id, id, type, user_id, client_id, grantor, parent_id, resource, scopes, session_id, expires_at, login_config_version, issuer, idp_id)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING created_at`
 	getDelegationStmt    = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations WHERE project_id = $1 AND id = $2`
 	listDelegationsBase  = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations WHERE project_id = `
-	updateDelegationStmt = `UPDATE zitadel_nextgen.delegations SET scopes = $3, session_id = $4, expires_at = $5` +
+	updateDelegationStmt = `UPDATE zitadel_nextgen.delegations SET scopes = $3, session_id = $4, expires_at = $5, login_config_version = $6` +
 		` WHERE project_id = $1 AND id = $2 AND revoked_at IS NULL`
 	// revokeDelegationsStmt walks the chain from the root down its children
 	// and revokes each delegation not revoked yet. The walk passes through a
@@ -31,6 +31,8 @@ const (
 		` revoked_reason = CASE WHEN id = $2 THEN $4 ELSE $5 END` +
 		` WHERE project_id = $1 AND revoked_at IS NULL AND id IN (SELECT id FROM chain)` +
 		` RETURNING ` + delegationColumns
+	listDelegationsByVersionStmt = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations` +
+		` WHERE project_id = $1 AND login_config_version = $2 AND revoked_at IS NULL ORDER BY id`
 	revokeUserDelegationsStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $3, revoked_reason = $4` +
 		` WHERE project_id = $1 AND user_id = $2 AND revoked_at IS NULL` +
 		` RETURNING ` + delegationColumns
@@ -59,6 +61,9 @@ func (s delegationStatements) CreateDelegation(ctx context.Context, delegation *
 		consentScopesArg(delegation.Scopes),
 		delegation.SessionID,
 		delegation.ExpiresAt,
+		delegation.LoginConfigVersion,
+		delegation.Issuer,
+		delegation.IDPID,
 	).Scan(&delegation.CreatedAt); err != nil {
 		return wrapError(err)
 	}
@@ -133,6 +138,7 @@ func (s delegationStatements) UpdateDelegation(ctx context.Context, delegation *
 		consentScopesArg(delegation.Scopes),
 		delegation.SessionID,
 		delegation.ExpiresAt,
+		delegation.LoginConfigVersion,
 	)
 	if err != nil {
 		return wrapError(err)
@@ -169,6 +175,19 @@ func (s delegationStatements) RevokeUserDelegations(ctx context.Context, project
 	return revoked, nil
 }
 
+// ListDelegationsByLoginConfigVersion implements [service.DelegationStatements].
+func (s delegationStatements) ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, listDelegationsByVersionStmt, projectID, version)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	delegations, err := pgx.CollectRows(rows, scanDelegation)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return delegations, nil
+}
+
 func scanDelegation(row pgx.CollectableRow) (*domain.Delegation, error) {
 	var (
 		delegation domain.Delegation
@@ -189,6 +208,9 @@ func scanDelegation(row pgx.CollectableRow) (*domain.Delegation, error) {
 		&delegation.ExpiresAt,
 		&delegation.RevokedAt,
 		&delegation.RevokedReason,
+		&delegation.LoginConfigVersion,
+		&delegation.Issuer,
+		&delegation.IDPID,
 	); err != nil {
 		return nil, err
 	}

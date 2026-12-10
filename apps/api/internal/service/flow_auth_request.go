@@ -244,7 +244,7 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		// The consent is a delegation: the tokens issued under it name it,
 		// and revoking it ends them (agent-authority contracts §2).
-		if err := rememberConsentDelegation(ctx, tx.Statements(), consent, now); err != nil {
+		if err := rememberConsentDelegation(ctx, tx.Statements(), consent, request.ReleaseID, now); err != nil {
 			return err
 		}
 		if err := tx.Statements().PutConsent(ctx, consent); err != nil {

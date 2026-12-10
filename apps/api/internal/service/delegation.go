@@ -196,7 +196,7 @@ func revokeUserDelegations(ctx context.Context, stmts AllStatements, projectID, 
 // rememberConsentDelegation gives consent the delegation it is: the one it
 // named before while that stands, with its scopes, session and expiry
 // renewed, or a new one, which writes authz.delegation.created.
-func rememberConsentDelegation(ctx context.Context, stmts AllStatements, consent *domain.Consent, now time.Time) error {
+func rememberConsentDelegation(ctx context.Context, stmts AllStatements, consent *domain.Consent, loginConfigVersion string, now time.Time) error {
 	previous, err := stmts.GetConsent(ctx, consent.ProjectID, consent.UserID, consent.ClientID, consent.Resource)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 		previous, err = nil, nil
@@ -214,6 +214,8 @@ func rememberConsentDelegation(ctx context.Context, stmts AllStatements, consent
 		Scopes:    consent.Scopes,
 		SessionID: consent.SessionID,
 		ExpiresAt: consent.ExpiresAt,
+
+		LoginConfigVersion: loginConfigVersion,
 	}
 	if previous != nil && previous.DelegationID != "" {
 		stored, err := stmts.GetDelegation(ctx, consent.ProjectID, previous.DelegationID)

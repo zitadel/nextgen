@@ -20,6 +20,9 @@ const (
 	// DelegationTypeExchange is a token exchange (RFC 8693): a client of the
 	// subject token's application acts for the subject token's user.
 	DelegationTypeExchange DelegationType = "exchange"
+	// DelegationTypeIDJAG is an identity assertion (ID-JAG) a trusted issuer
+	// signed for the user, exchanged with the JWT bearer grant (RFC 7523).
+	DelegationTypeIDJAG DelegationType = "id_jag"
 )
 
 // DelegationTypes are the types a delegation may have, in the order the API
@@ -43,6 +46,9 @@ const (
 	DelegationRevokedReasonParent = "parent_revoked"
 	// DelegationRevokedReasonConsent: the person revoked the consent it is.
 	DelegationRevokedReasonConsent = "consent_revoked"
+	// DelegationRevokedReasonConfigUndone: the login config version it was
+	// given under was undone (agent-authority contracts §7).
+	DelegationRevokedReasonConfigUndone = "config_undone"
 )
 
 // DelegationExchangeMaxTTL bounds an exchange's delegation when the
@@ -103,6 +109,14 @@ type Delegation struct {
 	RevokedAt *time.Time
 	// RevokedReason is why it was revoked, empty while it is not.
 	RevokedReason string
+	// LoginConfigVersion is the login config version (release) it was given
+	// under, which an undo of that version ends; empty for none.
+	LoginConfigVersion string
+	// Issuer is the issuer of the identity assertion an ID-JAG delegation
+	// was given on, and IDPID its team connection when it has one; both
+	// empty for the other types.
+	Issuer string
+	IDPID  string
 }
 
 // Active reports whether the delegation stands at now: not revoked, not

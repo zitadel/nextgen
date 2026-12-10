@@ -6975,6 +6975,45 @@ func (c *MockAllStatementsListDelegationsCall) DoAndReturn(f func(context.Contex
 	return c
 }
 
+// ListDelegationsByLoginConfigVersion mocks base method.
+func (m *MockAllStatements) ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDelegationsByLoginConfigVersion", ctx, projectID, version)
+	ret0, _ := ret[0].([]*domain.Delegation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDelegationsByLoginConfigVersion indicates an expected call of ListDelegationsByLoginConfigVersion.
+func (mr *MockAllStatementsMockRecorder) ListDelegationsByLoginConfigVersion(ctx, projectID, version any) *MockAllStatementsListDelegationsByLoginConfigVersionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDelegationsByLoginConfigVersion", reflect.TypeOf((*MockAllStatements)(nil).ListDelegationsByLoginConfigVersion), ctx, projectID, version)
+	return &MockAllStatementsListDelegationsByLoginConfigVersionCall{Call: call}
+}
+
+// MockAllStatementsListDelegationsByLoginConfigVersionCall wrap *gomock.Call
+type MockAllStatementsListDelegationsByLoginConfigVersionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListDelegationsByLoginConfigVersionCall) Return(arg0 []*domain.Delegation, arg1 error) *MockAllStatementsListDelegationsByLoginConfigVersionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListDelegationsByLoginConfigVersionCall) Do(f func(context.Context, string, string) ([]*domain.Delegation, error)) *MockAllStatementsListDelegationsByLoginConfigVersionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListDelegationsByLoginConfigVersionCall) DoAndReturn(f func(context.Context, string, string) ([]*domain.Delegation, error)) *MockAllStatementsListDelegationsByLoginConfigVersionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListDeployments mocks base method.
 func (m *MockAllStatements) ListDeployments(ctx context.Context, filter *database.ListOptions[domain.DeploymentField]) (*database.ListResult[*domain.Deployment], error) {
 	m.ctrl.T.Helper()

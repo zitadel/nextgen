@@ -23523,6 +23523,8 @@ func (s *AuthzDelegationRevokedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthzDelegationRevokedPayloadReasonPasswordSet
 	case AuthzDelegationRevokedPayloadReasonUserDeleted:
 		*s = AuthzDelegationRevokedPayloadReasonUserDeleted
+	case AuthzDelegationRevokedPayloadReasonConfigUndone:
+		*s = AuthzDelegationRevokedPayloadReasonConfigUndone
 	default:
 		*s = AuthzDelegationRevokedPayloadReason(v)
 	}

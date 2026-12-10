@@ -4728,6 +4728,8 @@ func (s AuthzDelegationRevokedPayloadReason) Validate() error {
 		return nil
 	case "user_deleted":
 		return nil
+	case "config_undone":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

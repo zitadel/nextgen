@@ -999,6 +999,10 @@ type DelegationStatements interface {
 	// not revoked, at now with reason, and returns them. A chain holds the
 	// delegations of one user, so it ends whole.
 	RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// ListDelegationsByLoginConfigVersion returns the project's delegations
+	// given under the login config version that are not revoked, in id
+	// order: what an undo of that version ends.
+	ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082
