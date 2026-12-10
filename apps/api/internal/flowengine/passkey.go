@@ -53,10 +53,12 @@ func passkeyRegistrationDisplay(resolved domain.FlowResolvedFields, collected ma
 
 // offersPasskey reports whether the step's passkey sign-in actions are shown.
 // They are, except to a user bound by an external sign-in's collision who has
-// no passkey: the ceremony could only fail for them. That reveals nothing the
-// action would not, since a ceremony for a bound user lists that user's
-// passkeys as allowCredentials. Anyone else is never asked, so the step does
-// not depend on an account the visitor has not reached.
+// no passkey: the ceremony could only fail for them. This does show whether the
+// bound user has a passkey, which the ceremony itself no longer does (it lists
+// a user's passkeys only after a completed check, and a collision is none);
+// the visitor reached this account through their own external sign-in, and
+// the trade-off is accepted (#3460, out of scope). Anyone else is never asked,
+// so the step does not depend on an account the visitor has not reached.
 func (r *Runtime) offersPasskey(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (bool, error) {
 	if state.CollectedData.SSOConflictConnectionID == "" || state.CollectedData.UserID == "" {
 		return true, nil

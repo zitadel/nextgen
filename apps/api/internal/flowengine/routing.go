@@ -154,7 +154,7 @@ var challengeDispatchOrder = []domain.FlowFieldChallenge{
 
 // identifierFieldsOnly keeps just the identifier-challenge entries of a
 // submission. A passkey login leg consumes exactly one value — the identifier
-// that scopes allowCredentials — but browsers post the whole form, so the
+// that binds the ceremony to a user — but browsers post the whole form, so the
 // step's other fields ride along with the action. Choosing "sign in with a
 // passkey" is not a submission of those fields: validating them fails the leg
 // on an empty required password, and dispatching them verifies that password

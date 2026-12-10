@@ -47,10 +47,16 @@ type passkeyFixture struct {
 
 func newPasskeyFixture(t *testing.T) passkeyFixture {
 	t.Helper()
+	return newPasskeyFixtureFor(t, passkeyUserID)
+}
+
+// newPasskeyFixtureFor is [newPasskeyFixture] for a passkey of another user.
+func newPasskeyFixtureFor(t *testing.T, userID string) passkeyFixture {
+	t.Helper()
 
 	rp := virtualwebauthn.RelyingParty{ID: passkeyRPID, Name: "Example", Origin: passkeyOrigin}
 	auth := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{
-		UserHandle: []byte(passkeyUserID),
+		UserHandle: []byte(userID),
 	})
 	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 	cred.Counter = 1
@@ -65,7 +71,7 @@ func newPasskeyFixture(t *testing.T) passkeyFixture {
 		cred: cred,
 		passkey: &domain.UserPasskey{
 			ProjectID:    "proj",
-			UserID:       passkeyUserID,
+			UserID:       userID,
 			CredentialID: string(cred.ID),
 			PublicKey:    cred.Key.AttestationData(),
 			AAGUID:       auth.Aaguid[:],
@@ -100,6 +106,33 @@ func (f passkeyFixture) challengeAttempt(t *testing.T, challengeID string) (*dom
 		Challenge:        rawChallenge,
 		RelyingPartyID:   challenge.RPID,
 		AllowCredentials: allowed,
+	})
+	return attempt, []byte(assertion)
+}
+
+// discoverableChallengeAttempt returns an attempt that identified
+// identifiedUserID but has no completed check, carrying a passkey challenge
+// that lists no credentials, plus this fixture's signed assertion for it.
+func (f passkeyFixture) discoverableChallengeAttempt(t *testing.T, challengeID, identifiedUserID string) (*domain.AuthAttempt, []byte) {
+	t.Helper()
+
+	challenge, err := domain.CreatePasskeyChallenge("", nil, "preferred", passkeyRPID, f.origins)
+	require.NoError(t, err)
+	require.False(t, challenge.IsIdentified())
+	check := domain.SetAuthChallengePasskey(challengeID, time.Now(), time.Time{}, 0)
+	check.PasskeyChallenge = challenge
+
+	attempt := &domain.AuthAttempt{
+		ProjectID: "proj",
+		ID:        "att-1",
+		Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: identifiedUserID}, check},
+	}
+
+	rawChallenge, err := base64.RawURLEncoding.DecodeString(challenge.Challenge)
+	require.NoError(t, err)
+	assertion := virtualwebauthn.CreateAssertionResponse(f.rp, f.auth, f.cred, virtualwebauthn.AssertionOptions{
+		Challenge:      rawChallenge,
+		RelyingPartyID: challenge.RPID,
 	})
 	return attempt, []byte(assertion)
 }
@@ -1030,37 +1063,65 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 }
 
 func TestAuthAttemptService_IssuePasskeyChallenge(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	f := newPasskeyFixture(t)
+	issue := func(t *testing.T, ctrl *gomock.Controller, stmts *mocks.MockAllStatements, attempt *domain.AuthAttempt, origins []url.URL) *domain.AuthChallengePasskey {
+		t.Helper()
+		var setChallenge domain.AuthChallenge
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
+			return attempt, nil
+		})
+		stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
+			setChallenge = c
+			return nil
+		})
 
-	attempt := &domain.AuthAttempt{
-		ProjectID: "proj",
-		ID:        "att-1",
-		Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyChallenge{UserVerification: "preferred", RPID: passkeyRPID, RPOrigins: origins},
+		})
+		require.NoError(t, err)
+
+		require.IsType(t, &domain.AuthChallengePasskey{}, setChallenge, "SetChallenge must receive a *domain.AuthChallengePasskey")
+		challenge := setChallenge.(*domain.AuthChallengePasskey)
+		assert.NotEmpty(t, challenge.Challenge, "issued passkey challenge must carry a WebAuthn challenge")
+		assert.Equal(t, passkeyRPID, challenge.RPID)
+		return challenge
 	}
-	var setChallenge domain.AuthChallenge
-	stmts := mocks.NewMockAllStatements(ctrl)
-	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
-		return attempt, nil
-	})
-	stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
-		setChallenge = c
-		return nil
-	})
-	expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 
-	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
-	_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
-		ProjectID: "proj",
-		AttemptID: "att-1",
-		Challenge: service.PasskeyChallenge{UserVerification: "preferred", RPID: passkeyRPID, RPOrigins: f.origins},
-	})
-	require.NoError(t, err)
+	// The identifier alone is no check: the challenge must not tell whether the
+	// user has a passkey, so the user's passkeys are not even read (the mock
+	// fails on an unexpected ListUserPasskeys).
+	t.Run("identified user without a completed check gets no credential ids", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		f := newPasskeyFixture(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
 
-	require.IsType(t, &domain.AuthChallengePasskey{}, setChallenge, "SetChallenge must receive a *domain.AuthChallengePasskey")
-	challenge := setChallenge.(*domain.AuthChallengePasskey)
-	assert.NotEmpty(t, challenge.Challenge, "issued passkey challenge must carry a WebAuthn challenge")
-	assert.Equal(t, passkeyRPID, challenge.RPID)
+		challenge := issue(t, ctrl, stmts, &domain.AuthAttempt{
+			ProjectID: "proj",
+			ID:        "att-1",
+			Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+		}, f.origins)
+
+		assert.Empty(t, challenge.AllowedCredentialIDs)
+		assert.False(t, challenge.IsIdentified())
+	})
+
+	t.Run("completed check lists the user's credential ids", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		f := newPasskeyFixture(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
+
+		challenge := issue(t, ctrl, stmts, &domain.AuthAttempt{
+			ProjectID: "proj",
+			ID:        "att-1",
+			Checks:    []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+		}, f.origins)
+
+		assert.Equal(t, [][]byte{f.cred.ID}, challenge.AllowedCredentialIDs)
+		assert.True(t, challenge.IsIdentified())
+	})
 }
 
 func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
@@ -1136,5 +1197,94 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		})
 
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+	})
+
+	// A challenge issued after the identifier alone lists no credentials; the
+	// identified user still signs in with their own discoverable passkey.
+	t.Run("identified user signs in on a challenge without credential ids", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		f := newPasskeyFixture(t)
+		attempt, assertion := f.discoverableChallengeAttempt(t, "ch-1", passkeyUserID)
+
+		var succeededFactor domain.AuthFactor
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+			succeededFactor = factor
+			return nil
+		})
+		expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
+		stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+			ProjectID:   "proj",
+			AttemptID:   "att-1",
+			ChallengeID: "ch-1",
+			Proof:       service.PasskeyProof{AssertionResponse: assertion},
+		})
+
+		require.NoError(t, err)
+		require.IsType(t, &domain.AuthFactorPasskey{}, succeededFactor)
+		assert.Equal(t, passkeyUserID, succeededFactor.(*domain.AuthFactorPasskey).UserID)
+	})
+
+	// The other user's passkey is valid, but not for this attempt: it fails like
+	// an invalid passkey, and that user's passkeys are never read.
+	t.Run("another user's passkey fails on an identified attempt", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		other := newPasskeyFixtureFor(t, "user-2")
+		attempt, assertion := other.discoverableChallengeAttempt(t, "ch-1", passkeyUserID)
+
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
+		stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+			ProjectID:   "proj",
+			AttemptID:   "att-1",
+			ChallengeID: "ch-1",
+			Proof:       service.PasskeyProof{AssertionResponse: assertion},
+		})
+
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+		assert.ErrorIs(t, err, domain.ErrPasskeyOtherUser)
+		_, bound := domain.CheckAs[*domain.AuthFactorPasskey](attempt, domain.AuthCheckTypePasskey)
+		assert.False(t, bound, "no passkey factor may land on the attempt")
+		assert.Equal(t, passkeyUserID, attempt.ResolvedUserID(), "the identified user stays")
+	})
+
+	// An outage is not a wrong passkey: the lookup's failure stays a server
+	// fault and is not recorded against the challenge (the mock fails on an
+	// unexpected AuthAttemptChallengeFailed), for an identified user as for a
+	// usernameless login.
+	t.Run("a failing passkey lookup is a server fault, not a rejected proof", func(t *testing.T) {
+		for name, identified := range map[string]bool{"usernameless": false, "identified user": true} {
+			t.Run(name, func(t *testing.T) {
+				ctrl := gomock.NewController(t)
+				f := newPasskeyFixture(t)
+				attempt, assertion := f.discoverableChallengeAttempt(t, "ch-1", passkeyUserID)
+				if !identified {
+					attempt.Checks = attempt.Checks[1:]
+				}
+
+				stmts := mocks.NewMockAllStatements(ctrl)
+				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
+				stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(nil, errors.New("db down"))
+
+				svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+				_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+					ProjectID:   "proj",
+					AttemptID:   "att-1",
+					ChallengeID: "ch-1",
+					Proof:       service.PasskeyProof{AssertionResponse: assertion},
+				})
+
+				require.Error(t, err)
+				assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+				assert.True(t, domain.IsServerFault(err), "expected a server fault, got %v", err)
+			})
+		}
 	})
 }

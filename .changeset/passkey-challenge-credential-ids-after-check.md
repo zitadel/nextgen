@@ -1,0 +1,5 @@
+---
+"@zitadel/server": patch
+---
+
+A passkey challenge no longer tells someone who knows only an account's login name whether that user has a passkey, how many, and their credential IDs: before a password, passkey or linked SSO sign-in in the same attempt, the challenge lists no credentials (`allowCredentials` is empty), in a flow and in the auth attempt API alike. The identified user still signs in with their own discoverable passkey, and a passkey of any other user fails like an invalid one. After a completed sign-in the challenge lists the user's passkeys as before, so a security key that is not discoverable still works as a second check; it no longer works right after the identifier step. A database failure while a passkey sign-in looks up the user's passkeys now answers with a server error, instead of rejecting the passkey and counting a failed check against the user. The `registration_id` of a passkey registration started through the management API no longer takes sign-in challenges or proofs on the auth attempt API: it answers `att.not_found`, as it already did for reading and handing off the attempt.

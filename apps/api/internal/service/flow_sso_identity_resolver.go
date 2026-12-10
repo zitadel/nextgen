@@ -405,9 +405,10 @@ func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID
 	return user.ID, nil
 }
 
-// UserHasPasskey reads one passkey row of the user. A passkey ceremony on a
-// step with this user bound lists the same rows as allowCredentials, so the
-// answer tells the visitor nothing that choosing the action would not.
+// UserHasPasskey reads one passkey row of the user, for
+// [flowengine.Runtime]'s offersPasskey. The answer shows the visitor whether
+// the user bound by their external sign-in has a passkey; see there why that
+// is accepted.
 func (r *FlowSSOIdentityResolver) UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error) {
 	opts := &database.ListOptions[domain.UserPasskeyField]{
 		Filter: database.And(
