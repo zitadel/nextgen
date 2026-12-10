@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/authz/appmodel"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -103,6 +106,11 @@ func signedToken(t *testing.T, issuer string) string {
 
 func newDecisionService(t *testing.T, tokens fakeDecisionTokens) (*service.DecisionService, *servicemocks.MockAllStatements) {
 	t.Helper()
+	return newDecisionServiceWith(t, tokens, refundAPI(), nil)
+}
+
+func newDecisionServiceWith(t *testing.T, tokens fakeDecisionTokens, api *service.DecisionAPI, relations service.DecisionRelations) (*service.DecisionService, *servicemocks.MockAllStatements) {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
@@ -114,7 +122,7 @@ func newDecisionService(t *testing.T, tokens fakeDecisionTokens) (*service.Decis
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, statementer)
 		}).AnyTimes()
-	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: refundAPI()}, fakeDecisionClients{}, tokens, nil), stmts
+	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: api}, fakeDecisionClients{}, tokens, nil, relations), stmts
 }
 
 func refundRequest(t *testing.T, amount any) service.DecisionRequest {
@@ -368,4 +376,100 @@ func TestDecisionsLapse(t *testing.T) {
 	assert.Equal(t, domain.ApprovalStatusExpired, pending.ApprovalStatus)
 	assert.Equal(t, []domain.EventType{domain.EventTypeAuthzOutcomeUnknown, domain.EventTypeAuthzApprovalClosed}, types)
 	assert.Equal(t, []string{allowed.ID, "dec_2"}, chains)
+}
+
+// fakeRelations holds can_refund on order:ord_42 for user_alice and the
+// agent itself, and records whom it was asked about.
+type fakeRelations struct {
+	noModel bool
+	outage  error
+	asked   *[]string
+}
+
+func (f fakeRelations) DecisionChecker(context.Context, string) (service.RelationAllower, error) {
+	if f.outage != nil {
+		return nil, f.outage
+	}
+	if f.noModel {
+		return nil, nil
+	}
+	return f, nil
+}
+
+func (f fakeRelations) Allowed(_ context.Context, subject appmodel.Subject, relation string, object appmodel.Ref) (bool, error) {
+	*f.asked = append(*f.asked, subject.String())
+	if relation != "can_refund" {
+		return false, fmt.Errorf("%w: type %q declares no relation %q", policy.ErrDecisionRelation, object.Type, relation)
+	}
+	return object.String() == "order:ord_42" && (subject.ID == "user_alice" || subject.ID == "client_agent"), nil
+}
+
+func relationRefundAPI(when string) *service.DecisionAPI {
+	api := refundAPI()
+	api.Actions[0].Rules = []domain.DecisionRule{
+		{Name: "holder", When: when, Decide: "allow"},
+		{Name: "rest", Decide: "deny"},
+	}
+	return api
+}
+
+func TestDecisionService_Allowed(t *testing.T) {
+	t.Parallel()
+	ownToken := agentToken()
+	ownToken.Caller = domain.DecisionCallerChain{ClientID: "client_agent", Scopes: []string{"refunds.write"}}
+	for name, tt := range map[string]struct {
+		token   *service.DecisionToken
+		orderID string
+		subject string
+		allowed bool
+	}{
+		"the user acted for":  {token: agentToken(), orderID: "ord_42", subject: "user:user_alice", allowed: true},
+		"an agent as itself":  {token: ownToken, orderID: "ord_42", subject: "client:client_agent", allowed: true},
+		"a relation not held": {token: agentToken(), orderID: "ord_7", subject: "user:user_alice"},
+	} {
+		var asked []string
+		svc, stmts := newDecisionServiceWith(t, fakeDecisionTokens{token: tt.token},
+			relationRefundAPI(`allowed("can_refund", "order:" + context.order_id)`), fakeRelations{asked: &asked})
+		stmts.EXPECT().CreateDecision(gomock.Any(), gomock.Any()).Return(nil)
+		var event *domain.Event
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			event = ev
+			return nil
+		})
+		req := refundRequest(t, json.Number("10"))
+		req.Context["order_id"] = tt.orderID
+		got, err := svc.RequestDecision(t.Context(), req)
+		require.NoError(t, err, name)
+		assert.Equal(t, []string{tt.subject}, asked, name)
+		var payload domain.AuthzDecisionPayload
+		require.NoError(t, json.Unmarshal(event.Payload, &payload))
+		assert.Equal(t, []domain.AuthzRelationCheck{{
+			Relation: "can_refund", Object: "order:" + tt.orderID, Subject: tt.subject, Allowed: tt.allowed,
+		}}, payload.Relations, name)
+		if tt.allowed {
+			assert.Equal(t, "holder", got.Rule, name)
+		} else {
+			assert.Equal(t, "rest", got.Rule, name)
+		}
+	}
+}
+
+func TestDecisionService_AllowedFailsClosed(t *testing.T) {
+	t.Parallel()
+	outage := errors.New("dial tcp: connection refused")
+	for name, tt := range map[string]struct {
+		when      string
+		relations service.DecisionRelations
+		want      error
+	}{
+		"no server checker": {when: `allowed("can_refund", "order:" + context.order_id)`, want: domain.ErrDecisionInvalid("")},
+		"no model":          {when: `allowed("can_refund", "order:" + context.order_id)`, relations: fakeRelations{noModel: true}, want: domain.ErrDecisionInvalid("")},
+		"not the model's":   {when: `!allowed("can_return", "order:" + context.order_id)`, relations: fakeRelations{asked: new([]string)}, want: domain.ErrDecisionInvalid("")},
+		"malformed object":  {when: `allowed("can_refund", context.order_id)`, relations: fakeRelations{asked: new([]string)}, want: domain.ErrDecisionInvalid("")},
+		"an outage":         {when: `allowed("can_refund", "order:" + context.order_id)`, relations: fakeRelations{outage: outage}, want: outage},
+	} {
+		svc, _ := newDecisionServiceWith(t, fakeDecisionTokens{token: agentToken()}, relationRefundAPI(tt.when), tt.relations)
+		_, err := svc.RequestDecision(t.Context(), refundRequest(t, json.Number("10")))
+		assert.ErrorIs(t, err, tt.want, name)
+	}
 }

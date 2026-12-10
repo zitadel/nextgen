@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/appmodel"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -84,11 +86,27 @@ type DecisionService struct {
 	compiled decisionRuleCache
 	// receipts signs an answered decision's receipt; nil signs none.
 	receipts *DecisionReceipts
+	// relations answers allowed() in rules; nil fails a rule that calls it.
+	relations DecisionRelations
+}
+
+// DecisionRelations answers allowed(relation, object) in decision rules from
+// the project's own authorization model (on-ramp.md §5).
+type DecisionRelations interface {
+	// DecisionChecker is nil when the project has no model.
+	DecisionChecker(ctx context.Context, projectID string) (RelationAllower, error)
+}
+
+// RelationAllower answers one decision's allowed() calls against one model.
+// A question that does not fit the model, or reads too much, wraps
+// [policy.ErrDecisionRelation].
+type RelationAllower interface {
+	Allowed(ctx context.Context, subject appmodel.Subject, relation string, object appmodel.Ref) (bool, error)
 }
 
 // NewDecisionService builds the service.
-func NewDecisionService(db StatementPool, apis DecisionAPIResolver, clients DecisionClientAuthenticator, tokens DecisionTokenVerifier, receipts *DecisionReceipts) *DecisionService {
-	return &DecisionService{db: db, apis: apis, clients: clients, tokens: tokens, receipts: receipts, now: time.Now}
+func NewDecisionService(db StatementPool, apis DecisionAPIResolver, clients DecisionClientAuthenticator, tokens DecisionTokenVerifier, receipts *DecisionReceipts, relations DecisionRelations) *DecisionService {
+	return &DecisionService{db: db, apis: apis, clients: clients, tokens: tokens, receipts: receipts, relations: relations, now: time.Now}
 }
 
 // withReceipt sets d's receipt, once d is answered.
@@ -185,17 +203,31 @@ func (s *DecisionService) RequestDecision(ctx context.Context, in DecisionReques
 	case action.Scope != "" && !slices.Contains(token.Caller.Scopes, action.Scope):
 		decision.Decision, decision.Reason = domain.DecideDeny, domain.DecisionReasonScope
 	default:
-		match, err := rules.Decide(ctx, policy.DecisionCaller{
-			UserID:    token.Caller.UserID,
-			ClientID:  token.Caller.ClientID,
-			Delegated: token.Caller.Delegated(),
-			Scopes:    token.Caller.Scopes,
-		}, callContext)
+		relations := s.decisionRelations(projectID, token.Caller)
+		match, err := rules.Decide(ctx, policy.DecisionInput{
+			Caller: policy.DecisionCaller{
+				UserID:    token.Caller.UserID,
+				ClientID:  token.Caller.ClientID,
+				Delegated: token.Caller.Delegated(),
+				Scopes:    token.Caller.Scopes,
+			},
+			Context:  callContext,
+			Resource: in.Resource,
+			Allowed:  relations.allowed,
+		})
 		if err != nil {
-			if errors.Is(err, policy.ErrDecisionContext) {
-				return nil, domain.ErrDecisionInvalid(strings.TrimPrefix(err.Error(), "policy: "))
+			if errors.Is(err, policy.ErrDecisionContext) || errors.Is(err, policy.ErrDecisionRelation) {
+				return nil, domain.ErrDecisionInvalid(strings.ReplaceAll(err.Error(), "policy: ", ""))
+			}
+			if relations.err != nil {
+				return nil, relations.err
 			}
 			return nil, domain.ErrInternal(err)
+		}
+		for _, check := range match.Relations {
+			decision.Relations = append(decision.Relations, domain.AuthzRelationCheck{
+				Relation: check.Relation, Object: check.Object, Subject: relations.subject.String(), Allowed: check.Allowed,
+			})
 		}
 		decision.Decision, decision.Rule = match.Decide, match.Rule
 		decision.Reason = domain.DecisionReasonRule
@@ -414,4 +446,54 @@ func (c *decisionRuleCache) get(api *DecisionAPI, action domain.DecisionAction) 
 	}
 	c.rules[key] = rules
 	return rules, nil
+}
+
+// decisionRelationRun answers the allowed() calls of one decision for its
+// caller: the user acted for, or the client when it acts as itself. The
+// project's model is read once, at the first call.
+type decisionRelationRun struct {
+	service   DecisionRelations
+	projectID string
+	subject   appmodel.Subject
+	loaded    bool
+	checker   RelationAllower
+	// err is a server fault the run met, returned as it is.
+	err error
+}
+
+func (s *DecisionService) decisionRelations(projectID string, caller domain.DecisionCallerChain) *decisionRelationRun {
+	subject := appmodel.Subject{Type: appmodel.TypeUser, ID: caller.UserID}
+	if caller.UserID == "" {
+		subject = appmodel.Subject{Type: appmodel.TypeClient, ID: caller.ClientID}
+	}
+	return &decisionRelationRun{service: s.relations, projectID: projectID, subject: subject}
+}
+
+func (r *decisionRelationRun) allowed(ctx context.Context, relation, object string) (bool, error) {
+	if r.service == nil {
+		return false, fmt.Errorf("%w: this server does not check relations", policy.ErrDecisionRelation)
+	}
+	if !r.loaded {
+		checker, err := r.service.DecisionChecker(ctx, r.projectID)
+		if err != nil {
+			r.err = err
+			return false, err
+		}
+		r.checker, r.loaded = checker, true
+	}
+	if r.checker == nil {
+		return false, fmt.Errorf("%w: the project has no authorization model; add authorization.model to the login config", policy.ErrDecisionRelation)
+	}
+	ref, err := appmodel.ParseRef(object)
+	if err != nil {
+		return false, fmt.Errorf("%w: allowed(%q, %q): %v", policy.ErrDecisionRelation, relation, object, err)
+	}
+	allowed, err := r.checker.Allowed(ctx, r.subject, relation, ref)
+	if errors.Is(err, policy.ErrDecisionRelation) {
+		return false, fmt.Errorf("allowed(%q, %q): %w", relation, object, err)
+	}
+	if err != nil {
+		r.err = err
+	}
+	return allowed, err
 }
