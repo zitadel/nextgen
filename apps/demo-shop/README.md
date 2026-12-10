@@ -20,6 +20,7 @@ and the on-ramp's against it.
 | Path | What it does |
 | --- | --- |
 | `/`, `/account/signin` | Shop's own sign-in: email and password against [its users table](src/lib/users.ts), then a signed `shop_account` cookie ([`src/lib/account.ts`](src/lib/account.ts)). No token, so the support agent cannot act for such a user until they sign in through Zitadel. |
+| `/forgot` | "Forgot password?" from `/login`: the same widget with `purpose="recovery"` runs the project's password reset flow, then sends the browser back to `/signin`. |
 | `/signin`, `/callback`, `/signout` | The `web` client's authorization code flow with PKCE. The issuer sends the browser to `/login`, where the sdk-next widget signs the user in. The access token stays on the server ([contracts §2](../../docs/design/api/agent-authority.md#2-agent-identities-and-delegation)). |
 | `/orders` | The user's orders. "Ask support for a refund" hands the user to the support agent. |
 | `/mcp` | The MCP server: `list_orders`, `refund_order`. 401 with `resource_metadata` without a token. |

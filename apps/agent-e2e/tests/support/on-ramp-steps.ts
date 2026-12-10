@@ -13,14 +13,13 @@ import {
   PASSWORD_RESET_FLOW,
   SHOP_CLIENTS,
   SHOP_MODEL,
-  SHOP_URL,
   SHOP_VOUCH,
   STORE_REFUND_ACTION,
   shopApplication,
 } from "../../src/shop-application.ts";
 import { claimsOf, codeFlow, shopIssuer } from "./flows.ts";
 import { settings } from "./settings.ts";
-import { signInThroughZitadel, signInToShop } from "./shop.ts";
+import { resetThroughZitadel, signInThroughZitadel, signInToShop } from "./shop.ts";
 import { apply, must, needs, type Step, type StoryContext } from "./story.ts";
 
 /** Shop's own users and their demo passwords (apps/demo-shop/README.md). */
@@ -277,58 +276,6 @@ export function withStoreRefunds(application: Record<string, unknown>): Record<s
 /** The password a reset gave one of Shop's users. */
 export const resetPasswordOf = (name: string) => `${name}-reset-2026`;
 
-/** A flow's step as the flow API answers it. */
-interface FlowStep {
-  readonly name?: string;
-  readonly error?: string;
-  readonly challenge?: { readonly challenge_id?: string; readonly method?: string };
-}
-
-/**
- * One flow driven over the flow API, as the login component drives it: each
- * answer's `_zflow_` cookie goes back with the next submit.
- */
-async function flowSession(context: StoryContext, origin: string, purpose: string) {
-  const base = `${settings.zitadelUrl}/api/v1`;
-  let cookie = "";
-  const post = async (path: string, body: unknown) => {
-    const response = await fetch(`${base}${path}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        origin,
-        ...(cookie === "" ? {} : { cookie }),
-      },
-      body: JSON.stringify(body),
-    });
-    const flows = response.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0] ?? "")
-      .filter((value) => value.startsWith("_zflow_"));
-    if (flows.length > 0) {
-      cookie = flows.join("; ");
-    }
-    const answer = (await response.json()) as { id?: string; step?: FlowStep };
-    if (answer.step === undefined) {
-      throw new Error(
-        `${path} answered ${response.status}: ${JSON.stringify(answer).slice(0, 300)}`,
-      );
-    }
-    return answer;
-  };
-  const started = await post("/flows", { project_id: context.vars.project_id, purpose });
-  let step = started.step ?? {};
-  return {
-    get step() {
-      return step;
-    },
-    async submit(body: Record<string, unknown>): Promise<FlowStep> {
-      step = (await post(`/flows/${started.id}/submit`, body)).step ?? {};
-      return step;
-    },
-  };
-}
-
 /** The newest code the dev inbox holds for an address, from a message of one template. */
 async function devInboxCode(
   context: StoryContext,
@@ -539,40 +486,32 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
   },
 
   /**
-   * One of Shop's users forgot their password: a recovery flow over the flow
-   * API mails a code to the dev inbox (the project is unclaimed), the code
-   * proves the mailbox, and a new password is set. `<name>_reset` holds the
-   * step the flow ended on, `done` when it worked; `<name>_password` the new
-   * password, which `zitadel-sign-in` then uses.
+   * One of Shop's users forgot their password, in the browser: "Forgot
+   * password?" on Shop's sign-in page starts the recovery flow, its code goes
+   * to the dev inbox (the project is unclaimed) and is typed into the code
+   * box, and the new password is set. `<name>_reset` holds where the reset
+   * ended, `done` when it worked; `<name>_password` the new password, which
+   * `zitadel-sign-in` then uses.
    */
   async "reset-password"(context, name) {
     needs(context, "dev-inbox");
     const user = shopUser(name);
-    const flow = await flowSession(context, context.origins[0] ?? SHOP_URL, "recovery");
-    let step = await flow.submit({ action: "send", fields: { email: user.email } });
-    const code = await devInboxCode(context, user.email, "password_reset");
-    context.vars[`${name}_reset_mailed`] = code !== undefined;
-    if (code === undefined || step.challenge?.method !== "email_code") {
-      context.vars[`${name}_reset`] = step.error ?? step.name;
-      return;
-    }
-    step = await flow.submit({
-      action: "send",
-      challenge_response: {
-        challenge_id: step.challenge.challenge_id,
-        method: "email_code",
-        proof: { code },
-      },
+    const shop = browserOf(context, "reset-password");
+    let mailed = false;
+    const reset = await resetThroughZitadel(shop, user.email, resetPasswordOf(name), async () => {
+      const code = await devInboxCode(context, user.email, "password_reset");
+      mailed = code !== undefined;
+      return code;
+    }).catch(async (error: unknown) => {
+      await shop.page.screenshot({ path: join(context.results, `reset-password-${name}.png`) });
+      throw error;
     });
-    if (step.name === "new_password") {
-      step = await flow.submit({
-        action: "submit",
-        fields: { "x-auth-methods#password": resetPasswordOf(name) },
-      });
-    }
-    context.vars[`${name}_reset`] = step.error ?? step.name;
-    if (step.name === "done") {
-      context.vars[`${name}_password`] = resetPasswordOf(name);
+    context.vars[`${name}_reset_mailed`] = mailed;
+    context.vars[`${name}_reset`] = reset;
+    // Sign-in afterwards tries the new password whether or not the reset said it worked.
+    context.vars[`${name}_password`] = resetPasswordOf(name);
+    if (reset !== "done") {
+      await shop.page.screenshot({ path: join(context.results, `reset-password-${name}.png`) });
     }
   },
 

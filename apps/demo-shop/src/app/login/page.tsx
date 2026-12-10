@@ -11,11 +11,16 @@ export default function LoginPage() {
       style={{
         minHeight: "100vh",
         display: "flex",
+        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
+        gap: "16px",
       }}
     >
       <LoginWidget />
+      <a href="/forgot" data-testid="forgot-password">
+        Forgot password?
+      </a>
     </main>
   );
 }
