@@ -45,6 +45,11 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
+	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
+	// assertions (ID-JAG) of the platform project's teams' trusted issuers,
+	// for PlatformAPI.Asserted. Nil, it is not served.
+	Assertions AssertionGrants
+	IssuerKeys IssuerKeys
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -77,6 +82,8 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
+	assertions      AssertionGrants
+	issuerKeys      IssuerKeys
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -100,10 +107,12 @@ func New(cfg Config) *Handlers {
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
+		assertions:      cfg.Assertions,
+		issuerKeys:      cfg.IssuerKeys,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	handlers := &Handlers{Metadata: metadata, OP: opHandler}
@@ -126,7 +135,18 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	if h.CLIClient != nil {
 		mux.Handle(http.MethodGet+" "+Prefix+domain.CLIClientDocumentPath, wrap(h.CLIClient))
 	}
-	mux.Handle(Prefix+"/", wrap(h.OP))
+	// Every endpoint has a pattern of its own, under a project's issuer and
+	// under the platform project's, so a request's server span and log line
+	// name the endpoint (http.route "/oauth/{tenant}/token") instead of the
+	// catch-all, which would put every token, authorize and JWKS request
+	// under one route. The OP handler still receives the full path; the
+	// catch-all keeps what no endpoint names.
+	endpoints := wrap(h.OP)
+	for _, path := range opEndpointPaths() {
+		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
+		mux.Handle(Prefix+path, endpoints)
+	}
+	mux.Handle(Prefix+"/", endpoints)
 }
 
 // corsOptions let a browser on any origin read the metadata and call the

@@ -17,6 +17,7 @@ import { it } from "@tests/fixtures";
 import { writeJson } from "@tests/helpers/local-project";
 import { stripAnsi } from "@tests/helpers/run-cli";
 import { aSuggest } from "@tests/helpers/suggestions";
+import { Folder } from "@/lib/folder";
 
 /**
  * The schema setup writes, as the summary shows it relative to the project.
@@ -139,6 +140,7 @@ async function resultFor(dir: string, overrides: Partial<Needs> = {}): Promise<C
   const { answer } = await new ShowResult({
     cliVersion: "1.2.3",
     cwd: dir,
+    folder: Folder.of(dir),
     dryRun: false,
     isJson: false,
     realRun: () => {
@@ -361,7 +363,7 @@ describe("ShowResult", () => {
         allFilesWritten: [
           ".zitadel/schemas/default-human-user.json",
           ".zitadel/flows/default-login.json",
-          ".zitadel/policies/auth.factor.password.set.json",
+          ".zitadel/policies/password.json",
         ].map((file) => {
           return join(dir, file);
         }),

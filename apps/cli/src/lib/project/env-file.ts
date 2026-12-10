@@ -1,7 +1,7 @@
 import { parseEnv } from "node:util";
 
 import { ZitadelError } from "@/lib/errors";
-import { readIfExists } from "@/lib/fs";
+import { File } from "@/lib/folder";
 
 import { SecretFile } from "./secret-file";
 
@@ -125,8 +125,54 @@ export class EnvFile {
    */
   async append(key: string, value: string): Promise<void> {
     const line = EnvFile.line(key, value);
-    const existing = (await readIfExists(this.path)) ?? "";
+    const existing = (await File.of(this.path).readIfExists()) ?? "";
     const next = `${existing}${existing && !existing.endsWith("\n") ? "\n" : ""}${line}\n`;
     await new SecretFile(this.path).write(next);
+  }
+
+  /**
+   * Sets each key to its value, replacing any existing assignment for that key
+   * and appending keys the file does not yet hold. Other lines (comments,
+   * unrelated keys) stay in place. Creates the file when it is absent.
+   *
+   * @param values - Each variable and its value.
+   * @throws {@link ZitadelError} When a value cannot be persisted.
+   */
+  async upsert(values: Record<string, string>): Promise<void> {
+    const replacements = new Map(
+      Object.entries(values).map(([key, value]) => {
+        return [key, EnvFile.line(key, value)] as const;
+      }),
+    );
+    const existing = (await File.of(this.path).readIfExists()) ?? "";
+    const kept: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of existing.split(/\r?\n/)) {
+      if (raw === "" && kept.length === 0) {
+        continue;
+      }
+      const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=/.exec(raw);
+      const key = match?.[1];
+      if (key !== undefined && replacements.has(key)) {
+        if (!seen.has(key)) {
+          kept.push(replacements.get(key) ?? "");
+          seen.add(key);
+        }
+        continue;
+      }
+      if (raw !== "" || kept.length > 0) {
+        kept.push(raw);
+      }
+    }
+    while (kept.length > 0 && kept[kept.length - 1] === "") {
+      kept.pop();
+    }
+    for (const [key, line] of replacements) {
+      if (!seen.has(key)) {
+        kept.push(line);
+      }
+    }
+    const body = kept.length === 0 ? "" : `${kept.join("\n")}\n`;
+    await new SecretFile(this.path).write(body);
   }
 }

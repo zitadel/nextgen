@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -60,6 +60,7 @@ type Harness struct {
 	NoOperatorsNamed bool
 
 	clientDocumentHost dependency[*ClientDocumentHost]
+	assertionIssuer    dependency[*AssertionIssuer]
 	clientDirectory    dependency[*service.ClientDirectory]
 	// clientDocumentProjects are the projects a test opted in to client
 	// documents (AdmitClientDocuments).

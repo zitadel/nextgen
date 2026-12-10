@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -66,7 +66,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		mux.Handle(api.IDPCallbackPattern, callback)
 		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
-			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(next)))))
+			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
 		}, h.withServerLog, h.EnsureAPIServers(t))
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to

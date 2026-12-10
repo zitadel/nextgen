@@ -5,7 +5,7 @@ additionalProperties: false
 properties:
   session_token:
     type: string
-    description: Reserved for future rotation. The sealed `_zflow` cookie carries the flow state today.
+    description: Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state today.
   action:
     type: string
     description: |

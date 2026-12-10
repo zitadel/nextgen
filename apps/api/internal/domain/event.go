@@ -20,6 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom.
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +37,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -98,17 +102,28 @@ const (
 	EventTypeUserCreateFailed EventType = "user.create.failed"
 	EventTypeUserUpdated      EventType = "user.updated"
 	EventTypeUserDeleted      EventType = "user.deleted"
+	// A cascade deactivated the user: the team that owns their lifecycle was
+	// deactivated (ADR 024).
+	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated           EventType = "team.created"
-	EventTypeTeamUpdated           EventType = "team.updated"
-	EventTypeTeamDeactivated       EventType = "team.deactivated"
-	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
+	EventTypeTeamCreated              EventType = "team.created"
+	EventTypeTeamUpdated              EventType = "team.updated"
+	EventTypeTeamDeactivated          EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
+	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
+
+	// A client was given a user's authority: an identity assertion was
+	// exchanged for a token.
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
 
 	EventTypeSessionEstablished EventType = "session.established"
 	EventTypeSessionDeleted     EventType = "session.deleted"
+	EventTypeSessionExpired     EventType = "session.expired"
 
 	EventTypeSignupChallengeIssued   EventType = "flow.signup_challenge.issued"
 	EventTypeSignupChallengeConsumed EventType = "flow.signup_challenge.consumed"
@@ -120,6 +135,13 @@ const (
 	// A check refused a code that was redeemed, which consumed it. An unknown
 	// code consumes nothing and writes no event.
 	EventTypeAuthRequestExchangeFailed EventType = "auth.request.exchange.failed"
+	// The login flow answered an authorization request with an error instead
+	// of a code: the person declined, or the request could not be answered
+	// (`prompt=none` with no session, for example).
+	EventTypeAuthRequestRefused EventType = "auth.request.refused"
+	// A person consented to a third-party client in the login flow, and the
+	// answer is remembered for the next request (ADR 082 §8).
+	EventTypeAuthConsentGranted EventType = "auth.consent.granted"
 
 	// The SSO callback's outcome, separate from auth.check.*: a succeeded
 	// exchange is not a sign-in, since the identity may still match no account.
@@ -182,6 +204,13 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+
+	// A project's claim started: a challenge the person claiming it answers
+	// in the console (ADR 046).
+	EventTypeClaimChallengeCreated EventType = "claim.challenge_created"
+	// A project's claim finished: the challenge completed and the owning team
+	// grant was written (ADR 046).
+	EventTypeClaimCompleted EventType = "claim.completed"
 )
 
 // Event is one append-only wide-event row (ADR 048).
@@ -263,8 +292,26 @@ type EventMetadata struct {
 	// InvokedBy names what made a request.api event's request for its
 	// caller, when it was no client's own HTTP request: "mcp" for a call the
 	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.
-	InvokedBy     string                      `json:"invoked_by,omitempty"`
+	InvokedBy string `json:"invoked_by,omitempty"`
+	// MCP is the MCP client that made the tool call, on a request.api event
+	// whose InvokedBy is "mcp": what the client says it is, the protocol
+	// revision it speaks, and whether its user confirmed the call. Observed
+	// context, as Client is: the client names itself (ADR 092 §2).
+	MCP           *EventMCPMetadata           `json:"mcp,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
+}
+
+// EventMCPMetadata is events.metadata.mcp: the MCP client behind a tool call.
+type EventMCPMetadata struct {
+	// ClientName and ClientVersion are the clientInfo the client sent, as it
+	// sent them: nothing verifies them.
+	ClientName    string `json:"client_name,omitempty"`
+	ClientVersion string `json:"client_version,omitempty"`
+	// ProtocolVersion is the MCP revision the call was made in.
+	ProtocolVersion string `json:"protocol_version,omitempty"`
+	// Confirmed says the client sent the call again with its user's yes to
+	// the endpoint's question (ADR 092 §6).
+	Confirmed bool `json:"confirmed,omitempty"`
 }
 
 // EventAuthorizationMetadata is events.metadata.authorization: the path that

@@ -10,12 +10,42 @@ const PrefixPolicy ResourcePrefix = "pol"
 // id of one immutable revision.
 const PrefixPolicyRevision ResourcePrefix = "polrev"
 
+// PolicyPassword is the policy every password set is evaluated against.
+const PolicyPassword = "password"
+
+// OperationPasswordSet is the operation a password set is, which a recorded
+// decision has (ADR 066). It is named after the event the set emits.
+const OperationPasswordSet = string(EventTypeAuthFactorPasswordSet)
+
+// PolicySignUp is the policy a sign-up is evaluated against.
+const PolicySignUp = "sign_up"
+
+// OperationUserCreate is the operation a sign-up is, which a recorded decision
+// has (ADR 088). It is named after `user.created`, the event it precedes.
+const OperationUserCreate = "user.create"
+
+// PolicyClientAdmission is the policy a client nobody registered is
+// evaluated against before it is served: one that presents a client ID
+// metadata document (ADR 082 §9).
+const PolicyClientAdmission = "client_admission"
+
+// OperationClientAdmit is the operation that admits a client by its document.
+const OperationClientAdmit = "auth.client.admit"
+
+// PolicyAuthentication is the policy that sets what every session in the
+// project has to prove (ADR 097). Sign-in does not read it yet.
+const PolicyAuthentication = "authentication"
+
+// PolicyFactorEnrollment is the policy a method enrollment is evaluated
+// against (ADR 097). Enrollment does not read it yet.
+const PolicyFactorEnrollment = "factor_enrollment"
+
 func ErrPolicyNotFound() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("not_found"), "policy: not found", nil, nil)
 }
 
-// ErrPolicyInvalid rejects an instance that does not fit its operation's
-// template: an unknown operation or setting, a value of the wrong type or out
+// ErrPolicyInvalid rejects an instance that does not fit its policy's
+// template: an unknown policy name or setting, a value of the wrong type or out
 // of bounds, or a failed config rule. details names what failed, as
 // [PolicyInvalidDetails] when the template found it.
 func ErrPolicyInvalid(details any, parent error) Error {
@@ -28,7 +58,7 @@ func ErrPolicyPermissionDenied() Error {
 
 // ErrPolicyRevisionConflict reports that another revision of the same policy
 // was published at the same instant, or that a concurrent first publish of
-// the operation won. Retrying publishes on top of it.
+// the policy won. Retrying publishes on top of it.
 func ErrPolicyRevisionConflict() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("revision_conflict"), "policy: another revision of the same policy was published at the same instant; retry", nil, nil)
 }
@@ -48,15 +78,15 @@ type PolicyViolation struct {
 	Settings   []string `json:"settings,omitempty"`
 }
 
-// Policy is one revision of a project's policy instance for one operation
-// (ADR 066). ID is shared by every revision of the operation's policy in the
+// Policy is one revision of a project's policy instance, Name being the policy's name
+// (ADR 066). ID is shared by every revision of the policy in the
 // project; RevisionID names this revision. Config is the instance's settings
-// as published, a JSON object the operation's template validates.
+// as published, a JSON object the policy's template validates.
 type Policy struct {
 	ProjectID  string
 	ID         string
 	RevisionID string
-	Operation  string
+	Name       string
 	Config     []byte
 	// CreatedAt is when the policy was first published; UpdatedAt when this
 	// revision was.
@@ -71,7 +101,7 @@ const (
 	PolicyFieldUnspecified PolicyField = iota
 	PolicyFieldProjectID
 	PolicyFieldID
-	PolicyFieldOperation
+	PolicyFieldName
 	PolicyFieldRevisionID
 	PolicyFieldCreatedAt
 	PolicyFieldUpdatedAt

@@ -1,9 +1,8 @@
 import { isObject } from "@/lib/json";
-import { interpolate, type Refusal, refusalError } from "@/cli/core/refusal";
+import { Failure } from "@/cli/core/failure";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { isDirectoryOrMissing } from "@/lib/orca";
 import { LocalServerError, ZitadelRuntime } from "@/lib/server";
-import { LOCAL_SERVER_ADVICE, type LocalServerAdvice } from "@/lib/suggestion/local-server-advice";
-import { Cmd } from "@/lib/cmd";
 import { resolve } from "node:path";
 import { WizardStep } from "@/lib/wizard";
 
@@ -17,6 +16,7 @@ import {
   ssoRecovery,
 } from "@/cli/commands/setup/shared";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 /** How `--server local` with nothing running is refused. */
 const NO_LOCAL_SERVER_REFUSAL = {
@@ -24,6 +24,7 @@ const NO_LOCAL_SERVER_REFUSAL = {
   message: "Local Zitadel server is not running",
   hint: "{reason}Start local Zitadel first, then rerun setup. {scripting}{recovery}After setup succeeds, follow its next_commands to start the app and verify registration, logout, and login in the browser.",
   next: ["{start}", "{setup}"],
+  details: "{details}",
 } as const satisfies Refusal;
 
 /** How a `--cwd` that is a file, or lies under one, is refused. */
@@ -134,7 +135,6 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
       if (!(error instanceof LocalServerError) || error.code !== "E_LOCAL_SERVER_NOT_RUNNING") {
         throw error;
       }
-      const advice: LocalServerAdvice = LOCAL_SERVER_ADVICE[error.kind];
       const details = isObject(error.details) ? error.details : {};
       const { directory } = details;
       const elsewhere = typeof directory === "string" && resolve(directory) !== resolve(meta.cwd);
@@ -142,19 +142,13 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
       if (elsewhere) {
         startFlags.cwd = directory;
       }
-      const text = [elsewhere && advice.elsewhere, advice.hint].find((candidate) => {
-        return typeof candidate === "string";
-      });
-      const hint = interpolate(text ?? advice.hint, {
-        ...details,
-        ...(elsewhere && { directory: Cmd.quote(directory) }),
-      });
+      const advised = Failure.advised(error, meta.cwd);
       const retry = retryOptionsFromFlags(flags);
       const recovery = ssoRecovery(retry, suggest);
       throw refusalError(
         NO_LOCAL_SERVER_REFUSAL,
         {
-          reason: `${hint} `,
+          reason: `${advised.hint} `,
           scripting:
             retry.sso && retry.sso.length > 0
               ? "The rerun asks for the client id and secret, because a command carries neither. " +
@@ -164,6 +158,7 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
             recovery.commands.length > 0
               ? `${recovery.hint}${recovery.commands.join(" ")} `
               : recovery.hint,
+          details: advised.details ?? null,
         },
         {
           start: { id: "start", flags: startFlags },
@@ -179,8 +174,9 @@ export class CheckPreconditions extends WizardStep<"preconditions", Fact<"prefli
         cwd: meta.cwd,
       });
     }
-    const configured = await Project.at(meta.cwd).hasConfig();
-    if (!configured && (await Project.at(meta.cwd).hasSecret())) {
+    const project = Project.at(Folder.of(meta.cwd));
+    const configured = await project.hasConfig();
+    if (!configured && (await project.hasSecret())) {
       throw refusalError(SECRET_WITHOUT_CONFIG_REFUSAL, {});
     }
     if (!configured && flags.git !== false) {

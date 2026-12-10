@@ -42,17 +42,23 @@ var payloadByEventType = map[string]string{
 	"user.create.failed": "user-create-failed-payload.yaml",
 	"user.updated":       "user-updated-payload.yaml",
 	"user.deleted":       "empty-event-payload.yaml",
+	"user.deactivated":   "user-deactivated-payload.yaml",
 
-	"team.created":            "team-payload.yaml",
-	"team.updated":            "team-payload.yaml",
-	"team.deactivated":        "empty-event-payload.yaml",
-	"team.membership.updated": "team-membership-updated-payload.yaml",
+	"team.created":                "team-payload.yaml",
+	"team.updated":                "team-payload.yaml",
+	"team.deactivated":            "empty-event-payload.yaml",
+	"team.membership.updated":     "team-membership-updated-payload.yaml",
+	"team.trusted_issuer.updated": "team-trusted-issuer-updated-payload.yaml",
+
+	"authz.delegation.created": "authz-delegation-created-payload.yaml",
+	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
 
 	"session.established": "session-established-payload.yaml",
 	"session.deleted":     "session-deleted-payload.yaml",
+	"session.expired":     "empty-event-payload.yaml",
 
 	"flow.signup_challenge.issued":   "empty-event-payload.yaml",
 	"flow.signup_challenge.consumed": "empty-event-payload.yaml",
@@ -62,6 +68,8 @@ var payloadByEventType = map[string]string{
 	"auth.check.succeeded":           "auth-check-payload.yaml",
 	"auth.request.created":           "auth-request-created-payload.yaml",
 	"auth.request.exchange.failed":   "auth-request-exchange-failed-payload.yaml",
+	"auth.request.refused":           "auth-request-refused-payload.yaml",
+	"auth.consent.granted":           "auth-consent-granted-payload.yaml",
 
 	"auth.sso.authorization.failed": "auth-check-payload.yaml",
 	"auth.sso.exchange.succeeded":   "auth-check-payload.yaml",
@@ -115,6 +123,9 @@ var payloadByEventType = map[string]string{
 
 	"auth.factor.password.set":     "auth-factor-payload.yaml",
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
+
+	"claim.challenge_created": "claim-challenge-created-payload.yaml",
+	"claim.completed":         "claim-completed-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -157,7 +168,11 @@ var webhookByEventType = map[string]webhookDoc{
 		"The payload's `key_name` names the unique constraint that was hit."},
 	"user.updated": {description: "A user's attributes were updated. The payload lists the attribute keys " +
 		"written, with values only for schema fields marked `x-audit`."},
-	"user.deleted": {description: "A user was deleted."},
+	"user.deleted": {description: "A user was deleted. Their sessions, refresh grants and personal access " +
+		"tokens end with them, each with an `auth.token.revoked` or `session.deleted` whose `reason` is " +
+		"`user_deleted`, and each team membership with a `team.membership.updated`."},
+	"user.deactivated": {description: "A user was deactivated because the team that owns their lifecycle was " +
+		"deactivated. The payload's `reason` says so."},
 
 	"team.created": {description: "A team was created."},
 	"team.updated": {description: "A team was updated. The payload holds the fields that changed, " +
@@ -165,15 +180,27 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.deactivated": {description: "A team was deactivated."},
 	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
 		"The payload's `status` is the membership's new state."},
+	"team.trusted_issuer.updated": {description: "A team's trusted issuer of identity assertions was set: trusted, " +
+		"replaced, or turned on or off. Turning one off or replacing it revokes the delegations granted on its " +
+		"assertions, each with its own `authz.delegation.revoked`."},
+	"authz.delegation.created": {description: "A client was given a user's authority: an identity assertion " +
+		"(ID-JAG) of a team's trusted issuer was exchanged for a token for the user. The payload names the client, " +
+		"the issuer, the team and what the token is for."},
+	"authz.delegation.revoked": {description: "A delegation ended before it expired, with the token issued under it. " +
+		"The payload says why."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
 		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
 		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
-		"and a payload with the `reason`, the `type` and the `count` of tokens that ended."},
+		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
+		"app names it in `client_id`, with the `reason` `app_disconnected`."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
-	"session.deleted":     {description: "A session was revoked."},
+	"session.deleted": {description: "A session ended before it expired: it was revoked, or its user was deleted. " +
+		"The payload's `reason` says which."},
+	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
+		"The actor type is system."},
 
 	"flow.signup_challenge.issued":   {description: "A sign-up proof-of-work challenge was issued."},
 	"flow.signup_challenge.consumed": {description: "A signup proof was spent before attempting user creation."},
@@ -190,6 +217,12 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.request.exchange.failed": {description: "An app presented an authorization code at the OAuth token endpoint, " +
 		"and a check refused it. The code is used up all the same. The payload names the app by its `client_id` " +
 		"and says which check refused the code in `reason`."},
+	"auth.request.refused": {description: "A sign-in an app started at the OAuth authorization endpoint ended " +
+		"without a code: the person declined, or the request could not be answered. The app was sent the " +
+		"OAuth error in the payload's `error`; `client_id` names the app."},
+	"auth.consent.granted": {description: "A person consented to an app in the login flow, and the answer is " +
+		"remembered for the app's next request. The payload lists the scopes granted and declined; " +
+		"`client_id` names the app."},
 
 	"auth.sso.authorization.failed": {description: "A sign-in through an identity provider (SSO) failed at the provider. " +
 		"It answered with an error, `access_denied` included, or the callback carried no code."},
@@ -212,9 +245,9 @@ var webhookByEventType = map[string]webhookDoc{
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
 
-	"policy.created": {description: "A project published the first revision of its policy for an operation. " +
+	"policy.created": {description: "A project published the first revision of a policy. " +
 		"A policy guards an operation, such as setting a password."},
-	"policy.updated": {description: "A project published a new revision of its policy for an operation. The " +
+	"policy.updated": {description: "A project published a new revision of a policy. The " +
 		"payload holds the new revision and its settings."},
 
 	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +
@@ -273,6 +306,13 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
+
+	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
+		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +
+		"payload says when it expires."},
+	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
+		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
+		"The grant itself is recorded as `authz.granted`."},
 }
 
 func main() {
@@ -559,7 +599,7 @@ func webhookOperationID(et string) string {
 func wrapText(s string, width int) []string {
 	var lines []string
 	var line strings.Builder
-	for _, word := range strings.Fields(s) {
+	for word := range strings.FieldsSeq(s) {
 		if line.Len() > 0 && line.Len()+1+len(word) > width {
 			lines = append(lines, line.String())
 			line.Reset()

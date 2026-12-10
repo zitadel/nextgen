@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -14,6 +14,7 @@ import { SveltePatcher } from "@/lib/orca/patchers/rule/svelte";
 import { VuePatcher } from "@/lib/orca/patchers/rule/vue";
 import type { PatchContext, Patcher } from "@/lib/orca/patchers/types";
 import { CliPackage } from "@/lib/upgrade";
+import { Folder } from "@/lib/folder";
 
 /**
  * The file-writer stops only on a file at exactly a path setup writes. These
@@ -237,7 +238,9 @@ describe("SPA patchers' root component", () => {
     async ([_name, { patcher, ctx, root, existingApp, foreignRoot }], { dir }) => {
       const cwd = await project(dir, existingApp);
 
-      await expect(patcher.patch(ctx, { cwd, dryRun: false, force: true })).rejects.toMatchObject({
+      await expect(
+        patcher.patch(ctx, { folder: Folder.of(cwd), dryRun: false, force: true }),
+      ).rejects.toMatchObject({
         code: "E_CONFLICT",
         details: { path: foreignRoot, writes: root },
       });
@@ -251,7 +254,11 @@ describe("SPA patchers' root component", () => {
     async ([_name, { patcher, ctx, root, template }], { dir }) => {
       const cwd = await project(dir, template);
 
-      const result = await patcher.patch(ctx, { cwd, dryRun: true, force: false });
+      const result = await patcher.patch(ctx, {
+        folder: Folder.of(cwd),
+        dryRun: true,
+        force: false,
+      });
 
       expect(result.filesWritten).toContain(join(cwd, root));
     },
@@ -265,13 +272,54 @@ describe("NextPatcher's request boundary", () => {
   };
   const MIDDLEWARE = "export function middleware() {}\n";
 
+  it.skipIf(process.platform === "win32")(
+    "does not refuse a src that is a link to a folder with no middleware in it",
+    async ({ dir, other }) => {
+      const cwd = await project(dir, { ...NEXT_APP });
+      await symlink(other, join(cwd, "src"));
+
+      await expect(
+        new NextPatcher().patch(ctxFor("next", "app", 16), {
+          folder: Folder.of(cwd),
+          dryRun: true,
+          force: false,
+        }),
+      ).resolves.toBeDefined();
+    },
+  );
+
+  it("refuses a middleware.ts that is a link to a file outside the project", async ({
+    dir,
+    other,
+  }) => {
+    const cwd = await project(dir, { ...NEXT_APP });
+    await writeFile(join(other, "shared.ts"), MIDDLEWARE);
+    await symlink(join(other, "shared.ts"), join(cwd, "middleware.ts"));
+
+    await expect(
+      new NextPatcher().patch(ctxFor("next", "app", 16), {
+        folder: Folder.of(cwd),
+        dryRun: false,
+        force: true,
+      }),
+    ).rejects.toMatchObject({
+      code: "E_CONFLICT",
+      details: { path: "middleware.ts", writes: "proxy.ts" },
+    });
+    expect(existsSync(join(cwd, "proxy.ts"))).toBe(false);
+  });
+
   it("refuses a middleware.ts beside the proxy.ts Next 16 gets, even with --force", async ({
     dir,
   }) => {
     const cwd = await project(dir, { ...NEXT_APP, "middleware.ts": MIDDLEWARE });
 
     await expect(
-      new NextPatcher().patch(ctxFor("next", "app", 16), { cwd, dryRun: false, force: true }),
+      new NextPatcher().patch(ctxFor("next", "app", 16), {
+        folder: Folder.of(cwd),
+        dryRun: false,
+        force: true,
+      }),
     ).rejects.toMatchObject({
       code: "E_CONFLICT",
       message: "Next.js 16 will not start with both middleware.ts and the proxy.ts setup writes",
@@ -285,7 +333,11 @@ describe("NextPatcher's request boundary", () => {
     const cwd = await project(dir, { ...NEXT_APP, "src/middleware.js": MIDDLEWARE });
 
     await expect(
-      new NextPatcher().patch(ctxFor("next", "app", 16), { cwd, dryRun: true, force: false }),
+      new NextPatcher().patch(ctxFor("next", "app", 16), {
+        folder: Folder.of(cwd),
+        dryRun: true,
+        force: false,
+      }),
     ).rejects.toMatchObject({ details: { path: "src/middleware.js", writes: "proxy.ts" } });
   });
 
@@ -293,7 +345,11 @@ describe("NextPatcher's request boundary", () => {
     const cwd = await project(dir, { ...NEXT_APP, "middleware.js": MIDDLEWARE });
 
     await expect(
-      new NextPatcher().patch(ctxFor("next", "app", 15), { cwd, dryRun: true, force: false }),
+      new NextPatcher().patch(ctxFor("next", "app", 15), {
+        folder: Folder.of(cwd),
+        dryRun: true,
+        force: false,
+      }),
     ).rejects.toMatchObject({
       code: "E_CONFLICT",
       message: "Next.js runs one middleware file, and this app already has middleware.js",
@@ -304,7 +360,11 @@ describe("NextPatcher's request boundary", () => {
     const cwd = await project(dir, { ...NEXT_APP, "src/proxy.ts": "export function proxy() {}\n" });
 
     await expect(
-      new NextPatcher().patch(ctxFor("next", "src/app"), { cwd, dryRun: true, force: false }),
+      new NextPatcher().patch(ctxFor("next", "src/app"), {
+        folder: Folder.of(cwd),
+        dryRun: true,
+        force: false,
+      }),
     ).rejects.toMatchObject({
       code: "E_CONFLICT",
       hint: expect.stringContaining(
@@ -319,7 +379,7 @@ describe("NextPatcher's request boundary", () => {
     const cwd = await project(dir, { ...NEXT_APP, "proxy.ts": "export const target = 1;\n" });
 
     const result = await new NextPatcher().patch(ctxFor("next", "app", 15), {
-      cwd,
+      folder: Folder.of(cwd),
       dryRun: true,
       force: false,
     });
@@ -332,7 +392,7 @@ describe("NextPatcher's request boundary", () => {
     const cwd = await project(dir, { ...NEXT_APP, "proxy.ts": "export function proxy() {}\n" });
 
     const result = await new NextPatcher().patch(ctxFor("next", "app", 16), {
-      cwd,
+      folder: Folder.of(cwd),
       dryRun: true,
       force: true,
     });

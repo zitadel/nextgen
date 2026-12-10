@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration
+//go:build postgres_integration
 
 package users_test
 
@@ -122,12 +122,6 @@ func TestImport_concurrentReplicas(t *testing.T) {
 	require.Equal(t, userID, got.ID)
 }
 
-func TestImport_spannerRejected(t *testing.T) {
-	err := users.Import(t.Context(), testPool(t), testHasher(t), "spanner", testBuiltinBases, []string{"any.json"})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "spanner")
-}
-
 func TestImport_teamPlaceholderNameTaken(t *testing.T) {
 	ctx := t.Context()
 	v2Pool := testPool(t)
@@ -161,6 +155,71 @@ func TestImport_teamPlaceholderNameTaken(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `ensure team "`+teamID+`"`)
 	require.Contains(t, err.Error(), "uq_teams_project_name")
+}
+
+// A user file must not create an active membership in a deactivated team.
+func TestImport_refusesADeactivatedTeam(t *testing.T) {
+	ctx := t.Context()
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	projectID := "proj_" + suffix
+	teamID := "team_" + suffix
+	userID := "user_" + suffix
+
+	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
+		ID:      projectID,
+		Name:    "project-" + projectID,
+		Origins: []domain.Origin{},
+	}))
+	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
+	require.NoError(t, stmts.CreateTeam(ctx, &domain.Team{
+		ProjectID: projectID,
+		ID:        teamID,
+		Name:      "team-" + teamID,
+	}))
+	changed, err := stmts.DeactivateTeam(ctx, projectID, teamID)
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	path := writeUserFile(t, projectID, teamID, userID)
+	err = users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), `team "`+teamID+`" is not active`)
+
+	_, err = stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), service.UserQueryOptions{})
+	var notFound *database.NoRowFoundError
+	require.ErrorAs(t, err, &notFound)
+}
+
+// A user that already exists is skipped before the team is checked, so a
+// restart after the team was deactivated still boots.
+func TestImport_skipsAnExistingUserOfADeactivatedTeam(t *testing.T) {
+	ctx := t.Context()
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	projectID := "proj_" + suffix
+	teamID := "team_" + suffix
+
+	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
+		ID:      projectID,
+		Name:    "project-" + projectID,
+		Origins: []domain.Origin{},
+	}))
+	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
+
+	path := writeUserFile(t, projectID, teamID, "user_"+suffix)
+	require.NoError(t, users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path}))
+	changed, err := stmts.DeactivateTeam(ctx, projectID, teamID)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.NoError(t, users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path}))
 }
 
 // A user schema that identifies users by `email` must see the imported user's

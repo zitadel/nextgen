@@ -604,6 +604,9 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 		// explicitly also puts user.already_exists into the generated error
 		// unions: erroranalysis cannot look into the txExtra closure.
 		if errors.Is(err, domain.ErrUserAlreadyExists()) {
+			if unique, ok := errors.AsType[*database.UniqueError](err); ok {
+				emitUserCreateFailedBestEffort(ctx, s.stmts.Statements(), input.ProjectID, unique)
+			}
 			return nil, domain.ErrUserAlreadyExists().WithParent(err)
 		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -800,6 +803,8 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		// Enrollment for an existing user always rides a verified user factor
 		// on the attempt — every authenticated path persists one, including
 		// discoverable passkey login — so store-existence is never consulted.
+		// The user factor alone is an identifier; the domain also requires a
+		// verified credential beside it, or an internal attempt.
 		if provisional && userID != "" && !attempt.HasProvisionalRegistrationHandle(userID) {
 			userID = ""
 		}

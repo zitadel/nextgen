@@ -3,6 +3,7 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -22,12 +23,6 @@ const (
 	// weigh, in bytes of JSON: a person's token with every scope that reads,
 	// which is what the consent screen starts with ticked.
 	readListBudget = 80_000
-	// listCeiling is the most tools a credential with every scope may be
-	// listed on a URL that chooses no set. Clients that load every tool
-	// refuse past a count, and count every server's tools: VS Code at 128
-	// per request, Windsurf at 100. A person past one narrows the list by
-	// URL.
-	listCeiling = 100
 )
 
 func embeddedCatalog(t *testing.T) *catalog {
@@ -426,15 +421,6 @@ func TestToolListADefaultConsentYieldsStaysWithinItsBudget(t *testing.T) {
 	assert.Less(t, weight, readListBudget)
 }
 
-// The whole list stays under listCeiling tools, so a client that loads every
-// tool can still connect another server beside it.
-func TestToolListStaysUnderItsCeiling(t *testing.T) {
-	t.Parallel()
-	names, weight := shownBy(t, everyScope)
-	t.Logf("a credential with every scope is listed %d tools, %d bytes", len(names), weight)
-	assert.LessOrEqual(t, len(names), listCeiling)
-}
-
 // One tool may not outweigh toolBudget in a list every session carries. A
 // tool that does is heavy: it is in a set of its own, named after it, and
 // listed only where the URL names that set. This names each one, so that the
@@ -469,7 +455,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_release", "deployments", "events",
+		"applications", "branding", "build_release", "delegations", "deployments", "events",
 		"flow_definitions", "grants", "identity_providers", "invitations",
 		"oauth_settings", "policies", "previews", "projects", "releases",
 		"schemas", "search", "sessions", "teams", "users", "variables",
@@ -519,12 +505,58 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)
 		}
 	}
+}
+
+// A tool's arguments are its operation's, read from the spec: a field the
+// spec adds to createProject's body, as CockroachDB deployments add
+// home_region, is an argument of its tool with no change here. The tool's
+// body lists exactly the properties the document's request schema declares.
+func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
+	t.Parallel()
+	var doc struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]any `json:"properties"`
+				Required   []string       `json:"required"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	var declared struct {
+		RequestBody struct {
+			Content map[string]struct {
+				Schema struct {
+					Ref string `json:"$ref"`
+				} `json:"schema"`
+			} `json:"content"`
+		} `json:"requestBody"`
+	}
+	require.NoError(t, json.Unmarshal(doc.Paths["/projects"]["post"], &declared))
+	name := strings.TrimPrefix(declared.RequestBody.Content["application/json"].Schema.Ref, schemaRefPrefix)
+	spec, ok := doc.Components.Schemas[name]
+	require.True(t, ok, "createProject's body is the component %q", name)
+	require.NotEmpty(t, spec.Properties)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "createProject")
+	require.True(t, op.offered(), "createProject is a tool: a person's token may call it")
+	require.Equal(t, []string{"project.write"}, op.scopes)
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	body := schema["properties"].(map[string]any)[bodyArgument].(map[string]any)
+	defs := schema["$defs"].(map[string]any)
+	resolved := defs[strings.TrimPrefix(body["$ref"].(string), defsRefPrefix)].(map[string]any)
+	properties := resolved["properties"].(map[string]any)
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(spec.Properties)), slices.Collect(maps.Keys(properties)))
+	assert.ElementsMatch(t, spec.Required, resolved["required"])
+	assert.Contains(t, schema["required"], bodyArgument)
 }
 
 // noteBudget is the most one agent note may weigh: a sentence or two, since

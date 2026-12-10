@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -209,9 +209,10 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 
 			// Flip the (only) membership to removed while its team stays active: the
 			// m.status = 'active' filter must now exclude it.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 
@@ -237,9 +238,10 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			// active and team-b's membership stays active. The earliest membership
 			// is still the one selected, so an inactive membership alone (with no
 			// team deactivation) yields not-found without falling back to team-b.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved))
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 	})
@@ -270,9 +272,10 @@ func TestClaimStatements_GetEarliestTeamMembership(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-em-removed-" + uniqueSuffix(t)
 			teamID := addActiveMembership(t, d.stmts, projectID, schemaURL, "team-em-removed-"+uniqueSuffix(t), userID)
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			require.ErrorIs(t, err, new(database.NoRowFoundError), "claim still refuses the deactivated team")
 
 			got, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
@@ -318,7 +321,8 @@ func TestClaimStatements_GetEarliestTeamMembership(t *testing.T) {
 
 			// And it keeps agreeing once the earliest is removed: the same row
 			// comes back, now carrying the status that explains claim's refusal.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved))
+			_, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 			got, err = d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
 			require.NoError(t, err)
 			assert.Equal(t, teamA, got.TeamID, "no fallback to the later active membership")

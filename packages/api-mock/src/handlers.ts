@@ -56,6 +56,7 @@ import {
   ssoConflictStep,
   ssoRedirectStep,
   type MockAuthRequest,
+  flowClient,
 } from "./fixtures/login.js";
 import {
   startFlowActor,
@@ -541,7 +542,15 @@ export function setupMockHandlers(
    * response even though project enablement has not changed.
    */
   function withOverlays(step: CreateFlow201): CreateFlow201 {
-    return withPurpose(withPasskey(withSsoProviders(step)));
+    return withClient(withPurpose(withPasskey(withSsoProviders(step))));
+  }
+
+  /**
+   * `client`, as the server puts it on every response of a flow that answers
+   * an authorization request, and on no other.
+   */
+  function withClient(response: CreateFlow201): CreateFlow201 {
+    return answering ? { ...response, client: flowClient(answering) } : response;
   }
 
   /**
@@ -587,7 +596,7 @@ export function setupMockHandlers(
    * start a sign-in are not applied: the flow it would start has already finished.
    */
   async function terminalResponse(): Promise<CreateFlow201> {
-    return takeStepError(withBranding(await doneStep(stepFixtureInput())));
+    return takeStepError(withClient(withBranding(await doneStep(stepFixtureInput()))));
   }
 
   /**

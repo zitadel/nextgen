@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -147,9 +147,6 @@ func TestProjectStatements_LockProject(t *testing.T) {
 // what the first one changed.
 func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		if d.name == "spanner" {
-			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
-		}
 		projectID := ensureProject(t, d.stmts)
 		err := waitsForCommit(t, d,
 			func(ctx context.Context, stmts service.AllStatements) error { return stmts.LockProject(ctx, projectID) },
@@ -162,15 +159,287 @@ func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
 	})
 }
 
+// A team is locked only while it is active, and its deactivation waits for a
+// transaction that holds it: a user created under the team's lifecycle in
+// that transaction is committed first, so the deactivation reaches them too
+// (ADR 024).
+func TestTeamStatements_LockActiveTeamHoldsOffADeactivation(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		teamID := "team-lock-" + suffix
+		userID := "usr-lock-" + suffix
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "lock"}))
+		lock := func(id string) error {
+			return d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return tx.Statements().LockActiveTeam(ctx, home, id)
+			})
+		}
+		assert.ErrorIs(t, lock("team-missing-"+suffix), new(database.NoRowFoundError))
+
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				if err := stmts.LockActiveTeam(ctx, home, teamID); err != nil {
+					return err
+				}
+				owned := newTestUser(t, home, schemaURL, userID, userID+"@example.com", "lock")
+				owned.LifecycleOwnerTeamID = &teamID
+				return stmts.CreateUser(ctx, owned)
+			},
+			func(ctx context.Context) error {
+				_, err := d.stmts.DeactivateTeam(ctx, home, teamID)
+				return err
+			})
+		require.NoError(t, err)
+
+		user, err := d.stmts.GetUser(t.Context(),
+			database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), home),
+				database.Equal(database.Col(domain.UserFieldID), userID),
+			),
+			service.UserQueryOptions{},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.UserStatusDeactivated, user.Metadata.Status, "the deactivation reached the user created under the lock")
+		assert.ErrorIs(t, lock(teamID), new(database.NoRowFoundError), "a deactivated team is not locked")
+	})
+}
+
+// Adding a member holds the team active until the membership commits: a
+// deactivation that overlaps either waits and then removes the new membership
+// too, or is waited for and refuses the add.
+func TestTeamStatements_LockActiveTeamHoldsOffADeactivationOfANewMember(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+
+		t.Run("the add holds the team", func(t *testing.T) {
+			teamID := "team-join-" + suffix
+			userID := "usr-join-" + suffix
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "join"}))
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "join")))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					if err := stmts.LockActiveTeam(ctx, home, teamID); err != nil {
+						return err
+					}
+					return stmts.CreateTeamMembership(ctx, &domain.TeamMembership{ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive})
+				},
+				func(ctx context.Context) error {
+					_, err := d.stmts.DeactivateTeam(ctx, home, teamID)
+					return err
+				})
+			require.NoError(t, err)
+			assertMembershipRemoved(t, d, home, teamID, userID)
+		})
+
+		t.Run("the deactivation holds the team", func(t *testing.T) {
+			teamID := "team-join-late-" + suffix
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "join late"}))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					_, err := stmts.DeactivateTeam(ctx, home, teamID)
+					return err
+				},
+				func(ctx context.Context) error {
+					return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+						return tx.Statements().LockActiveTeam(ctx, home, teamID)
+					})
+				})
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+	})
+}
+
+// An add locks the team's project before the team and the user, the order a
+// project delete takes them in: a delete that overlaps waits for the add to
+// commit, and neither ends in a deadlock.
+func TestTeamStatements_LockActiveTeamHoldsOffAProjectDelete(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		teamID := "team-project-delete-" + suffix
+		userID := "usr-project-delete-" + suffix
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "project delete"}))
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "project delete")))
+
+		var once sync.Once
+		deleted := make(chan error, 1)
+		err := d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			stmts := tx.Statements()
+			if err := stmts.LockActiveTeam(ctx, home, teamID); err != nil {
+				return err
+			}
+			if err := stmts.LockUser(ctx, home, userID); err != nil {
+				return err
+			}
+			once.Do(func() {
+				go func() {
+					_, err := d.stmts.DeleteProjectByID(context.Background(), home)
+					deleted <- err
+				}()
+				// Time for the delete to reach its wait.
+				time.Sleep(200 * time.Millisecond)
+			})
+			return stmts.CreateTeamMembership(ctx, &domain.TeamMembership{ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive})
+		})
+		require.NoError(t, err, "the add")
+		require.NoError(t, <-deleted, "the project delete")
+	})
+}
+
+// Adding a member holds the user until the membership commits: a
+// deactivation of the user, by itself or through the team that owns the
+// user's lifecycle, either waits and then removes the new membership too, or
+// is waited for and seen.
+func TestUserStatements_LockUserHoldsOffADeactivation(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		assert.ErrorIs(t, d.stmts.LockUser(t.Context(), home, "usr-missing-"+suffix), new(database.NoRowFoundError))
+		assert.ErrorIs(t, d.stmts.LockUserForDelete(t.Context(), home, "usr-missing-"+suffix), new(database.NoRowFoundError))
+
+		addWhile := func(t *testing.T, name string, deactivate func(ctx context.Context, ownerTeamID, userID string) error) {
+			t.Helper()
+			ownerTeamID := "team-owner-" + name + "-" + suffix
+			teamID := "team-joined-" + name + "-" + suffix
+			userID := "usr-joined-" + name + "-" + suffix
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: ownerTeamID, Name: "owner " + name}))
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "joined " + name}))
+			owned := newTestUser(t, home, schemaURL, userID, userID+"@example.com", name)
+			owned.LifecycleOwnerTeamID = &ownerTeamID
+			require.NoError(t, d.stmts.CreateUser(t.Context(), owned))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					if err := stmts.LockUser(ctx, home, userID); err != nil {
+						return err
+					}
+					return stmts.CreateTeamMembership(ctx, &domain.TeamMembership{ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive})
+				},
+				func(ctx context.Context) error { return deactivate(ctx, ownerTeamID, userID) })
+			require.NoError(t, err)
+			assertMembershipRemoved(t, d, home, teamID, userID)
+		}
+		t.Run("the add holds the user from its deactivation", func(t *testing.T) {
+			addWhile(t, "user", func(ctx context.Context, _, userID string) error {
+				return d.stmts.DeactivateUser(ctx, home, userID)
+			})
+		})
+		t.Run("the add holds the user from the deactivation of its owning team", func(t *testing.T) {
+			addWhile(t, "owner", func(ctx context.Context, ownerTeamID, _ string) error {
+				_, err := d.stmts.DeactivateTeam(ctx, home, ownerTeamID)
+				return err
+			})
+		})
+
+		t.Run("the deactivation holds the user", func(t *testing.T) {
+			userID := "usr-deactivated-" + suffix
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "deactivated")))
+			var status domain.UserStatus
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					return stmts.DeactivateUser(ctx, home, userID)
+				},
+				func(ctx context.Context) error {
+					return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+						if err := tx.Statements().LockUser(ctx, home, userID); err != nil {
+							return err
+						}
+						user, err := tx.Statements().GetUser(ctx, database.And(
+							database.Equal(database.Col(domain.UserFieldProjectID), home),
+							database.Equal(database.Col(domain.UserFieldID), userID),
+						), service.UserQueryOptions{})
+						if err != nil {
+							return err
+						}
+						status = user.Metadata.Status
+						return nil
+					})
+				})
+			require.NoError(t, err)
+			assert.Equal(t, domain.UserStatusDeactivated, status)
+		})
+	})
+}
+
+// Deleting a user holds the user's row until the delete commits: adding the
+// user to a team waits, then finds no user. The row is held from the lock on,
+// before the DELETE, so the last-owner check that runs in between sees no new
+// membership.
+func TestUserStatements_LockUserForDeleteHoldsOffAnAdd(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		lockUser := func(userID string) func(context.Context) error {
+			return func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+					return tx.Statements().LockUser(ctx, home, userID)
+				})
+			}
+		}
+
+		t.Run("the lock holds the user before the delete", func(t *testing.T) {
+			userID := "usr-delete-locked-" + suffix
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "locked")))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					return stmts.LockUserForDelete(ctx, home, userID)
+				},
+				lockUser(userID))
+			require.NoError(t, err)
+		})
+
+		// The insert's foreign key check names the user's row, so the lock
+		// holds it back too.
+		t.Run("the lock holds back a membership insert", func(t *testing.T) {
+			userID := "usr-delete-insert-" + suffix
+			teamID := "team-delete-insert-" + suffix
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "insert")))
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "delete insert"}))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					return stmts.LockUserForDelete(ctx, home, userID)
+				},
+				func(ctx context.Context) error {
+					return d.stmts.CreateTeamMembership(ctx, &domain.TeamMembership{ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive})
+				})
+			require.NoError(t, err)
+		})
+
+		t.Run("the delete holds the user", func(t *testing.T) {
+			userID := "usr-deleted-" + suffix
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "deleted")))
+			err := waitsForCommit(t, d,
+				func(ctx context.Context, stmts service.AllStatements) error {
+					if err := stmts.LockUserForDelete(ctx, home, userID); err != nil {
+						return err
+					}
+					return stmts.DeleteUserByID(ctx, home, userID)
+				},
+				lockUser(userID))
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+	})
+}
+
+// assertMembershipRemoved asserts that the user's membership of the team was
+// removed and that the user is left with no membership edge.
+func assertMembershipRemoved(t *testing.T, d dialect, projectID, teamID, userID string) {
+	t.Helper()
+	membership, err := d.stmts.GetTeamMembership(t.Context(), projectID, teamID, userID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.MembershipStatusRemoved, membership.Status)
+	edges, err := d.stmts.ListAuthzMembershipEdgesByMember(t.Context(), projectID, domain.AuthzMemberTypeUser, userID)
+	require.NoError(t, err)
+	assert.Empty(t, edges, "the removed member keeps no membership edge")
+}
+
 // Deleting a user while another transaction makes the user's membership
 // active again leaves no edge behind: the delete waits for that membership
 // row, then removes the edge the other transaction committed. A leftover edge
 // would count the deleted user as an owner.
 func TestUserStatements_DeleteWaitsForAMembershipBeingReactivated(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		if d.name == "spanner" {
-			t.Skip("spanner aborts and retries one of two conflicting transactions instead of making it wait")
-		}
 		home, schemaURL := ensureUserTestProject(t, d.stmts)
 		suffix := uniqueSuffix(t)
 		userID := "usr-delete-race-" + suffix
@@ -183,7 +452,8 @@ func TestUserStatements_DeleteWaitsForAMembershipBeingReactivated(t *testing.T) 
 
 		err := waitsForCommit(t, d,
 			func(ctx context.Context, stmts service.AllStatements) error {
-				return stmts.UpdateTeamMembershipStatus(ctx, home, teamID, userID, domain.MembershipStatusActive)
+				_, err := stmts.UpdateTeamMembershipStatus(ctx, home, teamID, userID, domain.MembershipStatusActive)
+				return err
 			},
 			func(ctx context.Context) error { return d.stmts.DeleteUserByID(ctx, home, userID) })
 		require.NoError(t, err)

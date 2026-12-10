@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 import { getDefaultLoginFlow } from "./defaults.js";
 import {
   applicationConfigSchema,
+  authenticationPolicyFileSchema,
   brandingConfigSchema,
   declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
+  factorEnrollmentPolicyFileSchema,
   flowConfigSchema,
   oauthConfigSchema,
   policyConfigSchema,
@@ -465,7 +467,7 @@ describe("policyTestFileSchema", () => {
     input: { password: "short1" },
     expect: { allowed: false, violations: ["min_length"] },
   };
-  const file = { operation: "auth.factor.password.set", cases: [testCase] };
+  const file = { policy: "password", cases: [testCase] };
   const parses = (value: object): boolean => policyTestFileSchema.safeParse(value).success;
 
   it("accepts cases with input, facts and an expectation", () => {
@@ -497,9 +499,9 @@ describe("policyTestFileSchema", () => {
     expect(parses(value)).toBe(false);
   });
 
-  it("takes each operation's own input and no facts it does not have", () => {
+  it("takes each policy's own input and no facts it does not have", () => {
     const signup = {
-      operation: "user.create",
+      policy: "sign_up",
       cases: [
         {
           name: "the built-in proof of work",
@@ -517,7 +519,7 @@ describe("policyTestFileSchema", () => {
     ).toBe(false);
 
     const client = {
-      operation: "auth.client.admit",
+      policy: "client_admission",
       cases: [
         {
           name: "a client the policy names",
@@ -532,64 +534,77 @@ describe("policyTestFileSchema", () => {
     ).toBe(false);
   });
 
-  it("has a branch for every operation the evaluate body takes", () => {
-    expect(
-      policyTestFileSchema.options.flatMap((branch) => branch.shape.operation.options),
-    ).toEqual(EvaluatePolicyBody.options.flatMap((branch) => branch.shape.operation.options));
+  it("has a branch for every policy the evaluate body takes", () => {
+    expect(policyTestFileSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
+      EvaluatePolicyBody.options.flatMap((branch) => branch.shape.policy.options),
+    );
   });
 });
 
 /**
- * The gate `deploy --dry-run` runs on a `.zitadel/policies/<operation>.json`
- * file: strict per operation, like the editor's `policy.json`.
+ * The gate `deploy --dry-run` runs on a `.zitadel/policies/<policy>.json`
+ * file: strict per policy, like the editor's `policy.json`.
  */
 describe("policyConfigSchema", () => {
   const parses = (value: object): boolean => policyConfigSchema.safeParse(value).success;
 
-  it("accepts each operation's own settings", () => {
-    expect(parses({ operation: "auth.factor.password.set", config: { min_length: 15 } })).toBe(
-      true,
-    );
-    expect(parses({ operation: "user.create", config: { challenge: "zitadel_pow" } })).toBe(true);
-    expect(parses({ operation: "user.create", config: {} })).toBe(true);
+  it("accepts each policy's own settings", () => {
+    expect(parses({ policy: "password", config: { min_length: 15 } })).toBe(true);
+    expect(parses({ policy: "sign_up", config: { challenge: "zitadel_pow" } })).toBe(true);
+    expect(parses({ policy: "sign_up", config: {} })).toBe(true);
     expect(
       parses({
-        operation: "auth.client.admit",
+        policy: "client_admission",
         config: { document_hosts: ["client.example.com", "agent.example.org:8443"] },
       }),
     ).toBe(true);
     // No host named admits none, and no list admits any.
-    expect(parses({ operation: "auth.client.admit", config: { document_hosts: [] } })).toBe(true);
-    expect(parses({ operation: "auth.client.admit", config: {} })).toBe(true);
+    expect(parses({ policy: "client_admission", config: { document_hosts: [] } })).toBe(true);
+    expect(parses({ policy: "client_admission", config: {} })).toBe(true);
+    expect(parses({ policy: "authentication", config: { mfa_enabled: true } })).toBe(true);
+    expect(
+      parses({
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      }),
+    ).toBe(true);
   });
 
   it.each([
-    ["another operation's setting", { operation: "user.create", config: { min_length: 15 } }],
+    ["another policy's setting", { policy: "sign_up", config: { min_length: 15 } }],
+    [
+      "an authentication setting the template lacks",
+      { policy: "authentication", config: { phishing_resistance_enabled: true } },
+    ],
+    [
+      "a first enrollment the template lacks",
+      { policy: "factor_enrollment", config: { first_enrollment: "admin" } },
+    ],
     [
       "a challenge the server cannot issue",
-      { operation: "user.create", config: { challenge: "turnstile" } },
+      { policy: "sign_up", config: { challenge: "turnstile" } },
     ],
-    ["an unknown operation", { operation: "auth.check", config: {} }],
+    ["an unknown policy", { policy: "auth_check", config: {} }],
     [
       "a URL where a host is listed",
       {
-        operation: "auth.client.admit",
+        policy: "client_admission",
         config: { document_hosts: ["https://client.example.com"] },
       },
     ],
     [
       "a host in upper case",
-      { operation: "auth.client.admit", config: { document_hosts: ["Client.example.com"] } },
+      { policy: "client_admission", config: { document_hosts: ["Client.example.com"] } },
     ],
     [
       "one host where a list is expected",
-      { operation: "auth.client.admit", config: { document_hosts: "client.example.com" } },
+      { policy: "client_admission", config: { document_hosts: "client.example.com" } },
     ],
-    ["a misspelled setting", { operation: "auth.client.admit", config: { hosts: [] } }],
+    ["a misspelled setting", { policy: "client_admission", config: { hosts: [] } }],
     [
       "a host listed twice",
       {
-        operation: "auth.client.admit",
+        policy: "client_admission",
         config: { document_hosts: ["client.example.com", "client.example.com"] },
       },
     ],
@@ -597,15 +612,21 @@ describe("policyConfigSchema", () => {
     expect(parses(value)).toBe(false);
   });
 
-  it("has a branch for every operation the publish body takes", () => {
-    expect(policyConfigSchema.options.flatMap((branch) => branch.shape.operation.options)).toEqual(
-      PublishPolicyBody.options.flatMap((branch) => branch.shape.operation.options),
+  it("has a branch for every policy the publish body takes", () => {
+    expect(policyConfigSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
+      PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options),
     );
+  });
+
+  // The file schemas take their branch of the publish body by position.
+  it("exports each file schema under its own policy", () => {
+    expect(authenticationPolicyFileSchema.shape.policy.options).toEqual(["authentication"]);
+    expect(factorEnrollmentPolicyFileSchema.shape.policy.options).toEqual(["factor_enrollment"]);
   });
 
   it("ships the default sign-up policy as a valid file", () => {
     expect(DEFAULT_USER_CREATE_POLICY).toEqual({
-      operation: "user.create",
+      policy: "sign_up",
       config: { challenge: "zitadel_pow" },
     });
   });

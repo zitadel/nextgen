@@ -118,6 +118,7 @@ var (
 	eventCodes       = gateCodes{domain.ErrEventPermissionDenied().Code, domain.ErrEventNotFound().Code, domain.ErrEventNotFound().Code}
 	flowDefCodes     = gateCodes{domain.ErrFlowDefinitionPermissionDenied().Code, domain.ErrFlowDefinitionNotFound().Code, domain.ErrFlowDefinitionInvalid("", nil).Code}
 	grantCodes       = gateCodes{domain.ErrGrantPermissionDenied().Code, domain.ErrGrantNotFound().Code, domain.ErrGrantNotFound().Code}
+	delegationCodes  = gateCodes{domain.ErrDelegationPermissionDenied().Code, domain.ErrDelegationNotFound().Code, domain.ErrDelegationNotFound().Code}
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
 	invitationCodes  = gateCodes{domain.ErrInvitationPermissionDenied().Code, domain.ErrInvitationNotFound().Code, domain.ErrInvitationNotFound().Code}
@@ -152,6 +153,7 @@ const (
 	whyReleaseRevoke        = "marks the release revoked and keeps it; the spec scopes it to release.write"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
 	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
+	whyDelegationRead       = "who acts for which user is the project's record of authority, which its admins manage"
 	whyCredentialTier       = "sets or adds another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
 )
 
@@ -187,6 +189,11 @@ var gateRows = []gateRow{
 	{op: "QueryGrants", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
 	{op: "GetGrant", cookie: true, relation: viewer, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
 	{op: "DeleteGrant", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+
+	// Delegations: read and revoked by the project's admins.
+	{op: "QueryDelegations", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "GetDelegation", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "RevokeDelegation", relation: admin, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
 
 	// Identity provider connections.
 	{op: "PublishIdp", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
@@ -281,6 +288,10 @@ var gateRows = []gateRow{
 	{op: "CreateTeam", cookie: true, relation: editor, target: onProject, denied: teamCodes.denied, miss: teamCodes.writeMiss},
 	{op: "QueryTeams", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: teamCodes.readMiss},
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	// A team's trusted issuer asks the team first; the second Check, the
+	// project's identity providers, runs only once the first allowed.
+	{op: "SetTeamTrustedIssuer", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{op: "GetTeamTrustedIssuer", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
 	// Adding or removing a member reads what the team confers once the admin
@@ -320,6 +331,7 @@ var gateRows = []gateRow{
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "RevokeUserConsents", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CompleteUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 
@@ -381,6 +393,8 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
+	// operator answers CheckPlatformOperator.
+	operator bool
 
 	mu           sync.Mutex
 	checks       []domain.AuthzCheckParams
@@ -411,7 +425,7 @@ func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params do
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)
-	return false, nil
+	return s.operator, nil
 }
 
 func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
@@ -930,12 +944,14 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user. Each asks
+// credentialTierOperations set or add a credential of another user, or end
+// the grants the user's credentials gave apps (revokeUserConsents). Each asks
 // admin on the user's project and runs the cover check (ADR 094 §4,
 // TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
 // longer what keeps a platform-project editor off an operator's credential.
 var credentialTierOperations = []string{
 	"SetUserPassword",
+	"RevokeUserConsents",
 	"CreateUserPasskeyRegistration",
 	"CompleteUserPasskeyRegistration",
 }
@@ -978,6 +994,9 @@ type specOperation struct {
 	schemes map[string]bool
 	// scopes are the scopes its oauth2 requirement names.
 	scopes []string
+	// anonymous says one of its requirements is empty: it also takes a
+	// request that carries no credential.
+	anonymous bool
 	// readOnly says the operation changes nothing: a GET, or a POST the spec
 	// marks x-zitadel-read-only.
 	readOnly bool
@@ -1020,7 +1039,9 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			}
 			schemes := map[string]bool{}
 			var scopes []string
+			anonymous := false
 			for _, requirement := range op.Security {
+				anonymous = anonymous || len(requirement) == 0
 				for scheme, named := range requirement {
 					schemes[scheme] = true
 					if scheme == "oauth2" {
@@ -1029,7 +1050,7 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				}
 			}
 			ops[name] = specOperation{
-				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes,
+				method: strings.ToUpper(method), path: path, schemes: schemes, scopes: scopes, anonymous: anonymous,
 				readOnly: method == "get" || op.ReadOnly,
 				self:     op.Self,
 			}

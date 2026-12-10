@@ -282,8 +282,8 @@ export class Operation {
   /**
    * Why the CLI cannot call this operation, or `undefined` when it can. It holds
    * a project secret and nothing else: an operation only an end user's session
-   * cookie authenticates is theirs, and a cookie parameter (the login flow's
-   * `_zflow`) is state only a browser carries.
+   * cookie authenticates is theirs, and a cookie the operation reads (the login
+   * flow's `_zflow_{flow_id}`) is state only a browser carries.
    *
    * @returns The reason, or undefined when it can be called.
    */
@@ -294,13 +294,10 @@ export class Operation {
     if (this.auth === "person") {
       return `${this.id} reads the person who calls it, authenticated by their session cookie or a token issued for them, and the CLI holds a project secret, which is no person`;
     }
-    const cookie = this.parameters.find((parameter) => {
-      return parameter.in === "cookie";
-    });
-    if (cookie === undefined) {
+    if (this.record.cookie === null) {
       return undefined;
     }
-    return `${this.id} reads the ${cookie.name} cookie, which only a browser carries`;
+    return `${this.id} reads the ${this.record.cookie} cookie, which only a browser carries`;
   }
 
   /**

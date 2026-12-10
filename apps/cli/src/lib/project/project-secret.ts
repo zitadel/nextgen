@@ -1,9 +1,7 @@
-import { mkdir, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { pathExistsStrict } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import { parseJsonObject, stableStringify } from "@/lib/json";
 
 import { SecretFile } from "./secret-file";
@@ -47,15 +45,15 @@ export class ProjectSecret {
   /** What the file holds. */
   readonly data: Readonly<ProjectSecretData>;
 
-  /** The project's directory, which the secret is read from and written back to. */
-  private readonly cwd: string;
+  /** The project's folder, which the secret is read from and written back to. */
+  private readonly folder: Folder;
 
   /**
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @param data - What the file holds.
    */
-  constructor(cwd: string, data: Readonly<ProjectSecretData>) {
-    this.cwd = cwd;
+  constructor(folder: Folder, data: Readonly<ProjectSecretData>) {
+    this.folder = folder;
     this.data = data;
   }
 
@@ -63,11 +61,11 @@ export class ProjectSecret {
    * Whether local secret material is present. Gates commands that need
    * credentials, and signals that secrets were already pulled.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns `true` when the file exists.
    */
-  static async exists(cwd: string): Promise<boolean> {
-    return pathExistsStrict(join(cwd, PATH));
+  static async exists(folder: Folder): Promise<boolean> {
+    return (await folder.stat(PATH)) !== undefined;
   }
 
   /**
@@ -75,41 +73,38 @@ export class ProjectSecret {
    * becomes an actionable `E_VALIDATION` error pointing at `setup` and
    * `doctor --fix`; a present-but-incomplete file throws.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns The secret.
    * @throws {@link ZitadelError} When there is no secret.
    * @throws {Error} When the file lacks a required field.
    */
-  static async read(cwd: string): Promise<ProjectSecret> {
-    try {
-      const secret = parseJsonObject(await readFile(join(cwd, PATH), "utf8"), PATH);
-      if (
-        typeof secret.project_id !== "string" ||
-        typeof secret.project_secret !== "string" ||
-        typeof secret.preview_secret !== "string" ||
-        !Array.isArray(secret.preview_origins)
-      ) {
-        throw new Error(".zitadel/secret is missing required fields");
-      }
-      // primary_origins was added with kinded origins; older secrets only have
-      // preview_origins. A missing array reads as empty so doctor --fix can
-      // still rebuild from the rest of the file.
-      if (secret.primary_origins === undefined) {
-        secret.primary_origins = [];
-      }
-      if (!Array.isArray(secret.primary_origins)) {
-        throw new Error(".zitadel/secret is missing required fields");
-      }
-      return new ProjectSecret(cwd, secret as ProjectSecretData);
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
-          hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
-          nextCommands: [{ id: "doctor", flags: { fix: true } }],
-        });
-      }
-      throw error;
+  static async read(folder: Folder): Promise<ProjectSecret> {
+    const text = await folder.readIfExists(PATH, { sensitive: true });
+    if (text === undefined) {
+      throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
+        hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
+        nextCommands: [{ id: "doctor", flags: { fix: true } }],
+      });
     }
+    const secret = parseJsonObject(text, PATH);
+    if (
+      typeof secret.project_id !== "string" ||
+      typeof secret.project_secret !== "string" ||
+      typeof secret.preview_secret !== "string" ||
+      !Array.isArray(secret.preview_origins)
+    ) {
+      throw new Error(".zitadel/secret is missing required fields");
+    }
+    // primary_origins was added with kinded origins; older secrets only have
+    // preview_origins. A missing array reads as empty so doctor --fix can
+    // still rebuild from the rest of the file.
+    if (secret.primary_origins === undefined) {
+      secret.primary_origins = [];
+    }
+    if (!Array.isArray(secret.primary_origins)) {
+      throw new Error(".zitadel/secret is missing required fields");
+    }
+    return new ProjectSecret(folder, secret as ProjectSecretData);
   }
 
   /**
@@ -119,7 +114,7 @@ export class ProjectSecret {
    * @returns A new secret; this one is left as it is.
    */
   with(changes: Partial<ProjectSecretData>): ProjectSecret {
-    return new ProjectSecret(this.cwd, { ...this.data, ...changes });
+    return new ProjectSecret(this.folder, { ...this.data, ...changes });
   }
 
   /**
@@ -133,12 +128,12 @@ export class ProjectSecret {
    * it, so a claim does not churn the file's formatting or loosen the
    * permissions `doctor` asserts.
    *
+   * @throws `ELINK` when `.zitadel/secret` or a folder on its path is a link.
    */
   async write(): Promise<void> {
-    const path = join(this.cwd, PATH);
-    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-    await new SecretFile(tmp).write(`${stableStringify(this.data)}\n`);
-    await rename(tmp, path);
+    await this.folder.mkdir(dirname(PATH), { private: true });
+    await new SecretFile(join(this.folder.rootDir, PATH), this.folder.rootDir).write(
+      `${stableStringify(this.data)}\n`,
+    );
   }
 }

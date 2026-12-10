@@ -5,14 +5,9 @@ import (
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/policy"
 )
 
-// OperationUserCreate is the policy operation a sign-up is evaluated against
-// (ADR 088). It is named after `user.created`, the event it precedes.
-const OperationUserCreate = "user.create"
-
-// UserCreatePolicy is the gate for [OperationUserCreate] on the public plane:
+// UserCreatePolicy is the gate for [domain.OperationUserCreate] on the public plane:
 // which challenge a sign-up must solve, and whether the one it solved is that
 // challenge. The guard, the signup proof of work and its per-flow limits,
 // applies with or without a policy: a policy chooses among challenges and
@@ -23,19 +18,15 @@ type UserCreatePolicy struct {
 	operationGate
 }
 
-func userCreateGate(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) operationGate {
-	return operationGate{engine: engine, resolver: resolver, decisions: decisions, operation: OperationUserCreate, label: "user create"}
-}
-
 // NewUserCreatePolicy builds the gate. It fails when the catalog has no
-// template for [OperationUserCreate], so a renamed template stops the server
-// at startup instead of failing every sign-up. decisions records the gate's
-// decisions as events; nil records none.
-func NewUserCreatePolicy(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) (*UserCreatePolicy, error) {
-	if _, err := engine.Template(OperationUserCreate); err != nil {
-		return nil, fmt.Errorf("user create policy: %w", err)
+// template for [domain.PolicySignUp], so a renamed template stops the server
+// at startup instead of failing every sign-up.
+func NewUserCreatePolicy(gates *PolicyGates) (*UserCreatePolicy, error) {
+	gate, err := gates.Gate(domain.PolicySignUp, domain.OperationUserCreate)
+	if err != nil {
+		return nil, err
 	}
-	return &UserCreatePolicy{userCreateGate(engine, resolver, decisions)}, nil
+	return &UserCreatePolicy{gate}, nil
 }
 
 // Challenge is the challenge a sign-up in the project must solve: the one

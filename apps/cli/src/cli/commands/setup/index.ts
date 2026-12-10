@@ -502,6 +502,7 @@ export default class Setup extends Telemetered(
             return this.consent(gate);
           },
           cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           realRun: () => {
             return this.realRun();
@@ -531,6 +532,7 @@ export default class Setup extends Telemetered(
         new DetectFramework({
           ask: this.ask,
           cwd: this.cwd,
+          folder: this.folder,
           env: this.env,
           force: this.force,
           nonInteractive: this.nonInteractive,
@@ -592,6 +594,7 @@ export default class Setup extends Telemetered(
       .step(
         new ScaffoldApp({
           cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           env: this.env,
           force: this.force,
@@ -600,7 +603,7 @@ export default class Setup extends Telemetered(
       )
       .step(
         new CheckPatch({
-          cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           force: this.force,
         }),
@@ -620,6 +623,7 @@ export default class Setup extends Telemetered(
       .step(
         new PatchApp({
           cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           force: this.force,
           ui: this.ui,
@@ -656,6 +660,7 @@ export default class Setup extends Telemetered(
       .commit()
       .step(
         new PublishCredentials({
+          cwd: this.cwd,
           dryRun: this.dryRun,
           signal: this.signal,
           suggest: this.suggest,
@@ -663,7 +668,7 @@ export default class Setup extends Telemetered(
       )
       .step(
         new WriteManifest({
-          cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
         }),
       )
@@ -707,6 +712,7 @@ export default class Setup extends Telemetered(
       .step(
         new ClaimOwnership({
           cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           signal: this.signal,
           suggest: this.suggest,
@@ -717,6 +723,7 @@ export default class Setup extends Telemetered(
         new ShowResult({
           cliVersion: this.cliVersion,
           cwd: this.cwd,
+          folder: this.folder,
           dryRun: this.dryRun,
           isJson: Output.json,
           realRun: () => {

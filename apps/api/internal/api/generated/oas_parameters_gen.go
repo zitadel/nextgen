@@ -1365,15 +1365,27 @@ type CreateUserParams struct {
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// `queryTeams` (`POST /teams/query`) lists. The team must be active, or the request answers `400`.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
-	// and the created user stays self-owned either way. The owning team is reported on reads as
-	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	// and the created user stays self-owned unless `lifecycle_owner_team_id` names a team. The owning team
+	// is reported on reads as `metadata.lifecycle_owner_team_id`.
 	//
 	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
 	// per team is checked against this team's members.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// Makes this team the owner of the new user's lifecycle, and the user an active member of it. Omit it
+	// to create a self-owned user. Use the `id` that `createTeam` (`POST /teams`) returns or `queryTeams`
+	// (`POST /teams/query`) lists.
+	//
+	// A team that owns a user's lifecycle decides when the account ends: deactivating the team deactivates
+	// the user and ends their memberships in every team. A self-owned user survives the teams they belong
+	// to.
+	//
+	// The team must be active. With `team_id` as well, both name the same team, or the request answers
+	// `400`: a user is created into one team. The owner is set here only and no operation changes it
+	// afterwards.
+	LifecycleOwnerTeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserParams) {
@@ -1391,6 +1403,15 @@ func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserPara
 		}
 		if v, ok := packed[key]; ok {
 			params.TeamID = v.(OptTeamID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "lifecycle_owner_team_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.LifecycleOwnerTeamID = v.(OptTeamID)
 		}
 	}
 	return params
@@ -1508,6 +1529,69 @@ func decodeCreateUserParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "team_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: lifecycle_owner_team_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "lifecycle_owner_team_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLifecycleOwnerTeamIDVal TeamID
+				if err := func() error {
+					var paramsDotLifecycleOwnerTeamIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLifecycleOwnerTeamIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLifecycleOwnerTeamIDVal = TeamID(paramsDotLifecycleOwnerTeamIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.LifecycleOwnerTeamID.SetTo(paramsDotLifecycleOwnerTeamIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.LifecycleOwnerTeamID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "lifecycle_owner_team_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -2879,6 +2963,151 @@ func decodeGetBrandingParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
+// GetDelegationParams is parameters of getDelegation operation.
+type GetDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackGetDelegationParams(packed middleware.Parameters) (params GetDelegationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "delegation_id",
+			In:   "path",
+		}
+		params.DelegationID = packed[key].(DelegationID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeGetDelegationParams(args [1]string, argsEscaped bool, r *http.Request) (params GetDelegationParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: delegation_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "delegation_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDelegationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDelegationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DelegationID = DelegationID(paramsDotDelegationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DelegationID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "delegation_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -3221,17 +3450,11 @@ func decodeGetFlowDefinitionParams(args [1]string, argsEscaped bool, r *http.Req
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 }
 
 func unpackGetFlowStepParams(packed middleware.Parameters) (params GetFlowStepParams) {
@@ -3242,18 +3465,10 @@ func unpackGetFlowStepParams(packed middleware.Parameters) (params GetFlowStepPa
 		}
 		params.FlowID = packed[key].(string)
 	}
-	{
-		key := middleware.ParameterKey{
-			Name: "_zflow",
-			In:   "cookie",
-		}
-		params.Zflow = packed[key].(string)
-	}
 	return params
 }
 
 func decodeGetFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params GetFlowStepParams, _ error) {
-	c := uri.NewCookieDecoder(r)
 	// Decode path: flow_id.
 	if err := func() error {
 		param := args[0]
@@ -3296,40 +3511,6 @@ func decodeGetFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) 
 		return params, &ogenerrors.DecodeParamError{
 			Name: "flow_id",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode cookie: _zflow.
-	if err := func() error {
-		cfg := uri.CookieParameterDecodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-		if err := c.HasParam(cfg); err == nil {
-			if err := c.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Zflow = c
-				return nil
-			}); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "_zflow",
-			In:   "cookie",
 			Err:  err,
 		}
 	}
@@ -5632,6 +5813,88 @@ func unpackGetTeamParams(packed middleware.Parameters) (params GetTeamParams) {
 }
 
 func decodeGetTeamParams(args [1]string, argsEscaped bool, r *http.Request) (params GetTeamParams, _ error) {
+	// Decode path: team_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "team_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotTeamIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTeamIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TeamID = TeamID(paramsDotTeamIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.TeamID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "team_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetTeamTrustedIssuerParams is parameters of getTeamTrustedIssuer operation.
+type GetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
+func unpackGetTeamTrustedIssuerParams(packed middleware.Parameters) (params GetTeamTrustedIssuerParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "team_id",
+			In:   "path",
+		}
+		params.TeamID = packed[key].(TeamID)
+	}
+	return params
+}
+
+func decodeGetTeamTrustedIssuerParams(args [1]string, argsEscaped bool, r *http.Request) (params GetTeamTrustedIssuerParams, _ error) {
 	// Decode path: team_id.
 	if err := func() error {
 		param := args[0]
@@ -11296,8 +11559,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 func unpackListPoliciesParams(packed middleware.Parameters) (params ListPoliciesParams) {
@@ -11328,11 +11591,11 @@ func unpackListPoliciesParams(packed middleware.Parameters) (params ListPolicies
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Operation = v.(OptPolicyOperation)
+			params.Policy = v.(OptPolicyName)
 		}
 	}
 	return params
@@ -11507,17 +11770,17 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
-	// Decode query: operation.
+	// Decode query: policy.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOperationVal PolicyOperation
+				var paramsDotPolicyVal PolicyName
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -11529,18 +11792,18 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 						return err
 					}
 
-					paramsDotOperationVal = PolicyOperation(c)
+					paramsDotPolicyVal = PolicyName(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Operation.SetTo(paramsDotOperationVal)
+				params.Policy.SetTo(paramsDotPolicyVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Operation.Get(); ok {
+				if value, ok := params.Policy.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -11558,7 +11821,7 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 			Err:  err,
 		}
@@ -14582,6 +14845,81 @@ func decodeQueryApplicationsParams(args [0]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackQueryDelegationsParams(packed middleware.Parameters) (params QueryDelegationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeQueryDelegationsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryDelegationsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -15147,6 +15485,151 @@ func decodeRemoveProjectPreviewParams(args [1]string, argsEscaped bool, r *http.
 	return params, nil
 }
 
+// RevokeDelegationParams is parameters of revokeDelegation operation.
+type RevokeDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackRevokeDelegationParams(packed middleware.Parameters) (params RevokeDelegationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "delegation_id",
+			In:   "path",
+		}
+		params.DelegationID = packed[key].(DelegationID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeRevokeDelegationParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeDelegationParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: delegation_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "delegation_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDelegationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDelegationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DelegationID = DelegationID(paramsDotDelegationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DelegationID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "delegation_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RevokeMyConsentParams is parameters of revokeMyConsent operation.
 type RevokeMyConsentParams struct {
 	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents` (`GET /users/me/consents`)
@@ -15247,6 +15730,102 @@ func decodeRevokeMyConsentParams(args [1]string, argsEscaped bool, r *http.Reque
 			Err:  err,
 		}
 	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal ProjectID
+				if err := func() error {
+					var paramsDotProjectIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotProjectIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotProjectIDVal = ProjectID(paramsDotProjectIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID.SetTo(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ProjectID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeMyConsentsParams is parameters of revokeMyConsents operation.
+type RevokeMyConsentsParams struct {
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+func unpackRevokeMyConsentsParams(packed middleware.Parameters) (params RevokeMyConsentsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ProjectID = v.(OptProjectID)
+		}
+	}
+	return params
+}
+
+func decodeRevokeMyConsentsParams(args [0]string, argsEscaped bool, r *http.Request) (params RevokeMyConsentsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: project_id.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -15718,6 +16297,88 @@ func decodeRevokeSessionParams(args [1]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+}
+
+func unpackRevokeUserConsentsParams(packed middleware.Parameters) (params RevokeUserConsentsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(UserID)
+	}
+	return params
+}
+
+func decodeRevokeUserConsentsParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeUserConsentsParams, _ error) {
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotUserIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUserIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID = UserID(paramsDotUserIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.UserID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -16081,6 +16742,88 @@ func decodeSearchParams(args [0]string, argsEscaped bool, r *http.Request) (para
 	return params, nil
 }
 
+// SetTeamTrustedIssuerParams is parameters of setTeamTrustedIssuer operation.
+type SetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
+func unpackSetTeamTrustedIssuerParams(packed middleware.Parameters) (params SetTeamTrustedIssuerParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "team_id",
+			In:   "path",
+		}
+		params.TeamID = packed[key].(TeamID)
+	}
+	return params
+}
+
+func decodeSetTeamTrustedIssuerParams(args [1]string, argsEscaped bool, r *http.Request) (params SetTeamTrustedIssuerParams, _ error) {
+	// Decode path: team_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "team_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotTeamIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTeamIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TeamID = TeamID(paramsDotTeamIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.TeamID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "team_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // SetUserPasswordParams is parameters of setUserPassword operation.
 type SetUserPasswordParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -16359,17 +17102,11 @@ func decodeSetVariablesParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
 	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
 	// as well: `return_target` must be on this origin, and the callback route is built under it (see
@@ -16388,13 +17125,6 @@ func unpackSubmitFlowStepParams(packed middleware.Parameters) (params SubmitFlow
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "_zflow",
-			In:   "cookie",
-		}
-		params.Zflow = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
 			Name: "Origin",
 			In:   "header",
 		}
@@ -16407,7 +17137,6 @@ func unpackSubmitFlowStepParams(packed middleware.Parameters) (params SubmitFlow
 
 func decodeSubmitFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params SubmitFlowStepParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	c := uri.NewCookieDecoder(r)
 	// Decode path: flow_id.
 	if err := func() error {
 		param := args[0]
@@ -16450,40 +17179,6 @@ func decodeSubmitFlowStepParams(args [1]string, argsEscaped bool, r *http.Reques
 		return params, &ogenerrors.DecodeParamError{
 			Name: "flow_id",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode cookie: _zflow.
-	if err := func() error {
-		cfg := uri.CookieParameterDecodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-		if err := c.HasParam(cfg); err == nil {
-			if err := c.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Zflow = c
-				return nil
-			}); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "_zflow",
-			In:   "cookie",
 			Err:  err,
 		}
 	}

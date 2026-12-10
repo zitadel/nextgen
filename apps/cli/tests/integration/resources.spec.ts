@@ -192,7 +192,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 14 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -217,7 +217,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 14 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -242,7 +242,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 14 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -352,7 +352,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 14 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -439,9 +439,9 @@ describe("resources", () => {
             id_field: "id",
             id_arg: "policy",
             verbs: ["list", "get"],
-            columns: ["id", "operation", "revision_id", "updated_at"],
+            columns: ["id", "policy", "revision_id", "updated_at"],
             paged: true,
-            filters: [{ field: "operation", operations: ["equals"] }],
+            filters: [{ field: "policy", operations: ["equals"] }],
           },
         ]);
       });
@@ -654,11 +654,11 @@ describe("resources", () => {
           source: MOCK_SERVER_URL,
           status: "ok",
           data: {
-            title: "Read auth.factor.password.set",
+            title: "Read password",
             id: expect.stringMatching(/^pol_/),
             revision_id: expect.stringMatching(/^polrev_/),
             project_id: expect.stringMatching(/^proj-/),
-            operation: PASSWORD_POLICY,
+            policy: PASSWORD_POLICY,
             config: { min_length: 12 },
             created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
             updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),

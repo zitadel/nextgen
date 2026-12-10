@@ -1298,6 +1298,33 @@ describe("a flow that answers an authorization request", () => {
     expect(next.redirect_uri).toBeUndefined();
   });
 
+  test("every response names the client that asks, as the server does", async () => {
+    mock.openAuthRequest(request);
+    const start = await createFlow(client, {
+      purpose: "login",
+      project_id: PROJECT_ID,
+      auth_request_id: request.id,
+    });
+    const { id, next } = await signIn(request.id);
+    const done = await submitFlowStep(client, id, {
+      session_token: next.session_token,
+      action: "accept",
+      fields: { scopes: ["user.read"] },
+    });
+
+    const named = {
+      client_id: "client_reports",
+      name: "Acme Reports",
+      redirect_host: "reports.acme.example",
+      first_party: false,
+    };
+    expect(start.client).toEqual(named);
+    expect(next.client).toEqual(named);
+    expect(done.client).toEqual(named);
+    const plain = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    expect(plain.client).toBeUndefined();
+  });
+
   test("accepting ends in the client's redirect, with the code and the handoff", async () => {
     mock.openAuthRequest(request);
     const { id, next } = await signIn(request.id);
@@ -1756,6 +1783,35 @@ describe("an overlay applied through the handlers", () => {
     const response = await fetch("http://localhost/api/v1/sessions/me");
 
     expect(response.status).toBe(401);
+  });
+
+  test("fails one read with a 503 when asked to, and answers the next as usual", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
+
+    const failed = await fetch("http://localhost/api/v1/sessions/me");
+    const next = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ code: "unavailable" });
+    expect(next.status).toBe(200);
+  });
+
+  test("forgets a failure it was asked for when reset", async () => {
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    mock.refuseNextSessionRead(503, {
+      code: "unavailable",
+      message: "The session read is temporarily unavailable.",
+    });
+
+    mock.reset();
+    applySession({ project_id: PROJECT_ID, user_id: "user-1" });
+    const response = await fetch("http://localhost/api/v1/sessions/me");
+
+    expect(response.status).toBe(200);
   });
 });
 

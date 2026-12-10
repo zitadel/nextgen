@@ -22,8 +22,10 @@ var _ Handler = UnimplementedHandler{}
 // claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 // their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
-// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-// that scheme's CSRF rules.
+// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+// person and is never taken.
 //
 // POST /invitations/accept
 func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (r AcceptInvitationRes, _ error) {
@@ -73,9 +75,11 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-// naming the pointer and the handle. Add the missing resource to the bundle.
+// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+// Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -297,7 +301,7 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // serves is the target: the project's newest primary deployment when it names a primary origin, or the
 // newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
 // project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the `_zflow` cookie so later steps
+// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
@@ -320,9 +324,16 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // The response contains an `id` field, the flow handle. Use it as the path parameter for all
 // subsequent `/flows/{flow_id}/submit` calls.
 //
-// The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing the flow's orchestration
-// state (current step, collected data, history). The server is stateless between requests: all flow
-// state lives in this cookie. The browser sends it automatically on subsequent requests.
+// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
+// orchestration state (current step, collected data, history). The server is stateless between
+// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
+// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
+// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
+// beyond that, and ends their flows.
+//
+// A flow for an authorization request can end as it starts: the step is terminal, with
+// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+// `auth_request_id`.
 //
 // POST /flows
 func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowRequest, params CreateFlowParams) (r CreateFlowRes, _ error) {
@@ -422,12 +433,21 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // Creates a project and returns its project secret and preview secret, which no other endpoint
 // returns.
 //
-// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+// A project is the top-level boundary that holds users, sessions and configuration.
 //
-// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-// to `false` and uploads its own from `.zitadel/`.
+// With a person's token, an access token issued for them or one of their personal access tokens, the
+// project is owned from the start by the person's personal team in the platform project, as a claim
+// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+// without an active personal team is refused, with `claim.no_personal_team` or
+// `claim.personal_team_not_active`.
+//
+// Without a credential, the project has no owning team until someone claims it; see
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
+//
+// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+// from `.zitadel/`.
 //
 // POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
@@ -480,6 +500,15 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
+//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -581,6 +610,12 @@ func (UnimplementedHandler) CreateTeamMembership(ctx context.Context, req *Creat
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 // it.
 //
+// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+// the rule above applies. In the deployment's platform project only an operator creates a user a team
+// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `operators_only`.
+//
 // POST /users
 func (UnimplementedHandler) CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (r CreateUserRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -616,6 +651,11 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 // DeactivateTeam implements deactivateTeam operation.
 //
 // Deactivates a team and removes its memberships.
+//
+// It also deletes the team's trusted issuer and revokes the delegations granted on that issuer's
+// assertions (reason `team_deactivated`), and the delegations its owned users hold on other teams they
+// are removed from (`member_removed`). Each revoked delegation sends an `authz.delegation.revoked`
+// event.
 //
 // The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
 // `deactivated`. The users whose lifecycle the team owns are deactivated with it.
@@ -661,14 +701,15 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 
 // DeleteTeamMembership implements deleteTeamMembership operation.
 //
-// Removes a user from a team, and revokes the user's grants that are limited to that team.
+// Removes a user from a team, and revokes the user's grants that are limited to that team and the
+// user's delegations on the team's trusted issuer (reason `member_removed`).
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-// event for each revoked grant.
+// `204` and changes nothing. A change sends a `team.membership.updated` event, an `authz.revoked`
+// event for each revoked grant, and an `authz.delegation.revoked` event for each revoked delegation.
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
@@ -732,8 +773,8 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 // EvaluatePolicy implements evaluatePolicy operation.
 //
 // Evaluates a policy config against one request, without side effects, and answers the decision the
-// operation would reach. A policy holds a project's rules for one operation, such as setting a
-// password.
+// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+// setting a password.
 //
 // Nothing is read from or written to the project. The config is the one in the body, checked exactly
 // as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -845,6 +886,18 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetDelegation implements getDelegation operation.
+//
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDeployment implements getDeployment operation.
 //
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
@@ -903,8 +956,12 @@ func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlo
 // minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 // returns the updated cookie; fetch the step again to obtain its puzzle.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
+// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
+//
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // GET /flows/{flow_id}
 func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepParams) (r GetFlowStepRes, _ error) {
@@ -1080,8 +1137,8 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
-// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -1243,6 +1300,18 @@ func (UnimplementedHandler) GetSession(ctx context.Context, params GetSessionPar
 //
 // GET /teams/{team_id}
 func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (r GetTeamRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetTeamTrustedIssuer implements getTeamTrustedIssuer operation.
+//
+// Returns the issuer of identity assertions the team trusts.
+//
+// A team without one, an unknown or deactivated team included, answers
+// `404 team.trusted_issuer_not_found`.
+//
+// GET /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (r GetTeamTrustedIssuerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1546,11 +1615,11 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 
 // ListPolicies implements listPolicies operation.
 //
-// Lists the project's policies, one per operation, each as its newest revision.
+// Lists the project's policies, one per policy name, each as its newest revision.
 //
-// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-// operation; a project that never published one gets an empty list.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
+// policy of one name; a project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -1717,9 +1786,10 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // with access can neither accept nor decline the invitation.
 //
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-// still do).
+// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
 func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (r LookupInvitationRes, _ error) {
@@ -1839,18 +1909,18 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 
 // PublishPolicy implements publishPolicy operation.
 //
-// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-// re-evaluated, so a stricter password policy applies the next time a password is set.
+// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+// so a stricter password policy applies the next time a password is set.
 //
-// A policy holds a project's rules for one operation, such as setting a password. The first publish
-// records a `policy.created` event and every later one a `policy.updated` event.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// The first publish records a `policy.created` event and every later one a `policy.updated` event.
 //
-// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-// or outside its bounds, answers `req.invalid` like any malformed request.
+// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+// outside its bounds, answers `req.invalid` like any malformed request.
 //
-// The operation's template then checks the config again, together with the rules that relate settings
-// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+// The template of the policy then checks the config again, together with the rules that relate
+// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 // `details.details.violations` lists everything that failed, settings first, then rules.
 // `{"setting": "min_length"}` names one setting. `{"config_rule":
 // "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
@@ -1900,6 +1970,23 @@ func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchema
 //
 // POST /applications/query
 func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (r QueryApplicationsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// QueryDelegations implements queryDelegations operation.
+//
+// Returns a page of a project's delegations: which client acts for which user, on an identity
+// assertion of an issuer the project trusts.
+//
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+// `user_id`, `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+// `created_at` or `expires_at` with a comparison.
+//
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (r QueryDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2000,8 +2087,10 @@ func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersReque
 // Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 // administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
+// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+// way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (r RejectInvitationRes, _ error) {
@@ -2039,14 +2128,31 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 	return r, ht.ErrNotImplemented
 }
 
+// RevokeDelegation implements revokeDelegation operation.
+//
+// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+// token issued under one is refused from its next call after the revoke. It writes
+// `authz.delegation.revoked` with `reason` `admin_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RevokeMyConsent implements revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
-// The client is asked for consent again at its next sign-in. An access token it already holds stays
-// valid until it expires, within minutes. The user's sessions are not touched, and neither is a
-// personal access token the user created through the client.
+// The client is asked for consent again at its next sign-in. An access token the client was issued
+// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+// once.
 //
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
@@ -2054,6 +2160,27 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 //
 // DELETE /users/me/consents/{consent_id}
 func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (r RevokeMyConsentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeMyConsents implements revokeMyConsents operation.
+//
+// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+// token any client holds for the user, including the project's own clients that never asked for
+// consent, and every authorization code not redeemed yet.
+//
+// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+// An access token issued with a refresh token is refused from its next call; one issued without stays
+// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+// personal access tokens.
+//
+// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+// a token issued to a client does not.
+//
+// DELETE /users/me/consents
+func (UnimplementedHandler) RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (r RevokeMyConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2131,6 +2258,37 @@ func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeRele
 //
 // DELETE /sessions/{session_id}
 func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSessionParams) (r RevokeSessionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeUserConsents implements revokeUserConsents operation.
+//
+// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
+// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
+// holds for them, including the project's own clients that never asked for consent, and every
+// authorization code not redeemed yet.
+//
+// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
+// all, so this is how an administrator stops an agent or app connected to an account they fear is
+// compromised, without deactivating the user or setting their password. An access token issued with a
+// refresh token is refused from its next call; one issued without stays valid until it expires, within
+// minutes. The user's sessions and personal access tokens are not touched.
+//
+// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+// deleted).
+//
+// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
+// of the user's project; for a user of the deployment's platform project the caller must also hold, on
+// every other project, at least each role the user holds there, and be a platform operator when the
+// user is one, or answers `403 user.permission_denied` with `details.details.reason`
+// `target_holds_more`. On the reserved platform project only an operator may call it for another user
+// (reason `operators_only`).
+//
+// DELETE /users/{user_id}/consents
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (r RevokeUserConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2259,6 +2417,32 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 	return r, ht.ErrNotImplemented
 }
 
+// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
+//
+// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`.
+//
+// On the platform project, an agent of that issuer trades an assertion (ID-JAG) for a read-only token
+// for Zitadel's MCP endpoint, for the team's active member with the assertion's email, at the
+// platform's token endpoint (JWT bearer grant). There is no consent screen and no refresh token, and
+// each trade is recorded as a delegation. Customer projects do not answer the grant yet.
+//
+// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
+// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's
+// active delegations (reason `issuer_disabled`). Deactivating the team deletes its trusted issuer and
+// revokes them (`team_deactivated`); removing a member revokes that member's (`member_removed`).
+//
+// It lets people in, so the caller needs to write identity providers on the team's project
+// (`idp.write`).
+//
+// A change sends a `team.trusted_issuer.updated` event, and an `authz.delegation.revoked` event for
+// each delegation it revokes.
+//
+// PUT /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (r SetTeamTrustedIssuerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetUserPassword implements setUserPassword operation.
 //
 // Sets a user's password, hashed with the project's current password hashing policy.
@@ -2297,6 +2481,9 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+// scope, which no other operation takes.
 //
 // PUT /users/{user_id}/password
 //
@@ -2338,8 +2525,9 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
 // makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 //
-// The response sets an updated encrypted `HttpOnly` cookie (`_zflow`) with the new flow state. The
-// server is stateless: all orchestration state is carried in this cookie between requests.
+// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
+// it again with the new flow state. The server is stateless: all orchestration state is carried in
+// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
 //
 // Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
 // `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
@@ -2351,7 +2539,8 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 //
 // Important: The `id` in the response may differ from the `id` used in the request. This happens when
 // a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request.
+// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
+// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
 //
 // # Flow completion
 //
@@ -2372,7 +2561,7 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but `_zflow` is re-sealed like on every response, so its
+//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
 //     ten-minute window restarts at this submission; the external sign-in and the return must complete
 //     within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
@@ -2386,8 +2575,9 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
-// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+// `rel.revoked`.
 //
 // POST /flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
@@ -2400,6 +2590,9 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // the user's schema before commit. Concurrent writes are last-write-wins.
 //
 // With `project_id`, the user is updated only when the session belongs to that project.
+//
+// A token issued for the person, or one of their personal access tokens, updates them as their session
+// does, with the `user.write` scope.
 //
 // PATCH /users/me
 func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (r UpdateMyUserRes, _ error) {

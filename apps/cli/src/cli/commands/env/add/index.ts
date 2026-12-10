@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Args, Flags } from "@oclif/core";
 import type { Parsed } from "@zitadel/config/idp";
@@ -6,6 +5,7 @@ import { z } from "zod";
 
 import { SERVER } from "@/constants";
 import { createZitadelClient, ProjectService } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { Environment, type InitialDeployment } from "@/lib/environment";
 import { toZitadelError } from "@/lib/errors";
 import { warnings } from "@/lib/ui";
@@ -244,7 +244,7 @@ export default class EnvAdd extends Telemetered(
         ? await new ProjectService(
             createZitadelClient({
               userAgent: Runtime.current().userAgent(),
-              baseUrl: server,
+              baseUrl: await LocalRuntime.addressFor(cwd, server),
               signal: this.signal,
             }),
           ).create({
@@ -543,14 +543,7 @@ export default class EnvAdd extends Telemetered(
     const { cwd, nonInteractive } = this.meta;
     const file = Project.envFileName(args.name);
     const path = join(cwd, file);
-    const exists = await stat(path).then(
-      () => {
-        return true;
-      },
-      () => {
-        return false;
-      },
-    );
+    const exists = (await this.folder.stat(file)) !== undefined;
     if (exists && !flags.force) {
       throw refusalError(FILE_EXISTS_REFUSAL, {
         file,
@@ -561,7 +554,7 @@ export default class EnvAdd extends Telemetered(
       path,
     };
     const givenServer = await this.givenServer();
-    const config = await Project.at(cwd).config();
+    const config = await Project.at(this.folder).config();
     const frameworkId = config.frameworkId;
     const publicVariable =
       typeof frameworkId === "string"
@@ -615,7 +608,7 @@ export default class EnvAdd extends Telemetered(
       const deployment = await Environment.deployInitialRelease({
         client: createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: opts.server,
+          baseUrl: await LocalRuntime.addressFor(opts.cwd, opts.server),
           token: opts.projectSecret,
           signal: this.signal,
         }),

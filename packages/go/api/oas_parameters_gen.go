@@ -132,15 +132,27 @@ type CreateUserParams struct {
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// `queryTeams` (`POST /teams/query`) lists. The team must be active, or the request answers `400`.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
-	// and the created user stays self-owned either way. The owning team is reported on reads as
-	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	// and the created user stays self-owned unless `lifecycle_owner_team_id` names a team. The owning team
+	// is reported on reads as `metadata.lifecycle_owner_team_id`.
 	//
 	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
 	// per team is checked against this team's members.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// Makes this team the owner of the new user's lifecycle, and the user an active member of it. Omit it
+	// to create a self-owned user. Use the `id` that `createTeam` (`POST /teams`) returns or `queryTeams`
+	// (`POST /teams/query`) lists.
+	//
+	// A team that owns a user's lifecycle decides when the account ends: deactivating the team deactivates
+	// the user and ends their memberships in every team. A self-owned user survives the teams they belong
+	// to.
+	//
+	// The team must be active. With `team_id` as well, both name the same team, or the request answers
+	// `400`: a user is created into one team. The owner is set here only and no operation changes it
+	// afterwards.
+	LifecycleOwnerTeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 // CreateUserPasskeyRegistrationParams is parameters of createUserPasskeyRegistration operation.
@@ -251,6 +263,17 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetDelegationParams is parameters of getDelegation operation.
+type GetDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -280,17 +303,11 @@ type GetFlowDefinitionParams struct {
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 }
 
 // GetGrantParams is parameters of getGrant operation.
@@ -502,6 +519,13 @@ type GetSessionParams struct {
 
 // GetTeamParams is parameters of getTeam operation.
 type GetTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
+// GetTeamTrustedIssuerParams is parameters of getTeamTrustedIssuer operation.
+type GetTeamTrustedIssuerParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID
@@ -886,8 +910,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 // ListPolicyRevisionsParams is parameters of listPolicyRevisions operation.
@@ -1093,6 +1117,14 @@ type QueryApplicationsParams struct {
 	ProjectID ProjectID
 }
 
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1145,11 +1177,37 @@ type RemoveProjectPreviewParams struct {
 	ProjectID ProjectID
 }
 
+// RevokeDelegationParams is parameters of revokeDelegation operation.
+type RevokeDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // RevokeMyConsentParams is parameters of revokeMyConsent operation.
 type RevokeMyConsentParams struct {
 	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents` (`GET /users/me/consents`)
 	// lists.
 	ConsentID ConsentID
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// RevokeMyConsentsParams is parameters of revokeMyConsents operation.
+type RevokeMyConsentsParams struct {
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -1203,6 +1261,13 @@ type RevokeSessionParams struct {
 	SessionID SessionID
 }
 
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+}
+
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1232,6 +1297,13 @@ type SearchParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// SetTeamTrustedIssuerParams is parameters of setTeamTrustedIssuer operation.
+type SetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // SetUserPasswordParams is parameters of setUserPassword operation.
 type SetUserPasswordParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -1254,17 +1326,11 @@ type SetVariablesParams struct {
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
 	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
 	// as well: `return_target` must be on this origin, and the callback route is built under it (see

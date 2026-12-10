@@ -6,7 +6,6 @@ import type {
 } from "@zitadel/components";
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -16,15 +15,20 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { afterEach, describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import {
-  LoginConfigHarness,
+  elementValues,
+  firstStepShown,
+  handleWins,
   loginConfig,
-  LogoutConfigHarness,
   logoutConfig,
-  SessionConfigHarness,
   sessionConfig,
+} from "./config-parity";
+import {
+  LoginConfigHarness,
+  LogoutConfigHarness,
+  SessionConfigHarness,
 } from "./config-parity-harness";
 import { PasswordToggleHarness, ResumeFlowIdHarness } from "./login-prop-harness";
 import { resume, serverMarkup } from "./resume-server-markup";
@@ -58,10 +62,18 @@ function attributesOf(host: HTMLElement, tag: string, names: readonly string[]) 
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-function titleOf(host: ParentNode): string {
+/**
+ * Reads the title of the step the rendered login widget shows.
+ *
+ * @param root - The node the widget was rendered into.
+ * @returns The text of the widget's card title, or an empty string when none is shown yet.
+ */
+function titleOf(root: ParentNode): string {
   return (
-    host.querySelector(widgetTags.login)?.shadowRoot?.querySelector(".zl-card-title")
-      ?.textContent ?? ""
+    root
+      .querySelector(widgetTags.login)
+      ?.shadowRoot?.querySelector(".zl-card-title")
+      ?.textContent?.trim() ?? ""
   );
 }
 
@@ -129,62 +141,6 @@ describe("the exported props types describe what the components accept", () => {
 });
 
 describe("ZitadelLogin", () => {
-  it("emits its config as attributes, which survive SSR resume", async () => {
-    const host = await renderWidget(
-      <ZitadelLogin
-        project={{ ...project, url: "http://auth.test" }}
-        purpose="register"
-        postSignInUrl="/profile"
-        flowName="signup"
-        suppressHeader
-        suppressPasswordToggle
-      />,
-    );
-
-    expect(
-      attributesOf(host, widgetTags.login, [
-        "project-id",
-        "proxy-path",
-        "url",
-        "purpose",
-        "post-sign-in-url",
-        "flow-name",
-        "suppress-header",
-        "suppress-password-toggle",
-      ]),
-    ).toEqual({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      url: "http://auth.test",
-      purpose: "register",
-      "post-sign-in-url": "/profile",
-      "flow-name": "signup",
-      "suppress-header": "",
-      "suppress-password-toggle": "",
-    });
-  });
-
-  it("shows the sign-in step after mounting with a project", async () => {
-    const host = await renderWidget(<ZitadelLogin project={project} purpose="login" />);
-
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
-  });
-
-  it("shows the register step on a client-only render", async () => {
-    const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
-
-    await expect.poll(() => titleOf(host)).toContain("Create your account");
-  });
-
-  it("emits the discrete project id and proxy path as attributes", async () => {
-    const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
-
-    expect(attributesOf(host, widgetTags.login, ["project-id", "proxy-path", "purpose"])).toEqual({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      purpose: "login",
-    });
-  });
   it("binds the project handle as a property", async () => {
     const host = await renderWidget(<ZitadelLogin project={project} purpose="login" />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
@@ -192,28 +148,26 @@ describe("ZitadelLogin", () => {
     expect(el!.project).toBe(project);
   });
 
+  it("shows the sign-in step after mounting with a project", async () => {
+    const globalProject = configureZitadel(project);
+    const host = await renderWidget(<ZitadelLogin project={globalProject} purpose="login" />);
+
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
+  });
+
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(<ZitadelLogin projectId="proj-test" proxyPath="/__nextgen" />);
+    const host = await renderWidget(<ZitadelLogin projectId="t8-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t8-0");
     expect(el!.proxyPath).toBe("/__nextgen");
   });
 
-  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
-    const received: Record<string, unknown>[] = [];
-    const host = await renderWidget(
-      <ZitadelLogin
-        projectId="proj-test"
-        proxyPath=""
-        onFlowStep$={$((detail: object) => {
-          received.push(detail as Record<string, unknown>);
-        })}
-      />,
-    );
+  it("forwards locales and lang to the widget", async () => {
+    const locales = { en: { "identifier.title": "Welcome back" } };
+    const host = await renderWidget(<ZitadelLogin project={project} locales={locales} lang="de" />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    await dispatchUntilForwarded(el!, "zitadel-flow-step", { probe: 1 }, received);
-    expect(el!.getAttribute("proxy-path")).toBe("/");
-    expect(el!.proxyPath).toBe("/");
+    expect(el!.locales).toEqual(locales);
+    expect(el!.lang).toBe("de");
   });
 
   it("forwards resumeFlowId to the widget", async () => {
@@ -226,14 +180,6 @@ describe("ZitadelLogin", () => {
     const host = await renderWidget(<ZitadelLogin project={project} resumeFlowId={null} />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.resumeFlowId).toBe("");
-  });
-
-  it("forwards locales and lang to the widget", async () => {
-    const locales = { en: { "identifier.title": "Welcome back" } };
-    const host = await renderWidget(<ZitadelLogin project={project} locales={locales} lang="de" />);
-    const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.locales).toEqual(locales);
-    expect(el!.lang).toBe("de");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
@@ -267,20 +213,71 @@ describe("ZitadelLogin", () => {
     expect(consumerRef.value).toBe(el);
     expect(consumerRef.value?.tagName.toLowerCase()).toBe(widgetTags.login);
   });
+
+  it("emits its config as attributes, which survive SSR resume", async () => {
+    const host = await renderWidget(
+      <ZitadelLogin
+        project={{ projectId: "qr-1", proxyPath: "/__nextgen", url: "http://auth.test" }}
+        purpose="register"
+        postSignInUrl="/profile"
+        flowName="signup"
+        suppressHeader
+        suppressPasswordToggle
+      />,
+    );
+
+    expect(
+      attributesOf(host, widgetTags.login, [
+        "project-id",
+        "proxy-path",
+        "url",
+        "purpose",
+        "post-sign-in-url",
+        "flow-name",
+        "suppress-header",
+        "suppress-password-toggle",
+      ]),
+    ).toEqual({
+      "project-id": "qr-1",
+      "proxy-path": "/__nextgen",
+      url: "http://auth.test",
+      purpose: "register",
+      "post-sign-in-url": "/profile",
+      "flow-name": "signup",
+      "suppress-header": "",
+      "suppress-password-toggle": "",
+    });
+  });
+
+  it("emits the discrete project id and proxy path as attributes", async () => {
+    const host = await renderWidget(<ZitadelLogin projectId="t6-0" proxyPath="/__nextgen" />);
+
+    expect(attributesOf(host, widgetTags.login, ["project-id", "proxy-path", "purpose"])).toEqual({
+      "project-id": "t6-0",
+      "proxy-path": "/__nextgen",
+      purpose: "login",
+    });
+  });
+
+  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
+    const received: Record<string, unknown>[] = [];
+    const host = await renderWidget(
+      <ZitadelLogin
+        projectId="t9-0"
+        proxyPath=""
+        onFlowStep$={$((detail: object) => {
+          received.push(detail as Record<string, unknown>);
+        })}
+      />,
+    );
+    const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
+    await dispatchUntilForwarded(el!, "zitadel-flow-step", { probe: 1 }, received);
+    expect(el!.getAttribute("proxy-path")).toBe("/");
+    expect(el!.proxyPath).toBe("/");
+  });
 });
 
 describe("ZitadelLogout", () => {
-  it("emits its config as attributes, which survive SSR resume", async () => {
-    const host = await renderWidget(<ZitadelLogout project={project} postSignOutUrl="/login" />);
-
-    expect(
-      attributesOf(host, widgetTags.logout, ["project-id", "proxy-path", "post-sign-out-url"]),
-    ).toEqual({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      "post-sign-out-url": "/login",
-    });
-  });
   it("binds the project handle as a property", async () => {
     const host = await renderWidget(<ZitadelLogout project={project} />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
@@ -289,27 +286,10 @@ describe("ZitadelLogout", () => {
   });
 
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(<ZitadelLogout projectId="proj-test" proxyPath="/__nextgen" />);
+    const host = await renderWidget(<ZitadelLogout projectId="t18-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t18-0");
     expect(el!.proxyPath).toBe("/__nextgen");
-  });
-
-  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
-    const received: Record<string, unknown>[] = [];
-    const host = await renderWidget(
-      <ZitadelLogout
-        projectId="proj-test"
-        proxyPath=""
-        onSignout$={$((detail: object) => {
-          received.push(detail as Record<string, unknown>);
-        })}
-      />,
-    );
-    const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
-    expect(el!.getAttribute("proxy-path")).toBe("/");
-    expect(el!.proxyPath).toBe("/");
   });
 
   it.each(Object.entries(ZITADEL_LOGOUT_EVENT_HANDLERS))(
@@ -343,30 +323,43 @@ describe("ZitadelLogout", () => {
     expect(consumerRef.value).toBe(el);
     expect(consumerRef.value?.tagName.toLowerCase()).toBe(widgetTags.logout);
   });
-});
 
-describe("ZitadelSession", () => {
   it("emits its config as attributes, which survive SSR resume", async () => {
     const host = await renderWidget(
-      <ZitadelSession project={project} postSignOutUrl="/login" heading="Hi" logoutLabel="Leave" />,
+      <ZitadelLogout
+        project={{ projectId: "qr-2", proxyPath: "/__nextgen" }}
+        postSignOutUrl="/login"
+      />,
     );
 
     expect(
-      attributesOf(host, widgetTags.session, [
-        "project-id",
-        "proxy-path",
-        "post-sign-out-url",
-        "heading",
-        "logout-label",
-      ]),
+      attributesOf(host, widgetTags.logout, ["project-id", "proxy-path", "post-sign-out-url"]),
     ).toEqual({
-      "project-id": "proj-test",
+      "project-id": "qr-2",
       "proxy-path": "/__nextgen",
       "post-sign-out-url": "/login",
-      heading: "Hi",
-      "logout-label": "Leave",
     });
   });
+
+  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
+    const received: Record<string, unknown>[] = [];
+    const host = await renderWidget(
+      <ZitadelLogout
+        projectId="t19-0"
+        proxyPath=""
+        onSignout$={$((detail: object) => {
+          received.push(detail as Record<string, unknown>);
+        })}
+      />,
+    );
+    const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
+    await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
+    expect(el!.getAttribute("proxy-path")).toBe("/");
+    expect(el!.proxyPath).toBe("/");
+  });
+});
+
+describe("ZitadelSession", () => {
   it("binds the project handle as a property", async () => {
     const host = await renderWidget(<ZitadelSession project={project} />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
@@ -375,29 +368,10 @@ describe("ZitadelSession", () => {
   });
 
   it("binds discrete projectId/proxyPath", async () => {
-    const host = await renderWidget(
-      <ZitadelSession projectId="proj-test" proxyPath="/__nextgen" />,
-    );
+    const host = await renderWidget(<ZitadelSession projectId="t25-0" proxyPath="/__nextgen" />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(el!.projectId).toBe("proj-test");
+    expect(el!.projectId).toBe("t25-0");
     expect(el!.proxyPath).toBe("/__nextgen");
-  });
-
-  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
-    const received: Record<string, unknown>[] = [];
-    const host = await renderWidget(
-      <ZitadelSession
-        projectId="proj-test"
-        proxyPath=""
-        onSignout$={$((detail: object) => {
-          received.push(detail as Record<string, unknown>);
-        })}
-      />,
-    );
-    const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
-    expect(el!.getAttribute("proxy-path")).toBe("/");
-    expect(el!.proxyPath).toBe("/");
   });
 
   it("forwards the surface variant/theme", async () => {
@@ -441,50 +415,55 @@ describe("ZitadelSession", () => {
     expect(consumerRef.value).toBe(el);
     expect(consumerRef.value?.tagName.toLowerCase()).toBe(widgetTags.session);
   });
-});
 
-describe("a login with a keyed project handle", () => {
-  it("shows the sign-in step for a project that carries a publishable key", async () => {
-    const keyedProject = configureZitadel({
-      projectId: "proj-keyed",
-      proxyPath: "https://flow.test.invalid",
-      publishableKey: "pk_test_123",
+  it("emits its config as attributes, which survive SSR resume", async () => {
+    const host = await renderWidget(
+      <ZitadelSession
+        project={{ projectId: "qr-3", proxyPath: "/__nextgen" }}
+        postSignOutUrl="/login"
+        heading="Hi"
+        logoutLabel="Leave"
+      />,
+    );
+
+    expect(
+      attributesOf(host, widgetTags.session, [
+        "project-id",
+        "proxy-path",
+        "post-sign-out-url",
+        "heading",
+        "logout-label",
+      ]),
+    ).toEqual({
+      "project-id": "qr-3",
+      "proxy-path": "/__nextgen",
+      "post-sign-out-url": "/login",
+      heading: "Hi",
+      "logout-label": "Leave",
     });
-    const host = await renderWidget(<ZitadelLogin project={keyedProject} />);
-    const el = widgetIn(host, widgetTags.login);
-
-    expect(el.project).toBe(keyedProject);
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
   });
-});
 
-describe("businessLocales", () => {
-  it("re-exports the business copy overlay from @zitadel/components", () => {
-    expect(businessLocales).toBe(componentsBusinessLocales);
+  it("binds an empty proxyPath as the origin root, matching its attribute", async () => {
+    const received: Record<string, unknown>[] = [];
+    const host = await renderWidget(
+      <ZitadelSession
+        projectId="t26-0"
+        proxyPath=""
+        onSignout$={$((detail: object) => {
+          received.push(detail as Record<string, unknown>);
+        })}
+      />,
+    );
+    const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
+    await dispatchUntilForwarded(el!, "zitadel-signout", { probe: 1 }, received);
+    expect(el!.getAttribute("proxy-path")).toBe("/");
+    expect(el!.proxyPath).toBe("/");
   });
 });
 
 describe("hydrating a server-rendered login", () => {
-  it("shows the register step once hydrated", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    host.innerHTML = await serverMarkup({ project: globalProject, purpose: "register" });
-
-    resume(host);
-
-    await expect.poll(() => titleOf(host)).toContain("Create your account");
-    host.remove();
-  });
-
   it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = configureZitadel({
-      projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
-    });
+    const globalProject = { projectId: "t33-0", proxyPath: "https://flow.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, resumeFlowId: "flow_123" });
@@ -493,9 +472,48 @@ describe("hydrating a server-rendered login", () => {
 
     resume(host);
 
-    await expect.poll(() => titleOf(host)).toContain("Sign in");
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
     expect(host.querySelector(widgetTags.login)).toBe(rendered);
     host.remove();
+  });
+
+  it("shows the register step once hydrated", async () => {
+    const globalProject = { projectId: "t32-0", proxyPath: "https://flow.test.invalid" };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.innerHTML = await serverMarkup({ project: globalProject, purpose: "register" });
+
+    resume(host);
+
+    await expect.poll(() => titleOf(host)).toBe("Create your account");
+    host.remove();
+  });
+
+  it("shows the register step on a client-only render", async () => {
+    const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
+
+    await expect.poll(() => titleOf(host)).toBe("Create your account");
+  });
+});
+
+describe("a login with a keyed project handle", () => {
+  it("shows the sign-in step for a project that carries a publishable key", async () => {
+    const keyedProject = {
+      projectId: "t30-0",
+      proxyPath: "https://flow.test.invalid",
+      publishableKey: "pk_test_123",
+    };
+    const host = await renderWidget(<ZitadelLogin project={keyedProject} />);
+    const el = widgetIn(host, widgetTags.login);
+
+    expect(el.project).toBe(keyedProject);
+    await expect.poll(() => titleOf(host)).toBe("Sign in");
+  });
+});
+
+describe("businessLocales", () => {
+  it("re-exports the business copy overlay from @zitadel/components", () => {
+    expect(businessLocales).toBe(componentsBusinessLocales);
   });
 });
 
@@ -535,27 +553,6 @@ describe("unset props keep the element's defaults", () => {
 });
 
 describe("props that become unset restore the element's defaults", () => {
-  it("returns to the default when the prop goes from true back to unset", async () => {
-    const suppress = createSignal<boolean | undefined>(true);
-    const host = await renderWidget(<PasswordToggleHarness suppress={suppress} />);
-    const el = () => widgetIn(host, widgetTags.login);
-    await expect.poll(() => el().suppressPasswordToggle).toBe(true);
-
-    suppress.value = undefined;
-
-    await expect.poll(() => el().suppressPasswordToggle).toBe(false);
-  });
-  it("drops the handle when the prop goes from a value back to unset", async () => {
-    const handle = createSignal<string | undefined>("flow_123");
-    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
-    const el = () => widgetIn(host, widgetTags.login);
-    await expect.poll(() => el().resumeFlowId).toBe("flow_123");
-
-    handle.value = undefined;
-
-    await expect.poll(() => el().resumeFlowId).toBe("");
-  });
-
   it.each([
     ["heading", "Custom", "Signed in as"],
     ["logoutLabel", "Leave", "Sign out"],
@@ -604,28 +601,48 @@ describe("props that become unset restore the element's defaults", () => {
 
     await expect.poll(() => el().theme).toBe("");
   });
-});
 
-const elementValues = (el: object, config: object): Record<string, unknown> =>
-  Object.fromEntries(Object.keys(config).map((key) => [key, (el as Record<string, unknown>)[key]]));
+  it("returns to the default when the prop goes from true back to unset", async () => {
+    const suppress = createSignal<boolean | undefined>(true);
+    const host = await renderWidget(<PasswordToggleHarness suppress={suppress} />);
+    const el = () => widgetIn(host, widgetTags.login);
+    await expect.poll(() => el().suppressPasswordToggle).toBe(true);
+
+    suppress.value = undefined;
+
+    await expect.poll(() => el().suppressPasswordToggle).toBe(false);
+  });
+
+  it("drops the handle when the prop goes from a value back to unset", async () => {
+    const handle = createSignal<string | undefined>("flow_123");
+    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
+    const el = () => widgetIn(host, widgetTags.login);
+    await expect.poll(() => el().resumeFlowId).toBe("flow_123");
+
+    handle.value = undefined;
+
+    await expect.poll(() => el().resumeFlowId).toBe("");
+  });
+});
 
 describe("wrapper config parity", () => {
   it("forwards every ZitadelLoginConfig key to <zitadel-login>", async () => {
     const host = await renderWidget(<LoginConfigHarness />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(elementValues(el!, loginConfig)).toEqual(loginConfig);
+    await firstStepShown(el!);
+    expect(elementValues(el!, loginConfig)).toEqual({ ...loginConfig, ...handleWins });
   });
 
   it("forwards every ZitadelSessionConfig key to <zitadel-session>", async () => {
     const host = await renderWidget(<SessionConfigHarness />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);
-    expect(elementValues(el!, sessionConfig)).toEqual(sessionConfig);
+    expect(elementValues(el!, sessionConfig)).toEqual({ ...sessionConfig, ...handleWins });
   });
 
   it("forwards every ZitadelLogoutConfig key to <zitadel-logout>", async () => {
     const host = await renderWidget(<LogoutConfigHarness />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-    expect(elementValues(el!, logoutConfig)).toEqual(logoutConfig);
+    expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
   });
 });
 
@@ -682,10 +699,6 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     },
   };
 }
-
-afterEach(() => {
-  _resetConfigForTesting();
-});
 
 describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   it,

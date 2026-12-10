@@ -139,6 +139,11 @@ tags:
       Grants give a user or a team the project.viewer, project.editor or
       project.admin role on a project. These operations create, get, query and
       revoke grants. There is no operation to change a grant's role yet.
+  - name: Delegations
+    description: |
+      A delegation is one client's authority to act for one user, given by an
+      identity assertion (ID-JAG) of an issuer a team of the project trusts.
+      These operations query, get and revoke a project's delegations.
   - name: Invitations
     description: |
       Invitations are 72-hour links that grant a project role (or, later, a team
@@ -179,6 +184,8 @@ paths:
     $ref: endpoints/users/query/methods.yaml
   /users/{user_id}:
     $ref: endpoints/users/by_id/methods.yaml
+  /users/{user_id}/consents:
+    $ref: endpoints/users/by_id/consents/methods.yaml
   /users/{user_id}/identity_links:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
   /users/{user_id}/passkeys:
@@ -285,6 +292,8 @@ paths:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
+  /teams/{team_id}/trusted_issuer:
+    $ref: endpoints/teams/by_id/trusted_issuer/methods.yaml
   /search:
     $ref: endpoints/search/methods.yaml
   /branding:
@@ -337,6 +346,12 @@ paths:
     $ref: endpoints/grants/query/methods.yaml
   /grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
+  /delegations/query:
+    $ref: endpoints/delegations/query/methods.yaml
+  /delegations/{delegation_id}:
+    $ref: endpoints/delegations/by_id/methods.yaml
+  /delegations/{delegation_id}/revoke:
+    $ref: endpoints/delegations/by_id/revoke/methods.yaml
   /invitations:
     $ref: endpoints/invitations/methods.yaml
   /invitations/lookup:
@@ -367,6 +382,10 @@ paths:
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.
 webhooks:
+  authz.delegation.created:
+    $ref: endpoints/events/webhooks/authz-delegation-created.yaml
+  authz.delegation.revoked:
+    $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   flow.signup_challenge.issued:
     $ref: endpoints/events/webhooks/flow-signup_challenge-issued.yaml
   flow.signup_challenge.consumed:
@@ -385,6 +404,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-check-failed.yaml
   auth.check.succeeded:
     $ref: endpoints/events/webhooks/auth-check-succeeded.yaml
+  auth.consent.granted:
+    $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
   auth.factor.password.set:
@@ -393,6 +414,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-request-created.yaml
   auth.request.exchange.failed:
     $ref: endpoints/events/webhooks/auth-request-exchange-failed.yaml
+  auth.request.refused:
+    $ref: endpoints/events/webhooks/auth-request-refused.yaml
   auth.sso.authorization.failed:
     $ref: endpoints/events/webhooks/auth-sso-authorization-failed.yaml
   auth.sso.exchange.failed:
@@ -409,6 +432,10 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
     $ref: endpoints/events/webhooks/branding-created.yaml
+  claim.challenge_created:
+    $ref: endpoints/events/webhooks/claim-challenge_created.yaml
+  claim.completed:
+    $ref: endpoints/events/webhooks/claim-completed.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
   flowdef.created:
@@ -465,18 +492,24 @@ webhooks:
     $ref: endpoints/events/webhooks/session-deleted.yaml
   session.established:
     $ref: endpoints/events/webhooks/session-established.yaml
+  session.expired:
+    $ref: endpoints/events/webhooks/session-expired.yaml
   team.created:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:
     $ref: endpoints/events/webhooks/team-deactivated.yaml
   team.membership.updated:
     $ref: endpoints/events/webhooks/team-membership-updated.yaml
+  team.trusted_issuer.updated:
+    $ref: endpoints/events/webhooks/team-trusted_issuer-updated.yaml
   team.updated:
     $ref: endpoints/events/webhooks/team-updated.yaml
   user.create.failed:
     $ref: endpoints/events/webhooks/user-create-failed.yaml
   user.created:
     $ref: endpoints/events/webhooks/user-created.yaml
+  user.deactivated:
+    $ref: endpoints/events/webhooks/user-deactivated.yaml
   user.deleted:
     $ref: endpoints/events/webhooks/user-deleted.yaml
   user.updated:

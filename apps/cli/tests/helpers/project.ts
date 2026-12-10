@@ -154,17 +154,17 @@ export interface RegisteredIdp {
 
 export interface PublishedPolicy {
   readonly id: string;
-  readonly operation: string;
+  readonly policy: string;
   readonly revision_id: string;
   readonly config: Readonly<Record<string, number | string>>;
 }
 
 /** The operation the password policy guards, and its file's name. */
-export const PASSWORD_POLICY = "auth.factor.password.set";
+export const PASSWORD_POLICY = "password";
 
 /** The sign-up policy `setup` publishes beside it: the default, the built-in proof of work. */
 export const DEFAULT_SIGNUP_POLICY = {
-  operation: "user.create",
+  policy: "sign_up",
   config: { challenge: "zitadel_pow" },
 };
 
@@ -1350,6 +1350,110 @@ export class ScaffoldedApp {
     });
   }
 
+  /**
+   * Create a team with `team create`.
+   *
+   * @param name - The team's name.
+   * @returns The team's id.
+   */
+  async aTeam(name: string): Promise<string> {
+    const result = await this.cli([
+      "team",
+      "create",
+      "--name",
+      name,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "team create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * Create a user on the project's published schema with `user create`.
+   *
+   * @param identifier - The user's email, which the default schema makes their identifier.
+   * @returns The user's id.
+   */
+  async aUser(identifier: string): Promise<string> {
+    const { id } = await this.publishedSchema();
+    const result = await this.cli([
+      "user",
+      "create",
+      "--schema",
+      id,
+      "--attributes",
+      `email=${identifier}`,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "user create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * The ids of a team's active members, as `user list` filtered by the team reports them.
+   *
+   * @param teamId - The team.
+   * @returns The members' ids.
+   */
+  async teamMemberIds(teamId: string): Promise<string[]> {
+    const result = await this.cli([
+      "user",
+      "list",
+      "--all",
+      "--filter",
+      `team_id=equals:${teamId}`,
+      "--json",
+    ]);
+    expect(result, "user list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((user) => {
+      return user.id;
+    });
+  }
+
+  /**
+   * Deactivate a team with `team deactivate`.
+   *
+   * @param teamId - The team.
+   */
+  async deactivateTeam(teamId: string): Promise<void> {
+    const result = await this.cli(["team", "deactivate", teamId, "--force", "--json"]);
+    expect(result, "team deactivate should have succeeded").toSucceed();
+  }
+
+  /**
+   * Add a user to a team with `team member add`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async joinTeam(team: string, user: string): Promise<void> {
+    const result = await this.addTeamMember(team, user);
+    expect(result, "team member add should have succeeded").toSucceed();
+  }
+
+  /**
+   * Remove a user from a team with `team member rm`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async leaveTeam(team: string, user: string): Promise<void> {
+    const result = await this.removeTeamMember(team, user);
+    expect(result, "team member rm should have succeeded").toSucceed();
+  }
+
+  /** Adds a user to a team, each by any of its names. */
+  addTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "add", team, user, "--json"]);
+  }
+
+  /** Removes a user from a team, each by any of its names, non-interactively. */
+  removeTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "rm", team, user, "--force", "--json"]);
+  }
+
   /** Everything `invitation list --all --json` prints, for a value that must not be in it. */
   async invitationListing(): Promise<string> {
     const result = await this.cli(["invitation", "list", "--all", "--json"]);
@@ -2245,7 +2349,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       this.policyFile(name),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
     );
   }
 
@@ -2253,8 +2357,8 @@ export class ScaffoldedApp {
   async writeSignupPolicy(config: Record<string, string>): Promise<void> {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
-      this.policyFile(DEFAULT_SIGNUP_POLICY.operation),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: DEFAULT_SIGNUP_POLICY.operation, config }, null, 2)}\n`,
+      this.policyFile(DEFAULT_SIGNUP_POLICY.policy),
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: DEFAULT_SIGNUP_POLICY.policy, config }, null, 2)}\n`,
     );
   }
 
@@ -2263,7 +2367,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
-      `${JSON.stringify({ $schema: "../meta/policy-test.json", operation: PASSWORD_POLICY, cases }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
     );
   }
 

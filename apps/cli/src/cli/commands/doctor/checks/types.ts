@@ -1,4 +1,5 @@
 import type { Consent, Gate } from "@/lib/consent";
+import type { Folder } from "@/lib/folder";
 import { errorMessage, ZitadelError, type ZitadelErrorCode } from "@/lib/errors";
 import type { Orca } from "@/lib/orca";
 import type { Suggest, SuggestedCommand } from "@/lib/suggestion";
@@ -36,7 +37,8 @@ export type CheckOutcome = Readonly<
 
 /** Everything a check needs to inspect or repair a project. */
 export type CheckContext = {
-  readonly cwd: string;
+  /** The project the check inspects or repairs; every file it reads or writes is confined to it. */
+  readonly folder: Folder;
   readonly orca: Orca;
   readonly cliVersion: string;
   /** Renders a command a check suggests, with the run's own scope, so it targets the same project. */
@@ -168,6 +170,30 @@ export abstract class AbstractSanityCheck implements SanityCheck {
 
   async fix(_ctx: CheckContext): Promise<void> {
     return;
+  }
+}
+
+/**
+ * Runs one check and reports it, so a check that throws fails on its own row
+ * instead of stopping every other check. Only a Ctrl-C is passed on.
+ *
+ * @param check - The check to run.
+ * @param ctx - The project to inspect.
+ * @returns What the check reported, or a `fail` with the error's message.
+ * @throws The cancellation, when the run was interrupted.
+ */
+export async function outcomeOf(check: SanityCheck, ctx: CheckContext): Promise<CheckOutcome> {
+  try {
+    return await check.run(ctx);
+  } catch (error) {
+    if (error instanceof ZitadelError && error.code === "E_CANCELLED") {
+      throw error;
+    }
+    return {
+      name: check.name,
+      status: "fail",
+      message: errorMessage(error),
+    };
   }
 }
 

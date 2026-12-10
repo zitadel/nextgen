@@ -1,16 +1,20 @@
 title: Policy
 # Policies are specified in ADR 066.
 description: |
-  One revision of a project's policy for an operation, typed by `operation`.
-  `id` is shared by every revision of the operation's policy; `revision_id`
+  One revision of a policy of a project, typed by `policy`.
+  `id` is shared by every revision of the policy; `revision_id`
   names this revision.
 oneOf:
+  - $ref: authentication-policy.yaml
   - $ref: client-admit-policy.yaml
+  - $ref: factor-enrollment-policy.yaml
   - $ref: password-set-policy.yaml
   - $ref: user-create-policy.yaml
 discriminator:
-  propertyName: operation
+  propertyName: policy
   mapping:
-    auth.client.admit: client-admit-policy.yaml
-    auth.factor.password.set: password-set-policy.yaml
-    user.create: user-create-policy.yaml
+    authentication: authentication-policy.yaml
+    client_admission: client-admit-policy.yaml
+    factor_enrollment: factor-enrollment-policy.yaml
+    password: password-set-policy.yaml
+    sign_up: user-create-policy.yaml

@@ -5,6 +5,7 @@ import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 import { TanStackStartDetector } from "@/lib/orca/detectors/tanstack-start";
+import { Folder } from "@/lib/folder";
 
 /**
  * Writes a `package.json` with the dependencies into a directory.
@@ -23,7 +24,9 @@ describe("TanStackStartDetector", () => {
     dir,
   }) => {
     const facts = await new TanStackStartDetector().detect(
-      await project(dir, { react: "^19", "@tanstack/react-start": "^1.168.10", vite: "^8" }),
+      Folder.of(
+        await project(dir, { react: "^19", "@tanstack/react-start": "^1.168.10", vite: "^8" }),
+      ),
     );
     expect(facts?.id).toBe("tanstack-start");
     expect(facts?.appDir).toBe("src");
@@ -31,12 +34,14 @@ describe("TanStackStartDetector", () => {
 
   it("returns null for a bare Vite + React SPA (no @tanstack/react-start)", async ({ dir }) => {
     expect(
-      await new TanStackStartDetector().detect(await project(dir, { react: "^19", vite: "^8" })),
+      await new TanStackStartDetector().detect(
+        Folder.of(await project(dir, { react: "^19", vite: "^8" })),
+      ),
     ).toBeNull();
   });
 
   it("returns null without a package.json", async ({ dir }) => {
-    expect(await new TanStackStartDetector().detect(dir)).toBeNull();
+    expect(await new TanStackStartDetector().detect(Folder.of(dir))).toBeNull();
   });
 });
 
@@ -46,7 +51,9 @@ describe("TanStackStartDetector version floor", () => {
   }) => {
     await expect(
       new TanStackStartDetector().detect(
-        await project(dir, { react: "^19", "@tanstack/react-start": "1.168.9", vite: "^8" }),
+        Folder.of(
+          await project(dir, { react: "^19", "@tanstack/react-start": "1.168.9", vite: "^8" }),
+        ),
       ),
     ).rejects.toMatchObject({
       code: "E_UNSUPPORTED_PROJECT_SHAPE",
@@ -56,7 +63,9 @@ describe("TanStackStartDetector version floor", () => {
   it("accepts a spec that may resolve to a supported version", async ({ dir }) => {
     expect(
       await new TanStackStartDetector().detect(
-        await project(dir, { react: "^19", "@tanstack/react-start": "^1.168.0", vite: "^8" }),
+        Folder.of(
+          await project(dir, { react: "^19", "@tanstack/react-start": "^1.168.0", vite: "^8" }),
+        ),
       ),
     ).not.toBeNull();
   });

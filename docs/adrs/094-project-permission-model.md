@@ -349,6 +349,12 @@ test holds.
   operations are a person's own and take a person's token: the `/users/me`
   reads (§6), `updateMyUser`, `completeProjectClaim`, and `lookupInvitation`,
   `acceptInvitation`, `rejectInvitation`.
+  **Built 2026-12-04, in part:** `updateMyUser` takes a person's token with
+  `user.write`, `lookupInvitation` with `grant.read`, and `acceptInvitation`
+  and `rejectInvitation` with `grant.create`, so each is an MCP tool for an
+  agent acting for the person. A project secret is taken as no credential
+  on the three invitation answers (`invitationAnswerOperations`): it names
+  no person to answer as. `completeProjectClaim` stays cookie-only for now.
 - **`createProjectClaim` keeps the project secret.** A claim is bound to the
   hash of the secret that started it (`secretHashOperations`, `claim.go`),
   and the secret is what proves the project is the claimant's. A signed-in
@@ -360,6 +366,14 @@ test holds.
   a team the caller may create projects for (ADR 054 §7), with no anonymous
   create-then-claim link. Its anonymous form stays for the cloud's sign-up.
   `getProjectClaimWindow` belongs to that anonymous flow and stays public.
+  **Built 2026-12-04, in part:** `createProject` takes no credential or a
+  person's token with `project.write`, an access token or a PAT. The
+  person's personal team in the platform project owns the project from the
+  start, attached in the same transaction as a claim attaches it, and the
+  answer names it as `team_id`. A project secret is taken as no credential
+  there (`personOrNobodyOperations`), so a secret is shown no such tool.
+  Still open: an explicit `team_id`, which waits on the `team.owner`
+  relation that §7 of ADR 054 checks, and machine identities.
 - **Scopes.** Every management operation names a scope
   (`TestEveryOperationAPersonsTokenReachesNamesAScope`). This ADR adds:
   - `session.read` and `session.delete`, which the catalog already declares;
@@ -393,6 +407,23 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 
 - The last two rows wait for §4 and §7: neither admits a person's credential
   before the cover check is enforced.
+- **Built 2026-12-04:** every row of the table, with `rotateApplicationClientSecret`
+  beside `publishApplication`. `setUserPassword` takes the new
+  `user.set_password` scope, and it and `setVariables` carry
+  `x-zitadel-takes-secret`. On the reserved platform project a person's write
+  to a schema, flow, branding, policy, variable, release, identity provider
+  or application asks `platform#operator` after `admin`
+  (`resourceAccess.signsIn`). Where the configuration names no operator, no
+  person writes it: admins stand in for an operator only under the cover
+  check, and nothing checks what an identity provider or release signs
+  someone in as. That also holds `revokeRelease` there to operators.
+  Origins and deployments keep `admin`. A scope that reaches an operation
+  marked `x-zitadel-takes-secret` is never remembered by a consent, the tool
+  says what its body holds, and the question before a destructive call
+  leaves that body out.
+  `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
+  the project secret: a claim is bound to the secret that started it, and
+  `listMyProjects` is a person's list of projects.
 - The passkey registrations stay on the application plane, out of MCP,
   with the other application sign-in calls (decided on 2026-12-02).
 - **The platform project's sign-in configuration is operators' only.** Today
@@ -479,9 +510,9 @@ anyone an admin of a customer's project.
   configuration's answer, the root of trust, not whether an operator's grant
   is live: an operator who is listed but not yet seeded, or whose account
   was deleted, does not make the admins stand in (second review of step 4).
-  A server the configuration never told counts one as named. One write
-  takes no stand-in: deactivating a team that owns accounts' lifecycles
-  (below).
+  A server the configuration never told counts one as named. Two writes
+  take no stand-in: deactivating a team that owns accounts' lifecycles, and
+  creating an account such a team owns (below).
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 - **A recovery is for a team that became ownerless without anyone's write.**
@@ -496,17 +527,26 @@ anyone an admin of a customer's project.
   - On the platform project, deactivating a team that owns the lifecycle of
     an active account is an operator's alone: it deactivates customer
     accounts, a lockout the cover check would have to judge account by
-    account. No production code sets a lifecycle owner yet.
+    account. Creating an account a team owns is an operator's there too,
+    for the same reason: it makes the team one only an operator deactivates.
+    Amended on 2026-12-09: `POST /users` sets a lifecycle owner with
+    `lifecycle_owner_team_id` (ADR 024), the first code that does. On any
+    other project the team is that project's to manage, and whoever may
+    create a user there may create one a team owns.
   - **Open:** when lifecycle owners ship on the platform project, whether
     admins may deactivate such a team under a cover check of each account it
     deactivates, and at what bound.
   - **Conditions for shipping lifecycle owners.** The review of step 4's
-    pull request found these; none is reachable while nothing sets a
-    lifecycle owner, so none is built:
-    - Where no operator is named, nobody deactivates such a team: its
-      admins do not stand in, unlike every other operator's write here.
-      That is meant, as the stricter answer, until the open question is
-      decided.
+    pull request found these while nothing set a lifecycle owner. Since
+    `lifecycle_owner_team_id` they are reachable and still open: the two
+    about the cascade on any project but the platform project, by whoever
+    may create a user there, and the last on the platform project once an
+    operator has created an owned user.
+    - Where no operator is named, nobody deactivates such a team on the
+      platform project, and nobody creates an account it owns: its admins do
+      not stand in, unlike every other operator's write here. That is meant,
+      as the stricter answer, until the open question is decided. Both
+      refusals say to list an operator in `platform.operators`.
     - `owningTeamsOfLifecycleUsers` runs on every team deactivation and
       reads a page per 100 lifecycle users, a statement per such user and
       one per team found, in one transaction. It needs a bound or one
@@ -651,7 +691,8 @@ own. So the checks land before the operations they bound.
    the platform project's configuration at `platform#operator`, and ADR 092
    §4's amendment. Marked and destructive calls from clients that cannot
    answer stay refused until scope choice and per-operation scopes ship.
-   `createProject` for a signed-in caller follows.
+   `createProject` for a signed-in caller follows. **Built** for a person's
+   token, on their personal team (§5, "Two operations take no credential").
 6. **§9 and §10:** the platform resource, `kind`, and effective access; the
    Console drops its probe.
 7. PATs and machine identities, once their own record is accepted.

@@ -23,7 +23,7 @@ const EVENTS_URL = "http://localhost/api/v1/events";
 const OCCURRED_AT = "2026-11-10T08:15:43Z";
 const REQUEST_ID = "req_01TESTREQUEST";
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "policy", "signal"];
+const AUDIT = ["auth", "authz", "session", "admin", "entity", "policy", "signal"];
 /** The filter of the API the list has no field for: it never sends it. */
 const UNOFFERED = ["team_id"];
 /** As many events as the list asks for at once (`LIST_PAGE_SIZE`). */
@@ -786,9 +786,10 @@ describe("events filters", () => {
     // The API's own values, all in sight, none ticked: every category.
     const group = within((await filters()).getByRole("group", { name: "Category" }));
     const boxes = group.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(5).fill("false"));
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(6).fill("false"));
     expect(group.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Auth",
+      "Authz",
       "Session",
       "Admin",
       "Entity",
@@ -1054,6 +1055,23 @@ describe("events filters", () => {
         "Events recorded before the server had the operation filter are not matched.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("clears every filter from the empty table, keeping the view", async () => {
+    serveEvents({ events: [] });
+    const router = await renderAt("/events?view=requests&operation=createUser&since=7d");
+
+    const message = await screen.findByText("No events match these filters.");
+    // The sidebar has a control of the same name; this one is the table's.
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("No events match these filters.")).toBe(message);
+    await userEvent.click(table.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ view: "requests" }),
+    );
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("operation");
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("since");
   });
 
   it("narrows by an ID pasted into the search, and removes it from its chip", async () => {
@@ -1549,7 +1567,7 @@ describe("event drawer", () => {
     expect(
       panel.getByRole("button", { name: "Copy the event document as JSON" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/deploy your changes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
   });
 
   it("leads on to the events that share one of its values, in every view", async () => {

@@ -1,0 +1,25 @@
+---
+title: Delegations
+description: Find which clients act for which users of a project, and revoke one, with every token issued under it.
+---
+
+A delegation is one client's authority to act for one user of a project. Each
+token issued under it names it in `delegation_id`, and it ends when it expires
+or is revoked. Type `id_jag` comes from an identity assertion of an issuer a
+team trusts: see the team's trusted issuer under
+[Teams](/docs/reference/api/teams). The platform's token endpoint creates one
+when it trades an assertion for a read-only token for Zitadel's MCP endpoint
+([Let your team use Zitadel from Claude](/docs/guides/claude-for-your-team)).
+The token stands only while its delegation, its user and the user's
+membership of the trusting team do.
+
+A delegation is revoked by `revokeDelegation` (reason `admin_revoked`), when
+its team turns the issuer off or replaces it (`issuer_disabled`), when the team
+is deactivated (`team_deactivated`), and when the user is removed from the team
+(`member_removed`). A revoke of one already revoked keeps its first reason.
+
+Query a project's delegations by user, client, team, resource, issuer, type,
+whether they are active, or when they were created or expire; read one; revoke
+one. All three need project `admin`.
+
+<Operations />

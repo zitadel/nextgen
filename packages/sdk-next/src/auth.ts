@@ -1,7 +1,11 @@
 import "server-only";
 
 import { getZitadelConfig } from "@zitadel/sdk-core/config";
-import { checkOpaqueSessionToken, jwtNamesProject } from "@zitadel/sdk-core/middleware";
+import {
+  checkOpaqueSessionToken,
+  jwtNamesProject,
+  type ZitadelServerConnection,
+} from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import { headers } from "next/headers";
 import { cache } from "react";
@@ -11,24 +15,24 @@ import type { ZitadelAuthResult, ZitadelMiddlewareOptions } from "./types.js";
 import { isJwtShaped, verifyJwt } from "./lib/jwt.js";
 
 /**
- * Options for {@link auth}, the token-verification subset of the middleware options.
+ * Options for {@link getAuth}, the token-verification subset of the middleware options.
  *
- * The middleware verifies a session token before it tunnels it, and {@link auth} verifies it
+ * The middleware verifies a session token before it tunnels it, and {@link getAuth} verifies it
  * again, so both must apply the same rules. When the middleware runs with custom verification
  * settings, such as a non-default `audience` or `allowedAlgorithms`, pass the same values here.
- * Otherwise a token the middleware accepted can fail re-verification in {@link auth} and render
+ * Otherwise a token the middleware accepted can fail re-verification in {@link getAuth} and render
  * as signed out, with only a console warning to explain it. Each option has the meaning and the
  * default documented on {@link ZitadelMiddlewareOptions}.
  *
  * @example
  * ```ts
- * import { auth, type ZitadelAuthOptions } from "@zitadel/sdk-next/server";
+ * import { getAuth, type ZitadelAuthOptions } from "@zitadel/sdk-next/server";
  *
  * const options: ZitadelAuthOptions = {
  *   projectId: process.env.ZITADEL_PROJECT_ID,
  *   audience: "https://api.example.com",
  * };
- * const session = await auth(options);
+ * const session = await getAuth(options);
  * ```
  */
 export type ZitadelAuthOptions = Pick<
@@ -48,7 +52,7 @@ export type ZitadelAuthOptions = Pick<
  * to `projectId`.
  *
  * It wraps `checkOpaqueSessionToken` from `@zitadel/sdk-core`, which the middleware uses too, in
- * React's `cache()`. Many components that call {@link auth} in the same render pass then share a
+ * React's `cache()`. Many components that call {@link getAuth} in the same render pass then share a
  * single backend round trip. The arguments are primitives on purpose, because `cache()` memoizes
  * by argument identity: an options object would defeat the deduplication.
  */
@@ -98,8 +102,13 @@ const checkOpaqueSession = cache(
  * live session exists, and the middleware cannot refuse a client-forged header there either. Make
  * the `matcher` cover every route that calls this function. The recommended pattern covers every
  * route except the Next.js build files. For app chrome such as headers and account menus, read the
- * session in the browser with {@link session!getSession | getSession} from
- * `@zitadel/sdk-next/session` instead, which works on any page.
+ * session in the browser with `useSession` from
+ * `@zitadel/sdk-next/components` instead, which works on any page.
+ *
+ * The `x-zitadel-auth-token` header is set only by the middleware on the server, so a client-sent
+ * header never reaches this read on a covered route. A JWT in it that fails verification therefore
+ * came from a route the `matcher` leaves out, the JWKS endpoint is unreachable from this server, or
+ * this read runs with verification options (such as `audience`) that differ from the middleware's.
  *
  * The backend URL comes from `options.url`, else the `ZITADEL_URL` environment variable the
  * middleware reads, else `http://localhost:8080`. An empty value counts as unset. Reading
@@ -107,9 +116,9 @@ const checkOpaqueSession = cache(
  *
  * This module is server-only. Importing it, or the package root, from a client component fails
  * the build. Client components read the state through {@link useAuth} from
- * `@zitadel/sdk-next/react` or through {@link session!getSession | getSession}.
+ * `@zitadel/sdk-next/react` or through `useSession` from `@zitadel/sdk-next/components`.
  *
- * Naming: auth() reads the request from the async context that Next.js provides (headers()), so
+ * Naming: getAuth() reads the request from the async context that Next.js provides (headers()), so
  * it takes no request argument and is async. The other SDKs' getAuth(event) are synchronous and
  * need the framework's event handed to them, which is why the two names differ.
  *
@@ -121,10 +130,10 @@ const checkOpaqueSession = cache(
  *
  * @example
  * ```tsx
- * import { auth } from "@zitadel/sdk-next/server";
+ * import { getAuth } from "@zitadel/sdk-next/server";
  *
  * export default async function Page() {
- *   const session = await auth();
+ *   const session = await getAuth();
  *   if (!session.isAuthenticated) {
  *     return <p>Not signed in</p>;
  *   }
@@ -132,7 +141,7 @@ const checkOpaqueSession = cache(
  * }
  * ```
  */
-export async function auth(options: ZitadelAuthOptions = {}): Promise<ZitadelAuthResult> {
+export async function getAuth(options: ZitadelAuthOptions = {}): Promise<ZitadelAuthResult> {
   const headerStore = await headers();
   const token = headerStore.get("x-zitadel-auth-token");
 
@@ -141,9 +150,6 @@ export async function auth(options: ZitadelAuthOptions = {}): Promise<ZitadelAut
   }
 
   const {
-    projectId = process.env.ZITADEL_PROJECT_ID ||
-      process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ||
-      getZitadelConfig()?.projectId,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -151,7 +157,7 @@ export async function auth(options: ZitadelAuthOptions = {}): Promise<ZitadelAut
     jwksTimeoutMs,
     opaqueTokenTimeoutMs = 5000,
   } = options;
-  const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
+  const { url, projectId } = authConnection(options);
 
   if (!projectId) {
     warnMissingProject();
@@ -186,16 +192,10 @@ export async function auth(options: ZitadelAuthOptions = {}): Promise<ZitadelAut
       return { isAuthenticated: false, session: null };
     }
 
-    // A middleware-tunnelled JWT always verifies (the middleware applied the
-    // same checks moments earlier). Reaching this branch means the header was
-    // NOT vetted by the middleware — a route outside the `matcher` received a
-    // client-forged header — or the JWKS endpoint is unreachable from this
-    // runtime, or auth() runs with verification options that diverge from the
-    // middleware's.
     console.warn(
-      "[zitadel] auth(): rejected an x-zitadel-auth-token header that failed JWT " +
+      "[zitadel] getAuth(): rejected an x-zitadel-auth-token header that failed JWT " +
         "verification. If this route is not covered by the middleware matcher, this was " +
-        "a forged client header; otherwise check that auth() and the middleware use the " +
+        "a forged client header; otherwise check that getAuth() and the middleware use the " +
         `same verification options and that the JWKS endpoint at ${joinURL(url, "/auth/keys")} is reachable.`,
     );
     return { isAuthenticated: false, session: null };
@@ -220,10 +220,32 @@ export async function auth(options: ZitadelAuthOptions = {}): Promise<ZitadelAut
   return { isAuthenticated: false, session: null };
 }
 
+/**
+ * Resolves the backend and the project that {@link getAuth} judges a session by.
+ *
+ * The project is `options.projectId`, else `ZITADEL_PROJECT_ID`, else
+ * `NEXT_PUBLIC_ZITADEL_PROJECT_ID`, else the project of `configureZitadel()` when it has run in this
+ * server runtime. The backend URL is `options.url`, else `ZITADEL_URL`, else
+ * `http://localhost:8080`, and an empty value counts as unset. `getMe` reads the signed-in user's
+ * data from the same backend and project.
+ *
+ * @param options - The verification settings that `getAuth` was given.
+ * @returns The backend URL and the project, which is `undefined` when none is configured.
+ */
+export function authConnection(options: ZitadelAuthOptions): ZitadelServerConnection {
+  const projectId =
+    options.projectId ??
+    (process.env.ZITADEL_PROJECT_ID ||
+      process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ||
+      getZitadelConfig()?.projectId);
+  const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
+  return { url, projectId };
+}
+
 let warnedMissingProject = false;
 
 /**
- * Warns once per process that no project id is configured, which is why {@link auth} signs no
+ * Warns once per process that no project id is configured, which is why {@link getAuth} signs no
  * one in. Logging once keeps a misconfigured app from flooding its server log on every render.
  */
 function warnMissingProject(): void {
@@ -232,8 +254,8 @@ function warnMissingProject(): void {
   }
   warnedMissingProject = true;
   console.warn(
-    "[zitadel] auth(): no project id is configured, so no session counts as signed in. " +
-      "Set ZITADEL_PROJECT_ID, or pass the middleware's `projectId` to auth() (with " +
+    "[zitadel] getAuth(): no project id is configured, so no session counts as signed in. " +
+      "Set ZITADEL_PROJECT_ID, or pass the middleware's `projectId` to getAuth() (with " +
       "createProxy(config), that is config.projectId).",
   );
 }

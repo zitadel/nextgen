@@ -51,21 +51,37 @@ export type {
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
 
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
-  ZitadelClientAuthResult,
-  ZitadelClientAuthState,
   ZitadelClientSession,
-  ZitadelGetSessionOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
-export { useSession } from "./session.js";
-export type { ZitadelUseSessionResult } from "./session.js";
+export { useSession } from "./hooks/session.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "./hooks/me.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export { useUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 
 /*
  * Re-exported so scaffolded apps can wire the business copy overlay without a
@@ -354,8 +370,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.
  *
- * Only this SDK exports session helpers (`useSession`, `getSession` and `sessionStore`). Other
- * SDKs read the session through the helpers of `@zitadel/sdk-core/session`.
+ * Every UI SDK exports the same session helpers (`useSession` and `sessionStore`);
+ * the shared read lives in `@zitadel/sdk-core/session`.
  *
  *
  * A forwarded `ref` resolves to the underlying `<zitadel-login>` element, so the upgraded web
@@ -411,8 +427,8 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         {...attributes}
         ref={ref}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         locales={props.locales}
         previewState={props.previewState}
         previewSuccessStep={props.previewSuccessStep}
@@ -483,8 +499,8 @@ export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogou
       <ZitadelLogoutElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         theme={props.theme}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
@@ -543,8 +559,8 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
       <ZitadelSessionElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         heading={props.heading}
         logout-label={props.logoutLabel}
         variant={props.variant}

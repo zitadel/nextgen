@@ -172,10 +172,10 @@ npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_cla
 - Add `--filter created_at=greater_than_or_equal:<RFC 3339 time>`, such as `2026-11-30T08:00:00Z`, for the failures since then.
 - Follow a failure's `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id) to see the whole sign-in it belonged to.
 
-A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls:
+A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls. It also carries `metadata.mcp`: the client's name and version as the client gives them (clients on MCP 2026-07-28 or later send them with every call), the MCP revision it speaks, and `confirmed: true` when the client sent the call again with your yes. The client reports that yes and the server cannot check that it asked you, so treat it as the client's word, like its name. Only an admin of the project sees the client's name and version:
 
 ```sh
-npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by
+npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by,metadata.mcp
 ```
 
 On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
@@ -197,7 +197,7 @@ npx @zitadel/cli@latest event list --filter event_type=policy.evaluate.denied --
 - The list holds the refusals of both policies. `payload.operation` says which one refused: `auth.factor.password.set` is a password the [password policy](/docs/guides/password-policy) turned down, `user.create` a sign-up. The policy that admits OAuth clients by their metadata document (`auth.client.admit`) records no decisions.
 - `payload.violations` holds each rule that failed with the policy's setting for it, never the password or its length. `payload.revision_id` names the policy revision that decided.
 - `user_id` is set when the user exists. A sign-up names none, since its user is not created yet: follow its `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id).
-- For one policy alone, such as the password policy, take its ID from `npx @zitadel/cli@latest policy list --fields id,operation` and add `--filter entity_id=<policy-id>` to the command.
+- For one policy alone, such as the password policy, take its ID from `npx @zitadel/cli@latest policy list --fields id,policy` and add `--filter entity_id=<policy-id>` to the command.
 - Add `--filter user_id=<user-id>` for one user's refusals.
 - A password the login form turns away for its length never reaches the password policy, so it writes no event.
 
@@ -208,13 +208,13 @@ The event records what the policy decided, and is written separately from the re
 A deploy writes an event for each resource it changes, such as `policy.updated` for a policy, then `release.created` and `deployment.created`. For the password policy:
 
 ```sh
-npx @zitadel/cli@latest event list --filter event_type=policy.updated --fields occurred_at,payload.operation,payload.config,request_id
+npx @zitadel/cli@latest event list --filter event_type=policy.updated --fields occurred_at,payload.policy,payload.config,request_id
 ```
 
 ```text
-  occurred_at                operation                  config              request_id
- ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-  2026-11-30T19:54:20.093Z   auth.factor.password.set   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
+  occurred_at                policy     config              request_id
+ ──────────────────────────────────────────────────────────────────────────────────────────
+  2026-11-30T19:54:20.093Z   password   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
 ```
 
 A `deploy` authenticates with the project secret, so its events name no person: their `actor_type` is `service`. The release names the change instead: its message and the commit it was built from. List the deployments with why each happened:

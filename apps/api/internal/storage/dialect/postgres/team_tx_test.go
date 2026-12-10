@@ -59,3 +59,13 @@ func (t *failOnNthStubTx) Exec(context.Context, string, ...any) (pgconn.CommandT
 	}
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
+
+// Query counts as a write too: the cascade's writes return the rows they
+// changed.
+func (t *failOnNthStubTx) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	t.execs++
+	if t.execs >= t.failOn {
+		return nil, t.fail
+	}
+	return nil, errors.New("stub returns no rows")
+}

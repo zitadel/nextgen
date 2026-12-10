@@ -28,12 +28,7 @@ func coverFixture(t *testing.T, targetRole, callerRole string) *gateFixture {
 	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
 		Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
 	holds := func(role, wanted string) bool {
-		for _, r := range domain.ProjectRolesAtLeast(wanted) {
-			if r == role {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(domain.ProjectRolesAtLeast(wanted), role)
 	}
 	mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), []string{"proj_elsewhere"}).
 		DoAndReturn(func(_ context.Context, params domain.AuthzCheckParams, _ []string) ([]domain.AuthzCheckResult, error) {
@@ -145,17 +140,68 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, platformAdmin.PrincipalID))
 		assert.Empty(t, f.stmts.operators)
 	})
+}
 
-	t.Run("a pinned platform project that is not the reserved one keeps the cover check alone", func(t *testing.T) {
+// TestLifecycleOwnerIsAnOperatorsOnThePlatformProject holds that creating a
+// user a team owns the lifecycle of (ADR 024) is an operator's on the
+// platform project, as deactivating that team is, and the home project's
+// anywhere else.
+func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
+	t.Parallel()
+	platformAdmin := ScopeContext{
+		ProjectID:         domain.PlatformProjectID,
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       "user_platform_admin",
+		PlatformProjectID: domain.PlatformProjectID,
+	}
+
+	t.Run("an admin who is no operator is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
-		f.handler.platformProjectID = "proj_pinned"
-		pinnedAdmin := platformAdmin
-		pinnedAdmin.ProjectID, pinnedAdmin.PlatformProjectID = "proj_pinned", "proj_pinned"
-		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_pinned", "user_customer", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{}, nil)
-		require.NoError(t, f.handler.requireUserCover(ctx(t, pinnedAdmin), userAccess, "proj_pinned", "user_customer"),
-			"a customer who holds nothing is covered by the project's admin")
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
+	})
+
+	// No stand-in (ADR 094 §7): where the configuration names no operator the
+	// admin is refused all the same, and told how to name one.
+	t.Run("an admin does not stand in where no operator is named", func(t *testing.T) {
+		t.Parallel()
+		for named, says := range map[bool]bool{true: false, false: true} {
+			f := newGateFixture(t, true)
+			f.handler.platformProjectID = domain.PlatformProjectID
+			f.handler.WithPlatformOperatorsNamed(named)
+			err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
+			assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+			var de domain.Error
+			require.True(t, errors.As(err, &de))
+			assert.Equal(t, says, strings.Contains(de.Message, "platform.operators"), "operators named: %v", named)
+		}
+	})
+
+	t.Run("an operator creates one", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		f.stmts.operator = true
+		require.NoError(t, f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID))
+	})
+
+	t.Run("a caller that is no person is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireLifecycleOwner(t.Context(), domain.PlatformProjectID)
+		require.ErrorIs(t, err, userAccess.denied())
+	})
+
+	t.Run("another project's team is its project's to manage", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		require.NoError(t, f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), "proj_customer"))
+		assert.Empty(t, f.stmts.operators, "nor is the operator question asked")
 	})
 }
 

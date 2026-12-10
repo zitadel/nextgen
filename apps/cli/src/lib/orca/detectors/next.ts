@@ -1,5 +1,4 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
 import { ZitadelError } from "@/lib/errors";
 
@@ -22,25 +21,25 @@ export class NextDetector implements Detector {
   readonly versionFloorNote = "Earlier releases let a request skip middleware (CVE-2025-29927).";
 
   /**
-   * Returns `null` when `cwd` is not a Next.js project (no `next` dependency),
+   * Returns `null` when the folder is not a Next.js project (no `next` dependency),
    * so the orchestrator can try other detectors. Throws
    * `E_UNSUPPORTED_PROJECT_SHAPE` when it is Next.js but lacks an App Router
    * directory (e.g. a Pages Router project), which is a hard error rather than
    * an empty directory to scaffold.
    */
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, "next")) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const appDir = (await dirExists(join(cwd, "app")))
+    const appDir = (await dirExists(folder, "app"))
       ? "app"
-      : (await dirExists(join(cwd, "src/app")))
+      : (await dirExists(folder, "src/app"))
         ? "src/app"
         : undefined;
     if (!appDir) {
@@ -51,7 +50,7 @@ export class NextDetector implements Detector {
       );
     }
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     const versionMajor = dependencyVersionMajor(pkg, "next");
     return {
       id: "next",
@@ -63,18 +62,19 @@ export class NextDetector implements Detector {
   }
 }
 
-async function dirExists(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code?: string }).code === "ENOENT"
-    ) {
-      return false;
-    }
-    throw error;
-  }
+/**
+ * Whether a folder is at `path`. A link to a folder counts as one, and so does a link that
+ * leaves the project: the layout is the user's own, and the link is only looked at, never read
+ * through. A link to a file inside the project does not count.
+ *
+ * @param folder - The folder the path is in.
+ * @param path - The path to look at, relative to the folder.
+ * @returns Whether a folder, or a link that is not to a file, is there.
+ */
+async function dirExists(folder: Folder, path: string): Promise<boolean> {
+  // shortcut: links that leave the project are not supported beyond a plain linked folder. A
+  // broken one, or one to a file, counts as a folder, and a linked parent such as `src` throws
+  // ELINK. Setup then fails. This is accepted as too rare to handle.
+  const entry = await folder.stat(path);
+  return entry?.isDirectory === true || (entry?.isLink === true && !entry.isFile);
 }

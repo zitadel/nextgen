@@ -686,6 +686,95 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
+  it("does not navigate or complete a sign-in that answers after the widget was removed", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      const completed = vi.fn();
+      element.addEventListener("zitadel-flow-complete", completed);
+      const finished = new Promise((resolve) => {
+        element.addEventListener("zitadel-flow-step", (event) => {
+          if (event instanceof CustomEvent && event.detail.step.complete) {
+            resolve(event);
+          }
+        });
+      });
+
+      await advanceMockLoginFlow(element);
+      element.remove();
+      await finished;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(assign).not.toHaveBeenCalled();
+      expect(completed).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it("still navigates after a sign-in that answers while the widget is moved", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      await advanceMockLoginFlow(element);
+      host.append(element);
+
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it("still navigates when a zitadel-flow-complete listener removes the widget", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      element.addEventListener("zitadel-flow-complete", () => {
+        element.remove();
+      });
+
+      await advanceMockLoginFlow(element);
+
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
   it.each([
     ["javascript:alert(1)", false],
     ["data:text/html,x", false],
@@ -1469,7 +1558,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       // (and its pending UI) unmounts and the ceremony is not restarted.
       await waitFor(() => {
         const alert = element.shadowRoot?.querySelector("zl-alert");
-        return alert?.textContent?.includes("closed before completing") ? alert : null;
+        return alert?.textContent?.includes("Passkey authentication failed.") ? alert : null;
       });
       expect(element.shadowRoot?.querySelector("zl-passkey")).toBeNull();
       expect(create).toHaveBeenCalledTimes(1);
@@ -2118,7 +2207,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       element.shadowRoot?.querySelector<ZlField>(`zl-field[name="${PASSWORD_FIELD}"]`)?.formValue;
 
     it.each([
-      ["flow.cookie_expired", 401, false, "test signup failure"],
+      ["flow.cookie_expired", 401, false, en["error.flow_restart_required"]!],
       ["flow.not_found", 404, false, "test signup failure"],
       ["internal", 500, true, en["error.signup_check_failed"]!],
       ["flow.rate_limited", 429, true, en["error.signup_rate_limited"]!],

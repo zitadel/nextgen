@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 
 import { detectors } from "@/lib/orca/detectors";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /** What a detector needs besides the package it floors before it recognises a project. */
 const COMPANION_DEPENDENCIES: Record<string, Record<string, string>> = {
@@ -61,11 +62,13 @@ describe("detectors", () => {
       expect(floor).not.toBeNull();
       const below = `${(floor?.major ?? 1) - 1}.0.0`;
 
-      await expect(detector.detect(await project(dir, detector, below))).rejects.toMatchObject({
+      await expect(
+        detector.detect(Folder.of(await project(dir, detector, below))),
+      ).rejects.toMatchObject({
         code: "E_UNSUPPORTED_PROJECT_SHAPE",
       });
       await expect(
-        detector.detect(await project(other, detector, `^${detector.versionFloor}`)),
+        detector.detect(Folder.of(await project(other, detector, `^${detector.versionFloor}`))),
       ).resolves.toMatchObject({ id: detector.framework });
     },
   );

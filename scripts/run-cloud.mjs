@@ -8,10 +8,11 @@
  * --local-config), so what it needs lives there, in fields a deployment does
  * not use:
  *
- * - server: a Node.js function, apps/cloud/server/index.mjs, that starts the
- *   launcher (apps/cloud/dist/nextgen-launcher) and forwards to it. This
- *   script compiles the launcher first with build-launcher.sh, as a
- *   deployment's build does through turbo. The launcher, without
+ * - server: `root` is the Go module, apps/api, and `entrypoint` names its
+ *   cmd/cloud-launcher package. Vercel's Go builder builds
+ *   it in dev and starts it on $PORT; a deployment's build runs
+ *   @zitadel/cloud's `deploy` instead, which compiles the same package
+ *   through turbo. The launcher, without
  *   CLOUD_DATABASE_URL, serves from SQLite and migrates it at startup.
  * - console: its `devCommand` builds it with the add-on and serves the
  *   build, as the deployment serves it, behind the same service rewrites. Its dev server
@@ -21,13 +22,14 @@
  * What only a local run needs comes from here: the builds the dev servers
  * read from disk, a throwaway master key and root admin minted on the first
  * run under .zitadel/local/cloud/, where the SQLite database lives too, and
- * the launcher compiled without the console (-tags noconsole) by
- * build-launcher.sh, which needs Go on PATH. No Vercel account, link or
- * secret is involved (-L).
+ * the function compiled without the console (-tags noconsole) as
+ * build-launcher.sh compiles it. No Vercel account, link or secret is involved (-L), and Go
+ * need not be installed: Vercel's Go builder downloads the version go.mod
+ * names.
  */
 import { spawn } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,6 +68,7 @@ try {
     // functions themselves (apps/cloud-functions/src/sign-in.ts).
     CLOUD_ZITADEL_URL: origin,
     NEXTGEN_INSTRUMENTATION_LOG_FORMAT: process.env.NEXTGEN_INSTRUMENTATION_LOG_FORMAT || "text",
+    GOFLAGS: [process.env.GOFLAGS, "-tags=noconsole"].filter(Boolean).join(" "),
   };
   console.log(`[cloud] ${origin}/ (website), /docs, /console/`);
   console.log(`[cloud] root admin: ${join(localDir, "admin.json")}`);
@@ -155,22 +158,53 @@ function runGroup(command, args, options) {
 }
 
 /**
+ * The local master key: the legacy RSA PEM where an older run minted one,
+ * otherwise an AES-256 JWK, minted on first use with an exclusive create.
+ * Read or create, never check then act: each step lets the file system say
+ * whether the file is there.
+ */
+function readOrMintMasterKey(legacyPath, jwkPath) {
+  try {
+    return readFileSync(legacyPath);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const jwk = {
+    kty: "oct",
+    alg: "A256KW",
+    use: "enc",
+    k: randomBytes(32).toString("base64url"),
+  };
+  // Written in full under a private name, then linked into place: a launch
+  // running at the same time never reads a key that is half written, and the
+  // link fails rather than replace a key another launch published first.
+  const tmpPath = `${jwkPath}.${process.pid}.tmp`;
+  writeFileSync(tmpPath, JSON.stringify(jwk), { mode: 0o600, flag: "wx" });
+  try {
+    linkSync(tmpPath, jwkPath);
+    console.log(`[cloud] minted a local master key: ${jwkPath}`);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  } finally {
+    unlinkSync(tmpPath);
+  }
+  return readFileSync(jwkPath);
+}
+
+/**
  * The local deployment's master key and root admin, minted once and kept:
  * the database is wrapped with that key, and the admin document is imported
  * only while its user does not exist.
  */
 async function ensureLocalSecrets() {
   mkdirSync(localDir, { recursive: true, mode: 0o700 });
-  const keyPath = join(localDir, "master-key.pem");
-  if (!existsSync(keyPath)) {
-    const { privateKey } = generateKeyPairSync("rsa", {
-      modulusLength: 4096,
-      privateKeyEncoding: { type: "pkcs8", format: "pem" },
-      publicKeyEncoding: { type: "spki", format: "pem" },
-    });
-    writeFileSync(keyPath, privateKey, { mode: 0o600, flag: "wx" });
-    console.log(`[cloud] minted a local master key: ${keyPath}`);
-  }
+  // An AES-256 key (A256KW), safe against a quantum computer. A local
+  // directory minted before keeps its RSA master-key.pem: the local database
+  // is wrapped with it.
+  const masterKey = readOrMintMasterKey(
+    join(localDir, "master-key.pem"),
+    join(localDir, "master-key.jwk"),
+  );
   if (!existsSync(join(localDir, "admin-user.json"))) {
     await run(
       "node",
@@ -185,7 +219,7 @@ async function ensureLocalSecrets() {
     );
   }
   return {
-    masterKeyB64: readFileSync(keyPath).toString("base64"),
+    masterKeyB64: masterKey.toString("base64"),
     adminUserB64: readFileSync(join(localDir, "admin-user.json")).toString("base64"),
   };
 }
@@ -207,6 +241,4 @@ async function buildPrerequisites() {
     ],
     { cwd: repoRoot },
   );
-  // The server service's function starts this binary (apps/cloud/server).
-  await run("sh", [join(repoRoot, "apps/cloud/build-launcher.sh")], { cwd: repoRoot });
 }

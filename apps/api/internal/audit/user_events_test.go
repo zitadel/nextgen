@@ -25,6 +25,7 @@ const userEventsHeading = "### The user an event concerns"
 var emitterDirs = []string{
 	"apps/api/internal/service",
 	"apps/api/internal/bootstrap/platform",
+	"apps/api/internal/bootstrap/users",
 }
 
 // variableTypeEmitters names, for each function that emits with a type it was
@@ -32,7 +33,8 @@ var emitterDirs = []string{
 var variableTypeEmitters = map[string][]string{
 	"SetSSOCallbackResult":   {"auth.sso.authorization.failed", "auth.sso.exchange.failed", "auth.sso.exchange.succeeded"},
 	"emitAuthCheck":          {"auth.check.failed", "auth.check.succeeded"},
-	"emitApplicationEvent":   {"application.created", "application.updated"},
+	"emitDelegationEvent":    {"authz.delegation.revoked"},
+	"emitApplicationEvent":   {"application.created", "application.updated", "application.client_secret.rotated"},
 	"emitOperatorEvent":      {"authz.granted", "authz.revoked"},
 	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
@@ -191,7 +193,7 @@ func catalogUserEventTypes(t *testing.T, root string) map[string]bool {
 	eventType := regexp.MustCompile("`([a-z][a-z0-9_]*\\.[a-z0-9_.]+)`")
 	listed := map[string]bool{}
 	inItem := false
-	for _, line := range strings.Split(section, "\n") {
+	for line := range strings.SplitSeq(section, "\n") {
 		switch {
 		case strings.HasPrefix(line, "- "):
 			inItem = true

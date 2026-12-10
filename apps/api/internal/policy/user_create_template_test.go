@@ -13,7 +13,7 @@ import (
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 )
 
-const userCreate = "user.create"
+const userCreate = "sign_up"
 
 // The guard's built-in challenge must stay a value the policy can name: the
 // default policy names it, and so does every project that keeps the default.
@@ -32,19 +32,19 @@ func TestUserCreateTemplate_OffersTheGuardsChallenge(t *testing.T) {
 // stronger default.
 func TestDefaultUserCreatePolicy_EqualsTheGuard(t *testing.T) {
 	var file struct {
-		Operation string         `json:"operation"`
-		Config    map[string]any `json:"config"`
+		Name   string         `json:"policy"`
+		Config map[string]any `json:"config"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(configdefaults.DefaultUserCreatePolicy()))
 	dec.DisallowUnknownFields()
 	require.NoError(t, dec.Decode(&file))
 
-	assert.Equal(t, userCreate, file.Operation)
+	assert.Equal(t, userCreate, file.Name)
 	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, file.Config)
 
 	e, err := policy.New()
 	require.NoError(t, err)
-	require.NoError(t, e.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Operation: file.Operation, Config: file.Config}))
+	require.NoError(t, e.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Name: file.Name, Config: file.Config}))
 }
 
 func TestUserCreate_Evaluate(t *testing.T) {
@@ -80,7 +80,7 @@ func TestUserCreate_Evaluate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var inst *policy.Instance
 			if tt.config != "" {
-				inst, err = policy.ParseInstance([]byte(`{"kind":"policy","operation":"user.create","config":` + tt.config + `}`))
+				inst, err = policy.ParseInstance([]byte(`{"kind":"policy","policy":"sign_up","config":` + tt.config + `}`))
 				require.NoError(t, err)
 			}
 			b, err := e.Bind(t.Context(), userCreate, inst)
@@ -96,7 +96,7 @@ func TestUserCreate_Evaluate(t *testing.T) {
 func TestUserCreate_RejectsAChallengeTheServerCannotIssue(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"user.create","config":{"challenge":"turnstile"}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"sign_up","config":{"challenge":"turnstile"}}`))
 	require.NoError(t, err)
 	err = e.ValidateInstance(t.Context(), inst)
 	require.ErrorIs(t, err, policy.ErrInvalidInstance)

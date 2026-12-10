@@ -83,8 +83,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   turbo restores each file as `.turbo-restore-<pid>-<n>` and renames it, so
   a reader without the edge fails beside a restore as beside a build (`go
   build` lists the temporary file for `//go:embed all:dist`, then cannot
-  open it). `scripts/task-graph.test.mjs` holds every task that compiles
-  the server module to the console's build.
+  open it). The server's binaries wait for the console's build; vet, the
+  analysis and the Go tests compile with `-tags noconsole`, which leaves the
+  embed out, so they start without it. `scripts/task-graph.test.mjs` holds
+  both. Only the binaries compile the default configuration, so no vet or
+  analysis covers the files it alone builds; keep the `!noconsole` side to
+  the `//go:embed` line (`internal/staticui/console/embed.go`).
 - No task writes a committed file during a run. Committed generated files
   (the server's Go and OpenAPI output, the design tokens) are source to every
   task, which lists them as `inputs`. Their `generate` is the tool a person
@@ -129,11 +133,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `dependsOn`, so the script's own build can reuse cached package builds and
   the graph shows what the task needs: `//#server`,
   `@zitadel/console#dev:real`, `@zitadel/cloud#dev`.
-- A task that opens Chromium depends on its package's `install-browsers`
-  (`playwright install chromium`, never cached), so a run installs it only
-  when such a task runs: the browser test suites, the e2e lanes,
-  `@zitadel/testing#test:integration`. The conformance fixtures share the
-  suite's (`@zitadel/conformance#install-browsers`).
+- A browser test suite, and `@zitadel/testing#test:integration`, runs
+  `playwright install chromium` first in its own script, so a replay from the
+  cache installs nothing. The e2e lanes depend on their package's
+  `install-browsers` (never cached), one install for every lane; the
+  conformance fixtures share the suite's
+  (`@zitadel/conformance#install-browsers`).
 - A package imports only its own files and the workspace packages its
   `package.json` declares, each through its exports, never a relative path
   into its folder; `turbo boundaries` checks it in CI. Shared config
@@ -395,10 +400,9 @@ On Vercel, every service of the hosted cloud builds through turbo (repo-root
 persists in Vercel's branch build cache. See [apps/cloud/turbo.json](../../../apps/cloud/turbo.json)
 for the cache boundary and deployment ordering, and the
 [cloud runbook](../../runbooks/cloud.md#operating) for cache diagnostics.
-The server's service installs the cloud services and their dependencies
-(`installCommand`) and puts Go on PATH (`apps/cloud/install-go.sh`) before
-its build command runs Turbo: it is a Node.js function, and Vercel's Node.js
-build image has no Go. `migrate` and `seed` pass the whole environment through
+The server's build command installs the cloud
+services and their dependencies before running Turbo: Vercel's Go builder runs
+no `installCommand`, and Turbo comes with the install. `migrate` and `seed` pass the whole environment through
 (`passThroughEnv: ["*"]`): the launcher checks every variable the function
 needs and seeds with the function's configuration, and strict mode would hide
 one nobody listed. Two project variables, `TURBO_TELEMETRY_DISABLED`

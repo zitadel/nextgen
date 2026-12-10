@@ -1,18 +1,17 @@
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join, relative, sep } from "node:path";
 
-import { isErrno } from "@/lib/errno";
-import { readIfExists } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
+import { Project } from "@/lib/project";
 import { SecretFile } from "@/lib/project/secret-file";
 
 /**
  * How a run is executed.
  */
 export type WorkspaceOptions = Readonly<{
-  /** The directory every path in the plan is resolved against. */
-  cwd: string;
+  /** The folder every path in the plan is resolved against. */
+  folder: Folder;
   /** Report what would change without changing anything. */
   dryRun: boolean;
   /** Replace files the plan would otherwise refuse to overwrite. */
@@ -50,13 +49,17 @@ export class Workspace {
   readonly dryRun: boolean;
   readonly force: boolean;
 
+  /** The folder every read and write goes through, so a link that leaves the project is refused. */
+  private readonly files: Folder;
+
   /**
    * @param options - Where and how plans are applied.
    */
   constructor(options: WorkspaceOptions) {
-    this.cwd = options.cwd;
+    this.cwd = options.folder.rootDir;
     this.dryRun = options.dryRun;
     this.force = options.force;
+    this.files = options.folder;
 
     Object.freeze(this);
   }
@@ -96,7 +99,7 @@ export class Workspace {
    * @returns What the file holds, or `undefined` when there is none.
    */
   async read(path: string): Promise<string | undefined> {
-    return await readIfExists(path);
+    return await this.files.readIfExists(relative(this.cwd, path));
   }
 
   /**
@@ -104,21 +107,7 @@ export class Workspace {
    * @returns What is there, or `undefined` when nothing is.
    */
   async inspect(path: string): Promise<Entry | undefined> {
-    try {
-      const stats = await stat(path);
-
-      return {
-        isDirectory: stats.isDirectory(),
-        isFile: stats.isFile(),
-        mode: stats.mode & 0o777,
-      };
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        return undefined;
-      }
-
-      throw error;
-    }
+    return await this.files.stat(relative(this.cwd, path));
   }
 
   /**
@@ -166,10 +155,7 @@ export class Workspace {
     const action = Workspace.directoryAction(isExisting, isDrifted);
 
     if (!this.dryRun) {
-      await mkdir(path, {
-        recursive: true,
-        mode,
-      });
+      await this.files.mkdir(relative(this.cwd, path), { private: mode === 0o700 });
     }
     if (!this.dryRun && mode) {
       await SecretFile.enforceMode(path, mode);
@@ -190,7 +176,7 @@ export class Workspace {
     const reported = isUnchanged ? undefined : dependency;
 
     if (isHealing && !this.dryRun) {
-      await SecretFile.enforceMode(path, mode);
+      await SecretFile.enforceMode(path, mode, { sensitive: this.isSecret(path) });
     }
     if (!isUnchanged && !this.dryRun) {
       await this.store(change);
@@ -208,20 +194,25 @@ export class Workspace {
    * Writes the file, and the directories above it that do not exist yet.
    */
   private async store(change: FileChange): Promise<void> {
-    const { path, next, mode, atomic = false } = change;
-    const target = atomic ? `${path}.tmp-${process.pid}-${Date.now()}` : path;
-
-    await mkdir(dirname(path), {
-      recursive: true,
-    });
-    await writeFile(target, next, {
-      mode,
-    });
+    const { path, next, mode } = change;
+    const sensitive = this.isSecret(path);
+    await this.files.writeText(
+      relative(this.cwd, path),
+      next,
+      sensitive ? { sensitive: true } : { mode },
+    );
     if (mode !== undefined) {
-      await SecretFile.enforceMode(target, mode);
+      await SecretFile.enforceMode(path, mode, { sensitive });
     }
-    if (atomic) {
-      await rename(target, path);
-    }
+  }
+
+  /**
+   * Whether a file holds a secret, which is never written or given a mode through a link.
+   *
+   * @param path - The file's absolute path.
+   * @returns True when the project counts the file as a secret.
+   */
+  private isSecret(path: string): boolean {
+    return Project.isSecret(relative(this.cwd, path).split(sep).join("/"));
   }
 }

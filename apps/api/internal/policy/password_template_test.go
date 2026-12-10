@@ -10,11 +10,11 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
-const passwordSet = "auth.factor.password.set"
+const passwordSet = "password"
 
 func passwordInstance(t *testing.T, config string) *policy.Instance {
 	t.Helper()
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"auth.factor.password.set","config":` + config + `}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"password","config":` + config + `}`))
 	require.NoError(t, err)
 	return inst
 }
@@ -33,7 +33,7 @@ func passwordContext(length int, historyMatches ...bool) map[string]any {
 func TestEmbeddedCatalog(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	assert.Equal(t, []string{clientAdmit, passwordSet, userCreate}, e.Operations())
+	assert.Equal(t, []string{authentication, clientAdmit, factorEnrollment, passwordSet, userCreate}, e.Names())
 }
 
 // The template's bounds are the server's technical limits. Raising one in the
@@ -184,8 +184,8 @@ func TestPasswordSet_Constraints(t *testing.T) {
 	got, err := b.Constraints()
 	require.NoError(t, err)
 	assert.Equal(t, policy.Constraints{
-		Operation: passwordSet,
-		Rules:     map[string]any{"min_length": int64(12), "history_depth": int64(4)},
+		Name:  passwordSet,
+		Rules: map[string]any{"min_length": int64(12), "history_depth": int64(4)},
 	}, got)
 	assert.True(t, mustActive(t, b, "history_depth"))
 }

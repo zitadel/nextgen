@@ -1,6 +1,6 @@
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { Output } from "@/lib/ui/output";
 
 import { Manifest, type PackageJson } from "./manifest";
@@ -110,28 +110,28 @@ export class PM {
   }
 
   /**
-   * Reads and parses the `package.json` that sits directly in `dir`, which
+   * Reads and parses the `package.json` that sits directly in a folder, which
    * must exist and be a JSON object.
    *
-   * @param dir - The project directory that holds the `package.json`.
+   * @param folder - The project folder that holds the `package.json`.
    * @returns The parsed file.
    * @throws An `ENOENT` error when there is none, a `SyntaxError` when it is
    *   not valid JSON, and an `Error` when its root is not an object.
    */
-  static async manifest(dir: string): Promise<PackageJson> {
-    return (await Manifest.read(dir)).json;
+  static async manifest(folder: Folder): Promise<PackageJson> {
+    return (await Manifest.read(folder)).json;
   }
 
   /**
-   * Reads the `package.json` in `dir`, treating a missing file as "this is not
+   * Reads the `package.json` in a folder, treating a missing file as "this is not
    * an npm project" rather than a failure.
    *
-   * @param dir - The project directory that would hold the `package.json`.
+   * @param folder - The project folder that would hold the `package.json`.
    * @returns The manifest, or `undefined` when there is none.
    * @throws When the file exists but is unreadable or corrupt.
    */
-  static async manifestIfExists(dir: string): Promise<PackageJson | undefined> {
-    return (await Manifest.readIfExists(dir))?.json;
+  static async manifestIfExists(folder: Folder): Promise<PackageJson | undefined> {
+    return (await Manifest.readIfExists(folder))?.json;
   }
 
   /**
@@ -302,7 +302,7 @@ export class PM {
   ): Promise<readonly string[]> {
     const dir = resolve(cwd);
     const dirs = [...below, dir];
-    if (await pathExists(join(dir, ".git"))) {
+    if (await PM.holds(dir, ".git")) {
       return dirs;
     }
     const parent = dirname(dir);
@@ -311,6 +311,22 @@ export class PM {
       return [below[0] ?? dir];
     }
     return PM.projectDirectories(parent, dirs);
+  }
+
+  /**
+   * Whether `dir` holds an entry called `name`. Any failure to look, such as a link in the way,
+   * reads as "no": it chooses between two ways forward and decides nothing about safety.
+   *
+   * @param dir - A directory.
+   * @param name - The entry to look for in it.
+   * @returns Whether it is there.
+   */
+  private static async holds(dir: string, name: string): Promise<boolean> {
+    try {
+      return (await Folder.of(dir).stat(name)) !== undefined;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -326,7 +342,7 @@ export class PM {
       return declared;
     }
     for (const [lockfile, name] of LOCKFILES) {
-      if (await pathExists(join(dir, lockfile))) {
+      if (await PM.holds(dir, lockfile)) {
         return name;
       }
     }
@@ -342,7 +358,7 @@ export class PM {
    *   manifest or it names none.
    */
   private static async declaredIn(dir: string): Promise<PMName | undefined> {
-    const manifest = await Manifest.read(dir).catch(() => {
+    const manifest = await Manifest.read(Folder.of(dir)).catch(() => {
       return undefined;
     });
     const declared = manifest?.json.packageManager;

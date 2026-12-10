@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -58,10 +59,11 @@ func (a *FlowAuthRequests) WithoutConsentSkip() *FlowAuthRequests {
 }
 
 // Consent implements [flowengine.AuthRequestService]. A first-party client
-// needs no consent (ADR 082 §3). Every other client is asked, with the
-// person's last answer ticked; one whose identity is assured skips the step
-// when the person already answered for every scope it asks (ADR 082,
-// amendment of 2026-12-02).
+// needs no consent unless the request says `prompt=consent` (ADR 081 §11,
+// ADR 082 §3). Every other client is asked, with the person's last answer
+// ticked; one whose identity is assured skips the step when the person
+// already answered for every scope it asks (ADR 082, amendment of
+// 2026-12-02).
 func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthRequestInput) (_ *flowengine.Consent, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Consent")
 	defer end(&err)
@@ -75,13 +77,14 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if request.CodeHash != "" {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
-	client, err := a.client(ctx, in.ProjectID, request)
+	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
 		return nil, err
 	}
-	// A first-party client is asked no consent, unless the request names a
-	// scope that is never granted without one.
-	if client.FirstParty && !slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
+	// A first-party client is asked no consent, unless the request says
+	// `prompt=consent` or names a scope that is never granted without one.
+	if client.FirstParty && !slices.Contains(request.Prompt, domain.AuthRequestPromptConsent) &&
+		!slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
 	loopback := client.Public && onDevice(target)
@@ -106,15 +109,12 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 		return nil, err
 	}
 	// A client whose identity is assured skips the step when the person
-	// answered for every scope it asks: it authenticates with a secret, or
-	// its answer goes to an https host that is not on the person's device.
-	// Any program on that device can present a client that holds no secret
-	// and returns there (RFC 8252 §8.6), so such a client is asked each time.
-	assured := !client.Public || (target.Scheme == "https" && !onDevice(target))
+	// answered for every scope it asks; any other is asked each time.
+	assured := clientIdentityAssured(client, target)
 	// A scope that is never remembered, one that returns a credential or is
 	// granted only on the step (ADR 095 §5), shows the step: a skip never
 	// leaves out a scope the request names.
-	if !a.noSkip && assured && !promptsConsent(request.Prompt) && !slices.ContainsFunc(request.Scopes, never) {
+	if !a.noSkip && assured && !slices.Contains(request.Prompt, domain.AuthRequestPromptConsent) && !slices.ContainsFunc(request.Scopes, never) {
 		if granted, ok := remembered.Answered(request.Scopes, never); ok {
 			consent.Remembered, consent.Granted = true, granted
 			return consent, nil
@@ -134,28 +134,6 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 		consent.Selected = ticked
 	}
 	return consent, nil
-}
-
-// client finds the request's client, and maps what makes it unanswerable to
-// the flow's errors.
-func (a *FlowAuthRequests) client(ctx context.Context, projectID string, request *domain.AuthRequest) (*RequestClient, error) {
-	client, err := a.clients.RequestClient(ctx, projectID, request.DeploymentID, request.ClientID)
-	// The client, the release that declared it or the document that
-	// describes it went away while the person signed in, or the project's
-	// policy stopped admitting it: nothing is left to answer.
-	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
-		errors.Is(err, domain.ErrClientDocumentInvalid("")) || errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
-		return nil, domain.ErrFlowAuthRequestInvalid()
-	}
-	// The document's host does not answer, and the server kept no copy:
-	// the person may try again.
-	if errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
-		return nil, domain.ErrUnavailable().WithParent(err)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return client, nil
 }
 
 // remembered is the person's live consent for the request's client and API,
@@ -217,16 +195,18 @@ func onDevice(target *url.URL) bool {
 		(strings.HasPrefix(last, "0x") || strings.Trim(last, "0123456789") == "")
 }
 
-// promptsConsent reports whether a request's prompt asks for the consent
-// step (OpenID Connect Core §3.1.2.1).
-func promptsConsent(prompt string) bool {
-	return slices.Contains(strings.Fields(prompt), "consent")
+// clientIdentityAssured reports whether only client can receive an answer at
+// target: it authenticates with a secret, or its answer goes to an https host
+// that is not on the person's device. Any program on that device can present
+// a client that holds no secret and returns there (RFC 8252 §8.6).
+func clientIdentityAssured(client *RequestClient, target *url.URL) bool {
+	return !client.Public || (target.Scheme == "https" && !onDevice(target))
 }
 
 // remember stores the person's answer on the consent step: per scope the
 // step offered, granted or declined, over what they answered before.
 func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) error {
-	client, err := a.client(ctx, in.ProjectID, request)
+	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
 		return err
 	}
@@ -260,9 +240,26 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		ExpiresAt:    now.Add(domain.ConsentTTL),
 	}
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
-	if err := a.db.Statements().PutConsent(ctx, consent); err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthConsentGranted,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  consent.ProjectID,
+			EntityType: "auth_request",
+			EntityID:   request.ID,
+			UserID:     consent.UserID,
+			SessionID:  optionalString(consent.SessionID),
+			ClientID:   consent.ClientID,
+			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+		})
+	}); err != nil {
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
 		}
 		return domain.ErrInternal(err).WithMessage("failed to store the consent")
 	}
@@ -298,9 +295,9 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	return answerTo(target, query, request), nil
 }
 
-// Deny implements [flowengine.AuthRequestService]. The request is spent like
-// an answered one, so no later flow answers it: it gets a code that nobody
-// receives.
+// Deny implements [flowengine.AuthRequestService]. The request expires, as a
+// refused one does, so no later flow answers it, in one transaction with its
+// event: a failed write leaves the request as it was, to deny again.
 func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestInput) (_ string, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Deny")
 	defer end(&err)
@@ -309,13 +306,118 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := a.issueCode(ctx, in, nil); err != nil {
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	// RFC 6749 §4.1.2.1: the resource owner denied the request.
+	const denied = "access_denied"
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := spendAuthRequest(ctx, tx.Statements(), request); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, denied)
+	}); err != nil {
 		return "", err
 	}
 	query := target.Query()
-	// RFC 6749 §4.1.2.1: the resource owner denied the request.
-	query.Set("error", "access_denied")
+	query.Set("error", denied)
 	return answerTo(target, query, request), nil
+}
+
+// Refuse implements [flowengine.AuthRequestService].
+func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequestInput, refusal string) (_ string, err error) {
+	ctx, end := startSpan(ctx, "FlowAuthRequests.Refuse")
+	defer end(&err)
+
+	request, _, err := a.request(ctx, in)
+	if err != nil {
+		return "", err
+	}
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	var answer string
+	err = a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if answer, err = refuseAuthRequest(ctx, tx.Statements(), request, refusal); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, refusal)
+	})
+	return answer, err
+}
+
+// emitAuthRequestRefused writes the auth.request.refused event of request,
+// which its client is told it was refused with refusal.
+func emitAuthRequestRefused(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, in flowengine.AuthRequestInput, refusal string) error {
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthRequestRefused,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  request.ProjectID,
+		EntityType: "auth_request",
+		EntityID:   request.ID,
+		UserID:     in.UserID,
+		SessionID:  optionalString(in.SessionID),
+		ClientID:   request.ClientID,
+		Payload:    domain.AuthRequestRefusedPayload{Error: refusal},
+	}); err != nil {
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
+		}
+		return domain.ErrInternal(err).WithMessage("failed to record the refused authorization request")
+	}
+	return nil
+}
+
+// refuseAuthRequest spends request and returns the redirect that tells its
+// client refusal. The request expires, as a denied one is spent, so no later
+// flow answers it: once the browser signs in, a reload of the login page
+// would otherwise send a code for the state the client heard refused.
+func refuseAuthRequest(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, refusal string) (string, error) {
+	target, err := url.Parse(request.RedirectURI)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
+	}
+	if err := spendAuthRequest(ctx, stmts, request); err != nil {
+		return "", err
+	}
+	query := target.Query()
+	query.Set("error", refusal)
+	return answerTo(target, query, request), nil
+}
+
+// spendAuthRequest expires request, so no flow answers it any more. A request
+// that expired, or that another flow answered a moment ago, is
+// [domain.ErrFlowAuthRequestInvalid].
+func spendAuthRequest(ctx context.Context, stmts AllStatements, request *domain.AuthRequest) error {
+	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrFlowAuthRequestInvalid()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
+	}
+	return nil
+}
+
+// requestingClient finds the client that sent request. A client gone since
+// is [domain.ErrFlowAuthRequestInvalid]: nothing is left to answer.
+func requestingClient(ctx context.Context, clients RequestClients, request *domain.AuthRequest) (*RequestClient, error) {
+	client, err := clients.RequestClient(ctx, request.ProjectID, request.DeploymentID, request.ClientID)
+	// The client, the release that declared it or the document that
+	// describes it went away, or the project's policy stopped admitting it.
+	if errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrClientDocumentInvalid("")) || errors.Is(err, domain.ErrClientDocumentNotAdmitted()) {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	// The document's host does not answer, and the server kept no copy:
+	// the person may try again.
+	if errors.Is(err, domain.ErrClientDocumentUnavailable("")) {
+		return nil, domain.ErrUnavailable().WithParent(err)
+	}
+	return client, err
 }
 
 // request reads the request and the redirect URI its answer goes to: the one
@@ -357,3 +459,11 @@ func answerTo(target *url.URL, query url.Values, request *domain.AuthRequest) st
 }
 
 var _ flowengine.AuthRequestService = (*FlowAuthRequests)(nil)
+
+// optionalString is s, or nil when s is empty.
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

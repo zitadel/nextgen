@@ -175,6 +175,26 @@ export function outsideProject(ref: string): ConfigError {
 }
 
 /**
+ * The files a `$file` reference must not name, since a deploy would upload a
+ * secret: an `.env*` file other than `.env.example`, `.zitadel/secret` and its
+ * temporary copies, and anything under `.zitadel/local/`.
+ */
+export const SECRET_FILE =
+  /(^|\/)(\.env(?!\.example$)[^/]*|\.zitadel\/(secret[^/]*|local(\/.*)?))$/i;
+
+/**
+ * The failure for a `$file` reference that names a secret file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function secretReference(ref: string): ConfigError {
+  return new ConfigError(`$file ${JSON.stringify(ref)} points at a secret file`, {
+    hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
+  });
+}
+
+/**
  * The directory, relative to the project, that every file a store writes or
  * removes must stay inside.
  */

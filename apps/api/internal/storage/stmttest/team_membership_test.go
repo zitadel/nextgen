@@ -1,14 +1,16 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -103,7 +105,7 @@ func TestTeamMembershipStatements_Get(t *testing.T) {
 			assert.Empty(t, empty.Items)
 		})
 
-		t.Run("update_status_and_not_found", func(t *testing.T) {
+		t.Run("update_status_reports_whether_it_changed", func(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			teamID := "team-tm-upd-" + uniqueSuffix(t)
 			userID := "usr-tm-upd-" + uniqueSuffix(t)
@@ -116,14 +118,53 @@ func TestTeamMembershipStatements_Get(t *testing.T) {
 				Status:    domain.MembershipStatusActive,
 			}))
 
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			changed, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
+			assert.True(t, changed)
 			updated, err := d.stmts.GetTeamMembership(t.Context(), projectID, teamID, userID)
 			require.NoError(t, err)
 			assert.Equal(t, domain.MembershipStatusRemoved, updated.Status)
 
-			err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, "missing-team", "missing-user", domain.MembershipStatusInactive)
-			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			changed, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
+			assert.False(t, changed, "the membership already has that status")
+			again, err := d.stmts.GetTeamMembership(t.Context(), projectID, teamID, userID)
+			require.NoError(t, err)
+			assert.True(t, updated.UpdatedAt.Equal(again.UpdatedAt), "a write that changes nothing keeps updated_at")
+
+			changed, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, "missing-team", "missing-user", domain.MembershipStatusInactive)
+			require.NoError(t, err)
+			assert.False(t, changed, "there is no such membership")
 		})
+	})
+}
+
+// Two identical status writes at once change the membership once: the second
+// waits for the first to commit, then finds the status already set.
+func TestTeamMembershipStatements_UpdateStatusWaitsAndChangesNothing(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		teamID := "team-tm-race-" + suffix
+		userID := "usr-tm-race-" + suffix
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Member")))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: projectID, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusRemoved,
+		}))
+
+		var changed bool
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				_, err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusActive)
+				return err
+			},
+			func(ctx context.Context) (err error) {
+				changed, err = d.stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusActive)
+				return err
+			})
+		require.NoError(t, err)
+		assert.False(t, changed)
 	})
 }
 

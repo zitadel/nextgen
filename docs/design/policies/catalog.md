@@ -1,17 +1,19 @@
 # Policy catalog
 
-Every operation a policy can guard. The template files under
+Every policy, by name. The template files under
 [`internal/policy/templates/`](../../../apps/api/internal/policy/templates/) are what
 the server runs; this index is what a reviewer reads. The two must agree, and
-adding an operation adds a row here ([ADR 066](../../adrs/066-operation-policies.md#policy-catalog)).
+adding a policy adds a section here ([ADR 066](../../adrs/066-operation-policies.md#policy-catalog)).
 
-## `auth.factor.password.set`
+## `password`
+
+Evaluated by `auth.factor.password.set`.
 
 Evaluated before a password is stored, whichever path stores it.
 
 | | |
 |---|---|
-| Template | [`auth.factor.password.set.json`](../../../apps/api/internal/policy/templates/auth.factor.password.set.json) |
+| Template | [`password.json`](../../../apps/api/internal/policy/templates/password.json) |
 | Settings | `min_length` (1 to 64), `max_length` (1 to 64), `history_depth` (1 to 4); all optional, omitted means off |
 | Config rules | `min_length_not_above_max_length` |
 | Rules | `min_length`, `max_length`, `history_depth`, each named after the setting it reads |
@@ -25,7 +27,9 @@ Evaluated before a password is stored, whichever path stores it.
 | Call site | `service.SetPasswordUserAction.Prepare`, before the hash: admin API, registration, SSO sign-up. Not gated: the bootstrap user import, which stores given hashes |
 | History applies | only when the user sets their own password (`SetPasswordInput.SelfService`, read by the rule as `self_service`); no self-service path exists yet. The constraints projection still lists `history_depth`, since it needs no context |
 
-## `user.create`
+## `sign_up`
+
+Evaluated by `user.create`.
 
 Evaluated before a sign-up creates a user, on the public plane
 ([ADR 088](../../adrs/088-abuse-protection-per-operation.md)). The guard, the
@@ -34,20 +38,22 @@ policy; the policy chooses the challenge and never switches the guard off.
 
 | | |
 |---|---|
-| Template | [`user.create.json`](../../../apps/api/internal/policy/templates/user.create.json) |
+| Template | [`sign_up.json`](../../../apps/api/internal/policy/templates/sign_up.json) |
 | Settings | `challenge` (one of `zitadel_pow`); optional, omitted means the guard's own challenge |
 | Config rules | none |
 | Rules | `challenge`, named after the setting it reads |
 | Context | `solved_challenge`: the challenge the request's proof solved, after the guard verified it |
 | Context builder and gate | `service.UserCreatePolicy.Challenge` (which challenge a sign-up step issues) and `service.UserCreatePolicy.CheckSolved` (whether the solved one is it), called by `service.SignupProtection` |
-| Instance resolution | `service.PolicyService.ResolvePolicy`, as for `auth.factor.password.set` |
+| Instance resolution | `service.PolicyService.ResolvePolicy`, as for `password` |
 | Denial | `flow.proof_invalid` (403), as for a missing or spent proof: the client refreshes the step and gets the challenge the policy names. No violations, as the live error carries none |
 | Default policy | [`default-user-create-policy.json`](../../../packages/config/defaults/default-user-create-policy.json): the guard's challenge, written by `zitadel setup` and deployed by the platform project; `TestDefaultUserCreatePolicy_EqualsTheGuard` keeps it equal to `domain.SignupGateProvider` |
 | Values tied to | `domain.SignupGateProvider` (the enum offers it; `TestUserCreateTemplate_OffersTheGuardsChallenge`) |
 | Domain guards, not policy | the proof of work on every password or passkey sign-up from a flow, and the per-flow issuance and verification limits (`service.SignupProtection`) |
 | Call site | `SignupProtection.Challenge` when a sign-up step renders: one whose `on_success` is `create_user`, or one carrying a passkey registration whose pending challenge was issued provisional, read from the sealed cookie. `SignupProtection.Consume` when the first submits, and in `FlowAuthAttempts.VerifyChallenge` before the second's attestation creates the user. Not gated: user creation through the API, whose credentialed callers are never challenged (ADR 088 §3), and sign-up through a sign-in provider, which needs an account at the provider |
 
-## `auth.client.admit`
+## `client_admission`
+
+Evaluated by `auth.client.admit`.
 
 Evaluated before the OAuth server serves a client nobody registered: one
 that presents the URL of its client ID metadata document as its client ID
@@ -59,7 +65,7 @@ fetch, tokens that end with the session.
 
 | | |
 |---|---|
-| Template | [`auth.client.admit.json`](../../../apps/api/internal/policy/templates/auth.client.admit.json) |
+| Template | [`client_admission.json`](../../../apps/api/internal/policy/templates/client_admission.json) |
 | Settings | `document_hosts` (a list of at most 64 hosts of at most 64 bytes each); optional, omitted means a document from any host. An empty list admits none |
 | Config rules | `document_hosts_are_hosts`: each entry is a host in lower case, with `:port` when its client IDs name one. An entry spelled any other way would match no client |
 | Rules | `document_hosts`, named after the setting it reads |
@@ -71,3 +77,43 @@ fetch, tokens that end with the session.
 | Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
 | Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
 | Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the session ends), and the consent step. Not gated: clients of the project's applications |
+
+## `authentication`
+
+Listed for `auth.attempt.hand_off`, `token.refresh` and `session.read`. No
+operation evaluates it yet.
+
+What every session in the project has to prove
+([ADR 097 §2](../../adrs/097-authentication-requirements.md#2-policy-configuration)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`authentication.json`](../../../apps/api/internal/policy/templates/authentication.json) |
+| Settings | `mfa_enabled` (boolean): the proof must hold at least two different factor types; optional, omitted means off |
+| Config rules | none |
+| Rules | `mfa`, which reads `mfa_enabled`. A placeholder that holds for every value; #3749 replaces its expression |
+| Context | none |
+| Context builder and gate | none; sign-in evaluates the policy with #3478 |
+| Denial | none |
+| Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it; both come with #3749 |
+| Release checks | With `mfa_enabled: true`, `domain.ValidateRelease` refuses the release with `rel.invalid` when the `factor_enrollment` policy is missing or does not set `first_enrollment`, and when a user schema enables `password` or `sso` but not `passkey`. For each flow definition of a checked schema, the `login` purpose must reach a step with a `passkey` action and the `register` purpose a step with a `passkey_register` action. The walk starts at the purpose's entry step and follows no transition with a `purpose`, no transition to another flow, no `user_not_found`, `sso_user_not_found` or `user_already_exists` under `login`, and no `user_already_exists` or `user_not_found` under `register`. Only `login` and `register` are checked. A flow without an entry step for one of the two is still checked for it when a step under the other purpose routes an outcome that changes to the purpose (`user_already_exists` for `login`, `user_not_found` or `sso_user_not_found` for `register`) and the transition has no `purpose`. The walk then starts at the targets of those transitions. A purpose that reaches only steps with `complete` is not checked. The default login flow is refused; the `passkey-first` preset passes |
+
+## `factor_enrollment`
+
+Listed for `auth.factor.enroll`. No operation evaluates it yet.
+
+How a user enrolls an authentication method
+([ADR 097 §4.3](../../adrs/097-authentication-requirements.md#43-first-enrollment)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`factor_enrollment.json`](../../../apps/api/internal/policy/templates/factor_enrollment.json) |
+| Settings | `first_enrollment` (one of `none`): a user needs no administrator to enroll the first method of a factor type; `factor_enrollment_link_seconds` (1 to 2147483647): how many seconds an enrollment link is valid after an administrator issues it. Both optional, omitted means off |
+| Config rules | none |
+| Rules | `first_enrollment` and `factor_enrollment_link_seconds`, each named after the setting it reads. Placeholders that hold for every value the settings accept |
+| Context | none |
+| Context builder and gate | none; enrollment evaluates the policy with #3523, and #3485 issues the enrollment link |
+| Denial | none |
+| Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it |

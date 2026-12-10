@@ -263,15 +263,17 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ok",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+				s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(false, nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).Return(nil, nil)
 			},
 		},
 		{
 			name:   "already deactivated does not emit",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, nil)
 				// InsertEvent must not be required; AnyTimes helper still allows zero calls.
 			},
 		},
@@ -279,14 +281,14 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "unknown team",
 			teamID: "missing",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "missing").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "missing").Return(nil, nil)
 			},
 		},
 		{
 			name:   "deactivate fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, assert.AnError)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
 		},
@@ -296,7 +298,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "team that owns a project is refused",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(true, nil)
 				// No event: the transaction rolls back, so nothing is recorded.
 			},
@@ -306,7 +308,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ownership lookup fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
@@ -320,7 +322,7 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
 				s.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, "team_owner").
@@ -334,9 +336,11 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
+				s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(false, nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).Return(nil, nil)
 			},
 		},
 	}
@@ -360,6 +364,68 @@ func TestTeamService_Delete(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// Deactivating a team records its cascade from the rows the storage
+// changed: each membership it removed and each user it deactivated.
+func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
+	t.Parallel()
+	var events []*domain.Event
+	svc := newStrictTeamService(t, func(s *servicemocks.MockAllStatements) {
+		s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev)
+			return nil
+		}).AnyTimes()
+		s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil)
+		s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{
+			RemovedMemberships: []domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_owned"},
+				{TeamID: "team_1", UserID: "user_other"},
+				{TeamID: "team_3", UserID: "user_gone"},
+			},
+			DeactivatedUserIDs: []string{"user_owned"},
+		}, nil)
+		s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+		s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+		s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).
+			Return([]*domain.Delegation{{
+				ProjectID: "proj_1", ID: "dlg_1", UserID: "user_other", ClientID: "client_agent", Grantor: "user_other",
+				TeamID: "team_1", Issuer: "https://issuer.example", RevokedReason: domain.DelegationRevokedReasonTeamDeactivated,
+			}}, nil)
+		// The owned user removed from another team stops acting there too.
+		s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_3", "user_gone", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).
+			Return([]*domain.Delegation{{
+				ProjectID: "proj_1", ID: "dlg_3", UserID: "user_gone", ClientID: "client_agent", Grantor: "user_gone",
+				TeamID: "team_3", Issuer: "https://other.example", RevokedReason: domain.DelegationRevokedReasonMemberRemoved,
+			}}, nil)
+	})
+
+	require.NoError(t, svc.Delete(t.Context(), "proj_1", "team_1"))
+
+	type recorded struct{ eventType, entityID, userID, payload string }
+	var got []recorded
+	for _, ev := range events {
+		r := recorded{eventType: string(ev.EventType), payload: string(ev.Payload)}
+		if ev.EntityID != nil {
+			r.entityID = *ev.EntityID
+		}
+		if ev.UserID != nil {
+			r.userID = *ev.UserID
+		}
+		got = append(got, r)
+	}
+	removed := func(teamID, userID string) recorded {
+		return recorded{"team.membership.updated", teamID, userID, `{"user_id":"` + userID + `","team_id":"` + teamID + `","status":"removed"}`}
+	}
+	assert.Equal(t, []recorded{
+		{"authz.delegation.revoked", "dlg_1", "user_other", `{"reason":"team_deactivated","client_id":"client_agent","grantor":"user_other","issuer":"https://issuer.example","team_id":"team_1"}`},
+		{"authz.delegation.revoked", "dlg_3", "user_gone", `{"reason":"member_removed","client_id":"client_agent","grantor":"user_gone","issuer":"https://other.example","team_id":"team_3"}`},
+		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
+		removed("team_1", "user_owned"),
+		removed("team_1", "user_other"),
+		removed("team_3", "user_gone"),
+		{"user.deactivated", "user_owned", "user_owned", `{"reason":"team_deactivated"}`},
+	}, got)
 }
 
 func TestTeamService_List(t *testing.T) {
@@ -860,9 +926,14 @@ func TestTeamService_AddMember(t *testing.T) {
 	userWithStatus := func(status domain.UserStatus) *domain.User {
 		return &domain.User{ProjectID: "proj_1", ID: "user_1", Metadata: domain.UserMetadata{Status: status}}
 	}
-	expectTeamAndUser := func(s *servicemocks.MockAllStatements) {
-		s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-		s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(domain.UserStatusActive), nil)
+	// expectTeamAndUser locks the team before the user, in the order a
+	// deactivation of the team that owns the user locks them.
+	expectTeamAndUser := func(s *servicemocks.MockAllStatements, status domain.UserStatus) {
+		gomock.InOrder(
+			s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil),
+			s.EXPECT().LockUser(gomock.Any(), "proj_1", "user_1").Return(nil),
+			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(status), nil),
+		)
 	}
 	membershipUpdated := []domain.EventType{domain.EventTypeTeamMembershipUpdated}
 
@@ -876,7 +947,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a new member is inserted active",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().CreateTeamMembership(gomock.Any(), testMembership(domain.MembershipStatusActive, time.Time{})).DoAndReturn(
 					func(_ context.Context, m *domain.TeamMembership) error {
@@ -890,7 +961,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "an active member is returned without an event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil)
 			},
 			want: testMembership(domain.MembershipStatusActive, created),
@@ -898,12 +969,12 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a removed member is made active again and keeps created_at",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				reactivated := testMembership(domain.MembershipStatusActive, created)
 				reactivated.UpdatedAt = readded
 				gomock.InOrder(
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
-					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(true, nil),
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(reactivated, nil),
 				)
 			},
@@ -915,41 +986,63 @@ func TestTeamService_AddMember(t *testing.T) {
 			wantEvents: membershipUpdated,
 		},
 		{
+			name: "a concurrent re-add that changed it first is read back without an event",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectTeamAndUser(s, domain.UserStatusActive)
+				reactivated := testMembership(domain.MembershipStatusActive, created)
+				reactivated.UpdatedAt = readded
+				gomock.InOrder(
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(false, nil),
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(reactivated, nil),
+				)
+			},
+			want: func() *domain.TeamMembership {
+				m := testMembership(domain.MembershipStatusActive, created)
+				m.UpdatedAt = readded
+				return m
+			}(),
+		},
+		{
 			name: "a user deleted between the read and the reactivation is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
-				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil)
-				s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(database.NewNoRowFoundError(nil))
+				expectTeamAndUser(s, domain.UserStatusActive)
+				gomock.InOrder(
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(false, nil),
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil)),
+				)
 			},
 			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name: "an unknown or deactivated team is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrTeamNotFound(),
 		},
 		{
 			name: "an unknown user is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+				gomock.InOrder(
+					s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil),
+					s.EXPECT().LockUser(gomock.Any(), "proj_1", "user_1").Return(database.NewNoRowFoundError(nil)),
+				)
 			},
 			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name: "a user who is not active is refused",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(domain.UserStatusSuspended), nil)
+				expectTeamAndUser(s, domain.UserStatusSuspended)
 			},
 			wantErr: domain.ErrTeamUserNotActive(),
 		},
 		{
 			name: "a concurrent add that inserted first is read back without an event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				gomock.InOrder(
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil)),
 					s.EXPECT().CreateTeamMembership(gomock.Any(), gomock.Any()).Return(database.NewUniqueError("team_memberships", "", nil)),
@@ -961,7 +1054,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a storage failure is internal",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
@@ -1031,10 +1124,21 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "an active member is removed",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(nil))
+				expectRemoval(s, removeStatus(s).Return(true, nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
+		},
+		{
+			name: "the member's delegations on the team's trusted issuer are revoked",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectRemoval(s, removeStatus(s).Return(true, nil))
+				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).
+					Return([]*domain.Delegation{{ProjectID: "proj_1", ID: "dlg_1", UserID: "user_1", TeamID: "team_1", RevokedReason: domain.DelegationRevokedReasonMemberRemoved}}, nil)
+			},
+			wantEvents: []domain.EventType{domain.EventTypeAuthzDelegationRevoked, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "a member of an owning team with another active member is removed after the check",
@@ -1044,31 +1148,32 @@ func TestTeamService_RemoveMember(t *testing.T) {
 					s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
 					s.EXPECT().LockProject(gomock.Any(), "proj_c").Return(nil),
 					s.EXPECT().ListProjectsLosingLastOwner(gomock.Any(), "user_1", "team_1").Return(nil, nil),
-					removeStatus(s).Return(nil),
+					removeStatus(s).Return(true, nil),
 				)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "only the assignments limited to this team are revoked",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(nil))
+				expectRemoval(s, removeStatus(s).Return(true, nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return([]*domain.AuthzAssignment{
 					teamScoped("asgn_this_team", "team_1"),
 					teamScoped("asgn_other_team", "team_2"),
 					projectScoped,
 				}, nil)
 				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_1", "asgn_this_team").Return(nil)
+				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
-			name: "a user deleted between the read and the removal is not found",
+			name: "a removal that changed nothing revokes nothing and writes no event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(database.NewNoRowFoundError(nil)))
+				expectRemoval(s, removeStatus(s).Return(false, nil))
 			},
-			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name: "a missing membership changes nothing and runs no check",

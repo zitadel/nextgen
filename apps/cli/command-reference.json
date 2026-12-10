@@ -165,7 +165,8 @@
           "type": "option",
           "options": [
             "password-first",
-            "passkey-first"
+            "passkey-first",
+            "password-passkey"
           ]
         },
         {
@@ -1250,6 +1251,110 @@
       ]
     },
     {
+      "id": "team member add",
+      "group": "Users and access",
+      "description": "Add an existing user to a team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "team member add Support alice@acme.com"
+        },
+        {
+          "command": "team member add team_01KX3RG8A7F0N9WD3P2E4YM5C1 user_01KX5N7C9D2E7F0N9WD3P2E4YM6"
+        }
+      ]
+    },
+    {
+      "id": "team member rm",
+      "group": "Users and access",
+      "description": "Remove a member from a team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "team member rm Support alice@acme.com"
+        },
+        {
+          "command": "team member rm Support alice@acme.com --force"
+        }
+      ]
+    },
+    {
       "id": "team update",
       "group": "Users and access",
       "description": "Update a team by id.",
@@ -1772,6 +1877,170 @@
       "examples": [
         {
           "command": "session revoke <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "delegation get",
+      "group": "Users and access",
+      "description": "Get one delegation by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "delegation id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation get <id>"
+        },
+        {
+          "command": "delegation get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "delegation list",
+      "group": "Users and access",
+      "description": "List delegations.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), team_id (equals), issuer (equals), active (equals).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation list --json"
+        },
+        {
+          "command": "delegation list --all --json"
+        },
+        {
+          "command": "delegation list --filter user_id=equals:<value>"
+        }
+      ]
+    },
+    {
+      "id": "delegation revoke",
+      "group": "Users and access",
+      "description": "Revoke a delegation by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "delegation id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the delegation without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation revoke <id> --force --json"
         }
       ]
     },
@@ -3186,11 +3455,11 @@
     {
       "id": "policy get",
       "group": "Sign-in",
-      "description": "Get one policy by policy id or operation.",
+      "description": "Get one policy by policy id or name.",
       "args": [
         {
           "name": "policy",
-          "description": "policy id or operation",
+          "description": "policy id or name",
           "required": true
         }
       ],
@@ -3261,7 +3530,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: operation (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).",
           "type": "option",
           "multiple": true
         },
@@ -3296,18 +3565,18 @@
           "command": "policy list --all --json"
         },
         {
-          "command": "policy list --filter operation=equals:<value>"
+          "command": "policy list --filter policy=equals:<value>"
         }
       ]
     },
     {
       "id": "policy test",
       "group": "Sign-in",
-      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
+      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
       "args": [
         {
-          "name": "operation",
-          "description": "Test only this operation's policy, such as auth.factor.password.set."
+          "name": "policy",
+          "description": "Test only this policy, such as password."
         }
       ],
       "flags": [
@@ -3339,7 +3608,7 @@
           "command": "policy test"
         },
         {
-          "command": "policy test auth.factor.password.set"
+          "command": "policy test password"
         },
         {
           "command": "policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7"
@@ -3468,6 +3737,62 @@
         },
         {
           "command": "application list --filter slug=equals:<value> --sort slug:desc"
+        }
+      ]
+    },
+    {
+      "id": "application create",
+      "group": "Sign-in",
+      "description": "Declare a web Application and confidential Client in the project (then set the secret and deploy).",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "Product name for the Application.",
+          "type": "option"
+        },
+        {
+          "name": "preset",
+          "description": "Client kind (website backend; spa and native are coming soon).",
+          "type": "option",
+          "options": [
+            "web",
+            "spa",
+            "native"
+          ]
+        },
+        {
+          "name": "redirect-uri",
+          "description": "Sign-in callback URL (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "origin",
+          "description": "Allowed browser origin; spa only when available (repeatable).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "application create --name \"Acme Dashboard\" --preset web --redirect-uri http://localhost:3000/auth/callback"
         }
       ]
     },
@@ -5123,7 +5448,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
           "type": "option",
           "multiple": true
         },

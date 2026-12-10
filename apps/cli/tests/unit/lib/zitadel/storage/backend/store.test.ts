@@ -725,6 +725,46 @@ describe("Store.inlineReferences", () => {
       },
     );
 
+    it.for([
+      "../../.env",
+      "../../.env.local",
+      "../../.ENV.production",
+      "../secret",
+      "../secret.tmp-abc",
+      "../local/runtime.json",
+    ])("refuses a reference to the secret file %s", async (ref, { dir, other }) => {
+      const { store } = open(dir, other);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing(ref), "omit");
+      });
+
+      expect(error).toMatchObject({
+        message: `$file ${JSON.stringify(ref)} points at a secret file`,
+      });
+    });
+
+    it("refuses a reference through a symlink to a secret file", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.local": "TOKEN=x" });
+      await project.symlink(".env.local", TEMPLATE);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing("./login.liquid"), "omit");
+      });
+
+      expect(error).toMatchObject({ message: '$file "./login.liquid" points at a secret file' });
+    });
+
+    it("inlines .env.example, which holds no secret", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.example": "TOKEN=" });
+
+      const body = store.inlineReferences(aBrandingReferencing("../../.env.example"), "throw");
+
+      expect(Object.values(body)).toContain("TOKEN=");
+    });
+
     it("refuses a reference that climbs out of the project", async ({ dir, other }) => {
       const { store } = open(dir, other);
 
@@ -804,6 +844,70 @@ describe("Store.listReferencedPaths", () => {
       expect(error).toMatchObject({
         message: '$file "../../../outside.txt" points outside the project',
       });
+    });
+  });
+});
+
+describe("Store with .zitadel linked outside the project", () => {
+  describe.each(BACKENDS)("with a $name", ({ open }) => {
+    it("refuses to write, and writes nothing where the link points", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      const elsewhere = await project.outside({ "keep.txt": "" });
+      await project.symlink(elsewhere, ".zitadel");
+
+      const error = await rejectionOf(() => {
+        return store.write({ path: IDP_A, body: { slug: "a" } }, "create");
+      });
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(await rejectionOf(() => project.text(`${elsewhere}/idps/a.json`))).toMatchObject({
+        code: "ENOENT",
+      });
+    });
+
+    it("refuses to remove, and leaves the file where the link points", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      const elsewhere = await project.outside({ "idps/a.json": "{}" });
+      await project.symlink(elsewhere, ".zitadel");
+
+      const error = await rejectionOf(() => {
+        return store.remove(IDP_A);
+      });
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(await project.text(`${elsewhere}/idps/a.json`)).toBe("{}");
+    });
+
+    it("refuses to read the files where the link points", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      const elsewhere = await project.outside({ "idps/a.json": '{"slug":"a"}' });
+      await project.symlink(elsewhere, ".zitadel");
+
+      const error = await rejectionOf(() => {
+        return store.read("connections");
+      });
+
+      expect(error).toBeInstanceOf(ConfigError);
+    });
+  });
+});
+
+describe("Store.read through a file link", () => {
+  describe.each(BACKENDS)("with a $name", ({ open }) => {
+    it("refuses a configuration file that links to a file outside the project", async ({
+      dir,
+      other,
+    }) => {
+      const { store, project } = open(dir, other);
+      const elsewhere = await project.outside({ "credentials.json": '{"token":"t"}' });
+      await project.directory(CONFIG_DIRECTORIES.connections);
+      await project.symlink(`${elsewhere}/credentials.json`, IDP_A);
+
+      const error = await rejectionOf(() => {
+        return store.read("connections");
+      });
+
+      expect(error).toBeInstanceOf(ConfigError);
     });
   });
 });

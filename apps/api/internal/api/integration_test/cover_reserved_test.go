@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -16,6 +16,7 @@ import (
 
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
@@ -120,7 +121,29 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	})
 	admin := reservedCookie(t, h, adminID)
 
+	// variables sets and removes a variable on the platform project with a
+	// person's token, and answers the set's status and body.
+	variables := func(t *testing.T, userID string) (int, string) {
+		t.Helper()
+		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "variable.write")
+		name := "AGENT_" + strings.ToUpper(helpers.RandString(8))
+		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/variables?project_id="+platform.ID, `{"`+name+`":"set"}`)
+		if status == http.StatusOK {
+			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/variables/"+name+"?project_id="+platform.ID, "")
+			require.Less(t, removed, 300, answer)
+		}
+		return status, body
+	}
+
 	// The cases run in order: the last names an operator.
+	t.Run("an admin of the platform project does not stand in for the operator on its sign-in configuration", func(t *testing.T) {
+		// No cover check holds what an identity provider or a release signs
+		// someone in as, so no person writes it until an operator is named.
+		status, body := variables(t, adminID)
+		assert.Equal(t, http.StatusForbidden, status, body)
+		assert.Contains(t, body, "names none")
+	})
+
 	t.Run("the bootstrap admin, who holds no role on the platform project, writes no other user", func(t *testing.T) {
 		bootstrapAdmin := reservedCookie(t, h, reservedUser(t, h))
 		status, body := reservedCall(t, h, bootstrapAdmin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
@@ -251,11 +274,23 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		_, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, refused)))
 		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
 
+		// Nor does an admin create an account under such a team: for a request
+		// that names only the owner, this is the handler's one check on the
+		// team the user ends up in.
+		status, body := reservedCall(t, h, admin, http.MethodPost,
+			"/users?project_id="+platform.ID+"&lifecycle_owner_team_id="+lifecycleTeamID,
+			string(helpers.MustMarshal(t, map[string]any{
+				"schema":     test_data.UserSchemaURL,
+				"attributes": h.EnsureTestData(t).Generator.GenerateUser(t, "cover.lifecycleowner@example.com"),
+			})))
+		_, reason = coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason, "creating a user a team owns is an operator's on the platform project")
+
 		// Whoever deactivates it, the cascade may not end the project's last owner.
 		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
 		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
 
-		status, body := reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})
@@ -317,5 +352,13 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		operator := reservedCookie(t, h, operatorID)
 		status, body = reservedCall(t, h, operator, http.MethodPost, "/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
+
+		// The platform project's sign-in configuration is the operator's too
+		// (ADR 094 §5): its admin's token is refused, the operator's is not.
+		status, body = variables(t, adminID)
+		assert.Equal(t, http.StatusForbidden, status, body)
+		assert.Contains(t, body, "platform operators")
+		status, body = variables(t, operatorID)
+		assert.Equal(t, http.StatusOK, status, body)
 	})
 }

@@ -53,7 +53,7 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
 
   // Add filter lists the properties, then the chosen one's values.
   await page.getByRole("button", { name: "Add filter" }).click();
-  await page.getByRole("option", { name: "User schema" }).click();
+  await page.getByRole("option", { name: "User schema", exact: true }).click();
   await pick(page.getByRole("option", { name: `Staff ${suffix}` }));
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByRole("option", { name: "Revision", exact: true }).click();

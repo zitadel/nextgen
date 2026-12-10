@@ -56,6 +56,9 @@ func (p PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projec
 // RequestClient is what the sign-in shows of the client of an authorization
 // request.
 type RequestClient struct {
+	// ApplicationID is the application the client belongs to, empty for a
+	// client that presents a metadata document.
+	ApplicationID string
 	// Name is the client's name, or its application's.
 	Name string
 	// FirstParty is whether the client is the project's own, which is asked
@@ -135,7 +138,7 @@ func NewClientDirectory(applications applicationClients, documents clientDocumen
 //
 // The CLI is a client of the platform project's issuer, where that issuer
 // admits client documents at all (oauth.client_documents), and of no other
-// project's. Its host is not held to the hosts of the auth.client.admit
+// project's. Its host is not held to the hosts of the client_admission
 // policy, which say whose documents may be fetched: nothing is.
 func (d *ClientDirectory) ServeCLIClient(clientID string) error {
 	document, err := domain.ParseClientDocument(clientID, domain.CLIClientDocument(clientID))
@@ -276,10 +279,11 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 		return nil, err
 	}
 	return &RequestClient{
-		Name:       name,
-		FirstParty: d.firstParty(projectID, clientID, served.Document).IsFirstParty,
-		Public:     served.Document.IsPublic(),
-		Digest:     digest,
+		ApplicationID: served.Application.ID,
+		Name:          name,
+		FirstParty:    d.firstParty(projectID, clientID, served.Document).IsFirstParty,
+		Public:        served.Document.IsPublic(),
+		Digest:        digest,
 	}, nil
 }
 

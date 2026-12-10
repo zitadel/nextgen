@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
 
@@ -147,9 +148,7 @@ func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest) (service.Fl
 	}
 
 	purposes := make(map[string]string, len(definition.GetPurposes()))
-	for purpose, entryStep := range definition.GetPurposes() {
-		purposes[purpose] = entryStep
-	}
+	maps.Copy(purposes, definition.GetPurposes())
 	svcReq.Purposes = purposes
 
 	reqFlowSchemaURI, ok := req.GetSchemaURI().Get()

@@ -110,11 +110,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release` is the one topic that mixes generated reads (list/get) with
-      // hand-written verbs (create/revoke) under one singular topic, so the
-      // "a write command exists iff the registry declares it" invariant does
-      // not hold for it — the hand-written release create lives in src/index.ts.
-      if (topic === "release") {
+      // `release` and `application` mix generated reads (list/get) with
+      // hand-written create under one singular topic, so the "a write command
+      // exists iff the registry declares it" invariant does not hold — those
+      // creates live in src/index.ts.
+      if (topic === "release" || topic === "application") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));
@@ -262,7 +262,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(7);
+    expect(checked.length).toBe(8);
   });
 });
 
@@ -593,7 +593,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: { min_length: 12 },
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -630,7 +630,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: {},
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -661,7 +661,7 @@ describe("policy", () => {
     id: "pol_1",
     revision_id: "polrev_1",
     project_id: "proj_test",
-    operation: "auth.factor.password.set",
+    policy: "password",
     config: { min_length: 15 },
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
@@ -692,10 +692,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { id: string } }).data.id).toBe("pol_1");
   });
 
@@ -710,7 +710,7 @@ describe("policy", () => {
       ),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -721,7 +721,7 @@ describe("policy", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["policy", "get", "password"]);
+    const res = await run(cwd, ["policy", "get", "passwords"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -737,15 +737,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "policy",
-      "list",
-      "--filter",
-      "operation=auth.factor.password.set",
-    ]);
+    const res = await run(cwd, ["policy", "list", "--filter", "policy=password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { count: number } }).data.count).toBe(1);
   });
 });

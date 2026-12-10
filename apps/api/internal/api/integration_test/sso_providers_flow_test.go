@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -20,6 +20,7 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	f := newIdpFixture(t)
 	f.create(t, helpers.OIDCConnection("google"))
 
+	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
@@ -45,9 +46,8 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	renamed.Template = api.NewOptString("google")
 	f.revise(t, renamed)
 
-	stepResp, err := f.client.GetFlowStep(t.Context(), api.GetFlowStepParams{
+	stepResp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), api.GetFlowStepParams{
 		FlowID: flowHeaders.Response.ID,
-		Zflow:  mustExtractZflow(t, flowHeaders.SetCookie),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))

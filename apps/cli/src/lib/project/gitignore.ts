@@ -48,7 +48,7 @@ function ruleFor(path: string, entry: string): GitignoreRule {
  * which the kept path's own entry, appended after it, then undoes.
  */
 const ZITADEL_RULES: ReadonlyArray<GitignoreRule> = [
-  ruleFor(".zitadel/secret", ".zitadel/secret"),
+  ruleFor(".zitadel/secret", ".zitadel/secret*"),
   ruleFor(".env", ".env*"),
   ruleFor(".env.local", ".env*"),
   ruleFor(EnvFile.nameFor("development"), ".env*"),

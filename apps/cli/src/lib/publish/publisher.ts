@@ -72,7 +72,6 @@ export type PrepareRequest = {
    * Colour and stray stdout are both suppressed under `--json`.
    */
   readonly json?: boolean;
-  readonly color?: boolean;
 };
 
 /**
@@ -308,7 +307,6 @@ export class Publisher {
       mode: request.mode,
       dryRun: request.dryRun,
       json: request.json ?? Output.json,
-      color: request.color ?? Output.color,
       config,
       deployedUnknown: known.deployedUnknown,
       store,

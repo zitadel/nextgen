@@ -22,6 +22,11 @@ interface ImportMetaEnv {
    * whose functions are still mocks (src/index.ts).
    */
   readonly CLOUD_STAGE: string;
+  /**
+   * The Sentry project the console reports to (`CONSOLE_SENTRY_DSN`); Sentry
+   * is off while it is empty (src/sentry.ts).
+   */
+  readonly CONSOLE_SENTRY_DSN: string;
 }
 
 interface ImportMeta {

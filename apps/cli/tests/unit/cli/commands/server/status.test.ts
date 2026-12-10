@@ -13,6 +13,7 @@ import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpe
 import { asTerminal } from "@tests/fixtures/terminal";
 import { asOneLine } from "@tests/helpers/one-line";
 import { stripAnsi } from "@tests/helpers/run-cli";
+import { Folder } from "@/lib/folder";
 
 // The platform is unreachable unless a test says otherwise — a network error,
 // not an HTTP status — so the user-presence probe reads as "unknown" and
@@ -423,7 +424,7 @@ describe("status command", () => {
     other: binDir,
   }) => {
     await makeProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
 
     // The docker-backend fixture makes status spawn `docker inspect`; a fake
     // on PATH keeps the test hermetic — with a wedged Docker daemon the real
@@ -528,6 +529,51 @@ describe("status command", () => {
         `deploy --message '<what changed>' --server https://preview.zitadel.com --cwd ${cwd}`,
       ),
     );
+  });
+
+  it("sends the project's secret to no listener on the local port while no local server runs", async ({
+    server,
+    dir: cwd,
+  }) => {
+    await configuredProject(cwd);
+    server.use(
+      http.post("*/users/query", () => {
+        return HttpResponse.json({ users: [{ id: "usr_1" }] });
+      }),
+    );
+
+    const res = await runCliForTest(["status", "--cwd", cwd, "--json", "--server", "local"]);
+
+    expect(
+      (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),
+    ).not.toContain("Customize what you ask for and how people sign in");
+  });
+
+  it("sends the project's secret to no listener on the recorded local address while its server is stopped", async ({
+    server,
+    dir: cwd,
+    other: binDir,
+  }) => {
+    await configuredProject(cwd);
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
+    await writeFile(join(binDir, "docker"), "#!/usr/bin/env node\nprocess.exit(1);\n");
+    await chmod(join(binDir, "docker"), 0o755);
+    server.use(
+      http.post("*/users/query", () => {
+        return HttpResponse.json({ users: [{ id: "usr_1" }] });
+      }),
+    );
+
+    const res = await runCliForTest(
+      ["status", "--cwd", cwd, "--json", "--server", "http://localhost:9"],
+      {
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      },
+    );
+
+    expect(
+      (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),
+    ).not.toContain("Customize what you ask for and how people sign in");
   });
 
   describe("with tests add", () => {
@@ -664,7 +710,7 @@ describe("status command", () => {
 
   it("says in text where a stopped local server last ran", async ({ dir: cwd, other: binDir }) => {
     await configuredProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
     await writeFile(join(binDir, "docker"), "#!/usr/bin/env node\nprocess.exit(1);\n");
     await chmod(join(binDir, "docker"), 0o755);
 
@@ -674,7 +720,7 @@ describe("status command", () => {
     );
 
     expect(stripAnsi(res.stdout)).toContain(
-      "The local server is stopped, and last ran at http://localhost:9 (docker).",
+      "The local server is stopped, and last ran at http://127.0.0.1:9 (docker).",
     );
   });
 
@@ -683,7 +729,7 @@ describe("status command", () => {
     other: noDocker,
   }) => {
     await configuredProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
 
     const res = await runCliForTest(
       ["status", "--cwd", cwd, "--server", "https://preview.zitadel.com"],

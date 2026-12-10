@@ -67,6 +67,11 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
+  // A team's ID-JAG issuer is set once by an admin over the API or MCP.
+  getTeamTrustedIssuer:
+    "a team's ID-JAG trusted issuer, set over the API or MCP; no CLI command yet",
+  setTeamTrustedIssuer:
+    "a team's ID-JAG trusted issuer, set over the API or MCP; no CLI command yet",
   // Bootstrap and the claim flow belong to their own commands.
   createProject:
     "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
@@ -119,6 +124,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // on their own credential, revoked on their session only.
   listMyConsents: "the end user's own consents to OAuth clients, on their own credential",
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
+  revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
   // Session and passkey protocol, driven by the SDKs and the login flow.
   createSession: "a session is minted for an end user by the SDKs and the login flow",
@@ -132,9 +138,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
   listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
-  // `application create` writes `.zitadel/applications/<slug>.json` instead of
-  // calling the API, so it is a command of its own and not built yet.
-  publishApplication: "not yet exposed; `application create` is not built (ADR 082 §3)",
+  // Declared applications are written under `.zitadel/applications/` by
+  // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
+  // not call `publishApplication`.
+  publishApplication:
+    "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
   getApplicationRevision:
     "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
@@ -152,14 +160,13 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  revokeUserConsents:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:
     "not yet exposed — `zitadel origin add` lands with the origins CLI surface (#1578)",
   removeProjectOrigin:
     "not yet exposed — `zitadel origin remove` lands with the origins CLI surface (#1578)",
   listProjectMembers: "not yet exposed; a project sub-resource listing, no command reads it yet",
-  createTeamMembership: "not yet exposed; a team sub-resource write, no command adds a member yet",
-  deleteTeamMembership:
-    "not yet exposed; a team sub-resource write, no command removes a member yet",
   // Redeeming a link is the invitee's, in the browser, on their own session.
   lookupInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   acceptInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
@@ -234,6 +241,9 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/list",
     "personal-access-token/revoke",
   ],
+  // A membership has a team and a user for its key and no list or get of its
+  // own, so it is added and removed by these rather than by the registry.
+  teamMemberships: ["team/member/add", "team/member/rm"],
 };
 
 /**
@@ -311,6 +321,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
+    teamMemberships: ["services/team.ts", "services/user.ts"],
   };
   return new Map(
     await Promise.all(

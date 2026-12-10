@@ -21,7 +21,7 @@ description: |
   - two flow definitions with the same `name`;
   - two IdP connections with the same `slug`;
   - two applications with the same `slug`;
-  - two policies for the same `operation`;
+  - two policies with the same `policy`;
   - a schema without an `objectType`.
 
   Each kind is optional, and the arrays may be empty: a project that never
@@ -115,12 +115,12 @@ properties:
     type: array
     maxItems: 50
     description: |
-      Operation policies, one per `.zitadel/policies/<operation>.json`, each
-      the body `POST /policies` takes. The handle is `operation`: a project
-      has one policy per operation. An unknown setting or a value outside a
+      Operation policies, one per `.zitadel/policies/<policy>.json`, each
+      the body `POST /policies` takes. The handle is `policy`: a project
+      has one policy per policy name. An unknown setting or a value outside a
       setting's bounds is refused while the request is decoded, with
-      `req.invalid` and no `details.resources`. A config the operation's
-      template refuses beyond that, such as settings that contradict each
+      `req.invalid` and no `details.resources`. A config the policy template
+      refuses beyond that, such as settings that contradict each
       other, gets a `rel.invalid` entry.
 
       A request served this release reads the policy revision it pins for

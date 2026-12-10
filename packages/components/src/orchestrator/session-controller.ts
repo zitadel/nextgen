@@ -168,7 +168,9 @@ export class SessionController implements ReactiveController {
    * {@link isNoSession}) means it is already gone, which is what signing out
    * asks for, so it succeeds the same way. Any other failure, a gateway's 401
    * or 404 included, revoked nothing: it sets `errorMessage` and resolves
-   * `false`. The revoke is sent whatever the identity read found, since the
+   * `false`. It also resolves `false` when the host was removed from the page
+   * before the revoke answered, so the caller does not navigate a page the host
+   * has left. The revoke is sent whatever the identity read found, since the
    * cookie may have changed since: one of another project that the server
    * refuses to revoke leaves nobody signed in here, so sign-out completes and
    * the other project's session stays.
@@ -192,6 +194,7 @@ export class SessionController implements ReactiveController {
 
     this.loading = false;
     this.host.requestUpdate();
+    const attached = this.host.isConnected;
     onRevoked?.();
     await emit(
       this.host,
@@ -199,7 +202,7 @@ export class SessionController implements ReactiveController {
       { display: this.display, identifier: this.identifier },
       { waitForListeners: true },
     );
-    return true;
+    return attached;
   }
 
   private maybeLoadIdentity(): void {

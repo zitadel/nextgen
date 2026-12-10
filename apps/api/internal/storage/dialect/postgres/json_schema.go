@@ -17,9 +17,7 @@ type jsonSchemaStatements struct{ statement }
 
 func newJSONSchemaStatements(client queryExecutor) jsonSchemaStatements {
 	return jsonSchemaStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

@@ -180,6 +180,31 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		require.NoError(t, requireBuildKindScopes(ctx, bundle))
 	})
 
+	t.Run("a person's token builds with the kinds its ceiling carries", func(t *testing.T) {
+		person := func(scopes ...string) context.Context {
+			return WithScopeContext(context.Background(), ScopeContext{
+				ProjectID:     "proj_a",
+				PrincipalType: domain.AuthzPrincipalTypeUser,
+				PrincipalID:   "user_a",
+				Ceiling:       scopes,
+				Limited:       true,
+			})
+		}
+		require.NoError(t, requireBuildKindScopes(person("release.write", "idp.write", "branding.write"), bundle))
+		err := requireBuildKindScopes(person("release.write", "idp.write"), bundle)
+		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assert.Contains(t, err.Error(), "branding.write")
+	})
+
+	t.Run("a person's session is decided by the role gate", func(t *testing.T) {
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID:     "proj_a",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_a",
+		})
+		require.NoError(t, requireBuildKindScopes(ctx, bundle))
+	})
+
 	t.Run("missing branding.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
@@ -209,7 +234,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		})
 		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
 			Policies: []api.PublishPolicyRequest{api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-				Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
+				Policy: api.PasswordPolicyNamePassword,
 			})},
 		})
 		require.Error(t, err)

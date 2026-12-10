@@ -10,6 +10,7 @@ import { parseFlag } from "@tests/helpers/inputs";
 import { pressCtrlC, runCliForTest } from "@tests/helpers/run-cli";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { LocalRuntime } from "@/lib/server";
+import { Folder } from "@/lib/folder";
 
 const config = {
   version: "0.0.0-test",
@@ -64,7 +65,7 @@ describe("the server a run of logs is about", () => {
   it("is the default local one where nothing was started in the directory", async ({ dir }) => {
     const logs = new Reading(["--no-telemetry", "--cwd", dir], config);
 
-    await expect(logs.sourceFor(dir)).resolves.toBe("http://localhost:8080");
+    await expect(logs.sourceFor(dir)).resolves.toBe("http://127.0.0.1:8080");
   });
 });
 
@@ -92,10 +93,10 @@ describe("--follow beside --json", () => {
 describe("--follow off a terminal", () => {
   it("ends the stream on the last log line", async ({ dir }) => {
     await mkdir(join(dir, ".zitadel/local/data"), { recursive: true });
-    const logPath = join(dir, "server.log");
+    const logPath = LocalRuntime.paths(dir).logFile;
     await writeFile(logPath, "level=INFO msg=first\nlevel=INFO msg=last\n");
     await LocalRuntime.write(
-      dir,
+      Folder.of(dir),
       aBinaryRecord({
         pid: 2_147_483_000,
         command: "nextgen --migrate",

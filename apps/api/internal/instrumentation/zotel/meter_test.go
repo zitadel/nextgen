@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	"go.opentelemetry.io/otel/sdk/resource"
 
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics/metricstest"
@@ -87,4 +88,76 @@ func TestMeterViews_ApplicationAttributesFollowTheCatalogue(t *testing.T) {
 	))
 
 	assert.Equal(t, []attribute.Key{"result"}, attributeKeys(t, reader)[metrics.TokenRevocationChecks])
+}
+
+// Dropping an instrument removes its series and nothing else. ogen's
+// scope-wide view matches its duration too, so the drop must win over it
+// rather than export a second stream beside it. A dropped instrument also
+// reports itself disabled, which is what lets the storage layer skip naming
+// a statement nobody collects.
+func TestMeterViews_DropRemovesOnlyTheNamedInstruments(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithView(
+		zotel.MeterViews(otelogen.ServerDuration, metrics.DBOperationDuration)...))
+
+	ogenMeter := provider.Meter(otelogen.Name)
+	duration, err := otelogen.ServerDurationHistogram(ogenMeter)
+	require.NoError(t, err)
+	requests, err := otelogen.ServerRequestCountCounter(ogenMeter)
+	require.NoError(t, err)
+	statements, err := provider.Meter(metrics.ScopeName).Float64Histogram(metrics.DBOperationDuration)
+	require.NoError(t, err)
+	revocations, err := provider.Meter(metrics.ScopeName).Int64Counter(metrics.TokenRevocationChecks)
+	require.NoError(t, err)
+
+	route := metric.WithAttributes(otelogen.OperationID("getUser"), attribute.String("http.route", "/users/{user_id}"), attribute.String("user_id", "usr_1"))
+	duration.Record(t.Context(), 12, route)
+	requests.Add(t.Context(), 1, route)
+	statements.Record(t.Context(), 0.002, metric.WithAttributes(metrics.DBQuerySummaryKey.String("tokenStatements.GetTokenByID")))
+	revocations.Add(t.Context(), 1, metric.WithAttributes(metrics.ResultKey.String(string(metrics.RevocationActive)), attribute.String("user_id", "usr_1")))
+
+	got := attributeKeys(t, reader)
+	assert.NotContains(t, got, otelogen.ServerDuration)
+	assert.NotContains(t, got, metrics.DBOperationDuration)
+	assert.ElementsMatch(t, []attribute.Key{"oas.operation", "http.route"}, got[otelogen.ServerRequestCount])
+	assert.Equal(t, []attribute.Key{"result"}, got[metrics.TokenRevocationChecks])
+
+	assert.False(t, duration.Enabled(t.Context()))
+	assert.False(t, statements.Enabled(t.Context()))
+	assert.True(t, requests.Enabled(t.Context()))
+}
+
+// A misspelt name would otherwise drop nothing and keep billing for the
+// series it was meant to remove, so the server refuses to start with it.
+func TestNewMeterProvider_RefusesAnUnknownDrop(t *testing.T) {
+	t.Parallel()
+	_, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.durations"}, resource.Empty())
+	require.ErrorContains(t, err, `unknown instrument "db.client.operation.durations"`)
+
+	_, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, []string{"db.client.operation.duration", " ogen.server.duration", ""}, resource.Empty())
+	require.NoError(t, err, "spaces and a trailing comma in the environment are not names")
+
+	provider, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{}, zotel.DroppableInstruments(), resource.Empty())
+	require.NoError(t, err)
+	require.NoError(t, provider.Shutdown(t.Context()))
+}
+
+func TestExporterConfig_ExportsMetrics(t *testing.T) {
+	for _, env := range []string{
+		"OTEL_METRICS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL",
+	} {
+		t.Setenv(env, "")
+	}
+	assert.False(t, zotel.ExporterConfig{}.ExportsMetrics(), "no type")
+	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeNone}.ExportsMetrics(), "none")
+	assert.True(t, zotel.ExporterConfig{Type: zotel.ExporterTypeHTTP}.ExportsMetrics(), "http")
+	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto without the environment")
+
+	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "https://otlp.example/v1/metrics")
+	assert.True(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto with a metrics endpoint")
+
+	t.Setenv("OTEL_METRICS_EXPORTER", "none")
+	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto told none")
 }

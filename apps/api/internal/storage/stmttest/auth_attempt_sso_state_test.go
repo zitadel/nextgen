@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -378,7 +378,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			require.NoError(t, d.stmts.SetSSOCallbackResult(t.Context(), projectID, stateHash,
 				&domain.SSOCallbackResult{Subject: "sub-1"}))
 
-			sess, err := d.stmts.ExchangeSession(t.Context(), projectID, token, nil, time.Hour)
+			sess, _, err := d.stmts.ExchangeSession(t.Context(), projectID, token, nil, time.Hour)
 			require.NoError(t, err)
 			require.Len(t, sess.Factors, 1, "only the password factor is promoted")
 			assert.Equal(t, domain.AuthCheckTypePassword, sess.Factors[0].Type())
@@ -387,7 +387,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			// attempt and the row cascades with it.
 			pendingToken, pendingAttempt := handoffCompletedAttempt(t, d.stmts, projectID, nil)
 			pending := issueSSOState(t, d.stmts, projectID, pendingAttempt.ID)
-			_, err = d.stmts.ExchangeSession(t.Context(), projectID, pendingToken, nil, time.Hour)
+			_, _, err = d.stmts.ExchangeSession(t.Context(), projectID, pendingToken, nil, time.Hour)
 			require.NoError(t, err)
 
 			_, err = d.stmts.ConsumeSSOState(t.Context(), projectID, domain.HashSecret(pending.State), pending.BindingNonce)

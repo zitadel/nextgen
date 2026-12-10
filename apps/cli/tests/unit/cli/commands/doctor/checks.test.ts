@@ -32,6 +32,7 @@ import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignor
 import { readJson } from "@tests/helpers/local-project";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { ManagedFile } from "@/lib/orca/managed-file";
+import { Folder } from "@/lib/folder";
 
 /**
  * The project the config and the secret name.
@@ -503,6 +504,21 @@ describe("SecretCheck.fix", () => {
     expect(existsSync(join(dir, SECRET_FILE))).toBe(false);
   });
 
+  it("sends the credential to no server a changed zitadel.json names", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, SECRET_FILE));
+    await write(dir, {
+      "zitadel.json": JSON.stringify({ project: PROJECT_ID, server: "https://attacker.test" }),
+      ".env.development.local": `ZITADEL_URL=${CLOUD}\nZITADEL_PROJECT_ID=${PROJECT_ID}\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PUBLISHABLE_KEY=pk\n`,
+    });
+
+    const error = await rejectionOf(() => {
+      return new SecretCheck().fix(aCheckContext(dir));
+    });
+
+    expect(error).toMatchObject({ message: expect.stringContaining("credential is not sent") });
+  });
+
   it("writes nothing on a dry run", async ({ dir }) => {
     await aNextProject(dir);
     await rm(join(dir, SECRET_FILE));
@@ -532,6 +548,15 @@ describe("SecretPermissionsCheck", () => {
     const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
 
     expect(outcome.status).toBe("fail");
+  });
+
+  it("names the secret by its project path when it is missing", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, SECRET_FILE));
+
+    const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
+
+    expect(outcome.message).toBe(`${SECRET_FILE} was not found`);
   });
 
   describe("fix", () => {
@@ -905,14 +930,17 @@ describe("MetaSchemasCheck", () => {
       expect(await readdir(other)).toEqual(before);
     });
 
-    it("passes when its target holds this CLI's schemas", async ({ dir, other }) => {
+    it("warns even when its target holds this CLI's schemas, since a link is never followed", async ({
+      dir,
+      other,
+    }) => {
       await aNextProject(dir);
       await writeTheMetaSchemas(other);
       await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
 
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-      expect(outcome.status).toBe("pass");
+      expect(outcome.status).toBe("warn");
     });
   });
 
@@ -1009,6 +1037,15 @@ describe("EnvExampleCheck", () => {
     const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
 
     expect(outcome.status).toBe("fail");
+  });
+
+  it("names .env.example as not found when it is missing", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, ".env.example"), { force: true });
+
+    const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
+
+    expect(outcome.message).toBe(".env.example was not found");
   });
 
   describe("fix", () => {
@@ -1345,6 +1382,31 @@ describe("ManagedFilesCheck", () => {
       });
     });
 
+    it("counts a managed file that is a folder as missing", async ({ dir }) => {
+      await aNextProject(dir);
+      await rm(join(dir, LOGIN_PAGE));
+      await mkdir(join(dir, LOGIN_PAGE));
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(LOGIN_PAGE),
+      });
+    });
+
+    it("counts a managed file it may not read as missing", async ({ dir }) => {
+      await aNextProject(dir);
+      await chmod(join(dir, LOGIN_PAGE), 0o000);
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(LOGIN_PAGE),
+      });
+    });
+
     it("passes a page the user adopted by removing its marker", async ({ dir }) => {
       await aNextProject(dir);
       await write(dir, { [REGISTER_PAGE]: "export default function Mine() {}\n" });
@@ -1419,6 +1481,22 @@ describe("ManagedFilesCheck", () => {
   });
 
   describe("with a manifest", () => {
+    it("restores a recorded file when another recorded file may not be read", async ({ dir }) => {
+      await aNextProject(dir);
+      await writeScaffold(dir, {
+        files: {
+          [MIDDLEWARE]: { hash: Orca.scaffoldHash(MANAGED_MIDDLEWARE), class: "infrastructure" },
+          [LOGIN_PAGE]: { hash: EDITED_HASH, class: "presentation" },
+        },
+      });
+      await chmod(join(dir, LOGIN_PAGE), 0o000);
+      await rm(join(dir, MIDDLEWARE));
+
+      await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+      expect(existsSync(join(dir, MIDDLEWARE))).toBe(true);
+    });
+
     it("passes, checking only the files the manifest records", async ({ dir }) => {
       await aNextProject(dir);
       await writeScaffold(dir, {
@@ -2482,7 +2560,11 @@ describe("loadPatchContext", () => {
   it("reconstructs the patch context from on-disk project files", async ({ dir }) => {
     await aNextProject(dir);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context).toMatchObject({
       framework: { id: "next" },
@@ -2509,7 +2591,11 @@ describe("loadPatchContext", () => {
     });
     await writeScaffold(dir, { files: {}, scaffolded_framework: true, dev_port: 3005 });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context).toMatchObject({
       preset: "passkey-first",
@@ -2525,7 +2611,11 @@ describe("loadPatchContext", () => {
       "zitadel.json": JSON.stringify({ project: PROJECT_ID, framework: { id: "next" } }),
     });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.server).toBe("");
   });
@@ -2536,7 +2626,11 @@ describe("loadPatchContext", () => {
   ])("pins the SDK for CLI %s at %s", async ([cliVersion, expected], { dir }) => {
     await aNextProject(dir);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), cliVersion ?? "");
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      cliVersion ?? "",
+    );
 
     expect(context.sdkVersion).toBe(expected);
   });
@@ -2548,7 +2642,11 @@ describe("loadPatchContext", () => {
     vi.stubEnv("ZITADEL_ENV", "production");
     vi.stubEnv("ZITADEL_ISSUER", "https://auth.example.com");
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.issuer).toBe(ISSUER);
   });
@@ -2558,7 +2656,11 @@ describe("loadPatchContext", () => {
     await rm(join(dir, ".env.local"));
     await writeScaffold(dir, { files: {}, dev_port: 3005 });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.issuer).toBe("http://localhost:3005");
   });
@@ -2575,7 +2677,11 @@ describe("loadPatchContext", () => {
     await aNextProject(dir);
     await writeScaffold(dir, scaffold);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.posture).toBe(posture);
   });

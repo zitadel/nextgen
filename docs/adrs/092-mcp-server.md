@@ -296,17 +296,10 @@ its tools may change, and on by default.
     every `.read` scope is listed 53 tools, 69,236 bytes, a person's own
     eight reads and the list of their personal access tokens among them. The
     budget leaves about 15% for what comes.
-  - a plain URL may list at most 100 tools to a credential with every scope:
-    92 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
-    every server's tools, so a person who connects more servers narrows by
-    URL. ADR 094 step 5 makes six operations tools that are none today
-    (`createProject`, `updateMyUser`, `completeProjectClaim`,
-    `lookupInvitation`, `acceptInvitation`, `rejectInvitation`), about 97
-    with the rest: under 100 by about three, so the ceiling binds at the
-    next addition after it, which decides then between a smaller plain list
-    and narrowing. The other operations that step opens to a person's token
-    are tools already: they change how many a person is shown, not the
-    list a credential with every scope is.
+  - no ceiling on the number of tools a plain URL lists. VS Code refuses
+    more than 128 tools per request and Windsurf reportedly 100, across
+    every server a person connects; a person on such a client narrows by
+    URL.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
@@ -460,7 +453,20 @@ sets one can sign in as that user.
   instance shares, which the endpoint does not have.
 - A client on an earlier revision takes a question as a request of the
   server's own, which an endpoint without sessions has no connection to send
-  on. It gets an error result that says so, and nothing is sent.
+  on. Nothing is sent. Its error result names the revision the client speaks
+  (`protocol_version`) and the one that can ask (`required_protocol_version`),
+  and its hint tells the agent to ask the person to update the client, or to
+  make the call themselves in the Console or with the CLI's `zitadel api`,
+  which asks them. A person's own call (`x-zitadel-self`, such as
+  `revokeMyPersonalAccessToken`) is pointed to the Console alone: the CLI
+  sends the project's secret, which is no person. A client that opens with `initialize` on such a revision
+  is told the same in the server's instructions, so an agent learns it
+  before its first such call. Decided by the owner on 2026-12-03: there is
+  no fallback for such a client. The protocol's older question is a request
+  of the server's own, which the SDK refuses to send in stateless mode
+  ("stateless servers cannot make requests"), and an endpoint with sessions
+  would hold each one on the instance that opened it, which a deployment of
+  several instances cannot promise.
 - The client speaks for its user: a client that answers yes without asking is
   outside what a server can see. That is why §5 exists and this is the second
   guard, not the first.
@@ -529,6 +535,11 @@ takes an access token the platform project's issuer signed for a person
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
+  **Amended 2026-12-03, Proposed:** a token issued from a refresh grant
+  names that grant, and the API checks the grant and its user instead.
+  Signing out no longer ends what an agent may do; revoking its consent, or
+  every app at once, does
+  ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
 - **The issuer signs for the API.** An authorization request names the API
   with `resource` (RFC 8707) and asks for scopes the API's document declares;
   the token carries the resource as its audience. A resource the issuer has
@@ -623,7 +634,7 @@ takes an access token the platform project's issuer signed for a person
   redirects carry it too, and the metadata advertises it
   (`authorization_response_iss_parameter_supported`, RFC 9207).
 - **A policy that names the admitted hosts.** `auth.client.admit`
-  ([catalog](../design/policies/catalog.md#authclientadmit)) lists the
+  ([catalog](../design/policies/catalog.md#client_admission)) lists the
   hosts whose client documents an issuer admits. The server asks it before
   it fetches a document, so a host it does not name is never contacted,
   and at every refresh, so a client it stops naming is refused at the next
@@ -643,19 +654,23 @@ takes an access token the platform project's issuer signed for a person
   `vscode.dev`, `zed.dev`, `goose-docs.ai`, `antigravity.google`), so no
   other host is fetched from. A client connects to the cloud's public base: the platform
   issuer answers there only.
+- **Remembered consent** ([#3574](https://github.com/zitadel/nextgen/pull/3574),
+  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)).
+  A client whose answer goes to an `https` host is asked once for what it
+  was granted; one that returns to a loopback address is asked each time,
+  with the person's last choice ticked. A first-party client is asked when
+  its request says `prompt=consent`.
+- **A sign-in answered from a live session**
+  ([#3568](https://github.com/zitadel/nextgen/pull/3568), ADR 081's
+  amendments of 2026-12-02). A browser already signed in is answered without
+  a page.
+- **A person ends a grant.** `listMyConsents` lists the clients a person
+  consented to, and `revokeMyConsent` ends one: that client's refresh
+  grants and unredeemed codes end with it
+  ([#3574](https://github.com/zitadel/nextgen/pull/3574)).
 
 **Not built, and what keeps a client from signing a person in today:**
 
-- **Remembered consent** is decided in
-  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent),
-  Proposed: a client whose answer goes to an `https` host asks once for what
-  it was granted, one that returns to a loopback address is asked each time
-  with the person's last choice ticked, and a person lists and revokes their
-  consents. A first-party client still cannot ask for consent with
-  `prompt=consent`. The screen lists the scopes by name: the platform's
-  scopes have no lines of their own yet.
-- **A live session.** Someone already signed in to the Console signs in
-  again for a client: no request is answered from a session.
 - **The rest of the admission policy.**
   [ADR 082 §9](082-oauth-and-oidc-server.md#9-registration) also has it
   decide whether a client that returns to a loopback address is admitted,
@@ -673,12 +688,12 @@ takes an access token the platform project's issuer signed for a person
   project: `publishApplication` takes a project secret, and the platform
   project hands none out. Public clients for applications are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **A grant that outlives its session.** A session lasts a day by default
-  and using it does not extend it, so a connected agent asks the person to
-  sign in again every day. A client the project vouches for could keep its
-  grant longer; none can be named yet.
-- **Revoking a refresh token** (RFC 7009), and a list a person ends a
-  grant from.
+- ~~**A grant that outlives its session.**~~ and ~~**Revoking a refresh
+  token** (RFC 7009)~~: built since, by the amendment of 2026-12-03 to
+  [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
+  A grant lasts 30 days idle and 90 at most, a client revokes it at the
+  issuer's `revocation_endpoint`, and an administrator ends a person's
+  grants with `revokeUserConsents`.
 
 MCP needs none of OpenID Connect.
 
@@ -764,8 +779,8 @@ to, without a separate install.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
-   documents and the policy that names their hosts, then the cloud (built),
-   remembered consent (decided in ADR 082's amendment of 2026-12-02).
+   documents and the policy that names their hosts, then the cloud, and
+   remembered consent (built).
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10, built).
 
@@ -871,12 +886,27 @@ to, without a separate install.
    [code mode](https://blog.cloudflare.com/code-mode-mcp/) serve APIs an
    order of magnitude larger and give up per-tool permissions; and no
    filter on `tools/list` is in the specification (SEP-2084, SEP-2564 are
-   open). The count ceiling is what a decision next falls on: with ADR
-   094 step 5's six new tools the list is about 97, and the addition after
-   it passes 100.
-5. Which client made a call through the endpoint? Its `request.api` event
-   says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
-   the client's user agent; nothing names the MCP client otherwise.
+   open). There is no count ceiling: a person on a client that
+   refuses past a count narrows by URL.
+5. Answered: which client made a call through the endpoint. Its `request.api`
+   event says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and
+   a call made with a person's token names the OAuth client in the event's
+   `client_id`, which the security handler takes from the token. A project
+   secret is no client's, so its calls name none.
+   Since 2026-12-04 the event also records `metadata.mcp`: the `clientInfo`
+   name and version the client sends with the call (from 2026-07-28 only; an
+   earlier client sends it with `initialize` alone, which the stateless
+   endpoint keeps nowhere, so its user agent is what names it), the revision from its
+   `MCP-Protocol-Version` header, and `confirmed` when the client sent the
+   call again with a yes to the endpoint's question, which the client reports
+   and the server cannot verify (a client that answers yes without asking is
+   outside what a server can see, §6). The client chooses the name, so it describes and
+   never authorizes; the name and version are answered to admins only, as a
+   user agent is. The metrics `zitadel.mcp.tool.calls` and
+   `zitadel.mcp.confirmations` count what became of calls and questions, by
+   whether the client's revision can ask, which is what deciding on a
+   fallback for earlier clients waits on. A declined question sends nothing
+   and writes no event; only the metric counts it.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).

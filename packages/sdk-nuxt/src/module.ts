@@ -12,7 +12,7 @@ import { resolve as resolvePath } from "node:path";
 
 import type { NuxtModule } from "@nuxt/schema";
 import type { ZitadelMiddlewareOptions } from "./runtime/types";
-import { refuseLegacyConfig } from "./runtime/lib/legacy";
+import { refuseLegacyConfig } from "./runtime/lib/legacy.ts";
 
 const DEFAULT_PROXY_PATH = "/__nextgen";
 
@@ -201,7 +201,7 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       // one to the widgets, so the browser calls the path the server serves.
       proxyPath,
       loginPath: options.loginPath ?? "/login",
-      protectedRoutes: options.protectedRoutes ?? [],
+      protectedRoutes: [...(options.protectedRoutes ?? [])],
       // Left unset, these take the middleware's defaults; the handler reads
       // the "" Nitro stores for them as unset.
       ignoredRoutes: options.ignoredRoutes,

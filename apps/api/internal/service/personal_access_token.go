@@ -330,8 +330,12 @@ func (s *personalAccessTokenService) Revoke(ctx context.Context, projectID, user
 		if record.Type != domain.TokenTypePersonalAccessToken || record.UserID != userID {
 			return domain.ErrPersonalAccessTokenNotFound()
 		}
-		if err := tx.Statements().DeleteTokenByID(ctx, s.platformProjectID, tokenID); err != nil {
+		deleted, err := tx.Statements().DeleteTokenByID(ctx, s.platformProjectID, tokenID)
+		if err != nil {
 			return err
+		}
+		if !deleted {
+			return domain.ErrPersonalAccessTokenNotFound()
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeAuthTokenRevoked,
@@ -388,11 +392,11 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 		return nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
-	active, err := userIsActive(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
+	owner, err := activeUser(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
 	if err != nil {
 		return nil, verifierFault(err, "failed to read the personal access token's owner")
 	}
-	if !active {
+	if owner == nil {
 		return nil, domain.ErrTokenRevoked()
 	}
 	return record, nil

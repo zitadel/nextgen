@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,11 +21,6 @@ import (
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
-)
-
-const (
-	flowCookieName          = "_zflow"
-	flowCookieMaxAgeSeconds = 600
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
@@ -44,10 +40,61 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		return nil, err
 	}
 
+	// An authorization request already carries the client's registered
+	// redirect URI, so a caller cannot replace it.
+	if req.RedirectURI.IsSet() && req.AuthRequestID.IsSet() {
+		return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
+	}
+	startReq := service.StartFlowRequest{}
+	if hint, ok := req.Hint.Get(); ok {
+		startReq.LoginHint = hint.LoginName.Or("")
+	}
+	if id, ok := req.AuthRequestID.Get(); ok {
+		// The request is answered only from the browser that started it, on
+		// the origin it was sent to: the service compares both.
+		admit := service.AdmitAuthRequestInput{
+			ProjectID: string(req.ProjectID),
+			ID:        id,
+			Binding:   authRequestBinding(ctx, id),
+		}
+		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
+			admit.Origin = o.Scheme + "://" + o.Host
+		}
+		if startReq.AuthRequest, err = h.flowService.AdmitAuthRequest(ctx, admit); err != nil {
+			return nil, normalizeFlowError(err)
+		}
+		// The client's hint is about this sign-in; the page's is not.
+		if startReq.AuthRequest.LoginHint != "" {
+			startReq.LoginHint = startReq.AuthRequest.LoginHint
+		}
+		// The session the browser is signed in to may answer the request
+		// without a sign-in. A cookie that proves no session of this project
+		// is no session: the person signs in.
+		if raw := BrowserSessionCookie(ctx); raw != "" {
+			token, err := h.tokenService.IntrospectToken(ctx, raw)
+			switch {
+			case err == nil:
+				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(req.ProjectID) && token.UserID != "" {
+					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
+				}
+			case !isRejectedToken(err):
+				return nil, introspectionFailure(err)
+			}
+		}
+	}
+
 	resolveReq := service.ResolveFlowRequest{
 		ProjectID: string(req.ProjectID),
 		Purpose:   purpose,
 		Hint:      buildResolveHint(req.Hint),
+	}
+	// The person signs in to the request's application, whichever the page
+	// hints (ADR 081 §8.6). A client of no application hints none.
+	if startReq.AuthRequest != nil {
+		resolveReq.Hint.AppID = nil
+		if id := startReq.AuthRequest.Client.ApplicationID; id != "" {
+			resolveReq.Hint.AppID = &id
+		}
 	}
 	if name, ok := req.FlowDefinitionName.Get(); ok {
 		resolveReq.Name = &name
@@ -55,26 +102,49 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if v, ok := req.SchemaVersion.Get(); ok {
 		resolveReq.SchemaVersion = &v
 	}
-	def, err := h.flowService.Resolve(ctx, resolveReq)
-	if err != nil {
-		return nil, err
+	var def *domain.FlowDefinition
+	// prompt=create starts at registration, whatever the page's purpose
+	// (ADR 081 §8.5): in the definition the page names, else in the one the
+	// audience picks. A project that has no registration there signs the
+	// person in as the page asked.
+	if startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
+		register := resolveReq
+		register.Purpose = domain.FlowDefinitionPurposeRegister
+		def, err = h.flowService.Resolve(ctx, register)
+		if register.Name != nil && (errors.Is(err, domain.ErrFlowDefinitionNotFound()) || errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch())) {
+			register.Name = nil
+			def, err = h.flowService.Resolve(ctx, register)
+		}
+		switch {
+		case err == nil:
+			purpose = register.Purpose
+		case errors.Is(err, domain.ErrFlowDefinitionNotFound()), errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch()):
+			def = nil
+		default:
+			return nil, err
+		}
 	}
-
-	startReq := service.StartFlowRequest{
-		Definition: def,
-		Purpose:    purpose,
+	if def == nil {
+		def, err = h.flowService.Resolve(ctx, resolveReq)
+		// A request that forbids a page gets its answer at its redirect URI
+		// even when no flow can start for it (ADR 081 §8): Start refuses it
+		// without a definition.
+		noFlow := errors.Is(err, domain.ErrFlowDefinitionNotFound()) || errors.Is(err, domain.ErrFlowDefinitionPurposeMismatch())
+		if noFlow && startReq.AuthRequest != nil && slices.Contains(startReq.AuthRequest.Prompt, domain.AuthRequestPromptNone) {
+			def, err = nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
+	startReq.Definition = def
+	startReq.Purpose = purpose
 	if rawRedirectURI, ok := req.RedirectURI.Get(); ok {
 		// The page a finished sign-in sends the browser to is caller input,
 		// so it must be a page on the origin that sent this request, as an
 		// sso return_target is. Unlike return_target, a request without an
 		// Origin header is refused rather than held to the server's own host:
-		// only the page that starts the sign-in may say where it ends. An
-		// authorization request already carries the client's registered
-		// redirect URI, so a caller cannot replace it.
-		if req.AuthRequestID.IsSet() {
-			return nil, domain.ErrRequestInvalid().WithMessage("redirect_uri cannot be sent with auth_request_id")
-		}
+		// only the page that starts the sign-in may say where it ends.
 		requestOrigin := ""
 		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
 			requestOrigin = o.Scheme + "://" + o.Host
@@ -98,15 +168,6 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		s := redirectURI.String()
 		startReq.RedirectURI = &s
 	}
-	if id, ok := req.AuthRequestID.Get(); ok {
-		startReq.AuthRequestID = &id
-		// The request is answered only from the browser that started it, on
-		// the origin it was sent to: the service compares both.
-		startReq.AuthRequestBinding = authRequestBinding(ctx, id)
-		if o, ok := params.Origin.Get(); ok && o.Scheme != "" && o.Host != "" {
-			startReq.Origin = o.Scheme + "://" + o.Host
-		}
-	}
 	sessionID, err := h.provenSessionID(ctx, string(req.ProjectID),
 		req.SessionID.Or(""), string(req.SessionToken.Or("")),
 		domain.ErrRequestInvalid)
@@ -126,6 +187,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		bindFlowRequest(ctx, result.State)
 	}
 
+	// A flow that ends as it starts, an authorization request answered
+	// without a sign-in, leaves no state behind to continue.
+	if result.Step != nil && result.Step.Complete != nil {
+		return &api.FlowResponseHeaders{
+			CacheControl: api.NewOptString(sessionStateCacheControl),
+			Response:     h.buildFlowResponse(ctx, result, true),
+		}, nil
+	}
 	cookieValue, err := h.sealState(ctx, result.State)
 	if err != nil {
 		return nil, err
@@ -133,7 +202,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 
 	resp := h.buildFlowResponse(ctx, result, false)
 	return &api.FlowResponseHeaders{
-		SetCookie:    []string{flowSetCookie(ctx, cookieValue, false)},
+		SetCookie:    startFlowSetCookies(ctx, result.State.ID, cookieValue),
 		CacheControl: api.NewOptString(sessionStateCacheControl),
 		Response:     resp,
 	}, nil
@@ -148,7 +217,7 @@ func bindFlowRequest(ctx context.Context, state *flowengine.State) {
 }
 
 func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest, params api.SubmitFlowStepParams) (api.SubmitFlowStepRes, error) {
-	state, err := h.openState(ctx, params.Zflow)
+	state, err := h.openState(ctx, FlowCookie(ctx, params.FlowID))
 	if err != nil {
 		return nil, normalizeFlowError(err)
 	}
@@ -286,16 +355,16 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	if result.Step != nil && result.Step.Error != nil {
 		logFlowStepFailure(ctx, state.ProjectID, result.Step)
 		return &api.SubmitFlowStepBadRequestHeaders{
-			SetCookie:    []string{flowSetCookie(ctx, cookieValue, false)},
+			SetCookie:    continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, false),
 			CacheControl: api.NewOptString(sessionStateCacheControl),
 			Response:     api.NewFlowResponseSubmitFlowStepBadRequest(flowResp),
 		}, nil
 	}
 
-	// _zflow stays first: the generated client reads only the first
+	// The flow cookie stays first: the generated client reads only the first
 	// Set-Cookie line. The redirect step adds the binding cookie the callback
 	// checks.
-	cookies := []string{flowSetCookie(ctx, cookieValue, terminal)}
+	cookies := continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, terminal)
 	if result.SSOBindingNonce != "" {
 		cookies = append(cookies, ssoBindingSetCookie(ctx, result.SSOBindingNonce))
 	}
@@ -307,7 +376,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 }
 
 func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams) (api.GetFlowStepRes, error) {
-	state, err := h.openState(ctx, params.Zflow)
+	state, err := h.openState(ctx, FlowCookie(ctx, params.FlowID))
 	if err != nil {
 		return mapFlowGetError(ctx, err)
 	}
@@ -339,13 +408,13 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	var setCookie []string
 	switch {
 	case terminal:
-		setCookie = []string{flowSetCookie(ctx, "", true)}
+		setCookie = continueFlowSetCookies(ctx, state.ID, result.State.ID, "", true)
 	case result.Reseal:
 		cookieValue, err := h.sealState(ctx, result.State)
 		if err != nil {
 			return nil, err
 		}
-		setCookie = []string{flowSetCookie(ctx, cookieValue, false)}
+		setCookie = continueFlowSetCookies(ctx, state.ID, result.State.ID, cookieValue, false)
 	}
 	// A render can end on an error key too: a parked ceremony failure, or a
 	// provider the engine could not route.
@@ -419,29 +488,6 @@ func (h *Handler) sealState(ctx context.Context, state *flowengine.State) (strin
 	return cookieCrypter.Encrypt(string(payload))
 }
 
-func flowSetCookie(ctx context.Context, value string, clear bool) string {
-	c := &http.Cookie{
-		Name:     flowCookieName,
-		HttpOnly: true,
-		// Secure follows the request scheme so Safari can keep the cookie on
-		// http://localhost (see cookieSecureFromContext).
-		Secure:   cookieSecureFromContext(ctx),
-		SameSite: http.SameSiteStrictMode,
-		// Path=/ ensures that each Set-Cookie replaces the previous one in
-		// the browser's cookie jar rather than accumulating — without an
-		// explicit path the browser derives the path from the request URI,
-		// which differs across /flows and /flows/{flow_id}/submit endpoints.
-		Path: "/",
-	}
-	if clear {
-		c.MaxAge = -1 // emits "Max-Age=0", instructing browsers to delete
-		return c.String()
-	}
-	c.Value = value
-	c.MaxAge = flowCookieMaxAgeSeconds
-	return c.String()
-}
-
 // buildFlowResponse assembles the wire response for a flow step. Branding is
 // the revision the request's release pins (ADR 040).
 func (h *Handler) buildFlowResponse(ctx context.Context, result flowengine.StepResult, terminal bool) api.FlowResponse {
@@ -459,6 +505,16 @@ func (h *Handler) buildFlowResponse(ctx context.Context, result flowengine.StepR
 	if terminal && result.HandoffToken != "" {
 		resp.HandoffToken = api.NewOptString(result.HandoffToken)
 		resp.HandoffTokenExpiresAt = api.NewOptDateTime(result.HandoffTokenExpiresAt)
+	}
+	if c := result.State.RequestingClient; c != nil {
+		client := api.FlowClient{ClientID: c.ID, Name: c.Name, RedirectHost: c.RedirectHost, FirstParty: c.FirstParty}
+		if c.ApplicationID != "" {
+			client.ApplicationID = api.NewOptString(c.ApplicationID)
+		}
+		if c.DocumentHost != "" {
+			client.DocumentHost = api.NewOptString(c.DocumentHost)
+		}
+		resp.Client = api.NewOptFlowClient(client)
 	}
 	return resp
 }

@@ -4,28 +4,63 @@ description: The rules Zitadel checks before an operation runs, what applies wit
 ---
 
 A policy holds the rules Zitadel checks before an operation runs. A project has
-at most one policy per operation. `zitadel setup` writes two:
+at most one policy of each name. `zitadel setup` writes two:
 
-- The password policy, for `auth.factor.password.set`, the operation that sets
-  a password. It decides how long a new password must be.
+- The password policy, `password`, checked whenever a password is set.
+  It decides how long a new password must be.
   [Set the password policy](/docs/guides/password-policy) has its settings.
-- The sign-up policy, for `user.create`, checked before a sign-up in your login
+- The sign-up policy, `sign_up`, checked before a sign-up in your login
   creates a user. It names the challenge a sign-up must solve.
 
-A policy is a file in your repository, `.zitadel/policies/<operation>.json`,
+A policy is a file in your repository, `.zitadel/policies/<policy>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
 
-A third operation has a policy that `setup` does not write: `auth.client.admit`
+A third policy is one that `setup` does not write: `client_admission`
 names the hosts whose OAuth clients an authorization server admits without
 registration, by their client ID metadata document. No project's own issuer
 admits such clients yet, so the file changes nothing in your project. On a
 server you run yourself, its setting `oauth.client_document_hosts` writes this
 policy for the server's own API and MCP endpoint.
 
+Two more policies are ones that `setup` does not write. `authentication` sets
+what a session has to prove, with the setting `mfa_enabled`.
+`factor_enrollment` sets how a user enrolls an authentication method, with the
+settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
+accepts and deploys both files, but does not evaluate them yet. They do not
+change a sign-in or an enrollment in your project.
+
+With `"mfa_enabled": true`, Zitadel refuses a
+[release](/docs/concepts/releases-and-deployments) unless all of these hold:
+
+- The `factor_enrollment` policy sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` also enables
+  `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
+  meets `mfa_enabled` so far.
+- Every flow of a checked schema offers a passkey. Its `login` purpose, if it
+  has one, reaches a step with a `passkey` action. Its `register` purpose, if
+  it has one, reaches a step with a `passkey_register` action. When the flow
+  has both purposes, a step that one purpose reaches only by changing to the
+  other does not count. Under `login`, a step reached only through
+  `user_already_exists` does not count either. A flow without one of the two
+  purposes is still checked for it when a step routes `user_already_exists`
+  (to sign-in), or `user_not_found` or `sso_user_not_found` (to sign-up). The
+  check then starts at the step that the transition points to. A purpose that
+  reaches only steps with `complete` is not checked.
+
+The error shows the policy, the schema or the flow to change. Set
+`first_enrollment`, or enable `passkey` in the schema's `x-auth-methods`, and
+deploy again. For a flow, the error lists the steps that count.
+
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa_enabled": true`. Add a `passkey` action to a sign-in step and a
+`passkey_register` action to a sign-up step, as
+[Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) shows, and
+deploy again.
+
 ## Defaults
 
 Every setting of a policy is optional, and a setting left out is off. What
-Zitadel does without a setting depends on the operation:
+Zitadel does without a setting depends on the policy:
 
 - The password policy has no defaults: what the file sets is what applies. With
   no file, or with `"config": {}`, only Zitadel's fixed limits apply: a
@@ -44,7 +79,7 @@ which release a request is checked against, and what a rollback brings back.
 ## Tests
 
 A policy test is a file of cases beside the policy,
-`.zitadel/policies/<operation>.test.json`. Each case is an input to the
+`.zitadel/policies/<policy>.test.json`. Each case is an input to the
 operation and the decision you expect. Zitadel evaluates each case with the
 operation's own check, exactly as a real call would be checked, and stores and
 changes nothing.

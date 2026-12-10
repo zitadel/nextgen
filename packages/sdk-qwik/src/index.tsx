@@ -46,6 +46,38 @@ import type { ZitadelWidgetAttributes } from "./types.js";
  */
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
+
+export { sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-core/session";
+export { useSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export { useUser } from "./hooks/user.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "./hooks/me.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 export type {
   ZitadelFlowPurpose,
   ZitadelFlowStep,
@@ -231,8 +263,8 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
  */
 function bindLoginConfig(el: ZitadelLoginElement, props: ZitadelLoginProps): void {
   setProp(el, "project", props.project);
-  setProp(el, "projectId", props.projectId);
-  setProp(el, "proxyPath", proxyPathAttr(props.proxyPath));
+  setProp(el, "projectId", props.project?.projectId ?? props.projectId);
+  setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "purpose", props.purpose ?? "login");
   setProp(el, "flowName", props.flowName);
   setProp(el, "postSignInUrl", props.postSignInUrl);
@@ -261,8 +293,8 @@ function bindLoginConfig(el: ZitadelLoginElement, props: ZitadelLoginProps): voi
  */
 function bindLogoutConfig(el: ZitadelLogoutElement, props: ZitadelLogoutProps): void {
   setProp(el, "project", props.project);
-  setProp(el, "projectId", props.projectId);
-  setProp(el, "proxyPath", proxyPathAttr(props.proxyPath));
+  setProp(el, "projectId", props.project?.projectId ?? props.projectId);
+  setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "theme", props.theme);
 }
@@ -277,8 +309,8 @@ function bindLogoutConfig(el: ZitadelLogoutElement, props: ZitadelLogoutProps): 
  */
 function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps): void {
   setProp(el, "project", props.project);
-  setProp(el, "projectId", props.projectId);
-  setProp(el, "proxyPath", proxyPathAttr(props.proxyPath));
+  setProp(el, "projectId", props.project?.projectId ?? props.projectId);
+  setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "heading", props.heading);
   setProp(el, "logoutLabel", props.logoutLabel);

@@ -977,3 +977,42 @@ func (c *MockAuthRequestServiceDenyCall) DoAndReturn(f func(context.Context, flo
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
+
+// Refuse mocks base method.
+func (m *MockAuthRequestService) Refuse(ctx context.Context, in flowengine.AuthRequestInput, refusal string) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Refuse", ctx, in, refusal)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Refuse indicates an expected call of Refuse.
+func (mr *MockAuthRequestServiceMockRecorder) Refuse(ctx, in, refusal any) *MockAuthRequestServiceRefuseCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refuse", reflect.TypeOf((*MockAuthRequestService)(nil).Refuse), ctx, in, refusal)
+	return &MockAuthRequestServiceRefuseCall{Call: call}
+}
+
+// MockAuthRequestServiceRefuseCall wrap *gomock.Call
+type MockAuthRequestServiceRefuseCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthRequestServiceRefuseCall) Return(redirectURI string, err error) *MockAuthRequestServiceRefuseCall {
+	c.Call = c.Call.Return(redirectURI, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthRequestServiceRefuseCall) Do(f func(context.Context, flowengine.AuthRequestInput, string) (string, error)) *MockAuthRequestServiceRefuseCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthRequestServiceRefuseCall) DoAndReturn(f func(context.Context, flowengine.AuthRequestInput, string) (string, error)) *MockAuthRequestServiceRefuseCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}

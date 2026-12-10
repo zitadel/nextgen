@@ -80,15 +80,13 @@ func TestSignupGate_PendingPasskeyRegistration(t *testing.T) {
 			}
 			w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 			state := &flowengine.State{
-				ID:            "flow-1",
-				ProjectID:     testProjectID,
-				UserSchemaURL: defaultSchemaURL,
-				Progress: flowengine.Progress{
-					DefinitionID:   def.ID,
-					Purpose:        domain.FlowDefinitionPurposeLogin,
-					CurrentPurpose: domain.FlowDefinitionPurposeLogin,
-					CurrentStep:    "register",
-				},
+				ID:               "flow-1",
+				ProjectID:        testProjectID,
+				UserSchemaURL:    defaultSchemaURL,
+				DefinitionID:     def.ID,
+				Purpose:          domain.FlowDefinitionPurposeLogin,
+				CurrentPurpose:   domain.FlowDefinitionPurposeLogin,
+				CurrentStep:      "register",
 				PendingChallenge: tc.pending,
 				AuthAttemptID:    "attempt-1",
 			}
@@ -157,15 +155,13 @@ func TestSignupGate_EarlierRegistrationReadsNoAttempt(t *testing.T) {
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
 	state := &flowengine.State{
-		ID:            "flow-1",
-		ProjectID:     testProjectID,
-		UserSchemaURL: defaultSchemaURL,
-		Progress: flowengine.Progress{
-			DefinitionID:   def.ID,
-			Purpose:        domain.FlowDefinitionPurposeLogin,
-			CurrentPurpose: domain.FlowDefinitionPurposeLogin,
-			CurrentStep:    "register",
-		},
+		ID:             "flow-1",
+		ProjectID:      testProjectID,
+		UserSchemaURL:  defaultSchemaURL,
+		DefinitionID:   def.ID,
+		Purpose:        domain.FlowDefinitionPurposeLogin,
+		CurrentPurpose: domain.FlowDefinitionPurposeLogin,
+		CurrentStep:    "register",
 		PendingChallenge: &flowengine.PendingChallenge{
 			ID:          "reg-1",
 			Method:      flowengine.ChallengeMethodPasskeyRegister,

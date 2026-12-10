@@ -40,7 +40,6 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
     mode: "deploy",
     dryRun: false,
     json: true,
-    color: false,
     config,
     store,
     referenced:

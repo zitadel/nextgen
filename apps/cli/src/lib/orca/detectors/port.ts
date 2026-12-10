@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { File, type Folder } from "@/lib/folder";
 
 import type { PackageJson } from "./package-json";
 
@@ -10,18 +11,18 @@ import type { PackageJson } from "./package-json";
 export const DEFAULT_DEV_PORT = 3000;
 
 /**
- * Determines the local dev-server port for `cwd`. The `dev` script is the most
+ * Determines the local dev-server port for a folder. The `dev` script is the most
  * authoritative source, then a `PORT` declaration in an env file, falling back
  * to {@link DEFAULT_DEV_PORT}. Used to derive the local issuer URL.
  */
-export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<number> {
+export async function detectDevPort(folder: Folder, pkg: PackageJson): Promise<number> {
   const dev = pkg.scripts?.dev;
   const fromScript = typeof dev === "string" ? extractPort(dev) : undefined;
   if (fromScript) {
     return fromScript;
   }
 
-  const fromEnvFile = await portFromEnvFile(cwd);
+  const fromEnvFile = await portFromEnvFile(folder);
   if (fromEnvFile) {
     return fromEnvFile;
   }
@@ -29,10 +30,16 @@ export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<numb
   return DEFAULT_DEV_PORT;
 }
 
-async function portFromEnvFile(cwd: string): Promise<number | undefined> {
+/**
+ * The `PORT` a project sets in `.env.local`, or else in `.env`.
+ *
+ * @param folder - The project folder.
+ * @returns The port, or `undefined` when neither file sets one.
+ */
+async function portFromEnvFile(folder: Folder): Promise<number | undefined> {
   for (const candidate of [".env.local", ".env"]) {
     try {
-      const contents = await readFile(join(cwd, candidate), "utf8");
+      const contents = (await File.of(join(folder.rootDir, candidate)).readIfExists()) ?? "";
       const match = contents.match(/^\s*PORT\s*=\s*(\d+)/m);
       const rawPort = match?.[1];
       if (rawPort) {

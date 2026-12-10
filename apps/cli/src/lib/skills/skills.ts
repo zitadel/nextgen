@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { cp, readdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import * as rosie from "rosie-skills";
 
 import { isCI } from "@/lib/ci";
+import { File, Folder } from "@/lib/folder";
 import type { BoxAction } from "@/lib/ui";
 import { log } from "@/lib/ui";
 import { style } from "@/lib/ui";
@@ -47,15 +47,25 @@ export class Skills {
    *
    * @param packageRoot - The CLI package's directory.
    * @returns The skills' names, sorted.
+   * @throws When the bundle is missing.
    */
   static async bundled(packageRoot: string): Promise<string[]> {
-    const entries = await readdir(Skills.bundleDir(packageRoot), { withFileTypes: true });
+    const bundle = Folder.of(Skills.bundleDir(packageRoot));
+    const names = await bundle.list(".");
+    if (names === undefined) {
+      throw new Error(`The skills bundle was not found at ${Skills.bundleDir(packageRoot)}`);
+    }
+    const entries = await Promise.all(
+      names.map(async (name) => {
+        return { name, entry: await bundle.stat(name) };
+      }),
+    );
     return entries
-      .filter((entry) => {
-        return entry.isDirectory();
+      .filter(({ entry }) => {
+        return entry?.isDirectory === true;
       })
-      .map((entry) => {
-        return entry.name;
+      .map(({ name }) => {
+        return name;
       })
       .sort();
   }
@@ -64,13 +74,15 @@ export class Skills {
    * The project's folders to add the skills to: the shared one, and Claude
    * Code's as well when Claude Code is installed on this machine or the
    * project already has a `.claude/` folder, as one a teammate works on with it
-   * does.
+   * does. A `.claude` that is a link counts too: {@link Skills.add} follows it,
+   * wherever it leads, as the user's own folder.
    *
-   * @param projectDir - The project's directory.
+   * @param folder - The project's folder.
    * @returns The folders, relative to it.
    */
-  static async dirs(projectDir: string): Promise<string[]> {
-    const claude = existsSync(join(projectDir, ".claude")) || (await Skills.claudeCodeInstalled());
+  static async dirs(folder: Folder): Promise<string[]> {
+    const claude =
+      (await folder.stat(".claude")) !== undefined || (await Skills.claudeCodeInstalled());
     return claude ? [Skills.SHARED_DIR, Skills.CLAUDE_DIR] : [Skills.SHARED_DIR];
   }
 
@@ -79,23 +91,34 @@ export class Skills {
    * replacing whatever was there: an older version's copy, or the link
    * `npx skills add` leaves, which is removed rather than followed.
    *
+   * A skills folder is the user's own, so a link on the way to it, such as an
+   * `.agents` folder linked to a shared one out of the project, is followed, as
+   * `npx skills add` follows it. Inside the skills folder nothing leaves it.
+   *
+   * @remarks A cloned repository can commit such a link too, and `add` then
+   *   replaces `<target>/skills/<skill>` wherever the link leads. That risk is
+   *   accepted: only a folder with the skill's own name is replaced, with the
+   *   skill's own files, and refusing the link would break the shared folder a
+   *   monorepo links to on purpose.
+   *
    * @param options - What to add and where.
    * @param options.packageRoot - The CLI package's directory.
-   * @param options.projectDir - The project's directory.
+   * @param options.folder - The project's folder.
    * @param options.skills - The skills to add.
    * @param options.dirs - The folders, relative to the project, to add them to.
+   * @throws When a file is in the way of a skills folder.
    */
   static async add(options: {
     packageRoot: string;
-    projectDir: string;
+    folder: Folder;
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
+    const bundle = Folder.of(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
+      const skills = await Folder.create(join(options.folder.rootDir, dir));
       for (const skill of options.skills) {
-        const target = join(options.projectDir, dir, skill);
-        await rm(target, { recursive: true, force: true });
-        await cp(join(Skills.bundleDir(options.packageRoot), skill), target, { recursive: true });
+        await skills.copyTreeFrom(bundle, skill, skill);
       }
     }
   }
@@ -170,10 +193,12 @@ export class Skills {
       // Created exclusively and before printing: of two concurrent first runs
       // only one gets past `wx`, and an interrupted run never shows the note
       // twice.
-      mkdirSync(dirname(shownPath), { recursive: true });
-      writeFileSync(shownPath, `${JSON.stringify({ date: new Date().toISOString() })}\n`, {
-        flag: "wx",
-      });
+      const folder = await Folder.create(dirname(shownPath));
+      await folder.writeText(
+        basename(shownPath),
+        `${JSON.stringify({ date: new Date().toISOString() })}\n`,
+        { exclusive: true },
+      );
 
       try {
         log.info(
@@ -189,7 +214,7 @@ export class Skills {
         );
       } catch (error) {
         // Not shown after all, so it must not count as shown.
-        unlinkSync(shownPath);
+        await folder.remove(basename(shownPath), { force: true });
         throw error;
       }
     } catch {
@@ -210,7 +235,7 @@ export class Skills {
       return undefined;
     }
     const shownPath = this.shownFile();
-    if (shownPath === undefined || existsSync(shownPath)) {
+    if (shownPath === undefined || (await File.of(shownPath).stat()) !== undefined) {
       return undefined;
     }
     return (await rosie.agents()).some((agent) => {

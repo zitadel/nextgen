@@ -1,8 +1,8 @@
 import { createZitadelClient, IdpService } from "@/lib/backend";
-import { ZitadelRuntime } from "@/lib/server";
 import { isCancellation } from "@/lib/errors";
 import { DEPLOYED_DEPENDENT_RULE } from "@/lib/publish/steps/validate";
 import { Runtime } from "@/lib/runtime";
+import { LocalRuntime } from "@/lib/server";
 import { CONFIG_DIRECTORIES, DiskStore, type Issue, ZitadelConfig } from "@/lib/zitadel";
 
 import { AbstractSanityCheck, type CheckContext, type CheckOutcome } from "./types";
@@ -136,7 +136,7 @@ export class SchemaCheck extends AbstractSanityCheck {
    * @throws When a file cannot be read.
    */
   private async inspect(ctx: CheckContext): Promise<Inspection> {
-    const store = new DiskStore(ctx.cwd);
+    const store = new DiskStore(ctx.folder.rootDir);
     const config = await ZitadelConfig.loadUnchecked(store);
     return {
       store,
@@ -186,11 +186,13 @@ export class SchemaCheck extends AbstractSanityCheck {
    */
   private async deployedConnections(ctx: CheckContext): Promise<ReadonlySet<string> | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
-      const server = (await Project.at(ctx.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
+      const secret = await Project.at(ctx.folder).secret();
       const client = createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: server,
+        baseUrl: await LocalRuntime.addressFor(
+          ctx.folder.rootDir,
+          await Project.at(ctx.folder).server(),
+        ),
         token: secret.data.project_secret,
         signal: ctx.signal,
       });

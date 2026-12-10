@@ -1,8 +1,38 @@
 import { describe, expect, it } from "vitest";
 
+import { ZitadelError } from "@/lib/errors";
 import { envTemplate, envVarsEdit } from "@/lib/orca/patchers/rule/sveltekit/env-vars";
+import { thrownBy } from "@tests/helpers/thrown-value";
 
 const NAMES = ["ZITADEL_URL", "ZITADEL_PROJECT_SECRET", "ZITADEL_PROJECT_ID"];
+
+/**
+ * Declarations of the project's service key that SvelteKit would serve to the
+ * browser, because the entry is marked `public`.
+ */
+const PUBLIC_SECRETS = [
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: true, static: true } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: true } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: exposed } });\n",
+  "export const variables = { ZITADEL_URL: {}, ZITADEL_PROJECT_SECRET: { public: true }, ZITADEL_PROJECT_ID: {} };\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: false, public: true } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: true, public: false } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: undefined } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: false }, ZITADEL_PROJECT_SECRET: { public: true } });\n",
+];
+
+/**
+ * Declarations of the project's service key whose options the CLI cannot read in
+ * full, so it cannot confirm they keep the key private.
+ */
+const UNREADABLE_SECRETS = [
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: exposed });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { ...exposed } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: buildOptions() });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET });\n",
+  "export const variables = defineEnvVars({ ...shared, ZITADEL_PROJECT_SECRET: { public: false } });\n",
+  "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: false }, ...shared });\n",
+];
 
 describe("envTemplate", () => {
   it.each(NAMES)("declares %s", (name) => {
@@ -88,6 +118,46 @@ describe("envVarsEdit", () => {
 
     expect(result).toContain("\tA: {},\r\n\tZITADEL_URL: ");
     expect(result.replace(/\r\n/g, "")).not.toContain("\n");
+  });
+
+  it.each(PUBLIC_SECRETS)(
+    "refuses to fill a file that makes the service key public: %s",
+    (source) => {
+      const error = thrownBy(() => {
+        return edit(source);
+      });
+
+      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toMatchObject({ code: "E_VALIDATION" });
+    },
+  );
+
+  it.each(UNREADABLE_SECRETS)(
+    "refuses a service key declaration the CLI cannot read in full: %s",
+    (source) => {
+      const error = thrownBy(() => {
+        return edit(source);
+      });
+
+      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toMatchObject({ code: "E_VALIDATION" });
+    },
+  );
+
+  it("fills a file that keeps the service key private by saying so", () => {
+    const source =
+      "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: false } });\n";
+
+    expect(edit(source)).toMatch(/ZITADEL_PROJECT_SECRET: \{ public: false \}, ZITADEL_URL: /);
+  });
+
+  it("fills a file whose duplicate public keys are all false", () => {
+    const source =
+      "export const variables = defineEnvVars({ ZITADEL_PROJECT_SECRET: { public: false, public: false } });\n";
+
+    expect(edit(source)).toMatch(
+      /ZITADEL_PROJECT_SECRET: \{ public: false, public: false \}, ZITADEL_URL: /,
+    );
   });
 
   it("refuses a file that exports no variables", () => {

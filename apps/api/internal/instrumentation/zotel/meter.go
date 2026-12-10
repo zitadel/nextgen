@@ -2,7 +2,10 @@ package zotel
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	google "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric"
 	"github.com/ogen-go/ogen/otelogen"
@@ -61,7 +64,10 @@ var otelhttpAttributes = []attribute.Key{
 //     operation id, method, route template and status code.
 //   - otelhttp, were it ever put in front of a handler, keeps the same.
 //   - each catalogued instrument keeps the attributes its entry declares.
-func MeterViews() []sdkmetric.View {
+//   - an instrument named in drop records nothing and exports nothing, and
+//     reports itself disabled, so code that checks first can skip the work
+//     of measuring it.
+func MeterViews(drop ...string) []sdkmetric.View {
 	views := []sdkmetric.View{
 		allowAttributes(instrumentation.Scope{Name: otelogen.Name}, "", ogenAttributes),
 		allowAttributes(instrumentation.Scope{Name: otelhttp.ScopeName}, "", otelhttpAttributes),
@@ -69,7 +75,68 @@ func MeterViews() []sdkmetric.View {
 	for _, in := range metrics.Catalogue() {
 		views = append(views, allowAttributes(instrumentation.Scope{Name: metrics.ScopeName}, in.Name, in.AttributeKeys()))
 	}
-	return views
+	if len(drop) == 0 {
+		return views
+	}
+	return dropViews(views, drop)
+}
+
+// dropViews makes the instruments named in drop record nothing. Every view
+// that matches an instrument adds a stream of its own, so the views above
+// must skip a dropped instrument: otherwise ogen's scope-wide view would
+// still export it beside the drop.
+func dropViews(views []sdkmetric.View, drop []string) []sdkmetric.View {
+	dropped := make(map[string]bool, len(drop))
+	for _, name := range drop {
+		dropped[name] = true
+	}
+	out := make([]sdkmetric.View, 0, len(views)+1)
+	for _, view := range views {
+		out = append(out, func(i sdkmetric.Instrument) (sdkmetric.Stream, bool) {
+			if dropped[i.Name] {
+				return sdkmetric.Stream{}, false
+			}
+			return view(i)
+		})
+	}
+	return append(out, func(i sdkmetric.Instrument) (sdkmetric.Stream, bool) {
+		if !dropped[i.Name] {
+			return sdkmetric.Stream{}, false
+		}
+		return sdkmetric.Stream{Name: i.Name, Description: i.Description, Unit: i.Unit, Aggregation: sdkmetric.AggregationDrop{}}, true
+	})
+}
+
+// DroppableInstruments are the instrument names drop accepts: the
+// catalogue's and the API's request instruments.
+func DroppableInstruments() []string {
+	names := []string{otelogen.ServerRequestCount, otelogen.ServerErrorsCount, otelogen.ServerDuration}
+	for _, in := range metrics.Catalogue() {
+		names = append(names, in.Name)
+	}
+	return names
+}
+
+// normalizeDrop trims each name and leaves out empty ones, so "a, b" and a
+// trailing comma in the environment mean what they look like.
+func normalizeDrop(drop []string) []string {
+	out := make([]string, 0, len(drop))
+	for _, name := range drop {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func checkDrop(drop []string) error {
+	known := DroppableInstruments()
+	for _, name := range drop {
+		if !slices.Contains(known, name) {
+			return fmt.Errorf("instrumentation.metric.drop: unknown instrument %q; known instruments: %s", name, strings.Join(known, ", "))
+		}
+	}
+	return nil
 }
 
 func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.Key) sdkmetric.View {
@@ -80,14 +147,22 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 }
 
 // NewMeterProvider builds the server's meter provider: the resource, the
-// views and the exporter the config selects.
+// views and the exporter the config selects. The instruments named in drop
+// record nothing; a name that is not an instrument of the server is an error.
 //
 // The series bound is the SDK's cardinality limit, left at its default (2000
 // series per instrument, OTEL_GO_X_CARDINALITY_LIMIT to change it): past it,
 // a new attribute combination is aggregated into one overflow series
 // (`otel.metric.overflow=true`), so an attribute that unexpectedly follows
 // the data costs one series, not one per value.
-func NewMeterProvider(ctx context.Context, cfg ExporterConfig, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
+//
+// The readers in extra read the provider beside the exporter's, through the
+// same views.
+func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource, extra ...sdkmetric.Reader) (_ *sdkmetric.MeterProvider, err error) {
+	drop = normalizeDrop(drop)
+	if err := checkDrop(drop); err != nil {
+		return nil, err
+	}
 	readerOption, err := cfg.metrics(ctx)
 	if err != nil {
 		return nil, err
@@ -95,13 +170,40 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, resource *resourc
 
 	opts := []sdkmetric.Option{
 		sdkmetric.WithResource(resource),
-		sdkmetric.WithView(MeterViews()...),
+		sdkmetric.WithView(MeterViews(drop...)...),
 	}
 	if readerOption != nil {
 		opts = append(opts, readerOption)
 	}
+	for _, reader := range extra {
+		opts = append(opts, sdkmetric.WithReader(reader))
+	}
 	meterProvider := sdkmetric.NewMeterProvider(opts...)
 	return meterProvider, nil
+}
+
+// ExportsMetrics reports whether cfg sends the meter provider's metrics
+// anywhere: any type but none, and auto only while the OTEL environment
+// names a metrics exporter (see metrics).
+func (cfg ExporterConfig) ExportsMetrics() bool {
+	switch cfg.Type {
+	case ExporterTypeUnspecified, ExporterTypeNone:
+		return false
+	case ExporterTypeAuto:
+		return autoMetricsConfigured() && os.Getenv("OTEL_METRICS_EXPORTER") != "none"
+	default:
+		return true
+	}
+}
+
+// autoMetricsConfigured is the guard of the auto exporter type: whether the
+// environment intentionally configures OTEL metric export.
+func autoMetricsConfigured() bool {
+	return os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != ""
 }
 
 func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err error) {
@@ -120,11 +222,7 @@ func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err 
 		// cover every possible OTLP env var (e.g. OTEL_EXPORTER_OTLP_HEADERS or
 		// OTEL_EXPORTER_OTLP_CERTIFICATE on their own), but those vars are
 		// meaningless without an endpoint or exporter type being set too.
-		if os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != "" {
+		if autoMetricsConfigured() {
 			var reader sdkmetric.Reader
 			reader, err = autoexport.NewMetricReader(ctx)
 			if err == nil && !autoexport.IsNoneMetricReader(reader) {
@@ -190,7 +288,7 @@ func metricGrpcOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option
 }
 
 func metricHttpOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option, error) {
-	var httpOpts []otlpmetrichttp.Option
+	httpOpts := []otlpmetrichttp.Option{otlpmetrichttp.WithHTTPClient(exportClient("METRICS"))}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlpmetrichttp.WithEndpoint(cfg.Endpoint))
 	}

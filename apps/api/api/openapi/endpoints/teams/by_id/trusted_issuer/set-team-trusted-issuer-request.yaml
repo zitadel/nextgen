@@ -1,0 +1,23 @@
+type: object
+description: The issuer a team trusts.
+additionalProperties: false
+required:
+  - issuer
+properties:
+  issuer:
+    type: string
+    maxLength: 512
+    pattern: ^https://[^\s?#]+$
+    x-zitadel-pattern-message: "must be an https URL without query or fragment"
+    description: |
+      The `iss` of the assertions, an `https` URL matched as an exact
+      string, such as `https://identity.anthropic.com/issuers/<id>` from
+      Claude's admin settings. Its keys are read from
+      `<issuer>/.well-known/openid-configuration`.
+  enabled:
+    type: boolean
+    default: true
+    description: |
+      Whether its assertions are accepted. Turning it off revokes the
+      team's delegations (reason `issuer_disabled`) and frees the issuer
+      for another team of the project.

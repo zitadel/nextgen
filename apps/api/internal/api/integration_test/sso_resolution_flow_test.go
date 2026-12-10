@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -42,6 +42,7 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	t.Helper()
 	f := newIdpFixture(t)
 	created := f.create(t, connection)
+	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(defaultSchemaURL()),
@@ -91,7 +92,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 
 func (f *ssoResolutionFixture) getStep(t *testing.T, flow ssoFlow) api.GetFlowStepRes {
 	t.Helper()
-	resp, err := f.client.GetFlowStep(t.Context(), api.GetFlowStepParams{FlowID: flow.id, Zflow: flow.zflow})
+	resp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), api.GetFlowStepParams{FlowID: flow.id})
 	require.NoError(t, err)
 	return resp
 }
@@ -144,7 +145,7 @@ func (f *ssoResolutionFixture) publishRevisionedSchema(t *testing.T, n int) stri
 		"objectType":     ssoRevisionedObjectType,
 		"type":           "object",
 		"x-identifier":   "email",
-		"x-auth-methods": map[string]any{"password": map[string]any{"enabled": true}},
+		"x-auth-methods": map[string]any{"password": map[string]any{"enabled": true}, "sso": map[string]any{"enabled": true, "providers": []string{"google"}}},
 		"properties":     properties,
 	})
 	require.NoError(t, err)
@@ -299,12 +300,12 @@ func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
 	parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true})
 	requireAuthenticated(t, f.getStep(t, flow))
 
-	resp, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"alice@example.com"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flow.id, Zflow: flow.zflow})
+	}, api.SubmitFlowStepParams{FlowID: flow.id})
 	require.NoError(t, err)
 	require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
 	assert.Equal(t, "flow.restart_required", string(resp.(*api.ErrorDetails).Code))
@@ -593,7 +594,7 @@ func TestSSOResolutionAutoCreateCreatesUserAndLinkAtomically(t *testing.T) {
 
 	user, err := f.userByEmail(t, email)
 	require.NoError(t, err)
-	assert.Equal(t, defaultSchemaURL(), user.SchemaURL)
+	assert.Equal(t, ssoHumanUserSchemaURL, user.SchemaURL)
 	link, err := f.linkFor(t, "sub-new")
 	require.NoError(t, err)
 	assert.Equal(t, user.ID, link.UserID)

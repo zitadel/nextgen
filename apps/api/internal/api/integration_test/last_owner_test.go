@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -12,6 +12,8 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -153,6 +155,51 @@ func TestLastProjectOwner(t *testing.T) {
 		assert.Equal(t, 1, removed)
 		assert.Equal(t, 1, refused)
 		assert.Equal(t, 1, active)
+	})
+
+	t.Run("identical removals at once write one event", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		for _, member := range []string{userID, platformMember(t, f.platform.ID)} {
+			addTeamMember(t, f.platformClient, team.ID, member)
+		}
+		// Each removal locks the owned project after reading the membership, so the requests overlap there.
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		var wg sync.WaitGroup
+		responses := make([]api.DeleteTeamMembershipRes, 8)
+		for i := range responses {
+			wg.Go(func() {
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				assert.NoError(t, err)
+				responses[i] = resp
+			})
+		}
+		wg.Wait()
+		for _, resp := range responses {
+			assert.IsType(t, &api.DeleteTeamMembershipNoContent{}, resp, helpers.MustMarshal(t, resp))
+		}
+
+		opts := events.ListOptions(f.platform.ID, 100)
+		opts.Filter = database.And(opts.Filter,
+			database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeTeamMembershipUpdated)),
+			database.Equal(database.Col(domain.EventFieldEntityID), team.ID),
+			database.Equal(database.Col(domain.EventFieldUserID), userID),
+		)
+		page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+		require.NoError(t, err)
+		var removedEvents int
+		for _, ev := range page.Items {
+			var payload domain.TeamMembershipUpdatedPayload
+			require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+			if payload.Status == domain.MembershipStatusRemoved.String() {
+				removedEvents++
+			}
+		}
+		assert.Equal(t, 1, removedEvents)
 	})
 
 	t.Run("deleting an owning team stays team.owns_project", func(t *testing.T) {

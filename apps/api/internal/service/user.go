@@ -34,6 +34,9 @@ const (
 type CreateUserInput struct {
 	ProjectID string
 	TeamID    *string
+	// LifecycleOwnerTeamID makes that team the owner of the user's lifecycle
+	// and the user a member of it (ADR 024); nil creates a self-owned user.
+	LifecycleOwnerTeamID *string
 	// SchemaURL names the schema Attributes is validated against.
 	SchemaURL string
 	// Attributes is the schema-defined content only, without envelope fields.
@@ -279,6 +282,9 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 		if setPassword, ok := action.(*SetPasswordUserAction); ok {
 			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
+		if deleteUser, ok := action.(*DeleteUserAction); ok {
+			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -303,13 +309,15 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 }
 
 func emitUserCreateFailedBestEffort(ctx context.Context, stmts AllStatements, projectID string, unique *database.UniqueError) {
-	_ = audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreateFailed,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  projectID,
 		EntityType: "user",
 		Payload:    domain.UserCreateFailedPayload{KeyName: unique.Constraint()},
-	})
+	}); err != nil {
+		slog.WarnContext(ctx, "failed to emit user.create.failed", slog.String("project_id", projectID), slog.Any("error", err))
+	}
 }
 
 func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ *domain.User, err error) {
@@ -318,15 +326,6 @@ func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ 
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
-		// The project's access check ran first, so the one reference a
-		// create can miss is the team: a membership's team is one of the
-		// user's own project, which the cover check relies on (ADR 094 §7).
-		// Spanner can report it at commit, so it is read here, not at the
-		// insert.
-		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok && input.TeamID != nil {
-			return nil, domain.ErrUserInvalid().WithParent(err).
-				WithMessage("team_id names no team of this project. Use the id of a team of the project the user is created in.")
-		}
 		unique, ok := errors.AsType[*database.UniqueError](err)
 		if !ok {
 			return nil, err
@@ -1162,8 +1161,8 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 
 	action := NewSetUserPasswordAction(input, s.hashers, s.passwords)
 	// A password set for the person by someone else is how they get back an
-	// account they lost: what they consented to before ends with it.
-	return s.ApplyActions(ctx, action, &endConsentsAction{ProjectID: input.ProjectID, UserID: input.UserID})
+	// account they lost: every client connected before ends with it.
+	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1269,9 +1268,10 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 
 	o.schemaJSON = schemaEntity.Schema
 	o.CreateUser, err = domain.NewCreateUser(domain.CreateUserParams{
-		ProjectID: o.ProjectID,
-		TeamID:    o.TeamID,
-		ID:        o.ID,
+		ProjectID:            o.ProjectID,
+		TeamID:               o.TeamID,
+		LifecycleOwnerTeamID: o.LifecycleOwnerTeamID,
+		ID:                   o.ID,
 		// The row that was found, which can sit under another built-in base
 		// than the one the caller named (domain.BuiltinSchemaBases).
 		SchemaURL:  schemaEntity.URL,
@@ -1286,11 +1286,34 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 }
 
 func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	// A deactivated team has already deactivated the users it owned and
+	// removed its members (ADR 024), so it takes on no new one. The lock keeps
+	// the team active until this user is committed: a deactivation that
+	// overlaps either waits and then reaches this user too, or is waited for
+	// and refuses the create. The owning team is always the membership team
+	// ([domain.NewCreateUser]), so one lock covers both.
+	ownerTeamID := ""
+	if owner := o.CreateUser.LifecycleOwnerTeamID; owner != nil {
+		ownerTeamID = *owner
+	}
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		if err := stmts.LockActiveTeam(ctx, o.CreateUser.ProjectID, *team); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+				return err
+			}
+			if ownerTeamID != "" {
+				return domain.ErrUserInvalid().
+					WithMessage("lifecycle_owner_team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+			}
+			return domain.ErrUserInvalid().
+				WithMessage("team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+		}
+	}
 	if err := applyCreateUser(ctx, stmts, o.CreateUser); err != nil {
 		return err
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.CreateUser.ProjectID,
@@ -1298,11 +1321,20 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.CreateUser.ID,
 		UserID:     o.CreateUser.ID,
 		Payload: domain.UserCreatedPayload{
-			SchemaID:      o.CreateUser.SchemaURL,
-			AttributeKeys: attrKeys,
-			Attributes:    attrValues,
+			SchemaID:             o.CreateUser.SchemaURL,
+			AttributeKeys:        attrKeys,
+			Attributes:           attrValues,
+			LifecycleOwnerTeamID: ownerTeamID,
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	// The create inserted the user's membership of the team it names, which
+	// is recorded as adding them to it would be.
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		return emitMembershipUpdated(ctx, stmts, o.CreateUser.ProjectID, *team, o.CreateUser.ID, domain.MembershipStatusActive)
+	}
+	return nil
 }
 
 func applyCreateUser(ctx context.Context, stmts UserStatements, user *domain.CreateUser) error {
@@ -1467,6 +1499,10 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		return domain.ErrInternal(err).WithMessage("failed to patch user in the database")
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
+	var movedTo string
+	if o.patch.SchemaURL != o.current.SchemaURL {
+		movedTo = o.patch.SchemaURL
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserUpdated,
 		Category:   domain.EventCategoryEntity,
@@ -1475,6 +1511,7 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 		Payload: domain.UserUpdatedPayload{
+			SchemaID:      movedTo,
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
 		},
@@ -1601,69 +1638,6 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 		return domain.ErrUserConflict()
 	}
 	return nil
-}
-
-// ---- Delete ACTION -------------------------------------------------------------
-
-type DeleteUserAction struct {
-	DeleteUserInput
-}
-
-func NewDeleteUserAction(input DeleteUserInput) *DeleteUserAction {
-	return &DeleteUserAction{
-		DeleteUserInput: input,
-	}
-}
-
-func (o *DeleteUserAction) Prepare(_ context.Context) error {
-	return nil
-}
-
-func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	exists, err := stmts.UserExists(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// A missing user stays the idempotent success below, and deletes nothing,
-	// so there is no owner to keep. The check runs first: DeleteUserByID
-	// drops the membership edges it reads.
-	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
-			return err
-		}
-	}
-	err = stmts.DeleteUserByID(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil
-		}
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// Only after the delete matched: the user is known to live in the
-	// caller's project, so the revoke cannot reach another project's user.
-	// Deleting a user removes their access (ADR 024), and an id is never
-	// minted twice, so a grant left behind could never apply again.
-	revoked, err := stmts.RevokeAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")
-	}
-	for _, asgn := range revoked {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
-			PrincipalType: asgn.PrincipalType.String(),
-			PrincipalID:   asgn.PrincipalID,
-			Relation:      asgn.Relation,
-		}); err != nil {
-			return err
-		}
-	}
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeUserDeleted,
-		Category:   domain.EventCategoryEntity,
-		ProjectID:  o.ProjectID,
-		EntityType: "user",
-		EntityID:   o.UserID,
-		UserID:     o.UserID,
-	})
 }
 
 // UserStatementsLookup adapts [UserStatements] to [UserLookup] for AuthAttemptService.

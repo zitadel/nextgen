@@ -1,0 +1,23 @@
+type: string
+description: |
+  Field to filter delegations by.
+  - `user_id`: the user the client acts for. `equals`.
+  - `client_id`: the client that acts. `equals`.
+  - `team_id`: the team whose trusted issuer signed the assertion. `equals`.
+  - `resource`: the API's identifier. `equals`.
+  - `type`: `id_jag`. `equals`.
+  - `issuer`: the issuer of the identity assertion it was given on. `equals`.
+  - `active`: `true` for the delegations not revoked and not expired at the
+    time of the request, `false` for the others. `equals`.
+  - `created_at`, `expires_at`: an RFC 3339 time, with `equals`,
+    `less_than`, `greater_than` or `greater_than_or_equal`.
+enum:
+  - user_id
+  - client_id
+  - team_id
+  - resource
+  - type
+  - issuer
+  - active
+  - created_at
+  - expires_at

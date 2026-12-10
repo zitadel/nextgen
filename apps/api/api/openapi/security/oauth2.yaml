@@ -12,6 +12,7 @@ flows:
       user.write: Permission to create and manage users
       user.read: Permission to read users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams
@@ -26,6 +27,8 @@ flows:
       grant.create: Permission to create grants
       grant.read: Permission to read grants
       grant.delete: Permission to delete grants
+      delegation.read: Permission to read delegations (who acts for which user)
+      delegation.delete: Permission to revoke delegations and the tokens issued under them
       branding.read: Permission to read branding revisions
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions
@@ -74,6 +77,7 @@ flows:
       user.read: Permission to read users
       user.write: Permission to create and manage users
       user.delete: Permission to delete users
+      user.set_password: Permission to set users' passwords
       team.read: Permission to read teams
       team.write: Permission to create and manage teams
       team.delete: Permission to delete teams
@@ -88,6 +92,8 @@ flows:
       grant.create: Permission to create grants
       grant.read: Permission to read grants
       grant.delete: Permission to delete grants
+      delegation.read: Permission to read delegations (who acts for which user)
+      delegation.delete: Permission to revoke delegations and the tokens issued under them
       branding.read: Permission to read branding revisions
       branding.write: Permission to publish branding revisions
       oauth_settings.read: Permission to read OAuth settings revisions

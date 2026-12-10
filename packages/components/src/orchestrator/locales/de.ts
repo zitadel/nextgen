@@ -20,6 +20,9 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Anmelden",
   "identifier.description": "Gib deine E-Mail-Adresse ein, um fortzufahren",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Weiter zu {client}",
   "identifier.description.custom_identifier": "Gib deine Daten ein, um fortzufahren",
   "identifier.field.email": "E-Mail",
   "identifier.field.email.placeholder": "du@beispiel.de",
@@ -43,6 +46,7 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Konto erstellen",
   "choose-register.description": "Wähle, wie du dich registrieren möchtest",
+  "choose-register.description.client": "Weiter zu {client}",
   "choose-register.action.register-with-password": "Mit Passwort registrieren",
   "choose-register.action.register-with-passkey": "Mit Passkey registrieren",
 
@@ -155,6 +159,7 @@ export const de: Locale = {
   "register.title": "Konto erstellen",
   // Leer per Design — die Registrierungskarte hat keine Unterzeile.
   "register.description": "Gib deine Daten ein, um loszulegen",
+  "register.description.client": "Weiter zu {client}",
   "register.field.email": "E-Mail",
   "register.field.email.placeholder": "du@beispiel.de",
   "register.field.password": "Passwort",
@@ -186,6 +191,20 @@ export const de: Locale = {
   "passkey-first.description": "Verwende deinen Passkey, um fortzufahren",
   "passkey-first.action.passkey": "Weiter mit Passkey",
   "passkey-first.action.email_fallback": "Auf andere Weise anmelden",
+
+  // --- Step: passkey (nach dem Passwort im Preset password-passkey) ---
+  "passkey.title": "Weiter mit Passkey",
+  "passkey.description": "Verwende deinen Passkey oder erstelle einen für dieses Konto",
+  "passkey.action.passkey": "Passkey verwenden",
+  "passkey.action.passkey_register": "Passkey erstellen",
+  "passkey.action.skip": "Jetzt überspringen",
+
+  // --- Step: register-passkey (nach dem Passwort bei der Registrierung) ---
+  "register-passkey.title": "Passkey einrichten",
+  "register-passkey.description":
+    "Melde dich nächstes Mal schneller mit einem Passkey auf diesem Gerät an",
+  "register-passkey.action.passkey_register": "Passkey erstellen",
+  "register-passkey.action.skip": "Jetzt überspringen",
 
   // --- Passwort-Wiederherstellung ---
   "recover.title": "E-Mail prüfen",
@@ -223,7 +242,7 @@ export const de: Locale = {
   "passkey.pending.status": "Warten auf deinen Passkey…",
 
   // --- Passkey-Fehler ---
-  "error.passkey_cancelled": "Die Passkey-Abfrage wurde vorzeitig geschlossen.",
+  "error.passkey_cancelled": "Passkey-Authentifizierung fehlgeschlagen.",
   "error.passkey_timeout": "Die Passkey-Anfrage hat zu lange gedauert. Bitte versuche es erneut.",
   "error.passkey_not_registered":
     "Dieser Passkey ist nicht registriert. Bitte melde dich auf andere Weise an.",
@@ -237,6 +256,8 @@ export const de: Locale = {
     "Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.",
   "error.flow_restart_required":
     "Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.",
+  "error.flow_cookie_missing":
+    "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht gesendet hat. Laden Sie die Seite neu oder öffnen Sie die Anmeldeseite in einem eigenen Tab. Wenn das weiterhin passiert, erlauben Sie Cookies für diese Website.",
   "error.passkey_registration_invalid":
     "Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.",
   "error.sso_user_schema_mismatch":

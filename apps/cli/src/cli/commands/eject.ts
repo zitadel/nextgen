@@ -1,12 +1,10 @@
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { LocalRuntime } from "@/lib/server";
 import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { CANCELLED } from "@/lib/errors";
-import { pathExists } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { createOrca, Orca } from "@/lib/orca";
@@ -33,7 +31,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * `.env.development.local`) when the framework or its patcher cannot be
  * resolved, so an orphaned/partial project can still be cleaned up.
  */
-async function resolveEjectActions(cwd: string): Promise<EjectActions> {
+async function resolveEjectActions(folder: Folder): Promise<EjectActions> {
   const fallback: EjectActions = {
     markedFiles: [],
     rootConfigFiles: ["zitadel.json"],
@@ -44,12 +42,12 @@ async function resolveEjectActions(cwd: string): Promise<EjectActions> {
     guidanceFiles: ["AGENTS.md", "README.md"],
   };
   const orca = createOrca(LocalRuntime.DIR);
-  const framework = await orca.tryDetect(cwd);
+  const framework = await orca.tryDetect(folder);
   if (!framework) {
     return fallback;
   }
   try {
-    const config = await Project.at(cwd).configOrEmpty();
+    const config = await Project.at(folder).configOrEmpty();
     return orca.patcherFor(framework.id).artifacts({
       framework,
       rendererId: config.rendererId,
@@ -81,52 +79,59 @@ type Ejection = {
  * but the scaffold-created header (or whitespace) would remain, that is, when
  * eject created it and nobody added anything since.
  *
- * @param cwd - The project directory.
+ * A path eject may not look at, because it is unreadable or behind a link out of the project,
+ * counts as absent, and a file it may not read as one the user owns, so an ejection never stops
+ * halfway through its removals.
+ *
+ * @param folder - The project folder.
  * @param permit - `"plan"` to only report, or the consent to remove.
  * @returns What was removed, preserved and backed up.
  */
-async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejection> {
+async function ejectProject(folder: Folder, permit: "plan" | Consent): Promise<Ejection> {
   const dryRun = permit === "plan";
   if (!dryRun) {
     Consent.assert(permit);
   }
-  const [actions, packageManager] = await Promise.all([resolveEjectActions(cwd), PM.detect(cwd)]);
+  const present = async (rel: string) => {
+    return folder.stat(rel).catch(() => {
+      return undefined;
+    });
+  };
+  const [actions, packageManager] = await Promise.all([
+    resolveEjectActions(folder),
+    PM.detect(folder.rootDir),
+  ]);
   const removed: string[] = [];
   const preserved: string[] = [];
   const backedUp: string[] = [];
 
   for (const rel of actions.markedFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = await readFile(abs, "utf8").catch(() => {
-      return "";
-    });
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     if (!Orca.isManaged(contents)) {
       preserved.push(rel);
       continue;
     }
     if (!dryRun) {
-      await rm(abs, { force: true });
+      await folder.remove(rel, { force: true });
     }
     removed.push(rel);
   }
 
   for (const rel of actions.rootConfigFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
-      await rm(abs, { force: true });
+      await folder.remove(rel, { force: true });
     }
     removed.push(rel);
   }
 
   for (const rel of actions.envBackups) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (dryRun) {
@@ -134,18 +139,17 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
       continue;
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const backup = Project.ejectedBackup(abs, stamp);
-    await rename(abs, backup);
-    backedUp.push(`${rel} -> ${backup.slice(cwd.length + 1)}`);
+    const backup = Project.ejectedBackup(rel, stamp);
+    await folder.move(rel, backup);
+    backedUp.push(`${rel} -> ${backup}`);
   }
 
   for (const rel of actions.directories) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
-      await rm(abs, {
+      await folder.remove(rel, {
         recursive: true,
         force: true,
       });
@@ -154,13 +158,10 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.guidanceFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = await readFile(abs, "utf8").catch(() => {
-      return "";
-    });
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     const stripped = removeGuidanceSection(contents);
     if (stripped === contents) {
       continue;
@@ -168,9 +169,9 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
     const husk = stripped.trim() === "" || stripped.trim() === AGENTS_HEADER.trim();
     if (!dryRun) {
       if (husk) {
-        await rm(abs, { force: true });
+        await folder.remove(rel, { force: true });
       } else {
-        await writeFile(abs, stripped);
+        await folder.writeText(rel, stripped);
       }
     }
     removed.push(husk ? rel : `${rel} (managed section)`);
@@ -398,7 +399,7 @@ export default class Eject extends Telemetered(
 
     return ejected(
       this.cwd,
-      await ejectProject(this.cwd, "plan"),
+      await ejectProject(this.folder, "plan"),
       dir,
       setItUp,
       await this.again("eject", {
@@ -423,7 +424,7 @@ export default class Eject extends Telemetered(
       name: "remove the managed files and local state",
       message: "Remove the managed files and local Zitadel state?",
       apply: async (consent) => {
-        return ejected(this.cwd, await ejectProject(this.cwd, consent), dir, setItUp);
+        return ejected(this.cwd, await ejectProject(this.folder, consent), dir, setItUp);
       },
     });
 

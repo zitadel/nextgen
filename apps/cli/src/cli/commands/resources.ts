@@ -41,6 +41,7 @@ import {
   GetSchemaResponse,
   GetSessionParams,
   GetSessionResponse,
+  GetDelegationResponse,
   GetTeamResponse,
   GetUserParams,
   GetUserResponse,
@@ -53,6 +54,8 @@ import {
   UpdateProjectBody,
   UpdateUserBody,
   PublishPolicyBody,
+  QueryDelegationsBody,
+  QueryDelegationsResponse,
   QueryGrantsBody,
   QueryGrantsResponse,
   QueryApplicationsBody,
@@ -431,10 +434,8 @@ export const releasePointers = async (
   return ["resources", ...table].join("\n");
 };
 
-/** The operations a policy can guard, as the generated publish body names them. */
-const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
-  (branch) => branch.shape.operation.options,
-);
+/** The policy names, as the generated publish body names them. */
+const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
@@ -487,8 +488,8 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * this entry declares no create.
  *
  * A schema, a flow definition and a policy are addressed by a name as well as
- * by an id (object type, flow name, operation), so their argument is named for
- * the thing rather than for one of its spellings: the operation is what a
+ * by an id (object type, flow name, policy name), so their argument is named for
+ * the thing rather than for one of its spellings: the policy name is what a
  * policy's file is named after and what a developer knows it by. Editing a
  * schema mints a new revision rather than changing the old one, and publishing
  * a flow under an existing name mints a new row, so their unfiltered lists are
@@ -498,10 +499,10 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
- * project has one policy per operation, and the list shows each at its newest
+ * project has one policy per name, and the list shows each at its newest
  * revision; the revision routes are not modelled, for the reason `idp` gives.
- * A policy id names the policy; a catalogued operation resolves through the
- * list's filter, which answers with the operation's policy or nothing. Anything
+ * A policy id names the policy; a catalogued policy name resolves through the
+ * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
@@ -698,6 +699,57 @@ export const RESOURCES = {
       verb: "revoke",
       call: ({ client }, id) => {
         return client.revokeSession(id);
+      },
+    },
+  }),
+
+  delegation: resource({
+    group: CommandGroups.usersAndAccess,
+    groupOrder: 5,
+    singular: "delegation",
+    idField: "id",
+    columns: ["id", "user_id", "client_id", "active", "expires_at"],
+    heading: "id",
+    detail: [
+      "project_id",
+      "type",
+      "user_id",
+      "client_id",
+      "grantor",
+      "team_id",
+      "issuer",
+      "scopes",
+      "created_at",
+      "expires_at",
+      "revoked_at",
+      "revoked_reason",
+    ],
+    list: list({
+      body: QueryDelegationsBody,
+      item: QueryDelegationsResponse.shape.delegations.element,
+      filters: [
+        { field: "user_id", operations: ["equals"] },
+        { field: "client_id", operations: ["equals"] },
+        { field: "team_id", operations: ["equals"] },
+        { field: "issuer", operations: ["equals"] },
+        { field: "active", operations: ["equals"] },
+      ],
+      call: ({ client, projectId }, body) => {
+        return client.queryDelegations(body, { project_id: projectId });
+      },
+      items: pagedFunctions.queryDelegations.items,
+      next: pagedFunctions.queryDelegations.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getDelegation(id, { project_id: projectId });
+      },
+      response: GetDelegationResponse,
+    }),
+    delete: {
+      verb: "revoke",
+      call: async ({ client, projectId }, id) => {
+        await client.revokeDelegation(id, { project_id: projectId });
       },
     },
   }),
@@ -1168,15 +1220,15 @@ export const RESOURCES = {
     singular: "policy",
     idField: "id",
     idArg: "policy",
-    idDescription: "policy id or operation",
-    columns: ["id", "operation", "revision_id", "updated_at"],
-    heading: "operation",
-    detail: ["id", "operation", "config", "revision_id", "project_id", "created_at", "updated_at"],
+    idDescription: "policy id or name",
+    columns: ["id", "policy", "revision_id", "updated_at"],
+    heading: "policy",
+    detail: ["id", "policy", "config", "revision_id", "project_id", "created_at", "updated_at"],
     list: list({
       item: ListPoliciesResponse.shape.policies.element,
       filters: [
         {
-          field: "operation",
+          field: "policy",
           operations: ["equals"],
         },
       ],
@@ -1200,16 +1252,16 @@ export const RESOURCES = {
         }
         const notFound = () => {
           return new ZitadelError("E_NOT_FOUND", `No policy for "${ref}"`, {
-            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its operation (${POLICY_OPERATIONS.join(", ")}).`,
+            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its name (${POLICY_NAMES.join(", ")}).`,
           });
         };
-        const operation = POLICY_OPERATIONS.find((known) => {
+        const name = POLICY_NAMES.find((known) => {
           return known === ref;
         });
-        if (operation === undefined) {
+        if (name === undefined) {
           throw notFound();
         }
-        const current = await policyService.ofOperation(operation);
+        const current = await policyService.ofName(name);
         if (!current) {
           throw notFound();
         }

@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -182,8 +182,9 @@ func TestProjectMembers(t *testing.T) {
 		}))
 		assert.Contains(t, queryMembers(t, owner, adminRelation), api.UserID(memberID), "an active member of the owning team is an admin")
 
-		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpdateTeamMembershipStatus(t.Context(),
-			platform.ID, owningTeamID, memberID, domain.MembershipStatusRemoved))
+		_, err := harness.EnsureServiceDB(t).Statements().UpdateTeamMembershipStatus(t.Context(),
+			platform.ID, owningTeamID, memberID, domain.MembershipStatusRemoved)
+		require.NoError(t, err)
 		assert.NotContains(t, queryMembers(t, owner, api.OptListProjectMembersRelation{}), api.UserID(memberID), "a member who left no longer is")
 	})
 

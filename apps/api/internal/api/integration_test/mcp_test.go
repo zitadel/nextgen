@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -180,7 +180,7 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam"}, names)
+		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam", "getTeamTrustedIssuer"}, names)
 
 		read, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
 		require.NoError(t, err)

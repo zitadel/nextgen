@@ -1,6 +1,4 @@
-import { join } from "node:path";
-
-import { readIfReadable } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { FileWriter } from "@/lib/orca/patchers/rule/file-writer";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
@@ -121,8 +119,8 @@ export class AngularPatcher extends AbstractRulePatcher {
     return framework === "angular";
   }
 
-  protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
-    await assertMountsRootComponent(cwd, await angularEntry(cwd), ROOT);
+  protected override async preflight(_ctx: PatchContext, folder: Folder): Promise<void> {
+    await assertMountsRootComponent(folder, await angularEntry(folder), ROOT);
   }
 
   /** Applies the plan, then what only setup does ({@link setupOnlyOps}). */
@@ -140,7 +138,7 @@ export class AngularPatcher extends AbstractRulePatcher {
    */
   override async repair(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     // An app whose scripts run `ng` gets neither file (see `verify`).
-    return runsLauncher(await readIfReadable(join(opts.cwd, "package.json")))
+    return runsLauncher(await opts.folder.readIfReadable("package.json"))
       ? super.repair(ctx, opts)
       : super.repair(ctx, {
           ...opts,
@@ -163,12 +161,12 @@ export class AngularPatcher extends AbstractRulePatcher {
    */
   override async verify(
     ctx: PatchContext,
-    opts: { cwd: string },
+    opts: { folder: Folder },
   ): Promise<ReadonlyArray<ConfigWiringStatus>> {
     const statuses = await super.verify(ctx, opts);
     const missing =
-      (await readIfReadable(join(opts.cwd, ROOT.path))) === undefined &&
-      !runsLauncher(await readIfReadable(join(opts.cwd, "package.json")));
+      (await opts.folder.readIfReadable(ROOT.path)) === undefined &&
+      !runsLauncher(await opts.folder.readIfReadable("package.json"));
     return missing
       ? [
           ...statuses,

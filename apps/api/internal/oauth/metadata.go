@@ -28,6 +28,11 @@ type authorizationServerMetadata struct {
 	GrantTypesSupported               []oidc.GrantType           `json:"grant_types_supported,omitempty"`
 	TokenEndpointAuthMethodsSupported []oidc.AuthMethod          `json:"token_endpoint_auth_methods_supported,omitempty"`
 	CodeChallengeMethodsSupported     []oidc.CodeChallengeMethod `json:"code_challenge_methods_supported,omitempty"`
+	// RevocationEndpoint and its auth methods are RFC 8414 §2's for RFC
+	// 7009: a client revokes a refresh token there, authenticated as at the
+	// token endpoint.
+	RevocationEndpoint                     string            `json:"revocation_endpoint,omitempty"`
+	RevocationEndpointAuthMethodsSupported []oidc.AuthMethod `json:"revocation_endpoint_auth_methods_supported,omitempty"`
 	// AuthorizationResponseIssParameterSupported is RFC 9207 §3's: every
 	// answer of the authorization endpoint names the issuer.
 	AuthorizationResponseIssParameterSupported bool `json:"authorization_response_iss_parameter_supported,omitempty"`
@@ -35,7 +40,14 @@ type authorizationServerMetadata struct {
 	// draft's: a client may present the URL of its document as its client
 	// ID.
 	ClientIDMetadataDocumentSupported bool `json:"client_id_metadata_document_supported,omitempty"`
+	// AuthorizationGrantProfilesSupported is the identity assertion JWT
+	// authorization grant draft's: the jwt-bearer grant takes an ID-JAG.
+	AuthorizationGrantProfilesSupported []string `json:"authorization_grant_profiles_supported,omitempty"`
 }
+
+// IDJAGGrantProfile names the ID-JAG profile of the jwt-bearer grant in an
+// authorization server's metadata.
+const IDJAGGrantProfile = "urn:ietf:params:oauth:grant-profile:id-jag"
 
 // ClientDocumentAdmission says whether a project's issuer admits clients that
 // present a client ID metadata document (ADR 082 §9).
@@ -91,6 +103,14 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		}
 	}
 	urls := m.endpoints.For(issuer)
+	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	var grantProfiles []string
+	if issuer.Platform && m.platformAPI != nil && m.platformAPI.Asserted != "" {
+		// The platform's people reach Zitadel's own MCP endpoint on an
+		// identity assertion of their team's trusted issuer.
+		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+		grantProfiles = []string{IDJAGGrantProfile}
+	}
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),
 		AuthorizationEndpoint:  urls.Authorization,
@@ -99,12 +119,15 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		ScopesSupported:        scopes,
 		ResponseTypesSupported: []oidc.ResponseType{oidc.ResponseTypeCode},
 		ResponseModesSupported: []oidc.ResponseMode{oidc.ResponseModeQuery},
-		GrantTypesSupported:    []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken},
+		GrantTypesSupported:    grantTypes,
 		// A public client authenticates with nothing (`none`).
 		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
+		RevocationEndpoint:                         urls.Revocation,
+		RevocationEndpointAuthMethodsSupported:     []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
+		AuthorizationGrantProfilesSupported:        grantProfiles,
 	}), nil
 }
 

@@ -16,6 +16,8 @@ import {
   inlineFileReferences,
   outsideConfig,
   outsideProject,
+  SECRET_FILE,
+  secretReference,
 } from "@/lib/zitadel/storage/references";
 import type {
   ConfigStore,
@@ -49,8 +51,9 @@ const WRITE_FLAG = {
  * hides the rest. Files are written with their keys sorted at every depth, so
  * a rewrite that changes nothing changes no byte. A `$file` reference must
  * stay inside the project, because a deploy uploads what it names: a path, or
- * a symlink on the way, that leads outside is refused. Every file written or
- * removed must stay inside `.zitadel/`, by the same test.
+ * a symlink on the way, that leads outside is refused, and so is one that
+ * names a secret file. Every file written or removed must stay inside
+ * `.zitadel/`, by the same test.
  */
 export abstract class Store implements ConfigStore {
   /**
@@ -294,27 +297,32 @@ export abstract class Store implements ConfigStore {
   }
 
   /**
-   * Place a file the store writes or removes, inside `.zitadel/`.
+   * Place a file the store reads, writes or removes, inside `.zitadel/`.
    *
    * @remarks
    * Checked as written and again with every symlink resolved, so neither a
    * `..` in a path built from a server-supplied name nor a link on the way
-   * can reach outside the directory the configuration lives in.
+   * can reach outside the directory the configuration lives in. The real
+   * `.zitadel/` must itself be inside the real project, so a `.zitadel` that
+   * is a link to a folder elsewhere does not carry the files with it.
    *
    * @param path - The project-relative path.
    * @returns The path to touch.
    * @throws {@link ConfigError} When the path, or the real target behind a
-   *   symlink on the way, leaves `.zitadel/`.
+   *   symlink on the way, leaves `.zitadel/`, or `.zitadel/` leaves the project.
    */
   private place(path: string): Path {
     const directory = this.root.resolve(CONFIG_ROOT);
     const target = this.root.resolve(path);
+    const realRoot = this.root.resolveReal(this.fs);
     const realDirectory = directory.resolveReal(this.fs);
     const realTarget = target.resolveReal(this.fs);
     if (
       !directory.contains(target) ||
+      realRoot === undefined ||
       realDirectory === undefined ||
       realTarget === undefined ||
+      !realRoot.contains(realDirectory) ||
       !realDirectory.contains(realTarget)
     ) {
       throw outsideConfig(path);
@@ -350,7 +358,7 @@ export abstract class Store implements ConfigStore {
    * @param ref - The reference as written.
    * @returns The path it names.
    * @throws {@link ConfigError} When the path, or the real target behind a
-   *   symlink on the way, leaves the project.
+   *   symlink on the way, leaves the project, or either one is a secret file.
    */
   private locate(file: ConfigFile, ref: string): Path {
     const target = this.root.resolve(file.path).parent.resolve(ref);
@@ -364,6 +372,14 @@ export abstract class Store implements ConfigStore {
     ) {
       throw outsideProject(ref);
     }
+    const named = [target.relativeTo(this.root), realTarget.relativeTo(realRoot)];
+    if (
+      named.some((path) => {
+        return SECRET_FILE.test(path);
+      })
+    ) {
+      throw secretReference(ref);
+    }
     return target;
   }
 
@@ -374,11 +390,11 @@ export abstract class Store implements ConfigStore {
    * @returns The file; an {@link UnparsedFile} with the reason when it is not
    *   valid JSON, not a JSON object, or a directory.
    * @throws {@link ConfigError} When the file cannot be read, naming the error
-   *   code.
+   *   code, or it, or a link on the way to it, leads outside `.zitadel/`.
    */
   private async readFileAt(path: string): Promise<StoredFile> {
     const text = await this.fs.promises
-      .readFile(this.root.resolve(path).toString(), "utf8")
+      .readFile(this.place(path).toString(), "utf8")
       .then((contents) => {
         return contents.toString();
       })

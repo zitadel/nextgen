@@ -18,7 +18,7 @@ export class DependencyCheck extends AbstractSanityCheck {
   protected readonly summary = "package.json depends on the Zitadel SDK packages the app imports";
 
   protected async verify(ctx: CheckContext): Promise<void> {
-    const pkg = await PM.manifest(ctx.cwd);
+    const pkg = await PM.manifest(ctx.folder);
     const names = new Set([
       ...Object.keys(pkg.dependencies ?? {}),
       ...Object.keys(pkg.devDependencies ?? {}),

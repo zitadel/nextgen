@@ -1,9 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { pathExistsStrict } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import { isObject, parseJsonObject } from "@/lib/json";
 
 /**
@@ -23,14 +19,14 @@ export class ProjectConfig {
   }
 
   /**
-   * Whether `cwd` has already been initialized, that is, a committed
+   * Whether the project has already been initialized, that is, a committed
    * `zitadel.json` exists. Decides whether setup should run or skip.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns `true` when the file exists.
    */
-  static async exists(cwd: string): Promise<boolean> {
-    return pathExistsStrict(join(cwd, "zitadel.json"));
+  static async exists(folder: Folder): Promise<boolean> {
+    return (await folder.stat("zitadel.json")) !== undefined;
   }
 
   /**
@@ -38,24 +34,19 @@ export class ProjectConfig {
    * `E_VALIDATION` error pointing at `setup`; other errors (malformed JSON)
    * propagate unchanged.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns The project's configuration.
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
    */
-  static async read(cwd: string): Promise<ProjectConfig> {
-    try {
-      return new ProjectConfig(
-        parseJsonObject(await readFile(join(cwd, "zitadel.json"), "utf8"), "zitadel.json"),
-      );
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
-          hint: "Set the project up first.",
-          nextCommands: [{ id: "setup" }],
-        });
-      }
-      throw error;
+  static async read(folder: Folder): Promise<ProjectConfig> {
+    const text = await folder.readIfExists("zitadel.json");
+    if (text === undefined) {
+      throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
+        hint: "Set the project up first.",
+        nextCommands: [{ id: "setup" }],
+      });
     }
+    return new ProjectConfig(parseJsonObject(text, "zitadel.json"));
   }
 
   /**

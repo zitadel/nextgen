@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"time"
 
 	slogctx "github.com/veqryn/slog-context"
 	slogotel "github.com/veqryn/slog-context/otel"
@@ -11,14 +12,28 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog/extractors"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog/replacers"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/instrumentation/zsentry"
 	"github.com/zitadel/sloggcp"
 )
 
 type Config struct {
-	ServiceName string       `mapstructure:"service_name"`
-	Log         LogConfig    `mapstructure:"log"`
-	Trace       TraceConfig  `mapstructure:"trace"`
-	Metric      MetricConfig `mapstructure:"metric"`
+	ServiceName string `mapstructure:"service_name"`
+	// ServiceVersion is the service.version telemetry carries; empty is the
+	// release the binary was built as.
+	ServiceVersion string       `mapstructure:"service_version"`
+	Log            LogConfig    `mapstructure:"log"`
+	Trace          TraceConfig  `mapstructure:"trace"`
+	Metric         MetricConfig `mapstructure:"metric"`
+	// IdleFlush, for a host that pauses an idle instance (where an export
+	// it pauses in is lost), turns on the export of the spans and metric
+	// points the server holds at the start of the request that follows one
+	// that left the server idle, so the export runs while a request holds
+	// the instance. It bounds that export; no response waits for it. Zero,
+	// the default, leaves exports to the exporters' own cadence.
+	IdleFlush time.Duration `mapstructure:"idle_flush"`
+	// Sentry turns every Error log line (a server fault or a panic) into a
+	// Sentry issue, beside the OTLP export; off without a DSN.
+	Sentry zsentry.Config `mapstructure:"sentry"`
 }
 
 type LogConfig struct {
@@ -137,4 +152,7 @@ type TraceConfig struct {
 
 type MetricConfig struct {
 	Exporter zotel.ExporterConfig `mapstructure:"exporter"`
+	// Drop names instruments that record and export nothing, for a backend
+	// that bills per series and already derives them from spans.
+	Drop []string `mapstructure:"drop"`
 }

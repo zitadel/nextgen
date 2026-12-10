@@ -18,6 +18,7 @@ import { it } from "@tests/fixtures";
 import { type Answer, answering } from "@tests/helpers/keyboard";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { asOneLine } from "@tests/helpers/one-line";
+import { Folder } from "@/lib/folder";
 
 /**
  * The three ways a local server is told not to bootstrap the platform project:
@@ -207,7 +208,7 @@ describe("local runtime commands", () => {
   }) => {
     const fake = await fakeDocker(other, daemon);
     const serverUrl = await serve(health(false));
-    await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, serverUrl));
 
     const result = await runCliForTest(["doctor", "--cwd", cwd, "--json", "--port", String(port)], {
       PATH: `${fake.binDir}:${process.env.PATH ?? ""}`,
@@ -348,7 +349,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
     await writeFile(
       join(cwd, ".env.local"),
       "NEXTGEN_GOOGLE_SECRET=canary-local\nUNDECLARED_SECRET=canary-undeclared\n",
@@ -390,7 +391,7 @@ describe("local runtime commands", () => {
     expect(result.stderr).not.toContain("canary");
     const runtimeFile = await readFile(join(cwd, LocalRuntime.FILE), "utf8");
     expect(runtimeFile).not.toContain("canary");
-    expect((await LocalRuntime.read(cwd))?.env).toEqual(envelope.data.runtime.env);
+    expect((await LocalRuntime.read(Folder.of(cwd)))?.env).toEqual(envelope.data.runtime.env);
 
     const status = await runCliForTest(["status", "--cwd", cwd, "--json"]);
     expect(status.exitCode).toBe(0);
@@ -426,7 +427,7 @@ describe("local runtime commands", () => {
     const serverUrl = await serve(health());
     const port = Number(new URL(serverUrl).port);
     const recorded = { injected: ["NEXTGEN_GOOGLE_SECRET"] };
-    await LocalRuntime.write(cwd, {
+    await LocalRuntime.write(Folder.of(cwd), {
       ...runtimeFor(cwd, serverUrl),
       image,
       env: recorded,
@@ -444,7 +445,7 @@ describe("local runtime commands", () => {
     expect(parseJson(result.stdout)).toMatchObject({
       data: { title: "Local Zitadel server is already running", runtime: { env: recorded } },
     });
-    expect((await LocalRuntime.read(cwd))?.env).toEqual(recorded);
+    expect((await LocalRuntime.read(Folder.of(cwd)))?.env).toEqual(recorded);
     const dockerCalls = await readDockerCalls(fake.logPath);
     expect(dockerCalls.some((args) => args[0] === "run")).toBe(false);
   });
@@ -480,7 +481,7 @@ describe("local runtime commands", () => {
       "Restarting the local Zitadel server on 1.0.0-alpha.2: it ran 1.0.0-alpha.1.",
     );
     expect(newer.stdout).not.toContain("already running");
-    const runtime = await LocalRuntime.read(cwd);
+    const runtime = await LocalRuntime.read(Folder.of(cwd));
     expect(runtime).toMatchObject({ backend: "binary", server_version: "1.0.0-alpha.2" });
     const newerPid = runtime?.backend === "binary" ? runtime.pid : 0;
     daemon.adopt(newerPid);
@@ -498,7 +499,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
 
     const result = await runCliForTest(["start", "--cwd", cwd, "--json", "--port", String(port)], {
       ZITADEL_SERVER_BINARY: fake.binPath,
@@ -533,7 +534,7 @@ describe("local runtime commands", () => {
     ]);
     expect(envelope.data.next_actions).toContainEqual(expect.stringContaining(" logs --follow"));
 
-    const runtime = await LocalRuntime.read(cwd);
+    const runtime = await LocalRuntime.read(Folder.of(cwd));
     expect(runtime).toMatchObject({
       backend: "binary",
       port,
@@ -579,7 +580,7 @@ describe("local runtime commands", () => {
     expect(result.stdout).not.toContain("handoff");
     expect(result.stdout).not.toContain(expectedPublicCliCommand("console"));
     expect(result.stderr).not.toContain("console sign-in link");
-    const runtime = await LocalRuntime.read(cwd);
+    const runtime = await LocalRuntime.read(Folder.of(cwd));
     if (runtime?.backend === "binary") {
       daemon.adopt(runtime.pid);
     }
@@ -649,7 +650,9 @@ describe("local runtime commands", () => {
       await expect(readFile(join(cwd, ".zitadel/local/admin.json"), "utf8")).rejects.toThrow();
       await expect(readFile(join(cwd, ".zitadel/local/admin-user.json"), "utf8")).rejects.toThrow();
       // And the server is started without the bootstrap user document.
-      const commandLine = (await LocalRuntime.read(cwd)) as { command?: string } | undefined;
+      const commandLine = (await LocalRuntime.read(Folder.of(cwd))) as
+        | { command?: string }
+        | undefined;
       expect(commandLine?.command ?? "").not.toContain("--user-file");
     },
   );
@@ -680,7 +683,7 @@ describe("local runtime commands", () => {
     daemon,
   }) => {
     const fake = await fakeDocker(other, daemon);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
 
     const result = await runCliForTest(
       ["start", "--cwd", cwd, "--json", "--runtime", "docker", "--port", String(port)],
@@ -708,7 +711,7 @@ describe("local runtime commands", () => {
     expect(envelope.data.next_commands).not.toContain("npm install");
     expect(envelope.data.next_commands).not.toContain("npm run dev");
 
-    const runtime = await LocalRuntime.read(cwd);
+    const runtime = await LocalRuntime.read(Folder.of(cwd));
     expect(runtime?.server_url).toBe(serverUrl);
     await expect(readFile(join(cwd, ".gitignore"), "utf8")).resolves.toContain(".zitadel/local/");
 
@@ -835,9 +838,9 @@ describe("local runtime commands", () => {
       existingContainerImage: "ghcr.io/zitadel/nextgen:old",
     });
     const fakeBinary = await fakeServerBinary(other);
-    const serverUrl = `http://localhost:${String(port)}`;
+    const serverUrl = `http://127.0.0.1:${String(port)}`;
     const containerName = LocalRuntime.containerName(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, serverUrl));
 
     const result = await runCliForTest(
       ["start", "--cwd", cwd, "--json", "--runtime", "binary", "--port", String(port)],
@@ -992,7 +995,7 @@ describe("local runtime commands", () => {
     const paths = LocalRuntime.paths(cwd);
     await mkdir(paths.dataDir, { recursive: true });
     await writeFile(join(paths.dataDir, "sample"), "data");
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:8080"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:8080"));
 
     const result = await runCliForTest(["reset", "--cwd", cwd, "--json", "--force"], {
       PATH: `${fake.binDir}:${process.env.PATH ?? ""}`,
@@ -1007,7 +1010,7 @@ describe("local runtime commands", () => {
     expect(envelope.status).toBe("ok");
     expect(envelope.data.next_commands).toBeUndefined();
     await expect(stat(paths.dataDir)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(LocalRuntime.read(cwd)).resolves.toBeUndefined();
+    await expect(LocalRuntime.read(Folder.of(cwd))).resolves.toBeUndefined();
   });
 
   describe("reset asked on a terminal", () => {
@@ -1017,7 +1020,7 @@ describe("local runtime commands", () => {
       const paths = LocalRuntime.paths(cwd);
       await mkdir(paths.dataDir, { recursive: true });
       await writeFile(join(cwd, LocalRuntime.ADMIN_FILE), "{}");
-      await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:8080"));
+      await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:8080"));
       const talk = answering(...answers);
       const outcome = await asTerminal(() =>
         Reset.run(["--cwd", cwd], cliPackageRoot).then(
@@ -1251,7 +1254,7 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404).end();
 });
-server.listen(port, "localhost", () => {
+server.listen(port, "127.0.0.1", () => {
   console.log("fake zitadel server listening " + port);
 });
 process.on("SIGTERM", () => {
