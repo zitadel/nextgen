@@ -106,6 +106,10 @@ pattern answers it; later paid capabilities will too.
 - The console's claim page shows the challenge's `expires_at`, which is now
   the same as the window.
 - Completing a claim keeps the project secret. Nothing in the app changes.
+- `completeProjectClaim` stays authenticated by a person's platform session
+  only (ADR 046 §2): no project secret, PAT or agent token completes a claim.
+- `createProject` keeps returning `preview_secret` in this round; the Claim
+  lane does not touch it.
 - Completing a claim emits `claim.completed` as today; the server also writes
   a `project.updated` with the owning team.
 
@@ -138,6 +142,10 @@ ends unclaimed:
 An application whose users already sign in elsewhere can let its own server
 confirm who is signed in, instead of asking the user to sign in again. Zitadel
 links that user by the application's own id, or creates them.
+
+`vouchFlow` is runtime surface called with a client's own secret, like the
+token endpoint, so it is not one of section 4's own operations. Turning
+vouching on is part of `applyLoginConfig`, as a client secret is.
 
 **Turning it on.** The application's document in the login config gains:
 
@@ -195,6 +203,10 @@ shows it with `source` instead of `idp_id`. An access token for an API of
 that application, issued for a user who has such a link, carries
 `app_sub`: the app's id for that user. The SDK's `caller` exposes it as
 `appUserId`, so the MCP server finds its own user without a lookup.
+`ZitadelCaller.userId` stays Zitadel's user id, which decisions and
+`readDecision`'s match compare; `appUserId` is added beside it, optional, and
+`verify()` and `decided()` keep their shapes (agent-authority.md section 8
+gains the field).
 
 **What a vouched session may do.** It signs in. It does not count as a
 passkey or a second factor: an approval (agent-authority.md section 4) still
@@ -256,6 +268,10 @@ client; `user.created` with `source: "vouch"` when one was created;
   user sign in through that provider at once.
 - Events: per user as `createUser` and `setUserPassword` emit, with
   `source: "import"`, never the hash.
+- It creates sign-ins, so it is one of Zitadel's own let-in operations
+  (agent-authority.md section 4): called with an agent's OAuth token it
+  answers `403` `auth.approval_required` and goes through once a person
+  approves. It joins `approvedOperations` in `internal/api/security.go`.
 
 The `zitadel-bring-users` skill holds a recipe per source: where the export
 is, which hash format it uses, and what to do without hashes (vouch, then a
@@ -353,7 +369,9 @@ round below.
 - Permissions are checked at use, not copied into tokens, in this round
   (ADR 034 question 2): no permission claims in access tokens.
 
-**In decisions.** An action's `when` (agent-authority.md section 3) gains
+**In decisions.** This builds on section 3's one decision call; there is no
+second decision path. `checkRelation` answers a question and records
+nothing; a check that should be on record goes through a decision. An action's `when` (agent-authority.md section 3) gains
 `allowed(relation, object)`: true when the caller's user holds `relation` on
 `object` in the project's model. `object` is usually built from `resource` or
 `context`, for example `allowed("can_refund", "order:" + context.order_id)`.
@@ -381,7 +399,12 @@ review is at the end.
 Generated code is never merged by hand: a lane regenerates it after each
 merge of the MVP branch. Each lane adds a guide, a skill change and a
 diagram, as the MVP lanes did. Migration numbers: take the branch's highest
-plus one at merge time, never a lower gap.
+plus one at merge time, never a lower gap (pg 000080 / sqlite 000067 at
+fe6638307). An operation that lets someone in or locks them out joins
+`approvedOperations` in `internal/api/security.go` and
+`api/cmd/gen_openapi_errors` (a test keeps them in step); tell the MVP
+integrator so agent-authority.md section 4 lists it. Branch from the MVP
+branch at fe6638307 or later.
 
 ## Not in this round
 
