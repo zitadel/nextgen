@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -346,9 +347,7 @@ func (s *userService) importPatch(ctx context.Context, projectID string, current
 	for key := range have {
 		attrs[key] = nil
 	}
-	for key, value := range user.Attributes {
-		attrs[key] = value
-	}
+	maps.Copy(attrs, user.Attributes)
 	in := PatchUserInput{ProjectID: projectID, UserID: current.ID, Attributes: attrs, Source: domain.EventSourceImport}
 	if schema.URL != current.SchemaURL {
 		in.SchemaURL = &schema.URL
