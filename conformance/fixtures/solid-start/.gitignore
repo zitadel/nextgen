@@ -27,6 +27,5 @@ gitignore
 .DS_Store
 Thumbs.db
 .zitadel/secret
-.zitadel/secret.tmp-*
 .env*
 !.env.example

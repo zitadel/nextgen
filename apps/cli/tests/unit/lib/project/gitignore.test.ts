@@ -38,7 +38,7 @@ const ANGULAR = "/dist\n/node_modules\n";
 const AN_OLDER_SETUP = asAnOlderSetupLeft(SVELTEKIT);
 
 /** A Vite app this setup has already merged into. */
-const ALREADY_SET_UP = `${VITE}.zitadel/secret\n.zitadel/secret.tmp-*\n.env*\n!.env.example\n`;
+const ALREADY_SET_UP = `${VITE}.zitadel/secret\n.env*\n!.env.example\n`;
 
 /** A customer's own rules: secrets of their own, an exception before a broad rule, a directory. */
 const A_CUSTOMERS_OWN = "*.pem\n/config/secrets/\n!.env.example\n.env*\n!.env.staging\n";

@@ -12,6 +12,5 @@ dist-ssr
 __unconfig*
 todos.json
 .zitadel/secret
-.zitadel/secret.tmp-*
 .env*
 !.env.example

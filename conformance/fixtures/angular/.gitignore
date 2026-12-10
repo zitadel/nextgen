@@ -43,7 +43,6 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 .zitadel/secret
-.zitadel/secret.tmp-*
 .env*
 !.env.example
 /src/app/zitadel-project.ts

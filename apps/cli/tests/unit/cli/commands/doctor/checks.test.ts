@@ -611,9 +611,7 @@ describe("GitignoreCheck", () => {
 
   it("passes when the generator's own lines already ignore the env files", async ({ dir }) => {
     await aNextProject(dir);
-    await write(dir, {
-      ".gitignore": `.env\n.env.*\n!.env.example\n${SECRET_FILE}\n${SECRET_FILE}.tmp-*\n`,
-    });
+    await write(dir, { ".gitignore": `.env\n.env.*\n!.env.example\n${SECRET_FILE}\n` });
 
     const outcome = await new GitignoreCheck().run(aCheckContext(dir));
 

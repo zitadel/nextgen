@@ -43,6 +43,5 @@ lerna-debug.log*
 .yarn/*
 !.yarn/releases
 .zitadel/secret
-.zitadel/secret.tmp-*
 .env*
 !.env.example
