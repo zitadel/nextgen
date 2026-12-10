@@ -7,7 +7,12 @@
  * Probes ask the server itself: a tool in the MCP list, a route that exists,
  * or a document `applyLoginConfig` accepts on a throwaway probe project.
  */
-import { SHOP_CLIENTS, SHOP_MODEL, shopApplication } from "./shop-application.ts";
+import {
+  PASSWORD_RESET_FLOW,
+  SHOP_CLIENTS,
+  SHOP_MODEL,
+  shopApplication,
+} from "./shop-application.ts";
 import type { Zitadel } from "./zitadel.ts";
 
 export interface Capability {
@@ -166,6 +171,15 @@ const DEFINITIONS: ReadonlyArray<Capability & { readonly probe: Probe }> = [
     lane: "Email",
     what: "listDevMessages, the dev inbox (on-ramp §4)",
     probe: tool("listDevMessages"),
+  },
+  {
+    name: "email-reset",
+    lane: "Email",
+    what: "a recovery flow resets a forgotten password with an email code (on-ramp §4)",
+    probe: accepts(
+      { apis: true, agentClients: false, actions: false },
+      { flow_definitions: [PASSWORD_RESET_FLOW] },
+    ),
   },
   {
     name: "relations",
