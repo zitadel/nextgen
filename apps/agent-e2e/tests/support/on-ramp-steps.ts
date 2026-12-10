@@ -81,7 +81,7 @@ export function claimUrlOf(text: string): string | undefined {
     // Not JSON: look for the link in the text.
   }
   return /https?:\/\/[^\s"'<>\\]+\/console\/claim\?[^\s"'<>\\]+/.exec(
-    text.replace(/\\u0026/g, "&"),
+    text.replaceAll("\\u0026", "&"),
   )?.[0];
 }
 
@@ -344,7 +344,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       /^stage\d+\.jsonl$/.test(file),
     );
     for (const file of transcripts) {
-      const text = readFileSync(join(context.results, file), "utf8").replace(/\\u0026/g, "&");
+      const text = readFileSync(join(context.results, file), "utf8").replaceAll("\\u0026", "&");
       const url = /https?:\/\/[^\s"'<>\\)]+\/console\/claim\?[^\s"'<>\\)]+/.exec(text)?.[0];
       if (url !== undefined) {
         context.vars.claim_url_shown = url;
