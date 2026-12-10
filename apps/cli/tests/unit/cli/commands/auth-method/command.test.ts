@@ -31,6 +31,7 @@ import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { asOneLine } from "@tests/helpers/one-line";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * The CLI's configuration, for running the command classes from source: the
@@ -177,7 +178,7 @@ function aNewSchema(read: SchemaTarget): Change {
  */
 function target(cwd: string, flags: { schema?: string } = {}): Promise<SchemaTarget> {
   return readSchemaTarget({
-    cwd,
+    folder: Folder.of(cwd),
     schema: flags.schema,
   });
 }

@@ -1,5 +1,6 @@
 import pTimeout from "p-timeout";
 
+import { Folder } from "@/lib/folder";
 import { UserService } from "@/lib/backend";
 import { Claim, type ClaimState } from "@/lib/claim";
 import { isCancellation } from "@/lib/errors";
@@ -79,7 +80,7 @@ type ProjectStatus =
  * A record that says unclaimed is checked with that server
  * ({@link Claim.confirmed}), so a claim made from another machine shows.
  *
- * @param cwd - The directory whose project is read.
+ * @param folder - The folder whose project is read.
  * @param issuer - The issuer to report for a configured project.
  * @param resolvedProjectId - The project the environment resolved to, if any.
  * @param named - Set when the run named an environment other than the default
@@ -89,13 +90,13 @@ type ProjectStatus =
  * @returns The project's lifecycle and what the status shows for it.
  */
 async function projectStatus(
-  cwd: string,
+  folder: Folder,
   issuer: string | undefined,
   resolvedProjectId: string | undefined,
   named: { name: string; envFile?: string } | undefined,
   signal: AbortSignal,
 ): Promise<ProjectStatus> {
-  if (!(await Project.at(cwd).hasConfig())) {
+  if (!(await Project.at(folder).hasConfig())) {
     return {
       lifecycle: "not-configured",
       message: "zitadel.json has not been created yet.",
@@ -115,8 +116,10 @@ async function projectStatus(
         };
   }
 
-  const config = await Project.at(cwd).config();
-  const secret = (await Project.at(cwd).hasSecret()) ? await Project.at(cwd).secret() : undefined;
+  const config = await Project.at(folder).config();
+  const secret = (await Project.at(folder).hasSecret())
+    ? await Project.at(folder).secret()
+    : undefined;
   if (secret === undefined && resolvedProjectId === undefined) {
     return {
       lifecycle: "orphaned-config",
@@ -367,6 +370,11 @@ function nextCommandsFor(
  * This is intentionally informational: a missing `zitadel.json`, stopped
  * local server, or orphaned config should be visible without making `status`
  * itself fail.
+ *
+ * The user-presence probe carries the project's secret, so it is not sent to
+ * the folder's local server while that server is not running, whether
+ * `--server local` named it or the resolved address is the one the folder
+ * recorded: whatever listens on its port then is not that server.
  */
 export default class Status extends Telemetered(ProjectCommand) {
   static override description = "Summarize the local Zitadel server and project state.";
@@ -374,6 +382,12 @@ export default class Status extends Telemetered(ProjectCommand) {
   static override groupOrder = 3;
 
   static override examples = ["<%= config.bin %> status", "<%= config.bin %> status --json"];
+
+  /**
+   * Whether `--server local` named this directory's server, which gets the secret only while it
+   * runs.
+   */
+  private local = false;
 
   /**
    * Settles the run's context, naming the local server when `--server local`
@@ -390,8 +404,9 @@ export default class Status extends Telemetered(ProjectCommand) {
     if (flags.server !== "local") {
       return super.toMeta(flags, options);
     }
+    this.local = true;
     const runtime = await LocalRuntime.read(
-      resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined),
+      Folder.of(resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined)),
     );
     return super.toMeta(flags, {
       source: runtime?.server_url ?? LocalRuntime.DEFAULT_URL,
@@ -404,13 +419,13 @@ export default class Status extends Telemetered(ProjectCommand) {
    * @returns The summary of both, and what to do next.
    */
   protected async execute(): Promise<CommandResult> {
-    const server = await LocalRuntime.forFolder(this.cwd, {
+    const server = await LocalRuntime.forFolder(this.folder, {
       cliVersion: this.cliVersion,
     }).status();
     const serverLifecycle = server.lifecycle;
 
     const project = await projectStatus(
-      this.cwd,
+      this.folder,
       this.environment.values.ZITADEL_ISSUER?.value,
       this.environment.values.ZITADEL_PROJECT_ID?.value,
       this.environment.envFile !== undefined || this.environment.name.value !== "development"
@@ -421,12 +436,18 @@ export default class Status extends Telemetered(ProjectCommand) {
         : undefined,
       this.signal,
     );
-    this.ui.ranAgainst(
-      project.lifecycle === "configured" ? project.project_id : undefined,
-      this.environment.values.ZITADEL_URL?.value ?? this.meta.source,
-    );
+    const target = this.environment.values.ZITADEL_URL?.value ?? this.meta.source;
+    this.ui.ranAgainst(project.lifecycle === "configured" ? project.project_id : undefined, target);
+    const targetsLocal =
+      this.local ||
+      (server.runtime !== undefined && LocalRuntime.same(target, server.runtime.server_url));
+    const localIsOurs =
+      targetsLocal &&
+      serverLifecycle === "running" &&
+      server.runtime !== undefined &&
+      (await LocalRuntime.isRecordedServerOurs(server.runtime));
     const users =
-      project.lifecycle === "configured"
+      project.lifecycle === "configured" && (!targetsLocal || localIsOurs)
         ? await detectUserPresence(() => {
             return this.connect({
               prompt: false,
@@ -450,7 +471,7 @@ export default class Status extends Telemetered(ProjectCommand) {
 
     const framework =
       project.lifecycle === "configured"
-        ? (await Project.at(this.cwd).configOrEmpty()).frameworkId
+        ? (await Project.at(this.folder).configOrEmpty()).frameworkId
         : undefined;
     const offersTests = framework !== undefined && new TestKit(framework).supported();
 

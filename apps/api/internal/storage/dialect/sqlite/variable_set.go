@@ -38,7 +38,7 @@ WHERE l.project_id = ? AND l.deployment_id = ?`
 type variableSetStatements struct{ statement }
 
 func newVariableSetStatements(client queryExecutor) variableSetStatements {
-	return variableSetStatements{statement: statement{client: client}}
+	return variableSetStatements{client: client}
 }
 
 // EnsureVariableSet implements [service.VariableSetStatements].

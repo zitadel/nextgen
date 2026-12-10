@@ -103,7 +103,8 @@ func TestTeamMembershipStatements_DualWrite_StatusVariants(t *testing.T) {
 			_, err := d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, userID))
 			require.NoError(t, err)
 
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			_, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 			_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, userID))
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
@@ -118,14 +119,16 @@ func TestTeamMembershipStatements_DualWrite_StatusVariants(t *testing.T) {
 			_, err := d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, user2))
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, user2, domain.MembershipStatusActive))
+			_, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, user2, domain.MembershipStatusActive)
+			require.NoError(t, err)
 			_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, user2))
 			require.NoError(t, err)
 
 			asgn := newTestAssignment(projectID, "asgn-"+uniqueSuffix(t), domain.AuthzPrincipalTypeTeam, teamID, "project", "viewer", domain.NewProjectAssignmentScope())
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), asgn))
 
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, user2, domain.MembershipStatusInactive))
+			_, err = d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, user2, domain.MembershipStatusInactive)
+			require.NoError(t, err)
 			_, err = d.stmts.GetAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdgeKey(projectID, teamID, user2))
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 

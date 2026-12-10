@@ -195,6 +195,10 @@ type CreateUserParams struct {
 	// TeamID is optional membership context, not lifecycle ownership — it
 	// becomes [CreateUser.InitialMembershipTeamID].
 	TeamID *string
+	// LifecycleOwnerTeamID is the team that owns the user's lifecycle (ADR
+	// 024), nil for a self-owned user. The user is created a member of it, so
+	// TeamID is either unset or the same team.
+	LifecycleOwnerTeamID *string
 	// ID is empty for a server-minted id; non-empty is for ceremony only.
 	ID string
 	// SchemaURL names the schema, and Schema is that schema's document.
@@ -220,9 +224,20 @@ func NewCreateUser(params CreateUserParams) (*CreateUser, error) {
 		return nil, err
 	}
 
+	membershipTeamID := params.TeamID
+	if owner := params.LifecycleOwnerTeamID; owner != nil {
+		if membershipTeamID != nil && *membershipTeamID != *owner {
+			return nil, ErrUserInvalid().
+				WithMessage("team_id and lifecycle_owner_team_id name different teams. A user is created into one team: send the owning team in both, or leave team_id out.")
+		}
+		// Owning a user's lifecycle includes having them on the roster.
+		membershipTeamID = owner
+	}
+
 	return &CreateUser{
 		ProjectID:               params.ProjectID,
-		InitialMembershipTeamID: params.TeamID,
+		LifecycleOwnerTeamID:    params.LifecycleOwnerTeamID,
+		InitialMembershipTeamID: membershipTeamID,
 		ID:                      params.ID,
 		SchemaURL:               params.SchemaURL,
 		Attributes:              createAttrs,

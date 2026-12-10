@@ -1,17 +1,21 @@
 import { execaSync } from "execa";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, vi, beforeEach } from "vitest";
 
+import { it } from "@tests/fixtures";
+
+import { Folder } from "@/lib/folder";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { QwikRouterScaffolder } from "@/lib/orca/scaffolders/qwik-router";
-import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import {
+  SUPPORTED_NODE,
+  describeNodeEngines,
+  projectIn,
+  scaffoldingCalls,
+} from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
-vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const mockRm = vi.mocked(rm);
 
 function spawnOk(): ReturnType<typeof execaSync> {
   return { exitCode: 0, failed: false, stderr: "", stdout: "" } as ReturnType<typeof execaSync>;
@@ -19,23 +23,20 @@ function spawnOk(): ReturnType<typeof execaSync> {
 
 beforeEach(() => {
   mockSpawn.mockReset();
-  mockRm.mockReset();
-  mockRm.mockResolvedValue(undefined);
 });
 
 describe("QwikRouterScaffolder", () => {
-  it("runs `create-qwik` then removes the starter index.tsx", async () => {
+  it("runs `create-qwik` then removes the starter index.tsx", async ({ dir }) => {
+    const cwd = await projectIn(dir, { "src/routes/index.tsx": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new QwikRouterScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "qwik-router");
+    await new QwikRouterScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "qwik-router");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");
     expect(args).toEqual(["-y", frameworkCli("create-qwik"), "empty", ".", "--installDeps=false"]);
-    expect(opts).toMatchObject({ cwd: "/tmp/proj" });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "src/routes/index.tsx"), {
-      force: true,
-    });
+    expect(opts).toMatchObject({ cwd });
+    expect(await Folder.of(cwd).stat("src/routes/index.tsx")).toBeUndefined();
   });
 
   describeNodeEngines({

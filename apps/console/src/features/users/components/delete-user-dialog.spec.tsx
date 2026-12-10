@@ -72,6 +72,7 @@ describe("delete user dialog", () => {
     await screen.findByRole("menuitem", { name: "View user" });
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "View user",
+      "Add to team",
       "Delete user",
     ]);
   });

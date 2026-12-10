@@ -94,7 +94,7 @@ func withToolbar(t *testing.T, policy string, toolbar []struct{ directive, sourc
 func directives(t *testing.T, policy string) map[string]string {
 	t.Helper()
 	all := map[string]string{}
-	for _, directive := range strings.Split(policy, ";") {
+	for directive := range strings.SplitSeq(policy, ";") {
 		name, sources, _ := strings.Cut(strings.TrimSpace(directive), " ")
 		require.NotContains(t, all, name, "a directive twice in %q", policy)
 		all[name] = sources

@@ -15,6 +15,7 @@ import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { thrownBy } from "@tests/helpers/thrown-value";
 import { CliPackage } from "@/lib/upgrade";
+import { Folder } from "@/lib/folder";
 
 function ctx(projectId = "proj-1"): PatchContext {
   return {
@@ -159,7 +160,7 @@ const ROUTES_TS =
 
 describe("AngularPatcher.repair", () => {
   const repairOpts = (cwd: string) => {
-    return { cwd, dryRun: false, force: false, missingOnly: true };
+    return { folder: Folder.of(cwd), dryRun: false, force: false, missingOnly: true };
   };
   const legacyProxy = `${ManagedFile.MARKER}\nconst bearer = \`Bearer \${secret}\`;\n`;
 

@@ -55,7 +55,6 @@ var createFlowCodes = []string{
 	"req.invalid",
 	"sess.not_found",
 	"tkn.invalid",
-	"tkn.invalid_tknid",
 	"unavailable",
 }
 

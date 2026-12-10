@@ -242,7 +242,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 				})
 			}
 			if ended {
-				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr)
+				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr == nil, tt.deleteErr)
 				if tt.deleteErr == nil {
 					insertEvent()
 				}
@@ -380,7 +380,7 @@ func TestRefreshService_Revoke(t *testing.T) {
 			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
 			var events []*domain.Event
 			if tt.wantEnded {
-				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr)
+				stmts.EXPECT().DeleteRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(tt.deleteErr == nil, tt.deleteErr)
 				if tt.deleteErr == nil {
 					stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 						events = append(events, ev)

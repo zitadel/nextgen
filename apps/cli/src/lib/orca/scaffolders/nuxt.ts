@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -40,7 +39,7 @@ export class NuxtScaffolder extends AbstractCLIScaffolder {
   };
   override readonly pinnedPackages: ReadonlyArray<string> = [NUXI];
 
-  protected async create(cwd: string, _framework: string): Promise<void> {
+  protected async create(folder: Folder, _framework: string): Promise<void> {
     this.runCommand(
       "npx",
       [
@@ -58,9 +57,9 @@ export class NuxtScaffolder extends AbstractCLIScaffolder {
         // under --skip-install; an install here would ignore that flag.
         "--no-install",
       ],
-      cwd,
+      folder.rootDir,
     );
-    await rm(join(cwd, "app/app.vue"), { force: true });
-    await rm(join(cwd, "app.vue"), { force: true });
+    await folder.remove("app/app.vue", { force: true });
+    await folder.remove("app.vue", { force: true });
   }
 }

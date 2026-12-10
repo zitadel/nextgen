@@ -9,6 +9,7 @@ import { ZitadelError } from "@/lib/errors";
 import { FileWriter } from "@/lib/orca/patchers/rule/file-writer/index";
 import type { ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 function plan(...ops: ScaffoldPlan["ops"]): ScaffoldPlan {
   return { ops, summary: [] };
@@ -18,7 +19,8 @@ function scaffold(
   scaffoldPlan: ScaffoldPlan,
   options: { cwd: string; dryRun: boolean; force: boolean },
 ) {
-  return new FileWriter(options).scaffold(scaffoldPlan);
+  const { cwd, ...rest } = options;
+  return new FileWriter({ folder: Folder.of(cwd), ...rest }).scaffold(scaffoldPlan);
 }
 
 async function exists(path: string): Promise<boolean> {

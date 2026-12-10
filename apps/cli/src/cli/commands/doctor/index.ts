@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Flags } from "@oclif/core";
 import { z } from "zod";
@@ -9,6 +8,7 @@ import { Claim } from "@/lib/claim";
 import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { Environment } from "@/lib/environment";
+import { Folder } from "@/lib/folder";
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { Output, warnings as invocationWarnings } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -38,6 +38,7 @@ import {
   checkCliVersion,
   type CheckContext,
   type CheckOutcome,
+  outcomeOf,
   SANITY_CHECKS,
 } from "./checks";
 import { LocalRuntimeChecks } from "./checks/local-runtime";
@@ -506,7 +507,7 @@ export function advisoryForWarnings(
  * exist locally), only the connection the environment resolves.
  */
 async function runEnvironmentChecks(input: {
-  cwd: string;
+  folder: Folder;
   env: NodeJS.ProcessEnv;
   envName?: string;
   envFile?: string;
@@ -518,7 +519,7 @@ async function runEnvironmentChecks(input: {
   }
   const resolved = await Environment.resolve({
     servers: ZitadelRuntime,
-    cwd: input.cwd,
+    folder: input.folder,
     env: input.env,
     envName: input.envName,
     envFile: input.envFile,
@@ -562,7 +563,7 @@ async function runEnvironmentChecks(input: {
         }
         const project = await createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: server,
+          baseUrl: await LocalRuntime.addressFor(input.folder.rootDir, server),
           token,
           signal: input.signal,
         }).getProject(projectId);
@@ -658,7 +659,7 @@ export default class Doctor extends Telemetered(
    */
   protected async preview({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
+      folder: this.folder,
       orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,
@@ -682,7 +683,7 @@ export default class Doctor extends Telemetered(
    */
   protected async apply({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
+      folder: this.folder,
       orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,
@@ -767,12 +768,12 @@ export default class Doctor extends Telemetered(
             parentRuntimeDir,
           ).run()
         : [];
-    const hasConfig = await Project.at(this.cwd).hasConfig();
+    const hasConfig = await Project.at(this.folder).hasConfig();
 
     if (hasConfig && flags.fix) {
       const before = await Promise.all(
         SANITY_CHECKS.map((check) => {
-          return check.run(ctx);
+          return outcomeOf(check, ctx);
         }),
       );
       for (const [index, check] of SANITY_CHECKS.entries()) {
@@ -798,12 +799,12 @@ export default class Doctor extends Telemetered(
     const projectChecks = hasConfig
       ? await Promise.all(
           SANITY_CHECKS.map((check) => {
-            return check.run(ctx);
+            return outcomeOf(check, ctx);
           }),
         )
       : [];
     const environmentChecks = await runEnvironmentChecks({
-      cwd: this.cwd,
+      folder: this.folder,
       env: this.env,
       envName: flags.env,
       envFile: flags.envFile,
@@ -822,8 +823,12 @@ export default class Doctor extends Telemetered(
     const warnings = checks.filter((check) => {
       return check.status === "warn";
     });
-    const projectId = (await Project.at(this.cwd).hasSecret())
-      ? await Project.at(this.cwd)
+    const projectId = (await Project.at(this.folder)
+      .hasSecret()
+      .catch(() => {
+        return false;
+      }))
+      ? await Project.at(this.folder)
           .secret()
           .then(
             (secret) => {
@@ -835,22 +840,17 @@ export default class Doctor extends Telemetered(
           )
       : undefined;
     const projectServer = hasConfig
-      ? await Project.at(this.cwd)
-          .config()
-          .then(
-            (config) => {
-              return config.server ?? ZitadelRuntime.DEFAULT;
-            },
-            () => {
-              return flags.server;
-            },
-          )
+      ? await Project.at(this.folder)
+          .server()
+          .catch(() => {
+            return flags.server;
+          })
       : flags.server;
     const bareResolves =
       projectId !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: this.cwd,
+        folder: this.folder,
         env: this.env,
       }).then(
         (environment) => {
@@ -863,10 +863,10 @@ export default class Doctor extends Telemetered(
     const developmentEnvFile = join(this.cwd, ".env.development.local");
     const namesProject =
       projectId !== undefined &&
-      existsSync(developmentEnvFile) &&
+      (await this.folder.stat(".env.development.local")) !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: dirname(developmentEnvFile),
+        folder: Folder.of(dirname(developmentEnvFile)),
         env: {},
         envFile: developmentEnvFile,
       }).then(
@@ -1126,22 +1126,21 @@ export default class Doctor extends Telemetered(
     if (flags.port !== undefined || flags.runtime !== undefined || flags.image !== undefined) {
       return undefined;
     }
+    const project = Project.at(Folder.of(cwd));
     if (
       (await LocalRuntime.findUpward(cwd, LocalRuntime.FILE)) !== undefined ||
-      !(await Project.at(cwd).hasConfig())
+      !(await project.hasConfig())
     ) {
       return undefined;
     }
-    const server = await Project.at(cwd)
-      .config()
-      .then(
-        (config) => {
-          return config.server ?? ZitadelRuntime.DEFAULT;
-        },
-        () => {
-          return undefined;
-        },
-      );
+    const server = await project.config().then(
+      (config) => {
+        return config.server ?? ZitadelRuntime.DEFAULT;
+      },
+      () => {
+        return undefined;
+      },
+    );
     if (server === undefined || ZitadelRuntime.fromUrl(server).isLoopback()) {
       return undefined;
     }

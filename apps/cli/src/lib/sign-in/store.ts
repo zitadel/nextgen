@@ -1,9 +1,8 @@
-import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isErrno } from "@/lib/errno";
+import { File, Folder } from "@/lib/folder";
 
 /** A person's sign-in at one server, as `zitadel login` stores it. */
 export type StoredSignIn = Readonly<{
@@ -95,7 +94,7 @@ export class SignInStore {
     }
     delete file.servers[origin];
     if (Object.keys(file.servers).length === 0) {
-      await rm(this.path, { force: true });
+      await File.of(this.path).remove({ force: true });
     } else {
       await this.save(file);
     }
@@ -116,12 +115,12 @@ export class SignInStore {
    */
   async alone<T>(task: () => Promise<T>, signal: AbortSignal): Promise<T> {
     const lock = `${this.path}.lock`;
-    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
+    await Folder.create(dirname(this.path), { private: true });
     await this.acquire(lock, 10, signal);
     try {
       return await task();
     } finally {
-      await rm(lock, { force: true });
+      await File.of(lock).remove({ force: true });
     }
   }
 
@@ -137,9 +136,16 @@ export class SignInStore {
     await this.acquire(lock, Math.min(backoff * 2, 250), signal);
   }
 
+  /**
+   * Reads the stored sign-ins. A missing, empty or malformed file holds none.
+   *
+   * @returns What is stored.
+   * @throws When the file cannot be read for any other reason.
+   */
   private async load(): Promise<CredentialsFile> {
     try {
-      const parsed = JSON.parse(await readFile(this.path, "utf8")) as CredentialsFile;
+      const text = await File.of(this.path).readIfExists({ sensitive: true });
+      const parsed = JSON.parse(text ?? "") as CredentialsFile;
       if (parsed?.version === 1 && typeof parsed.servers === "object" && parsed.servers !== null) {
         return parsed;
       }
@@ -154,15 +160,20 @@ export class SignInStore {
   /**
    * Writes beside the file and renames into place, so a concurrent reader sees
    * the old file or the new one, and `0600` from the first byte.
+   *
+   * @param file - What to store.
+   * @throws When the folder or the file cannot be written.
    */
   private async save(file: CredentialsFile): Promise<void> {
-    const dir = dirname(this.path);
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    await chmod(dir, 0o700);
-    const staging = `${this.path}.${randomBytes(6).toString("hex")}.tmp`;
-    await writeFile(staging, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
-    await chmod(staging, 0o600);
-    await rename(staging, this.path);
+    const folder = await Folder.create(dirname(this.path), { private: true });
+    // Windows keeps no Unix modes, and opening a folder to set one fails there.
+    // The folder is under %APPDATA%, which only its user can read already.
+    if (process.platform !== "win32") {
+      await folder.chmod(".", 0o700);
+    }
+    await File.of(this.path).writeText(`${JSON.stringify(file, null, 2)}\n`, {
+      sensitive: true,
+    });
   }
 }
 
@@ -187,23 +198,29 @@ async function clearStale(lock: string): Promise<void> {
   if (!(await createExclusive(guard))) {
     // A run that died clearing it left its guard, which goes stale the same way.
     if (await isStale(guard)) {
-      await rm(guard, { force: true });
+      await File.of(guard).remove({ force: true });
     }
     return;
   }
   try {
     if (await isStale(lock)) {
-      await rm(lock, { force: true });
+      await File.of(lock).remove({ force: true });
     }
   } finally {
-    await rm(guard, { force: true });
+    await File.of(guard).remove({ force: true });
   }
 }
 
-/** Creates `path` unless it exists, which only one run can do: whether this one did. */
+/**
+ * Creates `path` unless it exists, which only one run can do: the file is created exclusively.
+ *
+ * @param path - The file to create.
+ * @returns Whether this run created it.
+ * @throws When the file cannot be created for a reason other than being there already.
+ */
 async function createExclusive(path: string): Promise<boolean> {
   try {
-    await writeFile(path, "", { flag: "wx", mode: 0o600 });
+    await File.of(path).writeText("", { exclusive: true, sensitive: true });
     return true;
   } catch (error) {
     if (isErrno(error, "EEXIST")) {
@@ -213,10 +230,16 @@ async function createExclusive(path: string): Promise<boolean> {
   }
 }
 
-/** Whether `path` is older than {@link STALE_LOCK_MS}; not once it is gone. */
+/**
+ * Whether `path` is older than {@link STALE_LOCK_MS}; not once it is gone.
+ *
+ * @param path - The lock or guard file.
+ * @returns `true` when the file is there and has not been touched for {@link STALE_LOCK_MS}.
+ */
 async function isStale(path: string): Promise<boolean> {
   try {
-    return Date.now() - (await stat(path)).mtimeMs > STALE_LOCK_MS;
+    const entry = await File.of(path).stat();
+    return entry !== undefined && Date.now() - entry.mtimeMs > STALE_LOCK_MS;
   } catch {
     return false;
   }

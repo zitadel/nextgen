@@ -36034,7 +36034,7 @@ func decodeRevokeMyConsentResponse(resp *http.Response) (res RevokeMyConsentRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response RevokeMyConsentBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

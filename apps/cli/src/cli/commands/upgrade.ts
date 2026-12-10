@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { execa } from "execa";
 
@@ -6,6 +5,7 @@ import { errorMessage, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { painted } from "@/lib/oclif/rendering";
+import { File } from "@/lib/folder";
 import { Skills } from "@/lib/skills";
 import { style } from "@/lib/ui";
 import { Spelling, type SuggestedCommand, suggestedCommandOf } from "@/lib/suggestion";
@@ -77,7 +77,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async preview({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: true,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -89,7 +89,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     const { plan, breaking, notes } = await this.planned(upgrader);
     const result = await upgrader.apply(plan);
     const refresh =
-      result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())
+      result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())
         ? "skipped"
         : "planned";
 
@@ -158,7 +158,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: false,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -217,7 +217,10 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     if (refresh === "issues") {
       commands.push(atTarget({ id: "doctor" }));
     }
-    if (result.installed && existsSync(join(this.cwd, Skills.SHARED_DIR))) {
+    if (
+      result.installed &&
+      (await File.of(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
+    ) {
       commands.push(atTarget({ id: "skills:add" }));
     }
 
@@ -345,7 +348,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     result: UpgradeResult,
     noTelemetry: boolean,
   ): Promise<"done" | "issues" | "failed" | "planned" | "skipped"> {
-    if (result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())) {
+    if (result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())) {
       return "skipped";
     }
 

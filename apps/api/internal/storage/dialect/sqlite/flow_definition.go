@@ -44,7 +44,7 @@ FROM flow_definitions`
 type flowDefinitionStatements struct{ statement }
 
 func newFlowDefinitionStatements(client queryExecutor) flowDefinitionStatements {
-	return flowDefinitionStatements{statement: statement{client: client}}
+	return flowDefinitionStatements{client: client}
 }
 
 // CreateFlowDefinition implements [service.FlowDefinitionStatements].

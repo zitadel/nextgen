@@ -1,4 +1,5 @@
 import { createZitadelClient } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
@@ -10,6 +11,7 @@ import type { Connection, ConnectOptions, GlobalOptions } from "./types";
 export type { Connection } from "./types";
 
 import { Runtime } from "@/lib/runtime";
+import { Folder } from "@/lib/folder";
 
 /**
  * A command that talks to a project. The server, the project and the
@@ -79,7 +81,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
     }
     this.environment = await Environment.resolve({
       servers: this.servers(),
-      cwd: resolveCwd(text(flags.cwd)),
+      folder: Folder.of(resolveCwd(text(flags.cwd))),
       env: process.env,
       serverFlag: options.source ?? text(flags.server),
       envName: text(flags.env),
@@ -190,7 +192,8 @@ export abstract class EnvironmentCommand extends BaseCommand {
       interactive: !this.nonInteractive && !this.meta.dryRun && options.prompt !== false,
       ask: this.ui.questions(),
     };
-    const server = await environment.requireInteractive("ZITADEL_URL", ask);
+    const named = await environment.requireInteractive("ZITADEL_URL", ask);
+    const server = await LocalRuntime.addressFor(this.cwd, named);
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
     this.ui.ranAgainst(projectId, server);

@@ -1,7 +1,8 @@
+import { probe } from "@/lib/orca/probe";
+import type { Folder } from "@/lib/folder";
 import { basename, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isFile } from "@/lib/fs";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
@@ -68,7 +69,7 @@ export class NextPatcher extends AbstractRulePatcher {
    * unless the version is unknown: then setup writes Next 15's
    * `middleware.ts`, and cannot rule out a Next 16 that rejects the pair.
    */
-  protected override async preflight(ctx: PatchContext, cwd: string): Promise<void> {
+  protected override async preflight(ctx: PatchContext, folder: Folder): Promise<void> {
     const boundary = requestBoundaryFile(ctx.framework);
     const target = join(ctx.framework.appDir, `../${boundary.filename}`);
     const unknownVersion = ctx.framework.versionMajor === undefined;
@@ -80,7 +81,7 @@ export class NextPatcher extends AbstractRulePatcher {
       for (const name of names) {
         for (const extension of BOUNDARY_EXTENSIONS) {
           const path = join(dir, `${name}.${extension}`);
-          if (path !== target && (await isFile(join(cwd, path)))) {
+          if (path !== target && (await probe(folder, path))?.isFile === true) {
             throw boundaryConflict(path, target, unknownVersion);
           }
         }

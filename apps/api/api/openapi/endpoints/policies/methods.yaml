@@ -6,9 +6,9 @@ get:
     Lists the project's policies, one per policy name, each as its newest
     revision.
 
-    A policy holds a project's rules for one operation, such as setting a
-    password. The list is ordered by `created_at` (first publish) and then
-    `id`. Filter by `policy` to read the policy of one name; a project
+    A policy holds a project's rules for the operations that evaluate it,
+    such as setting a password. The list is ordered by `created_at` (first
+    publish) and then `id`. Filter by `policy` to read the policy of one name; a project
     that never published one gets an empty list.
 
     The lookup is scoped to the project in `project_id`.
@@ -78,9 +78,9 @@ post:
     re-evaluated, so a stricter password policy applies the next time a
     password is set.
 
-    A policy holds a project's rules for one operation, such as setting a
-    password. The first publish records a `policy.created` event and every
-    later one a `policy.updated` event.
+    A policy holds a project's rules for the operations that evaluate it,
+    such as setting a password. The first publish records a `policy.created`
+    event and every later one a `policy.updated` event.
 
     The request is typed by `policy`. An unknown policy name or setting, or
     a value of the wrong type or outside its bounds, answers `req.invalid`

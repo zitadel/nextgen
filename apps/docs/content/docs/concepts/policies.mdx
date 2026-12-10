@@ -22,6 +22,41 @@ admits such clients yet, so the file changes nothing in your project. On a
 server you run yourself, its setting `oauth.client_document_hosts` writes this
 policy for the server's own API and MCP endpoint.
 
+Two more policies are ones that `setup` does not write. `authentication` sets
+what a session has to prove, with the setting `mfa_enabled`.
+`factor_enrollment` sets how a user enrolls an authentication method, with the
+settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
+accepts and deploys both files, but does not evaluate them yet. They do not
+change a sign-in or an enrollment in your project.
+
+With `"mfa_enabled": true`, Zitadel refuses a
+[release](/docs/concepts/releases-and-deployments) unless all of these hold:
+
+- The `factor_enrollment` policy sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` also enables
+  `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
+  meets `mfa_enabled` so far.
+- Every flow of a checked schema offers a passkey. Its `login` purpose, if it
+  has one, reaches a step with a `passkey` action. Its `register` purpose, if
+  it has one, reaches a step with a `passkey_register` action. When the flow
+  has both purposes, a step that one purpose reaches only by changing to the
+  other does not count. Under `login`, a step reached only through
+  `user_already_exists` does not count either. A flow without one of the two
+  purposes is still checked for it when a step routes `user_already_exists`
+  (to sign-in), or `user_not_found` or `sso_user_not_found` (to sign-up). The
+  check then starts at the step that the transition points to. A purpose that
+  reaches only steps with `complete` is not checked.
+
+The error shows the policy, the schema or the flow to change. Set
+`first_enrollment`, or enable `passkey` in the schema's `x-auth-methods`, and
+deploy again. For a flow, the error lists the steps that count.
+
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa_enabled": true`. Add a `passkey` action to a sign-in step and a
+`passkey_register` action to a sign-up step, as
+[Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) shows, and
+deploy again.
+
 ## Defaults
 
 Every setting of a policy is optional, and a setting left out is off. What

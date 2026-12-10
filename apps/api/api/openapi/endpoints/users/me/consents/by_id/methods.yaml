@@ -46,7 +46,7 @@ delete:
           schema:
             $ref: ../../../../../components/schemas/errors/consent-not_found.yaml
     '400':
-      $ref: ../../../../../components/responses/bad-request-response.yaml
+      $ref: errors/revokeMyConsent-bad-request.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

@@ -144,8 +144,8 @@ export class ClaimCheck implements SanityCheck {
     ctx: CheckContext,
   ): Promise<{ secret: ProjectSecret; state: ClaimState } | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
-      const server = (await Project.at(ctx.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
+      const secret = await Project.at(ctx.folder).secret();
+      const server = (await Project.at(ctx.folder).config()).server ?? ZitadelRuntime.DEFAULT;
       const state = await Claim.confirmed({
         secret: secret.data,
         server,

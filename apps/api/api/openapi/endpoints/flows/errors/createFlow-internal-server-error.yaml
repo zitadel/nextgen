@@ -14,7 +14,6 @@ content:
         - $ref: '../../../components/schemas/errors/flow-integrity.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/tkn-invalid.yaml'
-        - $ref: '../../../components/schemas/errors/tkn-invalid_tknid.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
       discriminator:
         propertyName: code
@@ -29,7 +28,6 @@ content:
           flow.integrity: '../../../components/schemas/errors/flow-integrity.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           tkn.invalid: '../../../components/schemas/errors/tkn-invalid.yaml'
-          tkn.invalid_tknid: '../../../components/schemas/errors/tkn-invalid_tknid.yaml'
           enc_key.unknown_alg: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
     examples:
       authreq.code_not_issued:
@@ -52,7 +50,5 @@ content:
         $ref: '../../../components/examples/errors/internal.yaml'
       tkn.invalid:
         $ref: '../../../components/examples/errors/tkn-invalid.yaml'
-      tkn.invalid_tknid:
-        $ref: '../../../components/examples/errors/tkn-invalid_tknid.yaml'
       enc_key.unknown_alg:
         $ref: '../../../components/examples/errors/enc_key-unknown_alg.yaml'

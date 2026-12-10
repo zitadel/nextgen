@@ -361,7 +361,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 			"objectType": %q,
 			"type": "object",
 			"x-identifier": "email",
-			"x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}},
+			"x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}, "sso": {"enabled": true, "providers": ["google"]}},
 			"required": %s,
 			"properties": {
 				"email": {"type": "string", "x-unique": "project"},

@@ -14675,7 +14675,7 @@ func encodeRevokeMyConsentResponse(response RevokeMyConsentRes, w http.ResponseW
 
 		return nil
 
-	case *BadRequestResponse:
+	case *RevokeMyConsentBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 

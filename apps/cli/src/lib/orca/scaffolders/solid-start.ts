@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -36,12 +35,16 @@ export class SolidStartScaffolder extends AbstractCLIScaffolder {
   };
   override readonly pinnedPackages: ReadonlyArray<string> = [CREATE_SOLID];
 
-  protected async create(cwd: string, _framework: string): Promise<void> {
-    this.runCommand("npx", ["-y", CREATE_SOLID, ".", "basic", "--solidstart", "--ts", "--v2"], cwd);
-    await rm(join(cwd, "src/routes/index.tsx"), { force: true });
+  protected async create(folder: Folder, _framework: string): Promise<void> {
+    this.runCommand(
+      "npx",
+      ["-y", CREATE_SOLID, ".", "basic", "--solidstart", "--ts", "--v2"],
+      folder.rootDir,
+    );
+    await folder.remove("src/routes/index.tsx", { force: true });
     // `create-solid` installs with pnpm, leaving a pnpm-lock.yaml that pins the
     // public registry. Remove the install so setup picks npm (no lockfile) and
     // installs the workspace packages from the detected registry instead.
-    await removeInstall(cwd);
+    await removeInstall(folder);
   }
 }

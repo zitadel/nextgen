@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createZitadelClient, Origins, ProjectService } from "@/lib/backend";
 import { Dotenv } from "@/lib/environment";
 import { Project } from "@/lib/project";
-import { ZitadelRuntime } from "@/lib/server";
+import { LocalRuntime } from "@/lib/server";
 import { Runtime } from "@/lib/runtime";
 
 import { AbstractSanityCheck, type CheckContext } from "./types";
@@ -24,7 +24,7 @@ export class SecretCheck extends AbstractSanityCheck {
   protected readonly summary = ".zitadel/secret parses";
 
   protected async verify(ctx: CheckContext): Promise<void> {
-    await Project.at(ctx.cwd).secret();
+    await Project.at(ctx.folder).secret();
   }
 
   /**
@@ -36,10 +36,10 @@ export class SecretCheck extends AbstractSanityCheck {
    *   the project's id, server and secrets.
    */
   override async fix(ctx: CheckContext): Promise<void> {
-    if (await Project.at(ctx.cwd).hasSecret()) {
+    if (await Project.at(ctx.folder).hasSecret()) {
       return;
     }
-    const env = await Dotenv.at(join(ctx.cwd, DEVELOPMENT_ENV_FILE)).read();
+    const env = await Dotenv.at(join(ctx.folder.rootDir, DEVELOPMENT_ENV_FILE)).read();
     const projectId = env?.ZITADEL_PROJECT_ID;
     const projectSecret = env?.ZITADEL_PROJECT_SECRET;
     const previewSecret = env?.ZITADEL_PUBLISHABLE_KEY;
@@ -48,7 +48,7 @@ export class SecretCheck extends AbstractSanityCheck {
         `${DEVELOPMENT_ENV_FILE} must hold ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY to restore the project's secrets`,
       );
     }
-    const config = await Project.at(ctx.cwd).config();
+    const config = await Project.at(ctx.folder).config();
     const configured = config.data.project;
     if (projectId !== configured) {
       throw new Error(
@@ -61,7 +61,10 @@ export class SecretCheck extends AbstractSanityCheck {
     const project = await new ProjectService(
       createZitadelClient({
         userAgent: Runtime.current().userAgent(),
-        baseUrl: config.server ?? ZitadelRuntime.DEFAULT,
+        baseUrl: await LocalRuntime.addressFor(
+          ctx.folder.rootDir,
+          await Project.at(ctx.folder).server(),
+        ),
         token: projectSecret,
         signal: ctx.signal,
       }),
@@ -70,7 +73,7 @@ export class SecretCheck extends AbstractSanityCheck {
       throw new Error(`The server returned project ${project.id}, not ${projectId}`);
     }
     const origins = Origins.wrap(project.origins);
-    await Project.at(ctx.cwd).writeSecret({
+    await Project.at(ctx.folder).writeSecret({
       project_id: project.id,
       project_secret: projectSecret,
       preview_secret: previewSecret,

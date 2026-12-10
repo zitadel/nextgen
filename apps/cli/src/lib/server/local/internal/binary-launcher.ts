@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { createReadStream, readFileSync, readdirSync } from "node:fs";
-import { mkdir, open, readFile, stat } from "node:fs/promises";
+import { constants, readFileSync, readdirSync } from "node:fs";
+import { open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -13,6 +13,7 @@ import pWaitFor from "p-wait-for";
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
+import { File, Folder } from "@/lib/folder";
 import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
 import type { BinaryRuntimeMetadata } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -97,6 +98,18 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * invocation, and its output goes to the log file, which is how `zitadel logs`
    * reads a server that is no longer running. Project variables reach it through
    * its environment, never its arguments, so they do not show up in `ps`.
+   *
+   * The child writes to the log's descriptor itself, so the log is opened here and
+   * not through a Folder, and a link at its name is never followed: a project that
+   * commits `server.log` as a link would have the server's output appended to the
+   * linked file.
+   *
+   * @param target - The port to bind and the URL the server is reached at.
+   * @returns The record of the launched server.
+   * @throws `ELINK` when the log is a link, `EISDIR` when it is a folder, `ENOTFILE` when it is
+   *   not a regular file, such as a named pipe or a device, or has another name (a hard link),
+   *   and a {@link LocalServerError} when the server binary cannot be found or started. A log
+   *   that is opened is made readable by its owner only (0600), whatever mode it had.
    */
   async launch(target: {
     port: number;
@@ -107,8 +120,53 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
       return BinaryLauncher.command();
     });
     const env = spec.env ?? EMPTY_ENV;
-    await mkdir(dirname(spec.logPath), { recursive: true, mode: 0o700 });
-    const log = await open(spec.logPath, "a", 0o600);
+    await Folder.create(dirname(spec.logPath), { private: true });
+    const log = await open(
+      spec.logPath,
+      constants.O_WRONLY |
+        constants.O_APPEND |
+        constants.O_CREAT |
+        (constants.O_NOFOLLOW ?? 0) |
+        (constants.O_NONBLOCK ?? 0),
+      0o600,
+    ).catch((error: unknown) => {
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(
+            `${spec.logPath} is a link, and the CLI does not write the server's log through a link. Remove the link`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      if (isErrno(error, "ENXIO")) {
+        throw Object.assign(
+          new Error(`${spec.logPath} is not a regular file, and the CLI writes only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
+      throw error;
+    });
+    try {
+      const opened = await log.stat();
+      if (!opened.isFile()) {
+        throw Object.assign(
+          new Error(`${spec.logPath} is not a regular file, and the CLI writes only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
+      if (opened.nlink > 1) {
+        throw Object.assign(
+          new Error(
+            `${spec.logPath} has another name (a hard link), and the CLI does not write the server's log to a file with another name. Remove the other name`,
+          ),
+          { code: "ENOTFILE" },
+        );
+      }
+      await log.chmod(0o600);
+    } catch (error) {
+      await log.close();
+      throw error;
+    }
     try {
       const userFileArgs: string[] = [];
       const bootstrapEnv: NodeJS.ProcessEnv = {};
@@ -125,7 +183,8 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
           ...process.env,
           // Declared project variables ride the child's environment, never argv.
           ...env.values,
-          NEXTGEN_SERVER_ADDRESS: `:${String(target.port)}`,
+          // Loopback only, as Docker publishes its port: the network cannot reach the server.
+          NEXTGEN_SERVER_ADDRESS: `127.0.0.1:${String(target.port)}`,
           NEXTGEN_SERVER_DATA_DIR: spec.dataDir,
           // Browser-facing URLs (claim, dashboard) must point at this local
           // server, not the cloud default the server config falls back to.
@@ -186,6 +245,18 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    */
   terminate(record: BinaryRuntimeMetadata): Promise<StopBinaryRuntimeResult> {
     return BinaryLauncher.stopRecord(record);
+  }
+
+  /**
+   * Stops a server this run just spawned. Its pid is ours by construction, so it
+   * is signalled without asking `ps`, which cannot tell on a machine with no
+   * usable `ps` and would otherwise leave a failed start's server running.
+   *
+   * @param server - The server `launch` returned.
+   * @returns What stopping it did.
+   */
+  terminateLaunched(server: Launched<BinaryRuntimeMetadata>): Promise<StopBinaryRuntimeResult> {
+    return BinaryLauncher.stopPid(server.pid);
   }
 
   /**
@@ -269,12 +340,42 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * pids are reused, and after a reboot the recorded one can be any program.
    */
   static async isRecordRunning(record: BinaryRuntimeMetadata): Promise<boolean> {
-    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record));
+    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record)) !== "not-ours";
   }
 
-  /** Stops the server a record names, and leaves alone a pid that has become something else. */
+  /**
+   * Whether the server a record names is alive and known to be it. Unlike
+   * {@link BinaryLauncher.isRecordRunning}, a pid whose owner cannot be told,
+   * because the machine cannot list its processes, does not count: this gates
+   * handing out a credential, which must not go to a program that took the port.
+   *
+   * @param record - The record of the server that was started.
+   * @returns Whether the pid is alive and is that server.
+   */
+  static async isRecordOurs(record: BinaryRuntimeMetadata): Promise<boolean> {
+    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record)) === "ours";
+  }
+
+  /**
+   * Stops the server a record names, and leaves alone a pid that has become something else.
+   *
+   * @param record - The record of the server that was started.
+   * @returns What stopping it did: `stale` when the pid is not the server's.
+   * @throws {LocalServerError} `processes-unlistable` when the pid is alive but the machine's
+   *   processes cannot be listed, so whether it is the server is unknown: it is neither
+   *   signalled nor reported stale, which would let `reset` delete the data under it.
+   */
   static async stopRecord(record: BinaryRuntimeMetadata): Promise<StopBinaryRuntimeResult> {
-    if (!(await ownsProcess(record))) {
+    const ownership = await ownsProcess(record);
+    if (ownership === "unknown" && BinaryLauncher.isRunning(record.pid)) {
+      throw new LocalServerError(
+        "processes-unlistable",
+        "E_VALIDATION",
+        `Process ${record.pid} is running, but the machine's processes cannot be listed to tell whether it is the local server`,
+        { pid: record.pid },
+      );
+    }
+    if (ownership !== "ours") {
       return { pid: record.pid, status: "stale", target: "process" };
     }
     return BinaryLauncher.stopPid(record.pid);
@@ -337,17 +438,18 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
 
   /**
    * A server's whole log file, or an empty string if it has none yet. Read from
-   * the file, not the process, so a stopped server's log is still there.
+   * the file, not the process, so a stopped server's log is still there. The log sits beside
+   * the local admin's credential, so it is read as a credential is: never through a link,
+   * which could name that credential.
+   *
+   * @param logPath - The log file.
+   * @returns The log's text, or an empty string when there is no log yet.
+   * @throws `ELINK` when the log is a link, and any other error reading it.
    */
   static async readLog(logPath: string): Promise<string> {
-    try {
-      return await readFile(logPath, "utf8");
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        return "";
-      }
-      throw error;
-    }
+    return (
+      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { sensitive: true })) ?? ""
+    );
   }
 
   /** The last `tail` lines of a server's log file, or an empty string if it has none yet. */
@@ -401,6 +503,10 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
  * read, loses nothing written in between. A part ends where the file did when
  * it was read, which can be inside a character, so the decoder keeps a
  * character's first bytes until the rest are read.
+ *
+ * @remarks
+ * This reads with `node:fs`, not `Folder`: `Folder` reads whole files only, and
+ * this is the CLI's own log in its data folder, which it only reads.
  */
 export class AppendedLog {
   private readonly path: string;
@@ -411,19 +517,61 @@ export class AppendedLog {
     this.path = path;
   }
 
+  /**
+   * Reads what was appended since the last call. The log is opened without following a link
+   * at its name, as the server's log is never written through one, and without waiting on a
+   * named pipe.
+   *
+   * @returns The new text, or an empty string when there is none or the file is missing. A file
+   *   shorter than what was read of it is another one, as after it was deleted, and is read
+   *   from the top.
+   * @throws `ELINK` when the log is a link, `ENOTFILE` when it is not a regular file, such as
+   *   a named pipe or a device, and any other error reading it.
+   */
   async next(): Promise<string> {
-    const size = await fileSize(this.path);
-    // A file shorter than what was read of it is another one, as after it was
-    // deleted: it is read from the top.
-    if (size < this.offset) {
+    const handle = await open(
+      this.path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    ).catch((error: unknown) => {
+      if (isErrno(error, "ENOENT")) {
+        return undefined;
+      }
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(
+            `${this.path} is a link, and the CLI does not read the server's log through a link`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      throw error;
+    });
+    if (handle === undefined) {
       this.offset = 0;
-    }
-    if (size === this.offset) {
       return "";
     }
-    const bytes = await readBytes(this.path, this.offset, size - this.offset);
-    this.offset += bytes.length;
-    return this.decoder.write(bytes);
+    try {
+      const opened = await handle.stat();
+      if (!opened.isFile()) {
+        throw Object.assign(
+          new Error(`${this.path} is not a regular file, and the CLI reads only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
+      if (opened.size < this.offset) {
+        this.offset = 0;
+      }
+      if (opened.size === this.offset) {
+        return "";
+      }
+      const bytes = await buffer(
+        handle.createReadStream({ start: this.offset, end: opened.size - 1, autoClose: false }),
+      );
+      this.offset += bytes.length;
+      return this.decoder.write(bytes);
+    } finally {
+      await handle.close();
+    }
   }
 }
 
@@ -433,16 +581,24 @@ export class AppendedLog {
  * started or the server itself (which is what a launcher that died leaves
  * behind), and must be serving this record's data directory: every directory's
  * server runs the same program, so the data directory in its environment is
- * what tells them apart. Where the process list or a process's environment
- * cannot be read (no `ps`, Windows) the pid is trusted, as it was before.
+ * what tells them apart. The record's data directory is the directory's own
+ * (see `readRuntimeMetadata`), so a record cannot choose what it is checked
+ * against. A record with no command, or a process whose environment does not
+ * name the data directory, is not the server's. A process list or environment
+ * that cannot be read (no `ps`, or one that refuses the options) leaves it
+ * unknown, which a caller must neither signal nor take as gone. Windows has no
+ * process list to check, and the pid is trusted there.
+ *
+ * @param record - The record of the server that was started.
+ * @returns Whether the pid, or its group, is that server, or `unknown`.
  */
-async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
+async function ownsProcess(record: BinaryRuntimeMetadata): Promise<Ownership> {
   if (process.platform === "win32") {
-    return true;
+    return "ours";
   }
   const started = basename(record.command.split(" ")[0] ?? "");
   if (started === "") {
-    return true;
+    return "not-ours";
   }
   const programs = [started, SERVER_PROGRAM];
   // `ww`: without it `ps` cuts the command column to `COLUMNS` (which tools
@@ -451,7 +607,7 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
     return undefined;
   });
   if (listing === undefined) {
-    return true;
+    return servesDataDir(record.pid, record.data_dir);
   }
   const candidates = listing.split(/\r?\n/).flatMap((line) => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
@@ -468,33 +624,87 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
       return [];
     }
   });
-  for (const pid of candidates) {
-    if (await servesDataDir(pid, record.data_dir)) {
-      return true;
-    }
+  const served = await Promise.all(
+    candidates.map((pid) => {
+      return servesDataDir(pid, record.data_dir);
+    }),
+  );
+  if (served.includes("ours")) {
+    return "ours";
   }
-  return false;
+  return served.includes("unknown") ? "unknown" : "not-ours";
 }
+
+/**
+ * Whether a process is the recorded server: yes, no, or not known because `ps` failed.
+ */
+type Ownership = "ours" | "not-ours" | "unknown";
 
 const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
 
-/** Whether a process serves a data directory, or its environment does not say. */
-async function servesDataDir(pid: number, dataDir: string): Promise<boolean> {
+/**
+ * Whether a process's environment names a data directory as the server's. The two are compared
+ * as written and with links resolved, as the server may have been started through a path
+ * spelled another way than the directory's. Without `ps`, as in a slim container, the
+ * environment is read from `/proc` where the system has one (Linux).
+ *
+ * @param pid - The process.
+ * @param dataDir - The data directory it must serve.
+ * @returns `ours` when its environment names that directory, `not-ours` when it names none or
+ *   another, and `unknown` when its environment cannot be read.
+ */
+async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
   const command = await ps(["eww", "-p", String(pid), "-o", "command="]).catch(() => {
     return undefined;
   });
   if (command === undefined) {
-    return true;
+    const environ = await File.of(`/proc/${String(pid)}/environ`)
+      .readIfExists()
+      .catch(() => {
+        return undefined;
+      });
+    if (environ === undefined) {
+      return "unknown";
+    }
+    const named = environ
+      .split("\0")
+      .find((entry) => {
+        return entry.startsWith(DATA_DIR_VARIABLE);
+      })
+      ?.slice(DATA_DIR_VARIABLE.length);
+    return named !== undefined && (await sameDirectory(named, dataDir)) ? "ours" : "not-ours";
   }
   const at = command.indexOf(DATA_DIR_VARIABLE);
   if (at === -1) {
-    return true;
+    return "not-ours";
   }
   const rest = command.slice(at + DATA_DIR_VARIABLE.length);
-  return (
+  if (
     rest.startsWith(dataDir) &&
     (rest.length === dataDir.length || /\s/.test(rest[dataDir.length] ?? ""))
+  ) {
+    return "ours";
+  }
+  const served = rest.match(/^(.*?)(?=\s[A-Z_][A-Z0-9_]*=|$)/)?.[1] ?? "";
+  return (await sameDirectory(served, dataDir)) ? "ours" : "not-ours";
+}
+
+/**
+ * Whether two paths name the same directory once links are resolved.
+ *
+ * @param served - The directory a process names.
+ * @param dataDir - The directory it must be.
+ * @returns Whether both resolve to the same real path.
+ */
+async function sameDirectory(served: string, dataDir: string): Promise<boolean> {
+  const [servedReal, dataDirReal] = await Promise.all(
+    [served, dataDir].map((path) => {
+      return realpath(path).catch(() => {
+        return undefined;
+      });
+    }),
   );
+  return servedReal !== undefined && servedReal === dataDirReal;
 }
 
 /**
@@ -543,29 +753,6 @@ function resolveServerPackageManifest(): string {
     return require.resolve(`${SERVER_NPM_PACKAGE}/package.json`);
   } catch (error) {
     throw new Error(`Missing ${SERVER_NPM_PACKAGE}. Reinstall @zitadel/cli.`, { cause: error });
-  }
-}
-
-async function fileSize(path: string): Promise<number> {
-  try {
-    return (await stat(path)).size;
-  } catch (error) {
-    if (isErrno(error, "ENOENT")) {
-      return 0;
-    }
-    throw error;
-  }
-}
-
-/** Up to `length` bytes of a file from `position` on; none for a file that is gone. */
-async function readBytes(path: string, position: number, length: number): Promise<Buffer> {
-  try {
-    return await buffer(createReadStream(path, { start: position, end: position + length - 1 }));
-  } catch (error) {
-    if (isErrno(error, "ENOENT")) {
-      return Buffer.alloc(0);
-    }
-    throw error;
   }
 }
 

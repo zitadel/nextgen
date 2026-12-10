@@ -25,7 +25,7 @@ const (
 type releaseStatements struct{ statement }
 
 func newReleaseStatements(client queryExecutor) releaseStatements {
-	return releaseStatements{statement: statement{client: client}}
+	return releaseStatements{client: client}
 }
 
 // CreateRelease implements [service.ReleaseStatements].

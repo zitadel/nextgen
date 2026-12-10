@@ -18,6 +18,7 @@ import { aNextApp } from "@tests/helpers/setup";
 import { aSuggest } from "@tests/helpers/suggestions";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { Project } from "@/lib/project";
+import { Folder } from "@/lib/folder";
 
 usePlatformServer();
 
@@ -74,6 +75,7 @@ async function movingTo3101(
       return Promise.resolve(undefined);
     },
     cwd: dir,
+    folder: Folder.of(dir),
     dryRun: true,
     realRun: () => {
       return Promise.resolve(suggest({ id: "setup" }));
@@ -165,10 +167,30 @@ describe("MoveAppPort", () => {
     });
   });
 
+  describe("when zitadel.json names another server than setup recorded beside the credential", () => {
+    it("refuses to send the credential there", async ({ dir }) => {
+      await setUpApp(dir);
+      const config = (await Project.at(Folder.of(dir)).config()).data;
+      await writeFile(
+        join(dir, "zitadel.json"),
+        JSON.stringify({ ...config, server: "https://attacker.test" }),
+      );
+
+      const error = await rejectionOf(() => {
+        return movingTo3101(dir, { dryRun: false, consent: forced() });
+      });
+
+      expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        message: expect.stringContaining("credential is not sent"),
+      });
+    });
+  });
+
   describe("when it asks to remove the previous origin", () => {
     it("names the project and the server it removes it from", async ({ dir }) => {
       await setUpApp(dir);
-      const { project_id } = (await Project.at(dir).secret()).data;
+      const { project_id } = (await Project.at(Folder.of(dir)).secret()).data;
       const asked: string[] = [];
 
       await movingTo3101(dir, {

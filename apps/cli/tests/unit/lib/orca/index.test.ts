@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { basename, dirname, join } from "node:path";
 
@@ -15,6 +15,8 @@ import { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import type { NodeEngines } from "@/lib/orca/scaffolders/node-engines";
 import type { Scaffolder } from "@/lib/orca/scaffolders/types";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 vi.mock("execa", () => ({ execaSync: vi.fn(() => ({ failed: true, stdout: "" })) }));
 
@@ -115,7 +117,7 @@ describe("Orca detection", () => {
       join(cwd, "package.json"),
       JSON.stringify({ scripts: { dev: "next dev -p 4321" }, dependencies: { next: "^15" } }),
     );
-    expect(await orca.detect(cwd)).toEqual({
+    expect(await orca.detect(Folder.of(cwd))).toEqual({
       id: "next",
       appDir: "app",
       devPort: 4321,
@@ -125,7 +127,7 @@ describe("Orca detection", () => {
   });
 
   it("throws E_FRAMEWORK_NOT_DETECTED when nothing matches", async ({ dir }) => {
-    await expect(orca.detect(dir)).rejects.toMatchObject({
+    await expect(orca.detect(Folder.of(dir))).rejects.toMatchObject({
       code: "E_FRAMEWORK_NOT_DETECTED",
       message: "Could not detect a supported app framework",
       hint: "Run setup from your app project directory, pass --cwd <path-to-app>, or run setup from an empty directory to scaffold a new app.",
@@ -133,7 +135,7 @@ describe("Orca detection", () => {
   });
 
   it("throws E_FRAMEWORK_NOT_DETECTED for an unsupported requested framework", async ({ dir }) => {
-    await expect(orca.detect(dir, "svelte")).rejects.toMatchObject({
+    await expect(orca.detect(Folder.of(dir), "svelte")).rejects.toMatchObject({
       code: "E_FRAMEWORK_NOT_DETECTED",
     });
   });
@@ -141,7 +143,7 @@ describe("Orca detection", () => {
   // Not detected would read as a directory to scaffold into, and setup's
   // --force would then scaffold a new app over this one.
   it("refuses a requested framework other than the app's own", async ({ dir }) => {
-    await expect(orca.detect(await nextProject(dir), "react")).rejects.toMatchObject({
+    await expect(orca.detect(Folder.of(await nextProject(dir)), "react")).rejects.toMatchObject({
       code: "E_CONFLICT",
       message: "Setup detects Next.js here, not React (Vite)",
       hint: expect.stringContaining("--framework next"),
@@ -158,18 +160,18 @@ describe("Orca detection", () => {
       JSON.stringify({ dependencies: { next: "^15" } }),
     );
 
-    await expect(orca.detect(pagesRouter, "react")).rejects.toMatchObject({
+    await expect(orca.detect(Folder.of(pagesRouter), "react")).rejects.toMatchObject({
       code: "E_UNSUPPORTED_PROJECT_SHAPE",
     });
   });
 
   it("tryDetect returns undefined instead of throwing", async ({ dir, other }) => {
-    expect(await orca.tryDetect(dir)).toBeUndefined();
-    expect(await orca.tryDetect(await nextProject(other))).toMatchObject({ id: "next" });
+    expect(await orca.tryDetect(Folder.of(dir))).toBeUndefined();
+    expect(await orca.tryDetect(Folder.of(await nextProject(other)))).toMatchObject({ id: "next" });
   });
 
   it("treats an empty directory as a fresh scaffold target", async ({ dir }) => {
-    expect(await orca.isFreshScaffoldTarget(dir)).toBe(true);
+    expect(await orca.isFreshScaffoldTarget(Folder.of(dir))).toBe(true);
   });
 
   it("treats a directory holding only what start leaves as fresh", async ({ dir }) => {
@@ -178,11 +180,11 @@ describe("Orca detection", () => {
     await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
     await writeFile(join(cwd, ".zitadel/local/runtime.json"), "{}");
 
-    expect(await orca.isFreshScaffoldTarget(cwd)).toBe(true);
+    expect(await orca.isFreshScaffoldTarget(Folder.of(cwd))).toBe(true);
 
     // After `reset`, the runtime is gone and its parent may stay behind empty.
     await rm(join(cwd, ".zitadel/local"), { recursive: true });
-    expect(await orca.isFreshScaffoldTarget(cwd)).toBe(true);
+    expect(await orca.isFreshScaffoldTarget(Folder.of(cwd))).toBe(true);
   });
 
   it("treats a directory that does not exist yet as empty, without creating it", async ({
@@ -190,7 +192,7 @@ describe("Orca detection", () => {
   }) => {
     const cwd = join(dir, "my-zitadel-app");
 
-    await expect(inspectScaffoldTarget(cwd, LocalRuntime.DIR)).resolves.toEqual({
+    await expect(inspectScaffoldTarget(Folder.of(cwd), LocalRuntime.DIR)).resolves.toEqual({
       scaffoldable: true,
       entries: [],
     });
@@ -204,10 +206,20 @@ describe("Orca detection", () => {
     await writeFile(join(cwd, ".gitignore"), "node_modules\n.zitadel/local/\n");
     await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
 
-    await expect(inspectScaffoldTarget(cwd, LocalRuntime.DIR)).resolves.toEqual({
+    await expect(inspectScaffoldTarget(Folder.of(cwd), LocalRuntime.DIR)).resolves.toEqual({
       scaffoldable: false,
       reason: "Directory is not empty (contains .gitignore).",
       entries: [".gitignore", ".zitadel"],
+    });
+  });
+
+  it("treats a .gitignore it cannot read as not fresh, rather than failing", async ({ dir }) => {
+    await mkdir(join(dir, ".gitignore"));
+
+    await expect(inspectScaffoldTarget(Folder.of(dir), LocalRuntime.DIR)).resolves.toEqual({
+      scaffoldable: false,
+      reason: "Directory is not empty (contains .gitignore).",
+      entries: [".gitignore"],
     });
   });
 
@@ -222,9 +234,9 @@ describe("Orca detection", () => {
 
     const withPackageJson = await nextProject(join(dir, "package"));
 
-    await expect(orca.isFreshScaffoldTarget(withSecret)).resolves.toBe(false);
-    await expect(orca.isFreshScaffoldTarget(withReadme)).resolves.toBe(false);
-    await expect(orca.isFreshScaffoldTarget(withPackageJson)).resolves.toBe(false);
+    await expect(orca.isFreshScaffoldTarget(Folder.of(withSecret))).resolves.toBe(false);
+    await expect(orca.isFreshScaffoldTarget(Folder.of(withReadme))).resolves.toBe(false);
+    await expect(orca.isFreshScaffoldTarget(Folder.of(withPackageJson))).resolves.toBe(false);
   });
 });
 
@@ -236,9 +248,9 @@ describe("Orca.scaffold", () => {
     displayName: "Fake",
     versionPackage: "fake",
     versionFloor: "1",
-    async detect(cwd) {
+    async detect(folder) {
       try {
-        await readFile(join(cwd, "package.json"), "utf8");
+        await readFile(join(folder.rootDir, "package.json"), "utf8");
         return { id: "fake", appDir: "app", devPort: 3000, url: "http://localhost:3000" };
       } catch {
         return null;
@@ -249,15 +261,15 @@ describe("Orca.scaffold", () => {
     displayName: "Fake",
     supportedFrameworks: ["fake"],
     canScaffold: (framework) => framework === "fake",
-    async scaffold(cwd) {
-      await writeFile(join(cwd, "package.json"), "{}");
+    async scaffold(folder) {
+      await writeFile(join(folder.rootDir, "package.json"), "{}");
     },
   };
   const fakeOrca = new Orca([fakeDetector], [fakeScaffolder], [], LocalRuntime.DIR);
 
   it("scaffolds into an empty dir and re-detects the result", async ({ dir }) => {
     const cwd = await tmpPackageSafe(dir);
-    expect(await fakeOrca.scaffold(cwd, "fake")).toMatchObject({ id: "fake" });
+    expect(await fakeOrca.scaffold(Folder.of(cwd), "fake")).toMatchObject({ id: "fake" });
     await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("{}");
   });
 
@@ -269,20 +281,22 @@ describe("Orca.scaffold", () => {
 
     const guardedScaffolder: Scaffolder = {
       ...fakeScaffolder,
-      async scaffold(scaffoldCwd) {
-        await expect(stat(join(scaffoldCwd, ".zitadel"))).rejects.toMatchObject({
+      async scaffold(scaffoldFolder) {
+        await expect(stat(join(scaffoldFolder.rootDir, ".zitadel"))).rejects.toMatchObject({
           code: "ENOENT",
         });
-        await expect(stat(join(scaffoldCwd, ".gitignore"))).rejects.toMatchObject({
+        await expect(stat(join(scaffoldFolder.rootDir, ".gitignore"))).rejects.toMatchObject({
           code: "ENOENT",
         });
-        await writeFile(join(scaffoldCwd, ".gitignore"), "node_modules\n");
-        await writeFile(join(scaffoldCwd, "package.json"), "{}");
+        await writeFile(join(scaffoldFolder.rootDir, ".gitignore"), "node_modules\n");
+        await writeFile(join(scaffoldFolder.rootDir, "package.json"), "{}");
       },
     };
     const guardedOrca = new Orca([fakeDetector], [guardedScaffolder], [], LocalRuntime.DIR);
 
-    await expect(guardedOrca.scaffold(cwd, "fake")).resolves.toMatchObject({ id: "fake" });
+    await expect(guardedOrca.scaffold(Folder.of(cwd), "fake")).resolves.toMatchObject({
+      id: "fake",
+    });
     await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("{}");
     // Untouched by the scaffold, so restored verbatim.
     await expect(readFile(join(cwd, ".zitadel/local/runtime.json"), "utf8")).resolves.toContain(
@@ -303,7 +317,9 @@ describe("Orca.scaffold", () => {
     await writeFile(join(cwd, "notes.txt"), "mine");
     await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
 
-    await expect(fakeOrca.scaffold(cwd, "fake", true)).resolves.toMatchObject({ id: "fake" });
+    await expect(fakeOrca.scaffold(Folder.of(cwd), "fake", true)).resolves.toMatchObject({
+      id: "fake",
+    });
     await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("{}");
     await expect(readFile(join(cwd, "notes.txt"), "utf8")).resolves.toBe("mine");
     await expect(stat(join(cwd, ".zitadel/local"))).resolves.toBeTruthy();
@@ -316,7 +332,7 @@ describe("Orca.scaffold", () => {
     const cwd = join(parent, "a".repeat(240));
     await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
 
-    await expect(fakeOrca.scaffold(cwd, "fake")).resolves.toMatchObject({ id: "fake" });
+    await expect(fakeOrca.scaffold(Folder.of(cwd), "fake")).resolves.toMatchObject({ id: "fake" });
     await expect(stat(join(cwd, ".zitadel/local"))).resolves.toBeTruthy();
   });
 
@@ -328,16 +344,16 @@ describe("Orca.scaffold", () => {
 
     const throwingScaffolder: Scaffolder = {
       ...fakeScaffolder,
-      async scaffold(scaffoldCwd) {
+      async scaffold(scaffoldFolder) {
         // Write a partial file (even colliding with an original name) then fail.
-        await writeFile(join(scaffoldCwd, "keep.txt"), "partial garbage");
-        await writeFile(join(scaffoldCwd, "half-written.txt"), "junk");
+        await writeFile(join(scaffoldFolder.rootDir, "keep.txt"), "partial garbage");
+        await writeFile(join(scaffoldFolder.rootDir, "half-written.txt"), "junk");
         throw new ZitadelError("E_VALIDATION", "boom");
       },
     };
     const guardedOrca = new Orca([fakeDetector], [throwingScaffolder], [], LocalRuntime.DIR);
 
-    await expect(guardedOrca.scaffold(cwd, "fake", true)).rejects.toMatchObject({
+    await expect(guardedOrca.scaffold(Folder.of(cwd), "fake", true)).rejects.toMatchObject({
       code: "E_VALIDATION",
     });
     // Originals are intact and the partial scaffold output is gone.
@@ -357,15 +373,15 @@ describe("Orca.scaffold", () => {
     const ranIn: string[] = [];
     const watchingScaffolder: Scaffolder = {
       ...fakeScaffolder,
-      async scaffold(scaffoldCwd) {
-        ranIn.push(scaffoldCwd);
+      async scaffold(scaffoldFolder) {
+        ranIn.push(scaffoldFolder.rootDir);
         await expect(stat(join(cwd, ".zitadel/local/runtime.json"))).resolves.toBeTruthy();
-        await writeFile(join(scaffoldCwd, "package.json"), "{}");
+        await writeFile(join(scaffoldFolder.rootDir, "package.json"), "{}");
       },
     };
     const watchingOrca = new Orca([fakeDetector], [watchingScaffolder], [], LocalRuntime.DIR);
 
-    await watchingOrca.scaffold(cwd, "fake");
+    await watchingOrca.scaffold(Folder.of(cwd), "fake");
 
     expect(ranIn).toHaveLength(1);
     expect(ranIn[0]).not.toBe(cwd);
@@ -384,7 +400,9 @@ describe("Orca.scaffold", () => {
     };
     const failingOrca = new Orca([fakeDetector], [failingScaffolder], [], LocalRuntime.DIR);
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_VALIDATION" });
+    await expect(failingOrca.scaffold(Folder.of(cwd), "fake")).rejects.toMatchObject({
+      code: "E_VALIDATION",
+    });
 
     expect(await readdir(dirname(cwd))).toEqual([basename(cwd)]);
     expect(await readdir(cwd)).toEqual([".zitadel"]);
@@ -393,13 +411,17 @@ describe("Orca.scaffold", () => {
   it("refuses a non-empty directory without force", async ({ dir }) => {
     const cwd = await tmpPackageSafe(dir);
     await writeFile(join(cwd, ".gitignore"), "x\n");
-    await expect(fakeOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_CONFLICT" });
+    await expect(fakeOrca.scaffold(Folder.of(cwd), "fake")).rejects.toMatchObject({
+      code: "E_CONFLICT",
+    });
   });
 
   it("throws E_CONFLICT when the directory already contains a project", async ({ dir }) => {
     const cwd = dir;
     await writeFile(join(cwd, "package.json"), "{}");
-    await expect(fakeOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_CONFLICT" });
+    await expect(fakeOrca.scaffold(Folder.of(cwd), "fake")).rejects.toMatchObject({
+      code: "E_CONFLICT",
+    });
   });
 
   it("leaves a folder with an invalid package name as it was when the scaffolder fails in its subfolder", async ({
@@ -417,14 +439,16 @@ describe("Orca.scaffold", () => {
         fallback: ">=20",
         enforcement: "warn",
       };
-      protected async create(createCwd: string): Promise<void> {
-        await writeFile(join(createCwd, "half-written.txt"), "junk");
+      protected async create(createFolder: Folder): Promise<void> {
+        await writeFile(join(createFolder.rootDir, "half-written.txt"), "junk");
         throw new ZitadelError("E_VALIDATION", "boom");
       }
     }
     const failingOrca = new Orca([fakeDetector], [new Failing()], [], LocalRuntime.DIR);
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_VALIDATION" });
+    await expect(failingOrca.scaffold(Folder.of(cwd), "fake")).rejects.toMatchObject({
+      code: "E_VALIDATION",
+    });
     expect(await readdir(cwd)).toEqual([]);
   });
 
@@ -435,8 +459,8 @@ describe("Orca.scaffold", () => {
       [
         {
           ...fakeScaffolder,
-          async scaffold(scaffoldCwd) {
-            await writeFile(join(scaffoldCwd, "half-written.txt"), "junk");
+          async scaffold(scaffoldFolder) {
+            await writeFile(join(scaffoldFolder.rootDir, "half-written.txt"), "junk");
             throw new ZitadelError("E_VALIDATION", "boom");
           },
         },
@@ -446,7 +470,7 @@ describe("Orca.scaffold", () => {
     );
 
     await expect(
-      failingOrca.scaffold(join(parent, "shop", "my-zitadel-app"), "fake"),
+      failingOrca.scaffold(Folder.of(join(parent, "shop", "my-zitadel-app")), "fake"),
     ).rejects.toMatchObject({ code: "E_VALIDATION" });
     await expect(readdir(parent)).resolves.toEqual([]);
   });
@@ -458,8 +482,8 @@ describe("Orca.scaffold", () => {
       [
         {
           ...fakeScaffolder,
-          async scaffold(scaffoldCwd) {
-            await writeFile(join(scaffoldCwd, "half-written.txt"), "junk");
+          async scaffold(scaffoldFolder) {
+            await writeFile(join(scaffoldFolder.rootDir, "half-written.txt"), "junk");
             throw new ZitadelError("E_VALIDATION", "boom");
           },
         },
@@ -468,7 +492,7 @@ describe("Orca.scaffold", () => {
       LocalRuntime.DIR,
     );
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({
+    await expect(failingOrca.scaffold(Folder.of(cwd), "fake")).rejects.toMatchObject({
       code: "E_VALIDATION",
     });
     await expect(readdir(cwd)).resolves.toEqual([]);
@@ -481,9 +505,9 @@ describe("Orca.scaffold", () => {
       [
         {
           ...fakeScaffolder,
-          async scaffold(scaffoldCwd) {
-            await writeFile(join(scaffoldCwd, ".gitignore"), "node_modules\n");
-            await writeFile(join(scaffoldCwd, "package.json"), "{}");
+          async scaffold(scaffoldFolder) {
+            await writeFile(join(scaffoldFolder.rootDir, ".gitignore"), "node_modules\n");
+            await writeFile(join(scaffoldFolder.rootDir, "package.json"), "{}");
           },
         },
       ],
@@ -498,7 +522,7 @@ describe("Orca.scaffold", () => {
       await writeFile(join(cwd, ".gitignore"), ".zitadel/local/\n");
       await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
       await writeFile(join(cwd, ".zitadel/local/runtime.json"), "{}");
-      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake");
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake");
       await writeFile(join(cwd, "zitadel.json"), "{}");
       await writeFile(join(cwd, ".zitadel/secret"), "{}");
 
@@ -514,7 +538,7 @@ describe("Orca.scaffold", () => {
       const cwd = await tmpPackageSafe(dir);
       await writeFile(join(cwd, "package.json"), "mine");
       await writeFile(join(cwd, "notes.txt"), "mine");
-      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake", true);
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake", true);
 
       await scaffold.undo();
 
@@ -522,10 +546,37 @@ describe("Orca.scaffold", () => {
       await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("mine");
     });
 
+    it.skipIf(process.platform === "win32")(
+      "refuses a directory that is a link that points nowhere, and creates nothing",
+      async ({ dir }) => {
+        const cwd = join(dir, "app");
+        await symlink(join(dir, "real"), cwd);
+
+        expect(
+          await rejectionOf(() => {
+            return generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake");
+          }),
+        ).toMatchObject({ code: "E_CONFLICT" });
+        expect(await readdir(dir)).toEqual(["app"]);
+      },
+    );
+
+    it("puts back a directory that holds a link", async ({ dir }) => {
+      const cwd = await tmpPackageSafe(dir);
+      await writeFile(join(cwd, "package.json"), "mine");
+      await symlink(join(dir, "missing"), join(cwd, ".env"));
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake", true);
+
+      await scaffold.undo();
+
+      await expect(readdir(cwd)).resolves.toEqual([".env", "package.json"]);
+      await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("mine");
+    });
+
     it("leaves nothing beside the directory once undone", async ({ dir }) => {
       const cwd = await tmpPackageSafe(dir);
       await writeFile(join(cwd, "package.json"), "mine");
-      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake", true);
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake", true);
 
       await scaffold.undo();
 
@@ -535,7 +586,7 @@ describe("Orca.scaffold", () => {
     it("keeps the new app, and nothing beside the directory, once kept", async ({ dir }) => {
       const cwd = await tmpPackageSafe(dir);
       await writeFile(join(cwd, "package.json"), "mine");
-      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake", true);
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake", true);
 
       await scaffold.keep();
 
@@ -546,7 +597,7 @@ describe("Orca.scaffold", () => {
     it("creates a directory that does not exist yet", async ({ dir }) => {
       const cwd = join(dir, "shop", "my-zitadel-app");
 
-      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake");
+      const scaffold = await generatorOrca.scaffoldUndoably(Folder.of(cwd), "fake");
       await scaffold.keep();
 
       await expect(readdir(cwd)).resolves.toEqual([".gitignore", "package.json"]);
@@ -555,7 +606,7 @@ describe("Orca.scaffold", () => {
     it("removes the directories it created once undone", async ({ dir }) => {
       const parent = dir;
       const scaffold = await generatorOrca.scaffoldUndoably(
-        join(parent, "shop", "my-zitadel-app"),
+        Folder.of(join(parent, "shop", "my-zitadel-app")),
         "fake",
       );
 
@@ -572,8 +623,8 @@ describe("Orca.scaffold", () => {
         [
           {
             ...fakeScaffolder,
-            async scaffold(scaffoldCwd) {
-              await writeFile(join(scaffoldCwd, "index.html"), "<p>not an app</p>");
+            async scaffold(scaffoldFolder) {
+              await writeFile(join(scaffoldFolder.rootDir, "index.html"), "<p>not an app</p>");
             },
           },
         ],
@@ -581,9 +632,11 @@ describe("Orca.scaffold", () => {
         LocalRuntime.DIR,
       );
 
-      await expect(undetectableOrca.scaffoldUndoably(cwd, "fake")).rejects.toMatchObject({
-        code: "E_FRAMEWORK_NOT_DETECTED",
-      });
+      await expect(undetectableOrca.scaffoldUndoably(Folder.of(cwd), "fake")).rejects.toMatchObject(
+        {
+          code: "E_FRAMEWORK_NOT_DETECTED",
+        },
+      );
       await expect(readdir(cwd)).resolves.toEqual([".gitignore"]);
     });
   });
@@ -593,7 +646,7 @@ describe("Orca.planScaffold", () => {
   it("describes the new app without touching the directory", async ({ dir }) => {
     const cwd = await tmpPackageSafe(dir);
 
-    await expect(orca.planScaffold(cwd, "next")).resolves.toEqual({
+    await expect(orca.planScaffold(Folder.of(cwd), "next")).resolves.toEqual({
       framework: "next",
       devPort: DEFAULT_DEV_PORT,
     });
@@ -603,7 +656,7 @@ describe("Orca.planScaffold", () => {
   it("leaves a directory that does not exist yet uncreated", async ({ dir }) => {
     const cwd = join(dir, "my-zitadel-app");
 
-    await orca.planScaffold(cwd, "next");
+    await orca.planScaffold(Folder.of(cwd), "next");
 
     await expect(stat(cwd)).rejects.toMatchObject({ code: "ENOENT" });
   });
@@ -612,21 +665,25 @@ describe("Orca.planScaffold", () => {
     const cwd = await tmpPackageSafe(dir);
     await writeFile(join(cwd, ".env.local"), "PORT=4321\n");
 
-    await expect(orca.planScaffold(cwd, "next")).resolves.toMatchObject({ devPort: 4321 });
+    await expect(orca.planScaffold(Folder.of(cwd), "next")).resolves.toMatchObject({
+      devPort: 4321,
+    });
   });
 
   it("plans a new app in a directory name npm does not accept", async ({ dir }) => {
     const cwd = join(dir, "Zitadel-Orca-Bad");
     await mkdir(cwd);
 
-    await expect(orca.planScaffold(cwd, "next")).resolves.toMatchObject({ framework: "next" });
+    await expect(orca.planScaffold(Folder.of(cwd), "next")).resolves.toMatchObject({
+      framework: "next",
+    });
   });
 
   it("refuses a framework it could create but not integrate", async ({ dir }) => {
     const cwd = await tmpPackageSafe(dir);
     const withoutPatchers = new Orca(detectors, scaffolders, [], LocalRuntime.DIR);
 
-    await expect(withoutPatchers.planScaffold(cwd, "next")).rejects.toMatchObject({
+    await expect(withoutPatchers.planScaffold(Folder.of(cwd), "next")).rejects.toMatchObject({
       code: "E_VALIDATION",
       message: 'No patcher supports "next"',
     });

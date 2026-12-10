@@ -169,7 +169,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
   and the files it looked in; there is no cloud default outside `setup`, and
-  the server is never read from `zitadel.json`. `zitadel env` shows what resolved and where
+  the server is never read from `zitadel.json`. `doctor` and `setup --dev-port` do use
+  `zitadel.json`'s `server` with `.zitadel/secret`, but only when `.env.development.local`
+  records no other `ZITADEL_URL`; otherwise `doctor` skips that request and `setup` refuses
+  with `E_VALIDATION`. `zitadel env` shows what resolved and where
   each value came from; `zitadel env add <name>` binds another environment to a
   project. The project it creates has never had a release, so the environment
   refuses sign-in until something is deployed to it: run the
@@ -364,6 +367,30 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `${{ NAME }}` reference to a project variable is not a secret and may stay on
   argv (a connection's `client_secret` takes nothing else); write it in single
   quotes, since inside double quotes the shell reads `${` as its own expansion.
+- **Links.** A command follows a symbolic link in the project that points
+  to another place in the project, such as `AGENTS.md` linked to `CLAUDE.md`.
+  It refuses to read or write through a link that points outside the project,
+  as `E_VALIDATION` with `details.original.code` `ELINK`: replace the link with a real file or
+  folder. It never writes a credential through any link, even one inside the
+  project: a linked `.env*` file, `.zitadel` folder or `.zitadel/secret` is
+  refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
+  `logs` reads only that log, whatever `log_path` `.zitadel/local/runtime.json` holds, and
+  `logs --follow` refuses it when it is a link.
+  `stop`, `reset` and `start` signal the process a binary record names only when `ps` shows it
+  serving that folder's own `.zitadel/local/nextgen-data`, whatever `data_dir` the record holds;
+  otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
+  malformed (`E_VALIDATION`). A Docker record's container is the one named for its folder,
+  whatever `container_name` the record holds, so `stop` and `reset` remove no other container.
+  A record's server is `http://localhost:<port>`, whatever host its `server_url` names, so
+  `console` and `setup` send the local admin's password to no other host. `setup --server` reuses
+  a saved local admin only for `localhost`, `127.0.0.1` or `[::1]` on the recorded port, and only
+  while the server beside it is running; another loopback address or a stopped server's port gets
+  no password.
+  `.env.local` and the other secret `.env*` files are written owner-only
+  (`0600`). A project file that is a named pipe or a device is refused as
+  `E_VALIDATION` with `details.original.code` `ENOTFILE`.
+  A command does not replace a read-only project file: it fails as `E_AUTH`. `setup` can
+  hit this after it created the project, so make the file writable before you run it.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;
@@ -637,6 +664,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
+  The diff never carries colour codes, and any other control character a file
+  holds is shown escaped, so a file cannot hide a line of the change.
   It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
@@ -810,10 +839,12 @@ like. Read the current sets from `setup --help`, but know the traps:
 - **Preset = how they sign in (the login flow + auth methods).**
   `password-first` shows email and password first **but still leaves passkeys
   enabled** (not shown at sign-in); `passkey-first` shows a passkey first, with
-  email and password as the alternative. Neither one gives you
-  password-only. If the developer does not want passkeys, turn them off
-  yourself: set `x-auth-methods.passkey.enabled` to `false` in
-  `.zitadel/schemas/*.json`, then `deploy`.
+  email and password as the alternative; `password-passkey` asks for email and
+  password, then offers to use, create or skip a passkey, so users enroll one
+  before the project requires MFA (remove the skip actions first). None of
+  them gives you password-only. If the developer does not want passkeys, run
+  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
 
@@ -930,6 +961,8 @@ is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
 
+For a SvelteKit app, `setup` refuses with `E_VALIDATION` when `src/env.ts` or `src/env.js` declares `ZITADEL_PROJECT_SECRET` as public, or in a form it cannot read in full (an identifier, a call, or a spread in place of its options or among the variables). Write the declaration as an object literal with `public` left out or set to `false`, so SvelteKit keeps the service key server-only.
+
 `setup` also writes `.mcp.json` at the app's root, the file Claude Code and
 the Copilot agent in VS Code read: the server `zitadel` at the server's MCP
 endpoint, `<server>/api/v1/mcp`, whose tools are the API's operations. The
@@ -1030,7 +1063,9 @@ local server is healthy once its `/readyz` answers, which takes its database
 answering too: `start` waits for that, and the commands that read a server
 treat one whose database does not answer as unhealthy. `stop`,
 `reset` and `status` read only the working directory's
-`.zitadel/local/`, so run them where `start` ran. On a local
+`.zitadel/local/`, so run them where `start` ran. `status --server local` asks
+whether the project has users only while that server is running; otherwise it
+sends nothing and leaves `next_actions` without the user-dependent steps. On a local
 server that hosts the platform project, `setup` attaches the project to the
 local admin's team and puts `console` in `data.next_commands`; when it finds
 no local admin for that server on the way up, it says so in the envelope's
@@ -1198,9 +1233,9 @@ endpoints), even a file the command
 does not change (`E_VALIDATION`, with each file and finding in
 `details.problems`), changing nothing; fix the files named, then run the command
 again. A schema whose `x-auth-methods` is not the shape the contract expects is
-such a file. They refuse to write or remove a file under `.zitadel/` whose path,
-through a symlink, resolves outside `.zitadel/`; reading still follows
-symlinks. They refuse
+such a file. They refuse to read, write or remove a file under `.zitadel/` whose
+path, through a symlink, resolves outside `.zitadel/`, and a `.zitadel` folder
+that is a link to a place outside the project. They refuse
 to disable a method a login flow still asks for, to change a method
 while a login flow has errors that prevent checking it, to enable password on a
 schema without `x-identifier`, to edit a value that is not the shape they edit,
@@ -1323,6 +1358,33 @@ and is refused with `clientdoc.not_admitted`, or `clientdoc.invalid` for a
 client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
+Two more policies are ones `setup` does not write: `authentication`
+(`mfa_enabled`: `true` or `false`) and `factor_enrollment`
+(`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
+2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
+carries both and the release pins them, but the server does not evaluate
+either yet, so deploying them changes no sign-in and no enrollment.
+`policy test` takes no test file for either.
+With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+when `factor_enrollment.json` does not set `first_enrollment` (the message
+starts with `policy factor_enrollment`), or when a user schema enables
+`password` or `sso` but not `passkey` (the message starts with `schema` and
+the schema's object type). Set the setting or enable `passkey` in the
+schema's `x-auth-methods`, then deploy again.
+The server also refuses a flow of such a schema whose `login` purpose reaches
+no step with a `kind: passkey` action, or whose `register` purpose reaches no
+step with a `kind: passkey_register` action (the message starts with
+`flow_definition` and the flow's name; the details list the steps that
+count). A flow without a `login` or `register` purpose is checked the same
+way from the step that `user_already_exists` (sign-in) or `user_not_found`
+or `sso_user_not_found` (sign-up) routes to. A purpose that reaches only
+steps with `complete` is not checked. The default login flow has no passkey action and is refused. To
+recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
+one of the listed login steps and a `passkey_register` action to a register
+step, each with a transition of the same name ("Offer a password or a
+passkey" in `.zitadel/flows/README.md`), then deploy again. Do not run
+`setup --preset passkey-first` for this: `setup` skips an app that is
+already set up.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no

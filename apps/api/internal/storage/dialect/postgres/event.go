@@ -122,7 +122,7 @@ ON CONFLICT (sink_id, project_id) DO UPDATE SET
 type eventStatements struct{ statement }
 
 func newEventStatements(client queryExecutor) eventStatements {
-	return eventStatements{statement: statement{client: client}}
+	return eventStatements{client: client}
 }
 
 // InsertEvent implements [service.EventStatements].

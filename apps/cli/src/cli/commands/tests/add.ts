@@ -1,7 +1,6 @@
-import { join, relative, sep } from "node:path";
+import { relative, sep } from "node:path";
 import { Flags } from "@oclif/core";
 
-import { pathExists } from "@/lib/fs";
 import { isObject } from "@/lib/json";
 import { log } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -200,7 +199,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof TestsAdd>): Promise<CommandResult> {
     const { framework, manifest, plan } = await this.planned();
     const result = await new FileWriter({
-      cwd: this.cwd,
+      folder: this.folder,
       dryRun: false,
       force: this.force,
     }).scaffold(plan);
@@ -308,8 +307,8 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
     plan: ScaffoldPlan;
     planned: ScaffoldResult;
   }> {
-    await refuseOutsideProject(this.cwd, NEEDS_A_PROJECT);
-    const framework = (await Project.at(this.cwd).config()).frameworkId;
+    await refuseOutsideProject(this.folder, NEEDS_A_PROJECT);
+    const framework = (await Project.at(this.folder).config()).frameworkId;
     if (framework === undefined) {
       throw refusalError(NOT_A_PROJECT_REFUSAL, { why: NEEDS_A_PROJECT });
     }
@@ -324,11 +323,11 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       });
     }
     for (const config of TestKit.CONFIG_NAMES) {
-      if (config !== TestKit.CONFIG && (await pathExists(join(this.cwd, config)))) {
+      if (config !== TestKit.CONFIG && (await this.folder.stat(config)) !== undefined) {
         throw refusalError(PLAYWRIGHT_CONFIG_REFUSAL, { config });
       }
     }
-    const packageJson = await PM.manifest(this.cwd).catch(() => undefined);
+    const packageJson = await PM.manifest(this.folder).catch(() => undefined);
     if (packageJson === undefined) {
       throw refusalError(MANIFEST_REFUSAL, {});
     }
@@ -346,7 +345,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       scripts: new Set(Object.keys(manifest.scripts)),
     });
     const planned = await new FileWriter({
-      cwd: this.cwd,
+      folder: this.folder,
       dryRun: true,
       force: this.force,
     }).scaffold(plan);

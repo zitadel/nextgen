@@ -8,9 +8,10 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { MergeJsonOp } from "@/lib/orca/patchers/rule/file-writer/ops/merge-json";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 function workspaceIn(cwd: string) {
-  return new Workspace({ cwd, dryRun: false, force: false });
+  return new Workspace({ folder: Folder.of(cwd), dryRun: false, force: false });
 }
 
 describe("MergeJsonOp", () => {

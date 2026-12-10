@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, posix, relative, sep, win32 } from "node:path";
 
+import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 import { readState, updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldManifest, ScaffoldPosture } from "@/lib/sync/types";
@@ -14,14 +14,14 @@ import type { EjectActions } from "./patchers/types";
  * wrote, and the hash of each as it wrote it.
  */
 export class ScaffoldManifestFile {
-  /** The project's directory. */
-  private readonly cwd: string;
+  /** The project's folder. */
+  private readonly folder: Folder;
 
   /**
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    */
-  constructor(cwd: string) {
-    this.cwd = cwd;
+  constructor(folder: Folder) {
+    this.folder = folder;
   }
   /**
    * Content hash of one scaffolded file as recorded in the scaffold manifest.
@@ -36,14 +36,15 @@ export class ScaffoldManifestFile {
   /**
    * Read the scaffold manifest from `.zitadel/state.json`, or `undefined` when
    * the file, the section, its `files` record, or any file entry is missing or
-   * malformed (each entry needs a string `hash` and a known `class`).
+   * malformed (each entry needs a string `hash` and a known `class`, and each
+   * key a path inside the project: neither absolute nor climbing out with `..`).
    * `undefined` sends the doctor managed-files check into its template-derived
    * fallback mode, so a corrupt or future-shaped manifest degrades rather than
    * breaks.
    */
   async read(): Promise<ScaffoldManifest | undefined> {
     try {
-      const state = await readState(this.cwd);
+      const state = await readState(this.folder);
       const scaffold = state.scaffold;
       // isObject rejects arrays too — `typeof [] === "object"`, and an array
       // `files` would otherwise enter manifest mode as "0 tracked".
@@ -53,7 +54,15 @@ export class ScaffoldManifestFile {
       if (!isObject(scaffold.files)) {
         return undefined;
       }
-      for (const entry of Object.values(scaffold.files)) {
+      for (const [key, entry] of Object.entries(scaffold.files)) {
+        if (
+          key === "" ||
+          posix.isAbsolute(key) ||
+          win32.isAbsolute(key) ||
+          key.split(/[\\/]/).includes("..")
+        ) {
+          return undefined;
+        }
         if (!isObject(entry)) {
           return undefined;
         }
@@ -98,7 +107,8 @@ export class ScaffoldManifestFile {
     devPort?: number;
     posture?: ScaffoldPosture;
   }): Promise<void> {
-    const { cwd } = this;
+    const { folder } = this;
+    const cwd = folder.rootDir;
     const { actions, written, scaffoldedFramework, devPort, posture } = options;
     const touched = new Set(
       written.map((path) => {
@@ -117,9 +127,7 @@ export class ScaffoldManifestFile {
         return {
           path,
           key,
-          contents: await readFile(join(cwd, key), "utf8").catch(() => {
-            return undefined;
-          }),
+          contents: await folder.readIfExists(key),
         };
       }),
     );
@@ -138,7 +146,7 @@ export class ScaffoldManifestFile {
             ];
       }),
     );
-    await updateScaffold(cwd, {
+    await updateScaffold(folder, {
       files,
       ...(scaffoldedFramework ? { scaffolded_framework: true } : {}),
       ...(typeof devPort === "number" ? { dev_port: devPort } : {}),

@@ -169,7 +169,7 @@ describe("release detail", () => {
     // The viewer tokenises the document into spans, so read the block's text.
     expect(region.querySelector("pre")?.textContent).toContain('"name": "default-login"');
     expect(within(region).getByRole("tab", { name: "YAML" })).toBeInTheDocument();
-    expect(within(region).getByText(/Edit the definition locally/)).toBeInTheDocument();
+    expect(within(region).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
   });
 
   it("summarises a pinned policy's settings above its document", async () => {
@@ -210,7 +210,7 @@ describe("release detail", () => {
     expect(
       length.compareDocumentPosition(source as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(within(region).getByText(/Edit the policy locally/)).toBeInTheDocument();
+    expect(within(region).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
   });
 
   it("lists a pinned application under its name", async () => {

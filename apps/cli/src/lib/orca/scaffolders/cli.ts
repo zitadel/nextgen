@@ -1,8 +1,8 @@
-import { mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { execaSync } from "execa";
 
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
 
 import {
@@ -62,17 +62,17 @@ export abstract class AbstractCLIScaffolder implements Scaffolder {
    * Checks the running Node against the framework CLI's `engines.node`
    * ({@link enforceNodeEngines}), then creates the project ({@link create}).
    */
-  async scaffold(cwd: string, framework: string): Promise<void> {
-    this.enforceNodeEngines(cwd);
-    if (this.requiresValidFolderName && npmPackageNameErrors(basename(cwd)).length > 0) {
-      await this.createInSubfolder(cwd, framework);
+  async scaffold(folder: Folder, framework: string): Promise<void> {
+    this.enforceNodeEngines(folder.rootDir);
+    if (this.requiresValidFolderName && npmPackageNameErrors(basename(folder.rootDir)).length > 0) {
+      await this.createInSubfolder(folder, framework);
       return;
     }
-    await this.create(cwd, framework);
+    await this.create(folder, framework);
   }
 
-  /** Creates the project in `cwd` by running the framework CLI. */
-  protected abstract create(cwd: string, framework: string): Promise<void>;
+  /** Creates the project in a folder by running the framework CLI. */
+  protected abstract create(folder: Folder, framework: string): Promise<void>;
 
   /**
    * Creates the project in a subfolder of `cwd` named as a valid package name
@@ -82,22 +82,22 @@ export abstract class AbstractCLIScaffolder implements Scaffolder {
    * The subfolder is renamed first because the project may have an entry of
    * the same name (`app`, `src`), which would otherwise land inside itself.
    */
-  private async createInSubfolder(cwd: string, framework: string): Promise<void> {
+  private async createInSubfolder(folder: Folder, framework: string): Promise<void> {
     const name =
-      basename(cwd)
+      basename(folder.rootDir)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .slice(0, 214)
         .replace(/^-+|-+$/g, "") || "app";
-    const subfolder = join(cwd, name);
-    await mkdir(subfolder);
-    await this.create(subfolder, framework);
-    const moving = join(cwd, `.${name}.moving`);
-    await rename(subfolder, moving);
-    for (const entry of await readdir(moving)) {
-      await rename(join(moving, entry), join(cwd, entry));
+    const subfolder = join(folder.rootDir, name);
+    await folder.mkdir(name);
+    await this.create(Folder.of(subfolder), framework);
+    const moving = `.${name}.moving`;
+    await folder.move(name, moving);
+    for (const entry of (await folder.list(moving)) ?? []) {
+      await folder.move(join(moving, entry), entry);
     }
-    await rmdir(moving);
+    await folder.remove(moving);
   }
 
   /**

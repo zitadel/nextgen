@@ -298,6 +298,48 @@ func TestPolicies(t *testing.T) {
 		require.IsType(t, &api.ListPoliciesResponse{}, list, helpers.MustMarshal(t, list))
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
 	})
+
+	// The earlier subtests count this project's policies, so these publish
+	// last.
+	t.Run("the authentication and factor enrollment policies publish and read back", func(t *testing.T) {
+		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
+			t.Helper()
+			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
+			require.NoError(t, err)
+			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+			return resp.(*api.Policy)
+		}
+		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
+
+		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: authenticationConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		authentication, ok := resp.(*api.Policy).GetAuthenticationPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
+		require.True(t, ok)
+		assert.Equal(t, authenticationConfig, readAuthentication.Config)
+
+		enrollmentConfig := api.FactorEnrollmentConfig{
+			FirstEnrollment:             api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
+		}
+		resp, err = client.PublishPolicy(t.Context(), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+			Config: enrollmentConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		enrollment, ok := resp.(*api.Policy).GetFactorEnrollmentPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readEnrollment, ok := readBack(t, enrollment.ID).GetFactorEnrollmentPolicy()
+		require.True(t, ok)
+		assert.Equal(t, enrollmentConfig, readEnrollment.Config)
+	})
 }
 
 // TestPasswordPolicyEnforced publishes a password policy over the API and
