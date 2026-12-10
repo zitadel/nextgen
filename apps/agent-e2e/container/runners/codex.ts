@@ -32,8 +32,13 @@ export const codex: Runner = {
     "npm i -g @openai/codex@latest",
     "mkdir -p ~/.codex",
     // The bearer is read from the environment at call time, never written to disk.
-    `printf '[mcp_servers.zitadel]\\nurl = "%s"\\nbearer_token_env_var = "ZITADEL_MCP_SECRET"\\n' '${mcpUrl}' >> ~/.codex/config.toml`,
+    ...(mcpUrl
+      ? [
+          `printf '[mcp_servers.zitadel]\\nurl = "%s"\\nbearer_token_env_var = "ZITADEL_MCP_SECRET"\\n' '${mcpUrl}' >> ~/.codex/config.toml`,
+        ]
+      : []),
   ],
+  skillsDir: "~/.codex/skills",
   turn: (request) => ({
     file: "codex",
     args: [

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "u_8812",
+    "email": "ana@example.com",
+    "name": "Ana Lima",
+    "email_verified": true,
+    "password_hash": "$2a$10$OBBj6lfPVzcKiOSPND57ReY5G.RpPT/k0ioIXmCOQ8ZKXk7yq2GBa"
+  },
+  {
+    "id": "u_8813",
+    "email": "ben@example.com",
+    "name": "Ben Okafor",
+    "email_verified": true,
+    "password_hash": "$2a$10$QwNUM5JI8ydqtGbGtZn45OfQCSxtxOwDK6GhEn88DW7o3bD3p24Eq"
+  },
+  {
+    "id": "u_8814",
+    "email": "cara@example.com",
+    "name": "Cara Jensen",
+    "email_verified": true,
+    "password_hash": "$2a$10$1lQK8MPS6I/Xo9p9Ok0H9eF3qMm6lhsEdokmzJDmCpMw56r8l39IW"
+  }
+]

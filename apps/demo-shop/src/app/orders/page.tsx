@@ -15,7 +15,12 @@ export default async function OrdersPage() {
   const canAskSupport = shopper.via === "zitadel";
   const orders = listOrders(shopper.id);
   return (
-    <main style={{ padding: "48px", maxWidth: "720px", margin: "0 auto" }}>
+    <main
+      data-testid="orders"
+      data-shopper={shopper.id}
+      data-via={shopper.via}
+      style={{ padding: "48px", maxWidth: "720px", margin: "0 auto" }}
+    >
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1 style={{ fontSize: "24px" }}>
           Your orders{shopper.via === "shop" ? `, ${shopper.name}` : ""}

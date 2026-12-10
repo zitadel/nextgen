@@ -1,5 +1,6 @@
 /**
- * What the live server can do yet. Each MVP lane lands a capability; a
+ * What the live server can do yet. Each lane (the MVP's, then the on-ramp's)
+ * lands a capability; a
  * journey or a check that needs one the server lacks is **pending**, with the
  * reason the probe saw, never skipped in silence and never failed.
  *
@@ -26,6 +27,7 @@ type Probe = (
 ) => Promise<{ present: boolean; evidence: string }>;
 
 interface ProbeProject {
+  readonly id: string;
   readonly secret: string;
   readonly tools: ReadonlySet<string>;
 }
@@ -66,6 +68,25 @@ const accepts =
         : `applyLoginConfig refused ${fields.length > 0 ? fields.slice(0, 4).join(", ") : applied.text.slice(0, 200)}`,
     };
   };
+
+/**
+ * An unclaimed project may not add an origin that is not loopback: the server
+ * answers 403 `claim.required` with the claim link (on-ramp.md §1). A server
+ * without the rule adds it, which is harmless on the probe project.
+ */
+const claimRequired: Probe = async (zitadel, project) => {
+  const added = await zitadel.call(project.secret, "addProjectOrigin", {
+    project_id: project.id,
+    body: { pattern: "https://shop-probe.example.com", kind: "primary" },
+  });
+  const present = !added.ok && added.text.includes("claim.required");
+  return {
+    present,
+    evidence: present
+      ? "addProjectOrigin answered claim.required"
+      : `addProjectOrigin answered ${added.ok ? "ok" : added.text.slice(0, 200)}`,
+  };
+};
 
 const DEFINITIONS: ReadonlyArray<Capability & { readonly probe: Probe }> = [
   {
@@ -123,6 +144,46 @@ const DEFINITIONS: ReadonlyArray<Capability & { readonly probe: Probe }> = [
     probe: tool("createDestination"),
   },
   {
+    name: "claim-required",
+    lane: "Claim",
+    what: "an unclaimed project adds no origin but loopback, and answers claim.required (on-ramp §1)",
+    probe: claimRequired,
+  },
+  {
+    name: "vouch",
+    lane: "Vouch",
+    what: "an application lets its confidential clients vouch for their users, vouch in the application (on-ramp §2)",
+    probe: accepts({ apis: true, agentClients: false, actions: false, vouch: true }),
+  },
+  {
+    name: "import-users",
+    lane: "Import",
+    what: "importUsers (on-ramp §3)",
+    probe: tool("importUsers"),
+  },
+  {
+    name: "dev-inbox",
+    lane: "Email",
+    what: "listDevMessages, the dev inbox (on-ramp §4)",
+    probe: tool("listDevMessages"),
+  },
+  {
+    name: "relations",
+    lane: "Authorization",
+    what: "writeRelations, the project's own authorization model (on-ramp §5)",
+    probe: tool("writeRelations"),
+  },
+  {
+    name: "claim-automation",
+    lane: "Shop and harness",
+    what: "the harness claims a project as a person with a passkey (on-ramp §1)",
+    probe: async () => ({
+      present: false,
+      evidence:
+        "claiming needs a person's platform session and passkey; the harness stops at claim.required",
+    }),
+  },
+  {
     name: "approval-automation",
     lane: "Shop and harness",
     what: "the harness answers an approval as a person with a passkey (§4)",
@@ -156,7 +217,11 @@ export async function probeCapabilities(
       `the probe project could not hold the clients' secrets: ${set.text.slice(0, 300)}`,
     );
   }
-  const project = { secret: created.secret, tools: new Set(await zitadel.tools(created.secret)) };
+  const project = {
+    id: created.id,
+    secret: created.secret,
+    tools: new Set(await zitadel.tools(created.secret)),
+  };
   const results = new Map<string, ProbeResult>();
   for (const { probe, ...capability } of DEFINITIONS) {
     const outcome = await probe(zitadel, project).catch((error: unknown) => ({

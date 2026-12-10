@@ -72,13 +72,29 @@ export interface StartingPoint {
   readonly install: string;
 }
 
+/**
+ * The stories the journeys tell, each from its contracts page's "The story the
+ * contracts serve": the MVP's (agent-authority.md) and the on-ramp's (on-ramp.md).
+ */
+export type StoryName = "mvp" | "on-ramp";
+
+/**
+ * What the coding agent has of Zitadel before the journey starts. `project`
+ * (the default): the MCP server, connected with the journey's project secret.
+ * `none`: no account and no connection, only the `zitadel` skill installed, as
+ * for a developer who added the skills and has not signed up (on-ramp.md §1).
+ */
+export type AgentStart = "project" | "none";
+
 export interface Journey {
   /** The journey's name: its file name, without the extension. */
   readonly name: string;
   readonly title: string;
+  readonly story: StoryName;
   /** The step of the story (contracts, "The story the contracts serve") it runs. */
   readonly storyStep: number;
-  /** The MVP lanes it waits for, for the report. */
+  readonly zitadel: AgentStart;
+  /** The lanes it waits for, for the report. */
   readonly lanes: ReadonlyArray<string>;
   /** Capabilities the live server must have; any missing makes every stage pending. */
   readonly requires: ReadonlyArray<string>;
@@ -101,7 +117,9 @@ export const journeyNames = (): ReadonlyArray<string> =>
 
 interface JourneyFile {
   readonly title: string;
+  readonly story?: StoryName;
   readonly story_step: number;
+  readonly zitadel?: AgentStart;
   readonly lanes?: ReadonlyArray<string>;
   readonly requires?: ReadonlyArray<string>;
   readonly setup?: ReadonlyArray<string>;
@@ -116,7 +134,9 @@ export function loadJourney(name: string): Journey {
   return {
     name,
     title: file.title,
+    story: file.story ?? "mvp",
     storyStep: file.story_step,
+    zitadel: file.zitadel ?? "project",
     lanes: file.lanes ?? [],
     requires: file.requires ?? [],
     setup: file.setup ?? [],

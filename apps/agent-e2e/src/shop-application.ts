@@ -12,6 +12,9 @@ export const REFUND_RULES = [
   { name: "large", decide: "deny" },
 ] as const;
 
+/** Shop vouches with its `web` client, the one its SDK holds (on-ramp §2). */
+export const SHOP_VOUCH = { clients: ["web"], create: "auto", schema: "default" } as const;
+
 /** Each client's `client_id`, and the variable that holds its secret (a release names, never holds, a secret). */
 export const SHOP_CLIENTS = {
   web: { slug: "web", clientId: "shop-web", variable: "SHOP_WEB_SECRET" },
@@ -41,16 +44,23 @@ export interface ShopApplicationParts {
   readonly apis?: boolean;
   readonly agentClients?: boolean;
   readonly actions?: boolean;
+  /**
+   * `vouch` (on-ramp §2): Shop's `web` client may vouch for a user signed in
+   * to Shop already, and an unknown user is created. Off by default: the MVP
+   * journeys do not vouch.
+   */
+  readonly vouch?: boolean;
 }
 
 export function shopApplication(
   shopUrl = SHOP_URL,
   parts: ShopApplicationParts = {},
 ): Record<string, unknown> {
-  const { apis = true, agentClients = true, actions = true } = parts;
+  const { apis = true, agentClients = true, actions = true, vouch = false } = parts;
   return {
     slug: "shop",
     name: "Shop",
+    ...(vouch ? { vouch: SHOP_VOUCH } : {}),
     clients: [
       {
         ...client("web"),
