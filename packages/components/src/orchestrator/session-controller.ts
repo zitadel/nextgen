@@ -195,6 +195,8 @@ export class SessionController implements ReactiveController {
     this.loading = true;
     this.errorMessage = "";
     this.host.requestUpdate();
+    // Another tab's change can clear the identity while the revoke runs.
+    const signedOut = { display: this.display, identifier: this.identifier };
 
     let ended: boolean;
     try {
@@ -214,12 +216,7 @@ export class SessionController implements ReactiveController {
     if (ended) {
       SessionBroadcast.shared()?.announce("signed-out");
     }
-    await emit(
-      this.host,
-      "zitadel-signout",
-      { display: this.display, identifier: this.identifier },
-      { waitForListeners: true },
-    );
+    await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
     this.loading = false;
     this.host.requestUpdate();
     return true;

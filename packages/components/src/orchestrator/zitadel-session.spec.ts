@@ -141,11 +141,11 @@ afterAll(() => {
 });
 
 /**
- * A session read the server holds until the test lets it go.
+ * A request the server holds until the test lets it go.
  */
-interface HeldRead {
+interface HeldRequest {
   /**
-   * Lets the held read answer.
+   * Lets the held request answer.
    */
   release(): void;
 }
@@ -158,7 +158,12 @@ interface SessionFixtures extends OtherTabFixtures {
    * Holds the next session read until the test releases it, and releases it once the test is
    * done if the test has not.
    */
-  heldRead: HeldRead;
+  heldRead: HeldRequest;
+  /**
+   * Holds the next revoke until the test releases it, and releases it once the test is done if
+   * the test has not.
+   */
+  heldRevoke: HeldRequest;
 }
 
 /**
@@ -180,6 +185,25 @@ const it = base.extend<SessionFixtures>({
           getLog.push(request.url);
           await gate;
           return sessionAnswer();
+        },
+        { once: true },
+      ),
+    );
+    await use({ release });
+    release();
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  heldRevoke: async ({}, use) => {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.delete(
+        SESSION_URL,
+        async () => {
+          await gate;
+          return new HttpResponse(null, { status: 204 });
         },
         { once: true },
       ),
@@ -276,13 +300,49 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     sessionStatus = 200;
-    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    element.remove();
+    host.appendChild(element);
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
       "alice@acme.com",
     );
+  });
+
+  it("ignores an older read that answers after a newer one", async ({ heldRead }) => {
+    const element = mount();
+    await expect.poll(() => getLog.length).toBe(1);
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    sessionStatus = 200;
+    heldRead.release();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("names the user in zitadel-signout when another tab signs out during the sign-out", async ({
+    heldRevoke,
+  }) => {
+    const element = mount();
+    await flush(element);
+    const signouts: unknown[] = [];
+    element.addEventListener("zitadel-signout", (event) => {
+      signouts.push((event as CustomEvent).detail);
+    });
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+    heldRevoke.release();
+
+    await expect
+      .poll(() => signouts)
+      .toEqual([expect.objectContaining({ identifier: "alice@acme.com" })]);
   });
 
   it("keeps the user and shows the load error when a later read fails", async () => {

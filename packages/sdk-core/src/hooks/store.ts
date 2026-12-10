@@ -84,7 +84,7 @@ export interface ZitadelStoreSource {
    */
   readonly config: () => ZitadelProject | null;
   /**
-   * Where the sign-out and configuration events arrive.
+   * Where the sign-out, session change and configuration events arrive.
    */
   readonly events: EventTarget;
 }

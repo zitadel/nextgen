@@ -479,8 +479,9 @@ When the components sign someone in or out in one tab, every other open tab
 of the site fires `zitadel-session-changed` on `document`. Its
 `detail.change` is `"signed-in"` or `"signed-out"`, and `detail` is `null`
 when the Back button restored the page. The session elements and the SDK
-hooks read the session again on it. To send a tab to your sign-in page once
-another tab signs out, listen for the event:
+session hooks (such as `useSession`) read the session again on it. `useAuth()`
+in Next.js and Nuxt does not: it keeps what the server rendered. To send a tab
+to your sign-in page once another tab signs out, listen for the event:
 
 ```js
 document.addEventListener("zitadel-session-changed", (event) => {
