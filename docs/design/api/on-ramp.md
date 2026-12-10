@@ -167,14 +167,17 @@ section 2), so the SDK on the app's server sees the `flow_id` and the app's
 own session in the same request.
 
 `vouchFlow` `POST /flows/{flow_id}/vouch`, HTTP Basic authentication as a
-client named in `vouch.clients`. Runtime surface.
+client named in `vouch.clients`, carrying the browser's flow cookie
+`_zflow_{flow_id}` as `submitFlowStep` does (`x-zitadel-cookie`). The flow's
+state lives only in that sealed cookie, so the call is bound to the browser
+whose flow it vouches. Runtime surface.
 
 ```jsonc
 {
   "user": {
     "id": "u_8812",                 // the app's own user id; required, at most 255 bytes
     "email": "ana@example.com",     // optional
-    "email_verified": true,         // optional, default false
+    "email_verified": true,         // optional; accepted and dropped until users carry verified-email state (Email lane)
     "name": "Ana Lima"              // optional
   }
 }
@@ -182,9 +185,10 @@ client named in `vouch.clients`. Runtime surface.
 
 The server:
 
-1. Refuses unless the flow is open, belongs to the client's project, and was
-   started on an origin of that project (`404` `flow.not_found` otherwise, so
-   a flow id alone reveals nothing).
+1. Refuses unless the cookie is present, unseals, names this `flow_id`, the
+   flow is open, belongs to the client's project, and was started on an origin
+   the project admits (`404` `flow.not_found` otherwise, so a flow id alone
+   reveals nothing).
 2. Finds the user linked to `app:<application slug>` with subject `user.id`.
    None found: with `create: "auto"` it creates a user from the given claims
    (email and name mapped to the schema's `email` and `name` attributes when
@@ -195,7 +199,10 @@ The server:
 3. Records a `vouch` check on the flow's attempt and lets the flow finish as
    a signed-in user. The session's `amr` holds `vouch`.
 
-It answers `200` `{ "user_id": "user_...", "created": true }`.
+It answers `200` with the flow response `submitFlowStep` gives (the terminal
+step with handoff and redirect, or the consent step for a third-party client
+such as Claude), plus `vouch: { "user_id": "user_...", "created": true }`,
+and sets the flow cookie.
 
 **Links and tokens.** A vouched user has an identity link with source
 `app:<application slug>` and the app's id as subject; `listUserIdentityLinks`
@@ -213,19 +220,28 @@ passkey or a second factor: an approval (agent-authority.md section 4) still
 needs a fresh passkey or SSO step-up, and a login config that requires MFA
 refuses a vouch-only session with the usual step-up.
 
-**SDK.** The server SDKs that serve the sign-in proxy take one option:
+**SDK.** The server SDKs that serve the sign-in proxy take a `vouch`
+callback and the credentials of a client in `vouch.clients`
+(`clientId`, `clientSecret`; defaults `ZITADEL_CLIENT_ID`,
+`ZITADEL_CLIENT_SECRET`), used only for `vouchFlow`:
 
 ```ts
 zitadel({
+  clientId: process.env.ZITADEL_CLIENT_ID,
+  clientSecret: process.env.ZITADEL_CLIENT_SECRET,
   vouch: async (request) => {
     const me = await getSessionUser(request);   // the app's own session
-    return me ? { id: me.id, email: me.email, emailVerified: true, name: me.name } : null;
+    return me ? { id: me.id, email: me.email, name: me.name } : null;
   },
 });
 ```
 
-When it returns a user while a flow is open, the proxy calls `vouchFlow` with
-the client credentials it already holds; `null` lets the flow run as usual.
+The proxy vouches on the widget's `POST /flows`, for same-origin requests
+only (the `Sec-Fetch-Site` rule of the handoff exchange): when the callback
+returns a user, it calls `vouchFlow` with the new flow's cookie and hands the
+browser the vouched answer. `null`, `404` `vouch.user_unknown` or `409`
+`vouch.email_taken` hand back the original `createFlow` answer, so the person
+signs in as usual.
 
 **Events.** `auth.check.succeeded` with `method: "vouch"` and the vouching
 client; `user.created` with `source: "vouch"` when one was created;
