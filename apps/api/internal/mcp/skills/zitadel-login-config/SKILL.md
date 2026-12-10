@@ -98,6 +98,19 @@ none. Its `apis` are the APIs and MCP servers it serves, each with `slug`,
 `access_token_lifetime` (at most `1h`, default `5m`), `clients` (slugs of the
 application's clients that serve it) and `actions` (calls Zitadel decides).
 
+An agent of the app is a `confidential` client with no `redirect_uris` and
+`grant_types` `client_credentials` (a token in its own name, `sub` = its
+`client_id`) and `urn:ietf:params:oauth:grant-type:token-exchange` (a token
+that acts for a user). Both go to the token endpoint with the client's
+secret and exactly one `resource`, an API the client may ask for. For an
+exchange, the app's backend hands the agent the user's access token from
+its sign-in (a client of the same application), sent as `subject_token`
+with `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`;
+`scope` may only narrow what that token holds. The agent's token carries
+`act` (`{"sub": "<agent client_id>"}`) and a `delegation_id`, and ends with
+the user's session or when the delegation is revoked, which also ends every
+token exchanged from it.
+
 **OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
 
 ## Worked changes

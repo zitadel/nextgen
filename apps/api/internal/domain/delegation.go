@@ -78,6 +78,27 @@ func ErrDelegationInvalid() Error {
 	return newError(PrefixDelegation.ErrorCodePrefix("invalid"), "delegation: invalid request", nil, nil)
 }
 
+// ErrDelegationSubjectInvalid refuses a token exchange whose subject token
+// is no live access token of a user of the project: not one the project
+// signed, expired, without a session, or whose session, grant or
+// delegation ended.
+func ErrDelegationSubjectInvalid() Error {
+	return newError(PrefixDelegation.ErrorCodePrefix("subject_invalid"), "delegation: the subject token is invalid, expired or revoked", nil, nil)
+}
+
+// ErrDelegationOtherApplication refuses a token exchange whose subject
+// token a client of another application holds: in the MVP a client acts
+// only for the users of its own application.
+func ErrDelegationOtherApplication() Error {
+	return newError(PrefixDelegation.ErrorCodePrefix("other_application"), "delegation: the subject token belongs to a client of another application", nil, nil)
+}
+
+// ErrDelegationScopeNotHeld refuses a token exchange that asks for a scope
+// the subject token does not hold.
+func ErrDelegationScopeNotHeld() Error {
+	return newError(PrefixDelegation.ErrorCodePrefix("scope_not_held"), "delegation: a requested scope is not held by the subject token", nil, nil)
+}
+
 // Delegation is one client's authority to act for one user: a consent, or a
 // token exchange (agent-authority contracts §2). Tokens issued under it
 // carry its id as `delegation_id`, and end when it is revoked.

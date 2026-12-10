@@ -96,6 +96,12 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		}
 	}
 	urls := m.endpoints.For(issuer)
+	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	if !issuer.Platform {
+		// A customer project's agents get tokens in their own name and for
+		// the users of their application (agent-authority contracts §2).
+		grantTypes = append(grantTypes, oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange)
+	}
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),
 		AuthorizationEndpoint:  urls.Authorization,
@@ -104,7 +110,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		ScopesSupported:        scopes,
 		ResponseTypesSupported: []oidc.ResponseType{oidc.ResponseTypeCode},
 		ResponseModesSupported: []oidc.ResponseMode{oidc.ResponseModeQuery},
-		GrantTypesSupported:    []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken},
+		GrantTypesSupported:    grantTypes,
 		// A public client authenticates with nothing (`none`).
 		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},

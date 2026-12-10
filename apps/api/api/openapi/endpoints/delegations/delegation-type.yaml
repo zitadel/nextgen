@@ -1,0 +1,9 @@
+type: string
+description: |
+  How the delegation came about:
+  - `consent`: the user consented to the client.
+  - `exchange`: a client of the subject token's application exchanged the
+    user's token for its own (RFC 8693 token exchange).
+enum:
+  - consent
+  - exchange

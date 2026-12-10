@@ -156,6 +156,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
+	GetDelegationOperation: []string{
+		"delegation.read",
+	},
 	GetEventOperation: []string{
 		"events.read",
 	},
@@ -224,6 +227,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListBrandingOperation: []string{
 		"branding.read",
+	},
+	ListDelegationsOperation: []string{
+		"delegation.read",
 	},
 	ListEventsOperation: []string{
 		"events.read",
@@ -312,6 +318,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
+	},
+	RevokeDelegationOperation: []string{
+		"delegation.delete",
 	},
 	RevokeMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.delete",

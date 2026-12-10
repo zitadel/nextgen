@@ -160,6 +160,14 @@ func (s *QueryApplicationsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *QueryDelegationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QueryGrantsRequest) setDefaults() {
 	{
 		val := int(20)
