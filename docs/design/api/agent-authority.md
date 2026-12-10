@@ -71,8 +71,7 @@ A confidential client's `secret` names a project variable, never the value.
 The server generates no client secrets in the MVP: the agent generates one
 (32 random bytes, base64url), stores it as a secret with `setVariables`
 before `applyLoginConfig` (`PUT /login_config`, the only write of the
-config), and writes the same value to the product's environment. Rotating
-is the same `setVariables` call.
+config), and writes the same value to the product's environment.
 
 Rules the server enforces:
 
