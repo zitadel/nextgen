@@ -644,7 +644,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}))
 	approvalService := service.NewApprovalService(serviceDBPool,
 		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
-		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }))
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }),
+		clientDirectory, userRefs)
 
 	pinger.Start()
 	defer pinger.Close()

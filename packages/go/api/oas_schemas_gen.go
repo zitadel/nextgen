@@ -5789,6 +5789,9 @@ type Approval struct {
 	// The resource the action is on, as the API named it.
 	Resource OptString      `json:"resource"`
 	Caller   DecisionCaller `json:"caller"`
+	// Who asks, named for the people who answer: the acting client's name and the user acted for. Names
+	// are read when the approval is: a name that cannot be read is absent, and `caller` keeps the IDs.
+	AskedBy ApprovalAskedBy `json:"asked_by"`
 	// How many people must approve.
 	Required int `json:"required"`
 	// How many have approved so far.
@@ -5842,6 +5845,11 @@ func (s *Approval) GetResource() OptString {
 // GetCaller returns the value of Caller.
 func (s *Approval) GetCaller() DecisionCaller {
 	return s.Caller
+}
+
+// GetAskedBy returns the value of AskedBy.
+func (s *Approval) GetAskedBy() ApprovalAskedBy {
+	return s.AskedBy
 }
 
 // GetRequired returns the value of Required.
@@ -5907,6 +5915,11 @@ func (s *Approval) SetResource(val OptString) {
 // SetCaller sets the value of Caller.
 func (s *Approval) SetCaller(val DecisionCaller) {
 	s.Caller = val
+}
+
+// SetAskedBy sets the value of AskedBy.
+func (s *Approval) SetAskedBy(val ApprovalAskedBy) {
+	s.AskedBy = val
 }
 
 // SetRequired sets the value of Required.
@@ -6065,6 +6078,36 @@ func (s *ApprovalAnswerMethod) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Who asks, named for the people who answer: the acting client's name and the user acted for. Names
+// are read when the approval is: a name that cannot be read is absent, and `caller` keeps the IDs.
+type ApprovalAskedBy struct {
+	// The name the acting client gives itself: its client metadata document's `client_name`, or its
+	// application's name.
+	ClientName OptString `json:"client_name"`
+	// The user acted for; absent for a client acting as itself.
+	User OptUserRef `json:"user"`
+}
+
+// GetClientName returns the value of ClientName.
+func (s *ApprovalAskedBy) GetClientName() OptString {
+	return s.ClientName
+}
+
+// GetUser returns the value of User.
+func (s *ApprovalAskedBy) GetUser() OptUserRef {
+	return s.User
+}
+
+// SetClientName sets the value of ClientName.
+func (s *ApprovalAskedBy) SetClientName(val OptString) {
+	s.ClientName = val
+}
+
+// SetUser sets the value of User.
+func (s *ApprovalAskedBy) SetUser(val OptUserRef) {
+	s.User = val
 }
 
 // The context the API sent, with only the keys the action declares.

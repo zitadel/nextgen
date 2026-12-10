@@ -146,7 +146,7 @@ function OpenApproval({
           <Row key={key} label={key} value={value} />
         ))}
         {approval.resource && <Row label="resource" value={approval.resource} />}
-        <Row label="asked by" value={describeCaller(approval.caller).join(" ")} />
+        <Row label="asked by" value={describeCaller(approval).join(" ")} />
         {approval.rule && <Row label="rule" value={approval.rule} />}
         <Row label="approvals" value={`${approval.given} of ${approval.required}`} />
         {pending && (
