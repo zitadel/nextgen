@@ -430,6 +430,9 @@ export class Folder {
       }
     }
     const asked = exact ?? options.mode;
+    // shortcut: every write replaces the file, so none is ever left half written. The limit: it
+    // needs a writable folder, fails on a single mounted file, and under sudo the file becomes
+    // root's. This is accepted as too rare to handle.
     const temporary = `${target}.tmp-${randomUUID()}`;
     try {
       const handle = await open(temporary, "wx", asked ?? existing?.mode ?? 0o666);
