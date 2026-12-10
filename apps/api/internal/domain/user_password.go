@@ -23,6 +23,37 @@ func ErrUserPasswordInvalid() Error {
 	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
 }
 
+// ErrUserPasswordHashUnsupported answers an imported hash in a format no
+// verifier of the deployment reads (docs/design/api/on-ramp.md §3).
+func ErrUserPasswordHashUnsupported() Error {
+	return newError("user.password_hash_unsupported", "The password hash is in a format Zitadel does not verify.", nil, nil)
+}
+
+// ErrUserPasswordHashInvalid answers an imported hash whose format is known
+// but which cannot be read, or whose cost is above the deployment's maximum.
+func ErrUserPasswordHashInvalid() Error {
+	return newError("user.password_hash_invalid", "The password hash cannot be read or its cost is above the allowed maximum.", nil, nil)
+}
+
+// ValidateImportedPasswordHash checks a hash another system wrote before it is
+// stored as a password: a verifier of the deployment must read it, within the
+// limits the deployment sets.
+func ValidateImportedPasswordHash(hasher crypto.PasswordHasher, encoded string) error {
+	validator, ok := hasher.(crypto.HashValidator)
+	if !ok {
+		return ErrInternal(errors.New("the password hasher cannot validate hashes")).WithMessage("failed to validate the password hash")
+	}
+	err := validator.ValidateHash(encoded)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, crypto.ErrAlgorithmNotSupported):
+		return ErrUserPasswordHashUnsupported()
+	default:
+		return ErrUserPasswordHashInvalid().WithParent(err)
+	}
+}
+
 func ErrUserPasswordEmpty() Error {
 	return newError("user.password_empty", "The password must not be empty.", nil, nil)
 }

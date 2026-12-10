@@ -1,0 +1,18 @@
+title: ImportIdentityLink
+type: object
+additionalProperties: false
+required:
+  - idp_id
+  - subject
+properties:
+  idp_id:
+    type: string
+    minLength: 1
+    description: The `id` of an identity provider of the project, as `queryIdps` (`POST /idps/query`) lists it.
+    example: idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB
+  subject:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: The provider's identifier for the account, its `sub`.
+    example: '109384756201938475620'

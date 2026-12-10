@@ -582,6 +582,13 @@ type GetVariableParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// ImportUsersParams is parameters of importUsers operation.
+type ImportUsersParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as

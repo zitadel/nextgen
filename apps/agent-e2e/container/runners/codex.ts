@@ -29,11 +29,19 @@ const assistant = (content: ReadonlyArray<Record<string, unknown>>): string =>
 
 export const codex: Runner = {
   setup: (mcpUrl) => [
-    "npm i -g @openai/codex@latest",
-    "mkdir -p ~/.codex",
-    // The bearer is read from the environment at call time, never written to disk.
-    `printf '[mcp_servers.zitadel]\\nurl = "%s"\\nbearer_token_env_var = "ZITADEL_MCP_SECRET"\\n' '${mcpUrl}' >> ~/.codex/config.toml`,
+    { run: "npm", args: ["i", "-g", "@openai/codex@latest"] },
+    // The bearer is read from the environment at call time, never written to
+    // disk. A JSON string is a valid TOML basic string.
+    ...(mcpUrl
+      ? [
+          {
+            append: ".codex/config.toml",
+            text: `[mcp_servers.zitadel]\nurl = ${JSON.stringify(mcpUrl)}\nbearer_token_env_var = "ZITADEL_MCP_SECRET"\n`,
+          },
+        ]
+      : []),
   ],
+  skillsDir: ".codex/skills",
   turn: (request) => ({
     file: "codex",
     args: [

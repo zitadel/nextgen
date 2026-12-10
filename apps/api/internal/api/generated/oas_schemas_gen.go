@@ -7489,6 +7489,59 @@ func (s *AttProofRejectedDetails) init() AttProofRejectedDetails {
 
 // Merged schema.
 // Ref: #
+type AttSSOStateInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttSSOStateInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttSSOStateInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttSSOStateInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttSSOStateInvalid) GetDetails() OptAttSSOStateInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttSSOStateInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttSSOStateInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttSSOStateInvalid) SetDetails(val OptAttSSOStateInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttSSOStateInvalidDetails map[string]jx.Raw
+
+func (s *AttSSOStateInvalidDetails) init() AttSSOStateInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AttStaleChallenge struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -11374,6 +11427,9 @@ func (s *AuthFactorPasswordSetEventDelegationType) UnmarshalText(data []byte) er
 type AuthFactorPayload struct {
 	UserID   string    `json:"user_id"`
 	FactorID OptString `json:"factor_id"`
+	// `import` when `importUsers` (`POST /users/import`) set the password from an encoded hash. Absent
+	// otherwise. The hash is never included.
+	Source OptAuthFactorPayloadSource `json:"source"`
 }
 
 // GetUserID returns the value of UserID.
@@ -11386,6 +11442,11 @@ func (s *AuthFactorPayload) GetFactorID() OptString {
 	return s.FactorID
 }
 
+// GetSource returns the value of Source.
+func (s *AuthFactorPayload) GetSource() OptAuthFactorPayloadSource {
+	return s.Source
+}
+
 // SetUserID sets the value of UserID.
 func (s *AuthFactorPayload) SetUserID(val string) {
 	s.UserID = val
@@ -11394,6 +11455,47 @@ func (s *AuthFactorPayload) SetUserID(val string) {
 // SetFactorID sets the value of FactorID.
 func (s *AuthFactorPayload) SetFactorID(val OptString) {
 	s.FactorID = val
+}
+
+// SetSource sets the value of Source.
+func (s *AuthFactorPayload) SetSource(val OptAuthFactorPayloadSource) {
+	s.Source = val
+}
+
+// `import` when `importUsers` (`POST /users/import`) set the password from an encoded hash. Absent
+// otherwise. The hash is never included.
+type AuthFactorPayloadSource string
+
+const (
+	AuthFactorPayloadSourceImport AuthFactorPayloadSource = "import"
+)
+
+// AllValues returns all AuthFactorPayloadSource values.
+func (AuthFactorPayloadSource) AllValues() []AuthFactorPayloadSource {
+	return []AuthFactorPayloadSource{
+		AuthFactorPayloadSourceImport,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPayloadSource) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPayloadSourceImport:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPayloadSource) UnmarshalText(data []byte) error {
+	switch AuthFactorPayloadSource(data) {
+	case AuthFactorPayloadSourceImport:
+		*s = AuthFactorPayloadSourceImport
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #
@@ -29792,6 +29894,8 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserNotFound                UserNotFound
 	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
@@ -29819,6 +29923,8 @@ const (
 	UserInvalidCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "user.invalid"
 	UserNotFoundCompleteUserPasskeyRegistrationErrorResponse                CompleteUserPasskeyRegistrationErrorResponseType = "user.not_found"
 	UserPasswordEmptyCompleteUserPasskeyRegistrationErrorResponse           CompleteUserPasskeyRegistrationErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidCompleteUserPasskeyRegistrationErrorResponse     CompleteUserPasskeyRegistrationErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedCompleteUserPasskeyRegistrationErrorResponse CompleteUserPasskeyRegistrationErrorResponseType = "user.password_hash_unsupported"
 	UserPasswordHashingBusyCompleteUserPasskeyRegistrationErrorResponse     CompleteUserPasskeyRegistrationErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationCompleteUserPasskeyRegistrationErrorResponse CompleteUserPasskeyRegistrationErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "user.password_too_long"
@@ -29903,6 +30009,16 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserNotFound() bool {
 // IsUserPasswordEmpty reports whether CompleteUserPasskeyRegistrationErrorResponse is UserPasswordEmpty.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptyCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether CompleteUserPasskeyRegistrationErrorResponse is UserPasswordHashInvalid.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether CompleteUserPasskeyRegistrationErrorResponse is UserPasswordHashUnsupported.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsUserPasswordHashingBusy reports whether CompleteUserPasskeyRegistrationErrorResponse is UserPasswordHashingBusy.
@@ -30258,6 +30374,48 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetUserPasswordEmpty() (v 
 func NewUserPasswordEmptyCompleteUserPasskeyRegistrationErrorResponse(v UserPasswordEmpty) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets CompleteUserPasskeyRegistrationErrorResponse to UserPasswordHashInvalid.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidCompleteUserPasskeyRegistrationErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if CompleteUserPasskeyRegistrationErrorResponse is UserPasswordHashInvalid.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidCompleteUserPasskeyRegistrationErrorResponse(v UserPasswordHashInvalid) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets CompleteUserPasskeyRegistrationErrorResponse to UserPasswordHashUnsupported.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedCompleteUserPasskeyRegistrationErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if CompleteUserPasskeyRegistrationErrorResponse is UserPasswordHashUnsupported.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedCompleteUserPasskeyRegistrationErrorResponse(v UserPasswordHashUnsupported) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
 	return s
 }
 
@@ -61952,6 +62110,8 @@ type GetFlowStepErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserNotFound                UserNotFound
 	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
@@ -62010,6 +62170,8 @@ const (
 	UserInvalidGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "user.invalid"
 	UserNotFoundGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "user.not_found"
 	UserPasswordEmptyGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidGetFlowStepErrorResponse     GetFlowStepErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedGetFlowStepErrorResponse GetFlowStepErrorResponseType = "user.password_hash_unsupported"
 	UserPasswordHashingBusyGetFlowStepErrorResponse     GetFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationGetFlowStepErrorResponse GetFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.password_too_long"
@@ -62253,6 +62415,16 @@ func (s GetFlowStepErrorResponse) IsUserNotFound() bool {
 // IsUserPasswordEmpty reports whether GetFlowStepErrorResponse is UserPasswordEmpty.
 func (s GetFlowStepErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptyGetFlowStepErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether GetFlowStepErrorResponse is UserPasswordHashInvalid.
+func (s GetFlowStepErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidGetFlowStepErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether GetFlowStepErrorResponse is UserPasswordHashUnsupported.
+func (s GetFlowStepErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedGetFlowStepErrorResponse
 }
 
 // IsUserPasswordHashingBusy reports whether GetFlowStepErrorResponse is UserPasswordHashingBusy.
@@ -63275,6 +63447,48 @@ func (s GetFlowStepErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty, o
 func NewUserPasswordEmptyGetFlowStepErrorResponse(v UserPasswordEmpty) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets GetFlowStepErrorResponse to UserPasswordHashInvalid.
+func (s *GetFlowStepErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidGetFlowStepErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if GetFlowStepErrorResponse is UserPasswordHashInvalid.
+func (s GetFlowStepErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidGetFlowStepErrorResponse(v UserPasswordHashInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets GetFlowStepErrorResponse to UserPasswordHashUnsupported.
+func (s *GetFlowStepErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedGetFlowStepErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if GetFlowStepErrorResponse is UserPasswordHashUnsupported.
+func (s GetFlowStepErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedGetFlowStepErrorResponse(v UserPasswordHashUnsupported) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
 	return s
 }
 
@@ -72969,19 +73183,27 @@ func (s *IdpIdentityLinkCreatedEventDelegationType) UnmarshalText(data []byte) e
 }
 
 // Payload for `idp.identity_link.created`, sent when a sign-in through an identity provider (IdP)
-// creates a user and links the provider account to it. The link ID is the event's `entity_id`. The
-// provider's subject and claims, the profile data it sends about the account, are never included.
+// creates a user and links the provider account to it, or when `importUsers` (`POST /users/import`)
+// links a user to a provider or to the application's own id. The link ID is the event's `entity_id`.
+// The provider's subject and claims, and the application's id for the user, are never included.
 // Ref: #
 type IdpIdentityLinkCreatedPayload struct {
-	// The IdP connection the account signed in through.
-	ConnectionID string `json:"connection_id"`
+	// The IdP connection the account signs in through. Absent for an application's link.
+	ConnectionID OptString `json:"connection_id"`
+	// `app:<application slug>` for a link by the application's own user id. Absent for a provider's link.
+	Source OptString `json:"source"`
 	// The user the provider account is linked to.
 	UserID string `json:"user_id"`
 }
 
 // GetConnectionID returns the value of ConnectionID.
-func (s *IdpIdentityLinkCreatedPayload) GetConnectionID() string {
+func (s *IdpIdentityLinkCreatedPayload) GetConnectionID() OptString {
 	return s.ConnectionID
+}
+
+// GetSource returns the value of Source.
+func (s *IdpIdentityLinkCreatedPayload) GetSource() OptString {
+	return s.Source
 }
 
 // GetUserID returns the value of UserID.
@@ -72990,8 +73212,13 @@ func (s *IdpIdentityLinkCreatedPayload) GetUserID() string {
 }
 
 // SetConnectionID sets the value of ConnectionID.
-func (s *IdpIdentityLinkCreatedPayload) SetConnectionID(val string) {
+func (s *IdpIdentityLinkCreatedPayload) SetConnectionID(val OptString) {
 	s.ConnectionID = val
+}
+
+// SetSource sets the value of Source.
+func (s *IdpIdentityLinkCreatedPayload) SetSource(val OptString) {
+	s.Source = val
 }
 
 // SetUserID sets the value of UserID.
@@ -73941,6 +74168,1008 @@ func (s *IdpUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #
+type ImportIdentityLink struct {
+	// The `id` of an identity provider of the project, as `queryIdps` (`POST /idps/query`) lists it.
+	IdpID string `json:"idp_id"`
+	// The provider's identifier for the account, its `sub`.
+	Subject string `json:"subject"`
+}
+
+// GetIdpID returns the value of IdpID.
+func (s *ImportIdentityLink) GetIdpID() string {
+	return s.IdpID
+}
+
+// GetSubject returns the value of Subject.
+func (s *ImportIdentityLink) GetSubject() string {
+	return s.Subject
+}
+
+// SetIdpID sets the value of IdpID.
+func (s *ImportIdentityLink) SetIdpID(val string) {
+	s.IdpID = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *ImportIdentityLink) SetSubject(val string) {
+	s.Subject = val
+}
+
+// Ref: #
+type ImportUser struct {
+	// The source's own id for the user, such as the primary key of its users table. The import is
+	// idempotent by it.
+	ID string `json:"id"`
+	// The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.
+	Schema string `json:"schema"`
+	// The user's schema-defined content, validated against `schema`. On an update they replace the user's
+	// attributes.
+	Attributes ImportUserAttributes `json:"attributes"`
+	// Whether the source verified the user's email.
+	EmailVerified OptBool               `json:"email_verified"`
+	Password      OptImportUserPassword `json:"password"`
+	// Identity provider accounts to link the user to.
+	IdentityLinks []ImportIdentityLink `json:"identity_links"`
+}
+
+// GetID returns the value of ID.
+func (s *ImportUser) GetID() string {
+	return s.ID
+}
+
+// GetSchema returns the value of Schema.
+func (s *ImportUser) GetSchema() string {
+	return s.Schema
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *ImportUser) GetAttributes() ImportUserAttributes {
+	return s.Attributes
+}
+
+// GetEmailVerified returns the value of EmailVerified.
+func (s *ImportUser) GetEmailVerified() OptBool {
+	return s.EmailVerified
+}
+
+// GetPassword returns the value of Password.
+func (s *ImportUser) GetPassword() OptImportUserPassword {
+	return s.Password
+}
+
+// GetIdentityLinks returns the value of IdentityLinks.
+func (s *ImportUser) GetIdentityLinks() []ImportIdentityLink {
+	return s.IdentityLinks
+}
+
+// SetID sets the value of ID.
+func (s *ImportUser) SetID(val string) {
+	s.ID = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *ImportUser) SetSchema(val string) {
+	s.Schema = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *ImportUser) SetAttributes(val ImportUserAttributes) {
+	s.Attributes = val
+}
+
+// SetEmailVerified sets the value of EmailVerified.
+func (s *ImportUser) SetEmailVerified(val OptBool) {
+	s.EmailVerified = val
+}
+
+// SetPassword sets the value of Password.
+func (s *ImportUser) SetPassword(val OptImportUserPassword) {
+	s.Password = val
+}
+
+// SetIdentityLinks sets the value of IdentityLinks.
+func (s *ImportUser) SetIdentityLinks(val []ImportIdentityLink) {
+	s.IdentityLinks = val
+}
+
+// The user's schema-defined content, validated against `schema`. On an update they replace the user's
+// attributes.
+type ImportUserAttributes map[string]jx.Raw
+
+func (s *ImportUserAttributes) init() ImportUserAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #
+type ImportUserPassword struct {
+	// The password hash as the source stored it, in a format the server verifies, such as `$2a$10$...` for
+	// bcrypt or `$argon2id$...`. Never a plain password.
+	EncodedHash string `json:"encoded_hash"`
+}
+
+// GetEncodedHash returns the value of EncodedHash.
+func (s *ImportUserPassword) GetEncodedHash() string {
+	return s.EncodedHash
+}
+
+// SetEncodedHash sets the value of EncodedHash.
+func (s *ImportUserPassword) SetEncodedHash(val string) {
+	s.EncodedHash = val
+}
+
+// Ref: #
+type ImportUserResult struct {
+	// The source's id for the user, as sent.
+	ID string `json:"id"`
+	// The Zitadel user's ID. Absent when a new user failed.
+	UserID OptString `json:"user_id"`
+	// What the import did with the user.
+	Status ImportUserResultStatus `json:"status"`
+	// The error's code when `status` is `failed`, such as `user.password_hash_unsupported`.
+	Code OptString `json:"code"`
+	// What failed and how to fix it, when `status` is `failed`.
+	Message OptString `json:"message"`
+}
+
+// GetID returns the value of ID.
+func (s *ImportUserResult) GetID() string {
+	return s.ID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ImportUserResult) GetUserID() OptString {
+	return s.UserID
+}
+
+// GetStatus returns the value of Status.
+func (s *ImportUserResult) GetStatus() ImportUserResultStatus {
+	return s.Status
+}
+
+// GetCode returns the value of Code.
+func (s *ImportUserResult) GetCode() OptString {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ImportUserResult) GetMessage() OptString {
+	return s.Message
+}
+
+// SetID sets the value of ID.
+func (s *ImportUserResult) SetID(val string) {
+	s.ID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ImportUserResult) SetUserID(val OptString) {
+	s.UserID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ImportUserResult) SetStatus(val ImportUserResultStatus) {
+	s.Status = val
+}
+
+// SetCode sets the value of Code.
+func (s *ImportUserResult) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ImportUserResult) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// What the import did with the user.
+type ImportUserResultStatus string
+
+const (
+	ImportUserResultStatusCreated   ImportUserResultStatus = "created"
+	ImportUserResultStatusUpdated   ImportUserResultStatus = "updated"
+	ImportUserResultStatusUnchanged ImportUserResultStatus = "unchanged"
+	ImportUserResultStatusFailed    ImportUserResultStatus = "failed"
+)
+
+// AllValues returns all ImportUserResultStatus values.
+func (ImportUserResultStatus) AllValues() []ImportUserResultStatus {
+	return []ImportUserResultStatus{
+		ImportUserResultStatusCreated,
+		ImportUserResultStatusUpdated,
+		ImportUserResultStatusUnchanged,
+		ImportUserResultStatusFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ImportUserResultStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ImportUserResultStatusCreated:
+		return []byte(s), nil
+	case ImportUserResultStatusUpdated:
+		return []byte(s), nil
+	case ImportUserResultStatusUnchanged:
+		return []byte(s), nil
+	case ImportUserResultStatusFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ImportUserResultStatus) UnmarshalText(data []byte) error {
+	switch ImportUserResultStatus(data) {
+	case ImportUserResultStatusCreated:
+		*s = ImportUserResultStatusCreated
+		return nil
+	case ImportUserResultStatusUpdated:
+		*s = ImportUserResultStatusUpdated
+		return nil
+	case ImportUserResultStatusUnchanged:
+		*s = ImportUserResultStatusUnchanged
+		return nil
+	case ImportUserResultStatusFailed:
+		*s = ImportUserResultStatusFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ImportUsersBadRequest ErrorDetails
+
+func (*ImportUsersBadRequest) importUsersRes() {}
+
+// ImportUsersErrorResponse represents sum type.
+type ImportUsersErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        ImportUsersErrorResponseType
+	AuthApprovalRequired        AuthApprovalRequired
+	AttNotFound                 AttNotFound
+	AuthScopeInsufficient       AuthScopeInsufficient
+	AuthUnauthorized            AuthUnauthorized
+	EvtInvalid                  EvtInvalid
+	FlowRestartRequired         FlowRestartRequired
+	Internal                    Internal
+	NotImplemented              NotImplemented
+	ProjLastOwner               ProjLastOwner
+	ReqInvalid                  ReqInvalid
+	AttSSOStateInvalid          AttSSOStateInvalid
+	Unavailable                 Unavailable
+	UserAlreadyExists           UserAlreadyExists
+	UserConflict                UserConflict
+	UserInvalid                 UserInvalid
+	UserNotFound                UserNotFound
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
+	UserPasswordHashingBusy     UserPasswordHashingBusy
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+	UserPermissionDenied        UserPermissionDenied
+}
+
+// ImportUsersErrorResponseType is oneOf type of ImportUsersErrorResponse.
+type ImportUsersErrorResponseType string
+
+// Possible values for ImportUsersErrorResponseType.
+const (
+	AuthApprovalRequiredImportUsersErrorResponse        ImportUsersErrorResponseType = "auth.approval_required"
+	AttNotFoundImportUsersErrorResponse                 ImportUsersErrorResponseType = "att.not_found"
+	AuthScopeInsufficientImportUsersErrorResponse       ImportUsersErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedImportUsersErrorResponse            ImportUsersErrorResponseType = "auth.unauthorized"
+	EvtInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "evt.invalid"
+	FlowRestartRequiredImportUsersErrorResponse         ImportUsersErrorResponseType = "flow.restart_required"
+	InternalImportUsersErrorResponse                    ImportUsersErrorResponseType = "internal"
+	NotImplementedImportUsersErrorResponse              ImportUsersErrorResponseType = "not_implemented"
+	ProjLastOwnerImportUsersErrorResponse               ImportUsersErrorResponseType = "proj.last_owner"
+	ReqInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "req.invalid"
+	AttSSOStateInvalidImportUsersErrorResponse          ImportUsersErrorResponseType = "att.sso_state_invalid"
+	UnavailableImportUsersErrorResponse                 ImportUsersErrorResponseType = "unavailable"
+	UserAlreadyExistsImportUsersErrorResponse           ImportUsersErrorResponseType = "user.already_exists"
+	UserConflictImportUsersErrorResponse                ImportUsersErrorResponseType = "user.conflict"
+	UserInvalidImportUsersErrorResponse                 ImportUsersErrorResponseType = "user.invalid"
+	UserNotFoundImportUsersErrorResponse                ImportUsersErrorResponseType = "user.not_found"
+	UserPasswordEmptyImportUsersErrorResponse           ImportUsersErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidImportUsersErrorResponse     ImportUsersErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedImportUsersErrorResponse ImportUsersErrorResponseType = "user.password_hash_unsupported"
+	UserPasswordHashingBusyImportUsersErrorResponse     ImportUsersErrorResponseType = "user.password_hashing_busy"
+	UserPasswordPolicyViolationImportUsersErrorResponse ImportUsersErrorResponseType = "user.password_policy_violation"
+	UserPasswordTooLongImportUsersErrorResponse         ImportUsersErrorResponseType = "user.password_too_long"
+	UserPermissionDeniedImportUsersErrorResponse        ImportUsersErrorResponseType = "user.permission_denied"
+)
+
+// IsAuthApprovalRequired reports whether ImportUsersErrorResponse is AuthApprovalRequired.
+func (s ImportUsersErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredImportUsersErrorResponse
+}
+
+// IsAttNotFound reports whether ImportUsersErrorResponse is AttNotFound.
+func (s ImportUsersErrorResponse) IsAttNotFound() bool {
+	return s.Type == AttNotFoundImportUsersErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether ImportUsersErrorResponse is AuthScopeInsufficient.
+func (s ImportUsersErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientImportUsersErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ImportUsersErrorResponse is AuthUnauthorized.
+func (s ImportUsersErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedImportUsersErrorResponse
+}
+
+// IsEvtInvalid reports whether ImportUsersErrorResponse is EvtInvalid.
+func (s ImportUsersErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidImportUsersErrorResponse
+}
+
+// IsFlowRestartRequired reports whether ImportUsersErrorResponse is FlowRestartRequired.
+func (s ImportUsersErrorResponse) IsFlowRestartRequired() bool {
+	return s.Type == FlowRestartRequiredImportUsersErrorResponse
+}
+
+// IsInternal reports whether ImportUsersErrorResponse is Internal.
+func (s ImportUsersErrorResponse) IsInternal() bool {
+	return s.Type == InternalImportUsersErrorResponse
+}
+
+// IsNotImplemented reports whether ImportUsersErrorResponse is NotImplemented.
+func (s ImportUsersErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedImportUsersErrorResponse
+}
+
+// IsProjLastOwner reports whether ImportUsersErrorResponse is ProjLastOwner.
+func (s ImportUsersErrorResponse) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerImportUsersErrorResponse
+}
+
+// IsReqInvalid reports whether ImportUsersErrorResponse is ReqInvalid.
+func (s ImportUsersErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidImportUsersErrorResponse
+}
+
+// IsAttSSOStateInvalid reports whether ImportUsersErrorResponse is AttSSOStateInvalid.
+func (s ImportUsersErrorResponse) IsAttSSOStateInvalid() bool {
+	return s.Type == AttSSOStateInvalidImportUsersErrorResponse
+}
+
+// IsUnavailable reports whether ImportUsersErrorResponse is Unavailable.
+func (s ImportUsersErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableImportUsersErrorResponse
+}
+
+// IsUserAlreadyExists reports whether ImportUsersErrorResponse is UserAlreadyExists.
+func (s ImportUsersErrorResponse) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsImportUsersErrorResponse
+}
+
+// IsUserConflict reports whether ImportUsersErrorResponse is UserConflict.
+func (s ImportUsersErrorResponse) IsUserConflict() bool {
+	return s.Type == UserConflictImportUsersErrorResponse
+}
+
+// IsUserInvalid reports whether ImportUsersErrorResponse is UserInvalid.
+func (s ImportUsersErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidImportUsersErrorResponse
+}
+
+// IsUserNotFound reports whether ImportUsersErrorResponse is UserNotFound.
+func (s ImportUsersErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundImportUsersErrorResponse
+}
+
+// IsUserPasswordEmpty reports whether ImportUsersErrorResponse is UserPasswordEmpty.
+func (s ImportUsersErrorResponse) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyImportUsersErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether ImportUsersErrorResponse is UserPasswordHashInvalid.
+func (s ImportUsersErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidImportUsersErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether ImportUsersErrorResponse is UserPasswordHashUnsupported.
+func (s ImportUsersErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedImportUsersErrorResponse
+}
+
+// IsUserPasswordHashingBusy reports whether ImportUsersErrorResponse is UserPasswordHashingBusy.
+func (s ImportUsersErrorResponse) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyImportUsersErrorResponse
+}
+
+// IsUserPasswordPolicyViolation reports whether ImportUsersErrorResponse is UserPasswordPolicyViolation.
+func (s ImportUsersErrorResponse) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationImportUsersErrorResponse
+}
+
+// IsUserPasswordTooLong reports whether ImportUsersErrorResponse is UserPasswordTooLong.
+func (s ImportUsersErrorResponse) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongImportUsersErrorResponse
+}
+
+// IsUserPermissionDenied reports whether ImportUsersErrorResponse is UserPermissionDenied.
+func (s ImportUsersErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedImportUsersErrorResponse
+}
+
+// SetAuthApprovalRequired sets ImportUsersErrorResponse to AuthApprovalRequired.
+func (s *ImportUsersErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredImportUsersErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if ImportUsersErrorResponse is AuthApprovalRequired.
+func (s ImportUsersErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredImportUsersErrorResponse returns new ImportUsersErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredImportUsersErrorResponse(v AuthApprovalRequired) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
+}
+
+// SetAttNotFound sets ImportUsersErrorResponse to AttNotFound.
+func (s *ImportUsersErrorResponse) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundImportUsersErrorResponse
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if ImportUsersErrorResponse is AttNotFound.
+func (s ImportUsersErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundImportUsersErrorResponse returns new ImportUsersErrorResponse from AttNotFound.
+func NewAttNotFoundImportUsersErrorResponse(v AttNotFound) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets ImportUsersErrorResponse to AuthScopeInsufficient.
+func (s *ImportUsersErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientImportUsersErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ImportUsersErrorResponse is AuthScopeInsufficient.
+func (s ImportUsersErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientImportUsersErrorResponse returns new ImportUsersErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientImportUsersErrorResponse(v AuthScopeInsufficient) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ImportUsersErrorResponse to AuthUnauthorized.
+func (s *ImportUsersErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedImportUsersErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ImportUsersErrorResponse is AuthUnauthorized.
+func (s ImportUsersErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedImportUsersErrorResponse returns new ImportUsersErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedImportUsersErrorResponse(v AuthUnauthorized) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets ImportUsersErrorResponse to EvtInvalid.
+func (s *ImportUsersErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidImportUsersErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if ImportUsersErrorResponse is EvtInvalid.
+func (s ImportUsersErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidImportUsersErrorResponse returns new ImportUsersErrorResponse from EvtInvalid.
+func NewEvtInvalidImportUsersErrorResponse(v EvtInvalid) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowRestartRequired sets ImportUsersErrorResponse to FlowRestartRequired.
+func (s *ImportUsersErrorResponse) SetFlowRestartRequired(v FlowRestartRequired) {
+	s.Type = FlowRestartRequiredImportUsersErrorResponse
+	s.FlowRestartRequired = v
+}
+
+// GetFlowRestartRequired returns FlowRestartRequired and true boolean if ImportUsersErrorResponse is FlowRestartRequired.
+func (s ImportUsersErrorResponse) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
+	if !s.IsFlowRestartRequired() {
+		return v, false
+	}
+	return s.FlowRestartRequired, true
+}
+
+// NewFlowRestartRequiredImportUsersErrorResponse returns new ImportUsersErrorResponse from FlowRestartRequired.
+func NewFlowRestartRequiredImportUsersErrorResponse(v FlowRestartRequired) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetFlowRestartRequired(v)
+	return s
+}
+
+// SetInternal sets ImportUsersErrorResponse to Internal.
+func (s *ImportUsersErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalImportUsersErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ImportUsersErrorResponse is Internal.
+func (s ImportUsersErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalImportUsersErrorResponse returns new ImportUsersErrorResponse from Internal.
+func NewInternalImportUsersErrorResponse(v Internal) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ImportUsersErrorResponse to NotImplemented.
+func (s *ImportUsersErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedImportUsersErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ImportUsersErrorResponse is NotImplemented.
+func (s ImportUsersErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedImportUsersErrorResponse returns new ImportUsersErrorResponse from NotImplemented.
+func NewNotImplementedImportUsersErrorResponse(v NotImplemented) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjLastOwner sets ImportUsersErrorResponse to ProjLastOwner.
+func (s *ImportUsersErrorResponse) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerImportUsersErrorResponse
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if ImportUsersErrorResponse is ProjLastOwner.
+func (s ImportUsersErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerImportUsersErrorResponse returns new ImportUsersErrorResponse from ProjLastOwner.
+func NewProjLastOwnerImportUsersErrorResponse(v ProjLastOwner) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetReqInvalid sets ImportUsersErrorResponse to ReqInvalid.
+func (s *ImportUsersErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidImportUsersErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ImportUsersErrorResponse is ReqInvalid.
+func (s ImportUsersErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidImportUsersErrorResponse returns new ImportUsersErrorResponse from ReqInvalid.
+func NewReqInvalidImportUsersErrorResponse(v ReqInvalid) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetAttSSOStateInvalid sets ImportUsersErrorResponse to AttSSOStateInvalid.
+func (s *ImportUsersErrorResponse) SetAttSSOStateInvalid(v AttSSOStateInvalid) {
+	s.Type = AttSSOStateInvalidImportUsersErrorResponse
+	s.AttSSOStateInvalid = v
+}
+
+// GetAttSSOStateInvalid returns AttSSOStateInvalid and true boolean if ImportUsersErrorResponse is AttSSOStateInvalid.
+func (s ImportUsersErrorResponse) GetAttSSOStateInvalid() (v AttSSOStateInvalid, ok bool) {
+	if !s.IsAttSSOStateInvalid() {
+		return v, false
+	}
+	return s.AttSSOStateInvalid, true
+}
+
+// NewAttSSOStateInvalidImportUsersErrorResponse returns new ImportUsersErrorResponse from AttSSOStateInvalid.
+func NewAttSSOStateInvalidImportUsersErrorResponse(v AttSSOStateInvalid) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetAttSSOStateInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ImportUsersErrorResponse to Unavailable.
+func (s *ImportUsersErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableImportUsersErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ImportUsersErrorResponse is Unavailable.
+func (s ImportUsersErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableImportUsersErrorResponse returns new ImportUsersErrorResponse from Unavailable.
+func NewUnavailableImportUsersErrorResponse(v Unavailable) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserAlreadyExists sets ImportUsersErrorResponse to UserAlreadyExists.
+func (s *ImportUsersErrorResponse) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsImportUsersErrorResponse
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if ImportUsersErrorResponse is UserAlreadyExists.
+func (s ImportUsersErrorResponse) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsImportUsersErrorResponse returns new ImportUsersErrorResponse from UserAlreadyExists.
+func NewUserAlreadyExistsImportUsersErrorResponse(v UserAlreadyExists) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+// SetUserConflict sets ImportUsersErrorResponse to UserConflict.
+func (s *ImportUsersErrorResponse) SetUserConflict(v UserConflict) {
+	s.Type = UserConflictImportUsersErrorResponse
+	s.UserConflict = v
+}
+
+// GetUserConflict returns UserConflict and true boolean if ImportUsersErrorResponse is UserConflict.
+func (s ImportUsersErrorResponse) GetUserConflict() (v UserConflict, ok bool) {
+	if !s.IsUserConflict() {
+		return v, false
+	}
+	return s.UserConflict, true
+}
+
+// NewUserConflictImportUsersErrorResponse returns new ImportUsersErrorResponse from UserConflict.
+func NewUserConflictImportUsersErrorResponse(v UserConflict) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserConflict(v)
+	return s
+}
+
+// SetUserInvalid sets ImportUsersErrorResponse to UserInvalid.
+func (s *ImportUsersErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidImportUsersErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if ImportUsersErrorResponse is UserInvalid.
+func (s ImportUsersErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidImportUsersErrorResponse returns new ImportUsersErrorResponse from UserInvalid.
+func NewUserInvalidImportUsersErrorResponse(v UserInvalid) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserNotFound sets ImportUsersErrorResponse to UserNotFound.
+func (s *ImportUsersErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundImportUsersErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if ImportUsersErrorResponse is UserNotFound.
+func (s ImportUsersErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundImportUsersErrorResponse returns new ImportUsersErrorResponse from UserNotFound.
+func NewUserNotFoundImportUsersErrorResponse(v UserNotFound) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets ImportUsersErrorResponse to UserPasswordEmpty.
+func (s *ImportUsersErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyImportUsersErrorResponse
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if ImportUsersErrorResponse is UserPasswordEmpty.
+func (s ImportUsersErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordEmpty.
+func NewUserPasswordEmptyImportUsersErrorResponse(v UserPasswordEmpty) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets ImportUsersErrorResponse to UserPasswordHashInvalid.
+func (s *ImportUsersErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidImportUsersErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if ImportUsersErrorResponse is UserPasswordHashInvalid.
+func (s ImportUsersErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidImportUsersErrorResponse(v UserPasswordHashInvalid) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets ImportUsersErrorResponse to UserPasswordHashUnsupported.
+func (s *ImportUsersErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedImportUsersErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if ImportUsersErrorResponse is UserPasswordHashUnsupported.
+func (s ImportUsersErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedImportUsersErrorResponse(v UserPasswordHashUnsupported) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
+	return s
+}
+
+// SetUserPasswordHashingBusy sets ImportUsersErrorResponse to UserPasswordHashingBusy.
+func (s *ImportUsersErrorResponse) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyImportUsersErrorResponse
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if ImportUsersErrorResponse is UserPasswordHashingBusy.
+func (s ImportUsersErrorResponse) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyImportUsersErrorResponse(v UserPasswordHashingBusy) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets ImportUsersErrorResponse to UserPasswordPolicyViolation.
+func (s *ImportUsersErrorResponse) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationImportUsersErrorResponse
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if ImportUsersErrorResponse is UserPasswordPolicyViolation.
+func (s ImportUsersErrorResponse) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationImportUsersErrorResponse(v UserPasswordPolicyViolation) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets ImportUsersErrorResponse to UserPasswordTooLong.
+func (s *ImportUsersErrorResponse) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongImportUsersErrorResponse
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if ImportUsersErrorResponse is UserPasswordTooLong.
+func (s ImportUsersErrorResponse) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPasswordTooLong.
+func NewUserPasswordTooLongImportUsersErrorResponse(v UserPasswordTooLong) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserPermissionDenied sets ImportUsersErrorResponse to UserPermissionDenied.
+func (s *ImportUsersErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedImportUsersErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if ImportUsersErrorResponse is UserPermissionDenied.
+func (s ImportUsersErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedImportUsersErrorResponse returns new ImportUsersErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedImportUsersErrorResponse(v UserPermissionDenied) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// ImportUsersErrorResponseStatusCode wraps ImportUsersErrorResponse with StatusCode.
+type ImportUsersErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ImportUsersErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ImportUsersErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ImportUsersErrorResponseStatusCode) GetResponse() ImportUsersErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ImportUsersErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ImportUsersErrorResponseStatusCode) SetResponse(val ImportUsersErrorResponse) {
+	s.Response = val
+}
+
+func (*ImportUsersErrorResponseStatusCode) importUsersRes() {}
+
+type ImportUsersForbidden ErrorDetails
+
+func (*ImportUsersForbidden) importUsersRes() {}
+
+type ImportUsersInternalServerError ErrorDetails
+
+func (*ImportUsersInternalServerError) importUsersRes() {}
+
+// Ref: #
+type ImportUsersRequest struct {
+	// The slug of the application whose users these are. Each user is linked to it as `app:<slug>` with
+	// its `id`, the link an application's own sign-in uses too.
+	Source string       `json:"source"`
+	Users  []ImportUser `json:"users"`
+}
+
+// GetSource returns the value of Source.
+func (s *ImportUsersRequest) GetSource() string {
+	return s.Source
+}
+
+// GetUsers returns the value of Users.
+func (s *ImportUsersRequest) GetUsers() []ImportUser {
+	return s.Users
+}
+
+// SetSource sets the value of Source.
+func (s *ImportUsersRequest) SetSource(val string) {
+	s.Source = val
+}
+
+// SetUsers sets the value of Users.
+func (s *ImportUsersRequest) SetUsers(val []ImportUser) {
+	s.Users = val
+}
+
+// Ref: #
+type ImportUsersResponse struct {
+	// One entry per user sent, in the same order.
+	Users []ImportUserResult `json:"users"`
+}
+
+// GetUsers returns the value of Users.
+func (s *ImportUsersResponse) GetUsers() []ImportUserResult {
+	return s.Users
+}
+
+// SetUsers sets the value of Users.
+func (s *ImportUsersResponse) SetUsers(val []ImportUserResult) {
+	s.Users = val
+}
+
+func (*ImportUsersResponse) importUsersRes() {}
+
+type ImportUsersUnauthorized ErrorDetails
+
+func (*ImportUsersUnauthorized) importUsersRes() {}
 
 // The claim challenge for a project.
 // Ref: #
@@ -88715,6 +89944,52 @@ func (o OptAttProofRejectedDetails) Or(d AttProofRejectedDetails) AttProofReject
 	return d
 }
 
+// NewOptAttSSOStateInvalidDetails returns new OptAttSSOStateInvalidDetails with value set to v.
+func NewOptAttSSOStateInvalidDetails(v AttSSOStateInvalidDetails) OptAttSSOStateInvalidDetails {
+	return OptAttSSOStateInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttSSOStateInvalidDetails is optional AttSSOStateInvalidDetails.
+type OptAttSSOStateInvalidDetails struct {
+	Value AttSSOStateInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttSSOStateInvalidDetails was set.
+func (o OptAttSSOStateInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttSSOStateInvalidDetails) Reset() {
+	var v AttSSOStateInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttSSOStateInvalidDetails) SetTo(v AttSSOStateInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttSSOStateInvalidDetails) Get() (v AttSSOStateInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttSSOStateInvalidDetails) Or(d AttSSOStateInvalidDetails) AttSSOStateInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAttStaleChallengeDetails returns new OptAttStaleChallengeDetails with value set to v.
 func NewOptAttStaleChallengeDetails(v AttStaleChallengeDetails) OptAttStaleChallengeDetails {
 	return OptAttStaleChallengeDetails{
@@ -89169,6 +90444,52 @@ func (o OptAuthFactorPasswordSetEventDelegationType) Get() (v AuthFactorPassword
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthFactorPasswordSetEventDelegationType) Or(d AuthFactorPasswordSetEventDelegationType) AuthFactorPasswordSetEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthFactorPayloadSource returns new OptAuthFactorPayloadSource with value set to v.
+func NewOptAuthFactorPayloadSource(v AuthFactorPayloadSource) OptAuthFactorPayloadSource {
+	return OptAuthFactorPayloadSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthFactorPayloadSource is optional AuthFactorPayloadSource.
+type OptAuthFactorPayloadSource struct {
+	Value AuthFactorPayloadSource
+	Set   bool
+}
+
+// IsSet returns true if OptAuthFactorPayloadSource was set.
+func (o OptAuthFactorPayloadSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthFactorPayloadSource) Reset() {
+	var v AuthFactorPayloadSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthFactorPayloadSource) SetTo(v AuthFactorPayloadSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthFactorPayloadSource) Get() (v AuthFactorPayloadSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthFactorPayloadSource) Or(d AuthFactorPayloadSource) AuthFactorPayloadSource {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -97541,6 +98862,52 @@ func (o OptIdpUpdatedEventDelegationType) Get() (v IdpUpdatedEventDelegationType
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpUpdatedEventDelegationType) Or(d IdpUpdatedEventDelegationType) IdpUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptImportUserPassword returns new OptImportUserPassword with value set to v.
+func NewOptImportUserPassword(v ImportUserPassword) OptImportUserPassword {
+	return OptImportUserPassword{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptImportUserPassword is optional ImportUserPassword.
+type OptImportUserPassword struct {
+	Value ImportUserPassword
+	Set   bool
+}
+
+// IsSet returns true if OptImportUserPassword was set.
+func (o OptImportUserPassword) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptImportUserPassword) Reset() {
+	var v ImportUserPassword
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptImportUserPassword) SetTo(v ImportUserPassword) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptImportUserPassword) Get() (v ImportUserPassword, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptImportUserPassword) Or(d ImportUserPassword) ImportUserPassword {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -112853,6 +114220,52 @@ func (o OptUserCreatedPayloadAttributes) Or(d UserCreatedPayloadAttributes) User
 	return d
 }
 
+// NewOptUserCreatedPayloadSource returns new OptUserCreatedPayloadSource with value set to v.
+func NewOptUserCreatedPayloadSource(v UserCreatedPayloadSource) OptUserCreatedPayloadSource {
+	return OptUserCreatedPayloadSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserCreatedPayloadSource is optional UserCreatedPayloadSource.
+type OptUserCreatedPayloadSource struct {
+	Value UserCreatedPayloadSource
+	Set   bool
+}
+
+// IsSet returns true if OptUserCreatedPayloadSource was set.
+func (o OptUserCreatedPayloadSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserCreatedPayloadSource) Reset() {
+	var v UserCreatedPayloadSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserCreatedPayloadSource) SetTo(v UserCreatedPayloadSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserCreatedPayloadSource) Get() (v UserCreatedPayloadSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserCreatedPayloadSource) Or(d UserCreatedPayloadSource) UserCreatedPayloadSource {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserDeactivatedEventDelegationType returns new OptUserDeactivatedEventDelegationType with value set to v.
 func NewOptUserDeactivatedEventDelegationType(v UserDeactivatedEventDelegationType) OptUserDeactivatedEventDelegationType {
 	return OptUserDeactivatedEventDelegationType{
@@ -113267,6 +114680,98 @@ func (o OptUserPasswordEmptyDetails) Or(d UserPasswordEmptyDetails) UserPassword
 	return d
 }
 
+// NewOptUserPasswordHashInvalidDetails returns new OptUserPasswordHashInvalidDetails with value set to v.
+func NewOptUserPasswordHashInvalidDetails(v UserPasswordHashInvalidDetails) OptUserPasswordHashInvalidDetails {
+	return OptUserPasswordHashInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserPasswordHashInvalidDetails is optional UserPasswordHashInvalidDetails.
+type OptUserPasswordHashInvalidDetails struct {
+	Value UserPasswordHashInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserPasswordHashInvalidDetails was set.
+func (o OptUserPasswordHashInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserPasswordHashInvalidDetails) Reset() {
+	var v UserPasswordHashInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserPasswordHashInvalidDetails) SetTo(v UserPasswordHashInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserPasswordHashInvalidDetails) Get() (v UserPasswordHashInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserPasswordHashInvalidDetails) Or(d UserPasswordHashInvalidDetails) UserPasswordHashInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUserPasswordHashUnsupportedDetails returns new OptUserPasswordHashUnsupportedDetails with value set to v.
+func NewOptUserPasswordHashUnsupportedDetails(v UserPasswordHashUnsupportedDetails) OptUserPasswordHashUnsupportedDetails {
+	return OptUserPasswordHashUnsupportedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserPasswordHashUnsupportedDetails is optional UserPasswordHashUnsupportedDetails.
+type OptUserPasswordHashUnsupportedDetails struct {
+	Value UserPasswordHashUnsupportedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserPasswordHashUnsupportedDetails was set.
+func (o OptUserPasswordHashUnsupportedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserPasswordHashUnsupportedDetails) Reset() {
+	var v UserPasswordHashUnsupportedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserPasswordHashUnsupportedDetails) SetTo(v UserPasswordHashUnsupportedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserPasswordHashUnsupportedDetails) Get() (v UserPasswordHashUnsupportedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserPasswordHashUnsupportedDetails) Or(d UserPasswordHashUnsupportedDetails) UserPasswordHashUnsupportedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserPasswordHashingBusyDetails returns new OptUserPasswordHashingBusyDetails with value set to v.
 func NewOptUserPasswordHashingBusyDetails(v UserPasswordHashingBusyDetails) OptUserPasswordHashingBusyDetails {
 	return OptUserPasswordHashingBusyDetails{
@@ -113675,6 +115180,52 @@ func (o OptUserUpdatedPayloadAttributes) Get() (v UserUpdatedPayloadAttributes, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUserUpdatedPayloadAttributes) Or(d UserUpdatedPayloadAttributes) UserUpdatedPayloadAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUserUpdatedPayloadSource returns new OptUserUpdatedPayloadSource with value set to v.
+func NewOptUserUpdatedPayloadSource(v UserUpdatedPayloadSource) OptUserUpdatedPayloadSource {
+	return OptUserUpdatedPayloadSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserUpdatedPayloadSource is optional UserUpdatedPayloadSource.
+type OptUserUpdatedPayloadSource struct {
+	Value UserUpdatedPayloadSource
+	Set   bool
+}
+
+// IsSet returns true if OptUserUpdatedPayloadSource was set.
+func (o OptUserUpdatedPayloadSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserUpdatedPayloadSource) Reset() {
+	var v UserUpdatedPayloadSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserUpdatedPayloadSource) SetTo(v UserUpdatedPayloadSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserUpdatedPayloadSource) Get() (v UserUpdatedPayloadSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserUpdatedPayloadSource) Or(d UserUpdatedPayloadSource) UserUpdatedPayloadSource {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -141119,6 +142670,8 @@ type SetUserPasswordErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserNotFound                UserNotFound
 	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
@@ -141149,6 +142702,8 @@ const (
 	UserInvalidSetUserPasswordErrorResponse                 SetUserPasswordErrorResponseType = "user.invalid"
 	UserNotFoundSetUserPasswordErrorResponse                SetUserPasswordErrorResponseType = "user.not_found"
 	UserPasswordEmptySetUserPasswordErrorResponse           SetUserPasswordErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidSetUserPasswordErrorResponse     SetUserPasswordErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedSetUserPasswordErrorResponse SetUserPasswordErrorResponseType = "user.password_hash_unsupported"
 	UserPasswordHashingBusySetUserPasswordErrorResponse     SetUserPasswordErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationSetUserPasswordErrorResponse SetUserPasswordErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSetUserPasswordErrorResponse         SetUserPasswordErrorResponseType = "user.password_too_long"
@@ -141248,6 +142803,16 @@ func (s SetUserPasswordErrorResponse) IsUserNotFound() bool {
 // IsUserPasswordEmpty reports whether SetUserPasswordErrorResponse is UserPasswordEmpty.
 func (s SetUserPasswordErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptySetUserPasswordErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether SetUserPasswordErrorResponse is UserPasswordHashInvalid.
+func (s SetUserPasswordErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidSetUserPasswordErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether SetUserPasswordErrorResponse is UserPasswordHashUnsupported.
+func (s SetUserPasswordErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedSetUserPasswordErrorResponse
 }
 
 // IsUserPasswordHashingBusy reports whether SetUserPasswordErrorResponse is UserPasswordHashingBusy.
@@ -141666,6 +143231,48 @@ func (s SetUserPasswordErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpt
 func NewUserPasswordEmptySetUserPasswordErrorResponse(v UserPasswordEmpty) SetUserPasswordErrorResponse {
 	var s SetUserPasswordErrorResponse
 	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets SetUserPasswordErrorResponse to UserPasswordHashInvalid.
+func (s *SetUserPasswordErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidSetUserPasswordErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if SetUserPasswordErrorResponse is UserPasswordHashInvalid.
+func (s SetUserPasswordErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidSetUserPasswordErrorResponse(v UserPasswordHashInvalid) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets SetUserPasswordErrorResponse to UserPasswordHashUnsupported.
+func (s *SetUserPasswordErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedSetUserPasswordErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if SetUserPasswordErrorResponse is UserPasswordHashUnsupported.
+func (s SetUserPasswordErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedSetUserPasswordErrorResponse(v UserPasswordHashUnsupported) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
 	return s
 }
 
@@ -142843,6 +144450,8 @@ type SubmitFlowStepErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserNotFound                UserNotFound
 	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
@@ -142904,6 +144513,8 @@ const (
 	UserInvalidSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "user.invalid"
 	UserNotFoundSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "user.not_found"
 	UserPasswordEmptySubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidSubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_hash_unsupported"
 	UserPasswordHashingBusySubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
@@ -143162,6 +144773,16 @@ func (s SubmitFlowStepErrorResponse) IsUserNotFound() bool {
 // IsUserPasswordEmpty reports whether SubmitFlowStepErrorResponse is UserPasswordEmpty.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptySubmitFlowStepErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether SubmitFlowStepErrorResponse is UserPasswordHashInvalid.
+func (s SubmitFlowStepErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidSubmitFlowStepErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether SubmitFlowStepErrorResponse is UserPasswordHashUnsupported.
+func (s SubmitFlowStepErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedSubmitFlowStepErrorResponse
 }
 
 // IsUserPasswordHashingBusy reports whether SubmitFlowStepErrorResponse is UserPasswordHashingBusy.
@@ -144247,6 +145868,48 @@ func (s SubmitFlowStepErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty
 func NewUserPasswordEmptySubmitFlowStepErrorResponse(v UserPasswordEmpty) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets SubmitFlowStepErrorResponse to UserPasswordHashInvalid.
+func (s *SubmitFlowStepErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidSubmitFlowStepErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if SubmitFlowStepErrorResponse is UserPasswordHashInvalid.
+func (s SubmitFlowStepErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidSubmitFlowStepErrorResponse(v UserPasswordHashInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets SubmitFlowStepErrorResponse to UserPasswordHashUnsupported.
+func (s *SubmitFlowStepErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedSubmitFlowStepErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if SubmitFlowStepErrorResponse is UserPasswordHashUnsupported.
+func (s SubmitFlowStepErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedSubmitFlowStepErrorResponse(v UserPasswordHashUnsupported) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
 	return s
 }
 
@@ -153332,6 +154995,8 @@ type UserCreatedPayload struct {
 	// The team that owns the user's lifecycle, set when the user was created with
 	// `lifecycle_owner_team_id`. Absent for a self-owned user.
 	LifecycleOwnerTeamID OptString `json:"lifecycle_owner_team_id"`
+	// `import` when `importUsers` (`POST /users/import`) created the user. Absent otherwise.
+	Source OptUserCreatedPayloadSource `json:"source"`
 }
 
 // GetSchemaID returns the value of SchemaID.
@@ -153354,6 +155019,11 @@ func (s *UserCreatedPayload) GetLifecycleOwnerTeamID() OptString {
 	return s.LifecycleOwnerTeamID
 }
 
+// GetSource returns the value of Source.
+func (s *UserCreatedPayload) GetSource() OptUserCreatedPayloadSource {
+	return s.Source
+}
+
 // SetSchemaID sets the value of SchemaID.
 func (s *UserCreatedPayload) SetSchemaID(val OptString) {
 	s.SchemaID = val
@@ -153374,6 +155044,11 @@ func (s *UserCreatedPayload) SetLifecycleOwnerTeamID(val OptString) {
 	s.LifecycleOwnerTeamID = val
 }
 
+// SetSource sets the value of Source.
+func (s *UserCreatedPayload) SetSource(val OptUserCreatedPayloadSource) {
+	s.Source = val
+}
+
 type UserCreatedPayloadAttributes map[string]jx.Raw
 
 func (s *UserCreatedPayloadAttributes) init() UserCreatedPayloadAttributes {
@@ -153383,6 +155058,41 @@ func (s *UserCreatedPayloadAttributes) init() UserCreatedPayloadAttributes {
 		*s = m
 	}
 	return m
+}
+
+// `import` when `importUsers` (`POST /users/import`) created the user. Absent otherwise.
+type UserCreatedPayloadSource string
+
+const (
+	UserCreatedPayloadSourceImport UserCreatedPayloadSource = "import"
+)
+
+// AllValues returns all UserCreatedPayloadSource values.
+func (UserCreatedPayloadSource) AllValues() []UserCreatedPayloadSource {
+	return []UserCreatedPayloadSource{
+		UserCreatedPayloadSourceImport,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UserCreatedPayloadSource) MarshalText() ([]byte, error) {
+	switch s {
+	case UserCreatedPayloadSourceImport:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UserCreatedPayloadSource) UnmarshalText(data []byte) error {
+	switch UserCreatedPayloadSource(data) {
+	case UserCreatedPayloadSourceImport:
+		*s = UserCreatedPayloadSourceImport
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -154614,14 +156324,18 @@ func (s *UserFilterField) UnmarshalText(data []byte) error {
 
 type UserID string
 
-// One provider account linked to the user.
+// One account linked to the user: a provider account, with `connection_id`, or the user's id in an
+// application of the project, with `source`.
 // Ref: #
 type UserIdentityLink struct {
 	// The unique identifier of the link.
 	ID string `json:"id"`
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
-	// (`GET /idps/{idp_id}`) resolves it.
-	ConnectionID string `json:"connection_id"`
+	// (`GET /idps/{idp_id}`) resolves it. Absent for an application's link.
+	ConnectionID OptString `json:"connection_id"`
+	// `app:<application slug>` for a link by the application's own user id, which `importUsers` and an
+	// application's vouching write. Absent for a provider account.
+	Source OptString `json:"source"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -154632,8 +156346,13 @@ func (s *UserIdentityLink) GetID() string {
 }
 
 // GetConnectionID returns the value of ConnectionID.
-func (s *UserIdentityLink) GetConnectionID() string {
+func (s *UserIdentityLink) GetConnectionID() OptString {
 	return s.ConnectionID
+}
+
+// GetSource returns the value of Source.
+func (s *UserIdentityLink) GetSource() OptString {
+	return s.Source
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -154647,8 +156366,13 @@ func (s *UserIdentityLink) SetID(val string) {
 }
 
 // SetConnectionID sets the value of ConnectionID.
-func (s *UserIdentityLink) SetConnectionID(val string) {
+func (s *UserIdentityLink) SetConnectionID(val OptString) {
 	s.ConnectionID = val
+}
+
+// SetSource sets the value of Source.
+func (s *UserIdentityLink) SetSource(val OptString) {
+	s.Source = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -154978,6 +156702,112 @@ func (s *UserPasswordEmpty) SetDetails(val OptUserPasswordEmptyDetails) {
 type UserPasswordEmptyDetails map[string]jx.Raw
 
 func (s *UserPasswordEmptyDetails) init() UserPasswordEmptyDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserPasswordHashInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserPasswordHashInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserPasswordHashInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserPasswordHashInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserPasswordHashInvalid) GetDetails() OptUserPasswordHashInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserPasswordHashInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserPasswordHashInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserPasswordHashInvalid) SetDetails(val OptUserPasswordHashInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserPasswordHashInvalidDetails map[string]jx.Raw
+
+func (s *UserPasswordHashInvalidDetails) init() UserPasswordHashInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserPasswordHashUnsupported struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserPasswordHashUnsupportedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserPasswordHashUnsupported) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserPasswordHashUnsupported) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserPasswordHashUnsupported) GetDetails() OptUserPasswordHashUnsupportedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserPasswordHashUnsupported) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserPasswordHashUnsupported) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserPasswordHashUnsupported) SetDetails(val OptUserPasswordHashUnsupportedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserPasswordHashUnsupportedDetails map[string]jx.Raw
+
+func (s *UserPasswordHashUnsupportedDetails) init() UserPasswordHashUnsupportedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -156287,6 +158117,8 @@ type UserUpdatedPayload struct {
 	SchemaID      OptString                       `json:"schema_id"`
 	AttributeKeys []string                        `json:"attribute_keys"`
 	Attributes    OptUserUpdatedPayloadAttributes `json:"attributes"`
+	// `import` when `importUsers` (`POST /users/import`) updated the user. Absent otherwise.
+	Source OptUserUpdatedPayloadSource `json:"source"`
 }
 
 // GetSchemaID returns the value of SchemaID.
@@ -156304,6 +158136,11 @@ func (s *UserUpdatedPayload) GetAttributes() OptUserUpdatedPayloadAttributes {
 	return s.Attributes
 }
 
+// GetSource returns the value of Source.
+func (s *UserUpdatedPayload) GetSource() OptUserUpdatedPayloadSource {
+	return s.Source
+}
+
 // SetSchemaID sets the value of SchemaID.
 func (s *UserUpdatedPayload) SetSchemaID(val OptString) {
 	s.SchemaID = val
@@ -156319,6 +158156,11 @@ func (s *UserUpdatedPayload) SetAttributes(val OptUserUpdatedPayloadAttributes) 
 	s.Attributes = val
 }
 
+// SetSource sets the value of Source.
+func (s *UserUpdatedPayload) SetSource(val OptUserUpdatedPayloadSource) {
+	s.Source = val
+}
+
 type UserUpdatedPayloadAttributes map[string]jx.Raw
 
 func (s *UserUpdatedPayloadAttributes) init() UserUpdatedPayloadAttributes {
@@ -156328,6 +158170,41 @@ func (s *UserUpdatedPayloadAttributes) init() UserUpdatedPayloadAttributes {
 		*s = m
 	}
 	return m
+}
+
+// `import` when `importUsers` (`POST /users/import`) updated the user. Absent otherwise.
+type UserUpdatedPayloadSource string
+
+const (
+	UserUpdatedPayloadSourceImport UserUpdatedPayloadSource = "import"
+)
+
+// AllValues returns all UserUpdatedPayloadSource values.
+func (UserUpdatedPayloadSource) AllValues() []UserUpdatedPayloadSource {
+	return []UserUpdatedPayloadSource{
+		UserUpdatedPayloadSourceImport,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UserUpdatedPayloadSource) MarshalText() ([]byte, error) {
+	switch s {
+	case UserUpdatedPayloadSourceImport:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UserUpdatedPayloadSource) UnmarshalText(data []byte) error {
+	switch UserUpdatedPayloadSource(data) {
+	case UserUpdatedPayloadSourceImport:
+		*s = UserUpdatedPayloadSourceImport
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -158309,6 +160186,8 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserNotFound                UserNotFound
 	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashInvalid     UserPasswordHashInvalid
+	UserPasswordHashUnsupported UserPasswordHashUnsupported
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
@@ -158336,6 +160215,8 @@ const (
 	UserInvalidVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "user.invalid"
 	UserNotFoundVerifyAuthAttemptChallengeErrorResponse                VerifyAuthAttemptChallengeErrorResponseType = "user.not_found"
 	UserPasswordEmptyVerifyAuthAttemptChallengeErrorResponse           VerifyAuthAttemptChallengeErrorResponseType = "user.password_empty"
+	UserPasswordHashInvalidVerifyAuthAttemptChallengeErrorResponse     VerifyAuthAttemptChallengeErrorResponseType = "user.password_hash_invalid"
+	UserPasswordHashUnsupportedVerifyAuthAttemptChallengeErrorResponse VerifyAuthAttemptChallengeErrorResponseType = "user.password_hash_unsupported"
 	UserPasswordHashingBusyVerifyAuthAttemptChallengeErrorResponse     VerifyAuthAttemptChallengeErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationVerifyAuthAttemptChallengeErrorResponse VerifyAuthAttemptChallengeErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongVerifyAuthAttemptChallengeErrorResponse         VerifyAuthAttemptChallengeErrorResponseType = "user.password_too_long"
@@ -158424,6 +160305,16 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsUserNotFound() bool {
 // IsUserPasswordEmpty reports whether VerifyAuthAttemptChallengeErrorResponse is UserPasswordEmpty.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptyVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsUserPasswordHashInvalid reports whether VerifyAuthAttemptChallengeErrorResponse is UserPasswordHashInvalid.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsUserPasswordHashInvalid() bool {
+	return s.Type == UserPasswordHashInvalidVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsUserPasswordHashUnsupported reports whether VerifyAuthAttemptChallengeErrorResponse is UserPasswordHashUnsupported.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsUserPasswordHashUnsupported() bool {
+	return s.Type == UserPasswordHashUnsupportedVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsUserPasswordHashingBusy reports whether VerifyAuthAttemptChallengeErrorResponse is UserPasswordHashingBusy.
@@ -158795,6 +160686,48 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetUserPasswordEmpty() (v UserP
 func NewUserPasswordEmptyVerifyAuthAttemptChallengeErrorResponse(v UserPasswordEmpty) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashInvalid sets VerifyAuthAttemptChallengeErrorResponse to UserPasswordHashInvalid.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetUserPasswordHashInvalid(v UserPasswordHashInvalid) {
+	s.Type = UserPasswordHashInvalidVerifyAuthAttemptChallengeErrorResponse
+	s.UserPasswordHashInvalid = v
+}
+
+// GetUserPasswordHashInvalid returns UserPasswordHashInvalid and true boolean if VerifyAuthAttemptChallengeErrorResponse is UserPasswordHashInvalid.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetUserPasswordHashInvalid() (v UserPasswordHashInvalid, ok bool) {
+	if !s.IsUserPasswordHashInvalid() {
+		return v, false
+	}
+	return s.UserPasswordHashInvalid, true
+}
+
+// NewUserPasswordHashInvalidVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from UserPasswordHashInvalid.
+func NewUserPasswordHashInvalidVerifyAuthAttemptChallengeErrorResponse(v UserPasswordHashInvalid) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetUserPasswordHashInvalid(v)
+	return s
+}
+
+// SetUserPasswordHashUnsupported sets VerifyAuthAttemptChallengeErrorResponse to UserPasswordHashUnsupported.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetUserPasswordHashUnsupported(v UserPasswordHashUnsupported) {
+	s.Type = UserPasswordHashUnsupportedVerifyAuthAttemptChallengeErrorResponse
+	s.UserPasswordHashUnsupported = v
+}
+
+// GetUserPasswordHashUnsupported returns UserPasswordHashUnsupported and true boolean if VerifyAuthAttemptChallengeErrorResponse is UserPasswordHashUnsupported.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetUserPasswordHashUnsupported() (v UserPasswordHashUnsupported, ok bool) {
+	if !s.IsUserPasswordHashUnsupported() {
+		return v, false
+	}
+	return s.UserPasswordHashUnsupported, true
+}
+
+// NewUserPasswordHashUnsupportedVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from UserPasswordHashUnsupported.
+func NewUserPasswordHashUnsupportedVerifyAuthAttemptChallengeErrorResponse(v UserPasswordHashUnsupported) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetUserPasswordHashUnsupported(v)
 	return s
 }
 

@@ -20,15 +20,17 @@ import (
 // agent makes, with a token a client holds for them. Console sessions,
 // personal access tokens and project secrets are no agent's.
 var approvedOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:                   true,
-	api.DeleteGrantOperation:                   true,
-	api.CreateInvitationOperation:              true,
-	api.RevokeDelegationOperation:              true,
-	api.CreateMyPersonalAccessTokenOperation:   true,
-	api.SetTeamConnectionOperation:             true,
-	api.SetTeamTrustedIssuerOperation:          true,
-	api.CreateTeamMembershipOperation:          true,
-	api.SetUserPasswordOperation:               true,
+	api.CreateGrantOperation:                 true,
+	api.DeleteGrantOperation:                 true,
+	api.CreateInvitationOperation:            true,
+	api.RevokeDelegationOperation:            true,
+	api.CreateMyPersonalAccessTokenOperation: true,
+	api.SetTeamConnectionOperation:           true,
+	api.SetTeamTrustedIssuerOperation:        true,
+	api.CreateTeamMembershipOperation:        true,
+	api.SetUserPasswordOperation:             true,
+	// An import may give a user a password, which lets someone in.
+	api.ImportUsersOperation:                   true,
 	api.CreateUserPasskeyRegistrationOperation: true,
 	api.RotateApplicationClientSecretOperation: true,
 	// Where a project's events go: silencing its destinations is how a

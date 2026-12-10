@@ -5,6 +5,7 @@ import { type CheckResult, evalAssertion, substitute } from "../../src/assert.ts
 import { missing, pendingReason } from "../../src/capabilities.ts";
 import type { Assertion, Stage } from "../../src/journey.ts";
 import type { AgentClient } from "./agent-client.ts";
+import { ignoredByGit, secretInWorkspace } from "./on-ramp-steps.ts";
 import { type StoryContext, secretOf } from "./story.ts";
 
 type Read = { readonly json: unknown } | { readonly error: string };
@@ -104,6 +105,19 @@ const READERS: Readonly<Record<string, Reader>> = {
   },
 
   applications: liveApplications,
+
+  /**
+   * Where the app keeps the project secret (on-ramp §1): in an env file of the
+   * workspace that git ignores, never in a committed file.
+   */
+  async "workspace-env"(context) {
+    const found = secretInWorkspace(context.workspace);
+    return {
+      secret_in_env: found !== undefined,
+      file: found?.file,
+      env_ignored: found !== undefined && ignoredByGit(context.workspace, found.file),
+    };
+  },
 };
 
 export const readerNames = (): ReadonlyArray<string> => Object.keys(READERS);

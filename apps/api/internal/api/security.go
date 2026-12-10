@@ -718,6 +718,10 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListDestinationsOperation:  true,
 	api.GetDestinationOperation:    true,
 	api.DeleteDestinationOperation: true,
+	// An agent brings an app's users into the project with their password
+	// hashes (on-ramp.md), at the admin gate and the cover check for a user
+	// it changes. Agent tokens need a person's approval for it.
+	api.ImportUsersOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

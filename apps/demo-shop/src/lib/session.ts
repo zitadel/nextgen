@@ -7,6 +7,7 @@ export const SESSION_COOKIE = "shop_session";
 export const SIGNIN_COOKIE = "shop_signin";
 
 export interface WebSession {
+  /** The id Shop keeps the user's orders under (`shopperId`): Shop's own id when Zitadel knows it. */
   readonly userId: string;
   readonly accessToken: string;
   readonly expiresAt: number;

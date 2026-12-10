@@ -77,6 +77,7 @@ const (
 	GetUserOperation                         OperationName = "GetUser"
 	GetUserPasswordStateOperation            OperationName = "GetUserPasswordState"
 	GetVariableOperation                     OperationName = "GetVariable"
+	ImportUsersOperation                     OperationName = "ImportUsers"
 	ListBrandingOperation                    OperationName = "ListBranding"
 	ListDelegationsOperation                 OperationName = "ListDelegations"
 	ListDestinationsOperation                OperationName = "ListDestinations"
