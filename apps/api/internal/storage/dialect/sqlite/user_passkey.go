@@ -26,7 +26,7 @@ FROM user_passkeys`
 type userPasskeyStatements struct{ statement }
 
 func newUserPasskeyStatements(client queryExecutor) userPasskeyStatements {
-	return userPasskeyStatements{statement: statement{client: client}}
+	return userPasskeyStatements{client: client}
 }
 
 // CreateUserPasskey implements [service.UserPasskeyStatements].

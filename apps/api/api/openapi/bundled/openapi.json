@@ -207,7 +207,7 @@
         "operationId": "createUser",
         "x-zitadel-cli": "user create",
         "summary": "Create a user",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
         "tags": [
           "Users"
         ],
@@ -228,7 +228,15 @@
           {
             "name": "team_id",
             "in": "query",
-            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\neither way. The owning team is reported on reads as\n`metadata.lifecycle_owner_team_id` and cannot be set through this API.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\nThe team must be active, or the request answers `400`.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\nunless `lifecycle_owner_team_id` names a team. The owning team is\nreported on reads as `metadata.lifecycle_owner_team_id`.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "schema": {
+              "$ref": "#/components/schemas/team-id"
+            }
+          },
+          {
+            "name": "lifecycle_owner_team_id",
+            "in": "query",
+            "description": "Makes this team the owner of the new user's lifecycle, and the user an\nactive member of it. Omit it to create a self-owned user.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nA team that owns a user's lifecycle decides when the account ends:\ndeactivating the team deactivates the user and ends their memberships\nin every team. A self-owned user survives the teams they belong to.\n\nThe team must be active. With `team_id` as well, both name the same\nteam, or the request answers `400`: a user is created into one team.\nThe owner is set here only and no operation changes it afterwards.\n",
             "schema": {
               "$ref": "#/components/schemas/team-id"
             }
@@ -256,7 +264,7 @@
             }
           },
           "400": {
-            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
+            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no active team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -6404,6 +6412,7 @@
     "/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
+        "x-zitadel-cli": "team member add",
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -6504,6 +6513,7 @@
     "/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deleteTeamMembership",
+        "x-zitadel-cli": "team member rm",
         "summary": "Delete a team membership",
         "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
@@ -12711,6 +12721,35 @@
         }
       }
     },
+    "auth.consent.granted": {
+      "post": {
+        "operationId": "authConsentGranted",
+        "summary": "auth.consent.granted",
+        "description": "A person consented to an app in the login flow, and the answer is\nremembered for the app's next request. The payload lists the scopes\ngranted and declined; `client_id` names the app.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-consent-granted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.passkey.enrolled": {
       "post": {
         "operationId": "authFactorPasskeyEnrolled",
@@ -12813,6 +12852,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-request-exchange-failed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.request.refused": {
+      "post": {
+        "operationId": "authRequestRefused",
+        "summary": "auth.request.refused",
+        "description": "A sign-in an app started at the OAuth authorization endpoint ended\nwithout a code: the person declined, or the request could not be\nanswered. The app was sent the OAuth error in the payload's `error`;\n`client_id` names the app.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-request-refused-event"
               }
             }
           }
@@ -12947,7 +13015,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended. Disconnecting one app\nnames it in `client_id`, with the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -13045,6 +13113,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/branding-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "claim.challenge_created": {
+      "post": {
+        "operationId": "claimChallengeCreated",
+        "summary": "claim.challenge_created",
+        "description": "A claim of the project started: a challenge was created that the person\nclaiming it answers in the console. The `entity_id` is the challenge's\nstored hash, and the payload says when it expires.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/claim-challenge_created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "claim.completed": {
+      "post": {
+        "operationId": "claimCompleted",
+        "summary": "claim.completed",
+        "description": "A claim of the project finished: the challenge completed and the owning\nteam grant was written. The `entity_id` is the challenge's stored hash;\nthe payload names the team. The grant itself is recorded as\n`authz.granted`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/claim-completed-event"
               }
             }
           }
@@ -13819,7 +13945,7 @@
       "post": {
         "operationId": "sessionDeleted",
         "summary": "session.deleted",
-        "description": "A session was revoked.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A session ended before it expired: it was revoked, or its user was\ndeleted. The payload's `reason` says which.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -14076,11 +14202,40 @@
         }
       }
     },
+    "user.deactivated": {
+      "post": {
+        "operationId": "userDeactivated",
+        "summary": "user.deactivated",
+        "description": "A user was deactivated because the team that owns their lifecycle was\ndeactivated. The payload's `reason` says so.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/user-deactivated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "user.deleted": {
       "post": {
         "operationId": "userDeleted",
         "summary": "user.deleted",
-        "description": "A user was deleted.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A user was deleted. Their sessions, refresh grants and personal access\ntokens end with them, each with an `auth.token.revoked` or\n`session.deleted` whose `reason` is `user_deleted`, and each team\nmembership with a `team.membership.updated`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -26319,6 +26474,52 @@
           }
         ]
       },
+      "auth-consent-granted-payload": {
+        "title": "AuthConsentGrantedPayload",
+        "type": "object",
+        "description": "Payload for `auth.consent.granted` events. The event's `client_id` names the\napp the person answered, and `user_id` the person.\n",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the consent grants, remembered for the next request."
+          },
+          "declined": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the person declined, remembered as declined."
+          }
+        }
+      },
+      "auth-consent-granted-event": {
+        "title": "AuthConsentGrantedEvent",
+        "description": "An event of type auth.consent.granted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.consent.granted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-consent-granted-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-payload": {
         "title": "AuthFactorPayload",
         "type": "object",
@@ -26479,6 +26680,42 @@
           }
         ]
       },
+      "auth-request-refused-payload": {
+        "title": "AuthRequestRefusedPayload",
+        "type": "object",
+        "description": "Payload for `auth.request.refused` events. The event's `client_id` names the\napp that asked.\n",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "The OAuth error the app was sent back (RFC 6749 §4.1.2.1), such as\n`access_denied` when the person declined.\n"
+          }
+        }
+      },
+      "auth-request-refused-event": {
+        "title": "AuthRequestRefusedEvent",
+        "description": "An event of type auth.request.refused, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.request.refused"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-request-refused-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-sso-authorization-failed-event": {
         "title": "AuthSsoAuthorizationFailedEvent",
         "description": "An event of type auth.sso.authorization.failed, with the shared event fields and its own payload.\n",
@@ -26618,10 +26855,12 @@
             "enum": [
               "password_set",
               "apps_disconnected",
+              "app_disconnected",
               "admin_revoked",
-              "client_revoked"
+              "client_revoked",
+              "user_deleted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `admin_revoked`: an administrator\ndisconnected every app of the person (`revokeUserConsents`).\n`client_revoked`: the client revoked its refresh token at the\nrevocation endpoint (RFC 7009), which ended its grant. Absent for a\ntoken that ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -26768,6 +27007,78 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/branding-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "claim-challenge-created-payload": {
+        "title": "ClaimChallengeCreatedPayload",
+        "type": "object",
+        "description": "Payload for `claim.challenge_created` events. The event's `entity_id` is the\nstored hash of the challenge, never the challenge itself.\n",
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the challenge expires unanswered."
+          }
+        }
+      },
+      "claim-challenge_created-event": {
+        "title": "ClaimChallengeCreatedEvent",
+        "description": "An event of type claim.challenge_created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "claim.challenge_created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/claim-challenge-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "claim-completed-payload": {
+        "title": "ClaimCompletedPayload",
+        "type": "object",
+        "description": "Payload for `claim.completed` events.",
+        "properties": {
+          "team_id": {
+            "type": "string"
+          }
+        }
+      },
+      "claim-completed-event": {
+        "title": "ClaimCompletedEvent",
+        "description": "An event of type claim.completed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "claim.completed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/claim-completed-payload"
               }
             }
           }
@@ -28069,7 +28380,12 @@
         "description": "Payload for `session.deleted` events.",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "revoked",
+              "user_deleted"
+            ],
+            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted.\n"
           }
         }
       },
@@ -28348,6 +28664,10 @@
           "attributes": {
             "type": "object",
             "additionalProperties": true
+          },
+          "lifecycle_owner_team_id": {
+            "type": "string",
+            "description": "The team that owns the user's lifecycle, set when the user was created\nwith `lifecycle_owner_team_id`. Absent for a self-owned user.\n"
           }
         }
       },
@@ -28371,6 +28691,45 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/user-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "user-deactivated-payload": {
+        "title": "UserDeactivatedPayload",
+        "type": "object",
+        "description": "Payload for `user.deactivated` events.",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "team_deactivated"
+            ],
+            "description": "Why the user was deactivated. `team_deactivated`: the team that owns the\nuser's lifecycle was deactivated.\n"
+          }
+        }
+      },
+      "user-deactivated-event": {
+        "title": "UserDeactivatedEvent",
+        "description": "An event of type user.deactivated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "user.deactivated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/user-deactivated-payload"
               }
             }
           }
@@ -28406,6 +28765,10 @@
         "type": "object",
         "description": "Payload for `user.updated`. The attribute rules are those of `user.created`:\nthe keys written, plus values only for fields marked `x-audit`.\n",
         "properties": {
+          "schema_id": {
+            "type": "string",
+            "description": "The schema the update moved the user to. Absent when the user stayed on\ntheir schema.\n"
+          },
           "attribute_keys": {
             "type": "array",
             "items": {
@@ -28549,6 +28912,9 @@
             "$ref": "#/components/schemas/auth-check-succeeded-event"
           },
           {
+            "$ref": "#/components/schemas/auth-consent-granted-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
@@ -28559,6 +28925,9 @@
           },
           {
             "$ref": "#/components/schemas/auth-request-exchange-failed-event"
+          },
+          {
+            "$ref": "#/components/schemas/auth-request-refused-event"
           },
           {
             "$ref": "#/components/schemas/auth-sso-authorization-failed-event"
@@ -28583,6 +28952,12 @@
           },
           {
             "$ref": "#/components/schemas/branding-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/claim-challenge_created-event"
+          },
+          {
+            "$ref": "#/components/schemas/claim-completed-event"
           },
           {
             "$ref": "#/components/schemas/deployment-created-event"
@@ -28696,6 +29071,9 @@
             "$ref": "#/components/schemas/user-created-event"
           },
           {
+            "$ref": "#/components/schemas/user-deactivated-event"
+          },
+          {
             "$ref": "#/components/schemas/user-deleted-event"
           },
           {
@@ -28718,10 +29096,12 @@
             "auth.attempt.handed_off": "#/components/schemas/auth-attempt-handed_off-event",
             "auth.check.failed": "#/components/schemas/auth-check-failed-event",
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
+            "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
+            "auth.request.refused": "#/components/schemas/auth-request-refused-event",
             "auth.sso.authorization.failed": "#/components/schemas/auth-sso-authorization-failed-event",
             "auth.sso.exchange.failed": "#/components/schemas/auth-sso-exchange-failed-event",
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
@@ -28730,6 +29110,8 @@
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
+            "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
+            "claim.completed": "#/components/schemas/claim-completed-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
@@ -28767,6 +29149,7 @@
             "team.updated": "#/components/schemas/team-updated-event",
             "user.create.failed": "#/components/schemas/user-create-failed-event",
             "user.created": "#/components/schemas/user-created-event",
+            "user.deactivated": "#/components/schemas/user-deactivated-event",
             "user.deleted": "#/components/schemas/user-deleted-event",
             "user.updated": "#/components/schemas/user-updated-event",
             "variable.removed": "#/components/schemas/variable-removed-event",
@@ -32649,6 +33032,9 @@
                   "$ref": "#/components/schemas/consent-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32670,6 +33056,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "consent.not_found": "#/components/schemas/consent-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32687,6 +33074,9 @@
               },
               "consent.not_found": {
                 "$ref": "#/components/examples/consent-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -33560,9 +33950,6 @@
                   "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/tkn-invalid_tknid"
-                },
-                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
@@ -33621,7 +34008,6 @@
                   "flow.invalid_purpose": "#/components/schemas/flow-invalid_purpose",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
-                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
@@ -33694,9 +34080,6 @@
               },
               "tkn.invalid": {
                 "$ref": "#/components/examples/tkn-invalid"
-              },
-              "tkn.invalid_tknid": {
-                "$ref": "#/components/examples/tkn-invalid_tknid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -35521,6 +35904,9 @@
                   "$ref": "#/components/schemas/claim_challenge-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -35550,6 +35936,7 @@
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim_challenge.invalid": "#/components/schemas/claim_challenge-invalid",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.already_claimed": "#/components/schemas/proj-already_claimed",
@@ -35567,6 +35954,9 @@
               },
               "claim_challenge.invalid": {
                 "$ref": "#/components/examples/claim_challenge-invalid"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"

@@ -88,6 +88,7 @@ export class ChooseSignIn extends WizardStep<"signInPreset", Fact<"answers">, Ne
               "password-first":
                 "Email and password, with passkeys enabled but not shown at sign-in",
               "passkey-first": "Passkey, with email and password shown as the alternative",
+              "password-passkey": "Email and password, then a passkey to use, create or skip",
             }[preset],
           };
         }),

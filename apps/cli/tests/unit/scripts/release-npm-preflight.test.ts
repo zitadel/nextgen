@@ -81,13 +81,35 @@ describe("release npm preflight", () => {
     });
 
     expect(message).toContain("@zitadel/server has never been published to npm");
-    expect(message).toContain('"@zitadel/server" "AGPL-3.0-only" "@zitadel/server"');
+    expect(message).toContain(
+      `'{"name":"@zitadel/server","version":"0.0.0-bootstrap.0","license":"AGPL-3.0-only","description":"Placeholder. Install @zitadel/server."}'`,
+    );
     expect(message).toContain(
       "add a trusted publisher for @zitadel/server on npmjs.com (package Settings → Trusted Publishing: GitHub Actions, repository zitadel/nextgen, workflow release-publish.yml)",
     );
     expect(message).toContain(".changeset/README.md");
     expect(message).toContain(
       "npm trust github @zitadel/server --repo zitadel/nextgen --file release-publish.yml --allow-publish --yes",
+    );
+  });
+
+  it("keeps a license that holds shell syntax inside single quotes in the bootstrap command", () => {
+    const message = preflight.publishBlockersMessage({
+      unpublished: [localPackage("@zitadel/server", "0.1.0", "MIT$(touch pwned)")],
+    });
+
+    expect(message).toContain(
+      `'{"name":"@zitadel/server","version":"0.0.0-bootstrap.0","license":"MIT$(touch pwned)","description":"Placeholder. Install @zitadel/server."}'`,
+    );
+  });
+
+  it("keeps a name that holds shell syntax inside single quotes in the trust command", () => {
+    const message = preflight.publishBlockersMessage({
+      unpublished: [localPackage("@zitadel/x;touch pwned")],
+    });
+
+    expect(message).toContain(
+      "npm trust github '@zitadel/x;touch pwned' --repo zitadel/nextgen --file release-publish.yml --allow-publish --yes",
     );
   });
 

@@ -1,6 +1,7 @@
-import { chmod, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { dirname, relative } from "node:path";
 
+import { File, Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
 
 /** A file that may carry a credential is owner read/write only. */
@@ -16,10 +17,17 @@ export class SecretFile {
   readonly path: string;
 
   /**
-   * @param path - The file's path.
+   * The folder it is written in, which a link below it may not leave.
    */
-  constructor(path: string) {
+  readonly root: string;
+
+  /**
+   * @param path - The file's path.
+   * @param root - The folder a link on the way to it may not leave. Defaults to the folder holding it.
+   */
+  constructor(path: string, root: string = dirname(path)) {
     this.path = path;
+    this.root = root;
   }
 
   /**
@@ -36,10 +44,16 @@ export class SecretFile {
    *
    * @param path - The file.
    * @param mode - The mode it must have.
+   * @param options - Whether the file is a credential, whose mode is never set through a link:
+   *   a credential that is a link is warned about and left as it is.
    */
-  static async enforceMode(path: string, mode: number): Promise<void> {
+  static async enforceMode(
+    path: string,
+    mode: number,
+    options: { credential?: boolean } = {},
+  ): Promise<void> {
     try {
-      await chmod(path, mode);
+      await File.of(path).chmod(mode, options);
     } catch (error) {
       warnings.report(
         `Wrote ${path} but could not set it to ${mode.toString(8).padStart(4, "0")} (${(error as NodeJS.ErrnoException).code ?? "unknown"}); its permissions may be broader than intended.`,
@@ -56,8 +70,11 @@ export class SecretFile {
    * @throws Any `stat` error, such as the file being missing.
    */
   static async isSecure(path: string): Promise<boolean> {
-    const mode = (await stat(path)).mode & 0o777;
-    return mode === SECRET_MODE || !(await SecretFile.keepsModes(dirname(path)));
+    const entry = await File.of(path).stat();
+    if (entry === undefined) {
+      throw Object.assign(new Error(`${path} does not exist`), { code: "ENOENT" });
+    }
+    return entry.mode === SECRET_MODE || !(await SecretFile.keepsModes(dirname(path)));
   }
 
   /**
@@ -66,7 +83,7 @@ export class SecretFile {
    * @param path - The file.
    */
   static secure(path: string): Promise<void> {
-    return SecretFile.enforceMode(path, SECRET_MODE);
+    return SecretFile.enforceMode(path, SECRET_MODE, { credential: true });
   }
 
   /**
@@ -80,10 +97,13 @@ export class SecretFile {
    * @returns `true` when the mode a file is given is the mode it reads back.
    */
   private static async keepsModes(dir: string): Promise<boolean> {
-    const probe = join(dir, `.modes-probe-${process.pid}`);
+    const folder = Folder.of(dir);
+    // A name nobody can guess, created only where nothing is, so a link a repository planted
+    // under a predictable name never leads the probe to the secret.
+    const probe = `.modes-probe-${randomUUID()}`;
     try {
-      await writeFile(probe, "", { mode: SECRET_MODE });
-      const accepted = await chmod(probe, 0o640).then(
+      await folder.writeText(probe, "", { mode: SECRET_MODE, exclusive: true });
+      const accepted = await folder.chmod(probe, 0o640).then(
         () => {
           return true;
         },
@@ -91,11 +111,11 @@ export class SecretFile {
           return false;
         },
       );
-      return accepted && ((await stat(probe)).mode & 0o777) === 0o640;
+      return accepted && (await folder.stat(probe))?.mode === 0o640;
     } catch {
       return true;
     } finally {
-      await rm(probe, { force: true }).catch(() => {
+      await folder.remove(probe, { force: true }).catch(() => {
         return undefined;
       });
     }
@@ -105,9 +125,13 @@ export class SecretFile {
    * Writes the file, creating or overwriting it, held at `0600`.
    *
    * @param contents - What it holds.
+   * @throws `ELINK` when a link between the root and the file points outside the root.
    */
   async write(contents: string): Promise<void> {
-    await writeFile(this.path, contents, { mode: SECRET_MODE });
-    await SecretFile.enforceMode(this.path, SECRET_MODE);
+    await Folder.of(this.root).writeText(relative(this.root, this.path), contents, {
+      mode: SECRET_MODE,
+      credential: true,
+    });
+    await SecretFile.enforceMode(this.path, SECRET_MODE, { credential: true });
   }
 }

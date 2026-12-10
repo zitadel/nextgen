@@ -101,7 +101,7 @@ export const LOCAL_SERVER_ADVICE = {
     next: [{ id: "logs" }, { id: "start" }],
   },
   "processes-unlistable": {
-    hint: "The local runtime record is damaged and this machine cannot list its processes, so reset cannot tell whether a server still runs on the data. Stop the local Zitadel server yourself, then run `zitadel reset --force` again.",
+    hint: "This machine cannot list its processes (no usable `ps`), so the CLI cannot tell whether a local server still runs on the data. Stop the local Zitadel server yourself, then run the command again.",
   },
   "permit-mismatch": {
     hint: "A reset acts on one folder only. Run it from the folder whose server you mean to reset.",

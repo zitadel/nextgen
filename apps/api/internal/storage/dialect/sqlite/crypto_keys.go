@@ -33,7 +33,7 @@ FROM signing_keys`
 type cryptoKeyStatements struct{ statement }
 
 func newCryptoKeyStatements(client queryExecutor) cryptoKeyStatements {
-	return cryptoKeyStatements{statement: statement{client: client}}
+	return cryptoKeyStatements{client: client}
 }
 
 // CreateEncryptionKey implements [service.CryptoKeyStatements].

@@ -30,9 +30,7 @@ type userPasskeyStatements struct{ statement }
 
 func newUserPasskeyStatements(client queryExecutor) userPasskeyStatements {
 	return userPasskeyStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

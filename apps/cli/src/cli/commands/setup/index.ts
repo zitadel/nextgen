@@ -656,6 +656,7 @@ export default class Setup extends Telemetered(
       .commit()
       .step(
         new PublishCredentials({
+          cwd: this.cwd,
           dryRun: this.dryRun,
           signal: this.signal,
           suggest: this.suggest,
