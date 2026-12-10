@@ -59,6 +59,15 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 			}
 		}
 	}
+	for _, application := range content.Applications {
+		doc, err := ParseApplicationDocument(application.Document)
+		if err != nil {
+			return ErrInternal(err).WithMessage("failed to parse application")
+		}
+		if doc.Vouch != nil && doc.Vouch.Schema != "" && !included[key{ReleasePointerKindSchema, doc.Vouch.Schema}] {
+			return errReleaseUnresolved(ReleasePointerKindApplication, doc.Slug, "vouch.schema", doc.Vouch.Schema)
+		}
+	}
 	for _, schema := range content.Schemas {
 		objectType := *schema.ObjectType
 		authMethods, err := NewSchemaReader(documents[objectType]).AuthMethods()

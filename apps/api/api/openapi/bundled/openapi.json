@@ -22896,7 +22896,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "description": "The user schema, by its `objectType`, that a created user follows.\nLeave it out for the schema the sign-in flow runs on.\n",
+            "description": "The user schema, by its `objectType`, that a created user follows.\nLeave it out for the schema the sign-in flow runs on. The login config\nmust pin it: a schema of the project the change does not carry is\npinned at its newest revision, and one the project does not have makes\n`applyLoginConfig` answer `400` `release.unresolved_reference`.\n",
             "examples": [
               "human-user"
             ]

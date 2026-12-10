@@ -66,6 +66,13 @@ func (s *flowService) Vouch(ctx context.Context, req VouchFlowRequest) (res flow
 	schemaURL := req.State.UserSchemaURL
 	if application.Vouch.Schema != "" {
 		schema, err := resolveUserSchema(ctx, s.v2Pool.Statements(), s.builtinBases, req.State.ProjectID, application.Vouch.Schema)
+		if errors.Is(err, errUserSchemaNotPinned) {
+			// A login config applied now refuses such a schema; one applied
+			// before that rule is the application's mistake, not a fault.
+			return flowengine.StepResult{}, flowengine.VouchOutcome{}, domain.ErrVouchNotAllowed().
+				WithMessage("This application's vouch.schema names a user schema the login config does not pin.").
+				WithParent(err)
+		}
 		if err != nil {
 			return flowengine.StepResult{}, flowengine.VouchOutcome{}, err
 		}

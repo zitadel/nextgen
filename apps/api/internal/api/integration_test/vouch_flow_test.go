@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -365,4 +366,47 @@ func TestVouchFlowLinkOnly(t *testing.T) {
 		assert.Equal(t, shop.f.userID, vouched.Vouch.UserID)
 		assert.NotEmpty(t, vouched.HandoffToken)
 	})
+}
+
+// TestVouchSchemaMustBePinned: a login config whose application names a
+// vouch.schema the release cannot pin is refused when it is applied, so a
+// vouch never fails at sign-in for it. A schema of the project that the
+// change does not carry is pinned at its newest revision, as a flow's is.
+func TestVouchSchemaMustBePinned(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	require.NoError(t, harness.EnsureVariableService(t).SetVariables(t.Context(),
+		domain.VariableOwner{ProjectID: f.project.ID}, nil,
+		[]service.VariableToSet{{Name: "SHOP_WEB_SECRET", Value: "shop-web-secret-" + helpers.RandString(8), IsSecret: true}}))
+	build := func(schema string) (*service.CreateReleaseOutput, error) {
+		doc, err := json.Marshal(map[string]any{
+			"slug": "shop",
+			"name": "Shop",
+			"clients": []any{map[string]any{
+				"slug": "web", "client_id": "shop-web-" + helpers.RandString(6), "type": "confidential",
+				"grant_types": []string{"authorization_code"}, "redirect_uris": []string{"https://vouch-shop.example/callback"},
+				"secret": "${{ SHOP_WEB_SECRET }}",
+			}},
+			"vouch": map[string]any{"clients": []string{"web"}, "schema": schema},
+		})
+		require.NoError(t, err)
+		return harness.EnsureReleaseService(t).Build(t.Context(), service.BuildReleaseInput{
+			ProjectID:    f.project.ID,
+			Applications: []service.BuildApplication{{Document: doc}},
+		})
+	}
+
+	_, err := build("no-such-schema")
+	require.ErrorIs(t, err, domain.ErrReleaseUnresolvedReference())
+	assert.Contains(t, err.Error(), "vouch.schema no-such-schema")
+
+	pointers, err := projectContent(t, service.WithAuthzListUnrestricted(t.Context()), f.project.ID).Pointers()
+	require.NoError(t, err)
+	schemaAt := slices.IndexFunc(pointers, func(p domain.ReleasePointer) bool { return p.Kind == domain.ReleasePointerKindSchema })
+	require.GreaterOrEqual(t, schemaAt, 0)
+	built, err := build(pointers[schemaAt].Handle)
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(built.Release.Pointers, func(p domain.ReleasePointer) bool {
+		return p.Kind == domain.ReleasePointerKindSchema && p.Handle == pointers[schemaAt].Handle
+	}), "the release pins the vouch schema")
 }
