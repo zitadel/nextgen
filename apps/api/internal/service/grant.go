@@ -443,11 +443,7 @@ func (s *GrantService) loadPrincipal(ctx context.Context, stmts AllStatements, h
 		}
 		return nil
 	case domain.AuthzPrincipalTypeTeam:
-		_, err := stmts.GetTeam(ctx, database.And(
-			database.Equal(database.Col(domain.TeamFieldProjectID), homeProjectID),
-			database.Equal(database.Col(domain.TeamFieldID), principalID),
-			database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
-		))
+		_, err := stmts.GetTeam(ctx, activeTeamFilter(homeProjectID, principalID))
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrGrantPrincipalNotFound()

@@ -198,7 +198,7 @@ func (r *Runtime) AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ Ste
 			ProjectID:        ref.ProjectID,
 			AuthRequestID:    &ref.ID,
 			RequestingClient: &client,
-			Progress:         Progress{Purpose: in.Purpose, CurrentPurpose: in.Purpose},
+			Purpose:          in.Purpose, CurrentPurpose: in.Purpose,
 		}
 	} else if state, err = newState(in, r.now()); err != nil {
 		return StepResult{}, false, err

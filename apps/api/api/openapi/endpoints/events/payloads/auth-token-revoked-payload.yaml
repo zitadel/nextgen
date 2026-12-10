@@ -11,16 +11,21 @@ properties:
     enum:
       - password_set
       - apps_disconnected
+      - app_disconnected
       - admin_revoked
       - client_revoked
+      - user_deleted
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
       personal access tokens. `apps_disconnected`: the person disconnected
-      every app (`revokeMyConsents`). `admin_revoked`: an administrator
-      disconnected every app of the person (`revokeUserConsents`).
-      `client_revoked`: the client revoked its refresh token at the
-      revocation endpoint (RFC 7009), which ended its grant. Absent for a
-      token that ended otherwise.
+      every app (`revokeMyConsents`). `app_disconnected`: the person
+      disconnected one app (`revokeMyConsent`), whose `client_id` the event
+      names. `admin_revoked`: an administrator disconnected every app of the
+      person (`revokeUserConsents`). `client_revoked`: the client revoked its
+      refresh token at the revocation endpoint (RFC 7009), which ended its
+      grant. `user_deleted`: the user was deleted, which ended their
+      sessions, refresh grants and personal access tokens. Absent for a token
+      that ended otherwise.
   type:
     type: string
     enum:

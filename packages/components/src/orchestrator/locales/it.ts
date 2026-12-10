@@ -190,6 +190,20 @@ export const it: Locale = {
   "passkey-first.action.passkey": "Continua con passkey",
   "passkey-first.action.email_fallback": "Accedi in un altro modo",
 
+  // --- Step: passkey (dopo la password nel preset password-passkey) ---
+  "passkey.title": "Continua con una passkey",
+  "passkey.description": "Usa la tua passkey o creane una per questo account",
+  "passkey.action.passkey": "Usa una passkey",
+  "passkey.action.passkey_register": "Crea una passkey",
+  "passkey.action.skip": "Salta per ora",
+
+  // --- Step: register-passkey (dopo la password alla registrazione) ---
+  "register-passkey.title": "Configura una passkey",
+  "register-passkey.description":
+    "Accedi più velocemente la prossima volta con una passkey su questo dispositivo",
+  "register-passkey.action.passkey_register": "Crea una passkey",
+  "register-passkey.action.skip": "Salta per ora",
+
   // --- Recupero password ---
   "recover.title": "Controlla la tua e-mail",
   "recover.description":

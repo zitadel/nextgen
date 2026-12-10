@@ -1,17 +1,21 @@
 import { execaSync } from "execa";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, vi, beforeEach } from "vitest";
 
+import { it } from "@tests/fixtures";
+
+import { Folder } from "@/lib/folder";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { NuxtScaffolder } from "@/lib/orca/scaffolders/nuxt";
-import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import {
+  SUPPORTED_NODE,
+  describeNodeEngines,
+  projectIn,
+  scaffoldingCalls,
+} from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
-vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const mockRm = vi.mocked(rm);
 
 function spawnOk(): ReturnType<typeof execaSync> {
   return { exitCode: 0, failed: false, stderr: "", stdout: "" } as ReturnType<typeof execaSync>;
@@ -19,15 +23,16 @@ function spawnOk(): ReturnType<typeof execaSync> {
 
 beforeEach(() => {
   mockSpawn.mockReset();
-  mockRm.mockReset();
-  mockRm.mockResolvedValue(undefined);
 });
 
 describe("NuxtScaffolder", () => {
-  it("runs nuxi init on a starter commit without an install, then removes the starter app.vue", async () => {
+  it("runs nuxi init on a starter commit without an install, then removes the starter app.vue", async ({
+    dir,
+  }) => {
+    const cwd = await projectIn(dir, { "app/app.vue": "starter", "app.vue": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new NuxtScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "nuxt");
+    await new NuxtScaffolder(SUPPORTED_NODE).scaffold(cwd, "nuxt");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");
@@ -46,10 +51,10 @@ describe("NuxtScaffolder", () => {
       "--force",
       "--no-install",
     ]);
-    expect(opts).toMatchObject({ cwd: "/tmp/proj" });
+    expect(opts).toMatchObject({ cwd });
     // Nuxt 4 puts app.vue under app/; older Nuxt at the root — both removed.
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "app/app.vue"), { force: true });
-    expect(mockRm).toHaveBeenCalledWith(join("/tmp/proj", "app.vue"), { force: true });
+    expect(await Folder.of(cwd).stat("app/app.vue")).toBeUndefined();
+    expect(await Folder.of(cwd).stat("app.vue")).toBeUndefined();
   });
 
   describeNodeEngines({

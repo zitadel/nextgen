@@ -53,6 +53,16 @@ const SECOND_PRIMARY = { origin: "https://www.acme.com" };
 const PREVIEW = { origin: "https://pr-7.acme.com" };
 
 /**
+ * An OSC 52 sequence, which writes the reader's clipboard when a terminal prints it.
+ */
+const CLIPBOARD_WRITE = "\u001b]52;c;cHduZWQ=\u0007";
+
+/**
+ * An SGR sequence that conceals the text after it, so a line of a diff prints invisible.
+ */
+const CONCEAL = "\u001b[8m";
+
+/**
  * A commit that is in no repository.
  */
 const FOREIGN_SHA = "0123456789abcdef";
@@ -220,6 +230,31 @@ describe("diffStep", () => {
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
       expect(shown(result)).toContain('+{ "type": "string" }');
+    });
+
+    it.for([CLIPBOARD_WRITE, CONCEAL])(
+      "never prints an escape sequence a changed file carries: %j",
+      async (sequence, { dir, server }) => {
+        const sha = await aLiveCommit(dir);
+        await write(dir, { [SCHEMA]: `{ "title": "${sequence}" }\n` });
+
+        const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+
+        expect(shown(result)).not.toContain(sequence);
+      },
+    );
+
+    it("shows a file with CRLF line endings without escaping its carriage returns", async ({
+      dir,
+      server,
+    }) => {
+      const sha = await aLiveCommit(dir);
+      await git(dir, "config", "core.autocrlf", "false");
+      await write(dir, { [SCHEMA]: '{ "type": "string" }\r\n' });
+
+      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+
+      expect(shown(result)).not.toContain("\\x0d");
     });
 
     it("says when nothing changed since the live commit", async ({ dir, server }) => {
