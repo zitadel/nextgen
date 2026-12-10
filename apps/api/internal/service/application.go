@@ -11,6 +11,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -357,9 +358,28 @@ func (s *applicationService) validate(document []byte, declared bool) (domain.Ap
 		return domain.ApplicationDocument{}, nil, domain.ErrRequestInvalid().WithParent(err)
 	}
 	if declared {
-		return doc, document, domain.ValidateDeclaredApplication(doc)
+		if err := domain.ValidateDeclaredApplication(doc); err != nil {
+			return doc, document, err
+		}
+		return doc, document, compileDecisionRules(doc)
 	}
 	return doc, document, domain.ValidateRegisteredApplication(doc)
+}
+
+// compileDecisionRules compiles every API's actions, so a rule the server
+// cannot decide is refused when the login config is applied, not at the
+// first decision call (docs/design/api/agent-authority.md §3).
+func compileDecisionRules(doc domain.ApplicationDocument) error {
+	failures := map[string]string{}
+	for i, api := range doc.APIs {
+		if err := policy.CompileDecisionActions(api.Identifier, api.Actions); err != nil {
+			failures[fmt.Sprintf("/apis/%d/actions", i)] = err.Error()
+		}
+	}
+	if len(failures) > 0 {
+		return domain.ErrApplicationInvalid(failures, nil)
+	}
+	return nil
 }
 
 func (s *applicationService) createRegistered(ctx context.Context, projectID string, next domain.ApplicationDocument, document []byte, key *domain.ApplicationIdempotencyKey) (*CreateApplicationOutput, error) {
