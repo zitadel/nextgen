@@ -49,6 +49,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("GET /api/v1/flows/{flow_id}", func(w http.ResponseWriter, r *http.Request) {
 		f.requireCookie(w, r)
 		switch f.getStatus {
+		case http.StatusBadRequest:
+			f.errorf(w, f.getStatus, "flow.invalid_action", "the step does not offer that action")
 		case http.StatusUnauthorized:
 			f.errorf(w, f.getStatus, "flow.cookie_expired", "flow cookie has expired")
 		case http.StatusInternalServerError:

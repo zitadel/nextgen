@@ -80,7 +80,7 @@ func TestHandlerPasswordLogin(t *testing.T) {
 	assert.Contains(t, body, `<input type="email" value="" autocomplete="username" data-testid="zitadel-input-email" name="email" required>`)
 	assert.Contains(t, body, `<style>`)
 	flowCookie := res.Cookies()[0]
-	assert.Equal(t, FlowCookie, flowCookie.Name)
+	assert.Equal(t, FlowCookieName("flow_1"), flowCookie.Name, "named after its flow")
 	assert.Equal(t, "sealed-1", flowCookie.Value)
 	assert.Equal(t, "/login/", flowCookie.Path)
 	assert.Equal(t, 600, flowCookie.MaxAge, "expires with the API's copy")
@@ -122,7 +122,7 @@ func TestHandlerPasswordLogin(t *testing.T) {
 	assert.True(t, session.HttpOnly)
 	assert.False(t, session.Secure)
 	assert.Equal(t, http.SameSiteLaxMode, session.SameSite)
-	assert.Less(t, cookies[FlowCookie].MaxAge, 0, "the flow cookie is cleared")
+	assert.Less(t, cookies[FlowCookieName("flow_1")].MaxAge, 0, "the flow cookie is cleared")
 	loginURL, err := url.Parse(app.URL + "/login/")
 	require.NoError(t, err)
 	left := app.client.Jar.Cookies(loginURL)
@@ -138,14 +138,14 @@ func TestHandlerSecureOrigin(t *testing.T) {
 
 	res, _ := app.get("/login/")
 	flowCookie := res.Cookies()[0]
-	assert.Equal(t, "__Host-_zflow", flowCookie.Name)
+	assert.Equal(t, "__Host-"+FlowCookieName("flow_1"), flowCookie.Name)
 	assert.Equal(t, "/", flowCookie.Path, "__Host- requires the root path")
 	assert.True(t, flowCookie.Secure)
 	// The jar is loopback http, so the Secure cookie must be carried by hand.
 	req, err := http.NewRequest(http.MethodPost, app.URL+"/login/?flow=flow_1", strings.NewReader("action=submit&email=a%40example.com&password=right"))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "__Host-_zflow", Value: flowCookie.Value})
+	req.AddCookie(&http.Cookie{Name: "__Host-" + FlowCookieName("flow_1"), Value: flowCookie.Value})
 	res, err = app.client.Do(req)
 	require.NoError(t, err)
 	require.NoError(t, res.Body.Close())
@@ -206,7 +206,7 @@ func TestHandlerStepFailure(t *testing.T) {
 	res, _ := app.get("/login/?flow=flow_1")
 	assert.Equal(t, http.StatusSeeOther, res.StatusCode)
 	assert.Equal(t, "/login/", res.Header.Get("Location"))
-	assert.Less(t, cookiesByName(res)[FlowCookie].MaxAge, 0)
+	assert.Less(t, cookiesByName(res)[FlowCookieName("flow_1")].MaxAge, 0)
 	assert.Empty(t, logged.String(), "an expired flow is not a failure")
 
 	// Any other failure keeps the flow, tells the browser only generically
@@ -219,6 +219,18 @@ func TestHandlerStepFailure(t *testing.T) {
 	assert.Empty(t, res.Cookies(), "the flow is kept")
 	assert.Contains(t, logged.String(), "enc_key.decrypt_failed")
 	assert.NotContains(t, body, "enc_key")
+
+	// A refusal the request itself caused is answered in kind and stays out
+	// of the error log: otherwise one malformed POST per line fills it.
+	logged.Reset()
+	app.get("/login/")
+	api.getStatus = http.StatusBadRequest
+	res, body = app.get("/login/?flow=flow_1")
+	assert.Equal(t, http.StatusBadRequest, res.StatusCode, "the browser's mistake, not this server's")
+	assert.NotContains(t, body, "try again in a few minutes", "that message is for a failure that may pass")
+	assert.NotContains(t, logged.String(), "level=ERROR")
+	assert.Contains(t, logged.String(), "flow.invalid_action", "still logged, just not as a failure")
+	api.getStatus = 0
 
 	// A POST without the flow cookie starts over.
 	res, err := browser(t).PostForm(app.URL+"/login/?flow=flow_1", url.Values{"action": {"submit"}})
@@ -243,6 +255,6 @@ func TestHandlerTerminalWithoutHandoff(t *testing.T) {
 	require.NoError(t, res.Body.Close())
 	assert.Equal(t, http.StatusOK, res.StatusCode)
 	assert.Contains(t, string(body), `data-step="no-account"`)
-	assert.Less(t, cookiesByName(res)[FlowCookie].MaxAge, 0)
+	assert.Less(t, cookiesByName(res)[FlowCookieName("flow_1")].MaxAge, 0)
 	assert.Nil(t, cookiesByName(res)["zitadel_session_proj_1"])
 }

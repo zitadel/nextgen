@@ -3,13 +3,14 @@ package login
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/a-h/templ"
-
 	"go.zitadel.com/zitadel/v5/api"
 	"go.zitadel.com/zitadel/v5/login/view"
 )
@@ -35,10 +36,11 @@ func Mount(mux *http.ServeMux, prefix string, cfg Config) error {
 		// The __Host- prefix needs Path=/ and makes the cookie unsettable by
 		// a sibling subdomain, the one way to plant a flow; over plain http
 		// the prefix is not allowed, and the login's own path will do.
-		cookie: &http.Cookie{Name: FlowCookie, Path: prefix + "/", HttpOnly: true, SameSite: http.SameSiteLaxMode},
+		cookie: &http.Cookie{Path: prefix + "/", HttpOnly: true, SameSite: http.SameSiteLaxMode},
 	}
 	if cfg.secure() {
-		h.cookie = &http.Cookie{Name: "__Host-" + FlowCookie, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+		h.cookiePrefix = "__Host-"
+		h.cookie = &http.Cookie{Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
 	}
 	mux.HandleFunc("GET "+prefix+"/{$}", h.get)
 	mux.HandleFunc("POST "+prefix+"/{$}", h.post)
@@ -61,18 +63,49 @@ type handler struct {
 	css   string
 	// path is the login's route, where its cookie and redirects point.
 	path string
-	// cookie is the browser's copy of the flow cookie, without a value.
+	// cookie is the browser's copy of a flow cookie, without a name or a
+	// value: each flow has its own name, so both are set per flow.
 	cookie *http.Cookie
+	// cookiePrefix is "__Host-" where the origin allows it, else empty.
+	cookiePrefix string
+}
+
+// flowCookieName is what the browser keeps flowID's state under: the API's
+// own name, with the prefix the origin allows.
+func (h *handler) flowCookieName(flowID string) string {
+	return h.cookiePrefix + FlowCookieName(flowID)
 }
 
 // request is a driver for one request, seeded with the browser's copy of
 // the flow cookie.
 func (h *handler) request(r *http.Request) *Flow {
 	f := *h.flow
-	if c, err := r.Cookie(h.cookie.Name); err == nil {
-		f.Cookie = c.Value
+	f.UserAgent, f.ClientIP = r.UserAgent(), clientIP(r)
+	// A flow's cookie is named after it, so only the flow this request names
+	// can be seeded. A request naming none is starting a new flow.
+	if id := r.URL.Query().Get("flow"); id != "" {
+		if c, err := r.Cookie(h.flowCookieName(id)); err == nil {
+			f.CookieName, f.Cookie = FlowCookieName(id), c.Value
+		}
 	}
 	return &f
+}
+
+// clientIP is the address the browser reached this host from: the first
+// forwarded hop when the host sits behind a proxy, else the peer.
+//
+// shortcut: a client that sets X-Forwarded-For itself is believed, as the
+// API believes this host. Read it from a trusted proxy's own header when one
+// is configured.
+func clientIP(r *http.Request) string {
+	if hop, _, _ := strings.Cut(r.Header.Get("X-Forwarded-For"), ","); strings.TrimSpace(hop) != "" {
+		return strings.TrimSpace(hop)
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // get renders the step of the flow named in the query, resuming it after a
@@ -136,7 +169,7 @@ func (h *handler) post(w http.ResponseWriter, r *http.Request) {
 // other answer hands the rotated flow cookie on.
 func (h *handler) finish(w http.ResponseWriter, r *http.Request, flow *Flow, res *api.FlowResponse, posted bool) {
 	if res.Step.Complete.IsSet() {
-		h.setFlowCookie(w, "", 0)
+		h.setFlowCookie(w, h.flowCookieName(res.ID), "", 0)
 		token, ok := res.HandoffToken.Get()
 		if !ok {
 			// A terminal step with nobody to sign in, such as "no account":
@@ -163,7 +196,12 @@ func (h *handler) finish(w http.ResponseWriter, r *http.Request, flow *Flow, res
 		http.Redirect(w, r, cmp.Or(optURL(res.RedirectURI), optURL(res.Step.RedirectURL), h.cfg.PostSignInURL, "/"), http.StatusSeeOther)
 		return
 	}
-	h.setFlowCookie(w, flow.Cookie, flow.CookieMaxAge)
+	// Only when the API rotated it: a plain step read re-seals nothing, and
+	// re-sending the browser's own value without the API's Max-Age would
+	// turn it into a cookie that dies with the browser.
+	if name := h.flowCookieName(res.ID); flow.Cookie != "" && flow.Cookie != browserCookie(r, name) {
+		h.setFlowCookie(w, name, flow.Cookie, flow.CookieMaxAge)
+	}
 	if to := optURL(res.Step.RedirectURL); to != "" {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
@@ -201,22 +239,41 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		h.restart(w, r)
 		return
 	}
-	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "path", r.URL.Path)
 	w.Header().Set("Cache-Control", "no-store")
+	// A 4xx is the request's own fault and will fail the same way however
+	// often it is sent: answer in kind, and keep it out of the error log,
+	// which anyone could otherwise fill one malformed POST at a time.
+	if e, ok := errors.AsType[*APIError](err); ok && ClientError(err) {
+		h.log.InfoContext(r.Context(), "login: request refused", "err", err, "path", r.URL.Path)
+		http.Error(w, h.texts.Errors(string(e.Code))[0], e.Status)
+		return
+	}
+	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "path", r.URL.Path)
 	http.Error(w, h.texts.Text("error.sign_in_server.title")+" "+h.texts.Text("error.sign_in_server.body"), http.StatusBadGateway)
 }
 
 // restart drops the flow the browser holds and sends it to a fresh one.
 func (h *handler) restart(w http.ResponseWriter, r *http.Request) {
-	h.setFlowCookie(w, "", 0)
+	if id := r.URL.Query().Get("flow"); id != "" {
+		h.setFlowCookie(w, h.flowCookieName(id), "", 0)
+	}
 	http.Redirect(w, r, h.path, http.StatusSeeOther)
+}
+
+// browserCookie is the value the browser sent under name, or "".
+func browserCookie(r *http.Request, name string) string {
+	if c, err := r.Cookie(name); err == nil {
+		return c.Value
+	}
+	return ""
 }
 
 // setFlowCookie hands the browser its copy of the flow cookie, expiring
 // with the API's; an empty value clears it. Lax, not the API's Strict: a
 // provider's callback sends the browser back here cross-site, with it.
-func (h *handler) setFlowCookie(w http.ResponseWriter, value string, maxAge int) {
+func (h *handler) setFlowCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	c := *h.cookie
+	c.Name = name
 	c.Value = value
 	c.MaxAge = maxAge
 	if value == "" {

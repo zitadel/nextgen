@@ -97,11 +97,18 @@ browser only in general. The same code runs as `login/example_test.go`
 against a test server. The copy comes in `en`, `de` and `it`
 (`Config.Locale`).
 
-A sign-in provider's button sends the browser to the provider, but the
-sign-in cannot complete yet: the API binds the attempt to the browser with a
-cookie of its own, which lands on this server instead, so the provider's
-callback does not find it. That needs a same-origin callback proxy, which this
-package does not have.
+A step's sign-in providers are not offered. The redirect to the provider
+works, but the API binds the attempt to the browser with a cookie of its own,
+which lands on this server instead, so the provider's callback does not find
+it and a successful external sign-in ends on the host's 404. That needs a
+same-origin callback proxy, which this package does not have; `Flow.SubmitSSO`
+is there for a host that builds one.
+
+Signing up costs this server a little CPU. The API gates any submission that
+creates a user with a proof of work, which the browser widget solves in the
+visitor's browser; with no browser to spend, the driver solves it here, in a
+fraction of a second. That makes the gate a weaker signal against bots than it
+is in the widget.
 
 The client is generated from the OpenAPI source in
 [`apps/api/api/openapi`](../../apps/api/api/openapi) by `turbo run generate
