@@ -171,6 +171,30 @@ export abstract class AbstractSanityCheck implements SanityCheck {
   }
 }
 
+/**
+ * Runs one check and reports it, so a check that throws fails on its own row
+ * instead of stopping every other check. Only a Ctrl-C is passed on.
+ *
+ * @param check - The check to run.
+ * @param ctx - The project to inspect.
+ * @returns What the check reported, or a `fail` with the error's message.
+ * @throws The cancellation, when the run was interrupted.
+ */
+export async function outcomeOf(check: SanityCheck, ctx: CheckContext): Promise<CheckOutcome> {
+  try {
+    return await check.run(ctx);
+  } catch (error) {
+    if (error instanceof ZitadelError && error.code === "E_CANCELLED") {
+      throw error;
+    }
+    return {
+      name: check.name,
+      status: "fail",
+      message: errorMessage(error),
+    };
+  }
+}
+
 /** A read that found no file: named by the check's own path, not the system's error and absolute path. */
 function isMissingFile(error: unknown): boolean {
   return error instanceof Error && (error as NodeJS.ErrnoException).code === "ENOENT";

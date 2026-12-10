@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -23,7 +22,7 @@ export class SvelteScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "svelte-ts"],
       cwd,
     );
-    await rm(join(cwd, "src/App.svelte"), { force: true });
-    await rm(join(cwd, "src/lib/Counter.svelte"), { force: true });
+    await Folder.of(cwd).remove("src/App.svelte", { force: true });
+    await Folder.of(cwd).remove("src/lib/Counter.svelte", { force: true });
   }
 }

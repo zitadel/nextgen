@@ -1365,7 +1365,7 @@ type CreateUserParams struct {
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// `queryTeams` (`POST /teams/query`) lists. The team must be active, or the request answers `400`.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
 	// and the created user stays self-owned unless `lifecycle_owner_team_id` names a team. The owning team

@@ -1,10 +1,11 @@
-import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import Eject from "@/cli/commands/eject";
 import { it } from "@tests/fixtures";
+import { scratchDir } from "@tests/fixtures/scratch";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { type Answer, answering } from "@tests/helpers/keyboard";
@@ -283,6 +284,31 @@ describe("eject command", () => {
     expect(readme).toContain("My notes.");
     expect(readme).not.toContain("zitadel:guidance");
     expect(readme).not.toContain("Authentication (Zitadel)");
+  });
+
+  it("succeeds when a guidance file may not be read", async ({ dir: cwd }) => {
+    await makeManagedProject(cwd);
+    await writeFile(join(cwd, "AGENTS.md"), "# mine\n");
+    await chmod(join(cwd, "AGENTS.md"), 0o000);
+
+    const res = await eject(cwd, ["--force"]);
+
+    expect(res.exitCode).toBe(0);
+  });
+
+  it("removes zitadel.json when a managed file sits behind a link out of the project", async ({
+    dir: cwd,
+  }) => {
+    await makeManagedProject(cwd);
+    const away = await scratchDir("zitadel-eject-");
+    await mkdir(join(away, "login"), { recursive: true });
+    await writeFile(join(away, "login/page.tsx"), `${ManagedFile.MARKER}\n`);
+    await rm(join(cwd, "app"), { recursive: true, force: true });
+    await symlink(away, join(cwd, "app"));
+
+    await eject(cwd, ["--force"]);
+
+    expect(await exists(join(cwd, "zitadel.json"))).toBe(false);
   });
 
   it("surfaces in-place config edits as manual steps for edit-based frameworks", async ({

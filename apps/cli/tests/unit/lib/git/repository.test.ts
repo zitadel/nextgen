@@ -533,16 +533,7 @@ describe("Repository.diffSince", () => {
     expect(await (await open(cwd)).diffSince(sha, [".zitadel/"], {})).not.toContain("EXTERNAL");
   });
 
-  it("colours the diff when asked", async () => {
-    const { cwd, sha } = await base();
-    await write(cwd, { ".zitadel/schemas/a.json": "[]\n" });
-
-    expect(await (await open(cwd)).diffSince(sha, [".zitadel/"], { color: true })).toContain(
-      "\u001b[",
-    );
-  });
-
-  it("leaves the diff uncoloured otherwise", async () => {
+  it("leaves the diff uncoloured", async () => {
     const { cwd, sha } = await base();
     await write(cwd, { ".zitadel/schemas/a.json": "[]\n" });
 

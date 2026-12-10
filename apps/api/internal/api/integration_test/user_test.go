@@ -346,6 +346,11 @@ func TestCreateUser_LifecycleOwner(t *testing.T) {
 	late := create(t, "testcreateuser.lifecycleowner.late@example.com", api.CreateUserParams{LifecycleOwnerTeamID: ownedBy})
 	require.IsType(t, &api.CreateUserBadRequest{}, late, helpers.MustMarshal(t, late))
 	assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), late.(*api.CreateUserBadRequest).Code)
+
+	// Nor does it take on a new member.
+	member := create(t, "testcreateuser.lifecycleowner.latemember@example.com", api.CreateUserParams{TeamID: ownedBy})
+	require.IsType(t, &api.CreateUserBadRequest{}, member, helpers.MustMarshal(t, member))
+	assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), member.(*api.CreateUserBadRequest).Code)
 }
 
 func TestDeleteUser(t *testing.T) {

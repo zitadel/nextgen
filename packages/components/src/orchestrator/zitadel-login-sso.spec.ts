@@ -234,6 +234,29 @@ describe("<zitadel-login> with identity providers", () => {
     expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
   });
 
+  it("does not leave for the provider when removed before the provider answers", async () => {
+    const element = await mountLogin();
+    const atom = providerAtom(element);
+    await atom.updateComplete;
+    const redirects: CustomEvent[] = [];
+    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
+    const stepped = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+
+    const navigations = await withStubbedNavigation(async () => {
+      atom.shadowRoot
+        ?.querySelectorAll("zl-button")[0]
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      element.remove();
+      await stepped;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+
+    expect(navigations).toEqual([]);
+    expect(redirects).toHaveLength(0);
+  });
+
   it("emits zitadel-flow-redirect rather than flow-complete on the way out", async () => {
     // A host listening for completion must not treat leaving for the provider
     // as a finished sign-in: the flow resumes at the callback.

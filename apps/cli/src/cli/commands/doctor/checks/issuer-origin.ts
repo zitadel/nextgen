@@ -1,5 +1,4 @@
 import { configuredIssuer } from "@/cli/commands/doctor/patch-context";
-import { ZitadelRuntime } from "@/lib/server";
 import {
   createZitadelClient,
   DeploymentService,
@@ -13,6 +12,7 @@ import { warnings } from "@/lib/ui";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type ProjectSecret } from "@/lib/project";
+import { LocalRuntime } from "@/lib/server";
 
 /** What {@link inspect} found: a pass, or the preview issuer `fix` makes primary. */
 type Finding =
@@ -145,7 +145,7 @@ async function inspect(cwd: string, signal: AbortSignal): Promise<Finding> {
     .then(async (secret) => {
       return {
         secret,
-        server: (await Project.at(cwd).config()).server ?? ZitadelRuntime.DEFAULT,
+        server: await LocalRuntime.addressFor(cwd, await Project.at(cwd).server()),
       };
     })
     .catch(() => {

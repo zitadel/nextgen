@@ -45,3 +45,22 @@ func resourceAttributes(serviceName, serviceVersion, release, commit string) []a
 	}
 	return attributes
 }
+
+// MetricResource is res without service.version, the resource metrics are
+// exported with. A backend such as Datadog makes the version a tag of every
+// metric, so each deployment would start a new series of every instrument:
+// with one version per commit, previews alone made it ~95% of the series.
+// Spans and logs keep the version, which is where a backend compares one
+// deployment with the one before it.
+func MetricResource(res *resource.Resource) *resource.Resource {
+	if res == nil {
+		return nil
+	}
+	kept := make([]attribute.KeyValue, 0, res.Len())
+	for _, kv := range res.Attributes() {
+		if kv.Key != semconv.ServiceVersionKey {
+			kept = append(kept, kv)
+		}
+	}
+	return resource.NewWithAttributes(res.SchemaURL(), kept...)
+}

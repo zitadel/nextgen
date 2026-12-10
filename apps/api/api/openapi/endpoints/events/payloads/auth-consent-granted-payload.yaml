@@ -1,0 +1,16 @@
+title: AuthConsentGrantedPayload
+type: object
+description: |
+  Payload for `auth.consent.granted` events. The event's `client_id` names the
+  app the person answered, and `user_id` the person.
+properties:
+  scopes:
+    type: array
+    items:
+      type: string
+    description: The scopes the consent grants, remembered for the next request.
+  declined:
+    type: array
+    items:
+      type: string
+    description: The scopes the person declined, remembered as declined.

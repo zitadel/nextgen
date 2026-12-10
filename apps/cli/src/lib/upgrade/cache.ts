@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
+
+import { File, Folder } from "@/lib/folder";
 
 /**
  * One remembered answer, kept so a caller can tell how old it is and what it said
@@ -138,14 +138,12 @@ export class Cache {
    * @param file - Where entries are kept.
    */
   private async persist(file: string): Promise<void> {
-    const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
     try {
       const entries = await this.load();
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(temporary, `${JSON.stringify(entries)}\n`);
-      await rename(temporary, file);
+      const folder = await Folder.create(dirname(file));
+      await folder.writeText(basename(file), `${JSON.stringify(entries)}\n`, { atomic: true });
     } catch {
-      await rm(temporary, { force: true }).catch(() => undefined);
+      // The cache is only an optimisation: a file that cannot be written costs one more question.
     }
   }
 
@@ -171,7 +169,7 @@ export class Cache {
       return {};
     }
     try {
-      const parsed: unknown = JSON.parse(await readFile(this.file, "utf8"));
+      const parsed: unknown = JSON.parse((await File.of(this.file).readIfExists()) ?? "");
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
         return {};
       }

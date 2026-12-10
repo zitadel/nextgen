@@ -125,9 +125,7 @@ type authzAssignmentStatements struct{ statement }
 
 func newAuthzAssignmentStatements(client queryExecutor) authzAssignmentStatements {
 	return authzAssignmentStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

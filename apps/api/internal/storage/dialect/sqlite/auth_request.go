@@ -29,7 +29,7 @@ const (
 type authRequestStatements struct{ statement }
 
 func newAuthRequestStatements(client queryExecutor) authRequestStatements {
-	return authRequestStatements{statement: statement{client: client}}
+	return authRequestStatements{client: client}
 }
 
 // CreateAuthRequest implements [service.AuthRequestStatements].
