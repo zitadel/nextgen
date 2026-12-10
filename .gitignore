@@ -36,11 +36,11 @@ __debug_bin*
 .kreya/
 
 # Local agent workspace metadata (Nx writes these on update; not project-owned)
-.claude/*
+**/.claude/*
 # Committed: the Code Review rubric REVIEW.md includes.
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/ponytail-review/
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/ponytail-review/
 .codex/
 .opencode/
 opencode.json
