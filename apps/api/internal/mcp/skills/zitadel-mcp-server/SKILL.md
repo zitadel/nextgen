@@ -248,14 +248,34 @@ sequenceDiagram
    users already linked, and answers `404 vouch.user_unknown` otherwise),
    optionally `schema` (the user schema a created user follows; the
    flow's by default). Only an application of the login config vouches.
-2. In the app's server, when a sign-in flow starts on its own page and the
-   app has a signed-in user, call `POST /api/v1/flows/{flow_id}/vouch` with
-   HTTP Basic as the vouching client, the browser's `_zflow_{flow_id}`
-   cookie, and `{"user": {"id": "<the app's id>", "email": "…", "name":
-   "…"}}`. `id` is required (at most 255 bytes); `email` and `name` fill the
-   schema's `email` and `name` when a user is created, and are ignored
-   otherwise. The answer is the flow response the browser continues with,
-   plus `vouch: {user_id, created}`; hand the browser its `Set-Cookie`.
+2. In the app's server, give the SDK's sign-in proxy a `vouch` callback
+   that returns the app's signed-in user, `{ id, email?, name? }`, or
+   `null`, and the vouching client's credentials, `clientId` and
+   `clientSecret` (defaults `ZITADEL_CLIENT_ID` and
+   `ZITADEL_CLIENT_SECRET`; keep the secret in the server's environment):
+
+   ```ts
+   // the options of the SDK's proxy: zitadelMiddleware, createZitadelHandle, …
+   {
+     vouch: async (request) => {
+       const me = await getSessionUser(request); // the app's own session
+       return me ? { id: me.id, email: me.email, name: me.name } : null;
+     },
+   }
+   ```
+
+   The proxy then vouches on the widget's own `POST /flows` from the app's
+   pages; for `null`, an unknown user under `link_only`, a taken email or
+   any failure the person signs in as usual. With the Nuxt module, answer
+   the `zitadel:vouch` Nitro hook in a server plugin instead
+   (`answer.user = …`) and set `NUXT_ZITADEL_CLIENT_ID` and
+   `NUXT_ZITADEL_CLIENT_SECRET`. `id` is required (at most 255 bytes);
+   `email` and `name` fill the schema's `email` and `name` when a user is
+   created, and are ignored otherwise. Without a server SDK, call
+   `POST /api/v1/flows/{flow_id}/vouch` yourself with HTTP Basic as the
+   client, the browser's `_zflow_{flow_id}` cookie and
+   `{"user": {"id": "…"}}`, and hand the browser the answer and its
+   `Set-Cookie`.
 3. In the MCP server, `caller.appUserId` is the app's id of the user (the
    token's `app_sub`) on tokens for this application's APIs; `caller.userId`
    stays Zitadel's, which decisions compare.
@@ -263,11 +283,11 @@ sequenceDiagram
 Answers to expect: `409 vouch.email_taken` when another user holds the email
 (vouching never merges accounts: let the person sign in as usual), `404
 flow.not_found` for a flow that is finished, is not a sign-in or sign-up,
-started off the project's origins, or was called without its cookie, `403 vouch.not_allowed` for a client
-`vouch.clients` does not name, `401 vouch.client_unauthorized` for a wrong
-secret. A vouch signs in and nothing more: an approval still needs a fresh
-passkey or SSO sign-in, and a vouch stands for one credential only: a
-login config that asks for a second one answers with the step that asks
-for it. The
-user's identity links (`listUserIdentityLinks`) show the link with `source`
+started off the project's origins, or was called without its cookie, `403
+vouch.not_allowed` for a client `vouch.clients` does not name, `401
+vouch.client_unauthorized` for a wrong secret (the SDK logs these two on
+the app's server log). A vouch signs in and nothing more: an approval still
+needs a fresh passkey or SSO sign-in, and a vouch stands for one credential
+only: a login config that asks for a second one answers with the step that
+asks for it. The user's identity links (`listUserIdentityLinks`) show the link with `source`
 `app:<application slug>`.

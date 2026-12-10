@@ -1686,4 +1686,245 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(calls[0]?.url).toBe(`http://localhost:4000/api/v1/sessions/me?project_id=${PROJECT}`);
     });
   });
+
+  describe("vouching", () => {
+    /** The flow `POST /flows` starts, and the cookie that holds it. */
+    const FLOW = "flow_1";
+    const FLOW_COOKIE = `_zflow_${FLOW}=sealed-start; Path=/; Max-Age=600; HttpOnly; SameSite=Strict`;
+    /** The cookie the vouch leaves: cleared, as for any flow that finished. */
+    const FLOW_DONE = `_zflow_${FLOW}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`;
+    /** An older flow's cookie that the start clears. */
+    const OLDER_CLEARED = "_zflow_flow_0=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict";
+    const STARTED = { id: FLOW, step: { name: "identifier", purpose: "login" } };
+    const VOUCHED = {
+      id: FLOW,
+      step: { name: "done", complete: "show" },
+      handoff_token: "handoff",
+      vouch: { user_id: "user_1", created: true },
+    };
+    const CLIENT: ServeOptions = { clientId: "web", clientSecret: "web-secret" };
+    /** The browser's own request to the widget's start, from a page of the app. */
+    const FROM_APP = { "sec-fetch-site": "same-origin", cookie: "app_session=ana" };
+
+    interface Call {
+      readonly url: string;
+      readonly method: string;
+      readonly headers: Headers;
+      readonly body: string;
+    }
+
+    /**
+     * Answers `POST /flows` with `started` and `POST /flows/{id}/vouch` with `vouched`, and
+     * records every call.
+     */
+    function backend(
+      vouched: () => Response = () =>
+        Response.json(VOUCHED, { headers: [["set-cookie", FLOW_DONE]] }),
+      started: () => Response = () =>
+        Response.json(STARTED, {
+          status: 201,
+          headers: [
+            ["set-cookie", FLOW_COOKIE],
+            ["set-cookie", OLDER_CLEARED],
+          ],
+        }),
+    ): Call[] {
+      const calls: Call[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string | URL, init?: RequestInit) => {
+          const call = {
+            url: String(url),
+            method: init?.method ?? "GET",
+            headers: new Headers(init?.headers),
+            body: typeof init?.body === "string" ? init.body : "",
+          };
+          calls.push(call);
+          return new URL(call.url).pathname.endsWith("/vouch") ? vouched() : started();
+        }),
+      );
+      return calls;
+    }
+
+    beforeEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    });
+
+    it("signs in the user the app's session names, on the flow the widget starts", async () => {
+      const calls = backend();
+      const seen: Request[] = [];
+      const vouch = vi.fn(async (request: Request) => {
+        seen.push(request);
+        return { id: "u_8812", email: "ana@example.com", name: "Ana Lima" };
+      });
+
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, ...CLIENT, vouch },
+      );
+
+      expect(served.status).toBe(200);
+      expect(JSON.parse(served.body)).toEqual(VOUCHED);
+      // The app reads its own session from the browser's request.
+      expect(seen[0]?.headers.get("cookie")).toContain("app_session=ana");
+      const call = calls[1];
+      expect(call?.method).toBe("POST");
+      expect(call?.url).toBe(`http://localhost:4000/api/v1/flows/${FLOW}/vouch`);
+      expect(call?.headers.get("authorization")).toBe(`Basic ${btoa("web:web-secret")}`);
+      // The flow's cookie alone binds the call to this browser's flow.
+      expect(call?.headers.get("cookie")).toBe(`_zflow_${FLOW}=sealed-start`);
+      expect(JSON.parse(call?.body ?? "")).toEqual({
+        user: { id: "u_8812", email: "ana@example.com", name: "Ana Lima" },
+      });
+      // The start's flow cookie gives way to the vouch's; an older flow's clear stays.
+      const setCookies = served.headers.getSetCookie();
+      expect(setCookies).toContain(FLOW_DONE);
+      expect(setCookies).toContain(OLDER_CLEARED);
+      expect(setCookies).not.toContain(FLOW_COOKIE);
+      expect(served.headers.get("authorization")).toBeNull();
+    });
+
+    it("reads the client from ZITADEL_CLIENT_ID and ZITADEL_CLIENT_SECRET", async () => {
+      vi.stubEnv("ZITADEL_CLIENT_ID", "env-web");
+      vi.stubEnv("ZITADEL_CLIENT_SECRET", "env-secret");
+      const calls = backend();
+
+      await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, vouch: () => ({ id: "u_8812" }) },
+      );
+
+      expect(calls[1]?.headers.get("authorization")).toBe(`Basic ${btoa("env-web:env-secret")}`);
+    });
+
+    it("hands back the start when no one is signed in to the app", async () => {
+      const calls = backend();
+
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, ...CLIENT, vouch: () => null },
+      );
+
+      expect(served.status).toBe(201);
+      expect(JSON.parse(served.body)).toEqual(STARTED);
+      expect(served.headers.getSetCookie()).toContain(FLOW_COOKIE);
+      expect(calls).toHaveLength(1);
+    });
+
+    it.each([
+      [404, "vouch.user_unknown"],
+      [409, "vouch.email_taken"],
+      [401, "vouch.client_unauthorized"],
+    ])("hands back the start when the server answers %i %s", async (status, code) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      backend(() => Response.json({ code, message: "refused" }, { status }));
+
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, ...CLIENT, vouch: () => ({ id: "u_8812" }) },
+      );
+
+      expect(served.status).toBe(201);
+      expect(JSON.parse(served.body)).toEqual(STARTED);
+      expect(served.headers.getSetCookie()).toContain(FLOW_COOKIE);
+    });
+
+    it("hands back the start when the callback throws", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const calls = backend();
+
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        {
+          ...OPTIONS,
+          ...CLIENT,
+          vouch: () => {
+            throw new Error("session store down");
+          },
+        },
+      );
+
+      expect(served.status).toBe(201);
+      expect(calls).toHaveLength(1);
+      expect(logged).toHaveBeenCalled();
+    });
+
+    it("never vouches for a start another site made the browser send", async () => {
+      const calls = backend();
+      const vouch = vi.fn(() => ({ id: "u_8812" }));
+
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: { ...FROM_APP, "sec-fetch-site": "cross-site" } },
+        { ...OPTIONS, ...CLIENT, vouch },
+      );
+
+      expect(served.status).toBe(201);
+      expect(vouch).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(1);
+    });
+
+    it("does not vouch without the client's credentials", async () => {
+      const calls = backend();
+      const vouch = vi.fn(() => ({ id: "u_8812" }));
+
+      await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, clientId: "web", vouch },
+      );
+
+      expect(vouch).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(1);
+    });
+
+    it("does not vouch on a flow that is not a sign-in, or that already finished", async () => {
+      const vouch = vi.fn(() => ({ id: "u_8812" }));
+      for (const step of [
+        { name: "reauth", purpose: "reauth" },
+        { name: "done", purpose: "login", complete: "show" },
+      ]) {
+        const calls = backend(undefined, () =>
+          Response.json(
+            { id: FLOW, step },
+            { status: 201, headers: [["set-cookie", FLOW_COOKIE]] },
+          ),
+        );
+
+        const served = await serve(
+          `${ORIGIN}/__nextgen/api/v1/flows`,
+          { method: "POST", headers: FROM_APP },
+          { ...OPTIONS, ...CLIENT, vouch },
+        );
+
+        expect(served.status).toBe(201);
+        expect(calls).toHaveLength(1);
+      }
+      expect(vouch).not.toHaveBeenCalled();
+    });
+
+    it("does not vouch on any other call through the proxy", async () => {
+      const calls = backend();
+      const vouch = vi.fn(() => ({ id: "u_8812" }));
+
+      await serve(
+        `${ORIGIN}/__nextgen/api/v1/flows/${FLOW}/submit`,
+        { method: "POST", headers: FROM_APP },
+        { ...OPTIONS, ...CLIENT, vouch },
+      );
+
+      expect(vouch).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(1);
+    });
+  });
 }

@@ -4,11 +4,13 @@ import type {
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
   ZitadelServerConnection,
+  ZitadelVouch,
+  ZitadelVouchedUser,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import type { EventHandler, H3Event } from "h3";
 
-import { useRuntimeConfig } from "#imports";
+import { useNitroApp, useRuntimeConfig } from "#imports";
 import {
   HOP_BY_HOP,
   INTERNAL_HEADERS,
@@ -22,6 +24,7 @@ import {
   requiresProjectSecret,
   resolveSession,
   serializeSessionCookie,
+  vouchCreatedFlow,
 } from "@zitadel/sdk-core/middleware";
 import {
   defineEventHandler,
@@ -39,7 +42,7 @@ import {
   toWebRequest,
 } from "h3";
 
-import { resolveProjectSecret, resolveUrl } from "../lib/settings";
+import { resolveProjectSecret, resolveUrl, resolveVouchClient } from "../lib/settings";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -49,6 +52,49 @@ import { resolveProjectSecret, resolveUrl } from "../lib/settings";
  */
 const PROCESS_ENV: Record<string, string | undefined> =
   typeof process !== "undefined" && process.env ? process.env : {};
+
+/**
+ * What a `zitadel:vouch` hook fills in: the user that the app's own session names.
+ *
+ * A Nitro plugin of the app sets `user` to vouch for that user, and leaves it `null` when no one
+ * is signed in to the app. See the `vouch` option of {@link createZitadelMiddleware}.
+ *
+ * @example
+ * ```ts
+ * // server/plugins/zitadel-vouch.ts
+ * export default defineNitroPlugin((nitroApp) => {
+ *   nitroApp.hooks.hook("zitadel:vouch", async (event, answer) => {
+ *     const me = await getSessionUser(event); // the app's own session
+ *     answer.user = me ? { id: me.id, email: me.email, name: me.name } : null;
+ *   });
+ * });
+ * ```
+ */
+export interface ZitadelVouchAnswer {
+  /**
+   * The user the app vouches for, or `null` when no one is signed in to the app.
+   *
+   * @defaultValue null
+   */
+  user: ZitadelVouchedUser | null | undefined;
+}
+
+/**
+ * Asks the app's `zitadel:vouch` Nitro hooks who is signed in to the app.
+ *
+ * The module's middleware takes its options from the runtime config, which holds no function, so
+ * a Nuxt app answers through this hook instead of the `vouch` option.
+ *
+ * @param event - The current H3 event, which the hooks read the app's session from.
+ * @returns The callback that the proxy calls.
+ */
+function vouchHook(event: H3Event): ZitadelVouch {
+  return async () => {
+    const answer: ZitadelVouchAnswer = { user: null };
+    await useNitroApp().hooks.callHook("zitadel:vouch", event, answer);
+    return answer.user;
+  };
+}
 
 declare module "h3" {
   interface H3EventContext {
@@ -246,6 +292,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
         projectId,
         proxyTimeoutMs,
         options.projectSecret,
+        options,
       );
     }
 
@@ -287,6 +334,8 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  *   aborted.
  * @param projectSecretOption - The `projectSecret` option, which wins over the runtime config and
  *   the environment, or `undefined` when none is set.
+ * @param options - The middleware options, for the `vouch` callback and the client it vouches
+ *   with, which win over the `zitadel:vouch` hook, the runtime config and the environment.
  * @returns The upstream response body stream.
  */
 async function proxyRequest(
@@ -297,6 +346,7 @@ async function proxyRequest(
   projectId: string | undefined,
   proxyTimeoutMs: number,
   projectSecretOption: string | undefined,
+  options: ZitadelMiddlewareOptions,
 ): Promise<ReadableStream<Uint8Array> | null> {
   const suffix = route.path;
   const target = `${joinURL(authUrl, suffix)}${url.search}`;
@@ -346,13 +396,30 @@ async function proxyRequest(
     }
   }
 
-  const upstream = await fetch(target, {
-    method,
-    headers: upstreamHeaders,
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(proxyTimeoutMs),
-  });
+  const upstream = await vouchCreatedFlow(
+    await fetch(target, {
+      method,
+      headers: upstreamHeaders,
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(proxyTimeoutMs),
+    }),
+    {
+      method,
+      path: suffix,
+      requestUrl: url,
+      requestHeaders: Object.entries(getRequestHeaders(event)).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+      upstreamHeaders,
+      target,
+      timeoutMs: proxyTimeoutMs,
+    },
+    {
+      vouch: options.vouch ?? vouchHook(event),
+      ...resolveVouchClient(useRuntimeConfig().zitadel, options),
+    },
+  );
 
   // Build a web-standard Response with filtered headers. This is the
   // canonical representation — we write it to the h3 event at the end.

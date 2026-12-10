@@ -16,7 +16,8 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
 import { createZitadelMiddleware, getAuth } from "../../runtime/server/middleware";
-import { setRuntimeConfig } from "../stubs/nuxt-imports";
+import type { ZitadelVouchAnswer } from "../../runtime/server/middleware";
+import { hookNitro, setRuntimeConfig } from "../stubs/nuxt-imports";
 
 // Each case starts from an app that sets no runtime config.
 beforeEach(() => {
@@ -402,5 +403,74 @@ describe("a login redirect", () => {
     expect(served.headers.get("location")).toBe(
       "http://localhost:3000/login?next=%2Fadmin%2Fusers%3Ftab%3Dopen",
     );
+  });
+});
+
+describe("the zitadel:vouch hook", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("vouches for the user a Nitro plugin names, with the client from the runtime config", async () => {
+    setRuntimeConfig({ zitadel: { clientId: "web", clientSecret: "web-secret" } });
+    const calls: { url: string; headers: Headers }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url: String(url), headers: new Headers(init?.headers) });
+        return String(url).endsWith("/vouch")
+          ? Response.json({ id: "flow_1", step: { name: "done", complete: "show" } })
+          : Response.json(
+              { id: "flow_1", step: { name: "identifier", purpose: "login" } },
+              { status: 201, headers: [["set-cookie", "_zflow_flow_1=sealed; Path=/"]] },
+            );
+      }),
+    );
+    const events: H3Event[] = [];
+    const unhook = hookNitro("zitadel:vouch", (event, answer) => {
+      events.push(event as H3Event);
+      (answer as ZitadelVouchAnswer).user = { id: "u_8812" };
+    });
+
+    try {
+      const served = await serve(
+        "http://localhost:3000/__nextgen/api/v1/flows",
+        { method: "POST", headers: { "sec-fetch-site": "same-origin" } },
+        { url: "http://localhost:4000", projectId: "project" },
+      );
+
+      expect(served.status).toBe(200);
+      expect(events).toHaveLength(1);
+      expect(calls[1]?.headers.get("authorization")).toBe(`Basic ${btoa("web:web-secret")}`);
+    } finally {
+      unhook();
+    }
+  });
+
+  it("is not asked when the vouch option answers", async () => {
+    setRuntimeConfig({ zitadel: { clientId: "web", clientSecret: "web-secret" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          { id: "flow_1", step: { name: "identifier", purpose: "login" } },
+          { status: 201, headers: [["set-cookie", "_zflow_flow_1=sealed; Path=/"]] },
+        ),
+      ),
+    );
+    const hook = vi.fn();
+    const unhook = hookNitro("zitadel:vouch", hook);
+
+    try {
+      await serve(
+        "http://localhost:3000/__nextgen/api/v1/flows",
+        { method: "POST", headers: { "sec-fetch-site": "same-origin" } },
+        { url: "http://localhost:4000", projectId: "project", vouch: () => null },
+      );
+    } finally {
+      unhook();
+    }
+
+    expect(hook).not.toHaveBeenCalled();
   });
 });

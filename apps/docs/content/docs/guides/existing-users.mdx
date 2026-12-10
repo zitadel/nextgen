@@ -3,6 +3,8 @@ title: Bring your existing users
 description: Move an app's users from Clerk, Auth0, Supabase, Firebase, Cognito or your own table into Zitadel, with their passwords where the old provider gives the hashes.
 ---
 
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
 Your app already has users, signed up with another provider or with your own table. You bring them into the project once, and they sign in as before: with their old password when the old provider gives you its password hashes, and through your app otherwise.
 
 Ask your agent in plain words, such as "Bring our Supabase users into Zitadel". It reads the server's `zitadel-bring-users` skill, which holds a recipe per provider. The sections below name the operations it calls, so you can check its work or call them yourself.
@@ -134,20 +136,77 @@ Only an application of the login config can vouch. A registered application with
 
 ### Vouch from your server
 
-While a sign-in flow runs on your page, your server calls `vouchFlow` with your own user. It authenticates with HTTP Basic as the vouching client and forwards the browser's flow cookie, `_zflow_<flow_id>`:
+The server SDK's sign-in proxy vouches for you. Give it a `vouch` function that returns your app's signed-in user, or `null`, and the vouching client's ID and secret. The client defaults to `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`; keep the secret in your server's environment, never in the build.
 
-```sh
-curl -X POST "$ZITADEL/api/v1/flows/$FLOW_ID/vouch" \
-  -u "shop-web:$SHOP_WEB_SECRET" \
-  -H "Cookie: _zflow_$FLOW_ID=$FLOW_COOKIE" \
-  -H "Content-Type: application/json" \
-  -d '{"user": {"id": "cus_8812", "email": "ana@example.com", "name": "Ana Lima"}}'
-```
+<Tabs groupId="server-sdk" items={["Next.js", "SvelteKit", "Nuxt", "Without an SDK"]}>
+  <Tab>
+    ```ts
+    // proxy.ts
+    import { zitadelMiddleware } from "@zitadel/sdk-next/middleware";
+    import type { NextRequest } from "next/server";
 
-- `user.id` is your app's id of the user. It is required and at most 255 bytes.
+    import { getSessionUser } from "./lib/session"; // your app's own session
+
+    export function proxy(req: NextRequest) {
+      return zitadelMiddleware(req, {
+        protectedRoutes: ["/account*"],
+        vouch: async (request) => {
+          const me = await getSessionUser(request);
+          return me ? { id: me.id, email: me.email, name: me.name } : null;
+        },
+      });
+    }
+    ```
+  </Tab>
+  <Tab>
+    ```ts
+    // src/hooks.server.ts
+    import { createZitadelHandle } from "@zitadel/sdk-sveltekit/server";
+
+    import { getSessionUser } from "$lib/session"; // your app's own session
+
+    export const handle = createZitadelHandle({
+      vouch: async (request) => {
+        const me = await getSessionUser(request);
+        return me ? { id: me.id, email: me.email, name: me.name } : null;
+      },
+    });
+    ```
+  </Tab>
+  <Tab>
+    The module's options live in the runtime config, which holds no function, so answer the `zitadel:vouch` hook in a server plugin. Set `NUXT_ZITADEL_CLIENT_ID` and `NUXT_ZITADEL_CLIENT_SECRET` (or `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`) in the server's environment.
+
+    ```ts
+    // server/plugins/zitadel-vouch.ts
+    export default defineNitroPlugin((nitroApp) => {
+      nitroApp.hooks.hook("zitadel:vouch", async (event, answer) => {
+        const me = await getSessionUser(event); // your app's own session
+        answer.user = me ? { id: me.id, email: me.email, name: me.name } : null;
+      });
+    });
+    ```
+  </Tab>
+  <Tab>
+    While a sign-in flow runs on your page, call `vouchFlow` with your own user. Authenticate with HTTP Basic as the vouching client and forward the browser's flow cookie, `_zflow_<flow_id>`:
+
+    ```sh
+    curl -X POST "$ZITADEL/api/v1/flows/$FLOW_ID/vouch" \
+      -u "shop-web:$SHOP_WEB_SECRET" \
+      -H "Cookie: _zflow_$FLOW_ID=$FLOW_COOKIE" \
+      -H "Content-Type: application/json" \
+      -d '{"user": {"id": "cus_8812", "email": "ana@example.com", "name": "Ana Lima"}}'
+    ```
+
+    The answer is the flow response the browser continues with, plus `vouch.user_id` and `vouch.created`. Pass it and its `Set-Cookie` header on to the browser.
+  </Tab>
+</Tabs>
+
+Solid Start's `createZitadelMiddleware`, TanStack Start's `handleZitadelRequest` and Qwik's `createZitadelOnRequest` take the same `vouch`, `clientId` and `clientSecret` options.
+
+- `id` is your app's ID of the user. It is required and at most 255 bytes.
 - `email` and `name` fill the schema's `email` and `name` attributes when a user is created. They are ignored for a linked user.
 
-The answer is the flow response the browser continues with, plus `vouch.user_id` and `vouch.created`. Pass its `Set-Cookie` header on to the browser. For your own app, the flow ends signed in. For a third-party client such as Claude, the person still sees the consent screen.
+The proxy vouches when the widget on one of your own pages starts a sign-in, and never for a request another site made the browser send. For your own app, the flow ends signed in. For a third-party client such as Claude, the person still sees the consent screen. When your function returns `null`, when Zitadel does not know the user under `link_only`, when the email is taken, and on any failure, the person signs in as usual. A wrong secret or a client that `vouch.clients` does not name is logged on your server's log.
 
 ### Read your ID in the MCP server
 
