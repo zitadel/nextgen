@@ -638,11 +638,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	decisionTokens := service.NewProjectDecisionTokens(keyService, serviceDBPool)
+	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's own authorization model (on-ramp.md §5): relations are
+	// checked by the project's clients, as decisions are asked, and by the
+	// rules of its decisions with allowed().
+	authorizationService := service.NewAuthorizationService(serviceDBPool, liveConfig.Live, decisionDirectory, decisionTokens, decisionDirectory)
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
 		decisionTokens,
 		service.NewDecisionReceipts(keyService, func(projectID string) string {
 			return oauth.BackChannelIssuer(receiptBase, projectID)
-		}))
+		}),
+		authorizationService)
 	approvalService := service.NewApprovalService(serviceDBPool, cfg.Platform.ResolvedProjectID(),
 		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
 		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() },
@@ -655,11 +661,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if cfg.OAuth.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 		platformIssuer = oauth.PlatformIssuer(receiptBase)
 	}
-
-	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
-	// A project's own authorization model (on-ramp.md §5): relations are
-	// checked by the project's clients, as decisions are asked.
-	authorizationService := service.NewAuthorizationService(serviceDBPool, liveConfig.Live, decisionDirectory, decisionTokens, decisionDirectory)
 
 	pinger.Start()
 	defer pinger.Close()

@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -214,6 +215,108 @@ func TestCustomerAuthorizationModel(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Equal(t, shopModel, body["model"])
 		assert.Equal(t, 3, eventCount(t, domain.EventTypeAuthzModelUpdated))
+	})
+}
+
+// TestAllowedInDecision is allowed(relation, object) in an action's rules
+// over HTTP (on-ramp.md §5, "In decisions"): the one decision call checks the
+// caller's relations in the project's model and records each check in its
+// event; a check the model cannot answer fails the call, never the rule.
+func TestAllowedInDecision(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	deployRefundShopWith(t, f.project.ID, []any{
+		map[string]any{"name": "blocked", "when": `allowed("blocked", resource)`, "decide": "deny"},
+		map[string]any{"name": "holder", "when": `allowed("can_refund", "order:" + context.order_id) && context.amount <= 500`, "decide": "allow"},
+		map[string]any{"name": "rest", "decide": "deny"},
+	})
+	secret := f.client.Token()
+	project := "?project_id=" + f.project.ID
+	agentAccess := refundAgentToken(t, f)
+
+	decide := func(t *testing.T, orderID string, amount int) (int, map[string]any) {
+		t.Helper()
+		return refundCall(t, http.MethodPost, "/decisions", refundBackend, refundBackendKey, map[string]any{
+			"token": agentAccess, "api": refundAPI, "action": "refund.create",
+			"context":  map[string]any{"amount": amount, "order_id": orderID},
+			"resource": "order:" + orderID,
+		})
+	}
+	relationsOf := func(t *testing.T, decisionID string) []any {
+		t.Helper()
+		events, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), &database.ListOptions[domain.EventField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.EventFieldProjectID), f.project.ID),
+				database.Equal(database.Col(domain.EventFieldEntityID), decisionID),
+			),
+		})
+		require.NoError(t, err)
+		require.Len(t, events.Items, 1)
+		var payload map[string]any
+		require.NoError(t, json.Unmarshal(events.Items[0].Payload, &payload))
+		relations, _ := payload["relations"].([]any)
+		return relations
+	}
+
+	// Without a model, no relation can be checked: the call fails, and no
+	// rule matches by a check that could not be made.
+	status, body := decide(t, "o1", 100)
+	require.Equal(t, http.StatusBadRequest, status, body)
+	assert.Equal(t, "dec.invalid", body["code"], body)
+	assert.Contains(t, fmt.Sprint(body["details"]), "no authorization model", body)
+
+	model := shopModel + `    define blocked: [user, client]
+`
+	status, body = relationCall(t, http.MethodPut, "/login_config"+project, "", secret, map[string]any{
+		"set": map[string]any{"authorization": map[string]any{"model": model}},
+	})
+	require.Equal(t, http.StatusOK, status, body)
+	status, body = relationCall(t, http.MethodPost, "/relations"+project, "", secret, map[string]any{"writes": []any{
+		map[string]any{"object": "order:o1", "relation": "store", "subject": "store:s1"},
+		map[string]any{"object": "order:o2", "relation": "store", "subject": "store:s1"},
+		map[string]any{"object": "store:s1", "relation": "refunder", "subject": "client:" + refundAgent},
+		map[string]any{"object": "order:o2", "relation": "blocked", "subject": "client:" + refundAgent},
+	}})
+	require.Equal(t, http.StatusNoContent, status, body)
+	subject := "client:" + refundAgent
+
+	t.Run("a refunder of the order's store is allowed, and the checks are recorded", func(t *testing.T) {
+		status, decision := decide(t, "o1", 100)
+		require.Equal(t, http.StatusOK, status, decision)
+		assert.Equal(t, "allow", decision["decision"])
+		assert.Equal(t, "holder", decision["rule"])
+		assert.Equal(t, []any{
+			map[string]any{"relation": "blocked", "object": "order:o1", "subject": subject, "allowed": false},
+			map[string]any{"relation": "can_refund", "object": "order:o1", "subject": subject, "allowed": true},
+		}, relationsOf(t, decision["decision_id"].(string)))
+	})
+
+	t.Run("a blocked order is denied by the first rule", func(t *testing.T) {
+		status, decision := decide(t, "o2", 100)
+		require.Equal(t, http.StatusOK, status, decision)
+		assert.Equal(t, "deny", decision["decision"])
+		assert.Equal(t, "blocked", decision["rule"])
+		assert.Equal(t, []any{
+			map[string]any{"relation": "blocked", "object": "order:o2", "subject": subject, "allowed": true},
+		}, relationsOf(t, decision["decision_id"].(string)))
+	})
+
+	t.Run("an order of another store falls through", func(t *testing.T) {
+		status, decision := decide(t, "o3", 100)
+		require.Equal(t, http.StatusOK, status, decision)
+		assert.Equal(t, "deny", decision["decision"])
+		assert.Equal(t, "rest", decision["rule"])
+		assert.Len(t, relationsOf(t, decision["decision_id"].(string)), 2)
+	})
+
+	t.Run("a malformed object fails the call", func(t *testing.T) {
+		status, body := refundCall(t, http.MethodPost, "/decisions", refundBackend, refundBackendKey, map[string]any{
+			"token": agentAccess, "api": refundAPI, "action": "refund.create",
+			"context":  map[string]any{"amount": 100, "order_id": "o1"},
+			"resource": "not an object",
+		})
+		require.Equal(t, http.StatusBadRequest, status, body)
+		assert.Equal(t, "dec.invalid", body["code"], body)
 	})
 }
 

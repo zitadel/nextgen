@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 
 import { packageRoot } from "../../src/paths.ts";
+import { settings } from "./settings.ts";
 
 export interface ShopEnv {
   readonly url: string;
@@ -84,7 +85,9 @@ export async function startShop(env: ShopEnv, results: string): Promise<RunningS
   let browser: Browser | undefined;
   try {
     await waitFor(env.url, child);
-    browser = await chromium.launch();
+    browser = await chromium.launch(
+      settings.chromiumPath ? { executablePath: settings.chromiumPath } : {},
+    );
     const page = await browser.newPage();
     const opened = browser;
     return {

@@ -32,8 +32,8 @@ describe("the on-ramp's host steps", () => {
     const body = importBody(exportedUsers());
     expect(body.source).toBe("shop");
     expect(body.users.map((user) => user.id)).toEqual(["u_8812", "u_8813", "u_8814"]);
+    expect(body.users[1]).not.toHaveProperty("schema");
     expect(body.users[1]).toMatchObject({
-      schema: "default",
       attributes: { email: "ben@example.com", name: "Ben Okafor" },
       email_verified: true,
       password: { encoded_hash: expect.stringMatching(/^\$2a\$10\$/) },

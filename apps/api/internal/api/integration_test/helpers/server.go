@@ -271,7 +271,8 @@ func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
 	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db),
 		service.NewDecisionReceipts(h.EnsureKeyService(t), func(projectID string) string {
 			return oauth.BackChannelIssuer(base, projectID)
-		}))
+		}),
+		h.EnsureAuthorizationService(t))
 }
 
 // EnsureAuthorizationService is the production server's service for a
