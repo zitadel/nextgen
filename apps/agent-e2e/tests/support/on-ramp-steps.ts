@@ -109,33 +109,19 @@ export const exportedUsers = (): ReadonlyArray<ExportedUser> =>
     readFileSync(join(packageRoot, "fixtures", "shop-users-export", "users.json"), "utf8"),
   ) as ReadonlyArray<ExportedUser>;
 
-/** The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`, with their hashes. */
-export const importBody = (users: ReadonlyArray<ExportedUser>, schema: string) => ({
+/**
+ * The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`,
+ * with their hashes, in the schema the project's sign-up uses.
+ */
+export const importBody = (users: ReadonlyArray<ExportedUser>) => ({
   source: "shop",
   users: users.map((user) => ({
     id: user.id,
-    schema,
     attributes: { email: user.email, name: user.name },
     email_verified: user.email_verified,
     password: { encoded_hash: user.password_hash },
   })),
 });
-
-/**
- * The schema Shop's users follow: the one the project's sign-in uses, which
- * `listSchemas` marks as in use. `importUsers` takes its id per user.
- */
-async function userSchemaId(context: StoryContext): Promise<string> {
-  const listed = (await must(context, "listSchemas")) as {
-    schemas?: Array<{ id: string; metadata?: { in_use?: boolean } }>;
-  };
-  const schemas = listed.schemas ?? [];
-  const schema = schemas.find((entry) => entry.metadata?.in_use) ?? schemas[0];
-  if (schema === undefined) {
-    throw new Error("listSchemas lists no schema to import Shop's users with");
-  }
-  return schema.id;
-}
 
 /** One MCP tool call to Shop's own MCP server with a user's token. */
 async function shopTool(token: string, name: string): Promise<unknown> {
@@ -301,7 +287,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
   async "import-shop-users"(context) {
     needs(context, "import-users");
     const answer = (await must(context, "importUsers", {
-      body: importBody(exportedUsers(), await userSchemaId(context)),
+      body: importBody(exportedUsers()),
     })) as { users?: Array<{ status?: string }> };
     const failed = (answer.users ?? []).filter((user) => user.status === "failed");
     if (failed.length > 0) {
