@@ -500,7 +500,7 @@ func battleTokens(t *testing.T, d dialect) {
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID
-		t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID) })
+		t.Cleanup(func() { _, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID) })
 		want = append(want, tokenID)
 	}
 	filter := database.And(

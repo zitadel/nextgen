@@ -498,7 +498,16 @@
       "command": ["node", "../../../scripts/go-format-check.mjs"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/go-format-check.mjs", "$TURBO_ROOT$/scripts/dev-process.mjs"]
     },
-    "defaults#lint": { "dependsOn": ["format"] },
+    // go fix -diff, as every Go module's `fix` (apps/server/turbo.json).
+    "design-tokens#fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    "defaults#fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    "defaults#lint": { "dependsOn": ["format", "fix"] },
     "//#doctor": {
       "cache": false,
       "inputs": ["scripts/doctor.mjs", "scripts/server-build.mjs", "scripts/dev-process.mjs"]

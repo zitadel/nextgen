@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 
 import { type CreatedProject, createZitadelClient, ProjectService } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Runtime } from "@/lib/runtime";
@@ -108,7 +109,7 @@ export class CreateProject extends WizardStep<"project", Fact<"project" | "retry
         : await new ProjectService(
             createZitadelClient({
               userAgent: Runtime.current().userAgent(),
-              baseUrl: answers.server,
+              baseUrl: await LocalRuntime.addressFor(this.deps.cwd, answers.server),
               signal: this.deps.signal,
             }),
           )

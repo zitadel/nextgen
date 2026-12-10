@@ -285,11 +285,13 @@ curl -fsS -H "Authorization: Bearer $TRIGGER_SECRET" https://zitadel.example.com
 | YAML key                          | Environment                               | Default             | Description                                     |
 | --------------------------------- | ----------------------------------------- | ------------------- | ----------------------------------------------- |
 | `instrumentation.service_name`    | `NEXTGEN_INSTRUMENTATION_SERVICE_NAME`    | `Zitadel`           | `service.name` of every span, metric and log    |
-| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span, metric and log |
+| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span and log         |
 
 - `service_version` tells deployments apart where many deployments ship one
   release, such as one per commit: a backend such as Datadog compares a
-  deployment with the one before it by this version.
+  deployment with the one before it by this version. Metrics leave it out:
+  as a metric tag it would start new series of every instrument with each
+  deployment.
 - A binary built with a commit stamped in also names it and the repository,
   as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
   Datadog links a span or an error to its source code by.

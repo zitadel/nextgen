@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -70,6 +69,6 @@ export class TanStackStartScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await rm(join(cwd, "src/routes/index.tsx"), { force: true });
+    await Folder.of(cwd).remove("src/routes/index.tsx", { force: true });
   }
 }

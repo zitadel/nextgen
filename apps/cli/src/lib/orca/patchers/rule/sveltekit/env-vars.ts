@@ -51,8 +51,13 @@ interface AstNode {
   readonly end: number;
   /** An object property's key: an identifier's `name`, a string literal's `value`. */
   readonly key?: { readonly name?: string; readonly value?: unknown };
+  /** An object property's value node, or a literal's own value. */
+  readonly value?: unknown;
   readonly properties?: ReadonlyArray<AstNode>;
 }
+
+/** The setting that holds the project's service key, which must never reach a browser. */
+const SECRET_VARIABLE = "ZITADEL_PROJECT_SECRET";
 
 /**
  * Builds the `edit` transform for the app's env declarations (`src/env.ts`, or
@@ -73,6 +78,7 @@ export function envVarsEdit(): (source: string | undefined) => string {
     return withLfLineEnds(source, (text) => {
       const object = variablesObject(text);
       const properties = object.properties ?? [];
+      refusePublicSecret(properties);
       const missing = HOOK_VARIABLES.filter((variable) => {
         return !properties.some((property) => {
           return keyOf(property) === variable.name;
@@ -141,6 +147,94 @@ function variablesObject(text: string): AstNode {
     );
   }
   return object.$ast as AstNode;
+}
+
+/**
+ * Refuses a declaration of {@link SECRET_VARIABLE} that SvelteKit could serve to
+ * the browser: a public variable is written into the module it serves there, so
+ * the service key setup supplies would be published with the app.
+ *
+ * Every declaration of the secret is checked, not the first, because JavaScript
+ * keeps the last of a duplicate key. Each declaration must be an object literal
+ * with no spread, and each of its `public` keys must be the literal `false`. A
+ * declaration the CLI cannot read in full, such as an identifier, a call or a
+ * spread, is refused rather than passed, and so is a spread among the variables,
+ * since it could redeclare the secret.
+ *
+ * @param properties - The entries of the app's `defineEnvVars({ ... })` call.
+ * @throws {ZitadelError} `E_VALIDATION` when a declaration of the secret cannot
+ *   be read in full, or when one of its `public` keys is anything but `false`.
+ */
+function refusePublicSecret(properties: ReadonlyArray<AstNode>): void {
+  const declarations = properties.filter((property) => {
+    return keyOf(property) === SECRET_VARIABLE;
+  });
+  if (properties.some(isSpread) || !declarations.every(isReadable)) {
+    throw new ZitadelError(
+      "E_VALIDATION",
+      `${ENV_LABEL} declares ${SECRET_VARIABLE} in a form the CLI cannot read, so it cannot confirm the service key stays private`,
+      {
+        hint: `Write ${SECRET_VARIABLE} in ${ENV_LABEL} as an object literal, with no spread and no variable in place of its options, and leave \`public\` out or set it to \`false\`.`,
+      },
+    );
+  }
+  if (!declarations.every(keepsSecretPrivate)) {
+    throw new ZitadelError(
+      "E_VALIDATION",
+      `${ENV_LABEL} declares ${SECRET_VARIABLE} as public, which would send the project's service key to the browser`,
+      {
+        hint: `Remove \`public\` from ${SECRET_VARIABLE} in ${ENV_LABEL}, so SvelteKit keeps it server-only.`,
+      },
+    );
+  }
+}
+
+/**
+ * Whether a property is an object spread (`...base`), whose keys the CLI cannot
+ * see.
+ *
+ * @param property - An entry of an object literal.
+ * @returns `true` for a spread element.
+ */
+function isSpread(property: AstNode): boolean {
+  return property.type === "SpreadElement";
+}
+
+/**
+ * Whether a declaration's options are an object literal with no spread, so every
+ * key the CLI needs to check is visible in the source.
+ *
+ * @param declaration - An entry of the `defineEnvVars({ ... })` call.
+ * @returns `true` when the entry's value is an object literal with no spread.
+ */
+function isReadable(declaration: AstNode): boolean {
+  const options = declaration.value as AstNode | undefined;
+  if (options?.type !== "ObjectExpression") {
+    return false;
+  }
+  return !(options.properties ?? []).some(isSpread);
+}
+
+/**
+ * Whether every `public` key in a readable declaration is the literal `false`.
+ * A duplicate `public` key is checked as well, so `public: false` followed by
+ * `public: true` is not kept private, and neither is a key that disagrees with
+ * another.
+ *
+ * @param declaration - An entry of the `defineEnvVars({ ... })` call that
+ *   {@link isReadable} accepts.
+ * @returns `true` when no `public` key sets the variable public.
+ */
+function keepsSecretPrivate(declaration: AstNode): boolean {
+  const options = declaration.value as AstNode;
+  return (options.properties ?? [])
+    .filter((property) => {
+      return keyOf(property) === "public";
+    })
+    .every((visibility) => {
+      const value = visibility.value as AstNode | undefined;
+      return value?.type === "BooleanLiteral" && value.value === false;
+    });
 }
 
 /** The key an object literal property declares, if it is a plain one. */

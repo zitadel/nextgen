@@ -19,7 +19,7 @@ const (
 type oauthSettingsStatements struct{ statement }
 
 func newOAuthSettingsStatements(client queryExecutor) oauthSettingsStatements {
-	return oauthSettingsStatements{statement: statement{client: client}}
+	return oauthSettingsStatements{client: client}
 }
 
 // CreateOAuthSettings implements [service.OAuthSettingsStatements].

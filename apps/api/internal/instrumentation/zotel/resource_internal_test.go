@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/resource"
 )
 
 // The version is the one the deployment names, or else the release; a
@@ -50,4 +51,26 @@ func TestResourceAttributes(t *testing.T) {
 			assert.Equal(t, tt.want, resourceAttributes("nextgen-cloud", tt.serviceVersion, tt.release, tt.commit))
 		})
 	}
+}
+
+// Metrics leave the version out, so a deployment does not start new series
+// of every instrument; everything else on the resource stays.
+func TestMetricResource(t *testing.T) {
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	res := resource.NewWithAttributes("https://opentelemetry.io/schemas/1.39.0",
+		append(resourceAttributes("nextgen-cloud", "0123456789ab", "0.10.0+cloud", commit),
+			attribute.String("deployment.environment.name", "preview"))...)
+
+	got := MetricResource(res)
+
+	assert.Equal(t, res.SchemaURL(), got.SchemaURL())
+	_, hasVersion := got.Set().Value("service.version")
+	assert.False(t, hasVersion, "metrics carry no service.version")
+	for _, key := range []attribute.Key{"service.name", "deployment.environment.name", "vcs.ref.head.revision", "vcs.repository.url.full"} {
+		want, _ := res.Set().Value(key)
+		value, ok := got.Set().Value(key)
+		assert.True(t, ok, "metrics keep %s", key)
+		assert.Equal(t, want, value, key)
+	}
+	assert.Nil(t, MetricResource(nil))
 }

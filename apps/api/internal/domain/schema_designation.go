@@ -126,7 +126,7 @@ func designatedLeaf(schema map[string]any, path, keyword string) (map[string]any
 	unknown := fmt.Errorf("%w: %q names unknown property %q", ErrSchemaDesignationInvalid, keyword, path)
 	current := schema
 	parent := "the schema root"
-	for _, segment := range strings.Split(path, ".") {
+	for segment := range strings.SplitSeq(path, ".") {
 		// The node being descended into must be able to hold object values —
 		// this covers the schema root too, whose type the meta-schema does
 		// not constrain.

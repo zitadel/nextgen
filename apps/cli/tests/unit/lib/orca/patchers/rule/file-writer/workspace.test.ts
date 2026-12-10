@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -42,15 +41,11 @@ describe("Workspace", () => {
     });
   });
 
-  it("answers undefined only for a path that is not there", async ({ dir }) => {
+  it("answers undefined for a path that is not there, or lies below a file", async ({ dir }) => {
     await writeFile(join(dir, "f"), "x");
 
     expect(await workspaceIn(dir).inspect(join(dir, "missing"))).toBeUndefined();
-    expect(
-      await rejectionOf(() => workspaceIn(dir).inspect(join(dir, "f", "below"))),
-    ).toMatchObject({
-      code: "ENOTDIR",
-    });
+    expect(await workspaceIn(dir).inspect(join(dir, "f", "below"))).toBeUndefined();
   });
 
   it("locates the first candidate that exists, in order", async ({ dir }) => {

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { basename, dirname, join } from "node:path";
 
@@ -15,6 +15,7 @@ import { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import type { NodeEngines } from "@/lib/orca/scaffolders/node-engines";
 import type { Scaffolder } from "@/lib/orca/scaffolders/types";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 vi.mock("execa", () => ({ execaSync: vi.fn(() => ({ failed: true, stdout: "" })) }));
 
@@ -208,6 +209,16 @@ describe("Orca detection", () => {
       scaffoldable: false,
       reason: "Directory is not empty (contains .gitignore).",
       entries: [".gitignore", ".zitadel"],
+    });
+  });
+
+  it("treats a .gitignore it cannot read as not fresh, rather than failing", async ({ dir }) => {
+    await mkdir(join(dir, ".gitignore"));
+
+    await expect(inspectScaffoldTarget(dir, LocalRuntime.DIR)).resolves.toEqual({
+      scaffoldable: false,
+      reason: "Directory is not empty (contains .gitignore).",
+      entries: [".gitignore"],
     });
   });
 
@@ -519,6 +530,33 @@ describe("Orca.scaffold", () => {
       await scaffold.undo();
 
       await expect(readdir(cwd)).resolves.toEqual(["notes.txt", "package.json"]);
+      await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("mine");
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a directory that is a link that points nowhere, and creates nothing",
+      async ({ dir }) => {
+        const cwd = join(dir, "app");
+        await symlink(join(dir, "real"), cwd);
+
+        expect(
+          await rejectionOf(() => {
+            return generatorOrca.scaffoldUndoably(cwd, "fake");
+          }),
+        ).toMatchObject({ code: "E_CONFLICT" });
+        expect(await readdir(dir)).toEqual(["app"]);
+      },
+    );
+
+    it("puts back a directory that holds a link", async ({ dir }) => {
+      const cwd = await tmpPackageSafe(dir);
+      await writeFile(join(cwd, "package.json"), "mine");
+      await symlink(join(dir, "missing"), join(cwd, ".env"));
+      const scaffold = await generatorOrca.scaffoldUndoably(cwd, "fake", true);
+
+      await scaffold.undo();
+
+      await expect(readdir(cwd)).resolves.toEqual([".env", "package.json"]);
       await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("mine");
     });
 

@@ -985,7 +985,7 @@ func otlpEndpointSet() bool {
 // listed is not added again, so a second call changes nothing.
 func consoleOrigins(env, configured string) string {
 	var origins []string
-	for _, origin := range strings.Split(configured, ",") {
+	for origin := range strings.SplitSeq(configured, ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
 			origins = append(origins, origin)
 		}
@@ -1083,7 +1083,7 @@ func decodeMasterKey(name, b64 string) (string, error) {
 		normalized = trimmed
 	} else {
 		var lines []string
-		for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
+		for line := range strings.SplitSeq(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
 				lines = append(lines, line)
 			}

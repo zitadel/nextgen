@@ -21,7 +21,15 @@ export class DiffSince implements Operation<string | null> {
   private readonly excluded: readonly string[];
   private readonly format: readonly string[];
 
-  /** Diffs `paths` since `commit`, coloured as `options` say, with `extra` added to git's format. */
+  /**
+   * Diffs `paths` since `commit`, with `extra` added to git's format.
+   *
+   * The diff is always taken with `--no-color`. A file can carry a colour
+   * sequence that conceals its own text (`ESC[8m`), and a coloured diff would
+   * let that line print invisible in the diff a reviewer approves; with
+   * colour off, every control character in the patch is spelled out by the
+   * caller, sequences included.
+   */
   constructor(
     commit: string,
     paths: readonly string[],
@@ -32,11 +40,7 @@ export class DiffSince implements Operation<string | null> {
     this.paths = paths;
     this.globs = options.globs ?? [];
     this.excluded = options.excluded ?? [];
-    if (options.color) {
-      this.format = ["--color=always", ...extra];
-    } else {
-      this.format = ["--no-color", ...extra];
-    }
+    this.format = ["--no-color", ...extra];
   }
 
   /** The commit is in local history. */

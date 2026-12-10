@@ -121,13 +121,32 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		}); err != nil {
 			return err
 		}
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeTeamMembershipUpdated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "team",
+			EntityID:   team.ID,
+			UserID:     userID,
+			ActorID:    &userID,
+			ActorType:  &actorHuman,
+			Payload: domain.TeamMembershipUpdatedPayload{
+				UserID: userID,
+				TeamID: team.ID,
+				Status: domain.MembershipStatusActive.String(),
+			},
+		}); err != nil {
+			return err
+		}
 		// Membership grants nothing (ADR 054 §1); this is what lets the user
 		// rename the team they were given.
 		owner := domain.NewPersonalTeamOwnerAssignment(projectID, team.ID, userID)
 		if err := tx.Statements().CreateAuthzAssignment(ctx, owner); err != nil {
 			return err
 		}
-		return emitAuthzGranted(ctx, tx.Statements(), owner)
+		// The exchange's caller is the app, so name the user as actor the
+		// way team.created and team.membership.updated do in this TX.
+		return emitAuthzGranted(ctx, tx.Statements(), owner, &userID, &actorHuman)
 	})
 
 	if err != nil {

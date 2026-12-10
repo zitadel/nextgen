@@ -738,12 +738,7 @@ func credentialCeiling(scope ScopeContext, targetProjectID string) error {
 // project secret (project.write) may call management APIs. Preview
 // (project.read only) is browser-plane (ADR 037).
 func hasOperatorProjectWrite(granted []string) bool {
-	for _, s := range granted {
-		if s == "project.write" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(granted, "project.write")
 }
 
 func hasGranularOrOperator(ctx context.Context, scope string) bool {

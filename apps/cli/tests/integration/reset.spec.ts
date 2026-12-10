@@ -34,7 +34,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -59,7 +59,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -84,7 +84,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -118,7 +118,7 @@ describe("reset", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           code: "E_CONFIRMATION_REQUIRED",
           message:
             "Cannot delete the local runtime and its data without --force in non-interactive mode",
@@ -141,7 +141,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -164,7 +164,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -186,7 +186,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -209,7 +209,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server runtime reset",
             runtime: {
@@ -234,7 +234,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             dry_run: true,
             verb: "reset",
@@ -261,7 +261,7 @@ describe("reset", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "reset",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             dry_run: true,
             verb: "reset",

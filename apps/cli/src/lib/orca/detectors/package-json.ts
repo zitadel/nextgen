@@ -1,7 +1,8 @@
-import { readFile, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import semver from "semver";
 
+import { File, Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { PM, type PackageJson } from "@/lib/pm";
 import { ancestors } from "@/lib/paths";
@@ -151,14 +152,16 @@ export type InstalledPackage = { version: string; path: string };
 /** Whether `dir` is the root of a workspace, above which no app's dependencies are installed. */
 async function isWorkspaceRoot(dir: string): Promise<boolean> {
   if (
-    await readFile(join(dir, "pnpm-workspace.yaml")).then(
-      () => {
-        return true;
-      },
-      () => {
-        return false;
-      },
-    )
+    await File.of(join(dir, "pnpm-workspace.yaml"))
+      .readIfExists()
+      .then(
+        (raw) => {
+          return raw !== undefined;
+        },
+        () => {
+          return false;
+        },
+      )
   ) {
     return true;
   }
@@ -183,9 +186,15 @@ async function installedPackage(cwd: string, name: string): Promise<InstalledPac
   });
   for (const dir of ancestors(start)) {
     const path = join(dir, "node_modules", name, "package.json");
-    const contents = await readFile(path, "utf8").catch(() => {
-      return undefined;
-    });
+    // Package managers link `node_modules` entries, so the package folder is resolved
+    // first and the read stays confined to the folder it reaches.
+    const contents = await realpath(join(dir, "node_modules", name))
+      .then((real) => {
+        return Folder.of(real).readIfExists("package.json");
+      })
+      .catch(() => {
+        return undefined;
+      });
     if (contents !== undefined) {
       const version = versionIn(contents);
       return version === undefined ? undefined : { version, path };

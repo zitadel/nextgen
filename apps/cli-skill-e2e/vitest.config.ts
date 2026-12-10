@@ -40,6 +40,8 @@ const projects = journeys.flatMap((journey) =>
 );
 
 /** Unit tests mirror their source file and need no container, so they always run. */
-const unit = { test: { name: "unit", include: ["src/**/*.test.ts"] } };
+const unit = {
+  test: { name: "unit", include: ["src/**/*.test.ts", "tests/support/**/*.test.ts"] },
+};
 
 export default { test: { maxWorkers: parallel, projects: [unit, ...projects] } };

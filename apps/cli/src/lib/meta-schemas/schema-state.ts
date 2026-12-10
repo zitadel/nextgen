@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { isErrno } from "@/lib/errno";
-import { readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { parseJsonOrUndefined } from "@/lib/json";
 
 import type { MetaSchemaState, ProjectMetaSchema } from "./types";
@@ -76,12 +76,14 @@ export class SchemaState {
    * version in its command mentions masked, so a release that left the dialect
    * alone does not either. A file that does not parse is outdated.
    *
-   * Reading follows symlinks, so a linked file or folder that holds the current
+   * Reading follows a link that stays inside the project, so a linked file or
+   * folder that holds the current
    * schema passes. Writing must not: a missing or outdated file is overwritten,
    * and through a link at the file or at a directory on its way (`.zitadel`,
    * `.zitadel/meta`) that write would land on whatever the link names, such as
-   * `.zitadel/secret` or a file outside the project. Such a file is `linked`,
-   * and {@link SchemaState.linkOnPath} names the link.
+   * `.zitadel/secret`. Such a file is `linked`,
+   * and {@link SchemaState.linkOnPath} names the link. A link out of the project
+   * is not read at all, so it is `linked` too.
    *
    * @param file - The meta-schema as this CLI writes it.
    * @returns How the project's copy compares.
@@ -89,12 +91,17 @@ export class SchemaState {
    *   no permission).
    */
   async of(file: ProjectMetaSchema): Promise<MetaSchemaState> {
-    const state = await this.content(file);
+    const state = await this.content(file).catch((error: unknown) => {
+      if (isErrno(error, "ELINK")) {
+        return undefined;
+      }
+      throw error;
+    });
     if (state === "current") {
       return state;
     }
     const link = await this.linkOnPath(file.path);
-    if (link !== undefined) {
+    if (state === undefined || link !== undefined) {
       return "linked";
     }
     return state;
@@ -124,7 +131,7 @@ export class SchemaState {
           return prefix;
         }
       } catch (error) {
-        if (isErrno(error, "ENOENT")) {
+        if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
           return undefined;
         }
         throw error;
@@ -141,7 +148,7 @@ export class SchemaState {
    * @throws Any read error other than a missing file.
    */
   private async content(file: ProjectMetaSchema): Promise<ContentState> {
-    const text = await readIfExists(join(this.cwd, file.path));
+    const text = await Folder.of(this.cwd).readIfExists(file.path);
     if (text === undefined) {
       return "missing";
     }
