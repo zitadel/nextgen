@@ -43,6 +43,18 @@ Other skills of this server:
   creates, changes or deletes. A tool that deletes, revokes, undoes a login
   config change or replaces a password asks the user itself; when their
   client cannot ask, the call is refused and nothing is sent.
+- **Letting someone in or locking someone out waits for a person.** Signed
+  in through a client (an OAuth token), creating a grant, invitation, team
+  membership, personal access token, destination or client secret, deleting
+  a grant or destination, setting a password or passkey, revoking a
+  delegation, setting a team's connection or trusted issuer, and changing the
+  platform project's origins answer `403 auth.approval_required` with an
+  `approval_url`. Give the user that link (a client that opens links shows
+  it to them itself); they, signed in afresh, or an admin of the project
+  approve it. Then send the **same call with the same arguments** again: it
+  goes through once, and a changed argument asks anew. The approval lasts
+  five minutes once granted. Without an `approval_url` only the person can
+  make the call, signed in themselves.
 - **A credential in an answer goes to the user.** `createProject` answers
   with the project's secret, `createInvitation` with a link that gives a role
   to whoever opens it, `rotateApplicationClientSecret` with a client secret,
