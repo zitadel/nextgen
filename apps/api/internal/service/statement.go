@@ -455,6 +455,16 @@ type TeamStatements interface {
 	CreateTeam(ctx context.Context, entity *domain.Team) error
 	GetTeamByID(ctx context.Context, projectID, id string) (*domain.Team, error)
 	GetTeam(ctx context.Context, filter database.Filter[domain.TeamField]) (*domain.Team, error)
+	// LockActiveTeam holds the team active until the transaction ends: a
+	// deactivation waits for the commit, and one already under way is waited
+	// for and then seen. Postgres takes FOR SHARE, so two callers do not wait
+	// for each other. It first takes FOR KEY SHARE on the project row, the
+	// order a project delete locks them in, so a delete that overlaps waits
+	// instead of deadlocking with the caller's next insert. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the project has no active
+	// team of the id, or the project does not exist.
+	LockActiveTeam(ctx context.Context, projectID, id string) error
 	UpdateTeam(ctx context.Context, entity *domain.Team) error
 	ListTeams(ctx context.Context, filter *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)
 	// DeactivateTeam tombs the team and cascades membership/user lifecycle
@@ -485,7 +495,10 @@ type TeamMembershipStatements interface {
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
-	UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error
+	// UpdateTeamMembershipStatus sets the membership's status. changed is false
+	// when no row changed: the membership already has that status, or there is
+	// no such membership. Neither is an error, so callers skip the event.
+	UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (changed bool, err error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -726,9 +739,24 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUser holds the user row until the transaction ends: a deactivation
+	// or a deletion of the user waits for the commit, and one already under
+	// way is waited for and then seen. Postgres takes FOR SHARE, so two
+	// callers do not wait for each other; SQLite already holds the write lock
+	// from BEGIN IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUser(ctx context.Context, projectID, userID string) error
+	// LockUserForDelete holds the user row for a deletion until the
+	// transaction ends: no session or membership naming the user is written,
+	// and [UserStatements.LockUser] waits, until the delete commits. Postgres
+	// takes FOR UPDATE; SQLite's statement is a plain read, as for LockUser.
+	// Returns [database.NoRowFoundError] when the project has no user of the
+	// id.
+	LockUserForDelete(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
-	// sessions and active memberships, and holds it until the transaction
-	// ends where the dialect locks rows: no session or membership of the
+	// sessions and active memberships, and holds the rows until the
+	// transaction ends where the dialect locks rows. The caller holds the
+	// user row through LockUserForDelete, so no session or membership of the
 	// user is written, and none of these is removed, before the delete
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)

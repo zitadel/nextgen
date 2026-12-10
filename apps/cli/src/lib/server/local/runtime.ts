@@ -16,7 +16,7 @@ import { CliPackage } from "@/lib/upgrade";
 const LOCAL_SERVER_IMAGE_NAME = "ghcr.io/zitadel/nextgen";
 const DEFAULT_LOCAL_SERVER_IMAGE = `${LOCAL_SERVER_IMAGE_NAME}:latest`;
 export const DEFAULT_LOCAL_SERVER_PORT = 8080;
-export const DEFAULT_LOCAL_SERVER_URL = "http://localhost:8080";
+export const DEFAULT_LOCAL_SERVER_URL = "http://127.0.0.1:8080";
 export const LOCAL_RUNTIME_DIR = ".zitadel/local";
 export const LOCAL_DATA_DIR = ".zitadel/local/nextgen-data";
 export const LOCAL_RUNTIME_FILE = ".zitadel/local/runtime.json";
@@ -214,7 +214,7 @@ function containerNamesFor(cwd: string): string[] {
 }
 
 export function localServerUrl(port: number): string {
-  return `http://localhost:${port}`;
+  return `http://127.0.0.1:${port}`;
 }
 
 export function defaultLocalServerImageForCliVersion(cliVersion: string): string {

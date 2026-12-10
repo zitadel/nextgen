@@ -70,6 +70,9 @@ type UserCreatedPayload struct {
 	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
+	// LifecycleOwnerTeamID is the team the user was created under the
+	// lifecycle of (ADR 024), absent for a self-owned user.
+	LifecycleOwnerTeamID string `json:"lifecycle_owner_team_id,omitempty"`
 }
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.

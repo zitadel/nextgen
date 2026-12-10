@@ -165,7 +165,8 @@
           "type": "option",
           "options": [
             "password-first",
-            "passkey-first"
+            "passkey-first",
+            "password-passkey"
           ]
         },
         {

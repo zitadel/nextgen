@@ -30,7 +30,7 @@ const appDir = import.meta.dirname;
 // A fixed pin, same reasoning as the embedded lane. Neighbors: 8093
 // e2e:console-real, 8094 console dev-real, 8095 e2e:console-embedded.
 const zitadelPort = Number(process.env.PLATFORM_ZITADEL_PORT ?? 8097);
-const origin = `http://localhost:${zitadelPort}`;
+const origin = `http://127.0.0.1:${zitadelPort}`;
 
 export default defineConfig({
   ...e2eTimeouts,

@@ -186,8 +186,8 @@ func TestUserStatements_ListUsersTeamsExcludesRemovedMemberships(t *testing.T) {
 		t.Cleanup(func() { _ = d.stmts.DeleteUserByID(context.Background(), projectID, userID) })
 
 		addMembership(t, d, projectID, team.ID, userID, domain.MembershipStatusActive)
-		require.NoError(t, d.stmts.UpdateTeamMembershipStatus(
-			t.Context(), projectID, team.ID, userID, domain.MembershipStatusRemoved))
+		_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, team.ID, userID, domain.MembershipStatusRemoved)
+		require.NoError(t, err)
 
 		users := listUsersWithTeams(t, d, projectID, service.UserQueryOptions{})
 		require.Len(t, users, 1)

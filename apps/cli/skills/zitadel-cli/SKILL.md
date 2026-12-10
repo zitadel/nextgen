@@ -837,10 +837,12 @@ like. Read the current sets from `setup --help`, but know the traps:
 - **Preset = how they sign in (the login flow + auth methods).**
   `password-first` shows email and password first **but still leaves passkeys
   enabled** (not shown at sign-in); `passkey-first` shows a passkey first, with
-  email and password as the alternative. Neither one gives you
-  password-only. If the developer does not want passkeys, turn them off
-  yourself: set `x-auth-methods.passkey.enabled` to `false` in
-  `.zitadel/schemas/*.json`, then `deploy`.
+  email and password as the alternative; `password-passkey` asks for email and
+  password, then offers to use, create or skip a passkey, so users enroll one
+  before the project requires MFA (remove the skip actions first). None of
+  them gives you password-only. If the developer does not want passkeys, run
+  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
 
@@ -956,6 +958,8 @@ already there do, so every file that holds a secret is ignored and
 is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
+
+For a SvelteKit app, `setup` refuses with `E_VALIDATION` when `src/env.ts` or `src/env.js` declares `ZITADEL_PROJECT_SECRET` as public, or in a form it cannot read in full (an identifier, a call, or a spread in place of its options or among the variables). Write the declaration as an object literal with `public` left out or set to `false`, so SvelteKit keeps the service key server-only.
 
 `setup` also writes `.mcp.json` at the app's root, the file Claude Code and
 the Copilot agent in VS Code read: the server `zitadel` at the server's MCP

@@ -96,6 +96,17 @@ func importFile(
 	}
 
 	if err := v2Pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		// ensureDependencies created a missing team but keeps a deactivated one.
+		// Holding the team active makes a deactivation at the same moment wait
+		// for this transaction, or refuses the user when it came first.
+		if participationTeamID != nil {
+			if err := tx.Statements().LockActiveTeam(ctx, doc.Header.ProjectID, *participationTeamID); err != nil {
+				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+					return fmt.Errorf("team %q is not active", *participationTeamID)
+				}
+				return fmt.Errorf("lock team %q: %w", *participationTeamID, err)
+			}
+		}
 		createUser := &domain.CreateUser{
 			ProjectID:               doc.Header.ProjectID,
 			SchemaURL:               doc.Header.SchemaURL,

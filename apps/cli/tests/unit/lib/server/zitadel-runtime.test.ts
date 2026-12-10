@@ -516,7 +516,7 @@ describe("LocalRuntime", () => {
   });
 
   describe("finding the server of a directory", () => {
-    const url = `http://localhost:${PORT}`;
+    const url = `http://127.0.0.1:${PORT}`;
 
     function answeringAt(...origins: string[]): typeof fetch {
       return async (input: RequestInfo | URL) => {
@@ -543,7 +543,7 @@ describe("LocalRuntime", () => {
       await expect(LocalRuntime.resolveUrl(cwd, fetcher)).resolves.toBe(url);
     });
 
-    it("is never a host other than localhost that the record names", async ({
+    it("is never a host other than 127.0.0.1 that the record names", async ({
       dir: cwd,
       daemon,
     }) => {
@@ -652,7 +652,7 @@ describe("LocalRuntime", () => {
     it("is not whatever answers on the default port when the directory started none", async ({
       dir,
     }) => {
-      const fetcher = answeringAt("http://localhost:8080");
+      const fetcher = answeringAt("http://127.0.0.1:8080");
 
       await expect(
         LocalRuntime.resolveUrl(dir, fetcher, {
@@ -718,7 +718,7 @@ describe("LocalRuntime", () => {
       await writeRuntimeMetadata(answering, aBinaryRecord({ port: 8100 }));
 
       await expect(
-        LocalRuntime.resolveUrl(dir, answeringAt("http://localhost:8100"), {
+        LocalRuntime.resolveUrl(dir, answeringAt("http://127.0.0.1:8100"), {
           docker: aDockerEngine({
             running: async () => [
               localRuntimePaths(other).dataDir,
@@ -728,7 +728,7 @@ describe("LocalRuntime", () => {
           servers: { current: async () => ({ supported: true, processes: [] }) },
         }),
       ).rejects.toMatchObject({
-        details: { running_directory: answering, running_url: "http://localhost:8100" },
+        details: { running_directory: answering, running_url: "http://127.0.0.1:8100" },
       });
     });
 
@@ -827,7 +827,7 @@ describe("LocalRuntime start planning", () => {
 
     expect(await at(dir).plan({ port: 9000, shell: SHELL })).toMatchObject({
       port: 9000,
-      apiUrl: "http://localhost:9000",
+      apiUrl: "http://127.0.0.1:9000",
     });
   });
 

@@ -88,6 +88,11 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 
 	userExistsStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ?)`
 
+	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
+	// (see lockProjectStmt). The select only reports an unknown user, for
+	// LockUser and LockUserForDelete alike.
+	lockUserStmt = `SELECT id FROM users WHERE project_id = ? AND id = ?`
+
 	// SQLite runs one writer at a time, so reading in the delete's
 	// transaction is enough: nothing else writes until it commits.
 	userSessionIDsStmt = `SELECT id FROM sessions WHERE project_id = ? AND user_id = ? ORDER BY id`
@@ -427,8 +432,19 @@ func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID s
 	})
 }
 
-// UserExists implements [service.UserStatements].
-// LockUserAccess implements [service.UserStatements].
+// LockUser implements [service.UserStatements].
+func (us userStatements) LockUser(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserForDelete implements [service.UserStatements].
+func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userID string) error {
+	return us.LockUser(ctx, projectID, userID)
+}
+
+// LockUserAccess implements [service.UserStatements]. The caller holds the
+// user row through LockUserForDelete.
 func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
 	access := &domain.UserAccess{}
 	ids := func(stmt string, into *[]string, args ...any) error {

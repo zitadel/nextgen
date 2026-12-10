@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -665,7 +667,8 @@ func (s *releaseService) autoPinReferences(
 		}
 	}
 
-	for handle := range needSchema {
+	// Sorted: ValidateRelease reports the first failing schema.
+	for _, handle := range slices.Sorted(maps.Keys(needSchema)) {
 		latest, err := LatestSchemaByObjectType(ctx, stmts, projectID, handle)
 		if err != nil {
 			return err
