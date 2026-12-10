@@ -129,6 +129,7 @@ const (
 	UpdateTeamOperation                      OperationName = "UpdateTeam"
 	UpdateUserOperation                      OperationName = "UpdateUser"
 	VerifyAuthAttemptChallengeOperation      OperationName = "VerifyAuthAttemptChallenge"
+	VouchFlowOperation                       OperationName = "VouchFlow"
 	ApplicationClientSecretRotatedOperation  OperationName = "ApplicationClientSecretRotated"
 	ApplicationCreatedOperation              OperationName = "ApplicationCreated"
 	ApplicationUpdatedOperation              OperationName = "ApplicationUpdated"

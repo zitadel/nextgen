@@ -73,7 +73,12 @@ type UserCreatedPayload struct {
 	// LifecycleOwnerTeamID is the team the user was created under the
 	// lifecycle of (ADR 024), absent for a self-owned user.
 	LifecycleOwnerTeamID string `json:"lifecycle_owner_team_id,omitempty"`
+	// Source is EventSourceImport when importUsers created the user.
+	Source string `json:"source,omitempty"`
 }
+
+// EventSourceImport marks the events importUsers writes.
+const EventSourceImport = "import"
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.
 // SchemaID is set only when the update moved the user to another schema.
@@ -235,6 +240,8 @@ type AuthCheckPayload struct {
 	CheckID       string `json:"check_id"`
 	CheckType     string `json:"check_type,omitempty"`
 	AuthAttemptID string `json:"auth_attempt_id,omitempty"`
+	// ClientID is the client that vouched, on a Vouch check alone.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // ClaimChallengeCreatedPayload is the claim.challenge_created payload. The
@@ -566,8 +573,11 @@ type IDPConnectionPayload struct {
 // connection and user ids are secondary ids. The provider's subject is never
 // included: it identifies the person at the provider.
 type IDPIdentityLinkCreatedPayload struct {
-	ConnectionID string `json:"connection_id"`
-	UserID       string `json:"user_id"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	// Source is the link's source, "app:<application slug>", for an
+	// application's link; empty for a provider's.
+	Source string `json:"source,omitempty"`
+	UserID string `json:"user_id"`
 }
 
 // IDPConnectionPayloadSnapshot is the allowlisted create snapshot for idp.created.

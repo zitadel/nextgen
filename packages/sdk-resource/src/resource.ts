@@ -127,6 +127,18 @@ export interface ZitadelCaller {
   readonly delegationId?: string;
 
   /**
+   * Your application's own id of the user (`app_sub`): present when your application vouched for the
+   * user at sign-in, or imported them, so you can find them in your own database without a lookup.
+   *
+   * @example
+   * ```ts
+   * const caller = await zitadel.verify(request);
+   * const customer = caller.appUserId ? await db.customers.find(caller.appUserId) : undefined;
+   * ```
+   */
+  readonly appUserId?: string;
+
+  /**
    * The scopes the token grants, from its `scope` claim.
    */
   readonly scopes: readonly string[];
@@ -662,11 +674,13 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
       }
       const act = claims.act as ZitadelActor | undefined;
       const delegationId = claims.delegation_id;
+      const appUserId = claims.app_sub;
       return {
         userId: claims.sub,
         clientId,
         ...(act !== undefined && typeof act === "object" ? { act } : {}),
         ...(typeof delegationId === "string" ? { delegationId } : {}),
+        ...(typeof appUserId === "string" && appUserId !== "" ? { appUserId } : {}),
         scopes: typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [],
         token,
       };

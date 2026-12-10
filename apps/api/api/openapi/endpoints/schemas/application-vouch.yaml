@@ -1,0 +1,51 @@
+title: ApplicationVouch
+description: |
+  Lets the application's server confirm who is signed in to it while a
+  sign-in flow it serves is open, instead of asking the person to sign in
+  again. The server SDK's sign-in proxy calls `vouchFlow`
+  (`POST /flows/{flow_id}/vouch`) as one of `clients`; Zitadel signs in the
+  user linked to the application's own user id (identity link source
+  `app:<application slug>`), or creates one. Leave it out and the
+  application cannot vouch.
+type: object
+required:
+  - clients
+additionalProperties: false
+properties:
+  clients:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    maxItems: 20
+    items:
+      type: string
+      pattern: ^[a-z0-9][a-z0-9_-]*$
+      x-zitadel-pattern-message: "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -"
+      maxLength: 64
+    description: |
+      Slugs of the application's confidential clients that may vouch. A
+      public client cannot: it keeps no secret.
+    examples:
+      - - web
+  create:
+    type: string
+    enum:
+      - auto
+      - link_only
+    default: auto
+    description: |
+      `auto` creates a user for an application id no link names yet, from
+      the email and name the application sends. `link_only` signs in only
+      users already linked, as `importUsers` links them, and answers others
+      with `404` `vouch.user_unknown`. Neither ever links an existing account
+      by email: an email another user holds answers `409`
+      `vouch.email_taken`.
+  schema:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: |
+      The user schema, by its `objectType`, that a created user follows.
+      Leave it out for the schema the sign-in flow runs on.
+    examples:
+      - human-user

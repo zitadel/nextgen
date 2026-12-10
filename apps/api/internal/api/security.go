@@ -964,8 +964,11 @@ type clientBasic struct {
 // operations. It only keeps the credentials: the decision service checks
 // them against the project of the token or decision the call names
 // (docs/design/api/agent-authority.md §3).
-func (s SecurityHandler) HandleClientBasic(ctx context.Context, _ api.OperationName, t api.ClientBasic) (context.Context, error) {
+func (s SecurityHandler) HandleClientBasic(ctx context.Context, operation api.OperationName, t api.ClientBasic) (context.Context, error) {
 	if t.Username == "" || t.Password == "" {
+		if operation == api.VouchFlowOperation {
+			return nil, domain.ErrVouchClientUnauthorized()
+		}
 		return nil, domain.ErrDecisionClientUnauthorized()
 	}
 	return context.WithValue(ctx, clientBasicKey{}, clientBasic{clientID: t.Username, secret: t.Password}), nil

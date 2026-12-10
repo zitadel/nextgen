@@ -42,6 +42,9 @@ type CreateUserInput struct {
 	// Attributes is the schema-defined content only, without envelope fields.
 	Attributes map[string]any
 	ID         string
+	// Source marks the user.created event, domain.EventSourceImport for an
+	// import.
+	Source string
 }
 
 type UserAction interface {
@@ -1331,6 +1334,7 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 			AttributeKeys:        attrKeys,
 			Attributes:           attrValues,
 			LifecycleOwnerTeamID: ownerTeamID,
+			Source:               o.Source,
 		},
 	}); err != nil {
 		return err

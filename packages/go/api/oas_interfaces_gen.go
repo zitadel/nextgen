@@ -804,3 +804,7 @@ type VariableSetRes interface {
 type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
 }
+
+type VouchFlowRes interface {
+	vouchFlowRes()
+}

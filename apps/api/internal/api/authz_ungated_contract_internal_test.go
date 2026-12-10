@@ -109,6 +109,10 @@ const (
 	// classAPIClient authenticates with HTTP Basic as one of an API's
 	// clients, in the project of the token or decision the call names.
 	classAPIClient = "an API's client"
+	// classVouchingClient authenticates with HTTP Basic as a confidential
+	// client its application's vouch.clients names, in the project of the
+	// flow whose sealed cookie the call carries.
+	classVouchingClient = "a vouching client"
 	// classApprover is a person signed in to the approval's project who
 	// holds approver on its API, checked by the approval service.
 	classApprover = "an approver"
@@ -137,6 +141,8 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"RequestDecision": {classAPIClient, "the API's client authenticates with its secret in the token's project and must be one of the API's clients (TestDecisionService_Refuses)"},
 	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
 	"ReportOutcome":   {classAPIClient, "as GetDecision"},
+
+	"VouchFlow": {classVouchingClient, "a client its application lets vouch authenticates in the project of the flow its cookie seals; a flow id alone is 404 (TestVouchFlow)"},
 
 	"GetApprovalSignIn": {classTokenCredential, "the unguessable approval id is the credential; it answers only where to sign in, and 404 once the approval is no longer pending"},
 	"GetApproval":       {classApprover, "the token of the approval's project names a person who holds approver on its API and is not excluded (TestApprovalService_GetApproval)"},

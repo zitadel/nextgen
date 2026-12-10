@@ -671,6 +671,10 @@ func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *d
 // emitDirectAuthFactor records the audit event for a factor written without a
 // challenge/proof cycle.
 func emitDirectAuthFactor(ctx context.Context, stmts EventStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, checkID string) error {
+	var clientID string
+	if vouch, ok := factor.(*domain.AuthFactorVouch); ok {
+		clientID = vouch.ClientID
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthCheckSucceeded,
 		Category:   domain.EventCategoryAuth,
@@ -683,6 +687,7 @@ func emitDirectAuthFactor(ctx context.Context, stmts EventStatements, attempt *d
 			CheckID:       checkID,
 			CheckType:     factor.Type().String(),
 			AuthAttemptID: attempt.ID,
+			ClientID:      clientID,
 		},
 	})
 }

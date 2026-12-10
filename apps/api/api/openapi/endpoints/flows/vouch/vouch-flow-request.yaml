@@ -1,0 +1,39 @@
+type: object
+description: The user the application says is signed in to it.
+required:
+  - user
+additionalProperties: false
+properties:
+  user:
+    type: object
+    description: The application's own user, as its session names it.
+    required:
+      - id
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        minLength: 1
+        maxLength: 255
+        description: |
+          The application's own id of the user: the subject of the user's
+          `app:<application slug>` identity link, and the `app_sub` claim of
+          access tokens for the application's APIs.
+        example: u_8812
+      email:
+        type: string
+        maxLength: 320
+        description: |
+          The user's email. Used only when a user is created, as the schema's
+          `email` attribute when it has one.
+        example: ana@example.com
+      email_verified:
+        type: boolean
+        description: Whether the application verified the email. Accepted and not stored yet.
+      name:
+        type: string
+        maxLength: 256
+        description: |
+          The user's name. Used only when a user is created, as the schema's
+          `name` attribute when it has one.
+        example: Ana Lima

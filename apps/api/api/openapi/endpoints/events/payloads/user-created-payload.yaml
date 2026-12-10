@@ -18,3 +18,10 @@ properties:
     description: |
       The team that owns the user's lifecycle, set when the user was created
       with `lifecycle_owner_team_id`. Absent for a self-owned user.
+  source:
+    type: string
+    enum: [import, vouch]
+    description: |
+      `import` when `importUsers` (`POST /users/import`) created the user,
+      `vouch` when an application vouched for its signed-in user
+      (`vouchFlow`) and no user was linked yet. Absent otherwise.

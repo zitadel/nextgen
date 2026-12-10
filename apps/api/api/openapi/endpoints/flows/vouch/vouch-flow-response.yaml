@@ -1,0 +1,19 @@
+description: The flow's next step, as `submitFlowStep` answers, and who the application vouched for.
+allOf:
+  - $ref: ../../../components/flows/flow-response.yaml
+  - type: object
+    required:
+      - vouch
+    properties:
+      vouch:
+        type: object
+        description: The user the flow signed in.
+        required:
+          - user_id
+          - created
+        properties:
+          user_id:
+            $ref: ../../../components/schemas/user-id.yaml
+          created:
+            type: boolean
+            description: Whether the vouch created the user.
