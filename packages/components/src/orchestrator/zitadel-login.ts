@@ -201,6 +201,13 @@ const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-tim
 /** Challenge methods answered with a code typed into `<zl-code>`. */
 const CODE_CHALLENGE_METHODS: ReadonlySet<string> = new Set(["email_code", "totp"]);
 
+/** What codeChallengeResponse answers when the code box is empty. */
+const MISSING_CODE: SubmitFlowStepBodyChallengeResponse = Object.freeze({
+  challenge_id: "",
+  method: "",
+  proof: {},
+}) as SubmitFlowStepBodyChallengeResponse;
+
 /** Whether a field holds a password or one-time code. */
 function isSecretField(field: CreateFlow201StepFieldsItem): boolean {
   if (field.type === "password") return true;
@@ -1836,7 +1843,12 @@ export class ZitadelLogin extends ZitadelSurface {
     const kind = this.response?.step.actions.find((a) => a.name === action)?.kind;
     if (kind !== challenge.method) return undefined;
     const code = this.shadowRoot?.querySelector("zl-code")?.formValue ?? "";
-    if (code === "") return undefined;
+    if (code === "") {
+      // The action without a proof would ask for a new code: an empty box
+      // is a missing code instead.
+      this.reportFieldErrors(["error.code_required"]);
+      return MISSING_CODE;
+    }
     return { challenge_id: challenge.challenge_id, method: challenge.method, proof: { code } };
   }
 
@@ -2061,6 +2073,7 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!this.response || this.loading || this.preview) return;
     if (!challengeResponse && !options.resend) {
       challengeResponse = this.codeChallengeResponse(action ?? "submit");
+      if (challengeResponse === MISSING_CODE) return;
     }
     const shown = this.response;
     const { id, session_token } = shown;
