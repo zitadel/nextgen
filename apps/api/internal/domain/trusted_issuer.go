@@ -21,6 +21,9 @@ type TeamTrustedIssuer struct {
 type TeamTrustedIssuerUpdatedPayload struct {
 	Issuer  string `json:"issuer"`
 	Enabled bool   `json:"enabled"`
+	// PreviousIssuer is the issuer the team trusted before the write, empty
+	// when it had none.
+	PreviousIssuer string `json:"previous_issuer,omitempty"`
 }
 
 // ErrTeamTrustedIssuerNotFound is a team without a trusted issuer.

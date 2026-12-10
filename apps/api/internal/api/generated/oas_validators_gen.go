@@ -3778,6 +3778,10 @@ func (s AuthzDelegationRevokedPayloadReason) Validate() error {
 		return nil
 	case "issuer_disabled":
 		return nil
+	case "team_deactivated":
+		return nil
+	case "member_removed":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -7981,6 +7985,8 @@ func (s DelegationFilterField) Validate() error {
 		return nil
 	case "client_id":
 		return nil
+	case "team_id":
+		return nil
 	case "resource":
 		return nil
 	case "type":
@@ -7988,6 +7994,10 @@ func (s DelegationFilterField) Validate() error {
 	case "issuer":
 		return nil
 	case "active":
+		return nil
+	case "created_at":
+		return nil
+	case "expires_at":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -8012,6 +8022,19 @@ func (s DelegationID) Validate() error {
 		return errors.Wrap(err, "string")
 	}
 	return nil
+}
+
+func (s DelegationSortingField) Validate() error {
+	switch s {
+	case "created_at":
+		return nil
+	case "expires_at":
+		return nil
+	case "id":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s DelegationType) Validate() error {
@@ -18872,6 +18895,24 @@ func (s *QueryDelegationsRequest) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Sorting.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sorting",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		var failures []validate.FieldError
 		for i, elem := range s.Filter {
 			if err := func() error {
@@ -18945,6 +18986,40 @@ func (s *QueryDelegationsRequestFilterItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "operation",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *QueryDelegationsRequestSorting) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Field.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "field",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Direction.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "direction",
 			Error: err,
 		})
 	}

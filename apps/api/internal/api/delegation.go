@@ -25,33 +25,36 @@ func delegationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	}
 }
 
-// ListDelegations lists a project's delegations to its admins: who acts for
-// whom is the project's record of authority, so a viewer or an editor is
+// QueryDelegations lists a project's delegations to its admins: who acts
+// for whom is the project's record of authority, so a viewer or an editor is
 // refused.
-func (h *Handler) ListDelegations(ctx context.Context, req *api.QueryDelegationsRequest, params api.ListDelegationsParams) (api.ListDelegationsRes, error) {
+func (h *Handler) QueryDelegations(ctx context.Context, req *api.QueryDelegationsRequest, params api.QueryDelegationsParams) (api.QueryDelegationsRes, error) {
 	projectID := string(params.ProjectID)
 	if err := h.requireProjectAccess(ctx, projectID, delegationAccess, opAdminRead); err != nil {
 		return nil, err
 	}
-	filter, err := delegationFilter(projectID, req.Filter)
-	if err != nil {
-		return nil, err
-	}
-	delegations, next, err := h.delegationService.List(ctx, service.ListDelegationsInput{
-		Filter:    filter,
+	svcReq := service.QueryDelegationsRequest{
+		ProjectID: projectID,
 		Limit:     int(req.Limit.Or(0)),
 		PageToken: string(req.PageToken.Or("")),
-	})
+	}
+	if sorting, ok := req.Sorting.Get(); ok {
+		svcReq.Sorting = sortingToService(sorting.Field, sorting.Direction)
+	}
+	for _, filter := range req.Filter {
+		svcReq.Filters = append(svcReq.Filters, filterToService(filter.Field, filter.Operation, filter.Value))
+	}
+	listed, err := h.delegationService.Query(ctx, svcReq)
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	resp := &api.QueryDelegationsResponse{Delegations: make([]api.Delegation, 0, len(delegations))}
-	for _, delegation := range delegations {
+	resp := &api.QueryDelegationsResponse{Delegations: make([]api.Delegation, 0, len(listed.Delegations))}
+	for _, delegation := range listed.Delegations {
 		resp.Delegations = append(resp.Delegations, delegationToAPI(delegation, now))
 	}
-	if next != "" {
-		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(next))
+	if listed.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
 	}
 	return resp, nil
 }
@@ -85,53 +88,6 @@ func (h *Handler) RevokeDelegation(ctx context.Context, params api.RevokeDelegat
 	return &resp, nil
 }
 
-// delegationFilter reads a query's filters into the storage filter: each
-// field once, with equals.
-func delegationFilter(projectID string, items []api.QueryDelegationsRequestFilterItem) (domain.DelegationFilter, error) {
-	filter := domain.DelegationFilter{ProjectID: projectID}
-	seen := make(map[api.DelegationFilterField]bool, len(items))
-	for _, item := range items {
-		if item.Operation != api.FilterOperationEquals {
-			return filter, domain.ErrDelegationInvalid().WithMessage("filter " + string(item.Field) + " supports equals only")
-		}
-		if seen[item.Field] {
-			return filter, domain.ErrDelegationInvalid().WithMessage("filter " + string(item.Field) + " is given twice")
-		}
-		seen[item.Field] = true
-		value := filterValue(item.Value)
-		if item.Field == api.DelegationFilterFieldActive {
-			active, ok := value.(bool)
-			if !ok {
-				return filter, domain.ErrDelegationInvalid().WithMessage("filter active takes true or false")
-			}
-			filter.Active = &active
-			continue
-		}
-		text, ok := value.(string)
-		if !ok || text == "" {
-			return filter, domain.ErrDelegationInvalid().WithMessage("filter " + string(item.Field) + " takes a non-empty string")
-		}
-		switch item.Field {
-		case api.DelegationFilterFieldUserID:
-			filter.UserID = text
-		case api.DelegationFilterFieldClientID:
-			filter.ClientID = text
-		case api.DelegationFilterFieldResource:
-			filter.Resource = text
-		case api.DelegationFilterFieldType:
-			if !domain.DelegationType(text).Valid() {
-				return filter, domain.ErrDelegationInvalid().WithMessage("filter type takes id_jag")
-			}
-			filter.Type = domain.DelegationType(text)
-		case api.DelegationFilterFieldIssuer:
-			filter.Issuer = text
-		default:
-			return filter, domain.ErrDelegationInvalid().WithMessage("filter " + string(item.Field) + " is not one delegations are filtered by")
-		}
-	}
-	return filter, nil
-}
-
 // delegationToAPI answers a delegation, active as of now.
 func delegationToAPI(d *domain.Delegation, now time.Time) api.Delegation {
 	resp := api.Delegation{
@@ -141,6 +97,7 @@ func delegationToAPI(d *domain.Delegation, now time.Time) api.Delegation {
 		UserID:    d.UserID,
 		ClientID:  d.ClientID,
 		Grantor:   d.Grantor,
+		TeamID:    d.TeamID,
 		Scopes:    slices.Clone(d.Scopes),
 		CreatedAt: d.CreatedAt,
 		ExpiresAt: d.ExpiresAt,

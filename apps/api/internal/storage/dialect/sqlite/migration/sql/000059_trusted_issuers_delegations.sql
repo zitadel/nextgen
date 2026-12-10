@@ -20,7 +20,7 @@ CREATE TABLE team_trusted_issuers (
 -- +goose StatementEnd
 
 -- +goose StatementBegin
-CREATE UNIQUE INDEX uq_team_trusted_issuers_issuer ON team_trusted_issuers (project_id, issuer);
+CREATE UNIQUE INDEX uq_team_trusted_issuers_issuer ON team_trusted_issuers (project_id, issuer) WHERE enabled = 1;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
@@ -31,6 +31,7 @@ CREATE TABLE delegations (
     user_id        TEXT    NOT NULL,
     client_id      TEXT    NOT NULL,
     grantor        TEXT    NOT NULL,
+    team_id        TEXT    NOT NULL,
     resource       TEXT    NOT NULL,
     scopes         TEXT    NOT NULL,
     issuer         TEXT    NOT NULL,
@@ -45,18 +46,20 @@ CREATE TABLE delegations (
     CONSTRAINT fk_delegations_project
         FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
     CONSTRAINT fk_delegations_user
-        FOREIGN KEY (project_id, user_id) REFERENCES users (project_id, id) ON DELETE CASCADE
+        FOREIGN KEY (project_id, user_id) REFERENCES users (project_id, id) ON DELETE CASCADE,
+    CONSTRAINT fk_delegations_team
+        FOREIGN KEY (project_id, team_id) REFERENCES teams (project_id, id) ON DELETE CASCADE
 );
 -- +goose StatementEnd
 
 -- +goose StatementBegin
-CREATE INDEX idx_delegations_user ON delegations (project_id, user_id, id);
+CREATE INDEX idx_delegations_user ON delegations (project_id, user_id);
 -- +goose StatementEnd
 -- +goose StatementBegin
-CREATE INDEX idx_delegations_client ON delegations (project_id, client_id, id);
+CREATE INDEX idx_delegations_client ON delegations (project_id, client_id);
 -- +goose StatementEnd
 -- +goose StatementBegin
-CREATE INDEX idx_delegations_issuer ON delegations (project_id, issuer);
+CREATE INDEX idx_delegations_team ON delegations (project_id, team_id, user_id);
 -- +goose StatementEnd
 
 -- +goose Down

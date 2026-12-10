@@ -10,7 +10,7 @@ required:
 properties:
   team_id:
     type: string
-    description: The team whose members the issuer's assertions get tokens for.
+    description: The team whose members the issuer's assertions are for.
   tenant_id:
     type: string
     description: |

@@ -76,17 +76,29 @@ type AllStatements interface {
 // assertions (ID-JAG).
 type TrustedIssuerStatements interface {
 	Statements
+	// LockTeamTrustedIssuer holds the active team for a write of its
+	// trusted issuer until the transaction ends, so two writes of one team
+	// run one after the other and the second reads what the first wrote, an
+	// issuer the first inserted too. Postgres takes FOR KEY SHARE on the
+	// project row, as [TeamStatements.LockActiveTeam] does, then FOR NO KEY
+	// UPDATE on the team row: it waits for a [TeamStatements.LockActiveTeam]
+	// holder, such as a grant that creates a delegation, and makes the next
+	// one wait, while inserts that reference the team do not. SQLite holds
+	// the write lock from BEGIN IMMEDIATE, so its statement is a plain read.
+	// Returns [database.NoRowFoundError] when the project has no active team
+	// of the id.
+	LockTeamTrustedIssuer(ctx context.Context, projectID, teamID string) error
 	// GetTeamTrustedIssuer returns the trusted issuer of teamID, or
 	// *database.NoRowFoundError.
 	GetTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (*domain.TeamTrustedIssuer, error)
-	// GetTeamTrustedIssuerByIssuer returns the team's trusted issuer whose
-	// issuer is issuer, or *database.NoRowFoundError.
-	GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error)
 	// PutTeamTrustedIssuer inserts the team's trusted issuer, or updates its
 	// issuer, enabled and updated_at, keeping created_at. It sets CreatedAt
-	// and UpdatedAt. An issuer another team trusts returns
-	// *database.UniqueError.
+	// and UpdatedAt. An issuer another team trusts and has enabled returns
+	// *database.UniqueError, when this one is enabled too.
 	PutTeamTrustedIssuer(ctx context.Context, trusted *domain.TeamTrustedIssuer) error
+	// DeleteTeamTrustedIssuer deletes the team's trusted issuer and reports
+	// whether there was one.
+	DeleteTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (bool, error)
 }
 
 // DelegationStatements persists delegations: which client acts for which
@@ -99,18 +111,18 @@ type DelegationStatements interface {
 	// GetDelegation returns the delegation, revoked, expired or not, or a
 	// [database.NoRowFoundError].
 	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
-	// ListDelegations returns at most limit delegations of the project that
-	// match filter, in id order, starting after the id afterID ("" for the
-	// first page).
-	ListDelegations(ctx context.Context, filter domain.DelegationFilter, afterID string, limit int) ([]*domain.Delegation, error)
+	// ListDelegations returns a page of the delegations that match opts.
+	// The caller scopes it to a project with a project_id filter.
+	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
 	// RevokeDelegation revokes the delegation at now with reason and returns
 	// it as it is afterwards, and whether this call revoked it: one already
 	// revoked keeps its revocation. One the project does not have returns a
 	// [database.NoRowFoundError].
 	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
-	// RevokeIssuerDelegations revokes every delegation from issuer that is
-	// not revoked yet, at now with reason, and returns them.
-	RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeTeamDelegations revokes the delegations of the team that are not
+	// revoked yet, of every user or, when userID is not empty, of that one,
+	// at now with reason, and returns them.
+	RevokeTeamDelegations(ctx context.Context, projectID, teamID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // SignupProtectionStatements are infrastructure state for the signup gate.

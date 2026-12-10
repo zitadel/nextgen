@@ -1035,7 +1035,7 @@ FLAGS
       --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
                             id,attributes.email). Defaults to the command's own columns.
       --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals),
-                            client_id (equals), issuer (equals), active (equals).
+                            client_id (equals), team_id (equals), issuer (equals), active (equals).
       --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                             positional arguments go under "args". Only the global flags may stand beside it.
       --limit=<value>       Page size (server default 20, max 100).

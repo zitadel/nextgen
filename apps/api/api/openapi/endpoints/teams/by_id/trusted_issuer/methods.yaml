@@ -5,7 +5,8 @@ get:
   description: |
     Returns the issuer of identity assertions the team trusts.
 
-    A team without one answers `404 team.trusted_issuer_not_found`.
+    A team without one, an unknown or deactivated team included, answers
+    `404 team.trusted_issuer_not_found`.
   tags:
     - Teams
   parameters:
@@ -34,7 +35,7 @@ get:
           schema:
             $ref: ../../../../components/error-details.yaml
     '404':
-      description: The team is unknown, or trusts no issuer.
+      description: The team trusts no issuer, or is unknown or deactivated.
       content:
         application/json:
           schema:
@@ -44,21 +45,25 @@ get:
 
 put:
   operationId: setTeamTrustedIssuer
-  x-zitadel-agent-note: "Lets an organization's agent platform (Claude's Claude-issued Enterprise Managed Auth) act for the team's members, with no sign-in of theirs. Give the answer's tenant_id to that organization's admin."
+  x-zitadel-agent-note: "Prepares the team for an organization's agent platform, such as a Claude organization, to act for the team's members once this server answers the JWT bearer grant. Give the answer's tenant_id to that organization's admin."
   summary: Set a team's trusted issuer
   description: |
     Trusts an issuer of identity assertions for the team, such as a Claude
-    organization's `https://identity.anthropic.com/issuers/<id>`. An agent
-    of that issuer can then trade an assertion (ID-JAG) for a token for one
-    of the team's members, by the JWT bearer grant at the project's token
-    endpoint, with no consent screen and no refresh token. The member is the
-    one active member of the team whose `email` equals the assertion's
-    `email`, case ignored; nobody is ever created.
+    organization's `https://identity.anthropic.com/issuers/<id>`.
 
-    One per team. An issuer is trusted once in a project: one another team
-    trusts answers `409 team.trusted_issuer_taken`. Turning it off, or
-    replacing it, revokes the active delegations granted on its assertions
-    (reason `issuer_disabled`).
+    This server does not answer the JWT bearer grant yet, so no assertion
+    gets a token today. Once it does, an agent of that issuer will trade an
+    assertion (ID-JAG) for a token for one of the team's members at the
+    project's token endpoint, with no consent screen and no refresh token,
+    and each trade is recorded as a delegation.
+
+    One per team. An issuer is enabled by one team of a project at most:
+    enabling one another team has enabled answers
+    `409 team.trusted_issuer_taken`. Turning it off, or replacing it,
+    revokes the team's active delegations (reason `issuer_disabled`).
+    Deactivating the team deletes its trusted issuer and revokes them
+    (`team_deactivated`); removing a member revokes that member's
+    (`member_removed`).
 
     It lets people in, so the caller needs to write identity providers on
     the team's project (`idp.write`).
@@ -113,7 +118,7 @@ put:
           schema:
             $ref: ../../../../components/error-details.yaml
     '409':
-      description: Another team of the project already trusts the issuer.
+      description: Another team of the project has the issuer enabled.
       content:
         application/json:
           schema:

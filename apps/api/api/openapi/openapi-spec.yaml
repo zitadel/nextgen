@@ -143,7 +143,7 @@ tags:
     description: |
       A delegation is one client's authority to act for one user, given by an
       identity assertion (ID-JAG) of an issuer a team of the project trusts.
-      These operations list, get and revoke a project's delegations.
+      These operations query, get and revoke a project's delegations.
   - name: Invitations
     description: |
       Invitations are 72-hour links that grant a project role (or, later, a team

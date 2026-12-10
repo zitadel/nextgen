@@ -16,8 +16,8 @@ import (
 )
 
 // A project admin trusts an issuer for a team, finds what a client holds
-// for a person under it, and revokes it; turning the issuer off or
-// replacing it revokes the rest. The ID-JAG grant that creates delegations
+// for a person under it, and revokes it; turning the issuer off, replacing
+// it, removing the member and deactivating the team revoke the rest. The ID-JAG grant that creates delegations
 // is not served yet, so the test stores them as the grant will.
 func TestTrustedIssuerAndDelegationsAPI(t *testing.T) {
 	t.Parallel()
@@ -52,7 +52,7 @@ func TestTrustedIssuerAndDelegationsAPI(t *testing.T) {
 	grant := func(t *testing.T, issuer string) string {
 		t.Helper()
 		delegation := &domain.Delegation{
-			ProjectID: f.project.ID, Type: domain.DelegationTypeIDJAG, UserID: f.userID,
+			ProjectID: f.project.ID, Type: domain.DelegationTypeIDJAG, UserID: f.userID, TeamID: team.ID,
 			ClientID: "https://claude.ai/oauth/mcp-oauth-client-metadata", Grantor: f.userID,
 			Resource: "https://zitadel.example/api/v1/mcp", Scopes: []string{"project.read"},
 			Issuer: issuer, ExpiresAt: time.Now().Add(time.Hour),
@@ -67,16 +67,17 @@ func TestTrustedIssuerAndDelegationsAPI(t *testing.T) {
 	}
 	active := func(t *testing.T) []string {
 		t.Helper()
-		res, err := f.client.ListDelegations(t.Context(), &api.QueryDelegationsRequest{Filter: []api.QueryDelegationsRequestFilterItem{
+		res, err := f.client.QueryDelegations(t.Context(), &api.QueryDelegationsRequest{Filter: []api.QueryDelegationsRequestFilterItem{
 			equals(api.DelegationFilterFieldUserID, api.NewStringFilterValue(f.userID)),
 			equals(api.DelegationFilterFieldActive, api.NewBoolFilterValue(true)),
-		}}, api.ListDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
+		}}, api.QueryDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
 		require.NoError(t, err)
 		page, ok := res.(*api.QueryDelegationsResponse)
 		require.True(t, ok, "%#v", res)
 		ids := []string{}
 		for _, d := range page.Delegations {
 			assert.Equal(t, api.DelegationTypeIDJag, d.Type)
+			assert.Equal(t, team.ID, d.TeamID)
 			ids = append(ids, string(d.ID))
 		}
 		return ids
@@ -101,20 +102,50 @@ func TestTrustedIssuerAndDelegationsAPI(t *testing.T) {
 	reason, _ = got.(*api.Delegation).RevokedReason.Get()
 	assert.Equal(t, domain.DelegationRevokedReasonIssuerDisabled, reason)
 
+	reasonOf := func(t *testing.T, id string) string {
+		t.Helper()
+		got, err := f.client.GetDelegation(t.Context(), api.GetDelegationParams{DelegationID: api.DelegationID(id), ProjectID: api.ProjectID(f.project.ID)})
+		require.NoError(t, err)
+		delegation, ok := got.(*api.Delegation)
+		require.True(t, ok, "%#v", got)
+		assert.False(t, delegation.Active)
+		reason, _ := delegation.RevokedReason.Get()
+		return reason
+	}
+
+	// A team that turned its issuer off does not hold it from another.
+	borrowed, ok := set(t, other.ID, issuer, true).(*api.TeamTrustedIssuer)
+	require.True(t, ok, "an issuer turned off is free for another team")
+	assert.True(t, borrowed.Enabled)
+	assert.IsType(t, &api.SetTeamTrustedIssuerConflict{}, set(t, team.ID, issuer, true), "and is taken while that team has it on")
+	set(t, other.ID, issuer, false)
+
 	set(t, team.ID, issuer, true)
 	third := grant(t, issuer)
 	set(t, team.ID, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true)
-	got, err = f.client.GetDelegation(t.Context(), api.GetDelegationParams{DelegationID: api.DelegationID(third), ProjectID: api.ProjectID(f.project.ID)})
+	assert.Equal(t, domain.DelegationRevokedReasonIssuerDisabled, reasonOf(t, third), "replacing the issuer revokes what the old one granted")
+
+	teams := harness.EnsureTeamService(t)
+	_, err = teams.AddMember(t.Context(), service.AddTeamMemberInput{ProjectID: f.project.ID, TeamID: team.ID, UserID: f.userID})
 	require.NoError(t, err)
-	assert.False(t, got.(*api.Delegation).Active, "replacing the issuer revokes what the old one granted")
+	fourth := grant(t, issuer)
+	require.NoError(t, teams.RemoveMember(t.Context(), f.project.ID, team.ID, f.userID))
+	assert.Equal(t, domain.DelegationRevokedReasonMemberRemoved, reasonOf(t, fourth), "removing the member revokes the member's delegations")
+
+	fifth := grant(t, issuer)
+	require.NoError(t, teams.Delete(t.Context(), f.project.ID, team.ID))
+	assert.Equal(t, domain.DelegationRevokedReasonTeamDeactivated, reasonOf(t, fifth), "deactivating the team revokes its delegations")
+	gone, err := f.client.GetTeamTrustedIssuer(t.Context(), api.GetTeamTrustedIssuerParams{TeamID: api.TeamID(team.ID)})
+	require.NoError(t, err)
+	assert.IsType(t, &api.GetTeamTrustedIssuerNotFound{}, gone, "a deactivated team trusts no issuer")
 
 	unknown, err := f.client.GetDelegation(t.Context(), api.GetDelegationParams{DelegationID: "dlg_missing", ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	assert.IsType(t, &api.GetDelegationNotFound{}, unknown)
 
-	bad, err := f.client.ListDelegations(t.Context(), &api.QueryDelegationsRequest{Filter: []api.QueryDelegationsRequestFilterItem{
+	bad, err := f.client.QueryDelegations(t.Context(), &api.QueryDelegationsRequest{Filter: []api.QueryDelegationsRequestFilterItem{
 		equals(api.DelegationFilterFieldActive, api.NewStringFilterValue("yes")),
-	}}, api.ListDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
+	}}, api.QueryDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
-	assert.IsType(t, &api.ListDelegationsBadRequest{}, bad, "active takes a boolean")
+	assert.IsType(t, &api.QueryDelegationsBadRequest{}, bad, "active takes a boolean")
 }

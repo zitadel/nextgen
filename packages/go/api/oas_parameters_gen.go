@@ -265,7 +265,7 @@ type GetBrandingParams struct {
 
 // GetDelegationParams is parameters of getDelegation operation.
 type GetDelegationParams struct {
-	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
 	// lists, and the `delegation_id` claim of every token issued under it.
 	DelegationID DelegationID
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -583,14 +583,6 @@ type ListBrandingParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListDelegationsParams is parameters of listDelegations operation.
-type ListDelegationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
 }
 
 // ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
@@ -1125,6 +1117,14 @@ type QueryApplicationsParams struct {
 	ProjectID ProjectID
 }
 
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1179,7 +1179,7 @@ type RemoveProjectPreviewParams struct {
 
 // RevokeDelegationParams is parameters of revokeDelegation operation.
 type RevokeDelegationParams struct {
-	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
 	// lists, and the `delegation_id` claim of every token issued under it.
 	DelegationID DelegationID
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it

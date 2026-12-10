@@ -13168,12 +13168,24 @@ func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) e
 	}
 }
 
-// Payload for `authz.delegation.revoked` events: why the delegation ended.
+// Payload for `authz.delegation.revoked` events: why the delegation ended, and whose it was. The
+// envelope's `user_id` is the user acted for; its actor and `client_id` are those of the request that
+// revoked it.
 // Ref: #
 type AuthzDelegationRevokedPayload struct {
 	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `issuer_disabled` when the
-	// trusted issuer whose assertion it was granted on was turned off or replaced.
+	// trusted issuer whose assertion it was granted on was turned off or replaced. `team_deactivated` when
+	// the team that trusts the issuer was deactivated. `member_removed` when the user was removed from
+	// that team.
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
+	// The client that acted for the user under the delegation.
+	ClientID string `json:"client_id"`
+	// The user who allowed it.
+	Grantor string `json:"grantor"`
+	// The issuer of the identity assertion it was given on.
+	Issuer string `json:"issuer"`
+	// The team whose trusted issuer signed the assertion.
+	TeamID string `json:"team_id"`
 }
 
 // GetReason returns the value of Reason.
@@ -13181,18 +13193,62 @@ func (s *AuthzDelegationRevokedPayload) GetReason() AuthzDelegationRevokedPayloa
 	return s.Reason
 }
 
+// GetClientID returns the value of ClientID.
+func (s *AuthzDelegationRevokedPayload) GetClientID() string {
+	return s.ClientID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthzDelegationRevokedPayload) GetGrantor() string {
+	return s.Grantor
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *AuthzDelegationRevokedPayload) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthzDelegationRevokedPayload) GetTeamID() string {
+	return s.TeamID
+}
+
 // SetReason sets the value of Reason.
 func (s *AuthzDelegationRevokedPayload) SetReason(val AuthzDelegationRevokedPayloadReason) {
 	s.Reason = val
 }
 
+// SetClientID sets the value of ClientID.
+func (s *AuthzDelegationRevokedPayload) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthzDelegationRevokedPayload) SetGrantor(val string) {
+	s.Grantor = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *AuthzDelegationRevokedPayload) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthzDelegationRevokedPayload) SetTeamID(val string) {
+	s.TeamID = val
+}
+
 // `admin_revoked` when an administrator ended it (`revokeDelegation`). `issuer_disabled` when the
-// trusted issuer whose assertion it was granted on was turned off or replaced.
+// trusted issuer whose assertion it was granted on was turned off or replaced. `team_deactivated` when
+// the team that trusts the issuer was deactivated. `member_removed` when the user was removed from
+// that team.
 type AuthzDelegationRevokedPayloadReason string
 
 const (
-	AuthzDelegationRevokedPayloadReasonAdminRevoked   AuthzDelegationRevokedPayloadReason = "admin_revoked"
-	AuthzDelegationRevokedPayloadReasonIssuerDisabled AuthzDelegationRevokedPayloadReason = "issuer_disabled"
+	AuthzDelegationRevokedPayloadReasonAdminRevoked    AuthzDelegationRevokedPayloadReason = "admin_revoked"
+	AuthzDelegationRevokedPayloadReasonIssuerDisabled  AuthzDelegationRevokedPayloadReason = "issuer_disabled"
+	AuthzDelegationRevokedPayloadReasonTeamDeactivated AuthzDelegationRevokedPayloadReason = "team_deactivated"
+	AuthzDelegationRevokedPayloadReasonMemberRemoved   AuthzDelegationRevokedPayloadReason = "member_removed"
 )
 
 // AllValues returns all AuthzDelegationRevokedPayloadReason values.
@@ -13200,6 +13256,8 @@ func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedP
 	return []AuthzDelegationRevokedPayloadReason{
 		AuthzDelegationRevokedPayloadReasonAdminRevoked,
 		AuthzDelegationRevokedPayloadReasonIssuerDisabled,
+		AuthzDelegationRevokedPayloadReasonTeamDeactivated,
+		AuthzDelegationRevokedPayloadReasonMemberRemoved,
 	}
 }
 
@@ -13209,6 +13267,10 @@ func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
 		return []byte(s), nil
 	case AuthzDelegationRevokedPayloadReasonIssuerDisabled:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonTeamDeactivated:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonMemberRemoved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13223,6 +13285,12 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzDelegationRevokedPayloadReasonIssuerDisabled:
 		*s = AuthzDelegationRevokedPayloadReasonIssuerDisabled
+		return nil
+	case AuthzDelegationRevokedPayloadReasonTeamDeactivated:
+		*s = AuthzDelegationRevokedPayloadReasonTeamDeactivated
+		return nil
+	case AuthzDelegationRevokedPayloadReasonMemberRemoved:
+		*s = AuthzDelegationRevokedPayloadReasonMemberRemoved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -31652,12 +31720,15 @@ type Delegation struct {
 	ClientID string `json:"client_id"`
 	// The user who allowed it: for an identity assertion, the user it names.
 	Grantor string `json:"grantor"`
+	// The team whose trusted issuer signed the assertion. The delegation is revoked when the team turns
+	// that issuer off or replaces it, when the team is deactivated, and when the user is removed from it.
+	TeamID string `json:"team_id"`
 	// The API the delegation is for, by its identifier, as the token's audience names it.
 	Resource OptNilString `json:"resource"`
 	// The scopes the client holds under it.
 	Scopes []string `json:"scopes"`
-	// For an `id_jag` delegation, the issuer of the identity assertion it was given on: a team's trusted
-	// issuer. Turning that issuer off revokes the delegation.
+	// For an `id_jag` delegation, the issuer of the identity assertion it was given on: the team's trusted
+	// issuer.
 	Issuer OptNilString `json:"issuer"`
 	// When the delegation was given.
 	CreatedAt time.Time `json:"created_at"`
@@ -31666,7 +31737,9 @@ type Delegation struct {
 	// When it was revoked. Null while it is not.
 	RevokedAt OptNilDateTime `json:"revoked_at"`
 	// Why it was revoked, as `authz.delegation.revoked` records it: `admin_revoked` by `revokeDelegation`,
-	// `issuer_disabled` when its trusted issuer was turned off or replaced. Null while it is not revoked.
+	// `issuer_disabled` when its trusted issuer was turned off or replaced, `team_deactivated` when its
+	// team was deactivated, `member_removed` when the user was removed from the team. Null while it is not
+	// revoked.
 	RevokedReason OptNilString `json:"revoked_reason"`
 	// Whether the delegation stands at the time of the answer: not revoked and not expired.
 	Active bool `json:"active"`
@@ -31700,6 +31773,11 @@ func (s *Delegation) GetClientID() string {
 // GetGrantor returns the value of Grantor.
 func (s *Delegation) GetGrantor() string {
 	return s.Grantor
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *Delegation) GetTeamID() string {
+	return s.TeamID
 }
 
 // GetResource returns the value of Resource.
@@ -31772,6 +31850,11 @@ func (s *Delegation) SetGrantor(val string) {
 	s.Grantor = val
 }
 
+// SetTeamID sets the value of TeamID.
+func (s *Delegation) SetTeamID(val string) {
+	s.TeamID = val
+}
+
 // SetResource sets the value of Resource.
 func (s *Delegation) SetResource(val OptNilString) {
 	s.Resource = val
@@ -31815,26 +31898,32 @@ func (s *Delegation) SetActive(val bool) {
 func (*Delegation) getDelegationRes()    {}
 func (*Delegation) revokeDelegationRes() {}
 
-// Field to filter delegations by. Each supports `equals` only.
+// Field to filter delegations by.
 //
-//   - `user_id`: the user the client acts for.
-//   - `client_id`: the client that acts.
-//   - `resource`: the API's identifier.
-//   - `type`: `id_jag`.
-//   - `issuer`: the issuer of the identity assertion it was given on.
+//   - `user_id`: the user the client acts for. `equals`.
+//   - `client_id`: the client that acts. `equals`.
+//   - `team_id`: the team whose trusted issuer signed the assertion. `equals`.
+//   - `resource`: the API's identifier. `equals`.
+//   - `type`: `id_jag`. `equals`.
+//   - `issuer`: the issuer of the identity assertion it was given on. `equals`.
 //   - `active`: `true` for the delegations not revoked and not expired at the time of the request,
-//     `false` for the others.
+//     `false` for the others. `equals`.
+//   - `created_at`, `expires_at`: an RFC 3339 time, with `equals`, `less_than`, `greater_than` or
+//     `greater_than_or_equal`.
 //
 // Ref: #
 type DelegationFilterField string
 
 const (
-	DelegationFilterFieldUserID   DelegationFilterField = "user_id"
-	DelegationFilterFieldClientID DelegationFilterField = "client_id"
-	DelegationFilterFieldResource DelegationFilterField = "resource"
-	DelegationFilterFieldType     DelegationFilterField = "type"
-	DelegationFilterFieldIssuer   DelegationFilterField = "issuer"
-	DelegationFilterFieldActive   DelegationFilterField = "active"
+	DelegationFilterFieldUserID    DelegationFilterField = "user_id"
+	DelegationFilterFieldClientID  DelegationFilterField = "client_id"
+	DelegationFilterFieldTeamID    DelegationFilterField = "team_id"
+	DelegationFilterFieldResource  DelegationFilterField = "resource"
+	DelegationFilterFieldType      DelegationFilterField = "type"
+	DelegationFilterFieldIssuer    DelegationFilterField = "issuer"
+	DelegationFilterFieldActive    DelegationFilterField = "active"
+	DelegationFilterFieldCreatedAt DelegationFilterField = "created_at"
+	DelegationFilterFieldExpiresAt DelegationFilterField = "expires_at"
 )
 
 // AllValues returns all DelegationFilterField values.
@@ -31842,10 +31931,13 @@ func (DelegationFilterField) AllValues() []DelegationFilterField {
 	return []DelegationFilterField{
 		DelegationFilterFieldUserID,
 		DelegationFilterFieldClientID,
+		DelegationFilterFieldTeamID,
 		DelegationFilterFieldResource,
 		DelegationFilterFieldType,
 		DelegationFilterFieldIssuer,
 		DelegationFilterFieldActive,
+		DelegationFilterFieldCreatedAt,
+		DelegationFilterFieldExpiresAt,
 	}
 }
 
@@ -31856,6 +31948,8 @@ func (s DelegationFilterField) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case DelegationFilterFieldClientID:
 		return []byte(s), nil
+	case DelegationFilterFieldTeamID:
+		return []byte(s), nil
 	case DelegationFilterFieldResource:
 		return []byte(s), nil
 	case DelegationFilterFieldType:
@@ -31863,6 +31957,10 @@ func (s DelegationFilterField) MarshalText() ([]byte, error) {
 	case DelegationFilterFieldIssuer:
 		return []byte(s), nil
 	case DelegationFilterFieldActive:
+		return []byte(s), nil
+	case DelegationFilterFieldCreatedAt:
+		return []byte(s), nil
+	case DelegationFilterFieldExpiresAt:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -31878,6 +31976,9 @@ func (s *DelegationFilterField) UnmarshalText(data []byte) error {
 	case DelegationFilterFieldClientID:
 		*s = DelegationFilterFieldClientID
 		return nil
+	case DelegationFilterFieldTeamID:
+		*s = DelegationFilterFieldTeamID
+		return nil
 	case DelegationFilterFieldResource:
 		*s = DelegationFilterFieldResource
 		return nil
@@ -31890,12 +31991,68 @@ func (s *DelegationFilterField) UnmarshalText(data []byte) error {
 	case DelegationFilterFieldActive:
 		*s = DelegationFilterFieldActive
 		return nil
+	case DelegationFilterFieldCreatedAt:
+		*s = DelegationFilterFieldCreatedAt
+		return nil
+	case DelegationFilterFieldExpiresAt:
+		*s = DelegationFilterFieldExpiresAt
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
 type DelegationID string
+
+// Field to sort delegations by. Default is `created_at` ascending with `id` as the tiebreaker.
+// Ref: #
+type DelegationSortingField string
+
+const (
+	DelegationSortingFieldCreatedAt DelegationSortingField = "created_at"
+	DelegationSortingFieldExpiresAt DelegationSortingField = "expires_at"
+	DelegationSortingFieldID        DelegationSortingField = "id"
+)
+
+// AllValues returns all DelegationSortingField values.
+func (DelegationSortingField) AllValues() []DelegationSortingField {
+	return []DelegationSortingField{
+		DelegationSortingFieldCreatedAt,
+		DelegationSortingFieldExpiresAt,
+		DelegationSortingFieldID,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DelegationSortingField) MarshalText() ([]byte, error) {
+	switch s {
+	case DelegationSortingFieldCreatedAt:
+		return []byte(s), nil
+	case DelegationSortingFieldExpiresAt:
+		return []byte(s), nil
+	case DelegationSortingFieldID:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DelegationSortingField) UnmarshalText(data []byte) error {
+	switch DelegationSortingField(data) {
+	case DelegationSortingFieldCreatedAt:
+		*s = DelegationSortingFieldCreatedAt
+		return nil
+	case DelegationSortingFieldExpiresAt:
+		*s = DelegationSortingFieldExpiresAt
+		return nil
+	case DelegationSortingFieldID:
+		*s = DelegationSortingFieldID
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // How the delegation came about:
 //
@@ -35023,59 +35180,6 @@ func (s *DeploymentVariablesNotSecretDetails) SetKind(val DeploymentKind) {
 // SetNames sets the value of Names.
 func (s *DeploymentVariablesNotSecretDetails) SetNames(val []string) {
 	s.Names = val
-}
-
-// Merged schema.
-// Ref: #
-type DlgInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptDlgInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DlgInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DlgInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DlgInvalid) GetDetails() OptDlgInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DlgInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DlgInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DlgInvalid) SetDetails(val OptDlgInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type DlgInvalidDetails map[string]jx.Raw
-
-func (s *DlgInvalidDetails) init() DlgInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
 }
 
 // Merged schema.
@@ -64836,311 +64940,6 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListBrandingResponse) listBrandingRes() {}
 
-type ListDelegationsBadRequest ErrorDetails
-
-func (*ListDelegationsBadRequest) listDelegationsRes() {}
-
-// ListDelegationsErrorResponse represents sum type.
-type ListDelegationsErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListDelegationsErrorResponseType
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	DlgInvalid            DlgInvalid
-	DlgNotFound           DlgNotFound
-	DlgPermissionDenied   DlgPermissionDenied
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-}
-
-// ListDelegationsErrorResponseType is oneOf type of ListDelegationsErrorResponse.
-type ListDelegationsErrorResponseType string
-
-// Possible values for ListDelegationsErrorResponseType.
-const (
-	AuthScopeInsufficientListDelegationsErrorResponse ListDelegationsErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedListDelegationsErrorResponse      ListDelegationsErrorResponseType = "auth.unauthorized"
-	DlgInvalidListDelegationsErrorResponse            ListDelegationsErrorResponseType = "dlg.invalid"
-	DlgNotFoundListDelegationsErrorResponse           ListDelegationsErrorResponseType = "dlg.not_found"
-	DlgPermissionDeniedListDelegationsErrorResponse   ListDelegationsErrorResponseType = "dlg.permission_denied"
-	InternalListDelegationsErrorResponse              ListDelegationsErrorResponseType = "internal"
-	NotImplementedListDelegationsErrorResponse        ListDelegationsErrorResponseType = "not_implemented"
-	ReqInvalidListDelegationsErrorResponse            ListDelegationsErrorResponseType = "req.invalid"
-	UnavailableListDelegationsErrorResponse           ListDelegationsErrorResponseType = "unavailable"
-)
-
-// IsAuthScopeInsufficient reports whether ListDelegationsErrorResponse is AuthScopeInsufficient.
-func (s ListDelegationsErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListDelegationsErrorResponse
-}
-
-// IsAuthUnauthorized reports whether ListDelegationsErrorResponse is AuthUnauthorized.
-func (s ListDelegationsErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListDelegationsErrorResponse
-}
-
-// IsDlgInvalid reports whether ListDelegationsErrorResponse is DlgInvalid.
-func (s ListDelegationsErrorResponse) IsDlgInvalid() bool {
-	return s.Type == DlgInvalidListDelegationsErrorResponse
-}
-
-// IsDlgNotFound reports whether ListDelegationsErrorResponse is DlgNotFound.
-func (s ListDelegationsErrorResponse) IsDlgNotFound() bool {
-	return s.Type == DlgNotFoundListDelegationsErrorResponse
-}
-
-// IsDlgPermissionDenied reports whether ListDelegationsErrorResponse is DlgPermissionDenied.
-func (s ListDelegationsErrorResponse) IsDlgPermissionDenied() bool {
-	return s.Type == DlgPermissionDeniedListDelegationsErrorResponse
-}
-
-// IsInternal reports whether ListDelegationsErrorResponse is Internal.
-func (s ListDelegationsErrorResponse) IsInternal() bool {
-	return s.Type == InternalListDelegationsErrorResponse
-}
-
-// IsNotImplemented reports whether ListDelegationsErrorResponse is NotImplemented.
-func (s ListDelegationsErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedListDelegationsErrorResponse
-}
-
-// IsReqInvalid reports whether ListDelegationsErrorResponse is ReqInvalid.
-func (s ListDelegationsErrorResponse) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListDelegationsErrorResponse
-}
-
-// IsUnavailable reports whether ListDelegationsErrorResponse is Unavailable.
-func (s ListDelegationsErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableListDelegationsErrorResponse
-}
-
-// SetAuthScopeInsufficient sets ListDelegationsErrorResponse to AuthScopeInsufficient.
-func (s *ListDelegationsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListDelegationsErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDelegationsErrorResponse is AuthScopeInsufficient.
-func (s ListDelegationsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListDelegationsErrorResponse returns new ListDelegationsErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListDelegationsErrorResponse(v AuthScopeInsufficient) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetAuthUnauthorized sets ListDelegationsErrorResponse to AuthUnauthorized.
-func (s *ListDelegationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListDelegationsErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListDelegationsErrorResponse is AuthUnauthorized.
-func (s ListDelegationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListDelegationsErrorResponse returns new ListDelegationsErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedListDelegationsErrorResponse(v AuthUnauthorized) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetDlgInvalid sets ListDelegationsErrorResponse to DlgInvalid.
-func (s *ListDelegationsErrorResponse) SetDlgInvalid(v DlgInvalid) {
-	s.Type = DlgInvalidListDelegationsErrorResponse
-	s.DlgInvalid = v
-}
-
-// GetDlgInvalid returns DlgInvalid and true boolean if ListDelegationsErrorResponse is DlgInvalid.
-func (s ListDelegationsErrorResponse) GetDlgInvalid() (v DlgInvalid, ok bool) {
-	if !s.IsDlgInvalid() {
-		return v, false
-	}
-	return s.DlgInvalid, true
-}
-
-// NewDlgInvalidListDelegationsErrorResponse returns new ListDelegationsErrorResponse from DlgInvalid.
-func NewDlgInvalidListDelegationsErrorResponse(v DlgInvalid) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetDlgInvalid(v)
-	return s
-}
-
-// SetDlgNotFound sets ListDelegationsErrorResponse to DlgNotFound.
-func (s *ListDelegationsErrorResponse) SetDlgNotFound(v DlgNotFound) {
-	s.Type = DlgNotFoundListDelegationsErrorResponse
-	s.DlgNotFound = v
-}
-
-// GetDlgNotFound returns DlgNotFound and true boolean if ListDelegationsErrorResponse is DlgNotFound.
-func (s ListDelegationsErrorResponse) GetDlgNotFound() (v DlgNotFound, ok bool) {
-	if !s.IsDlgNotFound() {
-		return v, false
-	}
-	return s.DlgNotFound, true
-}
-
-// NewDlgNotFoundListDelegationsErrorResponse returns new ListDelegationsErrorResponse from DlgNotFound.
-func NewDlgNotFoundListDelegationsErrorResponse(v DlgNotFound) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetDlgNotFound(v)
-	return s
-}
-
-// SetDlgPermissionDenied sets ListDelegationsErrorResponse to DlgPermissionDenied.
-func (s *ListDelegationsErrorResponse) SetDlgPermissionDenied(v DlgPermissionDenied) {
-	s.Type = DlgPermissionDeniedListDelegationsErrorResponse
-	s.DlgPermissionDenied = v
-}
-
-// GetDlgPermissionDenied returns DlgPermissionDenied and true boolean if ListDelegationsErrorResponse is DlgPermissionDenied.
-func (s ListDelegationsErrorResponse) GetDlgPermissionDenied() (v DlgPermissionDenied, ok bool) {
-	if !s.IsDlgPermissionDenied() {
-		return v, false
-	}
-	return s.DlgPermissionDenied, true
-}
-
-// NewDlgPermissionDeniedListDelegationsErrorResponse returns new ListDelegationsErrorResponse from DlgPermissionDenied.
-func NewDlgPermissionDeniedListDelegationsErrorResponse(v DlgPermissionDenied) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetDlgPermissionDenied(v)
-	return s
-}
-
-// SetInternal sets ListDelegationsErrorResponse to Internal.
-func (s *ListDelegationsErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalListDelegationsErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListDelegationsErrorResponse is Internal.
-func (s ListDelegationsErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListDelegationsErrorResponse returns new ListDelegationsErrorResponse from Internal.
-func NewInternalListDelegationsErrorResponse(v Internal) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets ListDelegationsErrorResponse to NotImplemented.
-func (s *ListDelegationsErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListDelegationsErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListDelegationsErrorResponse is NotImplemented.
-func (s ListDelegationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListDelegationsErrorResponse returns new ListDelegationsErrorResponse from NotImplemented.
-func NewNotImplementedListDelegationsErrorResponse(v NotImplemented) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetReqInvalid sets ListDelegationsErrorResponse to ReqInvalid.
-func (s *ListDelegationsErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListDelegationsErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListDelegationsErrorResponse is ReqInvalid.
-func (s ListDelegationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListDelegationsErrorResponse returns new ListDelegationsErrorResponse from ReqInvalid.
-func NewReqInvalidListDelegationsErrorResponse(v ReqInvalid) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUnavailable sets ListDelegationsErrorResponse to Unavailable.
-func (s *ListDelegationsErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListDelegationsErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListDelegationsErrorResponse is Unavailable.
-func (s ListDelegationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListDelegationsErrorResponse returns new ListDelegationsErrorResponse from Unavailable.
-func NewUnavailableListDelegationsErrorResponse(v Unavailable) ListDelegationsErrorResponse {
-	var s ListDelegationsErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// ListDelegationsErrorResponseStatusCode wraps ListDelegationsErrorResponse with StatusCode.
-type ListDelegationsErrorResponseStatusCode struct {
-	StatusCode int
-	Response   ListDelegationsErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *ListDelegationsErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *ListDelegationsErrorResponseStatusCode) GetResponse() ListDelegationsErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *ListDelegationsErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *ListDelegationsErrorResponseStatusCode) SetResponse(val ListDelegationsErrorResponse) {
-	s.Response = val
-}
-
-func (*ListDelegationsErrorResponseStatusCode) listDelegationsRes() {}
-
-type ListDelegationsForbidden ErrorDetails
-
-func (*ListDelegationsForbidden) listDelegationsRes() {}
-
-type ListDelegationsUnauthorized ErrorDetails
-
-func (*ListDelegationsUnauthorized) listDelegationsRes() {}
-
 // ListDeploymentVariablesErrorResponse represents sum type.
 type ListDeploymentVariablesErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -78065,52 +77864,6 @@ func (o OptDeploymentReason) Get() (v DeploymentReason, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDeploymentReason) Or(d DeploymentReason) DeploymentReason {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDlgInvalidDetails returns new OptDlgInvalidDetails with value set to v.
-func NewOptDlgInvalidDetails(v DlgInvalidDetails) OptDlgInvalidDetails {
-	return OptDlgInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDlgInvalidDetails is optional DlgInvalidDetails.
-type OptDlgInvalidDetails struct {
-	Value DlgInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptDlgInvalidDetails was set.
-func (o OptDlgInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDlgInvalidDetails) Reset() {
-	var v DlgInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDlgInvalidDetails) SetTo(v DlgInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDlgInvalidDetails) Get() (v DlgInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDlgInvalidDetails) Or(d DlgInvalidDetails) DlgInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -92371,6 +92124,52 @@ func (o OptQueryApplicationsRequestSorting) Get() (v QueryApplicationsRequestSor
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryApplicationsRequestSorting) Or(d QueryApplicationsRequestSorting) QueryApplicationsRequestSorting {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueryDelegationsRequestSorting returns new OptQueryDelegationsRequestSorting with value set to v.
+func NewOptQueryDelegationsRequestSorting(v QueryDelegationsRequestSorting) OptQueryDelegationsRequestSorting {
+	return OptQueryDelegationsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryDelegationsRequestSorting is optional QueryDelegationsRequestSorting.
+type OptQueryDelegationsRequestSorting struct {
+	Value QueryDelegationsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryDelegationsRequestSorting was set.
+func (o OptQueryDelegationsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryDelegationsRequestSorting) Reset() {
+	var v QueryDelegationsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryDelegationsRequestSorting) SetTo(v QueryDelegationsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryDelegationsRequestSorting) Get() (v QueryDelegationsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryDelegationsRequestSorting) Or(d QueryDelegationsRequestSorting) QueryDelegationsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -109543,12 +109342,287 @@ type QueryApplicationsUnauthorized ErrorDetails
 
 func (*QueryApplicationsUnauthorized) queryApplicationsRes() {}
 
+type QueryDelegationsBadRequest ErrorDetails
+
+func (*QueryDelegationsBadRequest) queryDelegationsRes() {}
+
+// QueryDelegationsErrorResponse represents sum type.
+type QueryDelegationsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  QueryDelegationsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DlgNotFound           DlgNotFound
+	DlgPermissionDenied   DlgPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// QueryDelegationsErrorResponseType is oneOf type of QueryDelegationsErrorResponse.
+type QueryDelegationsErrorResponseType string
+
+// Possible values for QueryDelegationsErrorResponseType.
+const (
+	AuthScopeInsufficientQueryDelegationsErrorResponse QueryDelegationsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedQueryDelegationsErrorResponse      QueryDelegationsErrorResponseType = "auth.unauthorized"
+	DlgNotFoundQueryDelegationsErrorResponse           QueryDelegationsErrorResponseType = "dlg.not_found"
+	DlgPermissionDeniedQueryDelegationsErrorResponse   QueryDelegationsErrorResponseType = "dlg.permission_denied"
+	InternalQueryDelegationsErrorResponse              QueryDelegationsErrorResponseType = "internal"
+	NotImplementedQueryDelegationsErrorResponse        QueryDelegationsErrorResponseType = "not_implemented"
+	ReqInvalidQueryDelegationsErrorResponse            QueryDelegationsErrorResponseType = "req.invalid"
+	UnavailableQueryDelegationsErrorResponse           QueryDelegationsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether QueryDelegationsErrorResponse is AuthScopeInsufficient.
+func (s QueryDelegationsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryDelegationsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether QueryDelegationsErrorResponse is AuthUnauthorized.
+func (s QueryDelegationsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedQueryDelegationsErrorResponse
+}
+
+// IsDlgNotFound reports whether QueryDelegationsErrorResponse is DlgNotFound.
+func (s QueryDelegationsErrorResponse) IsDlgNotFound() bool {
+	return s.Type == DlgNotFoundQueryDelegationsErrorResponse
+}
+
+// IsDlgPermissionDenied reports whether QueryDelegationsErrorResponse is DlgPermissionDenied.
+func (s QueryDelegationsErrorResponse) IsDlgPermissionDenied() bool {
+	return s.Type == DlgPermissionDeniedQueryDelegationsErrorResponse
+}
+
+// IsInternal reports whether QueryDelegationsErrorResponse is Internal.
+func (s QueryDelegationsErrorResponse) IsInternal() bool {
+	return s.Type == InternalQueryDelegationsErrorResponse
+}
+
+// IsNotImplemented reports whether QueryDelegationsErrorResponse is NotImplemented.
+func (s QueryDelegationsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedQueryDelegationsErrorResponse
+}
+
+// IsReqInvalid reports whether QueryDelegationsErrorResponse is ReqInvalid.
+func (s QueryDelegationsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryDelegationsErrorResponse
+}
+
+// IsUnavailable reports whether QueryDelegationsErrorResponse is Unavailable.
+func (s QueryDelegationsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableQueryDelegationsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets QueryDelegationsErrorResponse to AuthScopeInsufficient.
+func (s *QueryDelegationsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryDelegationsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryDelegationsErrorResponse is AuthScopeInsufficient.
+func (s QueryDelegationsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryDelegationsErrorResponse(v AuthScopeInsufficient) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets QueryDelegationsErrorResponse to AuthUnauthorized.
+func (s *QueryDelegationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedQueryDelegationsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryDelegationsErrorResponse is AuthUnauthorized.
+func (s QueryDelegationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedQueryDelegationsErrorResponse(v AuthUnauthorized) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDlgNotFound sets QueryDelegationsErrorResponse to DlgNotFound.
+func (s *QueryDelegationsErrorResponse) SetDlgNotFound(v DlgNotFound) {
+	s.Type = DlgNotFoundQueryDelegationsErrorResponse
+	s.DlgNotFound = v
+}
+
+// GetDlgNotFound returns DlgNotFound and true boolean if QueryDelegationsErrorResponse is DlgNotFound.
+func (s QueryDelegationsErrorResponse) GetDlgNotFound() (v DlgNotFound, ok bool) {
+	if !s.IsDlgNotFound() {
+		return v, false
+	}
+	return s.DlgNotFound, true
+}
+
+// NewDlgNotFoundQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from DlgNotFound.
+func NewDlgNotFoundQueryDelegationsErrorResponse(v DlgNotFound) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetDlgNotFound(v)
+	return s
+}
+
+// SetDlgPermissionDenied sets QueryDelegationsErrorResponse to DlgPermissionDenied.
+func (s *QueryDelegationsErrorResponse) SetDlgPermissionDenied(v DlgPermissionDenied) {
+	s.Type = DlgPermissionDeniedQueryDelegationsErrorResponse
+	s.DlgPermissionDenied = v
+}
+
+// GetDlgPermissionDenied returns DlgPermissionDenied and true boolean if QueryDelegationsErrorResponse is DlgPermissionDenied.
+func (s QueryDelegationsErrorResponse) GetDlgPermissionDenied() (v DlgPermissionDenied, ok bool) {
+	if !s.IsDlgPermissionDenied() {
+		return v, false
+	}
+	return s.DlgPermissionDenied, true
+}
+
+// NewDlgPermissionDeniedQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from DlgPermissionDenied.
+func NewDlgPermissionDeniedQueryDelegationsErrorResponse(v DlgPermissionDenied) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetDlgPermissionDenied(v)
+	return s
+}
+
+// SetInternal sets QueryDelegationsErrorResponse to Internal.
+func (s *QueryDelegationsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalQueryDelegationsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if QueryDelegationsErrorResponse is Internal.
+func (s QueryDelegationsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from Internal.
+func NewInternalQueryDelegationsErrorResponse(v Internal) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets QueryDelegationsErrorResponse to NotImplemented.
+func (s *QueryDelegationsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedQueryDelegationsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if QueryDelegationsErrorResponse is NotImplemented.
+func (s QueryDelegationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from NotImplemented.
+func NewNotImplementedQueryDelegationsErrorResponse(v NotImplemented) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets QueryDelegationsErrorResponse to ReqInvalid.
+func (s *QueryDelegationsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryDelegationsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryDelegationsErrorResponse is ReqInvalid.
+func (s QueryDelegationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from ReqInvalid.
+func NewReqInvalidQueryDelegationsErrorResponse(v ReqInvalid) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets QueryDelegationsErrorResponse to Unavailable.
+func (s *QueryDelegationsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableQueryDelegationsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if QueryDelegationsErrorResponse is Unavailable.
+func (s QueryDelegationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableQueryDelegationsErrorResponse returns new QueryDelegationsErrorResponse from Unavailable.
+func NewUnavailableQueryDelegationsErrorResponse(v Unavailable) QueryDelegationsErrorResponse {
+	var s QueryDelegationsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// QueryDelegationsErrorResponseStatusCode wraps QueryDelegationsErrorResponse with StatusCode.
+type QueryDelegationsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   QueryDelegationsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *QueryDelegationsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *QueryDelegationsErrorResponseStatusCode) GetResponse() QueryDelegationsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *QueryDelegationsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QueryDelegationsErrorResponseStatusCode) SetResponse(val QueryDelegationsErrorResponse) {
+	s.Response = val
+}
+
+func (*QueryDelegationsErrorResponseStatusCode) queryDelegationsRes() {}
+
+type QueryDelegationsForbidden ErrorDetails
+
+func (*QueryDelegationsForbidden) queryDelegationsRes() {}
+
 // Request to query the delegations of a project.
 // Ref: #
 type QueryDelegationsRequest struct {
 	Limit OptLimit `json:"limit"`
-	// Token to retrieve the next page of results.
-	PageToken OptNilPageToken `json:"page_token"`
+	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
+	// issued the token.
+	PageToken OptNilPageToken                   `json:"page_token"`
+	Sorting   OptQueryDelegationsRequestSorting `json:"sorting"`
 	// Filter criteria for querying delegations. Combined with AND.
 	Filter []QueryDelegationsRequestFilterItem `json:"filter"`
 }
@@ -109561,6 +109635,11 @@ func (s *QueryDelegationsRequest) GetLimit() OptLimit {
 // GetPageToken returns the value of PageToken.
 func (s *QueryDelegationsRequest) GetPageToken() OptNilPageToken {
 	return s.PageToken
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryDelegationsRequest) GetSorting() OptQueryDelegationsRequestSorting {
+	return s.Sorting
 }
 
 // GetFilter returns the value of Filter.
@@ -109576,6 +109655,11 @@ func (s *QueryDelegationsRequest) SetLimit(val OptLimit) {
 // SetPageToken sets the value of PageToken.
 func (s *QueryDelegationsRequest) SetPageToken(val OptNilPageToken) {
 	s.PageToken = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryDelegationsRequest) SetSorting(val OptQueryDelegationsRequestSorting) {
+	s.Sorting = val
 }
 
 // SetFilter sets the value of Filter.
@@ -109620,6 +109704,33 @@ func (s *QueryDelegationsRequestFilterItem) SetOperation(val FilterOperation) {
 	s.Operation = val
 }
 
+type QueryDelegationsRequestSorting struct {
+	// The field to sort by.
+	Field DelegationSortingField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryDelegationsRequestSorting) GetField() DelegationSortingField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryDelegationsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryDelegationsRequestSorting) SetField(val DelegationSortingField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryDelegationsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
 // Paginated list of delegations.
 // Ref: #
 type QueryDelegationsResponse struct {
@@ -109649,7 +109760,11 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryDelegationsResponse) listDelegationsRes() {}
+func (*QueryDelegationsResponse) queryDelegationsRes() {}
+
+type QueryDelegationsUnauthorized ErrorDetails
+
+func (*QueryDelegationsUnauthorized) queryDelegationsRes() {}
 
 type QueryGrantsBadRequest ErrorDetails
 
@@ -125462,8 +125577,8 @@ type SetTeamTrustedIssuerRequest struct {
 	// `https://identity.anthropic.com/issuers/<id>` from Claude's admin settings. Its keys are read from
 	// `<issuer>/.well-known/openid-configuration`.
 	Issuer string `json:"issuer"`
-	// Whether its assertions are accepted. Turning it off refuses new ones at once and revokes the
-	// delegations granted on them (reason `issuer_disabled`).
+	// Whether its assertions are accepted. Turning it off revokes the team's delegations (reason
+	// `issuer_disabled`) and frees the issuer for another team of the project.
 	Enabled OptBool `json:"enabled"`
 }
 
@@ -130856,7 +130971,7 @@ func (s *TeamTeamNotFoundDetails) init() TeamTeamNotFoundDetails {
 // An issuer of identity assertions the team trusts, such as a Claude organization's.
 // Ref: #
 type TeamTrustedIssuer struct {
-	// The team whose members the issuer's assertions get tokens for.
+	// The team whose members the issuer's assertions are for.
 	TeamID string `json:"team_id"`
 	// The team's ID again, as the issuer's admin pastes it as the tenant (Claude's tenant field). An
 	// assertion that names a tenant in `aud_tenant` must name this one.
@@ -131588,6 +131703,8 @@ type TeamTrustedIssuerUpdatedPayload struct {
 	// The issuer the team trusts after the write.
 	Issuer  string `json:"issuer"`
 	Enabled bool   `json:"enabled"`
+	// The issuer the team trusted before the write. Absent when the team had none.
+	PreviousIssuer OptString `json:"previous_issuer"`
 }
 
 // GetIssuer returns the value of Issuer.
@@ -131600,6 +131717,11 @@ func (s *TeamTrustedIssuerUpdatedPayload) GetEnabled() bool {
 	return s.Enabled
 }
 
+// GetPreviousIssuer returns the value of PreviousIssuer.
+func (s *TeamTrustedIssuerUpdatedPayload) GetPreviousIssuer() OptString {
+	return s.PreviousIssuer
+}
+
 // SetIssuer sets the value of Issuer.
 func (s *TeamTrustedIssuerUpdatedPayload) SetIssuer(val string) {
 	s.Issuer = val
@@ -131608,6 +131730,11 @@ func (s *TeamTrustedIssuerUpdatedPayload) SetIssuer(val string) {
 // SetEnabled sets the value of Enabled.
 func (s *TeamTrustedIssuerUpdatedPayload) SetEnabled(val bool) {
 	s.Enabled = val
+}
+
+// SetPreviousIssuer sets the value of PreviousIssuer.
+func (s *TeamTrustedIssuerUpdatedPayload) SetPreviousIssuer(val OptString) {
+	s.PreviousIssuer = val
 }
 
 // Merged schema.

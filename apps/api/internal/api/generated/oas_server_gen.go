@@ -1119,7 +1119,8 @@ type Handler interface {
 	//
 	// Returns the issuer of identity assertions the team trusts.
 	//
-	// A team without one answers `404 team.trusted_issuer_not_found`.
+	// A team without one, an unknown or deactivated team included, answers
+	// `404 team.trusted_issuer_not_found`.
 	//
 	// GET /teams/{team_id}/trusted_issuer
 	GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (GetTeamTrustedIssuerRes, error)
@@ -1162,19 +1163,6 @@ type Handler interface {
 	//
 	// GET /branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
-	// ListDelegations implements listDelegations operation.
-	//
-	// Returns a page of a project's delegations: which client acts for which user, on an identity
-	// assertion of an issuer the project trusts.
-	//
-	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
-	// `active`. They come in the order they were created. Filter by `user_id`, `client_id`, `resource`,
-	// `type`, `issuer` or `active`, each with `equals`.
-	//
-	// Requires the `delegation.read` scope and the admin role on the project.
-	//
-	// POST /delegations/query
-	ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (ListDelegationsRes, error)
 	// ListDeploymentVariables implements listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -1689,6 +1677,20 @@ type Handler interface {
 	//
 	// POST /applications/query
 	QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryDelegations implements queryDelegations operation.
+	//
+	// Returns a page of a project's delegations: which client acts for which user, on an identity
+	// assertion of an issuer the project trusts.
+	//
+	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+	// `user_id`, `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+	// `created_at` or `expires_at` with a comparison.
+	//
+	// Requires the `delegation.read` scope and the admin role on the project.
+	//
+	// POST /delegations/query
+	QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
 	// QueryGrants implements queryGrants operation.
 	//
 	// Returns a page of a project's grants.
@@ -1802,8 +1804,9 @@ type Handler interface {
 	RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
 	// RevokeDelegation implements revokeDelegation operation.
 	//
-	// Revokes a delegation and the token issued under it: the token is refused from its next call. It
-	// writes `authz.delegation.revoked` with `reason` `admin_revoked`.
+	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+	// token issued under one is refused from its next call after the revoke. It writes
+	// `authz.delegation.revoked` with `reason` `admin_revoked`.
 	//
 	// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
 	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
@@ -2058,14 +2061,17 @@ type Handler interface {
 	// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
 	//
 	// Trusts an issuer of identity assertions for the team, such as a Claude organization's
-	// `https://identity.anthropic.com/issuers/<id>`. An agent of that issuer can then trade an assertion
-	// (ID-JAG) for a token for one of the team's members, by the JWT bearer grant at the project's token
-	// endpoint, with no consent screen and no refresh token. The member is the one active member of the
-	// team whose `email` equals the assertion's `email`, case ignored; nobody is ever created.
+	// `https://identity.anthropic.com/issuers/<id>`.
 	//
-	// One per team. An issuer is trusted once in a project: one another team trusts answers
-	// `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the active delegations
-	// granted on its assertions (reason `issuer_disabled`).
+	// This server does not answer the JWT bearer grant yet, so no assertion gets a token today. Once it
+	// does, an agent of that issuer will trade an assertion (ID-JAG) for a token for one of the team's
+	// members at the project's token endpoint, with no consent screen and no refresh token, and each trade
+	// is recorded as a delegation.
+	//
+	// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
+	// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's
+	// active delegations (reason `issuer_disabled`). Deactivating the team deletes its trusted issuer and
+	// revokes them (`team_deactivated`); removing a member revokes that member's (`member_removed`).
 	//
 	// It lets people in, so the caller needs to write identity providers on the team's project
 	// (`idp.write`).

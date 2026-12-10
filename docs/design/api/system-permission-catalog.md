@@ -271,8 +271,8 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
-| `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. |
+| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}`, `GET /teams/{team_id}/trusted_issuer` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. A team's trusted issuer asks team read and then identity provider read on the team's project. |
+| `idp.write` | `POST /idps`, `PUT /teams/{team_id}/trusted_issuer` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A team's trusted issuer lets people in as a connection does: its write asks team write and then identity provider write on the team's project, which on the platform project only operators hold. |
 | `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
@@ -300,6 +300,20 @@ assignment). This is the `/grants` management resource — **not** OAuth
 | `grant.read` | `GET /grants/{grant_id}` | |
 | `grant.write` | `PATCH /grants/{grant_id}` | Update an existing binding (e.g. role change on an application grant). |
 | `grant.delete` | `DELETE /grants/{grant_id}` | Revoke access. |
+
+### Delegations
+
+> **Verb model:** read + delete only: a delegation is created by the token
+> endpoint's JWT bearer grant (ID-JAG), never through the API.
+
+A **delegation** is one client's authority to act for one user, given by an
+identity assertion of a team's trusted issuer. Both operations ask the admin
+role on the project: who acts for whom is the project's record of authority.
+
+| Permission | Endpoints | Notes |
+|---|---|---|
+| `delegation.read` | `POST /delegations/query`, `GET /delegations/{delegation_id}` | Admin role, not viewer. |
+| `delegation.delete` | `POST /delegations/{delegation_id}/revoke` | Revoke; the row stays, revoked. |
 
 ### Schemas (user schemas)
 

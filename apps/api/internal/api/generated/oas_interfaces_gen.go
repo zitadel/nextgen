@@ -405,10 +405,6 @@ type ListBrandingRes interface {
 	listBrandingRes()
 }
 
-type ListDelegationsRes interface {
-	listDelegationsRes()
-}
-
 type ListDeploymentVariablesRes interface {
 	listDeploymentVariablesRes()
 }
@@ -575,6 +571,10 @@ type PublishSchemaRes interface {
 
 type QueryApplicationsRes interface {
 	queryApplicationsRes()
+}
+
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
 }
 
 type QueryGrantsRes interface {

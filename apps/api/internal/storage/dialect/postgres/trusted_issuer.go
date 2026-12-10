@@ -13,8 +13,11 @@ const (
 	trustedIssuerColumns    = `project_id, team_id, issuer, enabled, created_at, updated_at`
 	trustedIssuerByTeamStmt = `SELECT ` + trustedIssuerColumns + ` FROM zitadel_nextgen.team_trusted_issuers` +
 		` WHERE project_id = $1 AND team_id = $2`
-	trustedIssuerByIssuerStmt = `SELECT ` + trustedIssuerColumns + ` FROM zitadel_nextgen.team_trusted_issuers` +
-		` WHERE project_id = $1 AND issuer = $2`
+	// lockTrustedIssuerTeamStmt conflicts with lockActiveTeamStmt's FOR
+	// SHARE and with itself, not with the FOR KEY SHARE of a foreign key
+	// check. After a wait the status is read again.
+	lockTrustedIssuerTeamStmt = `SELECT id FROM zitadel_nextgen.teams WHERE project_id = $1 AND id = $2 AND status = $3 FOR NO KEY UPDATE`
+	deleteTrustedIssuerStmt   = `DELETE FROM zitadel_nextgen.team_trusted_issuers WHERE project_id = $1 AND team_id = $2`
 	// putTrustedIssuerStmt keeps created_at of the row there is.
 	putTrustedIssuerStmt = `INSERT INTO zitadel_nextgen.team_trusted_issuers` +
 		` (project_id, team_id, issuer, enabled, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)` +
@@ -34,9 +37,22 @@ func (s trustedIssuerStatements) GetTeamTrustedIssuer(ctx context.Context, proje
 	return s.getOne(ctx, trustedIssuerByTeamStmt, projectID, teamID)
 }
 
-// GetTeamTrustedIssuerByIssuer implements [service.TrustedIssuerStatements].
-func (s trustedIssuerStatements) GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error) {
-	return s.getOne(ctx, trustedIssuerByIssuerStmt, projectID, issuer)
+// LockTeamTrustedIssuer implements [service.TrustedIssuerStatements].
+func (s trustedIssuerStatements) LockTeamTrustedIssuer(ctx context.Context, projectID, teamID string) error {
+	var locked string
+	if err := s.client.QueryRow(ctx, lockTeamProjectStmt, projectID).Scan(&locked); err != nil {
+		return wrapError(err)
+	}
+	return wrapError(s.client.QueryRow(ctx, lockTrustedIssuerTeamStmt, projectID, teamID, domain.TeamStatusActive.String()).Scan(&locked))
+}
+
+// DeleteTeamTrustedIssuer implements [service.TrustedIssuerStatements].
+func (s trustedIssuerStatements) DeleteTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (bool, error) {
+	tag, err := s.client.Exec(ctx, deleteTrustedIssuerStmt, projectID, teamID)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (s trustedIssuerStatements) getOne(ctx context.Context, stmt, projectID, key string) (*domain.TeamTrustedIssuer, error) {

@@ -18,6 +18,6 @@ properties:
     type: boolean
     default: true
     description: |
-      Whether its assertions are accepted. Turning it off refuses new ones
-      at once and revokes the delegations granted on them (reason
-      `issuer_disabled`).
+      Whether its assertions are accepted. Turning it off revokes the
+      team's delegations (reason `issuer_disabled`) and frees the issuer
+      for another team of the project.

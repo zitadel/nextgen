@@ -1958,7 +1958,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), issuer (equals), active (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), team_id (equals), issuer (equals), active (equals).",
           "type": "option",
           "multiple": true
         },

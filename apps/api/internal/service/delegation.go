@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -17,10 +17,10 @@ const delegationEntity = "delegation"
 // DelegationService reads and revokes a project's delegations: which client
 // acts for which user, on which identity assertion.
 type DelegationService interface {
-	// List returns a page of the project's delegations that match the
-	// input's filter, in id order, and the token of the next page, empty
-	// after the last.
-	List(ctx context.Context, input ListDelegationsInput) (delegations []*domain.Delegation, nextPage string, err error)
+	// Query returns a page of the project's delegations that match the
+	// request's filters, in the request's order, and the token of the next
+	// page, empty after the last.
+	Query(ctx context.Context, req QueryDelegationsRequest) (*QueryDelegationsResponse, error)
 	// Get returns the delegation, revoked, expired or not. One the project
 	// does not have is [domain.ErrDelegationNotFound].
 	Get(ctx context.Context, projectID, delegationID string) (*domain.Delegation, error)
@@ -30,17 +30,34 @@ type DelegationService interface {
 	Revoke(ctx context.Context, projectID, delegationID string) (*domain.Delegation, error)
 }
 
-// ListDelegationsInput is a page of a project's delegations.
-type ListDelegationsInput struct {
-	Filter    domain.DelegationFilter
+// QueryDelegationsRequest is a page of a project's delegations.
+type QueryDelegationsRequest struct {
+	ProjectID string
 	Limit     int
 	PageToken string
+	Sorting   *Sorting
+	Filters   []Filter
 }
 
-// delegationPageLimits are the default and largest page of List.
+// QueryDelegationsResponse is a page of delegations and the token of the
+// next.
+type QueryDelegationsResponse struct {
+	Delegations   []*domain.Delegation
+	NextPageToken string
+}
+
+// The wire names of the delegation fields a query filters and sorts by.
 const (
-	defaultDelegationPage = 20
-	maxDelegationPage     = 100
+	delegationFieldID        = "id"
+	delegationFieldUserID    = "user_id"
+	delegationFieldClientID  = "client_id"
+	delegationFieldTeamID    = "team_id"
+	delegationFieldResource  = "resource"
+	delegationFieldType      = "type"
+	delegationFieldIssuer    = "issuer"
+	delegationFieldActive    = "active"
+	delegationFieldCreatedAt = "created_at"
+	delegationFieldExpiresAt = "expires_at"
 )
 
 type delegationService struct {
@@ -53,41 +70,113 @@ func NewDelegationService(db StatementPool) DelegationService {
 	return &delegationService{db: db, now: time.Now}
 }
 
-// List implements [DelegationService].
-func (s *delegationService) List(ctx context.Context, input ListDelegationsInput) (_ []*domain.Delegation, _ string, err error) {
-	ctx, end := startSpan(ctx, "DelegationService.List")
+// Query implements [DelegationService].
+func (s *delegationService) Query(ctx context.Context, req QueryDelegationsRequest) (_ *QueryDelegationsResponse, err error) {
+	ctx, end := startSpan(ctx, "DelegationService.Query")
 	defer end(&err)
 
-	limit := input.Limit
-	switch {
-	case limit <= 0:
-		limit = defaultDelegationPage
-	case limit > maxDelegationPage:
-		limit = maxDelegationPage
+	if req.ProjectID == "" {
+		return nil, domain.ErrRequestInvalid().WithDetails("project_id is required")
 	}
-	after := ""
-	if input.PageToken != "" {
-		decoded, err := base64.RawURLEncoding.DecodeString(input.PageToken)
-		if err != nil || !domain.PrefixDelegation.Matches(string(decoded)) {
-			return nil, "", domain.ErrDelegationInvalid().WithMessage("page_token is not one this list returned")
+	now := s.now().UTC()
+	filters := []database.Filter[domain.DelegationField]{
+		database.Equal(database.Col(domain.DelegationFieldProjectID), req.ProjectID),
+	}
+	for _, f := range req.Filters {
+		filter, err := delegationFilter(f, now)
+		if err != nil {
+			return nil, err
 		}
-		after = string(decoded)
+		filters = append(filters, filter)
 	}
-	filter := input.Filter
-	filter.Now = s.now().UTC()
-	// One more than the page says whether another follows.
-	delegations, err := s.db.Statements().ListDelegations(ctx, filter, after, limit+1)
+	orderBy, err := listOrderBy(req.Sorting, domain.DelegationFieldCreatedAt, database.OrderAsc, delegationSortField, domain.DelegationFieldID)
 	if err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return nil, "", mapped
+		return nil, err
+	}
+	var cursor []byte
+	if req.PageToken != "" {
+		cursor = []byte(req.PageToken)
+	}
+	result, err := s.db.Statements().ListDelegations(ctx, &database.ListOptions[domain.DelegationField]{
+		Filter: database.And(filters...),
+		Pagination: database.Page[domain.DelegationField]{
+			Limit:   uint32(normalizeLimit(req.Limit)),
+			OrderBy: orderBy,
+			Cursor:  cursor,
+		},
+	})
+	if err != nil {
+		return nil, mapListError(err, "failed to list the delegations")
+	}
+	return &QueryDelegationsResponse{Delegations: result.Items, NextPageToken: string(result.NextCursor)}, nil
+}
+
+// delegationFilter maps one filter of a query. active is the one field
+// without a column: a delegation not revoked and not expired at now.
+func delegationFilter(f Filter, now time.Time) (database.Filter[domain.DelegationField], error) {
+	var col domain.DelegationField
+	switch f.Field {
+	case delegationFieldActive:
+		active, ok := f.Value.(bool)
+		if !ok {
+			return nil, domain.ErrRequestInvalid().WithDetails("active filter value must be true or false")
 		}
-		return nil, "", domain.ErrInternal(err).WithMessage("failed to list the delegations")
+		if f.Operation != filterOpEquals {
+			return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("operation %q is not valid for active", f.Operation))
+		}
+		live := database.And[domain.DelegationField](
+			database.Equal(database.Col(domain.DelegationFieldRevokedAt), nil),
+			database.GreaterThan(database.Col(domain.DelegationFieldExpiresAt), now),
+		)
+		if active {
+			return live, nil
+		}
+		return database.Not[domain.DelegationField](live), nil
+	case delegationFieldCreatedAt:
+		return createdAtFilter(f.Operation, database.Col(domain.DelegationFieldCreatedAt), f.Value)
+	case delegationFieldExpiresAt:
+		return timestampFilter(delegationFieldExpiresAt, f.Operation, database.Col(domain.DelegationFieldExpiresAt), f.Value)
+	case delegationFieldType:
+		value, err := stringFilterValue(f)
+		if err != nil {
+			return nil, err
+		}
+		if !domain.DelegationType(value).Valid() {
+			return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown delegation type %q", value))
+		}
+		return stringEqualsFilter(f.Operation, database.Col(domain.DelegationFieldType), value)
+	case delegationFieldUserID:
+		col = domain.DelegationFieldUserID
+	case delegationFieldClientID:
+		col = domain.DelegationFieldClientID
+	case delegationFieldTeamID:
+		col = domain.DelegationFieldTeamID
+	case delegationFieldResource:
+		col = domain.DelegationFieldResource
+	case delegationFieldIssuer:
+		col = domain.DelegationFieldIssuer
+	default:
+		return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown field %q", f.Field))
 	}
-	if len(delegations) <= limit {
-		return delegations, "", nil
+	value, err := stringFilterValue(f)
+	if err != nil {
+		return nil, err
 	}
-	delegations = delegations[:limit]
-	return delegations, base64.RawURLEncoding.EncodeToString([]byte(delegations[limit-1].ID)), nil
+	return stringEqualsFilter(f.Operation, database.Col(col), value)
+}
+
+// delegationSortField maps a sort field of a query.
+func delegationSortField(field string) (domain.DelegationField, error) {
+	switch field {
+	case delegationFieldCreatedAt:
+		return domain.DelegationFieldCreatedAt, nil
+	case delegationFieldExpiresAt:
+		return domain.DelegationFieldExpiresAt, nil
+	case delegationFieldID:
+		return domain.DelegationFieldID, nil
+	default:
+		return domain.DelegationFieldUnspecified, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown field %q", field))
+	}
 }
 
 // Get implements [DelegationService].
@@ -123,12 +212,14 @@ func (s *delegationService) Revoke(ctx context.Context, projectID, delegationID 
 	return delegation, nil
 }
 
-// revokeIssuerDelegations revokes the active delegations granted on
-// assertions of issuer, the reason issuer_disabled, and writes
-// authz.delegation.revoked for each. Turning off or replacing a trusted
-// issuer calls it in its own transaction.
-func revokeIssuerDelegations(ctx context.Context, stmts AllStatements, projectID, issuer string, now time.Time) error {
-	revoked, err := stmts.RevokeIssuerDelegations(ctx, projectID, issuer, now, domain.DelegationRevokedReasonIssuerDisabled)
+// revokeTeamDelegations revokes the active delegations granted on
+// assertions of the team's trusted issuer, of every member or, with userID,
+// of that one, for reason, and writes authz.delegation.revoked for each. The
+// callers that end what a team trusted run it in their own transaction:
+// turning the issuer off or replacing it, deactivating the team, removing a
+// member.
+func revokeTeamDelegations(ctx context.Context, stmts AllStatements, projectID, teamID, userID string, now time.Time, reason string) error {
+	revoked, err := stmts.RevokeTeamDelegations(ctx, projectID, teamID, userID, now, reason)
 	if err != nil {
 		return err
 	}
@@ -141,28 +232,23 @@ func revokeIssuerDelegations(ctx context.Context, stmts AllStatements, projectID
 }
 
 // emitDelegationRevoked writes authz.delegation.revoked for delegation, which
-// was just revoked.
+// was just revoked. The envelope keeps the request's actor and client; the
+// delegation's own are in the payload.
 func emitDelegationRevoked(ctx context.Context, stmts AllStatements, delegation *domain.Delegation) error {
-	return emitDelegationEvent(ctx, stmts, domain.EventTypeAuthzDelegationRevoked, delegation,
-		domain.AuthzDelegationRevokedPayload{Reason: delegation.RevokedReason})
-}
-
-// emitDelegationEvent writes an authz.delegation.* event of delegation,
-// whose envelope names the user acted for, who acts, the delegation and its
-// grantor.
-func emitDelegationEvent(ctx context.Context, stmts AllStatements, eventType domain.EventType, delegation *domain.Delegation, payload any) error {
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:           eventType,
-		Category:       domain.EventCategoryAuthz,
-		ProjectID:      delegation.ProjectID,
-		EntityType:     delegationEntity,
-		EntityID:       delegation.ID,
-		UserID:         delegation.UserID,
-		ClientID:       delegation.ClientID,
-		DelegationID:   delegation.ID,
-		Grantor:        delegation.Grantor,
-		DelegationType: delegation.Type.EventDelegationType(),
-		Payload:        payload,
+		Type:       domain.EventTypeAuthzDelegationRevoked,
+		Category:   domain.EventCategoryAuthz,
+		ProjectID:  delegation.ProjectID,
+		EntityType: delegationEntity,
+		EntityID:   delegation.ID,
+		UserID:     delegation.UserID,
+		Payload: domain.AuthzDelegationRevokedPayload{
+			Reason:   delegation.RevokedReason,
+			ClientID: delegation.ClientID,
+			Grantor:  delegation.Grantor,
+			Issuer:   delegation.Issuer,
+			TeamID:   delegation.TeamID,
+		},
 	})
 }
 

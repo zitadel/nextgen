@@ -42,8 +42,6 @@ import {
   GetSessionParams,
   GetSessionResponse,
   GetDelegationResponse,
-  ListDelegationsBody,
-  ListDelegationsResponse,
   GetTeamResponse,
   GetUserParams,
   GetUserResponse,
@@ -56,6 +54,8 @@ import {
   UpdateProjectBody,
   UpdateUserBody,
   PublishPolicyBody,
+  QueryDelegationsBody,
+  QueryDelegationsResponse,
   QueryGrantsBody,
   QueryGrantsResponse,
   QueryApplicationsBody,
@@ -716,6 +716,7 @@ export const RESOURCES = {
       "user_id",
       "client_id",
       "grantor",
+      "team_id",
       "issuer",
       "scopes",
       "created_at",
@@ -724,19 +725,20 @@ export const RESOURCES = {
       "revoked_reason",
     ],
     list: list({
-      body: ListDelegationsBody,
-      item: ListDelegationsResponse.shape.delegations.element,
+      body: QueryDelegationsBody,
+      item: QueryDelegationsResponse.shape.delegations.element,
       filters: [
         { field: "user_id", operations: ["equals"] },
         { field: "client_id", operations: ["equals"] },
+        { field: "team_id", operations: ["equals"] },
         { field: "issuer", operations: ["equals"] },
         { field: "active", operations: ["equals"] },
       ],
       call: ({ client, projectId }, body) => {
-        return client.listDelegations(body, { project_id: projectId });
+        return client.queryDelegations(body, { project_id: projectId });
       },
-      items: pagedFunctions.listDelegations.items,
-      next: pagedFunctions.listDelegations.next,
+      items: pagedFunctions.queryDelegations.items,
+      next: pagedFunctions.queryDelegations.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {

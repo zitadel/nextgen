@@ -10,3 +10,8 @@ properties:
     description: The issuer the team trusts after the write.
   enabled:
     type: boolean
+  previous_issuer:
+    type: string
+    description: |
+      The issuer the team trusted before the write. Absent when the team had
+      none.

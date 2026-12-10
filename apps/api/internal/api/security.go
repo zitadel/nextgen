@@ -675,7 +675,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// A project admin reads and revokes the project's delegations, which
 	// client acts for which user, through the agent they signed in to the
 	// MCP endpoint.
-	api.ListDelegationsOperation:  true,
+	api.QueryDelegationsOperation: true,
 	api.GetDelegationOperation:    true,
 	api.RevokeDelegationOperation: true,
 }

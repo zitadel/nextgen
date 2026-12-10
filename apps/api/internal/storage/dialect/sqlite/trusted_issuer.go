@@ -12,8 +12,7 @@ const (
 	trustedIssuerColumns    = `project_id, team_id, issuer, enabled, created_at, updated_at`
 	trustedIssuerByTeamStmt = `SELECT ` + trustedIssuerColumns + ` FROM team_trusted_issuers` +
 		` WHERE project_id = ? AND team_id = ?`
-	trustedIssuerByIssuerStmt = `SELECT ` + trustedIssuerColumns + ` FROM team_trusted_issuers` +
-		` WHERE project_id = ? AND issuer = ?`
+	deleteTrustedIssuerStmt = `DELETE FROM team_trusted_issuers WHERE project_id = ? AND team_id = ?`
 	// putTrustedIssuerStmt keeps created_at of the row there is.
 	putTrustedIssuerStmt = `INSERT INTO team_trusted_issuers` +
 		` (project_id, team_id, issuer, enabled, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)` +
@@ -33,9 +32,25 @@ func (s trustedIssuerStatements) GetTeamTrustedIssuer(ctx context.Context, proje
 	return s.getOne(ctx, trustedIssuerByTeamStmt, projectID, teamID)
 }
 
-// GetTeamTrustedIssuerByIssuer implements [service.TrustedIssuerStatements].
-func (s trustedIssuerStatements) GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error) {
-	return s.getOne(ctx, trustedIssuerByIssuerStmt, projectID, issuer)
+// LockTeamTrustedIssuer implements [service.TrustedIssuerStatements]: the
+// write lock of BEGIN IMMEDIATE already serializes writers, so it reads that
+// the team is active.
+func (s trustedIssuerStatements) LockTeamTrustedIssuer(ctx context.Context, projectID, teamID string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, lockActiveTeamStmt, projectID, teamID, domain.TeamStatusActive.String()).Scan(&locked))
+}
+
+// DeleteTeamTrustedIssuer implements [service.TrustedIssuerStatements].
+func (s trustedIssuerStatements) DeleteTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (bool, error) {
+	res, err := s.client.Exec(ctx, deleteTrustedIssuerStmt, projectID, teamID)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return n > 0, nil
 }
 
 func (s trustedIssuerStatements) getOne(ctx context.Context, stmt, projectID, key string) (*domain.TeamTrustedIssuer, error) {

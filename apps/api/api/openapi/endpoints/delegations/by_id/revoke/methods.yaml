@@ -4,9 +4,10 @@ post:
   x-zitadel-destructive: true
   summary: Revoke a delegation
   description: |
-    Revokes a delegation and the token issued under it: the token is
-    refused from its next call. It writes `authz.delegation.revoked` with
-    `reason` `admin_revoked`.
+    Revokes a delegation. Once this server answers the JWT bearer grant
+    that creates delegations, the token issued under one is refused from
+    its next call after the revoke. It writes `authz.delegation.revoked`
+    with `reason` `admin_revoked`.
 
     It answers the delegation as it is afterwards. Revoking one that is
     already revoked changes nothing and answers it as it is. Send

@@ -220,9 +220,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
-	ListDelegationsOperation: []string{
-		"delegation.read",
-	},
 	ListDeploymentVariablesOperation: []string{
 		"deployment.read",
 		"variable.read",
@@ -317,6 +314,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	QueryApplicationsOperation: []string{
 		"application.read",
+	},
+	QueryDelegationsOperation: []string{
+		"delegation.read",
 	},
 	QueryGrantsOperation: []string{
 		"grant.read",

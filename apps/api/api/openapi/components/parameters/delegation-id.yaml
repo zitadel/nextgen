@@ -2,7 +2,7 @@ name: delegation_id
 in: path
 required: true
 description: |
-  The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations`
+  The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations`
   (`POST /delegations/query`) lists, and the `delegation_id` claim of every
   token issued under it.
 schema:

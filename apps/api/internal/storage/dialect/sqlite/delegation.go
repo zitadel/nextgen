@@ -8,20 +8,23 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
+	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 )
 
 const (
-	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, resource, scopes, issuer, created_at, expires_at, revoked_at, revoked_reason`
+	delegationColumns    = `project_id, id, type, user_id, client_id, grantor, team_id, resource, scopes, issuer, created_at, expires_at, revoked_at, revoked_reason`
 	createDelegationStmt = `INSERT INTO delegations` +
-		` (project_id, id, type, user_id, client_id, grantor, resource, scopes, issuer, created_at, expires_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` (project_id, id, type, user_id, client_id, grantor, team_id, resource, scopes, issuer, created_at, expires_at)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getDelegationStmt    = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = ? AND id = ?`
-	listDelegationsBase  = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = `
+	listDelegationsStmt  = `SELECT ` + delegationColumns + ` FROM delegations`
 	revokeDelegationStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
 		` WHERE project_id = ?1 AND id = ?2 AND revoked_at IS NULL` +
 		` RETURNING ` + delegationColumns
-	revokeIssuerDelegationsStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
-		` WHERE project_id = ?1 AND issuer = ?2 AND revoked_at IS NULL` +
+	revokeTeamDelegationsStmt = `UPDATE delegations SET revoked_at = ?4, revoked_reason = ?5` +
+		` WHERE project_id = ?1 AND team_id = ?2 AND (?3 = '' OR user_id = ?3) AND revoked_at IS NULL` +
 		` RETURNING ` + delegationColumns
 )
 
@@ -48,6 +51,7 @@ func (s delegationStatements) CreateDelegation(ctx context.Context, delegation *
 		delegation.UserID,
 		delegation.ClientID,
 		delegation.Grantor,
+		delegation.TeamID,
 		delegation.Resource,
 		scopes,
 		delegation.Issuer,
@@ -75,50 +79,28 @@ func (s delegationStatements) GetDelegation(ctx context.Context, projectID, id s
 }
 
 // ListDelegations implements [service.DelegationStatements].
-func (s delegationStatements) ListDelegations(ctx context.Context, filter domain.DelegationFilter, afterID string, limit int) ([]*domain.Delegation, error) {
-	var c statementCompiler
-	c.WriteString(listDelegationsBase)
-	c.WriteArg(filter.ProjectID)
-	for _, field := range []struct{ column, value string }{
-		{"user_id", filter.UserID},
-		{"client_id", filter.ClientID},
-		{"resource", filter.Resource},
-		{"type", string(filter.Type)},
-		{"issuer", filter.Issuer},
-	} {
-		if field.value == "" {
-			continue
+func (s delegationStatements) ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error) {
+	delegations, nextCursor, err := pagination.Page(opts.Pagination, authz.DelegationSchema, func(limit uint32) ([]*domain.Delegation, error) {
+		opts := opts.WithLimit(limit)
+		var compiler statementCompiler
+		if err := compileList(ctx, &compiler, listDelegationsStmt, opts, authz.DelegationSchema, "", ""); err != nil {
+			return nil, err
 		}
-		c.WriteString(" AND ")
-		c.WriteString(field.column)
-		c.WriteString(" = ")
-		c.WriteArg(field.value)
-	}
-	if filter.Active != nil {
-		if *filter.Active {
-			c.WriteString(" AND revoked_at IS NULL AND expires_at > ")
-			c.WriteArg(filter.Now)
-		} else {
-			c.WriteString(" AND (revoked_at IS NOT NULL OR expires_at <= ")
-			c.WriteArg(filter.Now)
-			c.WriteString(")")
+		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
 		}
-	}
-	if afterID != "" {
-		c.WriteString(" AND id > ")
-		c.WriteArg(afterID)
-	}
-	c.WriteString(" ORDER BY id LIMIT ")
-	c.WriteArg(int64(limit))
-	rows, err := s.client.Query(ctx, c.String(), c.args...)
+		defer rows.Close()
+		delegations, err := collectRows(rows, scanDelegation)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		return delegations, nil
+	})
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, err
 	}
-	delegations, err := collectRows(rows, scanDelegation)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	return delegations, nil
+	return &database.ListResult[*domain.Delegation]{Items: delegations, NextCursor: nextCursor}, nil
 }
 
 // RevokeDelegation implements [service.DelegationStatements].
@@ -150,12 +132,13 @@ func (s delegationStatements) RevokeDelegation(ctx context.Context, projectID, i
 	return delegation, revoked, nil
 }
 
-// RevokeIssuerDelegations implements [service.DelegationStatements].
-func (s delegationStatements) RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error) {
-	rows, err := s.client.Query(ctx, revokeIssuerDelegationsStmt, projectID, issuer, now.UnixNano(), reason)
+// RevokeTeamDelegations implements [service.DelegationStatements].
+func (s delegationStatements) RevokeTeamDelegations(ctx context.Context, projectID, teamID, userID string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, revokeTeamDelegationsStmt, projectID, teamID, userID, now.UnixNano(), reason)
 	if err != nil {
 		return nil, wrapError(err)
 	}
+	defer rows.Close()
 	delegations, err := collectRows(rows, scanDelegation)
 	if err != nil {
 		return nil, wrapError(err)
@@ -177,6 +160,7 @@ func scanDelegation(rows *sql.Rows) (*domain.Delegation, error) {
 		&delegation.UserID,
 		&delegation.ClientID,
 		&delegation.Grantor,
+		&delegation.TeamID,
 		&delegation.Resource,
 		&scopes,
 		&delegation.Issuer,

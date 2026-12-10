@@ -38,8 +38,10 @@ type SetTeamTrustedIssuerInput struct {
 }
 
 // Set writes the team's trusted issuer. An issuer another team of the
-// project already trusts is refused. Turning the issuer off, or replacing it, revokes the active
-// id_jag delegations of the issuer it trusted, in the same transaction.
+// project has enabled is refused while this one is enabled too. Turning the
+// issuer off, or replacing it, revokes the team's active delegations in the
+// same transaction. Writes of one team run one after the other: the team row
+// is locked for the write, so the second reads what the first wrote.
 func (s *TrustedIssuerService) Set(ctx context.Context, in SetTeamTrustedIssuerInput) (_ *domain.TeamTrustedIssuer, err error) {
 	ctx, end := startSpan(ctx, "TrustedIssuerService.Set")
 	defer end(&err)
@@ -50,7 +52,7 @@ func (s *TrustedIssuerService) Set(ctx context.Context, in SetTeamTrustedIssuerI
 	trusted := &domain.TeamTrustedIssuer{ProjectID: in.ProjectID, TeamID: in.TeamID, Issuer: in.Issuer, Enabled: in.Enabled}
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		if err := stmts.LockActiveTeam(ctx, in.ProjectID, in.TeamID); err != nil {
+		if err := stmts.LockTeamTrustedIssuer(ctx, in.ProjectID, in.TeamID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamNotFound().WithParent(err)
 			}
@@ -75,10 +77,14 @@ func (s *TrustedIssuerService) Set(ctx context.Context, in SetTeamTrustedIssuerI
 			}
 			return err
 		}
+		payload := domain.TeamTrustedIssuerUpdatedPayload{Issuer: in.Issuer, Enabled: in.Enabled}
+		if existing != nil {
+			payload.PreviousIssuer = existing.Issuer
+		}
 		// What the team trusted before and trusts no longer ends what it
 		// granted: an issuer turned off, or replaced by another.
 		if existing != nil && existing.Enabled && (!in.Enabled || existing.Issuer != in.Issuer) {
-			if err := revokeIssuerDelegations(ctx, stmts, in.ProjectID, existing.Issuer, now); err != nil {
+			if err := revokeTeamDelegations(ctx, stmts, in.ProjectID, in.TeamID, "", now, domain.DelegationRevokedReasonIssuerDisabled); err != nil {
 				return err
 			}
 		}
@@ -88,7 +94,7 @@ func (s *TrustedIssuerService) Set(ctx context.Context, in SetTeamTrustedIssuerI
 			ProjectID:  in.ProjectID,
 			EntityType: "team",
 			EntityID:   in.TeamID,
-			Payload:    domain.TeamTrustedIssuerUpdatedPayload{Issuer: in.Issuer, Enabled: in.Enabled},
+			Payload:    payload,
 		})
 	})
 	if err != nil {
@@ -97,42 +103,28 @@ func (s *TrustedIssuerService) Set(ctx context.Context, in SetTeamTrustedIssuerI
 	return trusted, nil
 }
 
-// Get reads the team's trusted issuer.
+// Get reads the team's trusted issuer. A team without one, deactivated
+// teams and unknown ones included, is [domain.ErrTeamTrustedIssuerNotFound]:
+// a team's deactivation deletes its trusted issuer.
 func (s *TrustedIssuerService) Get(ctx context.Context, projectID, teamID string) (_ *domain.TeamTrustedIssuer, err error) {
 	ctx, end := startSpan(ctx, "TrustedIssuerService.Get")
 	defer end(&err)
 
-	stmts := s.db.Statements()
-	if _, err := stmts.GetTeamByID(ctx, projectID, teamID); err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrTeamNotFound().WithParent(err)
-		}
-		return nil, err
-	}
-	trusted, err := stmts.GetTeamTrustedIssuer(ctx, projectID, teamID)
+	trusted, err := s.db.Statements().GetTeamTrustedIssuer(ctx, projectID, teamID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 		return nil, domain.ErrTeamTrustedIssuerNotFound().WithParent(err)
 	}
 	return trusted, err
 }
 
-// ByIssuer is the enabled trusted issuer whose issuer is issuer, or nil when
-// no team trusts it or its team turned it off.
-func (s *TrustedIssuerService) ByIssuer(ctx context.Context, projectID, issuer string) (_ *domain.TeamTrustedIssuer, err error) {
-	ctx, end := startSpan(ctx, "TrustedIssuerService.ByIssuer")
-	defer end(&err)
-
-	trusted, err := s.db.Statements().GetTeamTrustedIssuerByIssuer(ctx, projectID, issuer)
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, nil
+// endTeamTrust is what deactivating a team ends of its trust: its trusted
+// issuer, deleted so the issuer is free for another team, and the
+// delegations granted on that issuer's assertions.
+func endTeamTrust(ctx context.Context, stmts AllStatements, projectID, teamID string, now time.Time) error {
+	if _, err := stmts.DeleteTeamTrustedIssuer(ctx, projectID, teamID); err != nil {
+		return err
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !trusted.Enabled {
-		return nil, nil
-	}
-	return trusted, nil
+	return revokeTeamDelegations(ctx, stmts, projectID, teamID, "", now, domain.DelegationRevokedReasonTeamDeactivated)
 }
 
 // validTrustedIssuer checks that issuer is a plain https URL: an assertion's

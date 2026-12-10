@@ -4,10 +4,24 @@ properties:
   limit:
     $ref: ../../../components/schemas/limit.yaml
   page_token:
-    description: Token to retrieve the next page of results.
+    description: |
+      Token to retrieve the next page of results. Must be sent with the same
+      `sorting` as the request that issued the token.
     oneOf:
       - $ref: ../../../components/schemas/page-token.yaml
       - type: 'null'
+  sorting:
+    type: object
+    required:
+      - field
+      - direction
+    properties:
+      field:
+        $ref: delegation-sorting-field.yaml
+        description: The field to sort by.
+      direction:
+        $ref: ../../../components/schemas/sort-direction.yaml
+        description: The direction to sort by.
   filter:
     type: array
     description: Filter criteria for querying delegations. Combined with AND.

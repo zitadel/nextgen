@@ -38,6 +38,12 @@ const (
 	// DelegationRevokedReasonIssuerDisabled: the trusted issuer whose
 	// assertion it was granted on was turned off or replaced.
 	DelegationRevokedReasonIssuerDisabled = "issuer_disabled"
+	// DelegationRevokedReasonTeamDeactivated: the team that trusts the
+	// issuer was deactivated.
+	DelegationRevokedReasonTeamDeactivated = "team_deactivated"
+	// DelegationRevokedReasonMemberRemoved: the user was removed from the
+	// team that trusts the issuer.
+	DelegationRevokedReasonMemberRemoved = "member_removed"
 )
 
 // ErrDelegationNotFound is a delegation the project does not have.
@@ -73,6 +79,9 @@ type Delegation struct {
 	// Resource is the API, by its identifier.
 	Resource string
 	Scopes   []string
+	// TeamID is the team whose trusted issuer signed the assertion: the
+	// delegation ends with the team, and with the user's membership of it.
+	TeamID string
 	// Issuer is the issuer of the identity assertion it was given on.
 	Issuer    string
 	CreatedAt time.Time
@@ -89,23 +98,21 @@ func (d *Delegation) Active(now time.Time) bool {
 	return d != nil && d.RevokedAt == nil && now.Before(d.ExpiresAt)
 }
 
-// DelegationFilter narrows a project's delegations. An empty field matches
-// every delegation.
-type DelegationFilter struct {
-	ProjectID string
-	UserID    string
-	ClientID  string
-	Resource  string
-	Type      DelegationType
-	Issuer    string
-	// Active, when set, keeps the delegations that are (true) or are no
-	// longer (false) active at Now.
-	Active *bool
-	Now    time.Time
-}
+// DelegationField enumerates the delegation columns a list filters and
+// orders by.
+type DelegationField uint8
 
-// EventDelegationType is the `delegation_type` an event about a delegation
-// carries (ADR 048 §5): `delegated`, a client acting for the user.
-func (t DelegationType) EventDelegationType() string {
-	return "delegated"
-}
+const (
+	DelegationFieldUnspecified DelegationField = iota
+	DelegationFieldProjectID
+	DelegationFieldID
+	DelegationFieldType
+	DelegationFieldUserID
+	DelegationFieldClientID
+	DelegationFieldTeamID
+	DelegationFieldResource
+	DelegationFieldIssuer
+	DelegationFieldCreatedAt
+	DelegationFieldExpiresAt
+	DelegationFieldRevokedAt
+)
