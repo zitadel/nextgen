@@ -99,13 +99,12 @@ export const FLOW_RULES: readonly Rule[] = [
         if (pinned === undefined) {
           return [];
         }
-        return validateFlowDefinition(flow.contractBody, pinned.contractBody)
-          .filter((issue) => {
-            return issue.rule === FLOW_ENABLES_SSO;
-          })
-          .map((issue) => {
-            return { flow, step: issue.step ?? "", schemaPath: pinned.path };
-          });
+        return validateFlowDefinition(flow.contractBody, pinned.contractBody).flatMap((issue) => {
+          if (issue.rule !== FLOW_ENABLES_SSO || issue.step === undefined) {
+            return [];
+          }
+          return [{ flow, step: issue.step, schemaPath: pinned.path }];
+        });
       });
     },
     file: (fact) => {

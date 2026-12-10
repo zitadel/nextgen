@@ -52,7 +52,9 @@ func (f idpFixture) enableSSO(t *testing.T) {
 	t.Helper()
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
-	doc["x-auth-methods"].(map[string]any)["sso"] = map[string]any{"enabled": true, "providers": []string{"google"}}
+	authMethods, ok := doc["x-auth-methods"].(map[string]any)
+	require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+	authMethods["sso"] = map[string]any{"enabled": true, "providers": []string{"google"}}
 	doc["$id"] = ssoHumanUserSchemaURL
 	raw, err := json.Marshal(doc)
 	require.NoError(t, err)
