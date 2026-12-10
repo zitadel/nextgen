@@ -11,11 +11,14 @@ import (
 )
 
 const (
-	createClaimChallengeStmt = `INSERT INTO claim_challenges (id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id)
-VALUES (?, ?, ?, ?, ?, ?, ?)`
+	createClaimChallengeStmt = `INSERT INTO claim_challenges (id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id, token_encrypted)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 
-	getClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id
+	getClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id, token_encrypted
 FROM claim_challenges WHERE id = ? AND project_id = ?`
+
+	getOpenClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id, token_encrypted
+FROM claim_challenges WHERE project_id = ? AND status = 'pending'`
 
 	markClaimChallengeCompletedStmt = `UPDATE claim_challenges SET status = 'completed'
 WHERE id = ? AND project_id = ? AND status = 'pending'`
@@ -56,7 +59,7 @@ func (s claimStatements) CreateChallenge(ctx context.Context, entity *domain.Cla
 	now := nowUnixNano()
 	_, err := s.client.Exec(ctx, createClaimChallengeStmt,
 		entity.ID, entity.ProjectID, entity.InitiatingSecretHash, entity.Status.String(), entity.ExpiresAt.UnixNano(), now,
-		authattempt.EmptyStringArg(entity.CorrelationID),
+		authattempt.EmptyStringArg(entity.CorrelationID), authattempt.EmptyStringArg(entity.TokenEncrypted),
 	)
 	if err != nil {
 		return wrapError(err)
@@ -68,6 +71,16 @@ func (s claimStatements) CreateChallenge(ctx context.Context, entity *domain.Cla
 // GetChallengeByID implements [service.ClaimStatements].
 func (s claimStatements) GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error) {
 	row := s.client.QueryRow(ctx, getClaimChallengeStmt, id, projectID)
+	challenge, err := scanClaimChallengeRow(row)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return challenge, nil
+}
+
+// GetOpenChallenge implements [service.ClaimStatements].
+func (s claimStatements) GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error) {
+	row := s.client.QueryRow(ctx, getOpenClaimChallengeStmt, projectID)
 	challenge, err := scanClaimChallengeRow(row)
 	if err != nil {
 		return nil, wrapError(err)
@@ -122,14 +135,16 @@ func scanClaimChallengeRow(row *sql.Row) (*domain.ClaimChallenge, error) {
 		expiresNano   int64
 		createdNano   int64
 		correlationID sql.NullString
+		token         sql.NullString
 	)
 	if err := row.Scan(
 		&challenge.ID, &challenge.ProjectID, &challenge.InitiatingSecretHash,
-		&status, &expiresNano, &createdNano, &correlationID,
+		&status, &expiresNano, &createdNano, &correlationID, &token,
 	); err != nil {
 		return nil, err
 	}
 	challenge.CorrelationID = correlationID.String
+	challenge.TokenEncrypted = token.String
 	challenge.Status = domain.ClaimChallengeStatus(status)
 	challenge.ExpiresAt = timeFromUnixNano(expiresNano)
 	challenge.CreatedAt = timeFromUnixNano(createdNano)

@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"database/sql"
 	"time"
 )
 
@@ -14,6 +15,15 @@ func nullUnixNano(t *time.Time) any {
 		return nil
 	}
 	return t.UnixNano()
+}
+
+// timePtrFromNullUnixNano is the inverse of nullUnixNano.
+func timePtrFromNullUnixNano(n sql.NullInt64) *time.Time {
+	if !n.Valid {
+		return nil
+	}
+	t := timeFromUnixNano(n.Int64)
+	return &t
 }
 
 func nowUnixNano() int64 {

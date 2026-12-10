@@ -130,8 +130,10 @@ func TestCreateProject(t *testing.T) {
 			req: &api.CreateProjectRequest{
 				Name: helpers.ProjectName(),
 				Origins: []api.ProjectOrigin{
-					{Pattern: "https://*-acme.vercel.app", Kind: api.ProjectOriginKindPreview},
-					{Pattern: "https://*--acme.netlify.app", Kind: api.ProjectOriginKindPreview},
+					// Without a credential the project is unclaimed, and an
+					// unclaimed project takes loopback origins only.
+					{Pattern: "http://localhost:3000", Kind: api.ProjectOriginKindPrimary},
+					{Pattern: "http://*.localhost:5173", Kind: api.ProjectOriginKindPreview},
 				},
 			},
 		},

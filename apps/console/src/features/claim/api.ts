@@ -153,8 +153,8 @@ function membershipStatus(body: Record<string, unknown>): string | undefined {
 
 /**
  * The project's claim window: how long is left before an unclaimed project
- * can no longer be claimed at all (ADR 046's 14 days from creation), as
- * distinct from the claim *link*, which lapses in minutes.
+ * can no longer be claimed at all (ADR 046's 14 days from creation). The
+ * claim link lapses at the same moment.
  *
  * `expired` is the server's verdict rather than a comparison done here: a
  * browser clock hours out of step would otherwise contradict what the claim

@@ -2346,6 +2346,7 @@ export function setupPlatformHandlers() {
         // The claim's team owns the project, as the server's owning-team
         // assignment does; null until the project is claimed.
         owning_team_id: store.claims.get(project.id)?.teamId ?? null,
+        claim: projectClaim(project.createdAt, store.claims.has(project.id)),
       };
       const out = parseOut(GetProjectResponse, responseBody);
       if (!out.ok) {
@@ -4191,4 +4192,22 @@ export function setupPlatformHandlers() {
       return new HttpResponse(null, { status: 204 });
     }),
   ];
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * getProject's `claim`, as the server derives it (docs/design/api/on-ramp.md
+ * §1): a project nobody claimed is unclaimed for 14 days after it is created,
+ * then stopped, and deleted 7 days later. The mock deletes nothing; it only
+ * reports the dates.
+ */
+function projectClaim(createdAt: string, claimed: boolean): GetProject200["claim"] {
+  if (claimed) return { status: "claimed" };
+  const windowEndsAt = new Date(Date.parse(createdAt) + 14 * DAY_MS);
+  return {
+    status: Date.now() < windowEndsAt.getTime() ? "unclaimed" : "stopped",
+    window_ends_at: windowEndsAt.toISOString(),
+    deletes_at: new Date(windowEndsAt.getTime() + 7 * DAY_MS).toISOString(),
+  };
 }

@@ -6,6 +6,7 @@ content:
       oneOf:
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../components/schemas/errors/flowdef-invalid.yaml'
         - $ref: '../../components/schemas/errors/flowdef-not_found.yaml'
         - $ref: '../../components/schemas/errors/flowdef-permission_denied.yaml'
@@ -21,6 +22,7 @@ content:
         mapping:
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../components/schemas/errors/claim-project_stopped.yaml'
           flowdef.invalid: '../../components/schemas/errors/flowdef-invalid.yaml'
           flowdef.not_found: '../../components/schemas/errors/flowdef-not_found.yaml'
           flowdef.permission_denied: '../../components/schemas/errors/flowdef-permission_denied.yaml'
@@ -36,6 +38,8 @@ content:
         $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../components/examples/errors/claim-project_stopped.yaml'
       flowdef.invalid:
         $ref: '../../components/examples/errors/flowdef-invalid.yaml'
       flowdef.not_found:

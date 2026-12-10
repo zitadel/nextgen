@@ -36,7 +36,7 @@ var payloadByEventType = map[string]string{
 
 	"project.created": "project-payload.yaml",
 	"project.updated": "project-payload.yaml",
-	"project.deleted": "empty-event-payload.yaml",
+	"project.deleted": "project-deleted-payload.yaml",
 
 	"user.created":       "user-created-payload.yaml",
 	"user.create.failed": "user-create-failed-payload.yaml",
@@ -179,7 +179,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"project.created": {description: "A project was created."},
 	"project.updated": {description: "A project was updated. The payload holds the fields that changed, " +
 		"with their new values."},
-	"project.deleted": {description: "A project was deleted."},
+	"project.deleted": {description: "A project was deleted, by someone or, when nobody claimed it in time, by the server."},
 
 	"user.created": {description: "A user was created. The payload lists the attribute keys written, " +
 		"with values only for schema fields marked `x-audit`."},

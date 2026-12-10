@@ -546,14 +546,21 @@ type AddProjectOriginErrorResponse struct {
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimChallengeInvalid  ClaimChallengeInvalid
+	ClaimProjectStopped    ClaimProjectStopped
+	ClaimRequired          ClaimRequired
+	EncKeyDecryptFailed    EncKeyDecryptFailed
 	DepConflict            DepConflict
 	DepInvalid             DepInvalid
 	DepNotFound            DepNotFound
 	DepVariablesMissing    DepVariablesMissing
 	DepVariablesNotSecret  DepVariablesNotSecret
+	EncKeyEncryptFailed    EncKeyEncryptFailed
+	EncKeyNotFound         EncKeyNotFound
 	EvtInvalid             EvtInvalid
 	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	TknInvalid             TknInvalid
 	RelLoginConfigConflict RelLoginConfigConflict
 	NotImplemented         NotImplemented
 	OriginInvalid          OriginInvalid
@@ -561,12 +568,15 @@ type AddProjectOriginErrorResponse struct {
 	OriginNotFound         OriginNotFound
 	OriginPermissionDenied OriginPermissionDenied
 	OriginPrimaryNotExact  OriginPrimaryNotExact
+	ProjAlreadyClaimed     ProjAlreadyClaimed
+	ProjClaimWindowExpired ProjClaimWindowExpired
 	ProjMissingID          ProjMissingID
 	ProjNotFound           ProjNotFound
 	ProjOriginNotAllowed   ProjOriginNotAllowed
 	RelNotFound            RelNotFound
 	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
+	EncKeyUnknownAlg       EncKeyUnknownAlg
 	Unavailable            Unavailable
 	VarDocumentTooDeep     VarDocumentTooDeep
 }
@@ -580,14 +590,21 @@ const (
 	AuthCsrfInvalidAddProjectOriginErrorResponse        AddProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedAddProjectOriginErrorResponse       AddProjectOriginErrorResponseType = "auth.unauthorized"
+	ClaimChallengeInvalidAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "claim_challenge.invalid"
+	ClaimProjectStoppedAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "claim.project_stopped"
+	ClaimRequiredAddProjectOriginErrorResponse          AddProjectOriginErrorResponseType = "claim.required"
+	EncKeyDecryptFailedAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "enc_key.decrypt_failed"
 	DepConflictAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "dep.conflict"
 	DepInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "dep.invalid"
 	DepNotFoundAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "dep.not_found"
 	DepVariablesMissingAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "dep.variables_missing"
 	DepVariablesNotSecretAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "dep.variables_not_secret"
+	EncKeyEncryptFailedAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundAddProjectOriginErrorResponse         AddProjectOriginErrorResponseType = "enc_key.not_found"
 	EvtInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "evt.invalid"
 	VarDecryptionFailedAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "var.decryption_failed"
 	InternalAddProjectOriginErrorResponse               AddProjectOriginErrorResponseType = "internal"
+	TknInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "tkn.invalid"
 	RelLoginConfigConflictAddProjectOriginErrorResponse AddProjectOriginErrorResponseType = "rel.login_config_conflict"
 	NotImplementedAddProjectOriginErrorResponse         AddProjectOriginErrorResponseType = "not_implemented"
 	OriginInvalidAddProjectOriginErrorResponse          AddProjectOriginErrorResponseType = "origin.invalid"
@@ -595,12 +612,15 @@ const (
 	OriginNotFoundAddProjectOriginErrorResponse         AddProjectOriginErrorResponseType = "origin.not_found"
 	OriginPermissionDeniedAddProjectOriginErrorResponse AddProjectOriginErrorResponseType = "origin.permission_denied"
 	OriginPrimaryNotExactAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "origin.primary_not_exact"
+	ProjAlreadyClaimedAddProjectOriginErrorResponse     AddProjectOriginErrorResponseType = "proj.already_claimed"
+	ProjClaimWindowExpiredAddProjectOriginErrorResponse AddProjectOriginErrorResponseType = "proj.claim_window_expired"
 	ProjMissingIDAddProjectOriginErrorResponse          AddProjectOriginErrorResponseType = "proj.missing_id"
 	ProjNotFoundAddProjectOriginErrorResponse           AddProjectOriginErrorResponseType = "proj.not_found"
 	ProjOriginNotAllowedAddProjectOriginErrorResponse   AddProjectOriginErrorResponseType = "proj.origin_not_allowed"
 	RelNotFoundAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "rel.not_found"
 	RelRevokedAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "rel.revoked"
 	ReqInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgAddProjectOriginErrorResponse       AddProjectOriginErrorResponseType = "enc_key.unknown_alg"
 	UnavailableAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "unavailable"
 	VarDocumentTooDeepAddProjectOriginErrorResponse     AddProjectOriginErrorResponseType = "var.document_too_deep"
 )
@@ -623,6 +643,26 @@ func (s AddProjectOriginErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether AddProjectOriginErrorResponse is AuthUnauthorized.
 func (s AddProjectOriginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedAddProjectOriginErrorResponse
+}
+
+// IsClaimChallengeInvalid reports whether AddProjectOriginErrorResponse is ClaimChallengeInvalid.
+func (s AddProjectOriginErrorResponse) IsClaimChallengeInvalid() bool {
+	return s.Type == ClaimChallengeInvalidAddProjectOriginErrorResponse
+}
+
+// IsClaimProjectStopped reports whether AddProjectOriginErrorResponse is ClaimProjectStopped.
+func (s AddProjectOriginErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedAddProjectOriginErrorResponse
+}
+
+// IsClaimRequired reports whether AddProjectOriginErrorResponse is ClaimRequired.
+func (s AddProjectOriginErrorResponse) IsClaimRequired() bool {
+	return s.Type == ClaimRequiredAddProjectOriginErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether AddProjectOriginErrorResponse is EncKeyDecryptFailed.
+func (s AddProjectOriginErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedAddProjectOriginErrorResponse
 }
 
 // IsDepConflict reports whether AddProjectOriginErrorResponse is DepConflict.
@@ -650,6 +690,16 @@ func (s AddProjectOriginErrorResponse) IsDepVariablesNotSecret() bool {
 	return s.Type == DepVariablesNotSecretAddProjectOriginErrorResponse
 }
 
+// IsEncKeyEncryptFailed reports whether AddProjectOriginErrorResponse is EncKeyEncryptFailed.
+func (s AddProjectOriginErrorResponse) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedAddProjectOriginErrorResponse
+}
+
+// IsEncKeyNotFound reports whether AddProjectOriginErrorResponse is EncKeyNotFound.
+func (s AddProjectOriginErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundAddProjectOriginErrorResponse
+}
+
 // IsEvtInvalid reports whether AddProjectOriginErrorResponse is EvtInvalid.
 func (s AddProjectOriginErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidAddProjectOriginErrorResponse
@@ -663,6 +713,11 @@ func (s AddProjectOriginErrorResponse) IsVarDecryptionFailed() bool {
 // IsInternal reports whether AddProjectOriginErrorResponse is Internal.
 func (s AddProjectOriginErrorResponse) IsInternal() bool {
 	return s.Type == InternalAddProjectOriginErrorResponse
+}
+
+// IsTknInvalid reports whether AddProjectOriginErrorResponse is TknInvalid.
+func (s AddProjectOriginErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidAddProjectOriginErrorResponse
 }
 
 // IsRelLoginConfigConflict reports whether AddProjectOriginErrorResponse is RelLoginConfigConflict.
@@ -700,6 +755,16 @@ func (s AddProjectOriginErrorResponse) IsOriginPrimaryNotExact() bool {
 	return s.Type == OriginPrimaryNotExactAddProjectOriginErrorResponse
 }
 
+// IsProjAlreadyClaimed reports whether AddProjectOriginErrorResponse is ProjAlreadyClaimed.
+func (s AddProjectOriginErrorResponse) IsProjAlreadyClaimed() bool {
+	return s.Type == ProjAlreadyClaimedAddProjectOriginErrorResponse
+}
+
+// IsProjClaimWindowExpired reports whether AddProjectOriginErrorResponse is ProjClaimWindowExpired.
+func (s AddProjectOriginErrorResponse) IsProjClaimWindowExpired() bool {
+	return s.Type == ProjClaimWindowExpiredAddProjectOriginErrorResponse
+}
+
 // IsProjMissingID reports whether AddProjectOriginErrorResponse is ProjMissingID.
 func (s AddProjectOriginErrorResponse) IsProjMissingID() bool {
 	return s.Type == ProjMissingIDAddProjectOriginErrorResponse
@@ -728,6 +793,11 @@ func (s AddProjectOriginErrorResponse) IsRelRevoked() bool {
 // IsReqInvalid reports whether AddProjectOriginErrorResponse is ReqInvalid.
 func (s AddProjectOriginErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidAddProjectOriginErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether AddProjectOriginErrorResponse is EncKeyUnknownAlg.
+func (s AddProjectOriginErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgAddProjectOriginErrorResponse
 }
 
 // IsUnavailable reports whether AddProjectOriginErrorResponse is Unavailable.
@@ -821,6 +891,90 @@ func (s AddProjectOriginErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedAddProjectOriginErrorResponse(v AuthUnauthorized) AddProjectOriginErrorResponse {
 	var s AddProjectOriginErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimChallengeInvalid sets AddProjectOriginErrorResponse to ClaimChallengeInvalid.
+func (s *AddProjectOriginErrorResponse) SetClaimChallengeInvalid(v ClaimChallengeInvalid) {
+	s.Type = ClaimChallengeInvalidAddProjectOriginErrorResponse
+	s.ClaimChallengeInvalid = v
+}
+
+// GetClaimChallengeInvalid returns ClaimChallengeInvalid and true boolean if AddProjectOriginErrorResponse is ClaimChallengeInvalid.
+func (s AddProjectOriginErrorResponse) GetClaimChallengeInvalid() (v ClaimChallengeInvalid, ok bool) {
+	if !s.IsClaimChallengeInvalid() {
+		return v, false
+	}
+	return s.ClaimChallengeInvalid, true
+}
+
+// NewClaimChallengeInvalidAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ClaimChallengeInvalid.
+func NewClaimChallengeInvalidAddProjectOriginErrorResponse(v ClaimChallengeInvalid) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetClaimChallengeInvalid(v)
+	return s
+}
+
+// SetClaimProjectStopped sets AddProjectOriginErrorResponse to ClaimProjectStopped.
+func (s *AddProjectOriginErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedAddProjectOriginErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if AddProjectOriginErrorResponse is ClaimProjectStopped.
+func (s AddProjectOriginErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedAddProjectOriginErrorResponse(v ClaimProjectStopped) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetClaimProjectStopped(v)
+	return s
+}
+
+// SetClaimRequired sets AddProjectOriginErrorResponse to ClaimRequired.
+func (s *AddProjectOriginErrorResponse) SetClaimRequired(v ClaimRequired) {
+	s.Type = ClaimRequiredAddProjectOriginErrorResponse
+	s.ClaimRequired = v
+}
+
+// GetClaimRequired returns ClaimRequired and true boolean if AddProjectOriginErrorResponse is ClaimRequired.
+func (s AddProjectOriginErrorResponse) GetClaimRequired() (v ClaimRequired, ok bool) {
+	if !s.IsClaimRequired() {
+		return v, false
+	}
+	return s.ClaimRequired, true
+}
+
+// NewClaimRequiredAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ClaimRequired.
+func NewClaimRequiredAddProjectOriginErrorResponse(v ClaimRequired) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetClaimRequired(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets AddProjectOriginErrorResponse to EncKeyDecryptFailed.
+func (s *AddProjectOriginErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedAddProjectOriginErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if AddProjectOriginErrorResponse is EncKeyDecryptFailed.
+func (s AddProjectOriginErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedAddProjectOriginErrorResponse(v EncKeyDecryptFailed) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetEncKeyDecryptFailed(v)
 	return s
 }
 
@@ -929,6 +1083,48 @@ func NewDepVariablesNotSecretAddProjectOriginErrorResponse(v DepVariablesNotSecr
 	return s
 }
 
+// SetEncKeyEncryptFailed sets AddProjectOriginErrorResponse to EncKeyEncryptFailed.
+func (s *AddProjectOriginErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedAddProjectOriginErrorResponse
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if AddProjectOriginErrorResponse is EncKeyEncryptFailed.
+func (s AddProjectOriginErrorResponse) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedAddProjectOriginErrorResponse(v EncKeyEncryptFailed) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets AddProjectOriginErrorResponse to EncKeyNotFound.
+func (s *AddProjectOriginErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundAddProjectOriginErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if AddProjectOriginErrorResponse is EncKeyNotFound.
+func (s AddProjectOriginErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundAddProjectOriginErrorResponse(v EncKeyNotFound) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets AddProjectOriginErrorResponse to EvtInvalid.
 func (s *AddProjectOriginErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidAddProjectOriginErrorResponse
@@ -989,6 +1185,27 @@ func (s AddProjectOriginErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalAddProjectOriginErrorResponse(v Internal) AddProjectOriginErrorResponse {
 	var s AddProjectOriginErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets AddProjectOriginErrorResponse to TknInvalid.
+func (s *AddProjectOriginErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidAddProjectOriginErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if AddProjectOriginErrorResponse is TknInvalid.
+func (s AddProjectOriginErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from TknInvalid.
+func NewTknInvalidAddProjectOriginErrorResponse(v TknInvalid) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -1139,6 +1356,48 @@ func NewOriginPrimaryNotExactAddProjectOriginErrorResponse(v OriginPrimaryNotExa
 	return s
 }
 
+// SetProjAlreadyClaimed sets AddProjectOriginErrorResponse to ProjAlreadyClaimed.
+func (s *AddProjectOriginErrorResponse) SetProjAlreadyClaimed(v ProjAlreadyClaimed) {
+	s.Type = ProjAlreadyClaimedAddProjectOriginErrorResponse
+	s.ProjAlreadyClaimed = v
+}
+
+// GetProjAlreadyClaimed returns ProjAlreadyClaimed and true boolean if AddProjectOriginErrorResponse is ProjAlreadyClaimed.
+func (s AddProjectOriginErrorResponse) GetProjAlreadyClaimed() (v ProjAlreadyClaimed, ok bool) {
+	if !s.IsProjAlreadyClaimed() {
+		return v, false
+	}
+	return s.ProjAlreadyClaimed, true
+}
+
+// NewProjAlreadyClaimedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ProjAlreadyClaimed.
+func NewProjAlreadyClaimedAddProjectOriginErrorResponse(v ProjAlreadyClaimed) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetProjAlreadyClaimed(v)
+	return s
+}
+
+// SetProjClaimWindowExpired sets AddProjectOriginErrorResponse to ProjClaimWindowExpired.
+func (s *AddProjectOriginErrorResponse) SetProjClaimWindowExpired(v ProjClaimWindowExpired) {
+	s.Type = ProjClaimWindowExpiredAddProjectOriginErrorResponse
+	s.ProjClaimWindowExpired = v
+}
+
+// GetProjClaimWindowExpired returns ProjClaimWindowExpired and true boolean if AddProjectOriginErrorResponse is ProjClaimWindowExpired.
+func (s AddProjectOriginErrorResponse) GetProjClaimWindowExpired() (v ProjClaimWindowExpired, ok bool) {
+	if !s.IsProjClaimWindowExpired() {
+		return v, false
+	}
+	return s.ProjClaimWindowExpired, true
+}
+
+// NewProjClaimWindowExpiredAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ProjClaimWindowExpired.
+func NewProjClaimWindowExpiredAddProjectOriginErrorResponse(v ProjClaimWindowExpired) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetProjClaimWindowExpired(v)
+	return s
+}
+
 // SetProjMissingID sets AddProjectOriginErrorResponse to ProjMissingID.
 func (s *AddProjectOriginErrorResponse) SetProjMissingID(v ProjMissingID) {
 	s.Type = ProjMissingIDAddProjectOriginErrorResponse
@@ -1262,6 +1521,27 @@ func (s AddProjectOriginErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidAddProjectOriginErrorResponse(v ReqInvalid) AddProjectOriginErrorResponse {
 	var s AddProjectOriginErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets AddProjectOriginErrorResponse to EncKeyUnknownAlg.
+func (s *AddProjectOriginErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgAddProjectOriginErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if AddProjectOriginErrorResponse is EncKeyUnknownAlg.
+func (s AddProjectOriginErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgAddProjectOriginErrorResponse(v EncKeyUnknownAlg) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetEncKeyUnknownAlg(v)
 	return s
 }
 
@@ -4589,6 +4869,7 @@ type ApplyLoginConfigErrorResponse struct {
 	AuthUnauthorized         AuthUnauthorized
 	AzmInUse                 AzmInUse
 	AzmInvalid               AzmInvalid
+	ClaimProjectStopped      ClaimProjectStopped
 	DepConflict              DepConflict
 	DepInvalid               DepInvalid
 	DepNotFound              DepNotFound
@@ -4640,6 +4921,7 @@ const (
 	AuthUnauthorizedApplyLoginConfigErrorResponse         ApplyLoginConfigErrorResponseType = "auth.unauthorized"
 	AzmInUseApplyLoginConfigErrorResponse                 ApplyLoginConfigErrorResponseType = "azm.in_use"
 	AzmInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "azm.invalid"
+	ClaimProjectStoppedApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "claim.project_stopped"
 	DepConflictApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.conflict"
 	DepInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "dep.invalid"
 	DepNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.not_found"
@@ -4720,6 +5002,11 @@ func (s ApplyLoginConfigErrorResponse) IsAzmInUse() bool {
 // IsAzmInvalid reports whether ApplyLoginConfigErrorResponse is AzmInvalid.
 func (s ApplyLoginConfigErrorResponse) IsAzmInvalid() bool {
 	return s.Type == AzmInvalidApplyLoginConfigErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ApplyLoginConfigErrorResponse is ClaimProjectStopped.
+func (s ApplyLoginConfigErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedApplyLoginConfigErrorResponse
 }
 
 // IsDepConflict reports whether ApplyLoginConfigErrorResponse is DepConflict.
@@ -5083,6 +5370,27 @@ func (s ApplyLoginConfigErrorResponse) GetAzmInvalid() (v AzmInvalid, ok bool) {
 func NewAzmInvalidApplyLoginConfigErrorResponse(v AzmInvalid) ApplyLoginConfigErrorResponse {
 	var s ApplyLoginConfigErrorResponse
 	s.SetAzmInvalid(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ApplyLoginConfigErrorResponse to ClaimProjectStopped.
+func (s *ApplyLoginConfigErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedApplyLoginConfigErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ApplyLoginConfigErrorResponse is ClaimProjectStopped.
+func (s ApplyLoginConfigErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedApplyLoginConfigErrorResponse(v ClaimProjectStopped) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -26183,6 +26491,7 @@ type CancelInvitationErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	InvNotFound           InvNotFound
@@ -26200,6 +26509,7 @@ const (
 	AuthCsrfInvalidCancelInvitationErrorResponse       CancelInvitationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCancelInvitationErrorResponse CancelInvitationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCancelInvitationErrorResponse      CancelInvitationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCancelInvitationErrorResponse   CancelInvitationErrorResponseType = "claim.project_stopped"
 	EvtInvalidCancelInvitationErrorResponse            CancelInvitationErrorResponseType = "evt.invalid"
 	InternalCancelInvitationErrorResponse              CancelInvitationErrorResponseType = "internal"
 	InvNotFoundCancelInvitationErrorResponse           CancelInvitationErrorResponseType = "inv.not_found"
@@ -26222,6 +26532,11 @@ func (s CancelInvitationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CancelInvitationErrorResponse is AuthUnauthorized.
 func (s CancelInvitationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCancelInvitationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CancelInvitationErrorResponse is ClaimProjectStopped.
+func (s CancelInvitationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCancelInvitationErrorResponse
 }
 
 // IsEvtInvalid reports whether CancelInvitationErrorResponse is EvtInvalid.
@@ -26319,6 +26634,27 @@ func (s CancelInvitationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedCancelInvitationErrorResponse(v AuthUnauthorized) CancelInvitationErrorResponse {
 	var s CancelInvitationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CancelInvitationErrorResponse to ClaimProjectStopped.
+func (s *CancelInvitationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCancelInvitationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CancelInvitationErrorResponse is ClaimProjectStopped.
+func (s CancelInvitationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCancelInvitationErrorResponse returns new CancelInvitationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCancelInvitationErrorResponse(v ClaimProjectStopped) CancelInvitationErrorResponse {
+	var s CancelInvitationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -28794,6 +29130,59 @@ func (s *ClaimNoPersonalTeamDetails) init() ClaimNoPersonalTeamDetails {
 
 // Merged schema.
 // Ref: #
+type ClaimOriginNeedsClaim struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClaimOriginNeedsClaimDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClaimOriginNeedsClaim) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClaimOriginNeedsClaim) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClaimOriginNeedsClaim) GetDetails() OptClaimOriginNeedsClaimDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClaimOriginNeedsClaim) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClaimOriginNeedsClaim) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClaimOriginNeedsClaim) SetDetails(val OptClaimOriginNeedsClaimDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClaimOriginNeedsClaimDetails map[string]jx.Raw
+
+func (s *ClaimOriginNeedsClaimDetails) init() ClaimOriginNeedsClaimDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ClaimPersonalTeamNotActive struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -28837,6 +29226,112 @@ func (s *ClaimPersonalTeamNotActive) SetDetails(val OptClaimPersonalTeamNotActiv
 type ClaimPersonalTeamNotActiveDetails map[string]jx.Raw
 
 func (s *ClaimPersonalTeamNotActiveDetails) init() ClaimPersonalTeamNotActiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ClaimProjectStopped struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClaimProjectStoppedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClaimProjectStopped) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClaimProjectStopped) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClaimProjectStopped) GetDetails() OptClaimProjectStoppedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClaimProjectStopped) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClaimProjectStopped) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClaimProjectStopped) SetDetails(val OptClaimProjectStoppedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClaimProjectStoppedDetails map[string]jx.Raw
+
+func (s *ClaimProjectStoppedDetails) init() ClaimProjectStoppedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ClaimRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptClaimRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ClaimRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ClaimRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ClaimRequired) GetDetails() OptClaimRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ClaimRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ClaimRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ClaimRequired) SetDetails(val OptClaimRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ClaimRequiredDetails map[string]jx.Raw
+
+func (s *ClaimRequiredDetails) init() ClaimRequiredDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -30240,6 +30735,7 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
 	AuthUnauthorized            AuthUnauthorized
+	ClaimProjectStopped         ClaimProjectStopped
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
@@ -30269,6 +30765,7 @@ const (
 	AttProofRejectedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse           CompleteUserPasskeyRegistrationErrorResponseType = "att.stale_challenge"
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "claim.project_stopped"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
 	NotImplementedCompleteUserPasskeyRegistrationErrorResponse              CompleteUserPasskeyRegistrationErrorResponseType = "not_implemented"
@@ -30323,6 +30820,11 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsAttStaleChallenge() bool
 // IsAuthUnauthorized reports whether CompleteUserPasskeyRegistrationErrorResponse is AuthUnauthorized.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CompleteUserPasskeyRegistrationErrorResponse is ClaimProjectStopped.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsEvtInvalid reports whether CompleteUserPasskeyRegistrationErrorResponse is EvtInvalid.
@@ -30560,6 +31062,27 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetAuthUnauthorized() (v A
 func NewAuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse(v AuthUnauthorized) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CompleteUserPasskeyRegistrationErrorResponse to ClaimProjectStopped.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CompleteUserPasskeyRegistrationErrorResponse is ClaimProjectStopped.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse(v ClaimProjectStopped) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -31759,6 +32282,7 @@ type CreateAuthAttemptErrorResponse struct {
 	Type                 CreateAuthAttemptErrorResponseType
 	AttInvalidRequest    AttInvalidRequest
 	AuthUnauthorized     AuthUnauthorized
+	ClaimProjectStopped  ClaimProjectStopped
 	EncKeyDecryptFailed  EncKeyDecryptFailed
 	EvtInvalid           EvtInvalid
 	Internal             Internal
@@ -31783,6 +32307,7 @@ type CreateAuthAttemptErrorResponseType string
 const (
 	AttInvalidRequestCreateAuthAttemptErrorResponse    CreateAuthAttemptErrorResponseType = "att.invalid_request"
 	AuthUnauthorizedCreateAuthAttemptErrorResponse     CreateAuthAttemptErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateAuthAttemptErrorResponse  CreateAuthAttemptErrorResponseType = "claim.project_stopped"
 	EncKeyDecryptFailedCreateAuthAttemptErrorResponse  CreateAuthAttemptErrorResponseType = "enc_key.decrypt_failed"
 	EvtInvalidCreateAuthAttemptErrorResponse           CreateAuthAttemptErrorResponseType = "evt.invalid"
 	InternalCreateAuthAttemptErrorResponse             CreateAuthAttemptErrorResponseType = "internal"
@@ -31808,6 +32333,11 @@ func (s CreateAuthAttemptErrorResponse) IsAttInvalidRequest() bool {
 // IsAuthUnauthorized reports whether CreateAuthAttemptErrorResponse is AuthUnauthorized.
 func (s CreateAuthAttemptErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateAuthAttemptErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateAuthAttemptErrorResponse is ClaimProjectStopped.
+func (s CreateAuthAttemptErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateAuthAttemptErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether CreateAuthAttemptErrorResponse is EncKeyDecryptFailed.
@@ -31924,6 +32454,27 @@ func (s CreateAuthAttemptErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedCreateAuthAttemptErrorResponse(v AuthUnauthorized) CreateAuthAttemptErrorResponse {
 	var s CreateAuthAttemptErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateAuthAttemptErrorResponse to ClaimProjectStopped.
+func (s *CreateAuthAttemptErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateAuthAttemptErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateAuthAttemptErrorResponse is ClaimProjectStopped.
+func (s CreateAuthAttemptErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateAuthAttemptErrorResponse returns new CreateAuthAttemptErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateAuthAttemptErrorResponse(v ClaimProjectStopped) CreateAuthAttemptErrorResponse {
+	var s CreateAuthAttemptErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -32651,6 +33202,7 @@ type CreateDestinationErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EncKeyDecryptFailed   EncKeyDecryptFailed
 	DstAlreadyExists      DstAlreadyExists
 	DstInvalid            DstInvalid
@@ -32677,6 +33229,7 @@ const (
 	AuthCsrfInvalidCreateDestinationErrorResponse       CreateDestinationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateDestinationErrorResponse CreateDestinationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateDestinationErrorResponse   CreateDestinationErrorResponseType = "claim.project_stopped"
 	EncKeyDecryptFailedCreateDestinationErrorResponse   CreateDestinationErrorResponseType = "enc_key.decrypt_failed"
 	DstAlreadyExistsCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "dst.already_exists"
 	DstInvalidCreateDestinationErrorResponse            CreateDestinationErrorResponseType = "dst.invalid"
@@ -32712,6 +33265,11 @@ func (s CreateDestinationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateDestinationErrorResponse is AuthUnauthorized.
 func (s CreateDestinationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateDestinationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateDestinationErrorResponse is ClaimProjectStopped.
+func (s CreateDestinationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateDestinationErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether CreateDestinationErrorResponse is EncKeyDecryptFailed.
@@ -32870,6 +33428,27 @@ func (s CreateDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedCreateDestinationErrorResponse(v AuthUnauthorized) CreateDestinationErrorResponse {
 	var s CreateDestinationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateDestinationErrorResponse to ClaimProjectStopped.
+func (s *CreateDestinationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateDestinationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateDestinationErrorResponse is ClaimProjectStopped.
+func (s CreateDestinationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateDestinationErrorResponse(v ClaimProjectStopped) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -33303,6 +33882,7 @@ type CreateFlowErrorResponse struct {
 	AppClientNotFound        AppClientNotFound
 	AttInvalidRequest        AttInvalidRequest
 	AuthreqCodeNotIssued     AuthreqCodeNotIssued
+	ClaimProjectStopped      ClaimProjectStopped
 	ClientdocInvalid         ClientdocInvalid
 	ClientdocNotAdmitted     ClientdocNotAdmitted
 	ClientdocUnavailable     ClientdocUnavailable
@@ -33342,6 +33922,7 @@ const (
 	AppClientNotFoundCreateFlowErrorResponse        CreateFlowErrorResponseType = "app.client_not_found"
 	AttInvalidRequestCreateFlowErrorResponse        CreateFlowErrorResponseType = "att.invalid_request"
 	AuthreqCodeNotIssuedCreateFlowErrorResponse     CreateFlowErrorResponseType = "authreq.code_not_issued"
+	ClaimProjectStoppedCreateFlowErrorResponse      CreateFlowErrorResponseType = "claim.project_stopped"
 	ClientdocInvalidCreateFlowErrorResponse         CreateFlowErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableCreateFlowErrorResponse     CreateFlowErrorResponseType = "clientdoc.unavailable"
@@ -33390,6 +33971,11 @@ func (s CreateFlowErrorResponse) IsAttInvalidRequest() bool {
 // IsAuthreqCodeNotIssued reports whether CreateFlowErrorResponse is AuthreqCodeNotIssued.
 func (s CreateFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
 	return s.Type == AuthreqCodeNotIssuedCreateFlowErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateFlowErrorResponse is ClaimProjectStopped.
+func (s CreateFlowErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateFlowErrorResponse
 }
 
 // IsClientdocInvalid reports whether CreateFlowErrorResponse is ClientdocInvalid.
@@ -33611,6 +34197,27 @@ func (s CreateFlowErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssu
 func NewAuthreqCodeNotIssuedCreateFlowErrorResponse(v AuthreqCodeNotIssued) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateFlowErrorResponse to ClaimProjectStopped.
+func (s *CreateFlowErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateFlowErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateFlowErrorResponse is ClaimProjectStopped.
+func (s CreateFlowErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateFlowErrorResponse returns new CreateFlowErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateFlowErrorResponse(v ClaimProjectStopped) CreateFlowErrorResponse {
+	var s CreateFlowErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -34508,6 +35115,7 @@ type CreateGrantErrorResponse struct {
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimProjectStopped    ClaimProjectStopped
 	EvtInvalid             EvtInvalid
 	GrantAlreadyExists     GrantAlreadyExists
 	GrantInvalid           GrantInvalid
@@ -34530,6 +35138,7 @@ const (
 	AuthCsrfInvalidCreateGrantErrorResponse        CreateGrantErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateGrantErrorResponse  CreateGrantErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateGrantErrorResponse       CreateGrantErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateGrantErrorResponse    CreateGrantErrorResponseType = "claim.project_stopped"
 	EvtInvalidCreateGrantErrorResponse             CreateGrantErrorResponseType = "evt.invalid"
 	GrantAlreadyExistsCreateGrantErrorResponse     CreateGrantErrorResponseType = "grant.already_exists"
 	GrantInvalidCreateGrantErrorResponse           CreateGrantErrorResponseType = "grant.invalid"
@@ -34561,6 +35170,11 @@ func (s CreateGrantErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateGrantErrorResponse is AuthUnauthorized.
 func (s CreateGrantErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateGrantErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateGrantErrorResponse is ClaimProjectStopped.
+func (s CreateGrantErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateGrantErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateGrantErrorResponse is EvtInvalid.
@@ -34699,6 +35313,27 @@ func (s CreateGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedCreateGrantErrorResponse(v AuthUnauthorized) CreateGrantErrorResponse {
 	var s CreateGrantErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateGrantErrorResponse to ClaimProjectStopped.
+func (s *CreateGrantErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateGrantErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateGrantErrorResponse is ClaimProjectStopped.
+func (s CreateGrantErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateGrantErrorResponse returns new CreateGrantErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateGrantErrorResponse(v ClaimProjectStopped) CreateGrantErrorResponse {
+	var s CreateGrantErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -35128,6 +35763,7 @@ type CreateInvitationErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EncKeyDecryptFailed   EncKeyDecryptFailed
 	EncKeyEncryptFailed   EncKeyEncryptFailed
 	EncKeyNotFound        EncKeyNotFound
@@ -35155,6 +35791,7 @@ const (
 	AuthCsrfInvalidCreateInvitationErrorResponse       CreateInvitationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateInvitationErrorResponse CreateInvitationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "claim.project_stopped"
 	EncKeyDecryptFailedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundCreateInvitationErrorResponse        CreateInvitationErrorResponseType = "enc_key.not_found"
@@ -35191,6 +35828,11 @@ func (s CreateInvitationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateInvitationErrorResponse is AuthUnauthorized.
 func (s CreateInvitationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateInvitationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateInvitationErrorResponse is ClaimProjectStopped.
+func (s CreateInvitationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateInvitationErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether CreateInvitationErrorResponse is EncKeyDecryptFailed.
@@ -35354,6 +35996,27 @@ func (s CreateInvitationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedCreateInvitationErrorResponse(v AuthUnauthorized) CreateInvitationErrorResponse {
 	var s CreateInvitationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateInvitationErrorResponse to ClaimProjectStopped.
+func (s *CreateInvitationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateInvitationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateInvitationErrorResponse is ClaimProjectStopped.
+func (s CreateInvitationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateInvitationErrorResponse(v ClaimProjectStopped) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -37316,14 +37979,20 @@ type CreateProjectClaimErrorResponse struct {
 	Type                   CreateProjectClaimErrorResponseType
 	AuthUnauthorized       AuthUnauthorized
 	ClaimChallengeInvalid  ClaimChallengeInvalid
+	ClaimProjectStopped    ClaimProjectStopped
+	EncKeyDecryptFailed    EncKeyDecryptFailed
+	EncKeyEncryptFailed    EncKeyEncryptFailed
+	EncKeyNotFound         EncKeyNotFound
 	EvtInvalid             EvtInvalid
 	Internal               Internal
+	TknInvalid             TknInvalid
 	NotImplemented         NotImplemented
 	ProjAlreadyClaimed     ProjAlreadyClaimed
 	ProjClaimWindowExpired ProjClaimWindowExpired
 	ProjNotFound           ProjNotFound
 	ProjPermissionDenied   ProjPermissionDenied
 	ReqInvalid             ReqInvalid
+	EncKeyUnknownAlg       EncKeyUnknownAlg
 	Unavailable            Unavailable
 }
 
@@ -37334,14 +38003,20 @@ type CreateProjectClaimErrorResponseType string
 const (
 	AuthUnauthorizedCreateProjectClaimErrorResponse       CreateProjectClaimErrorResponseType = "auth.unauthorized"
 	ClaimChallengeInvalidCreateProjectClaimErrorResponse  CreateProjectClaimErrorResponseType = "claim_challenge.invalid"
+	ClaimProjectStoppedCreateProjectClaimErrorResponse    CreateProjectClaimErrorResponseType = "claim.project_stopped"
+	EncKeyDecryptFailedCreateProjectClaimErrorResponse    CreateProjectClaimErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateProjectClaimErrorResponse    CreateProjectClaimErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateProjectClaimErrorResponse         CreateProjectClaimErrorResponseType = "enc_key.not_found"
 	EvtInvalidCreateProjectClaimErrorResponse             CreateProjectClaimErrorResponseType = "evt.invalid"
 	InternalCreateProjectClaimErrorResponse               CreateProjectClaimErrorResponseType = "internal"
+	TknInvalidCreateProjectClaimErrorResponse             CreateProjectClaimErrorResponseType = "tkn.invalid"
 	NotImplementedCreateProjectClaimErrorResponse         CreateProjectClaimErrorResponseType = "not_implemented"
 	ProjAlreadyClaimedCreateProjectClaimErrorResponse     CreateProjectClaimErrorResponseType = "proj.already_claimed"
 	ProjClaimWindowExpiredCreateProjectClaimErrorResponse CreateProjectClaimErrorResponseType = "proj.claim_window_expired"
 	ProjNotFoundCreateProjectClaimErrorResponse           CreateProjectClaimErrorResponseType = "proj.not_found"
 	ProjPermissionDeniedCreateProjectClaimErrorResponse   CreateProjectClaimErrorResponseType = "proj.permission_denied"
 	ReqInvalidCreateProjectClaimErrorResponse             CreateProjectClaimErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgCreateProjectClaimErrorResponse       CreateProjectClaimErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateProjectClaimErrorResponse            CreateProjectClaimErrorResponseType = "unavailable"
 )
 
@@ -37355,6 +38030,26 @@ func (s CreateProjectClaimErrorResponse) IsClaimChallengeInvalid() bool {
 	return s.Type == ClaimChallengeInvalidCreateProjectClaimErrorResponse
 }
 
+// IsClaimProjectStopped reports whether CreateProjectClaimErrorResponse is ClaimProjectStopped.
+func (s CreateProjectClaimErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateProjectClaimErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether CreateProjectClaimErrorResponse is EncKeyDecryptFailed.
+func (s CreateProjectClaimErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCreateProjectClaimErrorResponse
+}
+
+// IsEncKeyEncryptFailed reports whether CreateProjectClaimErrorResponse is EncKeyEncryptFailed.
+func (s CreateProjectClaimErrorResponse) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateProjectClaimErrorResponse
+}
+
+// IsEncKeyNotFound reports whether CreateProjectClaimErrorResponse is EncKeyNotFound.
+func (s CreateProjectClaimErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundCreateProjectClaimErrorResponse
+}
+
 // IsEvtInvalid reports whether CreateProjectClaimErrorResponse is EvtInvalid.
 func (s CreateProjectClaimErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateProjectClaimErrorResponse
@@ -37363,6 +38058,11 @@ func (s CreateProjectClaimErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether CreateProjectClaimErrorResponse is Internal.
 func (s CreateProjectClaimErrorResponse) IsInternal() bool {
 	return s.Type == InternalCreateProjectClaimErrorResponse
+}
+
+// IsTknInvalid reports whether CreateProjectClaimErrorResponse is TknInvalid.
+func (s CreateProjectClaimErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidCreateProjectClaimErrorResponse
 }
 
 // IsNotImplemented reports whether CreateProjectClaimErrorResponse is NotImplemented.
@@ -37393,6 +38093,11 @@ func (s CreateProjectClaimErrorResponse) IsProjPermissionDenied() bool {
 // IsReqInvalid reports whether CreateProjectClaimErrorResponse is ReqInvalid.
 func (s CreateProjectClaimErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateProjectClaimErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether CreateProjectClaimErrorResponse is EncKeyUnknownAlg.
+func (s CreateProjectClaimErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCreateProjectClaimErrorResponse
 }
 
 // IsUnavailable reports whether CreateProjectClaimErrorResponse is Unavailable.
@@ -37442,6 +38147,90 @@ func NewClaimChallengeInvalidCreateProjectClaimErrorResponse(v ClaimChallengeInv
 	return s
 }
 
+// SetClaimProjectStopped sets CreateProjectClaimErrorResponse to ClaimProjectStopped.
+func (s *CreateProjectClaimErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateProjectClaimErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateProjectClaimErrorResponse is ClaimProjectStopped.
+func (s CreateProjectClaimErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateProjectClaimErrorResponse(v ClaimProjectStopped) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetClaimProjectStopped(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets CreateProjectClaimErrorResponse to EncKeyDecryptFailed.
+func (s *CreateProjectClaimErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCreateProjectClaimErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateProjectClaimErrorResponse is EncKeyDecryptFailed.
+func (s CreateProjectClaimErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCreateProjectClaimErrorResponse(v EncKeyDecryptFailed) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateProjectClaimErrorResponse to EncKeyEncryptFailed.
+func (s *CreateProjectClaimErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateProjectClaimErrorResponse
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateProjectClaimErrorResponse is EncKeyEncryptFailed.
+func (s CreateProjectClaimErrorResponse) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateProjectClaimErrorResponse(v EncKeyEncryptFailed) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets CreateProjectClaimErrorResponse to EncKeyNotFound.
+func (s *CreateProjectClaimErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundCreateProjectClaimErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateProjectClaimErrorResponse is EncKeyNotFound.
+func (s CreateProjectClaimErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundCreateProjectClaimErrorResponse(v EncKeyNotFound) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets CreateProjectClaimErrorResponse to EvtInvalid.
 func (s *CreateProjectClaimErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidCreateProjectClaimErrorResponse
@@ -37481,6 +38270,27 @@ func (s CreateProjectClaimErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateProjectClaimErrorResponse(v Internal) CreateProjectClaimErrorResponse {
 	var s CreateProjectClaimErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CreateProjectClaimErrorResponse to TknInvalid.
+func (s *CreateProjectClaimErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCreateProjectClaimErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CreateProjectClaimErrorResponse is TknInvalid.
+func (s CreateProjectClaimErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from TknInvalid.
+func NewTknInvalidCreateProjectClaimErrorResponse(v TknInvalid) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -37610,6 +38420,27 @@ func NewReqInvalidCreateProjectClaimErrorResponse(v ReqInvalid) CreateProjectCla
 	return s
 }
 
+// SetEncKeyUnknownAlg sets CreateProjectClaimErrorResponse to EncKeyUnknownAlg.
+func (s *CreateProjectClaimErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCreateProjectClaimErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateProjectClaimErrorResponse is EncKeyUnknownAlg.
+func (s CreateProjectClaimErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCreateProjectClaimErrorResponse returns new CreateProjectClaimErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCreateProjectClaimErrorResponse(v EncKeyUnknownAlg) CreateProjectClaimErrorResponse {
+	var s CreateProjectClaimErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
 // SetUnavailable sets CreateProjectClaimErrorResponse to Unavailable.
 func (s *CreateProjectClaimErrorResponse) SetUnavailable(v Unavailable) {
 	s.Type = UnavailableCreateProjectClaimErrorResponse
@@ -37672,6 +38503,7 @@ type CreateProjectErrorResponse struct {
 	AzmInUse                   AzmInUse
 	AzmInvalid                 AzmInvalid
 	ClaimNoPersonalTeam        ClaimNoPersonalTeam
+	ClaimOriginNeedsClaim      ClaimOriginNeedsClaim
 	EncKeyDecryptFailed        EncKeyDecryptFailed
 	DepConflict                DepConflict
 	DepInvalid                 DepInvalid
@@ -37733,6 +38565,7 @@ const (
 	AzmInUseCreateProjectErrorResponse                   CreateProjectErrorResponseType = "azm.in_use"
 	AzmInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "azm.invalid"
 	ClaimNoPersonalTeamCreateProjectErrorResponse        CreateProjectErrorResponseType = "claim.no_personal_team"
+	ClaimOriginNeedsClaimCreateProjectErrorResponse      CreateProjectErrorResponseType = "claim.origin_needs_claim"
 	EncKeyDecryptFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.decrypt_failed"
 	DepConflictCreateProjectErrorResponse                CreateProjectErrorResponseType = "dep.conflict"
 	DepInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "dep.invalid"
@@ -37823,6 +38656,11 @@ func (s CreateProjectErrorResponse) IsAzmInvalid() bool {
 // IsClaimNoPersonalTeam reports whether CreateProjectErrorResponse is ClaimNoPersonalTeam.
 func (s CreateProjectErrorResponse) IsClaimNoPersonalTeam() bool {
 	return s.Type == ClaimNoPersonalTeamCreateProjectErrorResponse
+}
+
+// IsClaimOriginNeedsClaim reports whether CreateProjectErrorResponse is ClaimOriginNeedsClaim.
+func (s CreateProjectErrorResponse) IsClaimOriginNeedsClaim() bool {
+	return s.Type == ClaimOriginNeedsClaimCreateProjectErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether CreateProjectErrorResponse is EncKeyDecryptFailed.
@@ -38236,6 +39074,27 @@ func (s CreateProjectErrorResponse) GetClaimNoPersonalTeam() (v ClaimNoPersonalT
 func NewClaimNoPersonalTeamCreateProjectErrorResponse(v ClaimNoPersonalTeam) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetClaimNoPersonalTeam(v)
+	return s
+}
+
+// SetClaimOriginNeedsClaim sets CreateProjectErrorResponse to ClaimOriginNeedsClaim.
+func (s *CreateProjectErrorResponse) SetClaimOriginNeedsClaim(v ClaimOriginNeedsClaim) {
+	s.Type = ClaimOriginNeedsClaimCreateProjectErrorResponse
+	s.ClaimOriginNeedsClaim = v
+}
+
+// GetClaimOriginNeedsClaim returns ClaimOriginNeedsClaim and true boolean if CreateProjectErrorResponse is ClaimOriginNeedsClaim.
+func (s CreateProjectErrorResponse) GetClaimOriginNeedsClaim() (v ClaimOriginNeedsClaim, ok bool) {
+	if !s.IsClaimOriginNeedsClaim() {
+		return v, false
+	}
+	return s.ClaimOriginNeedsClaim, true
+}
+
+// NewClaimOriginNeedsClaimCreateProjectErrorResponse returns new CreateProjectErrorResponse from ClaimOriginNeedsClaim.
+func NewClaimOriginNeedsClaimCreateProjectErrorResponse(v ClaimOriginNeedsClaim) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetClaimOriginNeedsClaim(v)
 	return s
 }
 
@@ -39846,6 +40705,7 @@ type CreateTeamErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -39866,6 +40726,7 @@ const (
 	AuthCsrfInvalidCreateTeamErrorResponse       CreateTeamErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateTeamErrorResponse CreateTeamErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateTeamErrorResponse      CreateTeamErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateTeamErrorResponse   CreateTeamErrorResponseType = "claim.project_stopped"
 	EvtInvalidCreateTeamErrorResponse            CreateTeamErrorResponseType = "evt.invalid"
 	InternalCreateTeamErrorResponse              CreateTeamErrorResponseType = "internal"
 	NotImplementedCreateTeamErrorResponse        CreateTeamErrorResponseType = "not_implemented"
@@ -39891,6 +40752,11 @@ func (s CreateTeamErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateTeamErrorResponse is AuthUnauthorized.
 func (s CreateTeamErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateTeamErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateTeamErrorResponse is ClaimProjectStopped.
+func (s CreateTeamErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateTeamErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateTeamErrorResponse is EvtInvalid.
@@ -40001,6 +40867,27 @@ func (s CreateTeamErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedCreateTeamErrorResponse(v AuthUnauthorized) CreateTeamErrorResponse {
 	var s CreateTeamErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateTeamErrorResponse to ClaimProjectStopped.
+func (s *CreateTeamErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateTeamErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateTeamErrorResponse is ClaimProjectStopped.
+func (s CreateTeamErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateTeamErrorResponse returns new CreateTeamErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateTeamErrorResponse(v ClaimProjectStopped) CreateTeamErrorResponse {
+	var s CreateTeamErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -40262,6 +41149,7 @@ type CreateTeamMembershipErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -40282,6 +41170,7 @@ const (
 	AuthCsrfInvalidCreateTeamMembershipErrorResponse       CreateTeamMembershipErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateTeamMembershipErrorResponse CreateTeamMembershipErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateTeamMembershipErrorResponse      CreateTeamMembershipErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateTeamMembershipErrorResponse   CreateTeamMembershipErrorResponseType = "claim.project_stopped"
 	EvtInvalidCreateTeamMembershipErrorResponse            CreateTeamMembershipErrorResponseType = "evt.invalid"
 	InternalCreateTeamMembershipErrorResponse              CreateTeamMembershipErrorResponseType = "internal"
 	NotImplementedCreateTeamMembershipErrorResponse        CreateTeamMembershipErrorResponseType = "not_implemented"
@@ -40311,6 +41200,11 @@ func (s CreateTeamMembershipErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateTeamMembershipErrorResponse is AuthUnauthorized.
 func (s CreateTeamMembershipErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateTeamMembershipErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateTeamMembershipErrorResponse is ClaimProjectStopped.
+func (s CreateTeamMembershipErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateTeamMembershipErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateTeamMembershipErrorResponse is EvtInvalid.
@@ -40439,6 +41333,27 @@ func (s CreateTeamMembershipErrorResponse) GetAuthUnauthorized() (v AuthUnauthor
 func NewAuthUnauthorizedCreateTeamMembershipErrorResponse(v AuthUnauthorized) CreateTeamMembershipErrorResponse {
 	var s CreateTeamMembershipErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateTeamMembershipErrorResponse to ClaimProjectStopped.
+func (s *CreateTeamMembershipErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateTeamMembershipErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateTeamMembershipErrorResponse is ClaimProjectStopped.
+func (s CreateTeamMembershipErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateTeamMembershipErrorResponse returns new CreateTeamMembershipErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateTeamMembershipErrorResponse(v ClaimProjectStopped) CreateTeamMembershipErrorResponse {
+	var s CreateTeamMembershipErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -40731,6 +41646,7 @@ type CreateUserErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -40750,6 +41666,7 @@ const (
 	AuthCsrfInvalidCreateUserErrorResponse       CreateUserErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateUserErrorResponse CreateUserErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateUserErrorResponse      CreateUserErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateUserErrorResponse   CreateUserErrorResponseType = "claim.project_stopped"
 	EvtInvalidCreateUserErrorResponse            CreateUserErrorResponseType = "evt.invalid"
 	InternalCreateUserErrorResponse              CreateUserErrorResponseType = "internal"
 	NotImplementedCreateUserErrorResponse        CreateUserErrorResponseType = "not_implemented"
@@ -40774,6 +41691,11 @@ func (s CreateUserErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether CreateUserErrorResponse is AuthUnauthorized.
 func (s CreateUserErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateUserErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateUserErrorResponse is ClaimProjectStopped.
+func (s CreateUserErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateUserErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateUserErrorResponse is EvtInvalid.
@@ -40879,6 +41801,27 @@ func (s CreateUserErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedCreateUserErrorResponse(v AuthUnauthorized) CreateUserErrorResponse {
 	var s CreateUserErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateUserErrorResponse to ClaimProjectStopped.
+func (s *CreateUserErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateUserErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateUserErrorResponse is ClaimProjectStopped.
+func (s CreateUserErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateUserErrorResponse returns new CreateUserErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateUserErrorResponse(v ClaimProjectStopped) CreateUserErrorResponse {
+	var s CreateUserErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -41120,6 +42063,7 @@ type CreateUserPasskeyRegistrationErrorResponse struct {
 	AttInvalidState      AttInvalidState
 	AttNotFound          AttNotFound
 	AuthUnauthorized     AuthUnauthorized
+	ClaimProjectStopped  ClaimProjectStopped
 	EvtInvalid           EvtInvalid
 	Internal             Internal
 	NotImplemented       NotImplemented
@@ -41140,6 +42084,7 @@ const (
 	AttInvalidStateCreateUserPasskeyRegistrationErrorResponse      CreateUserPasskeyRegistrationErrorResponseType = "att.invalid_state"
 	AttNotFoundCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "att.not_found"
 	AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse     CreateUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse  CreateUserPasskeyRegistrationErrorResponseType = "claim.project_stopped"
 	EvtInvalidCreateUserPasskeyRegistrationErrorResponse           CreateUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCreateUserPasskeyRegistrationErrorResponse             CreateUserPasskeyRegistrationErrorResponseType = "internal"
 	NotImplementedCreateUserPasskeyRegistrationErrorResponse       CreateUserPasskeyRegistrationErrorResponseType = "not_implemented"
@@ -41173,6 +42118,11 @@ func (s CreateUserPasskeyRegistrationErrorResponse) IsAttNotFound() bool {
 // IsAuthUnauthorized reports whether CreateUserPasskeyRegistrationErrorResponse is AuthUnauthorized.
 func (s CreateUserPasskeyRegistrationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether CreateUserPasskeyRegistrationErrorResponse is ClaimProjectStopped.
+func (s CreateUserPasskeyRegistrationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateUserPasskeyRegistrationErrorResponse is EvtInvalid.
@@ -41317,6 +42267,27 @@ func (s CreateUserPasskeyRegistrationErrorResponse) GetAuthUnauthorized() (v Aut
 func NewAuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse(v AuthUnauthorized) CreateUserPasskeyRegistrationErrorResponse {
 	var s CreateUserPasskeyRegistrationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets CreateUserPasskeyRegistrationErrorResponse to ClaimProjectStopped.
+func (s *CreateUserPasskeyRegistrationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if CreateUserPasskeyRegistrationErrorResponse is ClaimProjectStopped.
+func (s CreateUserPasskeyRegistrationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse returns new CreateUserPasskeyRegistrationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse(v ClaimProjectStopped) CreateUserPasskeyRegistrationErrorResponse {
+	var s CreateUserPasskeyRegistrationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -41647,6 +42618,7 @@ type DeactivateTeamErrorResponse struct {
 	Type                  DeactivateTeamErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -41665,6 +42637,7 @@ type DeactivateTeamErrorResponseType string
 const (
 	AuthScopeInsufficientDeactivateTeamErrorResponse DeactivateTeamErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeactivateTeamErrorResponse      DeactivateTeamErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeactivateTeamErrorResponse   DeactivateTeamErrorResponseType = "claim.project_stopped"
 	EvtInvalidDeactivateTeamErrorResponse            DeactivateTeamErrorResponseType = "evt.invalid"
 	InternalDeactivateTeamErrorResponse              DeactivateTeamErrorResponseType = "internal"
 	NotImplementedDeactivateTeamErrorResponse        DeactivateTeamErrorResponseType = "not_implemented"
@@ -41684,6 +42657,11 @@ func (s DeactivateTeamErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeactivateTeamErrorResponse is AuthUnauthorized.
 func (s DeactivateTeamErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeactivateTeamErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeactivateTeamErrorResponse is ClaimProjectStopped.
+func (s DeactivateTeamErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeactivateTeamErrorResponse
 }
 
 // IsEvtInvalid reports whether DeactivateTeamErrorResponse is EvtInvalid.
@@ -41770,6 +42748,27 @@ func (s DeactivateTeamErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedDeactivateTeamErrorResponse(v AuthUnauthorized) DeactivateTeamErrorResponse {
 	var s DeactivateTeamErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeactivateTeamErrorResponse to ClaimProjectStopped.
+func (s *DeactivateTeamErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeactivateTeamErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeactivateTeamErrorResponse is ClaimProjectStopped.
+func (s DeactivateTeamErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeactivateTeamErrorResponse returns new DeactivateTeamErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeactivateTeamErrorResponse(v ClaimProjectStopped) DeactivateTeamErrorResponse {
+	var s DeactivateTeamErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -43584,6 +44583,7 @@ type DeleteDestinationErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DstAlreadyExists      DstAlreadyExists
 	DstNotFound           DstNotFound
 	DstPermissionDenied   DstPermissionDenied
@@ -43603,6 +44603,7 @@ const (
 	AuthCsrfInvalidDeleteDestinationErrorResponse       DeleteDestinationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteDestinationErrorResponse DeleteDestinationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteDestinationErrorResponse      DeleteDestinationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeleteDestinationErrorResponse   DeleteDestinationErrorResponseType = "claim.project_stopped"
 	DstAlreadyExistsDeleteDestinationErrorResponse      DeleteDestinationErrorResponseType = "dst.already_exists"
 	DstNotFoundDeleteDestinationErrorResponse           DeleteDestinationErrorResponseType = "dst.not_found"
 	DstPermissionDeniedDeleteDestinationErrorResponse   DeleteDestinationErrorResponseType = "dst.permission_denied"
@@ -43631,6 +44632,11 @@ func (s DeleteDestinationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeleteDestinationErrorResponse is AuthUnauthorized.
 func (s DeleteDestinationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeleteDestinationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeleteDestinationErrorResponse is ClaimProjectStopped.
+func (s DeleteDestinationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeleteDestinationErrorResponse
 }
 
 // IsDstAlreadyExists reports whether DeleteDestinationErrorResponse is DstAlreadyExists.
@@ -43754,6 +44760,27 @@ func (s DeleteDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedDeleteDestinationErrorResponse(v AuthUnauthorized) DeleteDestinationErrorResponse {
 	var s DeleteDestinationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeleteDestinationErrorResponse to ClaimProjectStopped.
+func (s *DeleteDestinationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeleteDestinationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeleteDestinationErrorResponse is ClaimProjectStopped.
+func (s DeleteDestinationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeleteDestinationErrorResponse(v ClaimProjectStopped) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -43966,6 +44993,7 @@ type DeleteGrantErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	GrantNotFound         GrantNotFound
 	GrantPermissionDenied GrantPermissionDenied
@@ -43984,6 +45012,7 @@ const (
 	AuthCsrfInvalidDeleteGrantErrorResponse       DeleteGrantErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteGrantErrorResponse DeleteGrantErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteGrantErrorResponse      DeleteGrantErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeleteGrantErrorResponse   DeleteGrantErrorResponseType = "claim.project_stopped"
 	EvtInvalidDeleteGrantErrorResponse            DeleteGrantErrorResponseType = "evt.invalid"
 	GrantNotFoundDeleteGrantErrorResponse         DeleteGrantErrorResponseType = "grant.not_found"
 	GrantPermissionDeniedDeleteGrantErrorResponse DeleteGrantErrorResponseType = "grant.permission_denied"
@@ -44011,6 +45040,11 @@ func (s DeleteGrantErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeleteGrantErrorResponse is AuthUnauthorized.
 func (s DeleteGrantErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeleteGrantErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeleteGrantErrorResponse is ClaimProjectStopped.
+func (s DeleteGrantErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeleteGrantErrorResponse
 }
 
 // IsEvtInvalid reports whether DeleteGrantErrorResponse is EvtInvalid.
@@ -44129,6 +45163,27 @@ func (s DeleteGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedDeleteGrantErrorResponse(v AuthUnauthorized) DeleteGrantErrorResponse {
 	var s DeleteGrantErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeleteGrantErrorResponse to ClaimProjectStopped.
+func (s *DeleteGrantErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeleteGrantErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeleteGrantErrorResponse is ClaimProjectStopped.
+func (s DeleteGrantErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeleteGrantErrorResponse(v ClaimProjectStopped) DeleteGrantErrorResponse {
+	var s DeleteGrantErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -44339,6 +45394,7 @@ type DeleteTeamMembershipErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -44358,6 +45414,7 @@ const (
 	AuthCsrfInvalidDeleteTeamMembershipErrorResponse       DeleteTeamMembershipErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteTeamMembershipErrorResponse DeleteTeamMembershipErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteTeamMembershipErrorResponse      DeleteTeamMembershipErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeleteTeamMembershipErrorResponse   DeleteTeamMembershipErrorResponseType = "claim.project_stopped"
 	EvtInvalidDeleteTeamMembershipErrorResponse            DeleteTeamMembershipErrorResponseType = "evt.invalid"
 	InternalDeleteTeamMembershipErrorResponse              DeleteTeamMembershipErrorResponseType = "internal"
 	NotImplementedDeleteTeamMembershipErrorResponse        DeleteTeamMembershipErrorResponseType = "not_implemented"
@@ -44382,6 +45439,11 @@ func (s DeleteTeamMembershipErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeleteTeamMembershipErrorResponse is AuthUnauthorized.
 func (s DeleteTeamMembershipErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeleteTeamMembershipErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeleteTeamMembershipErrorResponse is ClaimProjectStopped.
+func (s DeleteTeamMembershipErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeleteTeamMembershipErrorResponse
 }
 
 // IsEvtInvalid reports whether DeleteTeamMembershipErrorResponse is EvtInvalid.
@@ -44489,6 +45551,27 @@ func (s DeleteTeamMembershipErrorResponse) GetAuthUnauthorized() (v AuthUnauthor
 func NewAuthUnauthorizedDeleteTeamMembershipErrorResponse(v AuthUnauthorized) DeleteTeamMembershipErrorResponse {
 	var s DeleteTeamMembershipErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeleteTeamMembershipErrorResponse to ClaimProjectStopped.
+func (s *DeleteTeamMembershipErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeleteTeamMembershipErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeleteTeamMembershipErrorResponse is ClaimProjectStopped.
+func (s DeleteTeamMembershipErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeleteTeamMembershipErrorResponse returns new DeleteTeamMembershipErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeleteTeamMembershipErrorResponse(v ClaimProjectStopped) DeleteTeamMembershipErrorResponse {
+	var s DeleteTeamMembershipErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -44737,6 +45820,7 @@ type DeleteUserErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -44755,6 +45839,7 @@ const (
 	AuthCsrfInvalidDeleteUserErrorResponse       DeleteUserErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteUserErrorResponse DeleteUserErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteUserErrorResponse      DeleteUserErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeleteUserErrorResponse   DeleteUserErrorResponseType = "claim.project_stopped"
 	EvtInvalidDeleteUserErrorResponse            DeleteUserErrorResponseType = "evt.invalid"
 	InternalDeleteUserErrorResponse              DeleteUserErrorResponseType = "internal"
 	NotImplementedDeleteUserErrorResponse        DeleteUserErrorResponseType = "not_implemented"
@@ -44778,6 +45863,11 @@ func (s DeleteUserErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeleteUserErrorResponse is AuthUnauthorized.
 func (s DeleteUserErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeleteUserErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeleteUserErrorResponse is ClaimProjectStopped.
+func (s DeleteUserErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeleteUserErrorResponse
 }
 
 // IsEvtInvalid reports whether DeleteUserErrorResponse is EvtInvalid.
@@ -44878,6 +45968,27 @@ func (s DeleteUserErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedDeleteUserErrorResponse(v AuthUnauthorized) DeleteUserErrorResponse {
 	var s DeleteUserErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeleteUserErrorResponse to ClaimProjectStopped.
+func (s *DeleteUserErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeleteUserErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeleteUserErrorResponse is ClaimProjectStopped.
+func (s DeleteUserErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeleteUserErrorResponse returns new DeleteUserErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeleteUserErrorResponse(v ClaimProjectStopped) DeleteUserErrorResponse {
+	var s DeleteUserErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -45096,6 +46207,7 @@ type DeleteVariableErrorResponse struct {
 	Type                  DeleteVariableErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -45113,6 +46225,7 @@ type DeleteVariableErrorResponseType string
 const (
 	AuthScopeInsufficientDeleteVariableErrorResponse DeleteVariableErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteVariableErrorResponse      DeleteVariableErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedDeleteVariableErrorResponse   DeleteVariableErrorResponseType = "claim.project_stopped"
 	EvtInvalidDeleteVariableErrorResponse            DeleteVariableErrorResponseType = "evt.invalid"
 	InternalDeleteVariableErrorResponse              DeleteVariableErrorResponseType = "internal"
 	NotImplementedDeleteVariableErrorResponse        DeleteVariableErrorResponseType = "not_implemented"
@@ -45131,6 +46244,11 @@ func (s DeleteVariableErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether DeleteVariableErrorResponse is AuthUnauthorized.
 func (s DeleteVariableErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeleteVariableErrorResponse
+}
+
+// IsClaimProjectStopped reports whether DeleteVariableErrorResponse is ClaimProjectStopped.
+func (s DeleteVariableErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedDeleteVariableErrorResponse
 }
 
 // IsEvtInvalid reports whether DeleteVariableErrorResponse is EvtInvalid.
@@ -45212,6 +46330,27 @@ func (s DeleteVariableErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedDeleteVariableErrorResponse(v AuthUnauthorized) DeleteVariableErrorResponse {
 	var s DeleteVariableErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets DeleteVariableErrorResponse to ClaimProjectStopped.
+func (s *DeleteVariableErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedDeleteVariableErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if DeleteVariableErrorResponse is ClaimProjectStopped.
+func (s DeleteVariableErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedDeleteVariableErrorResponse returns new DeleteVariableErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedDeleteVariableErrorResponse(v ClaimProjectStopped) DeleteVariableErrorResponse {
+	var s DeleteVariableErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -50561,6 +51700,7 @@ type EvaluatePolicyErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	PolInvalid            PolInvalid
@@ -50578,6 +51718,7 @@ const (
 	AuthCsrfInvalidEvaluatePolicyErrorResponse       EvaluatePolicyErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientEvaluatePolicyErrorResponse EvaluatePolicyErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedEvaluatePolicyErrorResponse      EvaluatePolicyErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedEvaluatePolicyErrorResponse   EvaluatePolicyErrorResponseType = "claim.project_stopped"
 	InternalEvaluatePolicyErrorResponse              EvaluatePolicyErrorResponseType = "internal"
 	NotImplementedEvaluatePolicyErrorResponse        EvaluatePolicyErrorResponseType = "not_implemented"
 	PolInvalidEvaluatePolicyErrorResponse            EvaluatePolicyErrorResponseType = "pol.invalid"
@@ -50600,6 +51741,11 @@ func (s EvaluatePolicyErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether EvaluatePolicyErrorResponse is AuthUnauthorized.
 func (s EvaluatePolicyErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedEvaluatePolicyErrorResponse
+}
+
+// IsClaimProjectStopped reports whether EvaluatePolicyErrorResponse is ClaimProjectStopped.
+func (s EvaluatePolicyErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedEvaluatePolicyErrorResponse
 }
 
 // IsInternal reports whether EvaluatePolicyErrorResponse is Internal.
@@ -50697,6 +51843,27 @@ func (s EvaluatePolicyErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedEvaluatePolicyErrorResponse(v AuthUnauthorized) EvaluatePolicyErrorResponse {
 	var s EvaluatePolicyErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets EvaluatePolicyErrorResponse to ClaimProjectStopped.
+func (s *EvaluatePolicyErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedEvaluatePolicyErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if EvaluatePolicyErrorResponse is ClaimProjectStopped.
+func (s EvaluatePolicyErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedEvaluatePolicyErrorResponse returns new EvaluatePolicyErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedEvaluatePolicyErrorResponse(v ClaimProjectStopped) EvaluatePolicyErrorResponse {
+	var s EvaluatePolicyErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -61318,6 +62485,7 @@ type GetApplicationErrorResponse struct {
 	AppPermissionDenied   AppPermissionDenied
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -61333,6 +62501,7 @@ const (
 	AppPermissionDeniedGetApplicationErrorResponse   GetApplicationErrorResponseType = "app.permission_denied"
 	AuthScopeInsufficientGetApplicationErrorResponse GetApplicationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetApplicationErrorResponse      GetApplicationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetApplicationErrorResponse   GetApplicationErrorResponseType = "claim.project_stopped"
 	InternalGetApplicationErrorResponse              GetApplicationErrorResponseType = "internal"
 	NotImplementedGetApplicationErrorResponse        GetApplicationErrorResponseType = "not_implemented"
 	ReqInvalidGetApplicationErrorResponse            GetApplicationErrorResponseType = "req.invalid"
@@ -61357,6 +62526,11 @@ func (s GetApplicationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetApplicationErrorResponse is AuthUnauthorized.
 func (s GetApplicationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetApplicationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetApplicationErrorResponse is ClaimProjectStopped.
+func (s GetApplicationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetApplicationErrorResponse
 }
 
 // IsInternal reports whether GetApplicationErrorResponse is Internal.
@@ -61460,6 +62634,27 @@ func (s GetApplicationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedGetApplicationErrorResponse(v AuthUnauthorized) GetApplicationErrorResponse {
 	var s GetApplicationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetApplicationErrorResponse to ClaimProjectStopped.
+func (s *GetApplicationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetApplicationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetApplicationErrorResponse is ClaimProjectStopped.
+func (s GetApplicationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetApplicationErrorResponse returns new GetApplicationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetApplicationErrorResponse(v ClaimProjectStopped) GetApplicationErrorResponse {
+	var s GetApplicationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -61591,6 +62786,7 @@ type GetApplicationRevisionErrorResponse struct {
 	AppPermissionDenied   AppPermissionDenied
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -61606,6 +62802,7 @@ const (
 	AppPermissionDeniedGetApplicationRevisionErrorResponse   GetApplicationRevisionErrorResponseType = "app.permission_denied"
 	AuthScopeInsufficientGetApplicationRevisionErrorResponse GetApplicationRevisionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetApplicationRevisionErrorResponse      GetApplicationRevisionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetApplicationRevisionErrorResponse   GetApplicationRevisionErrorResponseType = "claim.project_stopped"
 	InternalGetApplicationRevisionErrorResponse              GetApplicationRevisionErrorResponseType = "internal"
 	NotImplementedGetApplicationRevisionErrorResponse        GetApplicationRevisionErrorResponseType = "not_implemented"
 	ReqInvalidGetApplicationRevisionErrorResponse            GetApplicationRevisionErrorResponseType = "req.invalid"
@@ -61630,6 +62827,11 @@ func (s GetApplicationRevisionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetApplicationRevisionErrorResponse is AuthUnauthorized.
 func (s GetApplicationRevisionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetApplicationRevisionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetApplicationRevisionErrorResponse is ClaimProjectStopped.
+func (s GetApplicationRevisionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetApplicationRevisionErrorResponse
 }
 
 // IsInternal reports whether GetApplicationRevisionErrorResponse is Internal.
@@ -61733,6 +62935,27 @@ func (s GetApplicationRevisionErrorResponse) GetAuthUnauthorized() (v AuthUnauth
 func NewAuthUnauthorizedGetApplicationRevisionErrorResponse(v AuthUnauthorized) GetApplicationRevisionErrorResponse {
 	var s GetApplicationRevisionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetApplicationRevisionErrorResponse to ClaimProjectStopped.
+func (s *GetApplicationRevisionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetApplicationRevisionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetApplicationRevisionErrorResponse is ClaimProjectStopped.
+func (s GetApplicationRevisionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetApplicationRevisionErrorResponse returns new GetApplicationRevisionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetApplicationRevisionErrorResponse(v ClaimProjectStopped) GetApplicationRevisionErrorResponse {
+	var s GetApplicationRevisionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -62720,6 +63943,7 @@ type GetAuthorizationModelErrorResponse struct {
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
 	AzmNotFound           AzmNotFound
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	RlnNotFound           RlnNotFound
@@ -62736,6 +63960,7 @@ const (
 	AuthScopeInsufficientGetAuthorizationModelErrorResponse GetAuthorizationModelErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetAuthorizationModelErrorResponse      GetAuthorizationModelErrorResponseType = "auth.unauthorized"
 	AzmNotFoundGetAuthorizationModelErrorResponse           GetAuthorizationModelErrorResponseType = "azm.not_found"
+	ClaimProjectStoppedGetAuthorizationModelErrorResponse   GetAuthorizationModelErrorResponseType = "claim.project_stopped"
 	InternalGetAuthorizationModelErrorResponse              GetAuthorizationModelErrorResponseType = "internal"
 	NotImplementedGetAuthorizationModelErrorResponse        GetAuthorizationModelErrorResponseType = "not_implemented"
 	RlnNotFoundGetAuthorizationModelErrorResponse           GetAuthorizationModelErrorResponseType = "rln.not_found"
@@ -62757,6 +63982,11 @@ func (s GetAuthorizationModelErrorResponse) IsAuthUnauthorized() bool {
 // IsAzmNotFound reports whether GetAuthorizationModelErrorResponse is AzmNotFound.
 func (s GetAuthorizationModelErrorResponse) IsAzmNotFound() bool {
 	return s.Type == AzmNotFoundGetAuthorizationModelErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetAuthorizationModelErrorResponse is ClaimProjectStopped.
+func (s GetAuthorizationModelErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetAuthorizationModelErrorResponse
 }
 
 // IsInternal reports whether GetAuthorizationModelErrorResponse is Internal.
@@ -62849,6 +64079,27 @@ func (s GetAuthorizationModelErrorResponse) GetAzmNotFound() (v AzmNotFound, ok 
 func NewAzmNotFoundGetAuthorizationModelErrorResponse(v AzmNotFound) GetAuthorizationModelErrorResponse {
 	var s GetAuthorizationModelErrorResponse
 	s.SetAzmNotFound(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetAuthorizationModelErrorResponse to ClaimProjectStopped.
+func (s *GetAuthorizationModelErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetAuthorizationModelErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetAuthorizationModelErrorResponse is ClaimProjectStopped.
+func (s GetAuthorizationModelErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetAuthorizationModelErrorResponse returns new GetAuthorizationModelErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetAuthorizationModelErrorResponse(v ClaimProjectStopped) GetAuthorizationModelErrorResponse {
+	var s GetAuthorizationModelErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -63014,6 +64265,7 @@ type GetBrandingErrorResponse struct {
 	AuthUnauthorized      AuthUnauthorized
 	BrndNotFound          BrndNotFound
 	BrndPermissionDenied  BrndPermissionDenied
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -63029,6 +64281,7 @@ const (
 	AuthUnauthorizedGetBrandingErrorResponse      GetBrandingErrorResponseType = "auth.unauthorized"
 	BrndNotFoundGetBrandingErrorResponse          GetBrandingErrorResponseType = "brnd.not_found"
 	BrndPermissionDeniedGetBrandingErrorResponse  GetBrandingErrorResponseType = "brnd.permission_denied"
+	ClaimProjectStoppedGetBrandingErrorResponse   GetBrandingErrorResponseType = "claim.project_stopped"
 	InternalGetBrandingErrorResponse              GetBrandingErrorResponseType = "internal"
 	NotImplementedGetBrandingErrorResponse        GetBrandingErrorResponseType = "not_implemented"
 	ReqInvalidGetBrandingErrorResponse            GetBrandingErrorResponseType = "req.invalid"
@@ -63053,6 +64306,11 @@ func (s GetBrandingErrorResponse) IsBrndNotFound() bool {
 // IsBrndPermissionDenied reports whether GetBrandingErrorResponse is BrndPermissionDenied.
 func (s GetBrandingErrorResponse) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedGetBrandingErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetBrandingErrorResponse is ClaimProjectStopped.
+func (s GetBrandingErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetBrandingErrorResponse
 }
 
 // IsInternal reports whether GetBrandingErrorResponse is Internal.
@@ -63156,6 +64414,27 @@ func (s GetBrandingErrorResponse) GetBrndPermissionDenied() (v BrndPermissionDen
 func NewBrndPermissionDeniedGetBrandingErrorResponse(v BrndPermissionDenied) GetBrandingErrorResponse {
 	var s GetBrandingErrorResponse
 	s.SetBrndPermissionDenied(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetBrandingErrorResponse to ClaimProjectStopped.
+func (s *GetBrandingErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetBrandingErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetBrandingErrorResponse is ClaimProjectStopped.
+func (s GetBrandingErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetBrandingErrorResponse returns new GetBrandingErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetBrandingErrorResponse(v ClaimProjectStopped) GetBrandingErrorResponse {
+	var s GetBrandingErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -63878,6 +65157,7 @@ type GetDelegationErrorResponse struct {
 	Type                  GetDelegationErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DlgNotFound           DlgNotFound
 	DlgPermissionDenied   DlgPermissionDenied
 	Internal              Internal
@@ -63893,6 +65173,7 @@ type GetDelegationErrorResponseType string
 const (
 	AuthScopeInsufficientGetDelegationErrorResponse GetDelegationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetDelegationErrorResponse      GetDelegationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetDelegationErrorResponse   GetDelegationErrorResponseType = "claim.project_stopped"
 	DlgNotFoundGetDelegationErrorResponse           GetDelegationErrorResponseType = "dlg.not_found"
 	DlgPermissionDeniedGetDelegationErrorResponse   GetDelegationErrorResponseType = "dlg.permission_denied"
 	InternalGetDelegationErrorResponse              GetDelegationErrorResponseType = "internal"
@@ -63909,6 +65190,11 @@ func (s GetDelegationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetDelegationErrorResponse is AuthUnauthorized.
 func (s GetDelegationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetDelegationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetDelegationErrorResponse is ClaimProjectStopped.
+func (s GetDelegationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetDelegationErrorResponse
 }
 
 // IsDlgNotFound reports whether GetDelegationErrorResponse is DlgNotFound.
@@ -63980,6 +65266,27 @@ func (s GetDelegationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedGetDelegationErrorResponse(v AuthUnauthorized) GetDelegationErrorResponse {
 	var s GetDelegationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetDelegationErrorResponse to ClaimProjectStopped.
+func (s *GetDelegationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetDelegationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetDelegationErrorResponse is ClaimProjectStopped.
+func (s GetDelegationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetDelegationErrorResponse returns new GetDelegationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetDelegationErrorResponse(v ClaimProjectStopped) GetDelegationErrorResponse {
+	var s GetDelegationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -64155,6 +65462,7 @@ type GetDestinationErrorResponse struct {
 	Type                  GetDestinationErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DstAlreadyExists      DstAlreadyExists
 	DstNotFound           DstNotFound
 	DstPermissionDenied   DstPermissionDenied
@@ -64171,6 +65479,7 @@ type GetDestinationErrorResponseType string
 const (
 	AuthScopeInsufficientGetDestinationErrorResponse GetDestinationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetDestinationErrorResponse      GetDestinationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetDestinationErrorResponse   GetDestinationErrorResponseType = "claim.project_stopped"
 	DstAlreadyExistsGetDestinationErrorResponse      GetDestinationErrorResponseType = "dst.already_exists"
 	DstNotFoundGetDestinationErrorResponse           GetDestinationErrorResponseType = "dst.not_found"
 	DstPermissionDeniedGetDestinationErrorResponse   GetDestinationErrorResponseType = "dst.permission_denied"
@@ -64188,6 +65497,11 @@ func (s GetDestinationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetDestinationErrorResponse is AuthUnauthorized.
 func (s GetDestinationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetDestinationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetDestinationErrorResponse is ClaimProjectStopped.
+func (s GetDestinationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetDestinationErrorResponse
 }
 
 // IsDstAlreadyExists reports whether GetDestinationErrorResponse is DstAlreadyExists.
@@ -64264,6 +65578,27 @@ func (s GetDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedGetDestinationErrorResponse(v AuthUnauthorized) GetDestinationErrorResponse {
 	var s GetDestinationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetDestinationErrorResponse to ClaimProjectStopped.
+func (s *GetDestinationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetDestinationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetDestinationErrorResponse is ClaimProjectStopped.
+func (s GetDestinationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetDestinationErrorResponse returns new GetDestinationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetDestinationErrorResponse(v ClaimProjectStopped) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -64448,6 +65783,7 @@ type GetEventErrorResponse struct {
 	Type                  GetEventErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	EvtNotFound           EvtNotFound
 	EvtPermissionDenied   EvtPermissionDenied
@@ -64464,6 +65800,7 @@ type GetEventErrorResponseType string
 const (
 	AuthScopeInsufficientGetEventErrorResponse GetEventErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetEventErrorResponse      GetEventErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetEventErrorResponse   GetEventErrorResponseType = "claim.project_stopped"
 	EvtInvalidGetEventErrorResponse            GetEventErrorResponseType = "evt.invalid"
 	EvtNotFoundGetEventErrorResponse           GetEventErrorResponseType = "evt.not_found"
 	EvtPermissionDeniedGetEventErrorResponse   GetEventErrorResponseType = "evt.permission_denied"
@@ -64481,6 +65818,11 @@ func (s GetEventErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetEventErrorResponse is AuthUnauthorized.
 func (s GetEventErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetEventErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetEventErrorResponse is ClaimProjectStopped.
+func (s GetEventErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetEventErrorResponse
 }
 
 // IsEvtInvalid reports whether GetEventErrorResponse is EvtInvalid.
@@ -64551,6 +65893,27 @@ func (s GetEventErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok boo
 func NewAuthUnauthorizedGetEventErrorResponse(v AuthUnauthorized) GetEventErrorResponse {
 	var s GetEventErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetEventErrorResponse to ClaimProjectStopped.
+func (s *GetEventErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetEventErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetEventErrorResponse is ClaimProjectStopped.
+func (s GetEventErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetEventErrorResponse returns new GetEventErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetEventErrorResponse(v ClaimProjectStopped) GetEventErrorResponse {
+	var s GetEventErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -64747,6 +66110,7 @@ type GetFlowDefinitionErrorResponse struct {
 	Type                    GetFlowDefinitionErrorResponseType
 	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
+	ClaimProjectStopped     ClaimProjectStopped
 	FlowdefNotFound         FlowdefNotFound
 	FlowdefPermissionDenied FlowdefPermissionDenied
 	Internal                Internal
@@ -64764,6 +66128,7 @@ type GetFlowDefinitionErrorResponseType string
 const (
 	AuthScopeInsufficientGetFlowDefinitionErrorResponse   GetFlowDefinitionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetFlowDefinitionErrorResponse        GetFlowDefinitionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetFlowDefinitionErrorResponse     GetFlowDefinitionErrorResponseType = "claim.project_stopped"
 	FlowdefNotFoundGetFlowDefinitionErrorResponse         GetFlowDefinitionErrorResponseType = "flowdef.not_found"
 	FlowdefPermissionDeniedGetFlowDefinitionErrorResponse GetFlowDefinitionErrorResponseType = "flowdef.permission_denied"
 	InternalGetFlowDefinitionErrorResponse                GetFlowDefinitionErrorResponseType = "internal"
@@ -64782,6 +66147,11 @@ func (s GetFlowDefinitionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetFlowDefinitionErrorResponse is AuthUnauthorized.
 func (s GetFlowDefinitionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetFlowDefinitionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetFlowDefinitionErrorResponse is ClaimProjectStopped.
+func (s GetFlowDefinitionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetFlowDefinitionErrorResponse
 }
 
 // IsFlowdefNotFound reports whether GetFlowDefinitionErrorResponse is FlowdefNotFound.
@@ -64863,6 +66233,27 @@ func (s GetFlowDefinitionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedGetFlowDefinitionErrorResponse(v AuthUnauthorized) GetFlowDefinitionErrorResponse {
 	var s GetFlowDefinitionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetFlowDefinitionErrorResponse to ClaimProjectStopped.
+func (s *GetFlowDefinitionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetFlowDefinitionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetFlowDefinitionErrorResponse is ClaimProjectStopped.
+func (s GetFlowDefinitionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetFlowDefinitionErrorResponse returns new GetFlowDefinitionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetFlowDefinitionErrorResponse(v ClaimProjectStopped) GetFlowDefinitionErrorResponse {
+	var s GetFlowDefinitionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -66605,6 +67996,7 @@ type GetGrantErrorResponse struct {
 	Type                  GetGrantErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	GrantNotFound         GrantNotFound
 	GrantPermissionDenied GrantPermissionDenied
 	Internal              Internal
@@ -66621,6 +68013,7 @@ type GetGrantErrorResponseType string
 const (
 	AuthScopeInsufficientGetGrantErrorResponse GetGrantErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetGrantErrorResponse      GetGrantErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetGrantErrorResponse   GetGrantErrorResponseType = "claim.project_stopped"
 	GrantNotFoundGetGrantErrorResponse         GetGrantErrorResponseType = "grant.not_found"
 	GrantPermissionDeniedGetGrantErrorResponse GetGrantErrorResponseType = "grant.permission_denied"
 	InternalGetGrantErrorResponse              GetGrantErrorResponseType = "internal"
@@ -66638,6 +68031,11 @@ func (s GetGrantErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetGrantErrorResponse is AuthUnauthorized.
 func (s GetGrantErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetGrantErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetGrantErrorResponse is ClaimProjectStopped.
+func (s GetGrantErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetGrantErrorResponse
 }
 
 // IsGrantNotFound reports whether GetGrantErrorResponse is GrantNotFound.
@@ -66710,6 +68108,27 @@ func (s GetGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok boo
 func NewAuthUnauthorizedGetGrantErrorResponse(v AuthUnauthorized) GetGrantErrorResponse {
 	var s GetGrantErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetGrantErrorResponse to ClaimProjectStopped.
+func (s *GetGrantErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetGrantErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetGrantErrorResponse is ClaimProjectStopped.
+func (s GetGrantErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetGrantErrorResponse returns new GetGrantErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetGrantErrorResponse(v ClaimProjectStopped) GetGrantErrorResponse {
+	var s GetGrantErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -66906,6 +68325,7 @@ type GetIdpErrorResponse struct {
 	Type                  GetIdpErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	IdpNotFound           IdpNotFound
 	IdpPermissionDenied   IdpPermissionDenied
 	Internal              Internal
@@ -66921,6 +68341,7 @@ type GetIdpErrorResponseType string
 const (
 	AuthScopeInsufficientGetIdpErrorResponse GetIdpErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetIdpErrorResponse      GetIdpErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetIdpErrorResponse   GetIdpErrorResponseType = "claim.project_stopped"
 	IdpNotFoundGetIdpErrorResponse           GetIdpErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedGetIdpErrorResponse   GetIdpErrorResponseType = "idp.permission_denied"
 	InternalGetIdpErrorResponse              GetIdpErrorResponseType = "internal"
@@ -66937,6 +68358,11 @@ func (s GetIdpErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetIdpErrorResponse is AuthUnauthorized.
 func (s GetIdpErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetIdpErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetIdpErrorResponse is ClaimProjectStopped.
+func (s GetIdpErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetIdpErrorResponse
 }
 
 // IsIdpNotFound reports whether GetIdpErrorResponse is IdpNotFound.
@@ -67000,6 +68426,27 @@ func (s GetIdpErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool)
 func NewAuthUnauthorizedGetIdpErrorResponse(v AuthUnauthorized) GetIdpErrorResponse {
 	var s GetIdpErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetIdpErrorResponse to ClaimProjectStopped.
+func (s *GetIdpErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetIdpErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetIdpErrorResponse is ClaimProjectStopped.
+func (s GetIdpErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetIdpErrorResponse returns new GetIdpErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetIdpErrorResponse(v ClaimProjectStopped) GetIdpErrorResponse {
+	var s GetIdpErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -67171,6 +68618,7 @@ type GetIdpRevisionErrorResponse struct {
 	Type                  GetIdpRevisionErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	IdpNotFound           IdpNotFound
 	IdpPermissionDenied   IdpPermissionDenied
 	Internal              Internal
@@ -67186,6 +68634,7 @@ type GetIdpRevisionErrorResponseType string
 const (
 	AuthScopeInsufficientGetIdpRevisionErrorResponse GetIdpRevisionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetIdpRevisionErrorResponse      GetIdpRevisionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetIdpRevisionErrorResponse   GetIdpRevisionErrorResponseType = "claim.project_stopped"
 	IdpNotFoundGetIdpRevisionErrorResponse           GetIdpRevisionErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedGetIdpRevisionErrorResponse   GetIdpRevisionErrorResponseType = "idp.permission_denied"
 	InternalGetIdpRevisionErrorResponse              GetIdpRevisionErrorResponseType = "internal"
@@ -67202,6 +68651,11 @@ func (s GetIdpRevisionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetIdpRevisionErrorResponse is AuthUnauthorized.
 func (s GetIdpRevisionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetIdpRevisionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetIdpRevisionErrorResponse is ClaimProjectStopped.
+func (s GetIdpRevisionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetIdpRevisionErrorResponse
 }
 
 // IsIdpNotFound reports whether GetIdpRevisionErrorResponse is IdpNotFound.
@@ -67273,6 +68727,27 @@ func (s GetIdpRevisionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedGetIdpRevisionErrorResponse(v AuthUnauthorized) GetIdpRevisionErrorResponse {
 	var s GetIdpRevisionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetIdpRevisionErrorResponse to ClaimProjectStopped.
+func (s *GetIdpRevisionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetIdpRevisionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetIdpRevisionErrorResponse is ClaimProjectStopped.
+func (s GetIdpRevisionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetIdpRevisionErrorResponse returns new GetIdpRevisionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetIdpRevisionErrorResponse(v ClaimProjectStopped) GetIdpRevisionErrorResponse {
+	var s GetIdpRevisionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -67452,6 +68927,7 @@ type GetInvitationErrorResponse struct {
 	Type                  GetInvitationErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	InvNotFound           InvNotFound
 	InvPermissionDenied   InvPermissionDenied
@@ -67467,6 +68943,7 @@ type GetInvitationErrorResponseType string
 const (
 	AuthScopeInsufficientGetInvitationErrorResponse GetInvitationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetInvitationErrorResponse      GetInvitationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetInvitationErrorResponse   GetInvitationErrorResponseType = "claim.project_stopped"
 	InternalGetInvitationErrorResponse              GetInvitationErrorResponseType = "internal"
 	InvNotFoundGetInvitationErrorResponse           GetInvitationErrorResponseType = "inv.not_found"
 	InvPermissionDeniedGetInvitationErrorResponse   GetInvitationErrorResponseType = "inv.permission_denied"
@@ -67483,6 +68960,11 @@ func (s GetInvitationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetInvitationErrorResponse is AuthUnauthorized.
 func (s GetInvitationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetInvitationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetInvitationErrorResponse is ClaimProjectStopped.
+func (s GetInvitationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetInvitationErrorResponse
 }
 
 // IsInternal reports whether GetInvitationErrorResponse is Internal.
@@ -67554,6 +69036,27 @@ func (s GetInvitationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedGetInvitationErrorResponse(v AuthUnauthorized) GetInvitationErrorResponse {
 	var s GetInvitationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetInvitationErrorResponse to ClaimProjectStopped.
+func (s *GetInvitationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetInvitationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetInvitationErrorResponse is ClaimProjectStopped.
+func (s GetInvitationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetInvitationErrorResponse returns new GetInvitationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetInvitationErrorResponse(v ClaimProjectStopped) GetInvitationErrorResponse {
+	var s GetInvitationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -67838,6 +69341,7 @@ type GetLoginConfigErrorResponse struct {
 	Type                  GetLoginConfigErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	RelNoDefault          RelNoDefault
@@ -67854,6 +69358,7 @@ type GetLoginConfigErrorResponseType string
 const (
 	AuthScopeInsufficientGetLoginConfigErrorResponse GetLoginConfigErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetLoginConfigErrorResponse      GetLoginConfigErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetLoginConfigErrorResponse   GetLoginConfigErrorResponseType = "claim.project_stopped"
 	InternalGetLoginConfigErrorResponse              GetLoginConfigErrorResponseType = "internal"
 	NotImplementedGetLoginConfigErrorResponse        GetLoginConfigErrorResponseType = "not_implemented"
 	RelNoDefaultGetLoginConfigErrorResponse          GetLoginConfigErrorResponseType = "rel.no_default"
@@ -67871,6 +69376,11 @@ func (s GetLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetLoginConfigErrorResponse is AuthUnauthorized.
 func (s GetLoginConfigErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetLoginConfigErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetLoginConfigErrorResponse is ClaimProjectStopped.
+func (s GetLoginConfigErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetLoginConfigErrorResponse
 }
 
 // IsInternal reports whether GetLoginConfigErrorResponse is Internal.
@@ -67947,6 +69457,27 @@ func (s GetLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedGetLoginConfigErrorResponse(v AuthUnauthorized) GetLoginConfigErrorResponse {
 	var s GetLoginConfigErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetLoginConfigErrorResponse to ClaimProjectStopped.
+func (s *GetLoginConfigErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetLoginConfigErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetLoginConfigErrorResponse is ClaimProjectStopped.
+func (s GetLoginConfigErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetLoginConfigErrorResponse(v ClaimProjectStopped) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -69406,6 +70937,7 @@ type GetOAuthSettingsErrorResponse struct {
 	Type                     GetOAuthSettingsErrorResponseType
 	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
+	ClaimProjectStopped      ClaimProjectStopped
 	Internal                 Internal
 	NotImplemented           NotImplemented
 	OauthsetNotFound         OauthsetNotFound
@@ -69421,6 +70953,7 @@ type GetOAuthSettingsErrorResponseType string
 const (
 	AuthScopeInsufficientGetOAuthSettingsErrorResponse    GetOAuthSettingsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetOAuthSettingsErrorResponse         GetOAuthSettingsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetOAuthSettingsErrorResponse      GetOAuthSettingsErrorResponseType = "claim.project_stopped"
 	InternalGetOAuthSettingsErrorResponse                 GetOAuthSettingsErrorResponseType = "internal"
 	NotImplementedGetOAuthSettingsErrorResponse           GetOAuthSettingsErrorResponseType = "not_implemented"
 	OauthsetNotFoundGetOAuthSettingsErrorResponse         GetOAuthSettingsErrorResponseType = "oauthset.not_found"
@@ -69437,6 +70970,11 @@ func (s GetOAuthSettingsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetOAuthSettingsErrorResponse is AuthUnauthorized.
 func (s GetOAuthSettingsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetOAuthSettingsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetOAuthSettingsErrorResponse is ClaimProjectStopped.
+func (s GetOAuthSettingsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetOAuthSettingsErrorResponse
 }
 
 // IsInternal reports whether GetOAuthSettingsErrorResponse is Internal.
@@ -69508,6 +71046,27 @@ func (s GetOAuthSettingsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedGetOAuthSettingsErrorResponse(v AuthUnauthorized) GetOAuthSettingsErrorResponse {
 	var s GetOAuthSettingsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetOAuthSettingsErrorResponse to ClaimProjectStopped.
+func (s *GetOAuthSettingsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetOAuthSettingsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetOAuthSettingsErrorResponse is ClaimProjectStopped.
+func (s GetOAuthSettingsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetOAuthSettingsErrorResponse returns new GetOAuthSettingsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetOAuthSettingsErrorResponse(v ClaimProjectStopped) GetOAuthSettingsErrorResponse {
+	var s GetOAuthSettingsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -69671,6 +71230,7 @@ type GetPolicyErrorResponse struct {
 	Type                  GetPolicyErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	PolNotFound           PolNotFound
@@ -69686,6 +71246,7 @@ type GetPolicyErrorResponseType string
 const (
 	AuthScopeInsufficientGetPolicyErrorResponse GetPolicyErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetPolicyErrorResponse      GetPolicyErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetPolicyErrorResponse   GetPolicyErrorResponseType = "claim.project_stopped"
 	InternalGetPolicyErrorResponse              GetPolicyErrorResponseType = "internal"
 	NotImplementedGetPolicyErrorResponse        GetPolicyErrorResponseType = "not_implemented"
 	PolNotFoundGetPolicyErrorResponse           GetPolicyErrorResponseType = "pol.not_found"
@@ -69702,6 +71263,11 @@ func (s GetPolicyErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetPolicyErrorResponse is AuthUnauthorized.
 func (s GetPolicyErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetPolicyErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetPolicyErrorResponse is ClaimProjectStopped.
+func (s GetPolicyErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetPolicyErrorResponse
 }
 
 // IsInternal reports whether GetPolicyErrorResponse is Internal.
@@ -69771,6 +71337,27 @@ func (s GetPolicyErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bo
 func NewAuthUnauthorizedGetPolicyErrorResponse(v AuthUnauthorized) GetPolicyErrorResponse {
 	var s GetPolicyErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetPolicyErrorResponse to ClaimProjectStopped.
+func (s *GetPolicyErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetPolicyErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetPolicyErrorResponse is ClaimProjectStopped.
+func (s GetPolicyErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetPolicyErrorResponse returns new GetPolicyErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetPolicyErrorResponse(v ClaimProjectStopped) GetPolicyErrorResponse {
+	var s GetPolicyErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -69934,6 +71521,7 @@ type GetPolicyRevisionErrorResponse struct {
 	Type                  GetPolicyRevisionErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	PolNotFound           PolNotFound
@@ -69949,6 +71537,7 @@ type GetPolicyRevisionErrorResponseType string
 const (
 	AuthScopeInsufficientGetPolicyRevisionErrorResponse GetPolicyRevisionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetPolicyRevisionErrorResponse      GetPolicyRevisionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetPolicyRevisionErrorResponse   GetPolicyRevisionErrorResponseType = "claim.project_stopped"
 	InternalGetPolicyRevisionErrorResponse              GetPolicyRevisionErrorResponseType = "internal"
 	NotImplementedGetPolicyRevisionErrorResponse        GetPolicyRevisionErrorResponseType = "not_implemented"
 	PolNotFoundGetPolicyRevisionErrorResponse           GetPolicyRevisionErrorResponseType = "pol.not_found"
@@ -69965,6 +71554,11 @@ func (s GetPolicyRevisionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetPolicyRevisionErrorResponse is AuthUnauthorized.
 func (s GetPolicyRevisionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetPolicyRevisionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetPolicyRevisionErrorResponse is ClaimProjectStopped.
+func (s GetPolicyRevisionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetPolicyRevisionErrorResponse
 }
 
 // IsInternal reports whether GetPolicyRevisionErrorResponse is Internal.
@@ -70036,6 +71630,27 @@ func (s GetPolicyRevisionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedGetPolicyRevisionErrorResponse(v AuthUnauthorized) GetPolicyRevisionErrorResponse {
 	var s GetPolicyRevisionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetPolicyRevisionErrorResponse to ClaimProjectStopped.
+func (s *GetPolicyRevisionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetPolicyRevisionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetPolicyRevisionErrorResponse is ClaimProjectStopped.
+func (s GetPolicyRevisionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetPolicyRevisionErrorResponse returns new GetPolicyRevisionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetPolicyRevisionErrorResponse(v ClaimProjectStopped) GetPolicyRevisionErrorResponse {
+	var s GetPolicyRevisionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -70199,6 +71814,7 @@ type GetProjectClaimStatusErrorResponse struct {
 	Type                   GetProjectClaimStatusErrorResponseType
 	AuthUnauthorized       AuthUnauthorized
 	ClaimChallengeNotFound ClaimChallengeNotFound
+	ClaimProjectStopped    ClaimProjectStopped
 	Internal               Internal
 	NotImplemented         NotImplemented
 	ProjClaimExpired       ProjClaimExpired
@@ -70216,6 +71832,7 @@ type GetProjectClaimStatusErrorResponseType string
 const (
 	AuthUnauthorizedGetProjectClaimStatusErrorResponse       GetProjectClaimStatusErrorResponseType = "auth.unauthorized"
 	ClaimChallengeNotFoundGetProjectClaimStatusErrorResponse GetProjectClaimStatusErrorResponseType = "claim_challenge.not_found"
+	ClaimProjectStoppedGetProjectClaimStatusErrorResponse    GetProjectClaimStatusErrorResponseType = "claim.project_stopped"
 	InternalGetProjectClaimStatusErrorResponse               GetProjectClaimStatusErrorResponseType = "internal"
 	NotImplementedGetProjectClaimStatusErrorResponse         GetProjectClaimStatusErrorResponseType = "not_implemented"
 	ProjClaimExpiredGetProjectClaimStatusErrorResponse       GetProjectClaimStatusErrorResponseType = "proj.claim_expired"
@@ -70234,6 +71851,11 @@ func (s GetProjectClaimStatusErrorResponse) IsAuthUnauthorized() bool {
 // IsClaimChallengeNotFound reports whether GetProjectClaimStatusErrorResponse is ClaimChallengeNotFound.
 func (s GetProjectClaimStatusErrorResponse) IsClaimChallengeNotFound() bool {
 	return s.Type == ClaimChallengeNotFoundGetProjectClaimStatusErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetProjectClaimStatusErrorResponse is ClaimProjectStopped.
+func (s GetProjectClaimStatusErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetProjectClaimStatusErrorResponse
 }
 
 // IsInternal reports whether GetProjectClaimStatusErrorResponse is Internal.
@@ -70315,6 +71937,27 @@ func (s GetProjectClaimStatusErrorResponse) GetClaimChallengeNotFound() (v Claim
 func NewClaimChallengeNotFoundGetProjectClaimStatusErrorResponse(v ClaimChallengeNotFound) GetProjectClaimStatusErrorResponse {
 	var s GetProjectClaimStatusErrorResponse
 	s.SetClaimChallengeNotFound(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetProjectClaimStatusErrorResponse to ClaimProjectStopped.
+func (s *GetProjectClaimStatusErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetProjectClaimStatusErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetProjectClaimStatusErrorResponse is ClaimProjectStopped.
+func (s GetProjectClaimStatusErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetProjectClaimStatusErrorResponse returns new GetProjectClaimStatusErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetProjectClaimStatusErrorResponse(v ClaimProjectStopped) GetProjectClaimStatusErrorResponse {
+	var s GetProjectClaimStatusErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -70736,6 +72379,7 @@ type GetProjectErrorResponse struct {
 	Type                  GetProjectErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ProjNotFound          ProjNotFound
@@ -70751,6 +72395,7 @@ type GetProjectErrorResponseType string
 const (
 	AuthScopeInsufficientGetProjectErrorResponse GetProjectErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetProjectErrorResponse      GetProjectErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetProjectErrorResponse   GetProjectErrorResponseType = "claim.project_stopped"
 	InternalGetProjectErrorResponse              GetProjectErrorResponseType = "internal"
 	NotImplementedGetProjectErrorResponse        GetProjectErrorResponseType = "not_implemented"
 	ProjNotFoundGetProjectErrorResponse          GetProjectErrorResponseType = "proj.not_found"
@@ -70767,6 +72412,11 @@ func (s GetProjectErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetProjectErrorResponse is AuthUnauthorized.
 func (s GetProjectErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetProjectErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetProjectErrorResponse is ClaimProjectStopped.
+func (s GetProjectErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetProjectErrorResponse
 }
 
 // IsInternal reports whether GetProjectErrorResponse is Internal.
@@ -70836,6 +72486,27 @@ func (s GetProjectErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedGetProjectErrorResponse(v AuthUnauthorized) GetProjectErrorResponse {
 	var s GetProjectErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetProjectErrorResponse to ClaimProjectStopped.
+func (s *GetProjectErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetProjectErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetProjectErrorResponse is ClaimProjectStopped.
+func (s GetProjectErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetProjectErrorResponse returns new GetProjectErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetProjectErrorResponse(v ClaimProjectStopped) GetProjectErrorResponse {
+	var s GetProjectErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -71132,6 +72803,7 @@ type GetSchemaErrorResponse struct {
 	Type                  GetSchemaErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	SchNotFound           SchNotFound
 	SchPermissionDenied   SchPermissionDenied
@@ -71147,6 +72819,7 @@ type GetSchemaErrorResponseType string
 const (
 	AuthScopeInsufficientGetSchemaErrorResponse GetSchemaErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetSchemaErrorResponse      GetSchemaErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetSchemaErrorResponse   GetSchemaErrorResponseType = "claim.project_stopped"
 	InternalGetSchemaErrorResponse              GetSchemaErrorResponseType = "internal"
 	SchNotFoundGetSchemaErrorResponse           GetSchemaErrorResponseType = "sch.not_found"
 	SchPermissionDeniedGetSchemaErrorResponse   GetSchemaErrorResponseType = "sch.permission_denied"
@@ -71163,6 +72836,11 @@ func (s GetSchemaErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetSchemaErrorResponse is AuthUnauthorized.
 func (s GetSchemaErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetSchemaErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetSchemaErrorResponse is ClaimProjectStopped.
+func (s GetSchemaErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetSchemaErrorResponse
 }
 
 // IsInternal reports whether GetSchemaErrorResponse is Internal.
@@ -71232,6 +72910,27 @@ func (s GetSchemaErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bo
 func NewAuthUnauthorizedGetSchemaErrorResponse(v AuthUnauthorized) GetSchemaErrorResponse {
 	var s GetSchemaErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetSchemaErrorResponse to ClaimProjectStopped.
+func (s *GetSchemaErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetSchemaErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetSchemaErrorResponse is ClaimProjectStopped.
+func (s GetSchemaErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetSchemaErrorResponse returns new GetSchemaErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetSchemaErrorResponse(v ClaimProjectStopped) GetSchemaErrorResponse {
+	var s GetSchemaErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -71395,6 +73094,7 @@ type GetSessionErrorResponse struct {
 	Type                  GetSessionErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -71410,6 +73110,7 @@ type GetSessionErrorResponseType string
 const (
 	AuthScopeInsufficientGetSessionErrorResponse GetSessionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetSessionErrorResponse      GetSessionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetSessionErrorResponse   GetSessionErrorResponseType = "claim.project_stopped"
 	InternalGetSessionErrorResponse              GetSessionErrorResponseType = "internal"
 	NotImplementedGetSessionErrorResponse        GetSessionErrorResponseType = "not_implemented"
 	ReqInvalidGetSessionErrorResponse            GetSessionErrorResponseType = "req.invalid"
@@ -71426,6 +73127,11 @@ func (s GetSessionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetSessionErrorResponse is AuthUnauthorized.
 func (s GetSessionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetSessionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetSessionErrorResponse is ClaimProjectStopped.
+func (s GetSessionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetSessionErrorResponse
 }
 
 // IsInternal reports whether GetSessionErrorResponse is Internal.
@@ -71495,6 +73201,27 @@ func (s GetSessionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedGetSessionErrorResponse(v AuthUnauthorized) GetSessionErrorResponse {
 	var s GetSessionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetSessionErrorResponse to ClaimProjectStopped.
+func (s *GetSessionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetSessionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetSessionErrorResponse is ClaimProjectStopped.
+func (s GetSessionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetSessionErrorResponse returns new GetSessionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetSessionErrorResponse(v ClaimProjectStopped) GetSessionErrorResponse {
+	var s GetSessionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -71670,6 +73397,7 @@ type GetTeamConnectionErrorResponse struct {
 	Type                   GetTeamConnectionErrorResponseType
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimProjectStopped    ClaimProjectStopped
 	IdpNotFound            IdpNotFound
 	IdpPermissionDenied    IdpPermissionDenied
 	Internal               Internal
@@ -71688,6 +73416,7 @@ type GetTeamConnectionErrorResponseType string
 const (
 	AuthScopeInsufficientGetTeamConnectionErrorResponse  GetTeamConnectionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetTeamConnectionErrorResponse       GetTeamConnectionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetTeamConnectionErrorResponse    GetTeamConnectionErrorResponseType = "claim.project_stopped"
 	IdpNotFoundGetTeamConnectionErrorResponse            GetTeamConnectionErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedGetTeamConnectionErrorResponse    GetTeamConnectionErrorResponseType = "idp.permission_denied"
 	InternalGetTeamConnectionErrorResponse               GetTeamConnectionErrorResponseType = "internal"
@@ -71707,6 +73436,11 @@ func (s GetTeamConnectionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetTeamConnectionErrorResponse is AuthUnauthorized.
 func (s GetTeamConnectionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetTeamConnectionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetTeamConnectionErrorResponse is ClaimProjectStopped.
+func (s GetTeamConnectionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetTeamConnectionErrorResponse
 }
 
 // IsIdpNotFound reports whether GetTeamConnectionErrorResponse is IdpNotFound.
@@ -71793,6 +73527,27 @@ func (s GetTeamConnectionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedGetTeamConnectionErrorResponse(v AuthUnauthorized) GetTeamConnectionErrorResponse {
 	var s GetTeamConnectionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetTeamConnectionErrorResponse to ClaimProjectStopped.
+func (s *GetTeamConnectionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetTeamConnectionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetTeamConnectionErrorResponse is ClaimProjectStopped.
+func (s GetTeamConnectionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetTeamConnectionErrorResponse returns new GetTeamConnectionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetTeamConnectionErrorResponse(v ClaimProjectStopped) GetTeamConnectionErrorResponse {
+	var s GetTeamConnectionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -72031,6 +73786,7 @@ type GetTeamErrorResponse struct {
 	Type                  GetTeamErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -72046,6 +73802,7 @@ type GetTeamErrorResponseType string
 const (
 	AuthScopeInsufficientGetTeamErrorResponse GetTeamErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetTeamErrorResponse      GetTeamErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetTeamErrorResponse   GetTeamErrorResponseType = "claim.project_stopped"
 	InternalGetTeamErrorResponse              GetTeamErrorResponseType = "internal"
 	NotImplementedGetTeamErrorResponse        GetTeamErrorResponseType = "not_implemented"
 	ReqInvalidGetTeamErrorResponse            GetTeamErrorResponseType = "req.invalid"
@@ -72062,6 +73819,11 @@ func (s GetTeamErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetTeamErrorResponse is AuthUnauthorized.
 func (s GetTeamErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetTeamErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetTeamErrorResponse is ClaimProjectStopped.
+func (s GetTeamErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetTeamErrorResponse
 }
 
 // IsInternal reports whether GetTeamErrorResponse is Internal.
@@ -72127,6 +73889,27 @@ func (s GetTeamErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool
 func NewAuthUnauthorizedGetTeamErrorResponse(v AuthUnauthorized) GetTeamErrorResponse {
 	var s GetTeamErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetTeamErrorResponse to ClaimProjectStopped.
+func (s *GetTeamErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetTeamErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetTeamErrorResponse is ClaimProjectStopped.
+func (s GetTeamErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetTeamErrorResponse returns new GetTeamErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetTeamErrorResponse(v ClaimProjectStopped) GetTeamErrorResponse {
+	var s GetTeamErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -72294,6 +74077,7 @@ type GetTeamTrustedIssuerErrorResponse struct {
 	Type                      GetTeamTrustedIssuerErrorResponseType
 	AuthScopeInsufficient     AuthScopeInsufficient
 	AuthUnauthorized          AuthUnauthorized
+	ClaimProjectStopped       ClaimProjectStopped
 	IdpNotFound               IdpNotFound
 	IdpPermissionDenied       IdpPermissionDenied
 	Internal                  Internal
@@ -72312,6 +74096,7 @@ type GetTeamTrustedIssuerErrorResponseType string
 const (
 	AuthScopeInsufficientGetTeamTrustedIssuerErrorResponse     GetTeamTrustedIssuerErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetTeamTrustedIssuerErrorResponse          GetTeamTrustedIssuerErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse       GetTeamTrustedIssuerErrorResponseType = "claim.project_stopped"
 	IdpNotFoundGetTeamTrustedIssuerErrorResponse               GetTeamTrustedIssuerErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedGetTeamTrustedIssuerErrorResponse       GetTeamTrustedIssuerErrorResponseType = "idp.permission_denied"
 	InternalGetTeamTrustedIssuerErrorResponse                  GetTeamTrustedIssuerErrorResponseType = "internal"
@@ -72331,6 +74116,11 @@ func (s GetTeamTrustedIssuerErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetTeamTrustedIssuerErrorResponse is AuthUnauthorized.
 func (s GetTeamTrustedIssuerErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetTeamTrustedIssuerErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetTeamTrustedIssuerErrorResponse is ClaimProjectStopped.
+func (s GetTeamTrustedIssuerErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse
 }
 
 // IsIdpNotFound reports whether GetTeamTrustedIssuerErrorResponse is IdpNotFound.
@@ -72417,6 +74207,27 @@ func (s GetTeamTrustedIssuerErrorResponse) GetAuthUnauthorized() (v AuthUnauthor
 func NewAuthUnauthorizedGetTeamTrustedIssuerErrorResponse(v AuthUnauthorized) GetTeamTrustedIssuerErrorResponse {
 	var s GetTeamTrustedIssuerErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetTeamTrustedIssuerErrorResponse to ClaimProjectStopped.
+func (s *GetTeamTrustedIssuerErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetTeamTrustedIssuerErrorResponse is ClaimProjectStopped.
+func (s GetTeamTrustedIssuerErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetTeamTrustedIssuerErrorResponse returns new GetTeamTrustedIssuerErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetTeamTrustedIssuerErrorResponse(v ClaimProjectStopped) GetTeamTrustedIssuerErrorResponse {
+	var s GetTeamTrustedIssuerErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -72659,6 +74470,7 @@ type GetUserErrorResponse struct {
 	Type                  GetUserErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -72674,6 +74486,7 @@ type GetUserErrorResponseType string
 const (
 	AuthScopeInsufficientGetUserErrorResponse GetUserErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetUserErrorResponse      GetUserErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetUserErrorResponse   GetUserErrorResponseType = "claim.project_stopped"
 	InternalGetUserErrorResponse              GetUserErrorResponseType = "internal"
 	NotImplementedGetUserErrorResponse        GetUserErrorResponseType = "not_implemented"
 	ReqInvalidGetUserErrorResponse            GetUserErrorResponseType = "req.invalid"
@@ -72690,6 +74503,11 @@ func (s GetUserErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetUserErrorResponse is AuthUnauthorized.
 func (s GetUserErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetUserErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetUserErrorResponse is ClaimProjectStopped.
+func (s GetUserErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetUserErrorResponse
 }
 
 // IsInternal reports whether GetUserErrorResponse is Internal.
@@ -72755,6 +74573,27 @@ func (s GetUserErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool
 func NewAuthUnauthorizedGetUserErrorResponse(v AuthUnauthorized) GetUserErrorResponse {
 	var s GetUserErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetUserErrorResponse to ClaimProjectStopped.
+func (s *GetUserErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetUserErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetUserErrorResponse is ClaimProjectStopped.
+func (s GetUserErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetUserErrorResponse returns new GetUserErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetUserErrorResponse(v ClaimProjectStopped) GetUserErrorResponse {
+	var s GetUserErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -72922,6 +74761,7 @@ type GetUserPasswordStateErrorResponse struct {
 	Type                  GetUserPasswordStateErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -72937,6 +74777,7 @@ type GetUserPasswordStateErrorResponseType string
 const (
 	AuthScopeInsufficientGetUserPasswordStateErrorResponse GetUserPasswordStateErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetUserPasswordStateErrorResponse      GetUserPasswordStateErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetUserPasswordStateErrorResponse   GetUserPasswordStateErrorResponseType = "claim.project_stopped"
 	InternalGetUserPasswordStateErrorResponse              GetUserPasswordStateErrorResponseType = "internal"
 	NotImplementedGetUserPasswordStateErrorResponse        GetUserPasswordStateErrorResponseType = "not_implemented"
 	ReqInvalidGetUserPasswordStateErrorResponse            GetUserPasswordStateErrorResponseType = "req.invalid"
@@ -72953,6 +74794,11 @@ func (s GetUserPasswordStateErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetUserPasswordStateErrorResponse is AuthUnauthorized.
 func (s GetUserPasswordStateErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetUserPasswordStateErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetUserPasswordStateErrorResponse is ClaimProjectStopped.
+func (s GetUserPasswordStateErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetUserPasswordStateErrorResponse
 }
 
 // IsInternal reports whether GetUserPasswordStateErrorResponse is Internal.
@@ -73024,6 +74870,27 @@ func (s GetUserPasswordStateErrorResponse) GetAuthUnauthorized() (v AuthUnauthor
 func NewAuthUnauthorizedGetUserPasswordStateErrorResponse(v AuthUnauthorized) GetUserPasswordStateErrorResponse {
 	var s GetUserPasswordStateErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetUserPasswordStateErrorResponse to ClaimProjectStopped.
+func (s *GetUserPasswordStateErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetUserPasswordStateErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetUserPasswordStateErrorResponse is ClaimProjectStopped.
+func (s GetUserPasswordStateErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetUserPasswordStateErrorResponse returns new GetUserPasswordStateErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetUserPasswordStateErrorResponse(v ClaimProjectStopped) GetUserPasswordStateErrorResponse {
+	var s GetUserPasswordStateErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -73207,6 +75074,7 @@ type GetVariableErrorResponse struct {
 	Type                  GetVariableErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -73222,6 +75090,7 @@ type GetVariableErrorResponseType string
 const (
 	AuthScopeInsufficientGetVariableErrorResponse GetVariableErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedGetVariableErrorResponse      GetVariableErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedGetVariableErrorResponse   GetVariableErrorResponseType = "claim.project_stopped"
 	InternalGetVariableErrorResponse              GetVariableErrorResponseType = "internal"
 	NotImplementedGetVariableErrorResponse        GetVariableErrorResponseType = "not_implemented"
 	ReqInvalidGetVariableErrorResponse            GetVariableErrorResponseType = "req.invalid"
@@ -73238,6 +75107,11 @@ func (s GetVariableErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether GetVariableErrorResponse is AuthUnauthorized.
 func (s GetVariableErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetVariableErrorResponse
+}
+
+// IsClaimProjectStopped reports whether GetVariableErrorResponse is ClaimProjectStopped.
+func (s GetVariableErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedGetVariableErrorResponse
 }
 
 // IsInternal reports whether GetVariableErrorResponse is Internal.
@@ -73309,6 +75183,27 @@ func (s GetVariableErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedGetVariableErrorResponse(v AuthUnauthorized) GetVariableErrorResponse {
 	var s GetVariableErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets GetVariableErrorResponse to ClaimProjectStopped.
+func (s *GetVariableErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedGetVariableErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if GetVariableErrorResponse is ClaimProjectStopped.
+func (s GetVariableErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedGetVariableErrorResponse returns new GetVariableErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedGetVariableErrorResponse(v ClaimProjectStopped) GetVariableErrorResponse {
+	var s GetVariableErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -77445,6 +79340,7 @@ type ImportUsersErrorResponse struct {
 	AttNotFound                 AttNotFound
 	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
+	ClaimProjectStopped         ClaimProjectStopped
 	EvtInvalid                  EvtInvalid
 	FlowNotFound                FlowNotFound
 	FlowRestartRequired         FlowRestartRequired
@@ -77477,6 +79373,7 @@ const (
 	AttNotFoundImportUsersErrorResponse                 ImportUsersErrorResponseType = "att.not_found"
 	AuthScopeInsufficientImportUsersErrorResponse       ImportUsersErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedImportUsersErrorResponse            ImportUsersErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedImportUsersErrorResponse         ImportUsersErrorResponseType = "claim.project_stopped"
 	EvtInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "evt.invalid"
 	FlowNotFoundImportUsersErrorResponse                ImportUsersErrorResponseType = "flow.not_found"
 	FlowRestartRequiredImportUsersErrorResponse         ImportUsersErrorResponseType = "flow.restart_required"
@@ -77518,6 +79415,11 @@ func (s ImportUsersErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ImportUsersErrorResponse is AuthUnauthorized.
 func (s ImportUsersErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedImportUsersErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ImportUsersErrorResponse is ClaimProjectStopped.
+func (s ImportUsersErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedImportUsersErrorResponse
 }
 
 // IsEvtInvalid reports whether ImportUsersErrorResponse is EvtInvalid.
@@ -77706,6 +79608,27 @@ func (s ImportUsersErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedImportUsersErrorResponse(v AuthUnauthorized) ImportUsersErrorResponse {
 	var s ImportUsersErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ImportUsersErrorResponse to ClaimProjectStopped.
+func (s *ImportUsersErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedImportUsersErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ImportUsersErrorResponse is ClaimProjectStopped.
+func (s ImportUsersErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedImportUsersErrorResponse returns new ImportUsersErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedImportUsersErrorResponse(v ClaimProjectStopped) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -83125,6 +85048,7 @@ type ListBrandingErrorResponse struct {
 	AuthUnauthorized      AuthUnauthorized
 	BrndNotFound          BrndNotFound
 	BrndPermissionDenied  BrndPermissionDenied
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -83140,6 +85064,7 @@ const (
 	AuthUnauthorizedListBrandingErrorResponse      ListBrandingErrorResponseType = "auth.unauthorized"
 	BrndNotFoundListBrandingErrorResponse          ListBrandingErrorResponseType = "brnd.not_found"
 	BrndPermissionDeniedListBrandingErrorResponse  ListBrandingErrorResponseType = "brnd.permission_denied"
+	ClaimProjectStoppedListBrandingErrorResponse   ListBrandingErrorResponseType = "claim.project_stopped"
 	InternalListBrandingErrorResponse              ListBrandingErrorResponseType = "internal"
 	NotImplementedListBrandingErrorResponse        ListBrandingErrorResponseType = "not_implemented"
 	ReqInvalidListBrandingErrorResponse            ListBrandingErrorResponseType = "req.invalid"
@@ -83164,6 +85089,11 @@ func (s ListBrandingErrorResponse) IsBrndNotFound() bool {
 // IsBrndPermissionDenied reports whether ListBrandingErrorResponse is BrndPermissionDenied.
 func (s ListBrandingErrorResponse) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedListBrandingErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListBrandingErrorResponse is ClaimProjectStopped.
+func (s ListBrandingErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListBrandingErrorResponse
 }
 
 // IsInternal reports whether ListBrandingErrorResponse is Internal.
@@ -83267,6 +85197,27 @@ func (s ListBrandingErrorResponse) GetBrndPermissionDenied() (v BrndPermissionDe
 func NewBrndPermissionDeniedListBrandingErrorResponse(v BrndPermissionDenied) ListBrandingErrorResponse {
 	var s ListBrandingErrorResponse
 	s.SetBrndPermissionDenied(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListBrandingErrorResponse to ClaimProjectStopped.
+func (s *ListBrandingErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListBrandingErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListBrandingErrorResponse is ClaimProjectStopped.
+func (s ListBrandingErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListBrandingErrorResponse returns new ListBrandingErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListBrandingErrorResponse(v ClaimProjectStopped) ListBrandingErrorResponse {
+	var s ListBrandingErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -83423,6 +85374,7 @@ type ListDelegationsErrorResponse struct {
 	Type                  ListDelegationsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DlgInvalid            DlgInvalid
 	DlgNotFound           DlgNotFound
 	DlgPermissionDenied   DlgPermissionDenied
@@ -83439,6 +85391,7 @@ type ListDelegationsErrorResponseType string
 const (
 	AuthScopeInsufficientListDelegationsErrorResponse ListDelegationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListDelegationsErrorResponse      ListDelegationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListDelegationsErrorResponse   ListDelegationsErrorResponseType = "claim.project_stopped"
 	DlgInvalidListDelegationsErrorResponse            ListDelegationsErrorResponseType = "dlg.invalid"
 	DlgNotFoundListDelegationsErrorResponse           ListDelegationsErrorResponseType = "dlg.not_found"
 	DlgPermissionDeniedListDelegationsErrorResponse   ListDelegationsErrorResponseType = "dlg.permission_denied"
@@ -83456,6 +85409,11 @@ func (s ListDelegationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListDelegationsErrorResponse is AuthUnauthorized.
 func (s ListDelegationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListDelegationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListDelegationsErrorResponse is ClaimProjectStopped.
+func (s ListDelegationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListDelegationsErrorResponse
 }
 
 // IsDlgInvalid reports whether ListDelegationsErrorResponse is DlgInvalid.
@@ -83532,6 +85490,27 @@ func (s ListDelegationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized,
 func NewAuthUnauthorizedListDelegationsErrorResponse(v AuthUnauthorized) ListDelegationsErrorResponse {
 	var s ListDelegationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListDelegationsErrorResponse to ClaimProjectStopped.
+func (s *ListDelegationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListDelegationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListDelegationsErrorResponse is ClaimProjectStopped.
+func (s ListDelegationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListDelegationsErrorResponse returns new ListDelegationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListDelegationsErrorResponse(v ClaimProjectStopped) ListDelegationsErrorResponse {
+	var s ListDelegationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -83724,6 +85703,7 @@ type ListDestinationsErrorResponse struct {
 	Type                  ListDestinationsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DstAlreadyExists      DstAlreadyExists
 	DstNotFound           DstNotFound
 	DstPermissionDenied   DstPermissionDenied
@@ -83740,6 +85720,7 @@ type ListDestinationsErrorResponseType string
 const (
 	AuthScopeInsufficientListDestinationsErrorResponse ListDestinationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListDestinationsErrorResponse      ListDestinationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListDestinationsErrorResponse   ListDestinationsErrorResponseType = "claim.project_stopped"
 	DstAlreadyExistsListDestinationsErrorResponse      ListDestinationsErrorResponseType = "dst.already_exists"
 	DstNotFoundListDestinationsErrorResponse           ListDestinationsErrorResponseType = "dst.not_found"
 	DstPermissionDeniedListDestinationsErrorResponse   ListDestinationsErrorResponseType = "dst.permission_denied"
@@ -83757,6 +85738,11 @@ func (s ListDestinationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListDestinationsErrorResponse is AuthUnauthorized.
 func (s ListDestinationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListDestinationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListDestinationsErrorResponse is ClaimProjectStopped.
+func (s ListDestinationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListDestinationsErrorResponse
 }
 
 // IsDstAlreadyExists reports whether ListDestinationsErrorResponse is DstAlreadyExists.
@@ -83833,6 +85819,27 @@ func (s ListDestinationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedListDestinationsErrorResponse(v AuthUnauthorized) ListDestinationsErrorResponse {
 	var s ListDestinationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListDestinationsErrorResponse to ClaimProjectStopped.
+func (s *ListDestinationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListDestinationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListDestinationsErrorResponse is ClaimProjectStopped.
+func (s ListDestinationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListDestinationsErrorResponse returns new ListDestinationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListDestinationsErrorResponse(v ClaimProjectStopped) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -84431,6 +86438,7 @@ type ListEventsErrorResponse struct {
 	Type                  ListEventsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	EvtNotFound           EvtNotFound
 	EvtPermissionDenied   EvtPermissionDenied
@@ -84447,6 +86455,7 @@ type ListEventsErrorResponseType string
 const (
 	AuthScopeInsufficientListEventsErrorResponse ListEventsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListEventsErrorResponse      ListEventsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListEventsErrorResponse   ListEventsErrorResponseType = "claim.project_stopped"
 	EvtInvalidListEventsErrorResponse            ListEventsErrorResponseType = "evt.invalid"
 	EvtNotFoundListEventsErrorResponse           ListEventsErrorResponseType = "evt.not_found"
 	EvtPermissionDeniedListEventsErrorResponse   ListEventsErrorResponseType = "evt.permission_denied"
@@ -84464,6 +86473,11 @@ func (s ListEventsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListEventsErrorResponse is AuthUnauthorized.
 func (s ListEventsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListEventsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListEventsErrorResponse is ClaimProjectStopped.
+func (s ListEventsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListEventsErrorResponse
 }
 
 // IsEvtInvalid reports whether ListEventsErrorResponse is EvtInvalid.
@@ -84538,6 +86552,27 @@ func (s ListEventsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedListEventsErrorResponse(v AuthUnauthorized) ListEventsErrorResponse {
 	var s ListEventsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListEventsErrorResponse to ClaimProjectStopped.
+func (s *ListEventsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListEventsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListEventsErrorResponse is ClaimProjectStopped.
+func (s ListEventsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListEventsErrorResponse returns new ListEventsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListEventsErrorResponse(v ClaimProjectStopped) ListEventsErrorResponse {
+	var s ListEventsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -84867,6 +86902,7 @@ type ListFlowDefinitionsErrorResponse struct {
 	Type                    ListFlowDefinitionsErrorResponseType
 	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
+	ClaimProjectStopped     ClaimProjectStopped
 	FlowdefInvalid          FlowdefInvalid
 	FlowdefNotFound         FlowdefNotFound
 	FlowdefPermissionDenied FlowdefPermissionDenied
@@ -84886,6 +86922,7 @@ type ListFlowDefinitionsErrorResponseType string
 const (
 	AuthScopeInsufficientListFlowDefinitionsErrorResponse   ListFlowDefinitionsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListFlowDefinitionsErrorResponse        ListFlowDefinitionsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListFlowDefinitionsErrorResponse     ListFlowDefinitionsErrorResponseType = "claim.project_stopped"
 	FlowdefInvalidListFlowDefinitionsErrorResponse          ListFlowDefinitionsErrorResponseType = "flowdef.invalid"
 	FlowdefNotFoundListFlowDefinitionsErrorResponse         ListFlowDefinitionsErrorResponseType = "flowdef.not_found"
 	FlowdefPermissionDeniedListFlowDefinitionsErrorResponse ListFlowDefinitionsErrorResponseType = "flowdef.permission_denied"
@@ -84906,6 +86943,11 @@ func (s ListFlowDefinitionsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListFlowDefinitionsErrorResponse is AuthUnauthorized.
 func (s ListFlowDefinitionsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListFlowDefinitionsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListFlowDefinitionsErrorResponse is ClaimProjectStopped.
+func (s ListFlowDefinitionsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListFlowDefinitionsErrorResponse
 }
 
 // IsFlowdefInvalid reports whether ListFlowDefinitionsErrorResponse is FlowdefInvalid.
@@ -84997,6 +87039,27 @@ func (s ListFlowDefinitionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthori
 func NewAuthUnauthorizedListFlowDefinitionsErrorResponse(v AuthUnauthorized) ListFlowDefinitionsErrorResponse {
 	var s ListFlowDefinitionsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListFlowDefinitionsErrorResponse to ClaimProjectStopped.
+func (s *ListFlowDefinitionsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListFlowDefinitionsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListFlowDefinitionsErrorResponse is ClaimProjectStopped.
+func (s ListFlowDefinitionsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListFlowDefinitionsErrorResponse returns new ListFlowDefinitionsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListFlowDefinitionsErrorResponse(v ClaimProjectStopped) ListFlowDefinitionsErrorResponse {
+	var s ListFlowDefinitionsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -85354,6 +87417,7 @@ type ListIdpRevisionsErrorResponse struct {
 	Type                  ListIdpRevisionsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	IdpNotFound           IdpNotFound
 	IdpPermissionDenied   IdpPermissionDenied
 	Internal              Internal
@@ -85369,6 +87433,7 @@ type ListIdpRevisionsErrorResponseType string
 const (
 	AuthScopeInsufficientListIdpRevisionsErrorResponse ListIdpRevisionsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListIdpRevisionsErrorResponse      ListIdpRevisionsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListIdpRevisionsErrorResponse   ListIdpRevisionsErrorResponseType = "claim.project_stopped"
 	IdpNotFoundListIdpRevisionsErrorResponse           ListIdpRevisionsErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedListIdpRevisionsErrorResponse   ListIdpRevisionsErrorResponseType = "idp.permission_denied"
 	InternalListIdpRevisionsErrorResponse              ListIdpRevisionsErrorResponseType = "internal"
@@ -85385,6 +87450,11 @@ func (s ListIdpRevisionsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListIdpRevisionsErrorResponse is AuthUnauthorized.
 func (s ListIdpRevisionsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListIdpRevisionsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListIdpRevisionsErrorResponse is ClaimProjectStopped.
+func (s ListIdpRevisionsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListIdpRevisionsErrorResponse
 }
 
 // IsIdpNotFound reports whether ListIdpRevisionsErrorResponse is IdpNotFound.
@@ -85456,6 +87526,27 @@ func (s ListIdpRevisionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedListIdpRevisionsErrorResponse(v AuthUnauthorized) ListIdpRevisionsErrorResponse {
 	var s ListIdpRevisionsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListIdpRevisionsErrorResponse to ClaimProjectStopped.
+func (s *ListIdpRevisionsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListIdpRevisionsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListIdpRevisionsErrorResponse is ClaimProjectStopped.
+func (s ListIdpRevisionsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListIdpRevisionsErrorResponse returns new ListIdpRevisionsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListIdpRevisionsErrorResponse(v ClaimProjectStopped) ListIdpRevisionsErrorResponse {
+	var s ListIdpRevisionsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -85666,6 +87757,7 @@ type ListInvitationsErrorResponse struct {
 	Type                  ListInvitationsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	InvNotFound           InvNotFound
 	InvPermissionDenied   InvPermissionDenied
@@ -85681,6 +87773,7 @@ type ListInvitationsErrorResponseType string
 const (
 	AuthScopeInsufficientListInvitationsErrorResponse ListInvitationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListInvitationsErrorResponse      ListInvitationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListInvitationsErrorResponse   ListInvitationsErrorResponseType = "claim.project_stopped"
 	InternalListInvitationsErrorResponse              ListInvitationsErrorResponseType = "internal"
 	InvNotFoundListInvitationsErrorResponse           ListInvitationsErrorResponseType = "inv.not_found"
 	InvPermissionDeniedListInvitationsErrorResponse   ListInvitationsErrorResponseType = "inv.permission_denied"
@@ -85697,6 +87790,11 @@ func (s ListInvitationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListInvitationsErrorResponse is AuthUnauthorized.
 func (s ListInvitationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListInvitationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListInvitationsErrorResponse is ClaimProjectStopped.
+func (s ListInvitationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListInvitationsErrorResponse
 }
 
 // IsInternal reports whether ListInvitationsErrorResponse is Internal.
@@ -85768,6 +87866,27 @@ func (s ListInvitationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized,
 func NewAuthUnauthorizedListInvitationsErrorResponse(v AuthUnauthorized) ListInvitationsErrorResponse {
 	var s ListInvitationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListInvitationsErrorResponse to ClaimProjectStopped.
+func (s *ListInvitationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListInvitationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListInvitationsErrorResponse is ClaimProjectStopped.
+func (s ListInvitationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListInvitationsErrorResponse returns new ListInvitationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListInvitationsErrorResponse(v ClaimProjectStopped) ListInvitationsErrorResponse {
+	var s ListInvitationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -88049,6 +90168,7 @@ type ListPoliciesErrorResponse struct {
 	Type                  ListPoliciesErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	PolNotFound           PolNotFound
@@ -88064,6 +90184,7 @@ type ListPoliciesErrorResponseType string
 const (
 	AuthScopeInsufficientListPoliciesErrorResponse ListPoliciesErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListPoliciesErrorResponse      ListPoliciesErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListPoliciesErrorResponse   ListPoliciesErrorResponseType = "claim.project_stopped"
 	InternalListPoliciesErrorResponse              ListPoliciesErrorResponseType = "internal"
 	NotImplementedListPoliciesErrorResponse        ListPoliciesErrorResponseType = "not_implemented"
 	PolNotFoundListPoliciesErrorResponse           ListPoliciesErrorResponseType = "pol.not_found"
@@ -88080,6 +90201,11 @@ func (s ListPoliciesErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListPoliciesErrorResponse is AuthUnauthorized.
 func (s ListPoliciesErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListPoliciesErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListPoliciesErrorResponse is ClaimProjectStopped.
+func (s ListPoliciesErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListPoliciesErrorResponse
 }
 
 // IsInternal reports whether ListPoliciesErrorResponse is Internal.
@@ -88151,6 +90277,27 @@ func (s ListPoliciesErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok
 func NewAuthUnauthorizedListPoliciesErrorResponse(v AuthUnauthorized) ListPoliciesErrorResponse {
 	var s ListPoliciesErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListPoliciesErrorResponse to ClaimProjectStopped.
+func (s *ListPoliciesErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListPoliciesErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListPoliciesErrorResponse is ClaimProjectStopped.
+func (s ListPoliciesErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListPoliciesErrorResponse returns new ListPoliciesErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListPoliciesErrorResponse(v ClaimProjectStopped) ListPoliciesErrorResponse {
+	var s ListPoliciesErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -88345,6 +90492,7 @@ type ListPolicyRevisionsErrorResponse struct {
 	Type                  ListPolicyRevisionsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	PolNotFound           PolNotFound
@@ -88360,6 +90508,7 @@ type ListPolicyRevisionsErrorResponseType string
 const (
 	AuthScopeInsufficientListPolicyRevisionsErrorResponse ListPolicyRevisionsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListPolicyRevisionsErrorResponse      ListPolicyRevisionsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListPolicyRevisionsErrorResponse   ListPolicyRevisionsErrorResponseType = "claim.project_stopped"
 	InternalListPolicyRevisionsErrorResponse              ListPolicyRevisionsErrorResponseType = "internal"
 	NotImplementedListPolicyRevisionsErrorResponse        ListPolicyRevisionsErrorResponseType = "not_implemented"
 	PolNotFoundListPolicyRevisionsErrorResponse           ListPolicyRevisionsErrorResponseType = "pol.not_found"
@@ -88376,6 +90525,11 @@ func (s ListPolicyRevisionsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListPolicyRevisionsErrorResponse is AuthUnauthorized.
 func (s ListPolicyRevisionsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListPolicyRevisionsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListPolicyRevisionsErrorResponse is ClaimProjectStopped.
+func (s ListPolicyRevisionsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListPolicyRevisionsErrorResponse
 }
 
 // IsInternal reports whether ListPolicyRevisionsErrorResponse is Internal.
@@ -88447,6 +90601,27 @@ func (s ListPolicyRevisionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthori
 func NewAuthUnauthorizedListPolicyRevisionsErrorResponse(v AuthUnauthorized) ListPolicyRevisionsErrorResponse {
 	var s ListPolicyRevisionsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListPolicyRevisionsErrorResponse to ClaimProjectStopped.
+func (s *ListPolicyRevisionsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListPolicyRevisionsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListPolicyRevisionsErrorResponse is ClaimProjectStopped.
+func (s ListPolicyRevisionsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListPolicyRevisionsErrorResponse returns new ListPolicyRevisionsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListPolicyRevisionsErrorResponse(v ClaimProjectStopped) ListPolicyRevisionsErrorResponse {
+	var s ListPolicyRevisionsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -88645,6 +90820,7 @@ type ListProjectMembersErrorResponse struct {
 	Type                  ListProjectMembersErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ProjMissingID         ProjMissingID
@@ -88661,6 +90837,7 @@ type ListProjectMembersErrorResponseType string
 const (
 	AuthScopeInsufficientListProjectMembersErrorResponse ListProjectMembersErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListProjectMembersErrorResponse      ListProjectMembersErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListProjectMembersErrorResponse   ListProjectMembersErrorResponseType = "claim.project_stopped"
 	InternalListProjectMembersErrorResponse              ListProjectMembersErrorResponseType = "internal"
 	NotImplementedListProjectMembersErrorResponse        ListProjectMembersErrorResponseType = "not_implemented"
 	ProjMissingIDListProjectMembersErrorResponse         ListProjectMembersErrorResponseType = "proj.missing_id"
@@ -88678,6 +90855,11 @@ func (s ListProjectMembersErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListProjectMembersErrorResponse is AuthUnauthorized.
 func (s ListProjectMembersErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListProjectMembersErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListProjectMembersErrorResponse is ClaimProjectStopped.
+func (s ListProjectMembersErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListProjectMembersErrorResponse
 }
 
 // IsInternal reports whether ListProjectMembersErrorResponse is Internal.
@@ -88754,6 +90936,27 @@ func (s ListProjectMembersErrorResponse) GetAuthUnauthorized() (v AuthUnauthoriz
 func NewAuthUnauthorizedListProjectMembersErrorResponse(v AuthUnauthorized) ListProjectMembersErrorResponse {
 	var s ListProjectMembersErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListProjectMembersErrorResponse to ClaimProjectStopped.
+func (s *ListProjectMembersErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListProjectMembersErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListProjectMembersErrorResponse is ClaimProjectStopped.
+func (s ListProjectMembersErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListProjectMembersErrorResponse returns new ListProjectMembersErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListProjectMembersErrorResponse(v ClaimProjectStopped) ListProjectMembersErrorResponse {
+	var s ListProjectMembersErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -89029,6 +91232,7 @@ type ListSchemasErrorResponse struct {
 	Type                  ListSchemasErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	SchNotFound           SchNotFound
 	SchPermissionDenied   SchPermissionDenied
@@ -89044,6 +91248,7 @@ type ListSchemasErrorResponseType string
 const (
 	AuthScopeInsufficientListSchemasErrorResponse ListSchemasErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListSchemasErrorResponse      ListSchemasErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListSchemasErrorResponse   ListSchemasErrorResponseType = "claim.project_stopped"
 	InternalListSchemasErrorResponse              ListSchemasErrorResponseType = "internal"
 	SchNotFoundListSchemasErrorResponse           ListSchemasErrorResponseType = "sch.not_found"
 	SchPermissionDeniedListSchemasErrorResponse   ListSchemasErrorResponseType = "sch.permission_denied"
@@ -89060,6 +91265,11 @@ func (s ListSchemasErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListSchemasErrorResponse is AuthUnauthorized.
 func (s ListSchemasErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListSchemasErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListSchemasErrorResponse is ClaimProjectStopped.
+func (s ListSchemasErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListSchemasErrorResponse
 }
 
 // IsInternal reports whether ListSchemasErrorResponse is Internal.
@@ -89131,6 +91341,27 @@ func (s ListSchemasErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedListSchemasErrorResponse(v AuthUnauthorized) ListSchemasErrorResponse {
 	var s ListSchemasErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListSchemasErrorResponse to ClaimProjectStopped.
+func (s *ListSchemasErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListSchemasErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListSchemasErrorResponse is ClaimProjectStopped.
+func (s ListSchemasErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListSchemasErrorResponse returns new ListSchemasErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListSchemasErrorResponse(v ClaimProjectStopped) ListSchemasErrorResponse {
+	var s ListSchemasErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -89404,6 +91635,7 @@ type ListUserIdentityLinksErrorResponse struct {
 	Type                  ListUserIdentityLinksErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -89419,6 +91651,7 @@ type ListUserIdentityLinksErrorResponseType string
 const (
 	AuthScopeInsufficientListUserIdentityLinksErrorResponse ListUserIdentityLinksErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListUserIdentityLinksErrorResponse      ListUserIdentityLinksErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListUserIdentityLinksErrorResponse   ListUserIdentityLinksErrorResponseType = "claim.project_stopped"
 	InternalListUserIdentityLinksErrorResponse              ListUserIdentityLinksErrorResponseType = "internal"
 	NotImplementedListUserIdentityLinksErrorResponse        ListUserIdentityLinksErrorResponseType = "not_implemented"
 	ReqInvalidListUserIdentityLinksErrorResponse            ListUserIdentityLinksErrorResponseType = "req.invalid"
@@ -89435,6 +91668,11 @@ func (s ListUserIdentityLinksErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListUserIdentityLinksErrorResponse is AuthUnauthorized.
 func (s ListUserIdentityLinksErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListUserIdentityLinksErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListUserIdentityLinksErrorResponse is ClaimProjectStopped.
+func (s ListUserIdentityLinksErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListUserIdentityLinksErrorResponse
 }
 
 // IsInternal reports whether ListUserIdentityLinksErrorResponse is Internal.
@@ -89506,6 +91744,27 @@ func (s ListUserIdentityLinksErrorResponse) GetAuthUnauthorized() (v AuthUnautho
 func NewAuthUnauthorizedListUserIdentityLinksErrorResponse(v AuthUnauthorized) ListUserIdentityLinksErrorResponse {
 	var s ListUserIdentityLinksErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListUserIdentityLinksErrorResponse to ClaimProjectStopped.
+func (s *ListUserIdentityLinksErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListUserIdentityLinksErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListUserIdentityLinksErrorResponse is ClaimProjectStopped.
+func (s ListUserIdentityLinksErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListUserIdentityLinksErrorResponse returns new ListUserIdentityLinksErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListUserIdentityLinksErrorResponse(v ClaimProjectStopped) ListUserIdentityLinksErrorResponse {
+	var s ListUserIdentityLinksErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -89748,6 +92007,7 @@ type ListUserPasskeysErrorResponse struct {
 	Type                  ListUserPasskeysErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -89763,6 +92023,7 @@ type ListUserPasskeysErrorResponseType string
 const (
 	AuthScopeInsufficientListUserPasskeysErrorResponse ListUserPasskeysErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListUserPasskeysErrorResponse      ListUserPasskeysErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListUserPasskeysErrorResponse   ListUserPasskeysErrorResponseType = "claim.project_stopped"
 	InternalListUserPasskeysErrorResponse              ListUserPasskeysErrorResponseType = "internal"
 	NotImplementedListUserPasskeysErrorResponse        ListUserPasskeysErrorResponseType = "not_implemented"
 	ReqInvalidListUserPasskeysErrorResponse            ListUserPasskeysErrorResponseType = "req.invalid"
@@ -89779,6 +92040,11 @@ func (s ListUserPasskeysErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListUserPasskeysErrorResponse is AuthUnauthorized.
 func (s ListUserPasskeysErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListUserPasskeysErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListUserPasskeysErrorResponse is ClaimProjectStopped.
+func (s ListUserPasskeysErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListUserPasskeysErrorResponse
 }
 
 // IsInternal reports whether ListUserPasskeysErrorResponse is Internal.
@@ -89850,6 +92116,27 @@ func (s ListUserPasskeysErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedListUserPasskeysErrorResponse(v AuthUnauthorized) ListUserPasskeysErrorResponse {
 	var s ListUserPasskeysErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListUserPasskeysErrorResponse to ClaimProjectStopped.
+func (s *ListUserPasskeysErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListUserPasskeysErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListUserPasskeysErrorResponse is ClaimProjectStopped.
+func (s ListUserPasskeysErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListUserPasskeysErrorResponse returns new ListUserPasskeysErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListUserPasskeysErrorResponse(v ClaimProjectStopped) ListUserPasskeysErrorResponse {
+	var s ListUserPasskeysErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -90131,6 +92418,7 @@ type ListUserTeamsErrorResponse struct {
 	Type                  ListUserTeamsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -90146,6 +92434,7 @@ type ListUserTeamsErrorResponseType string
 const (
 	AuthScopeInsufficientListUserTeamsErrorResponse ListUserTeamsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListUserTeamsErrorResponse      ListUserTeamsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListUserTeamsErrorResponse   ListUserTeamsErrorResponseType = "claim.project_stopped"
 	InternalListUserTeamsErrorResponse              ListUserTeamsErrorResponseType = "internal"
 	NotImplementedListUserTeamsErrorResponse        ListUserTeamsErrorResponseType = "not_implemented"
 	ReqInvalidListUserTeamsErrorResponse            ListUserTeamsErrorResponseType = "req.invalid"
@@ -90162,6 +92451,11 @@ func (s ListUserTeamsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListUserTeamsErrorResponse is AuthUnauthorized.
 func (s ListUserTeamsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListUserTeamsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListUserTeamsErrorResponse is ClaimProjectStopped.
+func (s ListUserTeamsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListUserTeamsErrorResponse
 }
 
 // IsInternal reports whether ListUserTeamsErrorResponse is Internal.
@@ -90233,6 +92527,27 @@ func (s ListUserTeamsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedListUserTeamsErrorResponse(v AuthUnauthorized) ListUserTeamsErrorResponse {
 	var s ListUserTeamsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListUserTeamsErrorResponse to ClaimProjectStopped.
+func (s *ListUserTeamsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListUserTeamsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListUserTeamsErrorResponse is ClaimProjectStopped.
+func (s ListUserTeamsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListUserTeamsErrorResponse returns new ListUserTeamsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListUserTeamsErrorResponse(v ClaimProjectStopped) ListUserTeamsErrorResponse {
+	var s ListUserTeamsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -90471,6 +92786,7 @@ type ListVariablesErrorResponse struct {
 	Type                  ListVariablesErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -90486,6 +92802,7 @@ type ListVariablesErrorResponseType string
 const (
 	AuthScopeInsufficientListVariablesErrorResponse ListVariablesErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListVariablesErrorResponse      ListVariablesErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListVariablesErrorResponse   ListVariablesErrorResponseType = "claim.project_stopped"
 	InternalListVariablesErrorResponse              ListVariablesErrorResponseType = "internal"
 	NotImplementedListVariablesErrorResponse        ListVariablesErrorResponseType = "not_implemented"
 	ReqInvalidListVariablesErrorResponse            ListVariablesErrorResponseType = "req.invalid"
@@ -90502,6 +92819,11 @@ func (s ListVariablesErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListVariablesErrorResponse is AuthUnauthorized.
 func (s ListVariablesErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListVariablesErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListVariablesErrorResponse is ClaimProjectStopped.
+func (s ListVariablesErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListVariablesErrorResponse
 }
 
 // IsInternal reports whether ListVariablesErrorResponse is Internal.
@@ -90573,6 +92895,27 @@ func (s ListVariablesErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedListVariablesErrorResponse(v AuthUnauthorized) ListVariablesErrorResponse {
 	var s ListVariablesErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListVariablesErrorResponse to ClaimProjectStopped.
+func (s *ListVariablesErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListVariablesErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListVariablesErrorResponse is ClaimProjectStopped.
+func (s ListVariablesErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListVariablesErrorResponse returns new ListVariablesErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListVariablesErrorResponse(v ClaimProjectStopped) ListVariablesErrorResponse {
+	var s ListVariablesErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -96663,6 +99006,52 @@ func (o OptClaimNoPersonalTeamDetails) Or(d ClaimNoPersonalTeamDetails) ClaimNoP
 	return d
 }
 
+// NewOptClaimOriginNeedsClaimDetails returns new OptClaimOriginNeedsClaimDetails with value set to v.
+func NewOptClaimOriginNeedsClaimDetails(v ClaimOriginNeedsClaimDetails) OptClaimOriginNeedsClaimDetails {
+	return OptClaimOriginNeedsClaimDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClaimOriginNeedsClaimDetails is optional ClaimOriginNeedsClaimDetails.
+type OptClaimOriginNeedsClaimDetails struct {
+	Value ClaimOriginNeedsClaimDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClaimOriginNeedsClaimDetails was set.
+func (o OptClaimOriginNeedsClaimDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClaimOriginNeedsClaimDetails) Reset() {
+	var v ClaimOriginNeedsClaimDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClaimOriginNeedsClaimDetails) SetTo(v ClaimOriginNeedsClaimDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClaimOriginNeedsClaimDetails) Get() (v ClaimOriginNeedsClaimDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClaimOriginNeedsClaimDetails) Or(d ClaimOriginNeedsClaimDetails) ClaimOriginNeedsClaimDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptClaimPersonalTeamNotActiveDetails returns new OptClaimPersonalTeamNotActiveDetails with value set to v.
 func NewOptClaimPersonalTeamNotActiveDetails(v ClaimPersonalTeamNotActiveDetails) OptClaimPersonalTeamNotActiveDetails {
 	return OptClaimPersonalTeamNotActiveDetails{
@@ -96703,6 +99092,98 @@ func (o OptClaimPersonalTeamNotActiveDetails) Get() (v ClaimPersonalTeamNotActiv
 
 // Or returns value if set, or given parameter if does not.
 func (o OptClaimPersonalTeamNotActiveDetails) Or(d ClaimPersonalTeamNotActiveDetails) ClaimPersonalTeamNotActiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptClaimProjectStoppedDetails returns new OptClaimProjectStoppedDetails with value set to v.
+func NewOptClaimProjectStoppedDetails(v ClaimProjectStoppedDetails) OptClaimProjectStoppedDetails {
+	return OptClaimProjectStoppedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClaimProjectStoppedDetails is optional ClaimProjectStoppedDetails.
+type OptClaimProjectStoppedDetails struct {
+	Value ClaimProjectStoppedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClaimProjectStoppedDetails was set.
+func (o OptClaimProjectStoppedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClaimProjectStoppedDetails) Reset() {
+	var v ClaimProjectStoppedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClaimProjectStoppedDetails) SetTo(v ClaimProjectStoppedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClaimProjectStoppedDetails) Get() (v ClaimProjectStoppedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClaimProjectStoppedDetails) Or(d ClaimProjectStoppedDetails) ClaimProjectStoppedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptClaimRequiredDetails returns new OptClaimRequiredDetails with value set to v.
+func NewOptClaimRequiredDetails(v ClaimRequiredDetails) OptClaimRequiredDetails {
+	return OptClaimRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptClaimRequiredDetails is optional ClaimRequiredDetails.
+type OptClaimRequiredDetails struct {
+	Value ClaimRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptClaimRequiredDetails was set.
+func (o OptClaimRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptClaimRequiredDetails) Reset() {
+	var v ClaimRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptClaimRequiredDetails) SetTo(v ClaimRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptClaimRequiredDetails) Get() (v ClaimRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptClaimRequiredDetails) Or(d ClaimRequiredDetails) ClaimRequiredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -113507,6 +115988,52 @@ func (o OptProjectDeletedEventDelegationType) Or(d ProjectDeletedEventDelegation
 	return d
 }
 
+// NewOptProjectDeletedPayloadReason returns new OptProjectDeletedPayloadReason with value set to v.
+func NewOptProjectDeletedPayloadReason(v ProjectDeletedPayloadReason) OptProjectDeletedPayloadReason {
+	return OptProjectDeletedPayloadReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjectDeletedPayloadReason is optional ProjectDeletedPayloadReason.
+type OptProjectDeletedPayloadReason struct {
+	Value ProjectDeletedPayloadReason
+	Set   bool
+}
+
+// IsSet returns true if OptProjectDeletedPayloadReason was set.
+func (o OptProjectDeletedPayloadReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjectDeletedPayloadReason) Reset() {
+	var v ProjectDeletedPayloadReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjectDeletedPayloadReason) SetTo(v ProjectDeletedPayloadReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjectDeletedPayloadReason) Get() (v ProjectDeletedPayloadReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjectDeletedPayloadReason) Or(d ProjectDeletedPayloadReason) ProjectDeletedPayloadReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectID returns new OptProjectID with value set to v.
 func NewOptProjectID(v ProjectID) OptProjectID {
 	return OptProjectID{
@@ -126618,6 +129145,98 @@ func (s *ProjectBearer) SetRoles(val []string) {
 	s.Roles = val
 }
 
+// Where the project is in its claim lifecycle. A project created without an account is `unclaimed`
+// until a person claims it; it serves only loopback origins until then. When its claim window ends
+// unclaimed it is `stopped`: every request but `getProject` answers `403` `claim.project_stopped`, and
+// it is deleted at `deletes_at`. A project created for a person, or claimed, is `claimed` and has
+// neither time.
+// Ref: #
+type ProjectClaim struct {
+	Status ProjectClaimStatus `json:"status"`
+	// When the claim window ends. Present while the project is unclaimed or stopped.
+	WindowEndsAt OptDateTime `json:"window_ends_at"`
+	// When the project is deleted if nobody claims it. Present while the project is unclaimed or stopped.
+	DeletesAt OptDateTime `json:"deletes_at"`
+}
+
+// GetStatus returns the value of Status.
+func (s *ProjectClaim) GetStatus() ProjectClaimStatus {
+	return s.Status
+}
+
+// GetWindowEndsAt returns the value of WindowEndsAt.
+func (s *ProjectClaim) GetWindowEndsAt() OptDateTime {
+	return s.WindowEndsAt
+}
+
+// GetDeletesAt returns the value of DeletesAt.
+func (s *ProjectClaim) GetDeletesAt() OptDateTime {
+	return s.DeletesAt
+}
+
+// SetStatus sets the value of Status.
+func (s *ProjectClaim) SetStatus(val ProjectClaimStatus) {
+	s.Status = val
+}
+
+// SetWindowEndsAt sets the value of WindowEndsAt.
+func (s *ProjectClaim) SetWindowEndsAt(val OptDateTime) {
+	s.WindowEndsAt = val
+}
+
+// SetDeletesAt sets the value of DeletesAt.
+func (s *ProjectClaim) SetDeletesAt(val OptDateTime) {
+	s.DeletesAt = val
+}
+
+type ProjectClaimStatus string
+
+const (
+	ProjectClaimStatusUnclaimed ProjectClaimStatus = "unclaimed"
+	ProjectClaimStatusClaimed   ProjectClaimStatus = "claimed"
+	ProjectClaimStatusStopped   ProjectClaimStatus = "stopped"
+)
+
+// AllValues returns all ProjectClaimStatus values.
+func (ProjectClaimStatus) AllValues() []ProjectClaimStatus {
+	return []ProjectClaimStatus{
+		ProjectClaimStatusUnclaimed,
+		ProjectClaimStatusClaimed,
+		ProjectClaimStatusStopped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectClaimStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectClaimStatusUnclaimed:
+		return []byte(s), nil
+	case ProjectClaimStatusClaimed:
+		return []byte(s), nil
+	case ProjectClaimStatusStopped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectClaimStatus) UnmarshalText(data []byte) error {
+	switch ProjectClaimStatus(data) {
+	case ProjectClaimStatusUnclaimed:
+		*s = ProjectClaimStatusUnclaimed
+		return nil
+	case ProjectClaimStatusClaimed:
+		*s = ProjectClaimStatusClaimed
+		return nil
+	case ProjectClaimStatusStopped:
+		*s = ProjectClaimStatusStopped
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type ProjectCreatedEvent struct {
@@ -127160,9 +129779,9 @@ type ProjectDeletedEvent struct {
 	// its answer, and a project claim from its start to its completion. The server assigns it and never
 	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
-	CorrelationID OptNilString      `json:"correlation_id"`
-	Metadata      OptEventMetadata  `json:"metadata"`
-	Payload       EmptyEventPayload `json:"payload"`
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       ProjectDeletedPayload `json:"payload"`
 }
 
 // GetID returns the value of ID.
@@ -127281,7 +129900,7 @@ func (s *ProjectDeletedEvent) GetMetadata() OptEventMetadata {
 }
 
 // GetPayload returns the value of Payload.
-func (s *ProjectDeletedEvent) GetPayload() EmptyEventPayload {
+func (s *ProjectDeletedEvent) GetPayload() ProjectDeletedPayload {
 	return s.Payload
 }
 
@@ -127401,7 +130020,7 @@ func (s *ProjectDeletedEvent) SetMetadata(val OptEventMetadata) {
 }
 
 // SetPayload sets the value of Payload.
-func (s *ProjectDeletedEvent) SetPayload(val EmptyEventPayload) {
+func (s *ProjectDeletedEvent) SetPayload(val ProjectDeletedPayload) {
 	s.Payload = val
 }
 
@@ -127600,6 +130219,60 @@ func (s *ProjectDeletedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Payload for `project.deleted`.
+// Ref: #
+type ProjectDeletedPayload struct {
+	// Why the project was deleted. Absent when someone deleted it; `claim_window_lapsed` when nobody
+	// claimed it within its claim window and the grace period after it.
+	Reason OptProjectDeletedPayloadReason `json:"reason"`
+}
+
+// GetReason returns the value of Reason.
+func (s *ProjectDeletedPayload) GetReason() OptProjectDeletedPayloadReason {
+	return s.Reason
+}
+
+// SetReason sets the value of Reason.
+func (s *ProjectDeletedPayload) SetReason(val OptProjectDeletedPayloadReason) {
+	s.Reason = val
+}
+
+// Why the project was deleted. Absent when someone deleted it; `claim_window_lapsed` when nobody
+// claimed it within its claim window and the grace period after it.
+type ProjectDeletedPayloadReason string
+
+const (
+	ProjectDeletedPayloadReasonClaimWindowLapsed ProjectDeletedPayloadReason = "claim_window_lapsed"
+)
+
+// AllValues returns all ProjectDeletedPayloadReason values.
+func (ProjectDeletedPayloadReason) AllValues() []ProjectDeletedPayloadReason {
+	return []ProjectDeletedPayloadReason{
+		ProjectDeletedPayloadReasonClaimWindowLapsed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectDeletedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectDeletedPayloadReasonClaimWindowLapsed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectDeletedPayloadReason) UnmarshalText(data []byte) error {
+	switch ProjectDeletedPayloadReason(data) {
+	case ProjectDeletedPayloadReasonClaimWindowLapsed:
+		*s = ProjectDeletedPayloadReasonClaimWindowLapsed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type ProjectDetailResponse struct {
@@ -127616,6 +130289,7 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	Claim        ProjectClaim             `json:"claim"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -127655,6 +130329,11 @@ func (s *ProjectDetailResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetClaim returns the value of Claim.
+func (s *ProjectDetailResponse) GetClaim() ProjectClaim {
+	return s.Claim
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -127688,6 +130367,11 @@ func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetClaim sets the value of Claim.
+func (s *ProjectDetailResponse) SetClaim(val ProjectClaim) {
+	s.Claim = val
 }
 
 // SetOwningTeamID sets the value of OwningTeamID.
@@ -128094,6 +130778,8 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
+	// The team that now owns the project. Set on the `project.updated` a completed claim writes.
+	OwningTeamID OptString `json:"owning_team_id"`
 }
 
 // GetName returns the value of Name.
@@ -128111,6 +130797,11 @@ func (s *ProjectPayload) GetPasswordHashAlgorithm() OptString {
 	return s.PasswordHashAlgorithm
 }
 
+// GetOwningTeamID returns the value of OwningTeamID.
+func (s *ProjectPayload) GetOwningTeamID() OptString {
+	return s.OwningTeamID
+}
+
 // SetName sets the value of Name.
 func (s *ProjectPayload) SetName(val OptString) {
 	s.Name = val
@@ -128124,6 +130815,11 @@ func (s *ProjectPayload) SetOrigins(val []ProjectOrigin) {
 // SetPasswordHashAlgorithm sets the value of PasswordHashAlgorithm.
 func (s *ProjectPayload) SetPasswordHashAlgorithm(val OptString) {
 	s.PasswordHashAlgorithm = val
+}
+
+// SetOwningTeamID sets the value of OwningTeamID.
+func (s *ProjectPayload) SetOwningTeamID(val OptString) {
+	s.OwningTeamID = val
 }
 
 // The current state of a project.
@@ -128865,6 +131561,7 @@ type QueryApplicationsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -128881,6 +131578,7 @@ const (
 	AuthCsrfInvalidQueryApplicationsErrorResponse       QueryApplicationsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryApplicationsErrorResponse QueryApplicationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryApplicationsErrorResponse      QueryApplicationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryApplicationsErrorResponse   QueryApplicationsErrorResponseType = "claim.project_stopped"
 	InternalQueryApplicationsErrorResponse              QueryApplicationsErrorResponseType = "internal"
 	NotImplementedQueryApplicationsErrorResponse        QueryApplicationsErrorResponseType = "not_implemented"
 	ReqInvalidQueryApplicationsErrorResponse            QueryApplicationsErrorResponseType = "req.invalid"
@@ -128910,6 +131608,11 @@ func (s QueryApplicationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryApplicationsErrorResponse is AuthUnauthorized.
 func (s QueryApplicationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryApplicationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryApplicationsErrorResponse is ClaimProjectStopped.
+func (s QueryApplicationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryApplicationsErrorResponse
 }
 
 // IsInternal reports whether QueryApplicationsErrorResponse is Internal.
@@ -129034,6 +131737,27 @@ func (s QueryApplicationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedQueryApplicationsErrorResponse(v AuthUnauthorized) QueryApplicationsErrorResponse {
 	var s QueryApplicationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryApplicationsErrorResponse to ClaimProjectStopped.
+func (s *QueryApplicationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryApplicationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryApplicationsErrorResponse is ClaimProjectStopped.
+func (s QueryApplicationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryApplicationsErrorResponse returns new QueryApplicationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryApplicationsErrorResponse(v ClaimProjectStopped) QueryApplicationsErrorResponse {
+	var s QueryApplicationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -129430,6 +132154,7 @@ type QueryGrantsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	GrantInvalid          GrantInvalid
 	GrantNotFound         GrantNotFound
 	GrantPermissionDenied GrantPermissionDenied
@@ -129448,6 +132173,7 @@ const (
 	AuthCsrfInvalidQueryGrantsErrorResponse       QueryGrantsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryGrantsErrorResponse QueryGrantsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryGrantsErrorResponse      QueryGrantsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryGrantsErrorResponse   QueryGrantsErrorResponseType = "claim.project_stopped"
 	GrantInvalidQueryGrantsErrorResponse          QueryGrantsErrorResponseType = "grant.invalid"
 	GrantNotFoundQueryGrantsErrorResponse         QueryGrantsErrorResponseType = "grant.not_found"
 	GrantPermissionDeniedQueryGrantsErrorResponse QueryGrantsErrorResponseType = "grant.permission_denied"
@@ -129471,6 +132197,11 @@ func (s QueryGrantsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryGrantsErrorResponse is AuthUnauthorized.
 func (s QueryGrantsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryGrantsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryGrantsErrorResponse is ClaimProjectStopped.
+func (s QueryGrantsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryGrantsErrorResponse
 }
 
 // IsGrantInvalid reports whether QueryGrantsErrorResponse is GrantInvalid.
@@ -129573,6 +132304,27 @@ func (s QueryGrantsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok 
 func NewAuthUnauthorizedQueryGrantsErrorResponse(v AuthUnauthorized) QueryGrantsErrorResponse {
 	var s QueryGrantsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryGrantsErrorResponse to ClaimProjectStopped.
+func (s *QueryGrantsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryGrantsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryGrantsErrorResponse is ClaimProjectStopped.
+func (s QueryGrantsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryGrantsErrorResponse(v ClaimProjectStopped) QueryGrantsErrorResponse {
+	var s QueryGrantsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -129953,6 +132705,7 @@ type QueryIdpsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	IdpNotFound           IdpNotFound
 	IdpPermissionDenied   IdpPermissionDenied
 	Internal              Internal
@@ -129969,6 +132722,7 @@ const (
 	AuthCsrfInvalidQueryIdpsErrorResponse       QueryIdpsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryIdpsErrorResponse QueryIdpsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryIdpsErrorResponse      QueryIdpsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryIdpsErrorResponse   QueryIdpsErrorResponseType = "claim.project_stopped"
 	IdpNotFoundQueryIdpsErrorResponse           QueryIdpsErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedQueryIdpsErrorResponse   QueryIdpsErrorResponseType = "idp.permission_denied"
 	InternalQueryIdpsErrorResponse              QueryIdpsErrorResponseType = "internal"
@@ -129990,6 +132744,11 @@ func (s QueryIdpsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryIdpsErrorResponse is AuthUnauthorized.
 func (s QueryIdpsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryIdpsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryIdpsErrorResponse is ClaimProjectStopped.
+func (s QueryIdpsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryIdpsErrorResponse
 }
 
 // IsIdpNotFound reports whether QueryIdpsErrorResponse is IdpNotFound.
@@ -130080,6 +132839,27 @@ func (s QueryIdpsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bo
 func NewAuthUnauthorizedQueryIdpsErrorResponse(v AuthUnauthorized) QueryIdpsErrorResponse {
 	var s QueryIdpsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryIdpsErrorResponse to ClaimProjectStopped.
+func (s *QueryIdpsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryIdpsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryIdpsErrorResponse is ClaimProjectStopped.
+func (s QueryIdpsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryIdpsErrorResponse returns new QueryIdpsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryIdpsErrorResponse(v ClaimProjectStopped) QueryIdpsErrorResponse {
+	var s QueryIdpsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -130409,6 +133189,7 @@ type QueryProjectsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 QueryProjectsErrorResponseType
 	AuthUnauthorized     AuthUnauthorized
+	ClaimProjectStopped  ClaimProjectStopped
 	Internal             Internal
 	NotImplemented       NotImplemented
 	ProjMissingID        ProjMissingID
@@ -130424,6 +133205,7 @@ type QueryProjectsErrorResponseType string
 // Possible values for QueryProjectsErrorResponseType.
 const (
 	AuthUnauthorizedQueryProjectsErrorResponse     QueryProjectsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryProjectsErrorResponse  QueryProjectsErrorResponseType = "claim.project_stopped"
 	InternalQueryProjectsErrorResponse             QueryProjectsErrorResponseType = "internal"
 	NotImplementedQueryProjectsErrorResponse       QueryProjectsErrorResponseType = "not_implemented"
 	ProjMissingIDQueryProjectsErrorResponse        QueryProjectsErrorResponseType = "proj.missing_id"
@@ -130436,6 +133218,11 @@ const (
 // IsAuthUnauthorized reports whether QueryProjectsErrorResponse is AuthUnauthorized.
 func (s QueryProjectsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryProjectsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryProjectsErrorResponse is ClaimProjectStopped.
+func (s QueryProjectsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryProjectsErrorResponse
 }
 
 // IsInternal reports whether QueryProjectsErrorResponse is Internal.
@@ -130491,6 +133278,27 @@ func (s QueryProjectsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedQueryProjectsErrorResponse(v AuthUnauthorized) QueryProjectsErrorResponse {
 	var s QueryProjectsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryProjectsErrorResponse to ClaimProjectStopped.
+func (s *QueryProjectsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryProjectsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryProjectsErrorResponse is ClaimProjectStopped.
+func (s QueryProjectsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryProjectsErrorResponse returns new QueryProjectsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryProjectsErrorResponse(v ClaimProjectStopped) QueryProjectsErrorResponse {
+	var s QueryProjectsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -130837,6 +133645,7 @@ type QueryRelationsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	RlnInvalid            RlnInvalid
@@ -130854,6 +133663,7 @@ const (
 	AuthCsrfInvalidQueryRelationsErrorResponse       QueryRelationsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryRelationsErrorResponse QueryRelationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryRelationsErrorResponse      QueryRelationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryRelationsErrorResponse   QueryRelationsErrorResponseType = "claim.project_stopped"
 	InternalQueryRelationsErrorResponse              QueryRelationsErrorResponseType = "internal"
 	NotImplementedQueryRelationsErrorResponse        QueryRelationsErrorResponseType = "not_implemented"
 	RlnInvalidQueryRelationsErrorResponse            QueryRelationsErrorResponseType = "rln.invalid"
@@ -130876,6 +133686,11 @@ func (s QueryRelationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryRelationsErrorResponse is AuthUnauthorized.
 func (s QueryRelationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryRelationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryRelationsErrorResponse is ClaimProjectStopped.
+func (s QueryRelationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryRelationsErrorResponse
 }
 
 // IsInternal reports whether QueryRelationsErrorResponse is Internal.
@@ -130973,6 +133788,27 @@ func (s QueryRelationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedQueryRelationsErrorResponse(v AuthUnauthorized) QueryRelationsErrorResponse {
 	var s QueryRelationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryRelationsErrorResponse to ClaimProjectStopped.
+func (s *QueryRelationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryRelationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryRelationsErrorResponse is ClaimProjectStopped.
+func (s QueryRelationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryRelationsErrorResponse returns new QueryRelationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryRelationsErrorResponse(v ClaimProjectStopped) QueryRelationsErrorResponse {
+	var s QueryRelationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -131256,6 +134092,7 @@ type QuerySessionsErrorResponse struct {
 	Type                  QuerySessionsErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ProjMissingID         ProjMissingID
@@ -131272,6 +134109,7 @@ type QuerySessionsErrorResponseType string
 const (
 	AuthScopeInsufficientQuerySessionsErrorResponse QuerySessionsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQuerySessionsErrorResponse      QuerySessionsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQuerySessionsErrorResponse   QuerySessionsErrorResponseType = "claim.project_stopped"
 	InternalQuerySessionsErrorResponse              QuerySessionsErrorResponseType = "internal"
 	NotImplementedQuerySessionsErrorResponse        QuerySessionsErrorResponseType = "not_implemented"
 	ProjMissingIDQuerySessionsErrorResponse         QuerySessionsErrorResponseType = "proj.missing_id"
@@ -131289,6 +134127,11 @@ func (s QuerySessionsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QuerySessionsErrorResponse is AuthUnauthorized.
 func (s QuerySessionsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQuerySessionsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QuerySessionsErrorResponse is ClaimProjectStopped.
+func (s QuerySessionsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQuerySessionsErrorResponse
 }
 
 // IsInternal reports whether QuerySessionsErrorResponse is Internal.
@@ -131365,6 +134208,27 @@ func (s QuerySessionsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedQuerySessionsErrorResponse(v AuthUnauthorized) QuerySessionsErrorResponse {
 	var s QuerySessionsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QuerySessionsErrorResponse to ClaimProjectStopped.
+func (s *QuerySessionsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQuerySessionsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QuerySessionsErrorResponse is ClaimProjectStopped.
+func (s QuerySessionsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQuerySessionsErrorResponse returns new QuerySessionsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQuerySessionsErrorResponse(v ClaimProjectStopped) QuerySessionsErrorResponse {
+	var s QuerySessionsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -131736,6 +134600,7 @@ type QueryTeamsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -131753,6 +134618,7 @@ const (
 	AuthCsrfInvalidQueryTeamsErrorResponse       QueryTeamsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryTeamsErrorResponse QueryTeamsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryTeamsErrorResponse      QueryTeamsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryTeamsErrorResponse   QueryTeamsErrorResponseType = "claim.project_stopped"
 	InternalQueryTeamsErrorResponse              QueryTeamsErrorResponseType = "internal"
 	NotImplementedQueryTeamsErrorResponse        QueryTeamsErrorResponseType = "not_implemented"
 	ReqInvalidQueryTeamsErrorResponse            QueryTeamsErrorResponseType = "req.invalid"
@@ -131775,6 +134641,11 @@ func (s QueryTeamsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryTeamsErrorResponse is AuthUnauthorized.
 func (s QueryTeamsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryTeamsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryTeamsErrorResponse is ClaimProjectStopped.
+func (s QueryTeamsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryTeamsErrorResponse
 }
 
 // IsInternal reports whether QueryTeamsErrorResponse is Internal.
@@ -131870,6 +134741,27 @@ func (s QueryTeamsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedQueryTeamsErrorResponse(v AuthUnauthorized) QueryTeamsErrorResponse {
 	var s QueryTeamsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryTeamsErrorResponse to ClaimProjectStopped.
+func (s *QueryTeamsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryTeamsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryTeamsErrorResponse is ClaimProjectStopped.
+func (s QueryTeamsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryTeamsErrorResponse returns new QueryTeamsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryTeamsErrorResponse(v ClaimProjectStopped) QueryTeamsErrorResponse {
+	var s QueryTeamsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -132224,6 +135116,7 @@ type QueryUsersErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	Internal              Internal
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -132240,6 +135133,7 @@ const (
 	AuthCsrfInvalidQueryUsersErrorResponse       QueryUsersErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientQueryUsersErrorResponse QueryUsersErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedQueryUsersErrorResponse      QueryUsersErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedQueryUsersErrorResponse   QueryUsersErrorResponseType = "claim.project_stopped"
 	InternalQueryUsersErrorResponse              QueryUsersErrorResponseType = "internal"
 	NotImplementedQueryUsersErrorResponse        QueryUsersErrorResponseType = "not_implemented"
 	ReqInvalidQueryUsersErrorResponse            QueryUsersErrorResponseType = "req.invalid"
@@ -132261,6 +135155,11 @@ func (s QueryUsersErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether QueryUsersErrorResponse is AuthUnauthorized.
 func (s QueryUsersErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedQueryUsersErrorResponse
+}
+
+// IsClaimProjectStopped reports whether QueryUsersErrorResponse is ClaimProjectStopped.
+func (s QueryUsersErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedQueryUsersErrorResponse
 }
 
 // IsInternal reports whether QueryUsersErrorResponse is Internal.
@@ -132351,6 +135250,27 @@ func (s QueryUsersErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedQueryUsersErrorResponse(v AuthUnauthorized) QueryUsersErrorResponse {
 	var s QueryUsersErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets QueryUsersErrorResponse to ClaimProjectStopped.
+func (s *QueryUsersErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedQueryUsersErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if QueryUsersErrorResponse is ClaimProjectStopped.
+func (s QueryUsersErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedQueryUsersErrorResponse returns new QueryUsersErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedQueryUsersErrorResponse(v ClaimProjectStopped) QueryUsersErrorResponse {
+	var s QueryUsersErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -134885,6 +137805,7 @@ type RemoveProjectOriginErrorResponse struct {
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimProjectStopped    ClaimProjectStopped
 	DepConflict            DepConflict
 	DepInvalid             DepInvalid
 	DepNotFound            DepNotFound
@@ -134917,6 +137838,7 @@ const (
 	AuthCsrfInvalidRemoveProjectOriginErrorResponse        RemoveProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientRemoveProjectOriginErrorResponse  RemoveProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRemoveProjectOriginErrorResponse       RemoveProjectOriginErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedRemoveProjectOriginErrorResponse    RemoveProjectOriginErrorResponseType = "claim.project_stopped"
 	DepConflictRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "dep.conflict"
 	DepInvalidRemoveProjectOriginErrorResponse             RemoveProjectOriginErrorResponseType = "dep.invalid"
 	DepNotFoundRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "dep.not_found"
@@ -134958,6 +137880,11 @@ func (s RemoveProjectOriginErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether RemoveProjectOriginErrorResponse is AuthUnauthorized.
 func (s RemoveProjectOriginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRemoveProjectOriginErrorResponse
+}
+
+// IsClaimProjectStopped reports whether RemoveProjectOriginErrorResponse is ClaimProjectStopped.
+func (s RemoveProjectOriginErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedRemoveProjectOriginErrorResponse
 }
 
 // IsDepConflict reports whether RemoveProjectOriginErrorResponse is DepConflict.
@@ -135146,6 +138073,27 @@ func (s RemoveProjectOriginErrorResponse) GetAuthUnauthorized() (v AuthUnauthori
 func NewAuthUnauthorizedRemoveProjectOriginErrorResponse(v AuthUnauthorized) RemoveProjectOriginErrorResponse {
 	var s RemoveProjectOriginErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets RemoveProjectOriginErrorResponse to ClaimProjectStopped.
+func (s *RemoveProjectOriginErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedRemoveProjectOriginErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if RemoveProjectOriginErrorResponse is ClaimProjectStopped.
+func (s RemoveProjectOriginErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedRemoveProjectOriginErrorResponse(v ClaimProjectStopped) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -137890,6 +140838,7 @@ type RevokeDelegationErrorResponse struct {
 	AuthApprovalRequired  AuthApprovalRequired
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	DlgNotFound           DlgNotFound
 	DlgPermissionDenied   DlgPermissionDenied
 	EvtInvalid            EvtInvalid
@@ -137907,6 +140856,7 @@ const (
 	AuthApprovalRequiredRevokeDelegationErrorResponse  RevokeDelegationErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientRevokeDelegationErrorResponse RevokeDelegationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRevokeDelegationErrorResponse      RevokeDelegationErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedRevokeDelegationErrorResponse   RevokeDelegationErrorResponseType = "claim.project_stopped"
 	DlgNotFoundRevokeDelegationErrorResponse           RevokeDelegationErrorResponseType = "dlg.not_found"
 	DlgPermissionDeniedRevokeDelegationErrorResponse   RevokeDelegationErrorResponseType = "dlg.permission_denied"
 	EvtInvalidRevokeDelegationErrorResponse            RevokeDelegationErrorResponseType = "evt.invalid"
@@ -137929,6 +140879,11 @@ func (s RevokeDelegationErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether RevokeDelegationErrorResponse is AuthUnauthorized.
 func (s RevokeDelegationErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRevokeDelegationErrorResponse
+}
+
+// IsClaimProjectStopped reports whether RevokeDelegationErrorResponse is ClaimProjectStopped.
+func (s RevokeDelegationErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedRevokeDelegationErrorResponse
 }
 
 // IsDlgNotFound reports whether RevokeDelegationErrorResponse is DlgNotFound.
@@ -138026,6 +140981,27 @@ func (s RevokeDelegationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized
 func NewAuthUnauthorizedRevokeDelegationErrorResponse(v AuthUnauthorized) RevokeDelegationErrorResponse {
 	var s RevokeDelegationErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets RevokeDelegationErrorResponse to ClaimProjectStopped.
+func (s *RevokeDelegationErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedRevokeDelegationErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if RevokeDelegationErrorResponse is ClaimProjectStopped.
+func (s RevokeDelegationErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedRevokeDelegationErrorResponse returns new RevokeDelegationErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedRevokeDelegationErrorResponse(v ClaimProjectStopped) RevokeDelegationErrorResponse {
+	var s RevokeDelegationErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -139466,6 +142442,7 @@ type RevokeSessionErrorResponse struct {
 	Type                  RevokeSessionErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -139482,6 +142459,7 @@ type RevokeSessionErrorResponseType string
 const (
 	AuthScopeInsufficientRevokeSessionErrorResponse RevokeSessionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRevokeSessionErrorResponse      RevokeSessionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedRevokeSessionErrorResponse   RevokeSessionErrorResponseType = "claim.project_stopped"
 	EvtInvalidRevokeSessionErrorResponse            RevokeSessionErrorResponseType = "evt.invalid"
 	InternalRevokeSessionErrorResponse              RevokeSessionErrorResponseType = "internal"
 	NotImplementedRevokeSessionErrorResponse        RevokeSessionErrorResponseType = "not_implemented"
@@ -139499,6 +142477,11 @@ func (s RevokeSessionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether RevokeSessionErrorResponse is AuthUnauthorized.
 func (s RevokeSessionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRevokeSessionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether RevokeSessionErrorResponse is ClaimProjectStopped.
+func (s RevokeSessionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedRevokeSessionErrorResponse
 }
 
 // IsEvtInvalid reports whether RevokeSessionErrorResponse is EvtInvalid.
@@ -139575,6 +142558,27 @@ func (s RevokeSessionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedRevokeSessionErrorResponse(v AuthUnauthorized) RevokeSessionErrorResponse {
 	var s RevokeSessionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets RevokeSessionErrorResponse to ClaimProjectStopped.
+func (s *RevokeSessionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedRevokeSessionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if RevokeSessionErrorResponse is ClaimProjectStopped.
+func (s RevokeSessionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedRevokeSessionErrorResponse returns new RevokeSessionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedRevokeSessionErrorResponse(v ClaimProjectStopped) RevokeSessionErrorResponse {
+	var s RevokeSessionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -139771,6 +142775,7 @@ type RevokeUserConsentsErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 RevokeUserConsentsErrorResponseType
 	AuthUnauthorized     AuthUnauthorized
+	ClaimProjectStopped  ClaimProjectStopped
 	EvtInvalid           EvtInvalid
 	Internal             Internal
 	NotImplemented       NotImplemented
@@ -139787,6 +142792,7 @@ type RevokeUserConsentsErrorResponseType string
 // Possible values for RevokeUserConsentsErrorResponseType.
 const (
 	AuthUnauthorizedRevokeUserConsentsErrorResponse     RevokeUserConsentsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedRevokeUserConsentsErrorResponse  RevokeUserConsentsErrorResponseType = "claim.project_stopped"
 	EvtInvalidRevokeUserConsentsErrorResponse           RevokeUserConsentsErrorResponseType = "evt.invalid"
 	InternalRevokeUserConsentsErrorResponse             RevokeUserConsentsErrorResponseType = "internal"
 	NotImplementedRevokeUserConsentsErrorResponse       RevokeUserConsentsErrorResponseType = "not_implemented"
@@ -139800,6 +142806,11 @@ const (
 // IsAuthUnauthorized reports whether RevokeUserConsentsErrorResponse is AuthUnauthorized.
 func (s RevokeUserConsentsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRevokeUserConsentsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether RevokeUserConsentsErrorResponse is ClaimProjectStopped.
+func (s RevokeUserConsentsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedRevokeUserConsentsErrorResponse
 }
 
 // IsEvtInvalid reports whether RevokeUserConsentsErrorResponse is EvtInvalid.
@@ -139860,6 +142871,27 @@ func (s RevokeUserConsentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthoriz
 func NewAuthUnauthorizedRevokeUserConsentsErrorResponse(v AuthUnauthorized) RevokeUserConsentsErrorResponse {
 	var s RevokeUserConsentsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets RevokeUserConsentsErrorResponse to ClaimProjectStopped.
+func (s *RevokeUserConsentsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedRevokeUserConsentsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if RevokeUserConsentsErrorResponse is ClaimProjectStopped.
+func (s RevokeUserConsentsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedRevokeUserConsentsErrorResponse(v ClaimProjectStopped) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -140365,6 +143397,7 @@ type RotateApplicationClientSecretErrorResponse struct {
 	AuthApprovalRequired  AuthApprovalRequired
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -140385,6 +143418,7 @@ const (
 	AuthApprovalRequiredRotateApplicationClientSecretErrorResponse  RotateApplicationClientSecretErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientRotateApplicationClientSecretErrorResponse RotateApplicationClientSecretErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRotateApplicationClientSecretErrorResponse      RotateApplicationClientSecretErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedRotateApplicationClientSecretErrorResponse   RotateApplicationClientSecretErrorResponseType = "claim.project_stopped"
 	EvtInvalidRotateApplicationClientSecretErrorResponse            RotateApplicationClientSecretErrorResponseType = "evt.invalid"
 	InternalRotateApplicationClientSecretErrorResponse              RotateApplicationClientSecretErrorResponseType = "internal"
 	NotImplementedRotateApplicationClientSecretErrorResponse        RotateApplicationClientSecretErrorResponseType = "not_implemented"
@@ -140430,6 +143464,11 @@ func (s RotateApplicationClientSecretErrorResponse) IsAuthScopeInsufficient() bo
 // IsAuthUnauthorized reports whether RotateApplicationClientSecretErrorResponse is AuthUnauthorized.
 func (s RotateApplicationClientSecretErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRotateApplicationClientSecretErrorResponse
+}
+
+// IsClaimProjectStopped reports whether RotateApplicationClientSecretErrorResponse is ClaimProjectStopped.
+func (s RotateApplicationClientSecretErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedRotateApplicationClientSecretErrorResponse
 }
 
 // IsEvtInvalid reports whether RotateApplicationClientSecretErrorResponse is EvtInvalid.
@@ -140622,6 +143661,27 @@ func (s RotateApplicationClientSecretErrorResponse) GetAuthUnauthorized() (v Aut
 func NewAuthUnauthorizedRotateApplicationClientSecretErrorResponse(v AuthUnauthorized) RotateApplicationClientSecretErrorResponse {
 	var s RotateApplicationClientSecretErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets RotateApplicationClientSecretErrorResponse to ClaimProjectStopped.
+func (s *RotateApplicationClientSecretErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedRotateApplicationClientSecretErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if RotateApplicationClientSecretErrorResponse is ClaimProjectStopped.
+func (s RotateApplicationClientSecretErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedRotateApplicationClientSecretErrorResponse returns new RotateApplicationClientSecretErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedRotateApplicationClientSecretErrorResponse(v ClaimProjectStopped) RotateApplicationClientSecretErrorResponse {
+	var s RotateApplicationClientSecretErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -142234,6 +145294,7 @@ type SearchErrorResponse struct {
 	AuthCsrfInvalid         AuthCsrfInvalid
 	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
+	ClaimProjectStopped     ClaimProjectStopped
 	FlowdefInvalid          FlowdefInvalid
 	Internal                Internal
 	FlowdefMissingProjectID FlowdefMissingProjectID
@@ -142255,6 +145316,7 @@ const (
 	AuthCsrfInvalidSearchErrorResponse         SearchErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientSearchErrorResponse   SearchErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSearchErrorResponse        SearchErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedSearchErrorResponse     SearchErrorResponseType = "claim.project_stopped"
 	FlowdefInvalidSearchErrorResponse          SearchErrorResponseType = "flowdef.invalid"
 	InternalSearchErrorResponse                SearchErrorResponseType = "internal"
 	FlowdefMissingProjectIDSearchErrorResponse SearchErrorResponseType = "flowdef.missing_project_id"
@@ -142281,6 +145343,11 @@ func (s SearchErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether SearchErrorResponse is AuthUnauthorized.
 func (s SearchErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedSearchErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SearchErrorResponse is ClaimProjectStopped.
+func (s SearchErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSearchErrorResponse
 }
 
 // IsFlowdefInvalid reports whether SearchErrorResponse is FlowdefInvalid.
@@ -142390,6 +145457,27 @@ func (s SearchErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool)
 func NewAuthUnauthorizedSearchErrorResponse(v AuthUnauthorized) SearchErrorResponse {
 	var s SearchErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SearchErrorResponse to ClaimProjectStopped.
+func (s *SearchErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSearchErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SearchErrorResponse is ClaimProjectStopped.
+func (s SearchErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSearchErrorResponse returns new SearchErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSearchErrorResponse(v ClaimProjectStopped) SearchErrorResponse {
+	var s SearchErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -145540,6 +148628,7 @@ type SetTeamConnectionErrorResponse struct {
 	AuthCsrfInvalid              AuthCsrfInvalid
 	AuthScopeInsufficient        AuthScopeInsufficient
 	AuthUnauthorized             AuthUnauthorized
+	ClaimProjectStopped          ClaimProjectStopped
 	EncKeyDecryptFailed          EncKeyDecryptFailed
 	EncKeyEncryptFailed          EncKeyEncryptFailed
 	EncKeyNotFound               EncKeyNotFound
@@ -145576,6 +148665,7 @@ const (
 	AuthCsrfInvalidSetTeamConnectionErrorResponse              SetTeamConnectionErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientSetTeamConnectionErrorResponse        SetTeamConnectionErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "claim.project_stopped"
 	EncKeyDecryptFailedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundSetTeamConnectionErrorResponse               SetTeamConnectionErrorResponseType = "enc_key.not_found"
@@ -145621,6 +148711,11 @@ func (s SetTeamConnectionErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether SetTeamConnectionErrorResponse is AuthUnauthorized.
 func (s SetTeamConnectionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedSetTeamConnectionErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SetTeamConnectionErrorResponse is ClaimProjectStopped.
+func (s SetTeamConnectionErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSetTeamConnectionErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether SetTeamConnectionErrorResponse is EncKeyDecryptFailed.
@@ -145829,6 +148924,27 @@ func (s SetTeamConnectionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorize
 func NewAuthUnauthorizedSetTeamConnectionErrorResponse(v AuthUnauthorized) SetTeamConnectionErrorResponse {
 	var s SetTeamConnectionErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SetTeamConnectionErrorResponse to ClaimProjectStopped.
+func (s *SetTeamConnectionErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSetTeamConnectionErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SetTeamConnectionErrorResponse is ClaimProjectStopped.
+func (s SetTeamConnectionErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSetTeamConnectionErrorResponse(v ClaimProjectStopped) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -146640,6 +149756,7 @@ type SetTeamTrustedIssuerErrorResponse struct {
 	AuthCsrfInvalid          AuthCsrfInvalid
 	AuthScopeInsufficient    AuthScopeInsufficient
 	AuthUnauthorized         AuthUnauthorized
+	ClaimProjectStopped      ClaimProjectStopped
 	EvtInvalid               EvtInvalid
 	IdpNotFound              IdpNotFound
 	IdpPermissionDenied      IdpPermissionDenied
@@ -146663,6 +149780,7 @@ const (
 	AuthCsrfInvalidSetTeamTrustedIssuerErrorResponse          SetTeamTrustedIssuerErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientSetTeamTrustedIssuerErrorResponse    SetTeamTrustedIssuerErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetTeamTrustedIssuerErrorResponse         SetTeamTrustedIssuerErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse      SetTeamTrustedIssuerErrorResponseType = "claim.project_stopped"
 	EvtInvalidSetTeamTrustedIssuerErrorResponse               SetTeamTrustedIssuerErrorResponseType = "evt.invalid"
 	IdpNotFoundSetTeamTrustedIssuerErrorResponse              SetTeamTrustedIssuerErrorResponseType = "idp.not_found"
 	IdpPermissionDeniedSetTeamTrustedIssuerErrorResponse      SetTeamTrustedIssuerErrorResponseType = "idp.permission_denied"
@@ -146695,6 +149813,11 @@ func (s SetTeamTrustedIssuerErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether SetTeamTrustedIssuerErrorResponse is AuthUnauthorized.
 func (s SetTeamTrustedIssuerErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedSetTeamTrustedIssuerErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SetTeamTrustedIssuerErrorResponse is ClaimProjectStopped.
+func (s SetTeamTrustedIssuerErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse
 }
 
 // IsEvtInvalid reports whether SetTeamTrustedIssuerErrorResponse is EvtInvalid.
@@ -146838,6 +149961,27 @@ func (s SetTeamTrustedIssuerErrorResponse) GetAuthUnauthorized() (v AuthUnauthor
 func NewAuthUnauthorizedSetTeamTrustedIssuerErrorResponse(v AuthUnauthorized) SetTeamTrustedIssuerErrorResponse {
 	var s SetTeamTrustedIssuerErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SetTeamTrustedIssuerErrorResponse to ClaimProjectStopped.
+func (s *SetTeamTrustedIssuerErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SetTeamTrustedIssuerErrorResponse is ClaimProjectStopped.
+func (s SetTeamTrustedIssuerErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSetTeamTrustedIssuerErrorResponse returns new SetTeamTrustedIssuerErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSetTeamTrustedIssuerErrorResponse(v ClaimProjectStopped) SetTeamTrustedIssuerErrorResponse {
+	var s SetTeamTrustedIssuerErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -147176,6 +150320,7 @@ type SetUserPasswordErrorResponse struct {
 	AuthApprovalRequired        AuthApprovalRequired
 	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
+	ClaimProjectStopped         ClaimProjectStopped
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
@@ -147208,6 +150353,7 @@ const (
 	AuthApprovalRequiredSetUserPasswordErrorResponse        SetUserPasswordErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientSetUserPasswordErrorResponse       SetUserPasswordErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetUserPasswordErrorResponse            SetUserPasswordErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedSetUserPasswordErrorResponse         SetUserPasswordErrorResponseType = "claim.project_stopped"
 	EvtInvalidSetUserPasswordErrorResponse                  SetUserPasswordErrorResponseType = "evt.invalid"
 	InternalSetUserPasswordErrorResponse                    SetUserPasswordErrorResponseType = "internal"
 	NotImplementedSetUserPasswordErrorResponse              SetUserPasswordErrorResponseType = "not_implemented"
@@ -147245,6 +150391,11 @@ func (s SetUserPasswordErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether SetUserPasswordErrorResponse is AuthUnauthorized.
 func (s SetUserPasswordErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedSetUserPasswordErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SetUserPasswordErrorResponse is ClaimProjectStopped.
+func (s SetUserPasswordErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSetUserPasswordErrorResponse
 }
 
 // IsEvtInvalid reports whether SetUserPasswordErrorResponse is EvtInvalid.
@@ -147417,6 +150568,27 @@ func (s SetUserPasswordErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized,
 func NewAuthUnauthorizedSetUserPasswordErrorResponse(v AuthUnauthorized) SetUserPasswordErrorResponse {
 	var s SetUserPasswordErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SetUserPasswordErrorResponse to ClaimProjectStopped.
+func (s *SetUserPasswordErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSetUserPasswordErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SetUserPasswordErrorResponse is ClaimProjectStopped.
+func (s SetUserPasswordErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSetUserPasswordErrorResponse(v ClaimProjectStopped) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -147946,6 +151118,7 @@ type SetVariablesErrorResponse struct {
 	Type                  SetVariablesErrorResponseType
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EncKeyDecryptFailed   EncKeyDecryptFailed
 	EncKeyNotFound        EncKeyNotFound
 	EvtInvalid            EvtInvalid
@@ -147972,6 +151145,7 @@ type SetVariablesErrorResponseType string
 const (
 	AuthScopeInsufficientSetVariablesErrorResponse SetVariablesErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedSetVariablesErrorResponse      SetVariablesErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedSetVariablesErrorResponse   SetVariablesErrorResponseType = "claim.project_stopped"
 	EncKeyDecryptFailedSetVariablesErrorResponse   SetVariablesErrorResponseType = "enc_key.decrypt_failed"
 	EncKeyNotFoundSetVariablesErrorResponse        SetVariablesErrorResponseType = "enc_key.not_found"
 	EvtInvalidSetVariablesErrorResponse            SetVariablesErrorResponseType = "evt.invalid"
@@ -147999,6 +151173,11 @@ func (s SetVariablesErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether SetVariablesErrorResponse is AuthUnauthorized.
 func (s SetVariablesErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedSetVariablesErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SetVariablesErrorResponse is ClaimProjectStopped.
+func (s SetVariablesErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSetVariablesErrorResponse
 }
 
 // IsEncKeyDecryptFailed reports whether SetVariablesErrorResponse is EncKeyDecryptFailed.
@@ -148125,6 +151304,27 @@ func (s SetVariablesErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok
 func NewAuthUnauthorizedSetVariablesErrorResponse(v AuthUnauthorized) SetVariablesErrorResponse {
 	var s SetVariablesErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SetVariablesErrorResponse to ClaimProjectStopped.
+func (s *SetVariablesErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSetVariablesErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SetVariablesErrorResponse is ClaimProjectStopped.
+func (s SetVariablesErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSetVariablesErrorResponse returns new SetVariablesErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSetVariablesErrorResponse(v ClaimProjectStopped) SetVariablesErrorResponse {
+	var s SetVariablesErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -148931,6 +152131,7 @@ type SubmitFlowStepErrorResponse struct {
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
+	ClaimProjectStopped         ClaimProjectStopped
 	ClientdocInvalid            ClientdocInvalid
 	ClientdocNotAdmitted        ClientdocNotAdmitted
 	ClientdocUnavailable        ClientdocUnavailable
@@ -148994,6 +152195,7 @@ const (
 	AttProofRejectedSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.stale_challenge"
 	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
+	ClaimProjectStoppedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "claim.project_stopped"
 	ClientdocInvalidSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
@@ -149090,6 +152292,11 @@ func (s SubmitFlowStepErrorResponse) IsAttStaleChallenge() bool {
 // IsAuthreqCodeNotIssued reports whether SubmitFlowStepErrorResponse is AuthreqCodeNotIssued.
 func (s SubmitFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 	return s.Type == AuthreqCodeNotIssuedSubmitFlowStepErrorResponse
+}
+
+// IsClaimProjectStopped reports whether SubmitFlowStepErrorResponse is ClaimProjectStopped.
+func (s SubmitFlowStepErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedSubmitFlowStepErrorResponse
 }
 
 // IsClientdocInvalid reports whether SubmitFlowStepErrorResponse is ClientdocInvalid.
@@ -149529,6 +152736,27 @@ func (s SubmitFlowStepErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNot
 func NewAuthreqCodeNotIssuedSubmitFlowStepErrorResponse(v AuthreqCodeNotIssued) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetClaimProjectStopped sets SubmitFlowStepErrorResponse to ClaimProjectStopped.
+func (s *SubmitFlowStepErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedSubmitFlowStepErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if SubmitFlowStepErrorResponse is ClaimProjectStopped.
+func (s SubmitFlowStepErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedSubmitFlowStepErrorResponse(v ClaimProjectStopped) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -155606,6 +158834,7 @@ type UndoLoginConfigErrorResponse struct {
 	AuthApprovalRequired   AuthApprovalRequired
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimProjectStopped    ClaimProjectStopped
 	DepConflict            DepConflict
 	DepInvalid             DepInvalid
 	DepNotFound            DepNotFound
@@ -155634,6 +158863,7 @@ const (
 	AuthApprovalRequiredUndoLoginConfigErrorResponse   UndoLoginConfigErrorResponseType = "auth.approval_required"
 	AuthScopeInsufficientUndoLoginConfigErrorResponse  UndoLoginConfigErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedUndoLoginConfigErrorResponse       UndoLoginConfigErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedUndoLoginConfigErrorResponse    UndoLoginConfigErrorResponseType = "claim.project_stopped"
 	DepConflictUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "dep.conflict"
 	DepInvalidUndoLoginConfigErrorResponse             UndoLoginConfigErrorResponseType = "dep.invalid"
 	DepNotFoundUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "dep.not_found"
@@ -155667,6 +158897,11 @@ func (s UndoLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether UndoLoginConfigErrorResponse is AuthUnauthorized.
 func (s UndoLoginConfigErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedUndoLoginConfigErrorResponse
+}
+
+// IsClaimProjectStopped reports whether UndoLoginConfigErrorResponse is ClaimProjectStopped.
+func (s UndoLoginConfigErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedUndoLoginConfigErrorResponse
 }
 
 // IsDepConflict reports whether UndoLoginConfigErrorResponse is DepConflict.
@@ -155819,6 +159054,27 @@ func (s UndoLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized,
 func NewAuthUnauthorizedUndoLoginConfigErrorResponse(v AuthUnauthorized) UndoLoginConfigErrorResponse {
 	var s UndoLoginConfigErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets UndoLoginConfigErrorResponse to ClaimProjectStopped.
+func (s *UndoLoginConfigErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedUndoLoginConfigErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if UndoLoginConfigErrorResponse is ClaimProjectStopped.
+func (s UndoLoginConfigErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedUndoLoginConfigErrorResponse(v ClaimProjectStopped) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -156675,6 +159931,7 @@ type UpdateProjectErrorResponse struct {
 	AuthCsrfInvalid         AuthCsrfInvalid
 	AuthScopeInsufficient   AuthScopeInsufficient
 	AuthUnauthorized        AuthUnauthorized
+	ClaimProjectStopped     ClaimProjectStopped
 	EvtInvalid              EvtInvalid
 	Internal                Internal
 	NotImplemented          NotImplemented
@@ -156695,6 +159952,7 @@ const (
 	AuthCsrfInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientUpdateProjectErrorResponse   UpdateProjectErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedUpdateProjectErrorResponse        UpdateProjectErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedUpdateProjectErrorResponse     UpdateProjectErrorResponseType = "claim.project_stopped"
 	EvtInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "evt.invalid"
 	InternalUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "internal"
 	NotImplementedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "not_implemented"
@@ -156720,6 +159978,11 @@ func (s UpdateProjectErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether UpdateProjectErrorResponse is AuthUnauthorized.
 func (s UpdateProjectErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedUpdateProjectErrorResponse
+}
+
+// IsClaimProjectStopped reports whether UpdateProjectErrorResponse is ClaimProjectStopped.
+func (s UpdateProjectErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedUpdateProjectErrorResponse
 }
 
 // IsEvtInvalid reports whether UpdateProjectErrorResponse is EvtInvalid.
@@ -156832,6 +160095,27 @@ func (s UpdateProjectErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedUpdateProjectErrorResponse(v AuthUnauthorized) UpdateProjectErrorResponse {
 	var s UpdateProjectErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets UpdateProjectErrorResponse to ClaimProjectStopped.
+func (s *UpdateProjectErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedUpdateProjectErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if UpdateProjectErrorResponse is ClaimProjectStopped.
+func (s UpdateProjectErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedUpdateProjectErrorResponse returns new UpdateProjectErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedUpdateProjectErrorResponse(v ClaimProjectStopped) UpdateProjectErrorResponse {
+	var s UpdateProjectErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -157096,6 +160380,7 @@ type UpdateTeamErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -157116,6 +160401,7 @@ const (
 	AuthCsrfInvalidUpdateTeamErrorResponse       UpdateTeamErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientUpdateTeamErrorResponse UpdateTeamErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedUpdateTeamErrorResponse      UpdateTeamErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedUpdateTeamErrorResponse   UpdateTeamErrorResponseType = "claim.project_stopped"
 	EvtInvalidUpdateTeamErrorResponse            UpdateTeamErrorResponseType = "evt.invalid"
 	InternalUpdateTeamErrorResponse              UpdateTeamErrorResponseType = "internal"
 	NotImplementedUpdateTeamErrorResponse        UpdateTeamErrorResponseType = "not_implemented"
@@ -157141,6 +160427,11 @@ func (s UpdateTeamErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether UpdateTeamErrorResponse is AuthUnauthorized.
 func (s UpdateTeamErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedUpdateTeamErrorResponse
+}
+
+// IsClaimProjectStopped reports whether UpdateTeamErrorResponse is ClaimProjectStopped.
+func (s UpdateTeamErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedUpdateTeamErrorResponse
 }
 
 // IsEvtInvalid reports whether UpdateTeamErrorResponse is EvtInvalid.
@@ -157251,6 +160542,27 @@ func (s UpdateTeamErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedUpdateTeamErrorResponse(v AuthUnauthorized) UpdateTeamErrorResponse {
 	var s UpdateTeamErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets UpdateTeamErrorResponse to ClaimProjectStopped.
+func (s *UpdateTeamErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedUpdateTeamErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if UpdateTeamErrorResponse is ClaimProjectStopped.
+func (s UpdateTeamErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedUpdateTeamErrorResponse returns new UpdateTeamErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedUpdateTeamErrorResponse(v ClaimProjectStopped) UpdateTeamErrorResponse {
+	var s UpdateTeamErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -157535,6 +160847,7 @@ type UpdateUserErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -157555,6 +160868,7 @@ const (
 	AuthCsrfInvalidUpdateUserErrorResponse       UpdateUserErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientUpdateUserErrorResponse UpdateUserErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedUpdateUserErrorResponse      UpdateUserErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedUpdateUserErrorResponse   UpdateUserErrorResponseType = "claim.project_stopped"
 	EvtInvalidUpdateUserErrorResponse            UpdateUserErrorResponseType = "evt.invalid"
 	InternalUpdateUserErrorResponse              UpdateUserErrorResponseType = "internal"
 	NotImplementedUpdateUserErrorResponse        UpdateUserErrorResponseType = "not_implemented"
@@ -157580,6 +160894,11 @@ func (s UpdateUserErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether UpdateUserErrorResponse is AuthUnauthorized.
 func (s UpdateUserErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedUpdateUserErrorResponse
+}
+
+// IsClaimProjectStopped reports whether UpdateUserErrorResponse is ClaimProjectStopped.
+func (s UpdateUserErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedUpdateUserErrorResponse
 }
 
 // IsEvtInvalid reports whether UpdateUserErrorResponse is EvtInvalid.
@@ -157690,6 +161009,27 @@ func (s UpdateUserErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok b
 func NewAuthUnauthorizedUpdateUserErrorResponse(v AuthUnauthorized) UpdateUserErrorResponse {
 	var s UpdateUserErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets UpdateUserErrorResponse to ClaimProjectStopped.
+func (s *UpdateUserErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedUpdateUserErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if UpdateUserErrorResponse is ClaimProjectStopped.
+func (s UpdateUserErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedUpdateUserErrorResponse returns new UpdateUserErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedUpdateUserErrorResponse(v ClaimProjectStopped) UpdateUserErrorResponse {
+	var s UpdateUserErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -165588,6 +168928,7 @@ type VouchFlowErrorResponse struct {
 	AttNotFound              AttNotFound
 	AuthreqCodeNotIssued     AuthreqCodeNotIssued
 	AuthUnauthorized         AuthUnauthorized
+	ClaimProjectStopped      ClaimProjectStopped
 	ClientdocInvalid         ClientdocInvalid
 	ClientdocNotAdmitted     ClientdocNotAdmitted
 	ClientdocUnavailable     ClientdocUnavailable
@@ -165646,6 +168987,7 @@ const (
 	AttNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "att.not_found"
 	AuthreqCodeNotIssuedVouchFlowErrorResponse     VouchFlowErrorResponseType = "authreq.code_not_issued"
 	AuthUnauthorizedVouchFlowErrorResponse         VouchFlowErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedVouchFlowErrorResponse      VouchFlowErrorResponseType = "claim.project_stopped"
 	ClientdocInvalidVouchFlowErrorResponse         VouchFlowErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.unavailable"
@@ -165733,6 +169075,11 @@ func (s VouchFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
 // IsAuthUnauthorized reports whether VouchFlowErrorResponse is AuthUnauthorized.
 func (s VouchFlowErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedVouchFlowErrorResponse
+}
+
+// IsClaimProjectStopped reports whether VouchFlowErrorResponse is ClaimProjectStopped.
+func (s VouchFlowErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedVouchFlowErrorResponse
 }
 
 // IsClientdocInvalid reports whether VouchFlowErrorResponse is ClientdocInvalid.
@@ -166129,6 +169476,27 @@ func (s VouchFlowErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bo
 func NewAuthUnauthorizedVouchFlowErrorResponse(v AuthUnauthorized) VouchFlowErrorResponse {
 	var s VouchFlowErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets VouchFlowErrorResponse to ClaimProjectStopped.
+func (s *VouchFlowErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedVouchFlowErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if VouchFlowErrorResponse is ClaimProjectStopped.
+func (s VouchFlowErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedVouchFlowErrorResponse returns new VouchFlowErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedVouchFlowErrorResponse(v ClaimProjectStopped) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
@@ -167730,6 +171098,7 @@ type WriteRelationsErrorResponse struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
+	ClaimProjectStopped   ClaimProjectStopped
 	EvtInvalid            EvtInvalid
 	Internal              Internal
 	NotImplemented        NotImplemented
@@ -167749,6 +171118,7 @@ const (
 	AuthCsrfInvalidWriteRelationsErrorResponse       WriteRelationsErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientWriteRelationsErrorResponse WriteRelationsErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedWriteRelationsErrorResponse      WriteRelationsErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedWriteRelationsErrorResponse   WriteRelationsErrorResponseType = "claim.project_stopped"
 	EvtInvalidWriteRelationsErrorResponse            WriteRelationsErrorResponseType = "evt.invalid"
 	InternalWriteRelationsErrorResponse              WriteRelationsErrorResponseType = "internal"
 	NotImplementedWriteRelationsErrorResponse        WriteRelationsErrorResponseType = "not_implemented"
@@ -167773,6 +171143,11 @@ func (s WriteRelationsErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether WriteRelationsErrorResponse is AuthUnauthorized.
 func (s WriteRelationsErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedWriteRelationsErrorResponse
+}
+
+// IsClaimProjectStopped reports whether WriteRelationsErrorResponse is ClaimProjectStopped.
+func (s WriteRelationsErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedWriteRelationsErrorResponse
 }
 
 // IsEvtInvalid reports whether WriteRelationsErrorResponse is EvtInvalid.
@@ -167880,6 +171255,27 @@ func (s WriteRelationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, 
 func NewAuthUnauthorizedWriteRelationsErrorResponse(v AuthUnauthorized) WriteRelationsErrorResponse {
 	var s WriteRelationsErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets WriteRelationsErrorResponse to ClaimProjectStopped.
+func (s *WriteRelationsErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedWriteRelationsErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if WriteRelationsErrorResponse is ClaimProjectStopped.
+func (s WriteRelationsErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedWriteRelationsErrorResponse returns new WriteRelationsErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedWriteRelationsErrorResponse(v ClaimProjectStopped) WriteRelationsErrorResponse {
+	var s WriteRelationsErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 

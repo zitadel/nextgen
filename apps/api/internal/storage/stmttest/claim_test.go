@@ -430,3 +430,37 @@ func TestClaimStatements_OwningTeamGrant(t *testing.T) {
 		})
 	})
 }
+
+// One open challenge per project (docs/design/api/on-ramp.md §1): the claim
+// link is reused until the window ends, so a second pending row is refused,
+// and GetOpenChallenge finds the one there is.
+func TestClaimStatements_OpenChallenge(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		t.Run("second_pending_challenge_returns_UniqueError", func(t *testing.T) {
+			projectID := ensureProject(t, d.stmts)
+			first := newTestChallenge(t, projectID)
+			first.TokenEncrypted = "enc:token"
+			require.NoError(t, d.stmts.CreateChallenge(t.Context(), first))
+
+			err := d.stmts.CreateChallenge(t.Context(), newTestChallenge(t, projectID))
+			assert.ErrorIs(t, err, new(database.UniqueError))
+
+			got, err := d.stmts.GetOpenChallenge(t.Context(), projectID)
+			require.NoError(t, err)
+			assert.Equal(t, first.ID, got.ID)
+			assert.Equal(t, "enc:token", got.TokenEncrypted)
+		})
+
+		t.Run("completed_challenge_is_not_open", func(t *testing.T) {
+			projectID := ensureProject(t, d.stmts)
+			challenge := newTestChallenge(t, projectID)
+			require.NoError(t, d.stmts.CreateChallenge(t.Context(), challenge))
+			require.NoError(t, d.stmts.MarkChallengeCompleted(t.Context(), projectID, challenge.ID))
+
+			_, err := d.stmts.GetOpenChallenge(t.Context(), projectID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			// Once completed, a new one may open.
+			require.NoError(t, d.stmts.CreateChallenge(t.Context(), newTestChallenge(t, projectID)))
+		})
+	})
+}

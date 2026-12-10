@@ -489,7 +489,7 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	stmts := &recordingAuthzStmts{
-		MockAllStatements: servicemocks.NewMockAllStatements(ctrl),
+		MockAllStatements: mockStatements(ctrl),
 		answers:           answers,
 		foothold:          foothold,
 		rsi:               map[string]domain.ResourceScope{},

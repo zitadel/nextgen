@@ -120,6 +120,17 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// SetProjectClaimWindowEnd sets or, with nil, clears the end of the
+	// project's claim window (domain.Project.ClaimWindowEndsAt). Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error
+	// GetProjectClaimWindowEnd reads only the end of the project's claim
+	// window: the stop check every project-secret request makes. Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error)
+	// ListLapsedProjectIDs lists up to limit projects whose claim window
+	// ended before endedBefore, oldest first.
+	ListLapsedProjectIDs(ctx context.Context, endedBefore time.Time, limit int) ([]string, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -1164,6 +1175,9 @@ type ClaimStatements interface {
 	// SHA-256 hash of the challenge token, minted by the caller.
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
+	// GetOpenChallenge returns the project's pending challenge, of which there
+	// is at most one, or NoRowFoundError.
+	GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error)
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error

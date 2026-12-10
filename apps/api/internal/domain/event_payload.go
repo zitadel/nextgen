@@ -48,6 +48,9 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// OwningTeamID is the team that now owns the project, when a person
+	// claimed it (on-ramp.md §1).
+	OwningTeamID string `json:"owning_team_id,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.
@@ -62,7 +65,16 @@ type ProjectCreatedPayload = ProjectPayload
 // ProjectUpdatedPayload is an alias kept for call-site clarity.
 type ProjectUpdatedPayload = ProjectPayload
 
-type ProjectDeletedPayload struct{}
+// ProjectDeletedPayload says why a project was deleted: empty when someone
+// deleted it, claim_window_lapsed when the claims.lapse job deleted it after
+// its claim window ended unclaimed (on-ramp.md §1).
+type ProjectDeletedPayload struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// ProjectDeletedReasonClaimWindowLapsed is the reason the claims.lapse job
+// records.
+const ProjectDeletedReasonClaimWindowLapsed = "claim_window_lapsed"
 
 // UserCreatedPayload omits user_id (envelope entity_id). Attribute values
 // appear only for schema fields marked x-audit.

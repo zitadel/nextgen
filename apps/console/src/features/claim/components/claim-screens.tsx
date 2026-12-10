@@ -20,13 +20,12 @@ export function ClaimShell({ children }: { children: ReactNode }) {
  * The claim window, as the badge the design draws beside the trustmark
  * ("Blocks / signup", `Badge` variant `secondary`).
  *
- * It is about the *project*, not the link in the address bar: an unclaimed
- * project can be claimed for 14 days after it is created (ADR 046), while the
- * link itself lapses in minutes. Both can therefore be true at once — an
- * expired link with eleven days still on the window — so it renders beside a
- * failed outcome rather than instead of one, and its text names the project:
- * "Expires in 14 days" under "Claim link expired" read as the link's expiry. A claimed project is the
- * exception: nothing is left to count down, and `CompleteClaim` drops it.
+ * The claim link lives exactly as long as the project's claim window: an
+ * unclaimed project can be claimed for 14 days after it is created (ADR 046,
+ * docs/design/api/on-ramp.md §1), and every claim link for it is the same
+ * link until then. The badge counts down that window, and its text names the
+ * project. A claimed project is the exception: nothing is left to count down,
+ * and `CompleteClaim` drops it.
  *
  * Days, not a ticking clock: the window is two weeks long, so a
  * second-by-second timer would be motion that never tells the reader anything.

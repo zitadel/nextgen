@@ -31,6 +31,37 @@ you at the right one for the task.
   the login config (`getLoginConfig`, `applyLoginConfig`) is live as soon as
   it is applied, with no deploy step.
 
+- **Start without an account**, when the person has no Zitadel account yet
+  or wants to build first and sign up later → create the project with one
+  plain HTTP request and no credential, with loopback origins only:
+
+  ```sh
+  curl -s https://preview.zitadel.com/api/v1/projects \
+    -H 'Content-Type: application/json' \
+    -d '{"name": "<app-name>", "origins": [{"pattern": "http://localhost:3000", "kind": "primary"}]}'
+  ```
+
+  Write the answer's `id` and `project_secret` into the app's git-ignored
+  `.env.local` (`ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET`), and nowhere
+  else. Connect the MCP server with that secret as its bearer
+  (`claude mcp add --transport http zitadel
+  https://preview.zitadel.com/api/v1/mcp --header "Authorization: Bearer
+  ${ZITADEL_PROJECT_SECRET}"`), then follow its `zitadel-project` skill as
+  above. Tell the person the project is unclaimed: `getProject`'s `claim`
+  says when it stops (14 days after creation) and is deleted (7 days
+  later). Going live, adding a public origin answers `claim.required` with
+  a `claim_url`: hand it to the person, who signs up and claims the
+  project, then send the same call again.
+
+  ```mermaid
+  flowchart LR
+    A[Claude creates the Shop's project<br/>no account, localhost only] --> U[Unclaimed<br/>Claude builds on localhost<br/>and reads its events]
+    U -->|addProjectOrigin https://shop.example.com<br/>403 claim.required with claim_url| P[The Shop's developer<br/>opens claim_url and signs in]
+    P --> C[Claimed by their team<br/>Claude sends the same call again<br/>and the Shop is live]
+    U -->|day 14, nobody claimed it| S[Stopped<br/>claim.project_stopped]
+    S -->|day 21| D[Deleted<br/>project.deleted, reason claim_window_lapsed]
+  ```
+
 - **Integrate the auth UI into an app** → use the SDK skill for that framework.
   The MCP server creates the project, allows the origin and applies the
   login config; the SDK skill covers the package, provider, routes and

@@ -13,6 +13,7 @@ content:
         - $ref: '../../components/schemas/errors/azm-in_use.yaml'
         - $ref: '../../components/schemas/errors/azm-invalid.yaml'
         - $ref: '../../components/schemas/errors/claim-no_personal_team.yaml'
+        - $ref: '../../components/schemas/errors/claim-origin_needs_claim.yaml'
         - $ref: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../components/schemas/errors/dep-invalid.yaml'
@@ -70,6 +71,7 @@ content:
           azm.in_use: '../../components/schemas/errors/azm-in_use.yaml'
           azm.invalid: '../../components/schemas/errors/azm-invalid.yaml'
           claim.no_personal_team: '../../components/schemas/errors/claim-no_personal_team.yaml'
+          claim.origin_needs_claim: '../../components/schemas/errors/claim-origin_needs_claim.yaml'
           enc_key.decrypt_failed: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           dep.conflict: '../../components/schemas/errors/dep-conflict.yaml'
           dep.invalid: '../../components/schemas/errors/dep-invalid.yaml'
@@ -134,6 +136,8 @@ content:
         $ref: '../../components/examples/errors/azm-invalid.yaml'
       claim.no_personal_team:
         $ref: '../../components/examples/errors/claim-no_personal_team.yaml'
+      claim.origin_needs_claim:
+        $ref: '../../components/examples/errors/claim-origin_needs_claim.yaml'
       enc_key.decrypt_failed:
         $ref: '../../components/examples/errors/enc_key-decrypt_failed.yaml'
       dep.conflict:

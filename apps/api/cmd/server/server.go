@@ -368,7 +368,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
-	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	claimService := service.NewClaimService(serviceDBPool, keyService, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
@@ -956,6 +956,24 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 	if err := setLapse(ctx); err != nil {
 		slog.Warn("jobs: could not SetPeriodic decisions.lapse; retrying in background", slogctx.Err(err))
 		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setLapse)
+	}
+	// claims.lapse deletes a project nobody claimed once it has been stopped
+	// for the grace period (docs/design/api/on-ramp.md §1); it always runs.
+	claimsLapse := service.NewClaimsLapse(pool)
+	if err := engine.RegisterWorker("claims-lapse", service.JobNameClaimsLapse, func(ctx context.Context, _ jobs.Work) error {
+		return claimsLapse.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setClaimsLapse := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameClaimsLapse, service.ClaimsLapsePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setClaimsLapse(ctx); err != nil {
+		slog.Warn("jobs: could not SetPeriodic claims.lapse; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setClaimsLapse)
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {

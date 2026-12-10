@@ -3,6 +3,7 @@
   "pages": [
     "---Build with an agent---",
     "connect-an-agent",
+    "start-without-an-account",
     "login-config",
     "protect-an-api",
     "decisions-and-approvals",

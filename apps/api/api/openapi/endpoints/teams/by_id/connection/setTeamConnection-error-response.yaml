@@ -8,6 +8,7 @@ content:
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
         - $ref: '../../../../components/schemas/errors/enc_key-not_found.yaml'
@@ -40,6 +41,7 @@ content:
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../../../components/schemas/errors/claim-project_stopped.yaml'
           enc_key.decrypt_failed: '../../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           enc_key.encrypt_failed: '../../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
           enc_key.not_found: '../../../../components/schemas/errors/enc_key-not_found.yaml'
@@ -74,6 +76,8 @@ content:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../../../components/examples/errors/claim-project_stopped.yaml'
       enc_key.decrypt_failed:
         $ref: '../../../../components/examples/errors/enc_key-decrypt_failed.yaml'
       enc_key.encrypt_failed:
