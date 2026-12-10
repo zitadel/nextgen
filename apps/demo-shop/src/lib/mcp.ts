@@ -43,10 +43,10 @@ export function shopMcp(mcp: ZitadelMcp, decisions: Decides, caller: ZitadelCall
       title: "Refund an order",
       description:
         "Refund one of the user's orders in full. Shop's rules decide: small refunds go through, larger ones " +
-        "need a person's approval (the answer has the link), the largest are denied. To resume one that waited " +
-        "for approval, pass its decision_id.",
+        "wait for one of Shop's approvers, never the user the refund is for (the answer has the link to share " +
+        "with them), the largest are denied. To resume one that waited for approval, pass its decision_id.",
       inputSchema: z.object({ order_id: z.string(), decision_id: z.string().optional() }),
-      // A refund that waits for a person shows the approval view in hosts that speak MCP Apps.
+      // A refund that waits for an approver shows the approval view in hosts that speak MCP Apps.
       _meta: mcp.approvalView,
     },
     mcp.tool({ scope: REFUND_SCOPE }, async ({ order_id, decision_id }) => {
