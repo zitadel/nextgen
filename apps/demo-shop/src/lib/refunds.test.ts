@@ -50,6 +50,16 @@ describe("store", () => {
     expect(() => refund("user_1", "ord_1", "me")).toThrow(RefundError);
     expect(() => refund("user_1", "ord_9", "me")).toThrow(RefundError);
   });
+
+  it("gives refunds ids that a fresh process does not repeat", () => {
+    listOrders("user_1");
+    const first = refund("user_1", "ord_1", "me").id;
+    resetStore();
+    listOrders("user_1");
+    const second = refund("user_1", "ord_2", "me").id;
+    expect(first).toMatch(/^re_[0-9a-f]{16}$/);
+    expect(second).not.toBe(first);
+  });
 });
 
 describe("refundOrder", () => {
