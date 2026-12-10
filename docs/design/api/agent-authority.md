@@ -653,8 +653,11 @@ On Zitadel's own MCP server:
 - `user`, linked from `getUser`: the user card. Attributes, status, teams,
   passkeys and sessions, and the user's active delegations (which agents
   act for them, since when, through which grant).
-- `user-events`: the user's recent events, newest first, as actor or as
-  subject, from `listEvents`.
+- `events`, linked from `listEvents`: the page of events the call returned,
+  newest first, with actor, subject and decision. Filtered by a user, it
+  is that user's recent events as actor or as subject. A host shows it
+  beside every `listEvents` result, so it renders any page, not only a
+  user's.
 - `who-allowed`, linked from `getDelegation`: the chain behind an agent's
   act. The client, the user it acts for, the delegation and how it was
   granted (consent, exchange, or `id_jag` with its issuer), the decisions
@@ -663,13 +666,23 @@ On Zitadel's own MCP server:
 
 In `@zitadel/sdk-resource/mcp`:
 
-- `approval`: `zitadelMcp` links the tool result it makes from
-  `ZitadelApprovalPending` to `ui://zitadel/approval`. It shows the action
-  and context in plain words, the rule and `given`/`required`, and an
-  Approve button that opens the approval URL. It follows the status through
-  an app-only tool the SDK registers, which reads the decision as `decided`
-  resumes one, and when the approval is granted it tells the host
-  (`ui/message`) so the agent retries.
+- `approval`: MCP Apps links a view from the tool definition, not from a
+  result, so a tool whose calls may wait for an approval opts in with
+  `_meta: mcp.approvalView` (`ui://zitadel/approval`). The result
+  `zitadelMcp` makes from `ZitadelApprovalPending` keeps its text for the
+  agent and adds `structuredContent.approval` (`decision_id`, `url`,
+  `status`, `action`, `context`, `rule`, `required`, `given`,
+  `expires_at`). The view shows the action and context in plain words, the
+  rule and `given`/`required`, and an Approve button that opens the
+  approval URL. It follows the status through the app-only tool
+  `zitadel_approval_status` the SDK registers, which reads the decision
+  with `readDecision` and runs nothing, and when the approval is granted it
+  tells the host (`ui/message`) so the agent retries.
+- `readDecision(caller, decision_id)` answers only for the caller the
+  decision was asked for: the decision's user must equal the caller's user,
+  and a decision without a user matches only a caller without one. Any
+  other decision reads as `denied`, so a view cannot learn another
+  caller's decisions by guessing ids.
 
 ## Not in the MVP
 
