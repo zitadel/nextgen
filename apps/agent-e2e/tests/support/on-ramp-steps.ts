@@ -277,7 +277,7 @@ export function withStoreRefunds(application: Record<string, unknown>): Record<s
 export const resetPasswordOf = (name: string) => `${name}-reset-2026`;
 
 /** The newest code the dev inbox holds for an address, from a message of one template. */
-async function devInboxCode(
+export async function devInboxCode(
   context: StoryContext,
   to: string,
   template: string,
