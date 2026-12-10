@@ -2,8 +2,8 @@ title: ReleaseRevokedPayload
 type: object
 description: |
   Payload for `release.revoked`. The release ID is the event's `entity_id`.
-  The payload repeats the content hash, which is how the CLI prints a
-  [release](/docs/concepts/repo-config) and how builds pin it.
+  The payload repeats the content hash, which identifies the
+  [login config version](/docs/guides/login-config) it revoked.
 required:
   - content_hash
 properties:

@@ -6,7 +6,7 @@ project with the default login flow, and mint password users that can complete
 the real login journey immediately.
 
 > **Status: preview.** Published to npm on the shared release train — the kit
-> carries the same version as `@zitadel/cli` and the SDKs, the train publishes
+> carries the same version as the server and the SDKs, the train publishes
 > to npm's `latest` tag, and until 1.0.0 a minor version can change its API
 > (its release note marks it **Breaking:**). macOS/Linux (see [Known limitations](#known-limitations)).
 
@@ -14,8 +14,8 @@ the real login journey immediately.
 
 The repo previously had two extremes: the demo e2e suites run against
 `@zitadel/api-mock` (fast, but fake — no user store, no real crypto), and
-the CLI journey (`e2e/journey`) runs the real packaged product but creates users by clicking
-through the registration UI, serialized per suite. This kit fills the middle:
+browser specs that create users by clicking through the registration UI run
+serialized per suite. This kit fills the middle:
 **real server, programmatic seeding, parallel-safe per-test users.**
 
 ## Quick start (Playwright)
@@ -24,14 +24,14 @@ through the registration UI, serialized per suite. This kit fills the middle:
 npm i -D @zitadel/testing@latest @playwright/test
 ```
 
-The kit drives the `zitadel` CLI, which resolves the published
-`@zitadel/server` platform binary on its own — no binary paths, no env vars.
+The kit runs the published `@zitadel/server` platform binary, which it resolves
+on its own — no binary paths, no env vars (`ZITADEL_SERVER_BINARY` overrides it).
 
 One instance per suite, seeded per test. `withZitadel()` generates the
 `webServer` entries that boot the instance and run your app against it — no
 wrapper scripts. Name the config `.mts`: it uses `import.meta.dirname`, which
-a `.ts` config does not load in a package without `"type": "module"` (what
-`zitadel setup` scaffolds for Next.js):
+a `.ts` config does not load in a package without `"type": "module"` (as in a
+Next.js app):
 
 ```ts
 // playwright.config.mts
@@ -68,8 +68,8 @@ test("user signs in with password", async ({ page, seed }) => {
 
 `app.env` is an `AppEnvTemplate`: a serializable mapping from your app's env
 var names to `InstanceHandle` fields. `nextAppEnv` covers `@zitadel/sdk-next`
-apps, and `viteAppEnv` the React, Vue, Solid, Svelte and Qwik apps `zitadel setup`
-wires through a Vite dev proxy; the console maps the same fields to
+apps, and `viteAppEnv` the React, Vue, Solid, Svelte and Qwik apps
+wired through a Vite dev proxy; the console maps the same fields to
 `VITE_*`/`CONSOLE_*` names instead.
 The fixtures find the instance through `ZITADEL_TESTING_HANDSHAKE`, which
 `withZitadel()` points at its handshake file.
@@ -99,7 +99,7 @@ drives the real login flow headlessly (the same Flow API the login UI renders),
 and injects the resulting session cookie into a dedicated browser context. It
 injects it under both names a session cookie can have on an app's origin, so it
 works for any app. Behind a server SDK (Next.js, Nuxt, SvelteKit, SolidStart,
-TanStack Start, Qwik Router), and behind the dev proxy `zitadel setup` writes for
+TanStack Start, Qwik Router), and behind a dev proxy for
 an SPA, the session is in `sessionCookieName(projectId, url)`,
 `__Host-zitadel_session_<projectId>`, so that the apps and the Console on one
 host each keep their own. Behind a proxy that passes the server's cookie
@@ -321,14 +321,13 @@ a loopback http dev server.
 
 ## How it works
 
-- **Lifecycle** shells out to `zitadel start/stop --json` (the CLI owns port
-  preflight, the health wait, and process-group stop). Swapping this for direct
-  library calls later will not change the public API.
-- **Bootstrap** is the server-side half of `zitadel setup`, no files:
+- **Lifecycle** runs the server binary with `--migrate` in its own process
+  group on a free port, waits for it to bind, and stops it with `SIGTERM`
+  (then `SIGKILL`).
+- **Bootstrap** creates a project and sets its login config:
   `POST /projects` (unauthenticated; returns the `project_secret` used as
-  bearer for everything else) → `POST /schemas` (server assigns the schema id)
-  → `POST /flow_definitions` (default login flow pinned to that schema id).
-  Templates come from `@zitadel/config/defaults`.
+  bearer for everything else) → `PUT /login_config` with the default user
+  schema and login flow from `@zitadel/config/defaults`.
 - **Seeding** is `POST /users` (the body names the schema in `schema` and puts
   the schema-defined content under `attributes`) +
   `PUT /users/{id}/password` with the user's `password`.
@@ -401,10 +400,7 @@ mutate project-wide state; revisit with warm-dir reuse if that need appears.
 ## Debugging
 
 - `startLocalZitadel({ keep: true })` keeps the temp dir; the server log is at
-  `<dir>/.zitadel/local/server.log`. Boot failures always keep the dir and
-  print its path.
-- A crashed run can orphan a server: `zitadel stop --all` sweeps every
-  CLI-managed runtime on the machine.
+  `<dir>/server.log`. Boot failures always keep the dir and print its path.
 
 ## Developing in this repo
 
@@ -436,8 +432,8 @@ on top, in intended order:
 
 1. **Registration fixtures.** Landed: `zitadel.identity()` plus the
    demo-next real-lane registration spec driving the real registration UI and
-   verifying the created user through the API. The CLI journey keeps the
-   packaged-product registration coverage.
+   verifying the created user through the API. Browser specs keep the
+   registration UI coverage.
 2. **Email/OTP capture.** `zitadel.email.waitForCode(address)` for
    verification flows. Blocked on a server-side story (dev SMTP sink or
    API-exposed codes); password-only flows don't hit this.
@@ -460,7 +456,7 @@ on top, in intended order:
 6. **Publishing.** Landed: the consumer journey installs the kit the way a
   customer would in CI, and the kit ships on the release train (release
   manifest + changeset `fixed` group), versioned in lockstep with
-  `@zitadel/cli`. Remaining: the Windows decision for the local binary
+  the server. Remaining: the Windows decision for the local binary
   runtime and the stability commitment when the train reaches 1.0.0.
 
 Parked until server support exists: passkey *seeding* (pre-registered WebAuthn

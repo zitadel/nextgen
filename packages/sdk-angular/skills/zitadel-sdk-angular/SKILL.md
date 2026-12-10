@@ -5,8 +5,7 @@ description: >-
   @zitadel/sdk-angular — the client-side SPA components for login,
   registration, logout, and the signed-in session card. Use when adding or
   wiring Zitadel auth, a login or registration screen, or session handling into
-  an Angular app, and especially when the app already exists and the CLI's
-  setup stops on it (then wire it in by hand with this skill).
+  an Angular app.
 ---
 
 # @zitadel/sdk-angular
@@ -18,13 +17,9 @@ Angular wrapper components for the Zitadel auth UI in a client-side SPA.
 You are adding Zitadel login, registration, logout, or session handling to an
 Angular app and wiring the auth UI in by hand.
 
-The `zitadel` CLI scaffolds a *fresh* Angular app
-(`npx @zitadel/cli@latest setup --framework angular`) with this SDK already wired in. In an
-**existing** Angular app it writes the root component to `src/app/app.ts`, and
-stops with `E_CONFLICT` when the app has one there, or when `src/main.ts`
-bootstraps a root from another file (Angular 19's
-`src/app/app.component.ts`). When setup stops, follow this skill to install the
-package and wire the components in manually.
+The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -78,8 +73,8 @@ The components are **standalone** — import them directly into a component's
 
 4. The widgets call `${proxyPath}/…` **same-origin** (default `/__nextgen`). For
    local development you can instead point `proxyPath` straight at the backend
-   (cross-origin), e.g. `proxyPath: 'http://localhost:8080'` (the `zitadel start`
-   local runtime default port).
+   (cross-origin), e.g. `proxyPath: 'http://localhost:8080'` (the port of the
+   self-hosted server).
 
 ## Widget props and events
 
@@ -165,7 +160,6 @@ exact names, inputs, and props, treat the installed package as authoritative:
   `zitadel-auth-session`); `<zitadel-login>` is the underlying custom element
   the wrapper renders internally — don't use it directly.
 - **Production SPA deployment is not yet supported.** The same-origin
-  `${proxyPath}` must be provided by your hosting platform, and the CLI cannot
-  yet scaffold those configs. The CLI dev proxy covers local development only.
+  `${proxyPath}` must be provided by your hosting platform. In development, a dev-server proxy can forward it.
 - **Session card export name.** `<zitadel-auth-session>` is exported as
   `ZitadelSession`.

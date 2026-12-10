@@ -11,8 +11,7 @@ properties:
     type: string
     minLength: 1
     description: 'Editor affordance: path or URL of this schema so editors validate and autocomplete the
-      file (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the
-      platform.'
+      file. Ignored by the platform.'
   slug:
     type: string
     pattern: ^[a-z0-9][a-z0-9_-]*$

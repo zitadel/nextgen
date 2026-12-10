@@ -23,7 +23,7 @@ import { story as LoginStory } from "@/components/examples/login.story";
 
 ## Prerequisites
 
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in).
+- A Zitadel project that allows your app's origin. Your agent creates it ([Quickstart](/docs/get-started/quickstart)).
 - The project ID. Setup writes it to `.env.local` as `ZITADEL_PROJECT_ID`.
 - A same-origin proxy at `/__nextgen` that forwards to Zitadel. Setup configures one for local development, and a framework SDK provides it ([SDK proxy](/docs/sdks/proxy)).
 

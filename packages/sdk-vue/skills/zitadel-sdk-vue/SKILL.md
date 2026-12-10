@@ -22,15 +22,9 @@ proxy path.
 Reach for this skill when integrating Zitadel into an **existing or custom** Vue
 app, where you are adding the components by hand.
 
-For a **fresh** scaffold, prefer the CLI instead — it wires the proxy, env, and
-components for you:
-
-```sh
-npx @zitadel/cli@latest setup --framework vue --non-interactive --json
-```
-
-Use this skill when `setup` is not appropriate (an app with its own structure,
-a partial integration, or customizing what the CLI produced).
+The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -74,7 +68,7 @@ Logout and the signed-in session card take the same `:project` handle:
 - The widgets call `${proxyPath}/…` **same-origin** (default `/__nextgen`), so
   your host must proxy that path to the Zitadel backend. For local development
   you can instead point `proxyPath` straight at the backend cross-origin, e.g.
-  `proxyPath: 'http://localhost:8080'` (the `zitadel start` local runtime port).
+  `proxyPath: 'http://localhost:8080'` (the port of the self-hosted server).
 - For your own UI (navigation, account menus), read who is signed in with the
   `useSession()` composable (it takes no arguments). A route guard or loader is
   not a component: there, await `sessionStore().settled()` in the browser. It
@@ -157,9 +151,7 @@ evolve.
 
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
-  must come from your hosting platform, and the CLI cannot scaffold those host
-  configs yet (see ADR 036 and zitadel/nextgen#560). The CLI dev proxy covers
-  local development only.
+  must come from your hosting platform (see ADR 036 and zitadel/nextgen#560). In development, a dev-server proxy can forward it.
 - **Same-origin by default.** Unless you override `proxyPath`, the widgets
   expect `/__nextgen` to be proxied to the backend on the same origin — a bare
   SPA with no proxy will fail its auth calls.

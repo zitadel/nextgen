@@ -1,6 +1,5 @@
 get:
   operationId: listBranding
-  x-zitadel-cli: branding list
   summary: List branding revisions
   description: |
     Lists a project's branding revisions, newest first, paginated with a cursor.

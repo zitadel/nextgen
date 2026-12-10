@@ -19,8 +19,8 @@ It exposes:
 
 ## Prerequisites
 
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in).
-- The server URL, the project ID and the project secret. Setup writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the secret also to `.zitadel/secret`. [Authentication](/docs/reference/api#authentication) explains the secret. Keep it on a server, out of source control and out of the browser.
+- A Zitadel project that allows your app's origin. Your agent creates it ([Quickstart](/docs/get-started/quickstart)).
+- The server URL, the project ID and the project secret. Keep them in `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`. [Authentication](/docs/reference/api#authentication) explains the secret. Keep it on a server, out of source control and out of the browser.
 
 ## Install the package
 
@@ -85,8 +85,8 @@ The package has no root export; import from its subpaths:
 A paged list method returns one page and its `next_page_token`. Each one also carries `items()`, `pages()` and `all()`, which take the same arguments and follow the cursor for you:
 
 ```ts
-for await (const deployment of api.listDeployments.items({ project_id })) {
-  if (deployment.status === "live") break; // later pages are never fetched
+for await (const invitation of api.listInvitations.items({ project_id })) {
+  if (invitation.status === "pending") break; // later pages are never fetched
 }
 
 const schemas = await api.listSchemas.all({ project_id, limit: 100 });

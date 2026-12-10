@@ -267,19 +267,19 @@ var webhookByEventType = map[string]webhookDoc{
 		"says that it happened. Sent only by a server that records every policy decision; by default only refusals " +
 		"are recorded."},
 
-	"release.created": {description: "A release was created. A [release](/docs/concepts/repo-config) is an immutable " +
-		"build of the project's configuration, which a deployment makes live."},
+	"release.created": {description: "A login config version was recorded: `applyLoginConfig` and `undoLoginConfig` " +
+		"store each version as a release, the immutable set of revisions it pins " +
+		"([Change how users sign in](/docs/guides/login-config))."},
 	"release.revoked": {description: "A release was revoked."},
 
-	"application.created": {description: "An application was created, through the API or by the release build " +
-		"that first declared it."},
-	"application.updated": {description: "An application was revised, through the API or by a release build. " +
+	"application.created": {description: "An application was created by the login config change that first " +
+		"declared it."},
+	"application.updated": {description: "An application was revised by a login config change. " +
 		"The payload holds the new " +
 		"revision, the name when it changed, and the clients the revision added."},
-	"application.client_secret.rotated": {description: "A client's secret was replaced: by " +
-		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`), or by a retry " +
-		"of `publishApplication` (`POST /applications`) with the same `Idempotency-Key`, which replaces the secrets of " +
-		"the clients the first request created. The payload holds those clients, the application's newest revision " +
+	"application.client_secret.rotated": {description: "A client's secret was replaced by " +
+		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`). " +
+		"The payload holds the clients, the application's newest revision " +
 		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
 	"idp.created": {description: "An identity provider (IdP) connection was created."},
@@ -289,8 +289,8 @@ var webhookByEventType = map[string]webhookDoc{
 	"idp.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
 
-	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
-		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
+	"deployment.created": {description: "A login config version went live on the project's origins: " +
+		"`applyLoginConfig` applied it, or `undoLoginConfig` went back to it. One event per change."},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},

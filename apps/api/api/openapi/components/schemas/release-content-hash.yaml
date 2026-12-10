@@ -14,8 +14,8 @@ description: |
 
   To compute it:
 
-  1. Take every resource in the release as the `bundle` of
-     `POST /releases/build` carries it, with `kind` set to `schema`,
+  1. Take every resource the login config pins, as the `set` of
+     `applyLoginConfig` (`PUT /login_config`) carries it, with `kind` set to `schema`,
      `flow_definition`, `branding`, `idp`, `oauth`, `policy` or
      `application`, and `handle` set to the schema's `objectType`, the flow
      definition's `name`, `default` for branding and oauth, the identity

@@ -3,8 +3,7 @@
   "extends": ["//"],
   "tasks": {
     // Turns the committed OpenAPI embed and its error YAML into .generated/,
-    // which lib/openapi.ts and lib/error-reference.ts import, plus the CLI's
-    // command reference (its reference test) and release notes (Changesets).
+    // which lib/openapi.ts and lib/error-reference.ts import.
     // Regenerate the embed (@zitadel/server#generate) before this when the OpenAPI
     // YAML changes.
     //

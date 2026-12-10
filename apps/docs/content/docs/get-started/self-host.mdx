@@ -1,0 +1,35 @@
+---
+title: Run Zitadel yourself
+description: Run the Zitadel server on your machine or your own infrastructure, and connect your agent to it.
+---
+
+The Zitadel server is one binary. It serves the API, the MCP endpoint and the console, and keeps its data in SQLite by default or in Postgres ([Databases](/docs/concepts/databases)). Run it on your machine for development, or on your own infrastructure.
+
+## Run it on your machine
+
+You need Node.js 24 or later. Run the server with OAuth on, so your agent can sign in to it:
+
+```sh
+NEXTGEN_OAUTH_ENABLED=true \
+NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true \
+NEXTGEN_SERVER_DATA_DIR=.zitadel \
+npx @zitadel/server@latest --migrate
+```
+
+`--migrate` brings the database up to date before the server starts. The server listens on `http://localhost:8080` and keeps its data in `.zitadel/`, which does not belong in source control.
+
+Then point your agent at it:
+
+```sh
+claude mcp add --transport http zitadel-local http://localhost:8080/api/v1/mcp
+```
+
+The first sign-in to the MCP server lets you sign up as the server's first person. From there it works as the [Quickstart](/docs/get-started/quickstart) describes.
+
+## The console
+
+The console, at `http://localhost:8080/ui/console/`, is where people sign in, claim a project and consent to what an agent may do, and where they see and revoke what they allowed. Everything else is the agent's, through the MCP server.
+
+## Run it on your infrastructure
+
+The server runs in a container or as a process behind your load balancer, with Postgres for its data. The repository's [operations guide](https://github.com/zitadel/nextgen/tree/main/docs/quick-start) covers Docker Compose, the configuration and the probes (`/livez`, `/readyz`). Setting `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false` starts a bare server without the platform project, which also turns off claiming projects and invitations ([Access and memberships](/docs/concepts/access-and-memberships#project-access)).

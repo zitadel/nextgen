@@ -15,18 +15,6 @@ A PAT belongs to you, not to a project: it reaches every project your account ca
 - **With a console session, a sign-in in the last 15 minutes.** A session that signed in longer ago answers `403` with `tkn.pat_sign_in_required`: sign in again, then create the PAT. An access token with the create scope is not held to this.
 - **A sign-in made with your current password.** After your password is set, neither a session nor an access token from before creates a PAT until you sign in again.
 
-## Create a PAT from the CLI
-
-Sign in once with `zitadel login`. It opens your browser on the server's own sign-in and consent page; tick **create personal access tokens** there, with the scopes the job needs. The CLI keeps the sign-in in its config directory, outside every project, and refreshes it.
-
-```sh
-zitadel login --server "$ZITADEL_URL"
-zitadel personal-access-token create --server "$ZITADEL_URL" --name "Deploy from CI" \
-  --scope project.read --scope deployment.read --expires-in 30
-```
-
-`personal-access-token create` prints the token once. `zitadel personal-access-token list` shows your PATs without their tokens, `zitadel personal-access-token revoke <id>` revokes one, and `zitadel logout` forgets the sign-in on this machine; your PATs keep working until they expire or you revoke them.
-
 ## Create a PAT through the API
 
 Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
@@ -35,7 +23,7 @@ Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) wit
 curl -X POST "$ZITADEL_URL/api/v1/users/me/personal_access_tokens" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Deploy from CI","scopes":["project.read","deployment.read"],"expires_at":"2027-03-02T10:00:00Z"}'
+  -d '{"name":"Nightly report","scopes":["project.read","login_config.read"],"expires_at":"2027-03-02T10:00:00Z"}'
 ```
 
 The response holds the token, `zpat_…`, in `token`. It is shown only once: the server keeps a hash of it. Store it in your CI's secret store.

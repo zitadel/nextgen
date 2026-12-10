@@ -3,10 +3,10 @@ type: object
 description: |
   The branding of the login: logo, theme colors, typography, shape and
   template. It has one shape in two places: the request body of
-  `publishBranding` (`POST /branding`), which publishes it as a new immutable
-  revision, and a read-only copy on flow responses, which carries the
-  revision the request's release pins. Locally it is the `.zitadel/branding/` descriptor
-  that `zitadel deploy` publishes.
+  the `branding` entry of the login config that `applyLoginConfig`
+  (`PUT /login_config`) sets, which stores it as a new immutable revision, and
+  a read-only copy on flow responses, which carries the revision the live
+  login config pins.
 
   Every field is optional. An omitted key uses Zitadel's default, so a
   revision carrying one color is as valid as one carrying the whole object.
@@ -16,8 +16,7 @@ properties:
     type: string
     description: |
       Editor affordance: path or URL of this file's JSON meta-schema, so an
-      editor validates and autocompletes it. The CLI strips it before upload;
-      the platform ignores it.
+      editor validates and autocompletes it. The server ignores it.
   layout:
     type: string
     enum: [centered, split]
@@ -28,15 +27,14 @@ properties:
       changes nothing on screen. It is not an appearance control, and not a
       design catalog.
 
-      To switch designs, run `zitadel branding eject --design <name>` instead
-      of editing this field. The ejectable designs (`centered`, `minimal`) ship
-      as templates and both carry `centered`. `split` appears on revisions
-      published from the earlier split designs.
+      To switch designs, set `liquid_template` to another starter design
+      instead of editing this field. The starter designs (`centered`,
+      `minimal`) ship as templates in `@zitadel/config` and both carry
+      `centered`. `split` appears on revisions stored from the earlier split
+      designs.
     default: centered
   liquid_template:
     type: string
-    # A `.zitadel/branding/branding.json` file may hold `{ "$file": "./login.liquid" }`
-    # here instead; the CLI inlines the file before publishing.
     x-local: file
     maxLength: 131072
     description: |
