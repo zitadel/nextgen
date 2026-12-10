@@ -8,6 +8,7 @@
     "flows",
     "authentication-attempts",
     "sessions",
+    "decisions",
     "---Login config---",
     "login-config",
     "variables",
