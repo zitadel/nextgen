@@ -46884,6 +46884,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/devmsg-not_found"
                 },
                 {
@@ -46907,6 +46910,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "devmsg.not_found": "#/components/schemas/devmsg-not_found",
                   "devmsg.permission_denied": "#/components/schemas/devmsg-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -46922,6 +46926,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "devmsg.not_found": {
                 "$ref": "#/components/examples/devmsg-not_found"
