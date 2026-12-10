@@ -251,6 +251,8 @@ async function setup(): Promise<void> {
     SHOP_URL: shopUrl,
     ZITADEL_URL: zitadelUrl,
     NEXT_PUBLIC_ZITADEL_PROJECT_ID: projectId,
+    // The sdk-next proxy adds it to the widget's session exchange, which answers 401 without it.
+    ZITADEL_PROJECT_SECRET: secret,
     SHOP_WEB_CLIENT_ID: clients.web.id,
     SHOP_WEB_CLIENT_SECRET: clients.web.secret,
     SHOP_SUPPORT_AGENT_CLIENT_ID: clients.supportAgent.id,
