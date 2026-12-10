@@ -237,9 +237,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(reporter.Shutdown)
 
+	// Sentry takes no OTLP metrics, so the reporter carries them, but only
+	// while no exporter does: one backend gets each point once.
 	var metricReaders []sdkmetric.Reader
-	if reader := reporter.MetricReader(); reader != nil {
-		metricReaders = append(metricReaders, reader)
+	if !cfg.Instrumentation.Metric.Exporter.ExportsMetrics() {
+		if reader := reporter.MetricReader(); reader != nil {
+			metricReaders = append(metricReaders, reader)
+		}
 	}
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,

@@ -613,7 +613,8 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // The cron job is the only caller of the audit event purge in the cloud, so
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
-// another service would answer 404.
+// another service would answer 404. The database metrics cron is the cloud
+// functions' own, under their `/cloud/` prefix.
 func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -633,13 +634,19 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
+	require.Len(t, config.Crons, 3)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
 	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
 	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute, one point per series")
 
-	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+	for path, want := range map[string]string{
+		audit.RetentionTriggerPath:        "server",
+		jobs.TriggerPath:                  "server",
+		"/cloud/cron/planetscale-metrics": "cloud-functions",
+	} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
@@ -657,7 +664,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
+		assert.Equal(t, want, service, "the first rewrite that matches %s", path)
 	}
 }
 

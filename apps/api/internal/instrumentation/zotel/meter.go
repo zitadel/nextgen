@@ -182,6 +182,30 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	return meterProvider, nil
 }
 
+// ExportsMetrics reports whether cfg sends the meter provider's metrics
+// anywhere: any type but none, and auto only while the OTEL environment
+// names a metrics exporter (see metrics).
+func (cfg ExporterConfig) ExportsMetrics() bool {
+	switch cfg.Type {
+	case ExporterTypeUnspecified, ExporterTypeNone:
+		return false
+	case ExporterTypeAuto:
+		return autoMetricsConfigured() && os.Getenv("OTEL_METRICS_EXPORTER") != "none"
+	default:
+		return true
+	}
+}
+
+// autoMetricsConfigured is the guard of the auto exporter type: whether the
+// environment intentionally configures OTEL metric export.
+func autoMetricsConfigured() bool {
+	return os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != ""
+}
+
 func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err error) {
 	switch cfg.Type {
 	case ExporterTypeAuto:
@@ -198,11 +222,7 @@ func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err 
 		// cover every possible OTLP env var (e.g. OTEL_EXPORTER_OTLP_HEADERS or
 		// OTEL_EXPORTER_OTLP_CERTIFICATE on their own), but those vars are
 		// meaningless without an endpoint or exporter type being set too.
-		if os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != "" {
+		if autoMetricsConfigured() {
 			var reader sdkmetric.Reader
 			reader, err = autoexport.NewMetricReader(ctx)
 			if err == nil && !autoexport.IsNoneMetricReader(reader) {

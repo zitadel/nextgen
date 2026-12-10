@@ -347,14 +347,16 @@ was written in. Its release is `instrumentation.service_version`. Spans and
 logs are not sent this way; export them over OTLP, which Sentry also accepts
 for traces and logs.
 
-Sentry takes no OTLP metrics, so with a DSN the server also sends the points
-of the instruments under [Metrics](#metrics) to Sentry Metrics through its SDK,
+Sentry takes no OTLP metrics, so with a DSN and no metric exporter
+(`instrumentation.metric.exporter`) the server sends the points of the
+instruments under [Metrics](#metrics) to Sentry Metrics through its SDK,
 every `metric_interval`: a counter as the count it added since the last
 export, an up-down counter or gauge as its current value, and a histogram as
 one distribution sample per value at the middle of the value's bucket (at
 most 20 per series and export; past that the buckets are scaled down). One
 export sends at most 900 points, what the SDK buffers. The attributes are the
-ones the views keep, and `instrumentation.metric.drop` applies too.
+ones the views keep, and `instrumentation.metric.drop` applies too. With a
+metric exporter set, the metrics go there instead, and Sentry gets none.
 
 ## Tracing
 
