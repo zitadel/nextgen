@@ -112,7 +112,7 @@ func (f *fakeAPI) errorf(w http.ResponseWriter, status int, code, message string
 func (f *fakeAPI) step(w http.ResponseWriter, status int, step string) {
 	f.cookie = fmt.Sprintf("sealed-%d", f.seq.Add(1))
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Add("Set-Cookie", FlowCookie+"="+f.cookie+"; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict")
+	w.Header().Add("Set-Cookie", FlowCookieName("flow_1")+"="+f.cookie+"; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict")
 	w.WriteHeader(status)
 	handoff := ""
 	if step == completeStep {
@@ -122,7 +122,7 @@ func (f *fakeAPI) step(w http.ResponseWriter, status int, step string) {
 }
 
 func (f *fakeAPI) requireCookie(w http.ResponseWriter, r *http.Request) {
-	cookies := r.CookiesNamed(FlowCookie)
+	cookies := r.CookiesNamed(FlowCookieName("flow_1"))
 	require.Len(f.t, cookies, 1, "exactly one flow cookie per request")
 	require.Equal(f.t, f.cookie, cookies[0].Value, "the last rotated cookie wins")
 }
@@ -141,6 +141,7 @@ func TestFlow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "identifier", res.Step.Name)
 	assert.Equal(t, "sealed-1", flow.Cookie)
+	assert.Equal(t, FlowCookieName("flow_1"), flow.CookieName, "the cookie is named after its flow")
 	assert.Equal(t, 600, flow.CookieMaxAge)
 
 	res, err = flow.Submit(ctx, res.ID, "submit", map[string]string{"email": "a@example.com"})
@@ -232,9 +233,9 @@ func TestConfigValidate(t *testing.T) {
 }
 
 func TestCookieMaxAge(t *testing.T) {
-	assert.Equal(t, 600, cookieMaxAge("_zflow=v; Max-Age=600; Path=/"))
-	assert.Equal(t, 0, cookieMaxAge("_zflow=v; Path=/"))
-	assert.Equal(t, 0, cookieMaxAge("_zflow=v; Max-Age=-1"))
+	assert.Equal(t, 600, cookieMaxAge("_zflow_flow_1=v; Max-Age=600; Path=/"))
+	assert.Equal(t, 0, cookieMaxAge("_zflow_flow_1=v; Path=/"))
+	assert.Equal(t, 0, cookieMaxAge("_zflow_flow_1=v; Max-Age=-1"))
 	expires := time.Now().Add(90 * time.Second).UTC().Format(http.TimeFormat)
 	assert.InDelta(t, 90, cookieMaxAge("s=v; Expires="+expires), 2, "Expires alone becomes the Max-Age it amounts to")
 }

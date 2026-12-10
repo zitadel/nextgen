@@ -34,9 +34,14 @@
       "outputs": [],
       "command": ["go", "test", "-count=1", "-timeout", "5m", "./..."],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
-      // api/client_test.go holds PathPrefix to the spec's servers URL, a file
+      // api/client_test.go holds PathPrefix to the spec's servers URL, and
+      // login/pow_test.go solves the sign-up gate's reference vectors: files
       // outside the module that Go's result cache does not see (-count=1).
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/api/api/openapi/openapi-spec.yaml"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api/api/openapi/openapi-spec.yaml",
+        "$TURBO_ROOT$/docs/design/flowengine/testdata/pow-v1-vectors.json"
+      ]
     }
   }
 }
