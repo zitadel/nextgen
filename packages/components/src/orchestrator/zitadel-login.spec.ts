@@ -575,12 +575,16 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
   describe("a code challenge", () => {
     /** Serves a step whose `check` action carries a TOTP code challenge, and records submits. */
-    function serveCodeStep(): Array<Record<string, unknown>> {
+    function serveCodeStep(primary = true): Array<Record<string, unknown>> {
       const step: CreateFlow201["step"] = {
         name: "totp",
         texts: { title_key: "totp.title" },
         fields: [],
-        actions: [{ name: "check", kind: "totp", text_key: "totp.action.check", primary: true }],
+        actions: [
+          primary
+            ? { name: "check", kind: "totp", text_key: "totp.action.check", primary: true }
+            : { name: "check", kind: "totp", text_key: "totp.action.check" },
+        ],
         gates: {},
         challenge: {
           method: "totp",
@@ -641,6 +645,35 @@ describe("<zitadel-login> against the typed Flow API", () => {
           proof: { code: "123456" },
         },
       });
+    });
+
+    it("sends the code from Enter when the code's action is not the primary one", async () => {
+      const submits = serveCodeStep(false);
+      const { element, code } = await mountCode();
+      const button = element.shadowRoot?.querySelector('zl-button[action="check"]');
+      expect(button?.getAttribute("hierarchy")).toBe("secondary");
+      expect(button?.getAttribute("label")).toBe("Verify");
+      code.formValue = "654321";
+      const input = code.shadowRoot?.querySelector("input") as HTMLInputElement;
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+      );
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]).toMatchObject({
+        action: "check",
+        challenge_response: { challenge_id: "ch_totp", method: "totp", proof: { code: "654321" } },
+      });
+    });
+
+    it("says the code is missing instead of asking for a new one", async () => {
+      const submits = serveCodeStep();
+      const { element } = await mountCode();
+      submit(element, "check");
+      await waitFor(() => element.shadowRoot?.querySelector("[data-zl-step-error]"));
+      expect(element.shadowRoot?.querySelector("[data-zl-step-error]")?.textContent).toContain(
+        "Enter the code to continue.",
+      );
+      expect(submits).toEqual([]);
     });
 
     it("asks for a new code with the action and no proof", async () => {

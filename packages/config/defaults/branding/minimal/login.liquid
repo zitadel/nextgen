@@ -217,7 +217,7 @@
           block
           action="{{ a.name }}"
           data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
+          {% if code_challenge and a.kind == challenge.method %}label="{{ 'code.action.verify' | t }}"{% else %}label="{{ a.text_key | t }}"{% endif %}
           {% if loading and pending_action == a.name %}loading{% endif %}
         ></zl-button>
       {% endunless %}

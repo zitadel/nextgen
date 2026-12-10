@@ -248,6 +248,20 @@ export const it: Locale = {
   "error.passkey_failed": "Qualcosa è andato storto. Riprova.",
   "error.passkey_invalid": "Non è stato possibile verificare questa passkey. Riprova.",
 
+  // --- Steps of the email flows the login config skill teaches ---
+  "verify.title": "Verifica la tua email",
+  "verify.description": "Abbiamo inviato un codice al tuo indirizzo email.",
+  "verify.action.verify": "Verifica",
+  "forgot.title": "Reimposta la password",
+  "forgot.description": "Inserisci la tua email. Se appartiene a un account, ti inviamo un codice.",
+  "forgot.action.send": "Invia codice",
+  "totp.title": "Codice dell'app di autenticazione",
+  "totp.description": "Apri la tua app di autenticazione e inserisci il codice che mostra.",
+  "totp.action.check": "Verifica",
+  "new_password.title": "Scegli una nuova password",
+  "new_password.description": "Una volta salvata, hai effettuato l'accesso.",
+  "new_password.action.submit": "Salva password",
+
   // --- One-time codes (email_code, totp) ---
   "code.label": "Codice",
   "code.help.email_code":
@@ -257,6 +271,7 @@ export const it: Locale = {
   "code.resend_wait": "Nuovo codice tra {seconds} s",
   "code.action.verify": "Verifica",
   "error.code_invalid": "Il codice non è corretto. Controllalo e riprova.",
+  "error.code_required": "Inserisci il codice per continuare.",
   "error.code_expired": "Il codice è scaduto. Richiedine uno nuovo.",
   "error.totp_required": "Inserisci il codice della tua app di autenticazione per continuare.",
   "error.recovery_required":

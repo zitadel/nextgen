@@ -270,6 +270,20 @@ export const en: Record<string, string> = {
   "error.passkey_failed": "Something went wrong. Please try again.",
   "error.passkey_invalid": "This passkey could not be verified. Please try again.",
 
+  // --- Steps of the email flows the login config skill teaches ---
+  "verify.title": "Verify your email",
+  "verify.description": "We sent a code to your email address.",
+  "verify.action.verify": "Verify",
+  "forgot.title": "Reset your password",
+  "forgot.description": "Enter your email. If it belongs to an account, we send you a code.",
+  "forgot.action.send": "Send code",
+  "totp.title": "Enter your authenticator code",
+  "totp.description": "Open your authenticator app and enter the code it shows.",
+  "totp.action.check": "Verify",
+  "new_password.title": "Choose a new password",
+  "new_password.description": "Once it is saved, you are signed in.",
+  "new_password.action.submit": "Save password",
+
   // --- One-time codes (email_code, totp) ---
   "code.label": "Code",
   "code.help.email_code": "Enter the code we emailed you. It is valid for 10 minutes.",
@@ -278,6 +292,7 @@ export const en: Record<string, string> = {
   "code.resend_wait": "New code in {seconds} s",
   "code.action.verify": "Verify",
   "error.code_invalid": "That code is not right. Please check it and try again.",
+  "error.code_required": "Enter the code to continue.",
   "error.code_expired": "This code has expired. Please ask for a new one.",
   "error.totp_required": "Enter the code from your authenticator app to continue.",
   "error.recovery_required":

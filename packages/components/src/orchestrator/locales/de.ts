@@ -253,6 +253,21 @@ export const de: Locale = {
   "error.passkey_invalid":
     "Dieser Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.",
 
+  // --- Steps of the email flows the login config skill teaches ---
+  "verify.title": "Bestätige deine E-Mail-Adresse",
+  "verify.description": "Wir haben dir einen Code an deine E-Mail-Adresse geschickt.",
+  "verify.action.verify": "Bestätigen",
+  "forgot.title": "Passwort zurücksetzen",
+  "forgot.description":
+    "Gib deine E-Mail-Adresse ein. Gehört sie zu einem Konto, schicken wir dir einen Code.",
+  "forgot.action.send": "Code senden",
+  "totp.title": "Code aus der Authenticator-App",
+  "totp.description": "Öffne deine Authenticator-App und gib den angezeigten Code ein.",
+  "totp.action.check": "Bestätigen",
+  "new_password.title": "Neues Passwort wählen",
+  "new_password.description": "Sobald es gespeichert ist, bist du angemeldet.",
+  "new_password.action.submit": "Passwort speichern",
+
   // --- One-time codes (email_code, totp) ---
   "code.label": "Code",
   "code.help.email_code":
@@ -262,6 +277,7 @@ export const de: Locale = {
   "code.resend_wait": "Neuer Code in {seconds} s",
   "code.action.verify": "Bestätigen",
   "error.code_invalid": "Dieser Code stimmt nicht. Bitte prüfe ihn und versuche es erneut.",
+  "error.code_required": "Gib den Code ein, um fortzufahren.",
   "error.code_expired": "Dieser Code ist abgelaufen. Bitte fordere einen neuen an.",
   "error.totp_required": "Gib den Code aus deiner Authenticator-App ein, um fortzufahren.",
   "error.recovery_required":

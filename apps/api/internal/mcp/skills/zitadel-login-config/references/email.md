@@ -90,3 +90,10 @@ flowchart TD
   `error.recovery_required`.
 - Start the flow with `purpose: "recovery"` and link to it from the sign-in
   page as "Forgot password?".
+- Keep the step and action names above (`verify`/`verify`, `forgot`/`send`,
+  `totp`/`check`, `new_password`/`submit`): the login component ships their
+  titles, descriptions and buttons in en/de/it. Any other name shows raw keys
+  such as `<step>.title` until the app passes them in the login component's
+  `locales`.
+- Mark the code action `primary: true` when the step has no other action; it
+  is labelled "Verify" on the code step either way.

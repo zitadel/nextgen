@@ -31,8 +31,9 @@ export type ZlCodeResendDetail = { name: string; action: string };
  * Non-digits are dropped as they are typed and the value stops at `digits`.
  *
  * The value is a secret, so the atom emits nothing that carries it beyond the
- * widget: Enter submits the enclosing form (or emits `zl-submit` without a
- * value), and the orchestrator reads the code off the atom when it submits.
+ * widget: Enter emits `zl-submit` for `action` without the value (with no
+ * `action`, it submits the enclosing form), and the orchestrator reads the
+ * code off the atom when it submits.
  *
  * With `resend-label` the atom offers a new code. `resend-after` (seconds)
  * holds the offer back, counting down in `resend-wait-label`, where `{seconds}`
@@ -204,10 +205,11 @@ export class ZlCode extends FormAtom {
     if (event.key !== "Enter" || event.isComposing) return;
     if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
     event.preventDefault();
-    // Inside a form, Enter submits it as a field's does, so the orchestrator's
-    // one submit path runs; alone, the atom asks for its action.
+    // The code belongs to the action that issued it, which need not be the
+    // step's primary one: Enter asks for that action. Without one, Enter
+    // submits the enclosing form as a field's does.
     const form = this.internals.form;
-    if (form) {
+    if (!this.action && form) {
       HTMLFormElement.prototype.requestSubmit.call(form);
       return;
     }
