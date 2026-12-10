@@ -2,7 +2,7 @@ module github.com/zitadel/nextgen/tools/oidc-mock
 
 go 1.26.0
 
-require github.com/zitadel/oidc/v3 v3.52.0
+require github.com/zitadel/oidc/v3 v3.53.0
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.4 // indirect
@@ -26,5 +26,5 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
