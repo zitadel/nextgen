@@ -500,10 +500,9 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).
 //
-// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-// `oauth_settings.write`.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // PUT /login_config
 func (s *Server) handleApplyLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5316,8 +5315,12 @@ func (s *Server) handleDeleteUserRequest(args [1]string, argsEscaped bool, w htt
 
 // handleDeleteVariableRequest handles deleteVariable operation.
 //
-// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-// keep the values they froze. Each kind removed records a `variable.removed` event.
+// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+// records a `variable.removed` event.
+//
+// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+// without the reference first.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -6806,6 +6809,198 @@ func (s *Server) handleGetBrandingRequest(args [1]string, argsEscaped bool, w ht
 	}
 
 	if err := encodeGetBrandingResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetDecisionRequest handles getDecision operation.
+//
+// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
+//
+// GET /decisions/{decision_id}
+func (s *Server) handleGetDecisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getDecision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/decisions/{decision_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetDecisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetDecisionOperation,
+			ID:   "getDecision",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityClientBasic(ctx, GetDecisionOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "ClientBasic",
+					Err:              err,
+				}
+				defer recordError("Security:ClientBasic", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeGetDecisionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetDecisionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetDecisionOperation,
+			OperationSummary: "Read a decision",
+			OperationID:      "getDecision",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "decision_id",
+					In:   "path",
+				}: params.DecisionID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetDecisionParams
+			Response = GetDecisionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetDecisionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetDecision(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetDecision(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetDecisionResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -19573,6 +19768,422 @@ func (s *Server) handleRemoveProjectOriginRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleReportOutcomeRequest handles reportOutcome operation.
+//
+// Records whether an action that a decision allowed succeeded or failed.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
+//
+// POST /decisions/{decision_id}/outcome
+func (s *Server) handleReportOutcomeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("reportOutcome"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/decisions/{decision_id}/outcome"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ReportOutcomeOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ReportOutcomeOperation,
+			ID:   "reportOutcome",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityClientBasic(ctx, ReportOutcomeOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "ClientBasic",
+					Err:              err,
+				}
+				defer recordError("Security:ClientBasic", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeReportOutcomeParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeReportOutcomeRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ReportOutcomeRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ReportOutcomeOperation,
+			OperationSummary: "Report how an allowed action ended",
+			OperationID:      "reportOutcome",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "decision_id",
+					In:   "path",
+				}: params.DecisionID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ReportOutcomeRequest
+			Params   = ReportOutcomeParams
+			Response = ReportOutcomeRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackReportOutcomeParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ReportOutcome(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ReportOutcome(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeReportOutcomeResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRequestDecisionRequest handles requestDecision operation.
+//
+// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+//
+// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+// Zitadel's, not what the API claims.
+//
+// The action's `rules` decide in order, and the first that matches wins:
+//
+//   - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+//     `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+//   - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+//     whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+//     with `reason` `no_rule`.
+//   - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+//     the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+//
+// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+// action, a token for another API, or a context that does not fit the action answers `400` with code
+// `dec.invalid`.
+//
+// POST /decisions
+func (s *Server) handleRequestDecisionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("requestDecision"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/decisions"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), RequestDecisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestDecisionOperation,
+			ID:   "requestDecision",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityClientBasic(ctx, RequestDecisionOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "ClientBasic",
+					Err:              err,
+				}
+				defer recordError("Security:ClientBasic", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestDecisionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RequestDecisionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestDecisionOperation,
+			OperationSummary: "Ask whether an action may run",
+			OperationID:      "requestDecision",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *RequestDecisionRequest
+			Params   = struct{}
+			Response = RequestDecisionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RequestDecision(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RequestDecision(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRequestDecisionResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRevokeDelegationRequest handles revokeDelegation operation.
 //
 // Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
@@ -21961,7 +22572,12 @@ func (s *Server) handleSetUserPasswordRequest(args [1]string, argsEscaped bool, 
 // handleSetVariablesRequest handles setVariables operation.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-// in the body are untouched. Existing deployments keep the values they froze.
+// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+// read where a request uses it, so a new secret value applies at once.
+//
+// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+// them. Apply a login config without the reference first.
 //
 // A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 // under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -22408,9 +23024,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 //
 // Pass `expected_version` to undo only while the version you read is live.
 //
-// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // POST /login_config/undo
 func (s *Server) handleUndoLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

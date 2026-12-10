@@ -13,6 +13,12 @@ import (
 
 // SecurityHandler is handler for security parameters.
 type SecurityHandler interface {
+	// HandleClientBasic handles clientBasic security.
+	// HTTP Basic authentication as one of an API's clients: the client's `client_id` as the user name and
+	// its client secret as the password, as at the token endpoint. The client must be listed in the API's
+	// `clients` in the application document. A wrong or unknown client answers `401` with code
+	// `dec.client_unauthorized`.
+	HandleClientBasic(ctx context.Context, operationName OperationName, t ClientBasic) (context.Context, error)
 	// HandleOAuth2 handles oauth2 security.
 	HandleOAuth2(ctx context.Context, operationName OperationName, t OAuth2) (context.Context, error)
 	// HandleSessionCookie handles sessionCookie security.
@@ -50,6 +56,34 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 	return "", false
 }
 
+// operationRolesClientBasic is a private map storing roles per operation.
+var operationRolesClientBasic = map[string][]string{
+	GetDecisionOperation:     []string{},
+	ReportOutcomeOperation:   []string{},
+	RequestDecisionOperation: []string{},
+}
+
+// GetRolesForClientBasic returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForClientBasic(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForClientBasic(operation string) []string {
+	roles, ok := operationRolesClientBasic[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
 	AcceptInvitationOperation: []string{
@@ -59,8 +93,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"origin.write",
 	},
 	ApplyLoginConfigOperation: []string{
-		"release.write",
-		"deployment.write",
+		"login_config.write",
 	},
 	CancelInvitationOperation: []string{
 		"grant.delete",
@@ -162,7 +195,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"grant.read",
 	},
 	GetLoginConfigOperation: []string{
-		"release.read",
+		"login_config.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -331,8 +364,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"variable.write",
 	},
 	UndoLoginConfigOperation: []string{
-		"release.write",
-		"deployment.write",
+		"login_config.write",
 	},
 	UpdateMyUserOperation: []string{
 		"user.write",
@@ -472,6 +504,27 @@ func GetRolesForSessionCookie(operation string) []string {
 	result := make([]string, len(roles))
 	copy(result, roles)
 	return result
+}
+
+func (s *Server) securityClientBasic(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
+	var t ClientBasic
+	if _, ok := findAuthorization(req.Header, "Basic"); !ok {
+		return ctx, false, nil
+	}
+	username, password, ok := req.BasicAuth()
+	if !ok {
+		return nil, false, errors.New("invalid basic auth")
+	}
+	t.Username = username
+	t.Password = password
+	t.Roles = operationRolesClientBasic[operationName]
+	rctx, err := s.sec.HandleClientBasic(ctx, operationName, t)
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil, false, nil
+	} else if err != nil {
+		return nil, false, err
+	}
+	return rctx, true, err
 }
 
 func (s *Server) securityOAuth2(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {

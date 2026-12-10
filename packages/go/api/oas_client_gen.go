@@ -83,10 +83,9 @@ type Invoker interface {
 	// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 	// (`POST /login_config/undo`).
 	//
-	// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-	// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-	// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-	// `oauth_settings.write`.
+	// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+	// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+	// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
@@ -587,8 +586,12 @@ type Invoker interface {
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
 	// DeleteVariable invokes deleteVariable operation.
 	//
-	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-	// keep the values they froze. Each kind removed records a `variable.removed` event.
+	// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+	// records a `variable.removed` event.
+	//
+	// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+	// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+	// without the reference first.
 	//
 	// A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 	// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -696,6 +699,17 @@ type Invoker interface {
 	//
 	// GET /branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetDecision invokes getDecision operation.
+	//
+	// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+	//
+	// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+	// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+	// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+	// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
+	//
+	// GET /decisions/{decision_id}
+	GetDecision(ctx context.Context, params GetDecisionParams) (GetDecisionRes, error)
 	// GetDelegation invokes getDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1483,6 +1497,45 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/origins/remove
 	RemoveProjectOrigin(ctx context.Context, request *RemoveProjectOriginReq, params RemoveProjectOriginParams) (RemoveProjectOriginRes, error)
+	// ReportOutcome invokes reportOutcome operation.
+	//
+	// Records whether an action that a decision allowed succeeded or failed.
+	//
+	// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+	// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+	// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+	// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+	// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
+	//
+	// POST /decisions/{decision_id}/outcome
+	ReportOutcome(ctx context.Context, request *ReportOutcomeRequest, params ReportOutcomeParams) (ReportOutcomeRes, error)
+	// RequestDecision invokes requestDecision operation.
+	//
+	// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+	//
+	// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+	// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+	// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+	// Zitadel's, not what the API claims.
+	//
+	// The action's `rules` decide in order, and the first that matches wins:
+	//
+	//  - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+	//    `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+	//  - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+	//    whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+	//    with `reason` `no_rule`.
+	//  - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+	//    the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+	//
+	// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+	// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+	// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+	// action, a token for another API, or a context that does not fit the action answers `400` with code
+	// `dec.invalid`.
+	//
+	// POST /decisions
+	RequestDecision(ctx context.Context, request *RequestDecisionRequest) (RequestDecisionRes, error)
 	// RevokeDelegation invokes revokeDelegation operation.
 	//
 	// Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
@@ -1750,7 +1803,12 @@ type Invoker interface {
 	// SetVariables invokes setVariables operation.
 	//
 	// Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-	// in the body are untouched. Existing deployments keep the values they froze.
+	// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+	// read where a request uses it, so a new secret value applies at once.
+	//
+	// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+	// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+	// them. Apply a login config without the reference first.
 	//
 	// A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 	// under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -1841,9 +1899,9 @@ type Invoker interface {
 	//
 	// Pass `expected_version` to undo only while the version you read is live.
 	//
-	// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-	// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+	// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+	// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+	// `application.write`, `policy.write` and `oauth_settings.write`.
 	//
 	// POST /login_config/undo
 	UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)
@@ -2314,10 +2372,9 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).
 //
-// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-// `oauth_settings.write`.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // PUT /login_config
 func (c *Client) ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error) {
@@ -5948,8 +6005,12 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 
 // DeleteVariable invokes deleteVariable operation.
 //
-// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-// keep the values they froze. Each kind removed records a `variable.removed` event.
+// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+// records a `variable.removed` event.
+//
+// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+// without the reference first.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -7100,6 +7161,145 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetDecision invokes getDecision operation.
+//
+// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
+//
+// GET /decisions/{decision_id}
+func (c *Client) GetDecision(ctx context.Context, params GetDecisionParams) (GetDecisionRes, error) {
+	res, err := c.sendGetDecision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetDecision(ctx context.Context, params GetDecisionParams) (res GetDecisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getDecision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/decisions/{decision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetDecisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/decisions/"
+	{
+		// Encode "decision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "decision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.DecisionID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, GetDecisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetDecisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17857,6 +18057,305 @@ func (c *Client) sendRemoveProjectOrigin(ctx context.Context, request *RemovePro
 	return result, nil
 }
 
+// ReportOutcome invokes reportOutcome operation.
+//
+// Records whether an action that a decision allowed succeeded or failed.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
+//
+// POST /decisions/{decision_id}/outcome
+func (c *Client) ReportOutcome(ctx context.Context, request *ReportOutcomeRequest, params ReportOutcomeParams) (ReportOutcomeRes, error) {
+	res, err := c.sendReportOutcome(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendReportOutcome(ctx context.Context, request *ReportOutcomeRequest, params ReportOutcomeParams) (res ReportOutcomeRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("reportOutcome"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/decisions/{decision_id}/outcome"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ReportOutcomeOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/decisions/"
+	{
+		// Encode "decision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "decision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.DecisionID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/outcome"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeReportOutcomeRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, ReportOutcomeOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeReportOutcomeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RequestDecision invokes requestDecision operation.
+//
+// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+//
+// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+// Zitadel's, not what the API claims.
+//
+// The action's `rules` decide in order, and the first that matches wins:
+//
+//   - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+//     `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+//   - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+//     whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+//     with `reason` `no_rule`.
+//   - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+//     the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+//
+// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+// action, a token for another API, or a context that does not fit the action answers `400` with code
+// `dec.invalid`.
+//
+// POST /decisions
+func (c *Client) RequestDecision(ctx context.Context, request *RequestDecisionRequest) (RequestDecisionRes, error) {
+	res, err := c.sendRequestDecision(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendRequestDecision(ctx context.Context, request *RequestDecisionRequest) (res RequestDecisionRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("requestDecision"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/decisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RequestDecisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/decisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeRequestDecisionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, RequestDecisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRequestDecisionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // RevokeDelegation invokes revokeDelegation operation.
 //
 // Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
@@ -19701,7 +20200,12 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 // SetVariables invokes setVariables operation.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-// in the body are untouched. Existing deployments keep the values they froze.
+// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+// read where a request uses it, so a new secret value applies at once.
+//
+// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+// them. Apply a login config without the reference first.
 //
 // A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 // under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -20071,9 +20575,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 //
 // Pass `expected_version` to undo only while the version you read is live.
 //
-// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // POST /login_config/undo
 func (c *Client) UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error) {

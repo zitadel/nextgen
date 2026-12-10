@@ -204,6 +204,149 @@ func TestDeclaredApplication(t *testing.T) {
 	})
 }
 
+// TestDeclaredApplicationSecretIsReadLive: a client secret is the variable's
+// value now, not the one its login config version froze. setVariables
+// rotates it at once, and an undo never brings the replaced secret back.
+func TestDeclaredApplicationSecretIsReadLive(t *testing.T) {
+	t.Parallel()
+	f := newAppConfigFixture(t)
+	applications := harness.EnsureApplicationService(t)
+	setSecret := func(t *testing.T, value string) {
+		t.Helper()
+		f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+			"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+				Value:  api.NewStringVariableScalar(value),
+				Secret: true,
+			}),
+		})
+	}
+	authenticates := func(t *testing.T, deploymentID, secret string) error {
+		t.Helper()
+		_, err := applications.AuthenticateClient(f.servedBy(t, deploymentID), f.project, "", "shop-web", secret)
+		return err
+	}
+
+	setSecret(t, "old-secret")
+	_, first := f.applied(t, f.apply(t, shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))), "shop")
+	require.NoError(t, authenticates(t, first, "old-secret"))
+
+	setSecret(t, "new-secret")
+	t.Run("a rotation applies to the running version at once", func(t *testing.T) {
+		require.NoError(t, authenticates(t, first, "new-secret"))
+		assert.ErrorIs(t, authenticates(t, first, "old-secret"), domain.ErrApplicationClientSecretInvalid())
+	})
+
+	moved := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))
+	moved.Clients[0].RedirectUris = []string{"https://shop.example.com/auth/callback"}
+	f.applied(t, f.apply(t, moved), "shop")
+
+	t.Run("an undo keeps the current secret", func(t *testing.T) {
+		resp, err := f.client.UndoLoginConfig(t.Context(), api.OptUndoLoginConfigReq{}, api.UndoLoginConfigParams{ProjectID: api.ProjectID(f.project)})
+		require.NoError(t, err)
+		require.IsType(t, &api.LoginConfig{}, resp, helpers.MustMarshal(t, resp))
+		live, err := harness.EnsureLiveConfigService(t).Live(t.Context(), f.project)
+		require.NoError(t, err)
+		require.NotNil(t, live.Deployment)
+		served, err := applications.ServedClient(f.servedBy(t, live.Deployment.ID), f.project, "shop-web")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://web.example.com/callback"}, served.Document.RedirectURIs, "the undo went back to the first version")
+
+		require.NoError(t, authenticates(t, live.Deployment.ID, "new-secret"))
+		assert.ErrorIs(t, authenticates(t, live.Deployment.ID, "old-secret"), domain.ErrApplicationClientSecretInvalid())
+	})
+}
+
+// TestSecretTheLiveConfigNamesIsKept: the live config reads a secret on
+// every use, so removing it, emptying it or making it plain while a client
+// names it is refused with the clients that name it. Rotating it is not, and
+// once a config without the reference is applied the secret can go.
+func TestSecretTheLiveConfigNamesIsKept(t *testing.T) {
+	t.Parallel()
+	f := newAppConfigFixture(t)
+	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+		"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+			Value:  api.NewStringVariableScalar("s3cr3t"),
+			Secret: true,
+		}),
+	})
+	f.applied(t, f.apply(t, shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))), "shop")
+
+	inUse := func(t *testing.T, resp any) {
+		t.Helper()
+		var body struct {
+			Code    string `json:"code"`
+			Details struct {
+				Details struct {
+					Names   []string         `json:"names"`
+					Clients []map[string]any `json:"clients"`
+				} `json:"details"`
+			} `json:"details"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(helpers.MustMarshal(t, resp)), &body), helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrVariableInUse().Code, body.Code, helpers.MustMarshal(t, resp))
+		assert.Equal(t, []string{"SHOP_WEB_SECRET"}, body.Details.Details.Names)
+		assert.Equal(t, []map[string]any{{"variable": "SHOP_WEB_SECRET", "application": "shop", "client_id": "shop-web"}}, body.Details.Details.Clients)
+	}
+	set := func(t *testing.T, body api.UpdateVariablesRequest) api.SetVariablesRes {
+		t.Helper()
+		res, err := f.client.SetVariables(t.Context(), body, api.SetVariablesParams{ProjectID: api.ProjectID(f.project)})
+		require.NoError(t, err)
+		return res
+	}
+	remove := func(t *testing.T) api.DeleteVariableRes {
+		t.Helper()
+		res, err := f.client.DeleteVariable(t.Context(), api.DeleteVariableParams{ProjectID: api.ProjectID(f.project), VariableName: "SHOP_WEB_SECRET"})
+		require.NoError(t, err)
+		return res
+	}
+
+	t.Run("deleteVariable is refused", func(t *testing.T) {
+		res := remove(t)
+		require.IsType(t, &api.DeleteVariableErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusConflict, res.(*api.DeleteVariableErrorResponseStatusCode).StatusCode)
+		inUse(t, res.(*api.DeleteVariableErrorResponseStatusCode).Response)
+	})
+	t.Run("setVariables may not remove it or make it plain", func(t *testing.T) {
+		for name, body := range map[string]api.UpdateVariablesRequest{
+			"removed": {"SHOP_WEB_SECRET": api.NewNullVariableInput(struct{}{})},
+			"plain":   {"SHOP_WEB_SECRET": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("visible"))},
+		} {
+			res := set(t, body)
+			require.IsType(t, &api.SetVariablesErrorResponseStatusCode{}, res, "%s: %s", name, helpers.MustMarshal(t, res))
+			assert.Equal(t, http.StatusConflict, res.(*api.SetVariablesErrorResponseStatusCode).StatusCode, name)
+			inUse(t, res.(*api.SetVariablesErrorResponseStatusCode).Response)
+		}
+	})
+	t.Run("a rotation is not refused", func(t *testing.T) {
+		res := set(t, api.UpdateVariablesRequest{
+			"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+				Value:  api.NewStringVariableScalar("rotated"),
+				Secret: true,
+			}),
+		})
+		require.IsType(t, &api.VariablesByKind{}, res, helpers.MustMarshal(t, res))
+	})
+	t.Run("without the reference in the live config it can go", func(t *testing.T) {
+		f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+			"BLOG_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+				Value:  api.NewStringVariableScalar("blog"),
+				Secret: true,
+			}),
+		})
+		// A login config never holds nothing, so the shop goes as the blog comes.
+		resp, err := f.client.ApplyLoginConfig(t.Context(), &api.ApplyLoginConfigRequest{
+			Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{Applications: []api.Application{
+				{Slug: "blog", Name: "Blog", Clients: []api.ApplicationClient{declaredClient("web", "blog-web", "BLOG_WEB_SECRET")}},
+			}}),
+			Remove: []api.ApplyLoginConfigRequestRemoveItem{{Kind: api.ReleasePointerKindApplication, Handle: "shop"}},
+		}, api.ApplyLoginConfigParams{ProjectID: api.ProjectID(f.project)})
+		require.NoError(t, err)
+		require.IsType(t, &api.LoginConfig{}, resp, helpers.MustMarshal(t, resp))
+		res := remove(t)
+		require.IsType(t, &api.DeleteVariableNoContent{}, res, helpers.MustMarshal(t, res))
+	})
+}
+
 // TestDeclaredApplicationDeployVariables covers which variables a declared
 // application needs to go live: only its clients' secrets, each stored as a
 // secret holding a non-empty string.

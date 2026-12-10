@@ -151,21 +151,30 @@ func plainVariable(ctx context.Context, variables VariableService, projectID, de
 	return value, nil
 }
 
-// secretVariable is the decrypted string of a secret variable. A missing
+// secretVariable is the decrypted string of a secret variable, read live
+// rather than from the set the deployment froze: setVariables rotates a
+// secret at once, and an undo never brings a replaced one back. A missing
 // name or a plain value returns an empty string. A decrypt failure is
 // [domain.ErrFailedToDecryptVariable], as [VariableService.GetDecryptedVariables]
 // reports one.
-func secretVariable(ctx context.Context, variables VariableService, decrypter crypto.Decrypter, projectID, deploymentID, name string) (string, error) {
-	variable, err := ssoVariable(ctx, variables, projectID, deploymentID, name)
-	if err != nil || variable == nil || !variable.IsSecret {
+func secretVariable(ctx context.Context, variables VariableService, projectID, deploymentID, name string) (string, error) {
+	if deploymentID == "" {
+		return "", domain.ErrReleaseNotDeployed(nil)
+	}
+	// Every deployment serves the primary kind: previews are gone.
+	kind := domain.DeploymentOriginKindPrimary
+	read, err := variables.GetDecryptedVariables(ctx, domain.VariableOwner{ProjectID: projectID}, &kind, name)
+	if err != nil {
 		return "", err
 	}
-	plain, err := variable.GetDecryptedValue(decrypter)
-	if err != nil {
-		return "", domain.ErrFailedToDecryptVariable(err).WithDetails(map[string]any{"name": name})
+	for _, variable := range read {
+		if variable.Name != name || !variable.IsSecret {
+			continue
+		}
+		value, _ := variable.Value.(string)
+		return value, nil
 	}
-	value, _ := plain.(string)
-	return value, nil
+	return "", nil
 }
 
 // sealedDeploymentID is the deployment the request sealed, empty when the

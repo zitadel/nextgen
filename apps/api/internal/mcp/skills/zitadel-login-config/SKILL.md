@@ -138,3 +138,5 @@ action and transition from the login step, and the register steps. The
 project's users are then only those you create with `createUser`.
 
 Google or a company IdP: `references/sso.md`.
+
+Decide what an agent or a client may do through an API: `references/decisions.md`.

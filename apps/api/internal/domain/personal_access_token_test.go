@@ -17,7 +17,7 @@ func patInput(now time.Time, scopes ...string) NewPersonalAccessTokenInput {
 		Name:      "Deploy from CI",
 		Scopes:    scopes,
 		ExpiresAt: now.Add(30 * 24 * time.Hour),
-		Allowed:   []string{"deployment.read", "project.read", "user.read", "personal_access_token.read"},
+		Allowed:   []string{"login_config.read", "project.read", "user.read", "personal_access_token.read"},
 	}
 }
 
@@ -25,7 +25,7 @@ func TestNewPersonalAccessToken(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 
-	input := patInput(now, "project.read", "deployment.read", "project.read")
+	input := patInput(now, "project.read", "login_config.read", "project.read")
 	input.Name = "  Deploy from CI "
 	input.ClientID = "client_cli"
 	tok, secret, err := NewPersonalAccessToken(input, now)
@@ -34,7 +34,7 @@ func TestNewPersonalAccessToken(t *testing.T) {
 	assert.Equal(t, "user_1", tok.UserID)
 	assert.Equal(t, TokenTypePersonalAccessToken, tok.Type)
 	assert.Equal(t, "Deploy from CI", tok.Name)
-	assert.Equal(t, []string{"deployment.read", "project.read"}, tok.Scope, "scopes are deduplicated and sorted")
+	assert.Equal(t, []string{"login_config.read", "project.read"}, tok.Scope, "scopes are deduplicated and sorted")
 	assert.Equal(t, "client_cli", tok.ClientID)
 	require.NotNil(t, tok.ExpiresAt)
 	assert.True(t, tok.ExpiresAt.Equal(now.Add(30*24*time.Hour)))

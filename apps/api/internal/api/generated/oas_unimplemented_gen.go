@@ -73,10 +73,9 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).
 //
-// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-// `oauth_settings.write`.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // PUT /login_config
 func (UnimplementedHandler) ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (r ApplyLoginConfigRes, _ error) {
@@ -643,8 +642,12 @@ func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserPar
 
 // DeleteVariable implements deleteVariable operation.
 //
-// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-// keep the values they froze. Each kind removed records a `variable.removed` event.
+// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+// records a `variable.removed` event.
+//
+// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+// without the reference first.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -770,6 +773,20 @@ func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAt
 //
 // GET /branding/{branding_id}
 func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingParams) (r GetBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetDecision implements getDecision operation.
+//
+// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
+//
+// GET /decisions/{decision_id}
+func (UnimplementedHandler) GetDecision(ctx context.Context, params GetDecisionParams) (r GetDecisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1740,6 +1757,51 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 	return r, ht.ErrNotImplemented
 }
 
+// ReportOutcome implements reportOutcome operation.
+//
+// Records whether an action that a decision allowed succeeded or failed.
+//
+// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
+//
+// POST /decisions/{decision_id}/outcome
+func (UnimplementedHandler) ReportOutcome(ctx context.Context, req *ReportOutcomeRequest, params ReportOutcomeParams) (r ReportOutcomeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RequestDecision implements requestDecision operation.
+//
+// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+//
+// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+// Zitadel's, not what the API claims.
+//
+// The action's `rules` decide in order, and the first that matches wins:
+//
+//   - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+//     `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+//   - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+//     whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+//     with `reason` `no_rule`.
+//   - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+//     the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+//
+// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+// action, a token for another API, or a context that does not fit the action answers `400` with code
+// `dec.invalid`.
+//
+// POST /decisions
+func (UnimplementedHandler) RequestDecision(ctx context.Context, req *RequestDecisionRequest) (r RequestDecisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RevokeDelegation implements revokeDelegation operation.
 //
 // Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
@@ -2040,7 +2102,12 @@ func (UnimplementedHandler) SetUserPassword(ctx context.Context, req *SetUserPas
 // SetVariables implements setVariables operation.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-// in the body are untouched. Existing deployments keep the values they froze.
+// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+// read where a request uses it, so a new secret value applies at once.
+//
+// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+// them. Apply a login config without the reference first.
 //
 // A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 // under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -2137,9 +2204,9 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 //
 // Pass `expected_version` to undo only while the version you read is live.
 //
-// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // POST /login_config/undo
 func (UnimplementedHandler) UndoLoginConfig(ctx context.Context, req OptUndoLoginConfigReq, params UndoLoginConfigParams) (r UndoLoginConfigRes, _ error) {

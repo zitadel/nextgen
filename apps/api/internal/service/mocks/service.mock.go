@@ -867,6 +867,44 @@ func (c *MockAllStatementsCreateApplicationSecretVariableCall) DoAndReturn(f fun
 	return c
 }
 
+// CreateApprovalAnswer mocks base method.
+func (m *MockAllStatements) CreateApprovalAnswer(ctx context.Context, answer *domain.ApprovalAnswer) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateApprovalAnswer", ctx, answer)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateApprovalAnswer indicates an expected call of CreateApprovalAnswer.
+func (mr *MockAllStatementsMockRecorder) CreateApprovalAnswer(ctx, answer any) *MockAllStatementsCreateApprovalAnswerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateApprovalAnswer", reflect.TypeOf((*MockAllStatements)(nil).CreateApprovalAnswer), ctx, answer)
+	return &MockAllStatementsCreateApprovalAnswerCall{Call: call}
+}
+
+// MockAllStatementsCreateApprovalAnswerCall wrap *gomock.Call
+type MockAllStatementsCreateApprovalAnswerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateApprovalAnswerCall) Return(arg0 error) *MockAllStatementsCreateApprovalAnswerCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateApprovalAnswerCall) Do(f func(context.Context, *domain.ApprovalAnswer) error) *MockAllStatementsCreateApprovalAnswerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateApprovalAnswerCall) DoAndReturn(f func(context.Context, *domain.ApprovalAnswer) error) *MockAllStatementsCreateApprovalAnswerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateAuthAttempt mocks base method.
 func (m *MockAllStatements) CreateAuthAttempt(ctx context.Context, entity *domain.AuthAttempt) error {
 	m.ctrl.T.Helper()
@@ -1053,6 +1091,44 @@ func (c *MockAllStatementsCreateChallengeCall) Do(f func(context.Context, *domai
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsCreateChallengeCall) DoAndReturn(f func(context.Context, *domain.ClaimChallenge) error) *MockAllStatementsCreateChallengeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CreateDecision mocks base method.
+func (m *MockAllStatements) CreateDecision(ctx context.Context, decision *domain.Decision) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDecision", ctx, decision)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateDecision indicates an expected call of CreateDecision.
+func (mr *MockAllStatementsMockRecorder) CreateDecision(ctx, decision any) *MockAllStatementsCreateDecisionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDecision", reflect.TypeOf((*MockAllStatements)(nil).CreateDecision), ctx, decision)
+	return &MockAllStatementsCreateDecisionCall{Call: call}
+}
+
+// MockAllStatementsCreateDecisionCall wrap *gomock.Call
+type MockAllStatementsCreateDecisionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateDecisionCall) Return(arg0 error) *MockAllStatementsCreateDecisionCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateDecisionCall) Do(f func(context.Context, *domain.Decision) error) *MockAllStatementsCreateDecisionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateDecisionCall) DoAndReturn(f func(context.Context, *domain.Decision) error) *MockAllStatementsCreateDecisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4171,6 +4247,84 @@ func (c *MockAllStatementsGetConsentCall) DoAndReturn(f func(context.Context, st
 	return c
 }
 
+// GetDecision mocks base method.
+func (m *MockAllStatements) GetDecision(ctx context.Context, id string) (*domain.Decision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDecision", ctx, id)
+	ret0, _ := ret[0].(*domain.Decision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDecision indicates an expected call of GetDecision.
+func (mr *MockAllStatementsMockRecorder) GetDecision(ctx, id any) *MockAllStatementsGetDecisionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDecision", reflect.TypeOf((*MockAllStatements)(nil).GetDecision), ctx, id)
+	return &MockAllStatementsGetDecisionCall{Call: call}
+}
+
+// MockAllStatementsGetDecisionCall wrap *gomock.Call
+type MockAllStatementsGetDecisionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetDecisionCall) Return(arg0 *domain.Decision, arg1 error) *MockAllStatementsGetDecisionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetDecisionCall) Do(f func(context.Context, string) (*domain.Decision, error)) *MockAllStatementsGetDecisionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetDecisionCall) DoAndReturn(f func(context.Context, string) (*domain.Decision, error)) *MockAllStatementsGetDecisionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetDecisionByApproval mocks base method.
+func (m *MockAllStatements) GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDecisionByApproval", ctx, approvalID)
+	ret0, _ := ret[0].(*domain.Decision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDecisionByApproval indicates an expected call of GetDecisionByApproval.
+func (mr *MockAllStatementsMockRecorder) GetDecisionByApproval(ctx, approvalID any) *MockAllStatementsGetDecisionByApprovalCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDecisionByApproval", reflect.TypeOf((*MockAllStatements)(nil).GetDecisionByApproval), ctx, approvalID)
+	return &MockAllStatementsGetDecisionByApprovalCall{Call: call}
+}
+
+// MockAllStatementsGetDecisionByApprovalCall wrap *gomock.Call
+type MockAllStatementsGetDecisionByApprovalCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetDecisionByApprovalCall) Return(arg0 *domain.Decision, arg1 error) *MockAllStatementsGetDecisionByApprovalCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetDecisionByApprovalCall) Do(f func(context.Context, string) (*domain.Decision, error)) *MockAllStatementsGetDecisionByApprovalCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetDecisionByApprovalCall) DoAndReturn(f func(context.Context, string) (*domain.Decision, error)) *MockAllStatementsGetDecisionByApprovalCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetDelegation mocks base method.
 func (m *MockAllStatements) GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error) {
 	m.ctrl.T.Helper()
@@ -6858,6 +7012,45 @@ func (c *MockAllStatementsListApplicationsCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// ListApprovalAnswers mocks base method.
+func (m *MockAllStatements) ListApprovalAnswers(ctx context.Context, projectID, approvalID string) ([]*domain.ApprovalAnswer, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListApprovalAnswers", ctx, projectID, approvalID)
+	ret0, _ := ret[0].([]*domain.ApprovalAnswer)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListApprovalAnswers indicates an expected call of ListApprovalAnswers.
+func (mr *MockAllStatementsMockRecorder) ListApprovalAnswers(ctx, projectID, approvalID any) *MockAllStatementsListApprovalAnswersCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListApprovalAnswers", reflect.TypeOf((*MockAllStatements)(nil).ListApprovalAnswers), ctx, projectID, approvalID)
+	return &MockAllStatementsListApprovalAnswersCall{Call: call}
+}
+
+// MockAllStatementsListApprovalAnswersCall wrap *gomock.Call
+type MockAllStatementsListApprovalAnswersCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListApprovalAnswersCall) Return(arg0 []*domain.ApprovalAnswer, arg1 error) *MockAllStatementsListApprovalAnswersCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListApprovalAnswersCall) Do(f func(context.Context, string, string) ([]*domain.ApprovalAnswer, error)) *MockAllStatementsListApprovalAnswersCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListApprovalAnswersCall) DoAndReturn(f func(context.Context, string, string) ([]*domain.ApprovalAnswer, error)) *MockAllStatementsListApprovalAnswersCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListAuthorizedProjects mocks base method.
 func (m *MockAllStatements) ListAuthorizedProjects(ctx context.Context, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
 	m.ctrl.T.Helper()
@@ -7517,6 +7710,45 @@ func (c *MockAllStatementsListJSONSchemasCall) Do(f func(context.Context, *datab
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListJSONSchemasCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.JSONSchemaField], service.JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)) *MockAllStatementsListJSONSchemasCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListLapsedDecisions mocks base method.
+func (m *MockAllStatements) ListLapsedDecisions(ctx context.Context, status domain.DecisionStatus, now time.Time, limit int) ([]*domain.Decision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListLapsedDecisions", ctx, status, now, limit)
+	ret0, _ := ret[0].([]*domain.Decision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListLapsedDecisions indicates an expected call of ListLapsedDecisions.
+func (mr *MockAllStatementsMockRecorder) ListLapsedDecisions(ctx, status, now, limit any) *MockAllStatementsListLapsedDecisionsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListLapsedDecisions", reflect.TypeOf((*MockAllStatements)(nil).ListLapsedDecisions), ctx, status, now, limit)
+	return &MockAllStatementsListLapsedDecisionsCall{Call: call}
+}
+
+// MockAllStatementsListLapsedDecisionsCall wrap *gomock.Call
+type MockAllStatementsListLapsedDecisionsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListLapsedDecisionsCall) Return(arg0 []*domain.Decision, arg1 error) *MockAllStatementsListLapsedDecisionsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListLapsedDecisionsCall) Do(f func(context.Context, domain.DecisionStatus, time.Time, int) ([]*domain.Decision, error)) *MockAllStatementsListLapsedDecisionsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListLapsedDecisionsCall) DoAndReturn(f func(context.Context, domain.DecisionStatus, time.Time, int) ([]*domain.Decision, error)) *MockAllStatementsListLapsedDecisionsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -10108,6 +10340,44 @@ func (c *MockAllStatementsTakeCall) Do(f func(context.Context, int, string, time
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockAllStatementsTakeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UpdateDecision mocks base method.
+func (m *MockAllStatements) UpdateDecision(ctx context.Context, decision *domain.Decision, from domain.DecisionStatus, fromApproval domain.ApprovalStatus) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateDecision", ctx, decision, from, fromApproval)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateDecision indicates an expected call of UpdateDecision.
+func (mr *MockAllStatementsMockRecorder) UpdateDecision(ctx, decision, from, fromApproval any) *MockAllStatementsUpdateDecisionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateDecision", reflect.TypeOf((*MockAllStatements)(nil).UpdateDecision), ctx, decision, from, fromApproval)
+	return &MockAllStatementsUpdateDecisionCall{Call: call}
+}
+
+// MockAllStatementsUpdateDecisionCall wrap *gomock.Call
+type MockAllStatementsUpdateDecisionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUpdateDecisionCall) Return(arg0 error) *MockAllStatementsUpdateDecisionCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUpdateDecisionCall) Do(f func(context.Context, *domain.Decision, domain.DecisionStatus, domain.ApprovalStatus) error) *MockAllStatementsUpdateDecisionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUpdateDecisionCall) DoAndReturn(f func(context.Context, *domain.Decision, domain.DecisionStatus, domain.ApprovalStatus) error) *MockAllStatementsUpdateDecisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

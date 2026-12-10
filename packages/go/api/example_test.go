@@ -24,6 +24,11 @@ func (projectSecret) SessionCookie(context.Context, api.OperationName) (api.Sess
 	return api.SessionCookie{}, ogenerrors.ErrSkipClientSecurity
 }
 
+// ClientBasic is skipped too: it is for an API's backend asking for decisions.
+func (projectSecret) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
+	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+}
+
 // The README's example: a client on a deployment's origin, authenticated
 // with a project secret, reading one project. The deployment here is a test
 // server answering that one operation, so the example runs offline.

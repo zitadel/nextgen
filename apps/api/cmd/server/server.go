@@ -839,6 +839,24 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
 		}
 	}
+	// decisions.lapse records an outcome nobody reported as unknown and
+	// expires unanswered approvals; it always runs.
+	lapse := service.NewDecisionsLapse(pool)
+	if err := engine.RegisterWorker("decisions-lapse", service.JobNameDecisionsLapse, func(ctx context.Context, _ jobs.Work) error {
+		return lapse.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setLapse := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameDecisionsLapse, service.DecisionsLapsePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setLapse(ctx); err != nil {
+		slog.Warn("jobs: could not SetPeriodic decisions.lapse; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setLapse)
+	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {
 		return engine, nil
@@ -874,13 +892,13 @@ func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, se
 		}
 		err := set(ctx)
 		if err == nil {
-			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			slog.Info("jobs: SetPeriodic succeeded after retry")
 			return
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		slog.Warn("jobs: SetPeriodic retry failed", slogctx.Err(err))
 		if backoff < maxBackoff {
 			backoff *= 2
 			if backoff > maxBackoff {

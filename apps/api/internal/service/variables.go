@@ -247,6 +247,19 @@ func (s *variableService) StoreDeploymentVariableSet(ctx context.Context, stmts 
 	return stmts.LinkDeploymentVariableSet(ctx, projectID, deploymentID, set.Hash)
 }
 
+// touchesPrimary is whether a write for kind lands in the primary kind, the
+// one the live login config reads: without a kind it lands in both.
+func touchesPrimary(kind *domain.DeploymentOriginKind) bool {
+	return kind == nil || *kind == domain.DeploymentOriginKindPrimary
+}
+
+// isNonEmptySecretString is whether set keeps its name a secret a client can
+// authenticate with: a secret holding a non-empty string.
+func isNonEmptySecretString(set VariableToSet) bool {
+	value, ok := set.Value.(string)
+	return set.IsSecret && ok && value != ""
+}
+
 // variableRemoval addresses one row a batch removes.
 type variableRemoval struct {
 	name string
@@ -279,7 +292,13 @@ func (s *variableService) SetVariables(ctx context.Context, owner domain.Variabl
 	var varsToWrite []*domain.Variable
 	var removals []variableRemoval
 	var writtenKinds []domain.DeploymentOriginKind
+	// The names the batch removes from primary, empties there or makes plain:
+	// the ones the live login config may not name as a secret.
+	var weakened []string
 	for _, varToSet := range variablesToSet {
+		if touchesPrimary(kind) && !isNonEmptySecretString(varToSet) {
+			weakened = append(weakened, varToSet.Name)
+		}
 		if varToSet.Value == nil {
 			for _, kind := range selectedKinds(kind) {
 				removals = append(removals, variableRemoval{name: varToSet.Name, kind: kind})
@@ -313,6 +332,9 @@ func (s *variableService) SetVariables(ctx context.Context, owner domain.Variabl
 	// the write leaves behind.
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
+		if err := refuseRemovingLiveSecrets(ctx, stmts, owner.ProjectID, weakened); err != nil {
+			return err
+		}
 		sizesBefore, err := measureVariableSets(ctx, stmts, owner, writtenKinds)
 		if err != nil {
 			return err
@@ -424,6 +446,11 @@ func (s *variableService) DeleteVariable(ctx context.Context, owner domain.Varia
 	kinds := selectedKinds(kind)
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
+		if touchesPrimary(kind) {
+			if err := refuseRemovingLiveSecrets(ctx, stmts, owner.ProjectID, []string{name}); err != nil {
+				return err
+			}
+		}
 		// Without a kind the name is gone from both kinds afterwards, and it
 		// is "not found" only when neither held it: a row for one kind alone
 		// is a variable the caller can see and remove.

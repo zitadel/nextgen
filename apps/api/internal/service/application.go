@@ -906,7 +906,7 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 		if !ok {
 			return nil, domain.ErrApplicationClientSecretInvalid()
 		}
-		want, err := secretVariable(ctx, s.variables, decrypterOfWritingKey(ctx, s.keys), projectID, cmp.Or(sealedDeploymentID(ctx), deploymentID), name)
+		want, err := secretVariable(ctx, s.variables, projectID, cmp.Or(sealedDeploymentID(ctx), deploymentID), name)
 		if err != nil {
 			return nil, err
 		}

@@ -11,6 +11,7 @@ content:
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../components/schemas/errors/var-in_use.yaml'
         - $ref: '../../../components/schemas/errors/var-not_found.yaml'
         - $ref: '../../../components/schemas/errors/var-permission_denied.yaml'
       discriminator:
@@ -23,6 +24,7 @@ content:
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
+          var.in_use: '../../../components/schemas/errors/var-in_use.yaml'
           var.not_found: '../../../components/schemas/errors/var-not_found.yaml'
           var.permission_denied: '../../../components/schemas/errors/var-permission_denied.yaml'
     examples:
@@ -40,6 +42,8 @@ content:
         $ref: '../../../components/examples/errors/req-invalid.yaml'
       unavailable:
         $ref: '../../../components/examples/errors/unavailable.yaml'
+      var.in_use:
+        $ref: '../../../components/examples/errors/var-in_use.yaml'
       var.not_found:
         $ref: '../../../components/examples/errors/var-not_found.yaml'
       var.permission_denied:

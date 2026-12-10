@@ -94,6 +94,10 @@
       "description": "Invitations are 72-hour links that grant a project role (or, later, a team\nrole) to whoever redeems them. These operations create, list, read and\ncancel invitations, and look up, accept or decline one by its token.\n"
     },
     {
+      "name": "Decisions",
+      "description": "Decisions answer an API that asks whether its caller may run a risky\naction: allow, deny, or ask a person first. The API declares its\nactions and their rules in the application document; these operations\nask, read a decision, and report how the action ended.\n"
+    },
+    {
       "name": "Events",
       "description": "Events are the project's audit trail: identity, session, admin and entity\nevents. These operations list and read them; filter the list by `category`\nor `event_type`. An event's `event_type` selects its typed payload.\n"
     },
@@ -2026,7 +2030,7 @@
                     "name": "Deploy from CI",
                     "scopes": [
                       "project.read",
-                      "deployment.read"
+                      "login_config.read"
                     ],
                     "expires_at": "2027-03-02T10:00:00Z"
                   }
@@ -7687,7 +7691,7 @@
         "security": [
           {
             "oauth2": [
-              "release.read"
+              "login_config.read"
             ]
           },
           {
@@ -7721,15 +7725,14 @@
         "x-zitadel-agent-schema": "shallow",
         "x-zitadel-agent-note": "Read skill://zitadel-login-config/SKILL.md first; it holds each kind's fields and worked examples. Send only what changes; it is live on return.",
         "summary": "Apply a change to the login config",
-        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
+        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`login_config.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write",
-              "deployment.write"
+              "login_config.write"
             ]
           }
         ],
@@ -7798,15 +7801,14 @@
         "operationId": "undoLoginConfig",
         "x-zitadel-surface": "runtime",
         "summary": "Undo the last login config change",
-        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
+        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`login_config.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write",
-              "deployment.write"
+              "login_config.write"
             ]
           }
         ],
@@ -8194,6 +8196,129 @@
           },
           "default": {
             "$ref": "#/components/responses/deleteGrant-error-response"
+          }
+        }
+      }
+    },
+    "/decisions": {
+      "post": {
+        "operationId": "requestDecision",
+        "x-zitadel-surface": "runtime",
+        "summary": "Ask whether an action may run",
+        "description": "Decides whether the caller of an API may run one of the API's actions, and records the answer.\n\nThe API's backend calls it before a risky action, such as a refund, with\nHTTP Basic authentication as one of the API's `clients`. It sends the\naccess token it received, and Zitadel verifies that token itself: the\ncaller chain in the decision (`user_id`, `client_id`, `act`,\n`delegation_id`) is Zitadel's, not what the API claims.\n\nThe action's `rules` decide in order, and the first that matches wins:\n\n- `allow`: run the action once before `expires_at` (5 minutes), then\n  report how it ended with `reportOutcome`\n  (`POST /decisions/{decision_id}/outcome`).\n- `deny`: final. A token without the action's `scope` is denied with\n  `reason` `scope`, a caller whose delegation was revoked or expired with\n  `reason` `delegation`, and a call no rule matches with `reason`\n  `no_rule`.\n- `ask`: an approval is open until `expires_at` (24 hours). Send a person\n  to `approval.url`; read the decision with `getDecision`\n  (`GET /decisions/{decision_id}`) until its `status` is `allowed`.\n\nEvery answer writes an `authz.decision.allowed`, `authz.decision.denied`\nor `authz.decision.asked` event, with the application revision whose\nrules decided. A token Zitadel did not issue, or whose session, grant or\ndelegation ended, answers `400` with code `dec.token_invalid`; an\nunknown API or action, a token for another API, or a context that does\nnot fit the action answers `400` with code `dec.invalid`.\n",
+        "tags": [
+          "Decisions"
+        ],
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/request-decision-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/decision"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/requestDecision-error-response"
+          }
+        }
+      }
+    },
+    "/decisions/{decision_id}": {
+      "get": {
+        "operationId": "getDecision",
+        "x-zitadel-surface": "runtime",
+        "summary": "Read a decision",
+        "description": "Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.\n\nCall it with HTTP Basic authentication as one of the API's `clients`.\nPoll it while `status` is `pending`: once the approval is granted the\ndecision is `allowed` with a new `expires_at` 5 minutes ahead, and the\nAPI may act once. An approval that is declined or runs out reads\n`declined` or `expired`. An allowed decision no outcome was reported for\nreads `unknown` once it expires.\n",
+        "tags": [
+          "Decisions"
+        ],
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/decision-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/decision"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getDecision-error-response"
+          }
+        }
+      }
+    },
+    "/decisions/{decision_id}/outcome": {
+      "post": {
+        "operationId": "reportOutcome",
+        "x-zitadel-surface": "runtime",
+        "summary": "Report how an allowed action ended",
+        "description": "Records whether an action that a decision allowed succeeded or failed.\n\nCall it with HTTP Basic authentication as one of the API's `clients`,\nafter running the action that `requestDecision` (`POST /decisions`)\nallowed. It is accepted once, while the decision's `status` is `allowed`\nand before its `expires_at`, and answers `409` with code `dec.conflict`\notherwise. It writes an `authz.outcome.reported` event. An allowed\ndecision without an outcome when it expires becomes `unknown`, with an\n`authz.outcome.unknown` event: a gap shows up, it is not silence.\n",
+        "tags": [
+          "Decisions"
+        ],
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/decision-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/report-outcome-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decision, with the outcome as its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/decision"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/reportOutcome-error-response"
           }
         }
       }
@@ -9498,7 +9623,7 @@
         "x-zitadel-cli": "variable set",
         "x-zitadel-takes-secret": true,
         "summary": "Set a project's variables",
-        "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. Existing\ndeployments keep the values they froze.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
+        "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. A plain value\nreaches the login config with its next change; a secret is read where a\nrequest uses it, so a new secret value applies at once.\n\nA secret the live login config names as a client secret cannot be removed,\nemptied or made plain here: that answers `409` with `var.in_use`, whose\ndetails list the names and the clients that name them. Apply a login\nconfig without the reference first.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
         "tags": [
           "Variables"
         ],
@@ -9608,7 +9733,7 @@
         "operationId": "deleteVariable",
         "x-zitadel-cli": "variable rm",
         "summary": "Delete a variable by name",
-        "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Existing deployments keep the values they froze. Each kind removed\nrecords a `variable.removed` event.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
+        "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Each kind removed records a `variable.removed` event.\n\nA secret the live login config names as a client secret cannot be\ndeleted: that answers `409` with `var.in_use`, whose details list the\nnames and the clients that name them. Apply a login config without the\nreference first.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
         "tags": [
           "Variables"
         ],
@@ -10222,6 +10347,122 @@
         }
       }
     },
+    "authz.approval.closed": {
+      "post": {
+        "operationId": "authzApprovalClosed",
+        "summary": "authz.approval.closed",
+        "description": "An approval ended: granted once enough people approved, declined, or\nexpired unanswered.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-approval-closed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.decision.allowed": {
+      "post": {
+        "operationId": "authzDecisionAllowed",
+        "summary": "authz.decision.allowed",
+        "description": "An API asked whether an action may run, and the rules of its application\nrevision allowed it. The `entity_id` is the decision; `correlation_id`\ncarries it too, so the outcome joins the decision. The API reports the\noutcome before the decision expires, else `authz.outcome.unknown`\nfollows.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-decision-allowed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.decision.asked": {
+      "post": {
+        "operationId": "authzDecisionAsked",
+        "summary": "authz.decision.asked",
+        "description": "An API asked whether an action may run and a rule wants people to\napprove it first. The payload names the approval and how many approvals\nit needs.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-decision-asked-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.decision.denied": {
+      "post": {
+        "operationId": "authzDecisionDenied",
+        "summary": "authz.decision.denied",
+        "description": "An API asked whether an action may run and it may not: a rule denied it,\nno rule matched, the token lacks the action's scope, or the delegation\nbehind the token ended. The payload's `reason` says which.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-decision-denied-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "authz.delegation.created": {
       "post": {
         "operationId": "authzDelegationCreated",
@@ -10295,6 +10536,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/authz-granted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.outcome.reported": {
+      "post": {
+        "operationId": "authzOutcomeReported",
+        "summary": "authz.outcome.reported",
+        "description": "The API reported what happened to an allowed action: it succeeded or\nfailed.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-outcome-reported-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.outcome.unknown": {
+      "post": {
+        "operationId": "authzOutcomeUnknown",
+        "summary": "authz.outcome.unknown",
+        "description": "An allowed decision expired and the API reported no outcome, so nobody\nknows whether the action ran. The server writes it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-outcome-unknown-event"
               }
             }
           }
@@ -11652,17 +11951,15 @@
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
-              "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
+              "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
               "idp.write": "Permission to create and revise identity provider connections",
               "application.read": "Permission to read applications",
-              "application.write": "Permission to create and revise applications, registered or through a release",
-              "release.read": "Permission to read project configuration releases",
-              "release.write": "Permission to create and revoke project configuration releases",
-              "deployment.read": "Permission to read deployments",
-              "deployment.write": "Permission to create deployments (deploy, roll back) and to end a preview early",
+              "application.write": "Permission to create and revise applications through the login config",
+              "login_config.read": "Permission to read the project's login config",
+              "login_config.write": "Permission to change the project's login config and undo a change",
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
@@ -11719,17 +12016,15 @@
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
-              "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
+              "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
               "idp.write": "Permission to create and revise identity provider connections",
               "application.read": "Permission to read applications",
-              "application.write": "Permission to create and revise applications, registered or through a release",
-              "release.read": "Permission to read project configuration releases",
-              "release.write": "Permission to create and revoke project configuration releases",
-              "deployment.read": "Permission to read deployments",
-              "deployment.write": "Permission to create deployments (deploy, roll back) and to end a preview early",
+              "application.write": "Permission to create and revise applications through the login config",
+              "login_config.read": "Permission to read the project's login config",
+              "login_config.write": "Permission to change the project's login config and undo a change",
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
@@ -11766,6 +12061,11 @@
         "in": "cookie",
         "name": "__Host-zitadel_session",
         "description": "The session cookie issued at session creation or superseding handoff exchange.\n\nA browser holds it as `__Host-zitadel_session`, with `Secure`. Over plain\nhttp to a loopback host (`localhost`, `127.0.0.1`, `::1`) the server sets it\nas `zitadel_session` instead, without `Secure` or the prefix, so that Safari\nkeeps it, and accepts that name there too; `__Host-zitadel_session` takes\nprecedence. A program sends `__Host-zitadel_session` over any transport.\n\nA missing or invalid cookie yields `401` with code `auth.unauthorized` and the message\n`Missing or invalid session token.`\n\nCross-site request forgery (CSRF) protection: a state-changing request that\nthis cookie authenticates must come from the same origin. A cross-site\nbrowser request is refused with `403` and code `auth.csrf_invalid`. Every\nsuch request must also send the session's token from `GET /sessions/me/csrf`\nin the `X-Zitadel-CSRF` header, or it answers the same `403`. The only\nexceptions are the `POST …/query` reads and `POST /invitations/lookup`,\nwhich need no token. Safe methods (`GET`) are not checked. A request a\nproject secret authenticates is not affected.\n"
+      },
+      "clientBasic": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "HTTP Basic authentication as one of an API's clients: the client's\n`client_id` as the user name and its client secret as the password, as at\nthe token endpoint. The client must be listed in the API's `clients` in the\napplication document. A wrong or unknown client answers `401` with code\n`dec.client_unauthorized`.\n"
       }
     },
     "schemas": {
@@ -13352,7 +13652,7 @@
             },
             "example": [
               "project.read",
-              "deployment.read"
+              "login_config.read"
             ]
           },
           "created_at": {
@@ -13437,7 +13737,7 @@
             },
             "example": [
               "project.read",
-              "deployment.read"
+              "login_config.read"
             ]
           },
           "expires_at": {
@@ -22501,6 +22801,272 @@
           }
         }
       },
+      "request-decision-request": {
+        "type": "object",
+        "description": "What the API asks: the caller's token as the API received it, the action\nand its context.\n",
+        "required": [
+          "token",
+          "api",
+          "action"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The access token the API received from its caller. Zitadel verifies it\nitself, so the caller in the decision is Zitadel's word, not the API's.\n"
+          },
+          "api": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The API's `identifier`. It must equal the token's `aud`.",
+            "example": "https://shop.example/mcp"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The name of one of the API's `actions`.",
+            "example": "refund.create"
+          },
+          "context": {
+            "type": "object",
+            "description": "The values the action declares in its `context`, each a string, number\nor boolean as declared. An undeclared key or a value of the wrong type\nanswers `400` with code `dec.invalid`.\n",
+            "additionalProperties": true,
+            "example": {
+              "amount": 600,
+              "currency": "USD",
+              "order_id": "ord_42"
+            }
+          },
+          "resource": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Optional and opaque, such as `order:ord_42`; recorded with the decision.",
+            "example": "order:ord_42"
+          }
+        }
+      },
+      "dec-client_unauthorized": {
+        "description": "Decision: authenticate as one of the API's clients with HTTP Basic\n\nError code: dec.client_unauthorized\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.client_unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dec-token_invalid": {
+        "description": "Decision: the token is not valid\n\nError code: dec.token_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.token_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "decision-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision`\n(`POST /decisions`) returns.\n",
+        "example": "dec_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "decision-caller": {
+        "type": "object",
+        "description": "Who the decision was asked for, as Zitadel verified it from the token.",
+        "required": [
+          "client_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "The user acted for; absent for an agent acting as itself.",
+            "example": "user_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Who acts.",
+            "example": "client_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "act": {
+            "type": "object",
+            "description": "The token's `act` claim, nested as issued; absent when nobody acts for the user.",
+            "additionalProperties": true
+          },
+          "delegation_id": {
+            "type": "string",
+            "description": "The delegation the caller acts under.",
+            "example": "dlg_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          }
+        }
+      },
+      "decision-approval": {
+        "type": "object",
+        "description": "The approval a rule that asks opens; present only for `ask`.",
+        "required": [
+          "approval_id",
+          "url",
+          "required",
+          "given"
+        ],
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "description": "The approval ID (`apv_<opaque>`).",
+            "example": "apv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The approval page on Zitadel, where an approver signs in and answers."
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many people must approve."
+          },
+          "given": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many have approved so far."
+          }
+        }
+      },
+      "decision": {
+        "type": "object",
+        "description": "A decision Zitadel gave about one action, and where it stands.\n",
+        "required": [
+          "decision_id",
+          "decision",
+          "reason",
+          "status",
+          "expires_at",
+          "caller"
+        ],
+        "properties": {
+          "decision_id": {
+            "$ref": "#/components/schemas/decision-id"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny",
+              "ask"
+            ],
+            "description": "`allow`: the API may run the action once, before `expires_at`, and then\nreports its outcome with `reportOutcome`. `deny`: final. `ask`: a person\nmust approve first; read the decision again with `getDecision` until its\n`status` is `allowed`.\n"
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that matched; absent when none did.",
+            "example": "medium"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "scope",
+              "delegation",
+              "no_rule"
+            ],
+            "description": "`rule`: a rule matched. `scope`: the token lacks the action's scope.\n`delegation`: the delegation the caller acts under is revoked or\nexpired. `no_rule`: no rule matched, which denies.\n"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "allowed",
+              "denied",
+              "declined",
+              "expired",
+              "succeeded",
+              "failed",
+              "unknown"
+            ],
+            "description": "`pending`: an approval is open. `allowed`: act once, then report.\n`denied`, `declined`, `expired`: do not act. `succeeded`, `failed`: the\noutcome the API reported. `unknown`: allowed, and no outcome came before\nit expired.\n"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "For `allowed`, when the API may no longer act (5 minutes). For\n`pending`, when the approval ends (24 hours).\n"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/decision-caller"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/decision-approval"
+          }
+        }
+      },
+      "dec-not_found": {
+        "description": "Decision: not found\n\nError code: dec.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "report-outcome-request": {
+        "type": "object",
+        "description": "How the action ended.",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "description": "`succeeded` or `failed`."
+          },
+          "detail": {
+            "type": "object",
+            "description": "Optional, at most 2 KiB of JSON, such as the refund's ID. It is recorded in the event.",
+            "additionalProperties": true,
+            "example": {
+              "refund_id": "re_9"
+            }
+          }
+        }
+      },
       "invitation-status": {
         "title": "InvitationStatus",
         "type": "string",
@@ -24581,6 +25147,185 @@
           }
         ]
       },
+      "authz-approval-closed-payload": {
+        "title": "AuthzApprovalClosedPayload",
+        "type": "object",
+        "description": "Payload for `authz.approval.closed`: how an approval ended. The approval ID\nis the event's `entity_id`, the decision ID its `correlation_id`.\n",
+        "required": [
+          "decision_id",
+          "status"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "description": "The decision that waited for this approval."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "declined",
+              "expired"
+            ]
+          }
+        }
+      },
+      "authz-approval-closed-event": {
+        "title": "AuthzApprovalClosedEvent",
+        "description": "An event of type authz.approval.closed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.approval.closed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-approval-closed-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-decision-payload": {
+        "title": "AuthzDecisionPayload",
+        "type": "object",
+        "description": "Payload for `authz.decision.allowed`, `authz.decision.denied` and\n`authz.decision.asked`: what an API asked and what the rules of its\napplication revision decided. The decision ID is the event's `entity_id`\nand `correlation_id`.\n",
+        "required": [
+          "api",
+          "action",
+          "context",
+          "application_revision_id"
+        ],
+        "properties": {
+          "api": {
+            "type": "string",
+            "description": "The API's identifier, the `aud` of its access tokens."
+          },
+          "action": {
+            "type": "string",
+            "description": "The action the API asked about, for example `refund`."
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that matched. Empty when no rule matched or the rules never ran."
+          },
+          "resource": {
+            "type": "string",
+            "description": "The resource the action is on, as the API named it."
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The context the API sent, which the rules read."
+          },
+          "application_revision_id": {
+            "type": "string",
+            "description": "The application revision whose rules decided."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "no_rule",
+              "scope",
+              "delegation"
+            ],
+            "description": "On a denial, why: a rule denied it, no rule matched, the token lacks the\naction's scope, or the delegation behind the token ended.\n"
+          },
+          "approval_id": {
+            "type": "string",
+            "description": "On `authz.decision.asked`, the approval the action waits for."
+          },
+          "required": {
+            "type": "integer",
+            "description": "On `authz.decision.asked`, how many people must approve."
+          }
+        }
+      },
+      "authz-decision-allowed-event": {
+        "title": "AuthzDecisionAllowedEvent",
+        "description": "An event of type authz.decision.allowed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.decision.allowed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-decision-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-decision-asked-event": {
+        "title": "AuthzDecisionAskedEvent",
+        "description": "An event of type authz.decision.asked, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.decision.asked"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-decision-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-decision-denied-event": {
+        "title": "AuthzDecisionDeniedEvent",
+        "description": "An event of type authz.decision.denied, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.decision.denied"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-decision-payload"
+              }
+            }
+          }
+        ]
+      },
       "authz-delegation-created-payload": {
         "title": "AuthzDelegationCreatedPayload",
         "type": "object",
@@ -24736,6 +25481,93 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/authz-granted-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-outcome-reported-payload": {
+        "title": "AuthzOutcomeReportedPayload",
+        "type": "object",
+        "description": "Payload for `authz.outcome.reported`: what the API says happened to an\nallowed action. The decision ID is the event's `entity_id` and\n`correlation_id`.\n",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed"
+            ]
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the API sent along with the outcome, at most 2 KiB."
+          }
+        }
+      },
+      "authz-outcome-reported-event": {
+        "title": "AuthzOutcomeReportedEvent",
+        "description": "An event of type authz.outcome.reported, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.outcome.reported"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-outcome-reported-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-outcome-unknown-payload": {
+        "title": "AuthzOutcomeUnknownPayload",
+        "type": "object",
+        "description": "Payload for `authz.outcome.unknown`: an allowed decision expired with no\noutcome reported. The decision ID is the event's `entity_id` and\n`correlation_id`.\n",
+        "required": [
+          "expired_at"
+        ],
+        "properties": {
+          "expired_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the decision expired."
+          }
+        }
+      },
+      "authz-outcome-unknown-event": {
+        "title": "AuthzOutcomeUnknownEvent",
+        "description": "An event of type authz.outcome.unknown, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.outcome.unknown"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-outcome-unknown-payload"
               }
             }
           }
@@ -26819,6 +27651,18 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-approval-closed-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-decision-allowed-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-decision-asked-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-decision-denied-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-delegation-created-event"
           },
           {
@@ -26826,6 +27670,12 @@
           },
           {
             "$ref": "#/components/schemas/authz-granted-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-outcome-reported-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-outcome-unknown-event"
           },
           {
             "$ref": "#/components/schemas/authz-revoked-event"
@@ -26990,9 +27840,15 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.approval.closed": "#/components/schemas/authz-approval-closed-event",
+            "authz.decision.allowed": "#/components/schemas/authz-decision-allowed-event",
+            "authz.decision.asked": "#/components/schemas/authz-decision-asked-event",
+            "authz.decision.denied": "#/components/schemas/authz-decision-denied-event",
             "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
             "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
+            "authz.outcome.reported": "#/components/schemas/authz-outcome-reported-event",
+            "authz.outcome.unknown": "#/components/schemas/authz-outcome-unknown-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
@@ -27319,6 +28175,26 @@
               "code": {
                 "type": "string",
                 "const": "var.no_project_id"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-in_use": {
+        "description": "The live login config names this secret\n\nError code: var.in_use\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.in_use"
               }
             },
             "required": [
@@ -28462,6 +29338,27 @@
           "message": "claim the project before granting access to it"
         }
       },
+      "dec-client_unauthorized": {
+        "summary": "dec.client_unauthorized",
+        "value": {
+          "code": "dec.client_unauthorized",
+          "message": "decision: authenticate as one of the API's clients with HTTP Basic"
+        }
+      },
+      "dec-token_invalid": {
+        "summary": "dec.token_invalid",
+        "value": {
+          "code": "dec.token_invalid",
+          "message": "decision: the token is not valid"
+        }
+      },
+      "dec-not_found": {
+        "summary": "dec.not_found",
+        "value": {
+          "code": "dec.not_found",
+          "message": "decision: not found"
+        }
+      },
       "inv-not_found": {
         "summary": "inv.not_found",
         "value": {
@@ -28600,6 +29497,13 @@
         "value": {
           "code": "var.no_project_id",
           "message": "a variable must be owned by a project"
+        }
+      },
+      "var-in_use": {
+        "summary": "var.in_use",
+        "value": {
+          "code": "var.in_use",
+          "message": "the live login config names this secret"
         }
       },
       "var-limit_exceeded": {
@@ -38451,6 +39355,221 @@
           }
         }
       },
+      "requestDecision-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-token_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.token_invalid": "#/components/schemas/dec-token_invalid",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.token_invalid": {
+                "$ref": "#/components/examples/dec-token_invalid"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getDecision-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.not_found": "#/components/schemas/dec-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.not_found": {
+                "$ref": "#/components/examples/dec-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "reportOutcome-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.not_found": "#/components/schemas/dec-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.not_found": {
+                "$ref": "#/components/examples/dec-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
       "listInvitations-error-response": {
         "description": "Error response",
         "content": {
@@ -39647,6 +40766,9 @@
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
+                  "$ref": "#/components/schemas/var-in_use"
+                },
+                {
                   "$ref": "#/components/schemas/var-limit_exceeded"
                 },
                 {
@@ -39674,6 +40796,7 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable",
+                  "var.in_use": "#/components/schemas/var-in_use",
                   "var.limit_exceeded": "#/components/schemas/var-limit_exceeded",
                   "var.not_found": "#/components/schemas/var-not_found",
                   "var.permission_denied": "#/components/schemas/var-permission_denied"
@@ -39725,6 +40848,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "var.in_use": {
+                "$ref": "#/components/examples/var-in_use"
               },
               "var.limit_exceeded": {
                 "$ref": "#/components/examples/var-limit_exceeded"
@@ -39841,6 +40967,9 @@
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
+                  "$ref": "#/components/schemas/var-in_use"
+                },
+                {
                   "$ref": "#/components/schemas/var-not_found"
                 },
                 {
@@ -39857,6 +40986,7 @@
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable",
+                  "var.in_use": "#/components/schemas/var-in_use",
                   "var.not_found": "#/components/schemas/var-not_found",
                   "var.permission_denied": "#/components/schemas/var-permission_denied"
                 }
@@ -39883,6 +41013,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "var.in_use": {
+                "$ref": "#/components/examples/var-in_use"
               },
               "var.not_found": {
                 "$ref": "#/components/examples/var-not_found"
@@ -40185,6 +41318,16 @@
           "type": "string"
         },
         "example": "asgn_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "decision-id": {
+        "name": "decision_id",
+        "in": "path",
+        "required": true,
+        "description": "The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision`\n(`POST /decisions`) returns.\n",
+        "schema": {
+          "$ref": "#/components/schemas/decision-id"
+        },
+        "example": "dec_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "invitation-id": {
         "name": "invitation_id",

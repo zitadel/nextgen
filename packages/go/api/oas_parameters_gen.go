@@ -248,6 +248,13 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetDecisionParams is parameters of getDecision operation.
+type GetDecisionParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
+}
+
 // GetDelegationParams is parameters of getDelegation operation.
 type GetDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
@@ -1022,6 +1029,13 @@ type RemoveProjectOriginParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// ReportOutcomeParams is parameters of reportOutcome operation.
+type ReportOutcomeParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
 }
 
 // RevokeDelegationParams is parameters of revokeDelegation operation.
