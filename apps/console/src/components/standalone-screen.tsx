@@ -56,3 +56,36 @@ export function NoProjectYet({ children }: { children: ReactNode }) {
     </StandaloneMessage>
   );
 }
+
+/**
+ * The card a standalone page answers in: a hairline box in the standalone
+ * column. `gap` is the space between its rows.
+ */
+export function StandaloneCard({
+  gap = "gap-4",
+  children,
+}: {
+  gap?: "gap-4" | "gap-5";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "border-foreground/10 bg-background flex w-full max-w-md flex-col rounded-md border p-6",
+        gap,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A {@link StandaloneCard} with a title and a message under it. */
+export function StandaloneStatusCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <StandaloneCard>
+      <h1 className="text-foreground font-serif text-sm leading-5">{title}</h1>
+      {children}
+    </StandaloneCard>
+  );
+}
