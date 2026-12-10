@@ -42,6 +42,7 @@ func decisionPayload(d *domain.Decision) domain.AuthzDecisionPayload {
 		Resource:              d.Resource,
 		Context:               d.Context,
 		ApplicationRevisionID: d.ApplicationRevisionID,
+		Relations:             d.Relations,
 	}
 	if p.Context == nil {
 		p.Context = map[string]any{}

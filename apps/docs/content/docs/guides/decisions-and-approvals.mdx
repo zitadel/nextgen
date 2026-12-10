@@ -94,7 +94,7 @@ The rules are live when the call returns, and `undoLoginConfig` takes them back.
 | `scope` | A caller whose token lacks it is denied, whatever the rules say. |
 | `context` | Every key your API sends, typed `string`, `number` or `boolean`. A call with another key or type is refused. |
 | `rules` | Tried in order; the first whose `when` holds decides. A rule without `when` always holds, so it goes last. |
-| `when` | A CEL expression over `context.<key>`, `caller.user_id`, `caller.client_id`, `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. |
+| `when` | A CEL expression over `context.<key>`, `caller.user_id`, `caller.client_id`, `caller.delegated`, `caller.scopes`, `action.name`, `action.api` and `resource`, and `allowed(relation, object)` from your [authorization model](/docs/guides/authorization-models). |
 | `decide` | `allow`, `ask` or `deny`. |
 | `approvals` | For `ask` only: how many people must approve, 1 to 5. |
 

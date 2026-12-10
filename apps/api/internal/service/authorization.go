@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/authz/appmodel"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -436,6 +437,18 @@ func (s *AuthorizationService) Checker(ctx context.Context, projectID string) (_
 	return &RelationChecker{checker: appmodel.Checker{Model: model, Store: relationStore{stmts: s.db.Statements()}, ProjectID: projectID}}, nil
 }
 
+// DecisionChecker is [AuthorizationService.Checker] for decision rules.
+func (s *AuthorizationService) DecisionChecker(ctx context.Context, projectID string) (_ RelationAllower, err error) {
+	ctx, end := startSpan(ctx, "AuthorizationService.DecisionChecker")
+	defer end(&err)
+
+	checker, err := s.Checker(ctx, projectID)
+	if err != nil || checker == nil {
+		return nil, err
+	}
+	return checker, nil
+}
+
 // RelationChecker checks relations of one project against one model.
 type RelationChecker struct {
 	checker appmodel.Checker
@@ -451,6 +464,23 @@ func (c *RelationChecker) Check(ctx context.Context, subject appmodel.Subject, r
 	allowed, err := c.checker.Check(ctx, subject, relation, object)
 	if errors.Is(err, appmodel.ErrTooComplex) {
 		return false, domain.ErrRelationCheckTooComplex().WithParent(err)
+	}
+	if err != nil {
+		return false, mapStorageError(err)
+	}
+	return allowed, nil
+}
+
+// Allowed answers allowed() in a decision rule: as [RelationChecker.Check],
+// but a question that does not fit the model, or reads too much, wraps
+// [policy.ErrDecisionRelation], since the rule, not the caller, asked it.
+func (c *RelationChecker) Allowed(ctx context.Context, subject appmodel.Subject, relation string, object appmodel.Ref) (bool, error) {
+	if err := c.checker.Model.CheckQuestion(subject, relation, object); err != nil {
+		return false, fmt.Errorf("%w: %v", policy.ErrDecisionRelation, err)
+	}
+	allowed, err := c.checker.Check(ctx, subject, relation, object)
+	if errors.Is(err, appmodel.ErrTooComplex) {
+		return false, fmt.Errorf("%w: %v", policy.ErrDecisionRelation, err)
 	}
 	if err != nil {
 		return false, mapStorageError(err)

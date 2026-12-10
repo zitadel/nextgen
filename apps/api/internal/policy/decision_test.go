@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/muhlemmer/gu"
@@ -48,7 +49,7 @@ func TestDecisionRules_Refund(t *testing.T) {
 	} {
 		checked, err := rules.CheckContext(map[string]any{"amount": tt.amount, "currency": "USD", "order_id": "ord_42"})
 		require.NoError(t, err)
-		got, err := rules.Decide(t.Context(), caller, checked)
+		got, err := rules.Decide(t.Context(), policy.DecisionInput{Caller: caller, Context: checked})
 		require.NoError(t, err)
 		assert.Equal(t, policy.DecisionMatch{Rule: tt.rule, Decide: tt.decide, Approvals: tt.approvals}, got, "amount %v", tt.amount)
 	}
@@ -59,7 +60,7 @@ func TestDecisionRules_NoMatchDenies(t *testing.T) {
 	action.Rules = action.Rules[:1]
 	rules, err := policy.CompileDecisionAction("https://shop.example/mcp", action)
 	require.NoError(t, err)
-	got, err := rules.Decide(t.Context(), policy.DecisionCaller{}, map[string]any{"amount": 9000.0})
+	got, err := rules.Decide(t.Context(), policy.DecisionInput{Context: map[string]any{"amount": 9000.0}})
 	require.NoError(t, err)
 	assert.Equal(t, policy.DecisionMatch{Decide: "deny"}, got)
 }
@@ -74,10 +75,10 @@ func TestDecisionRules_CallerAndAction(t *testing.T) {
 	}
 	rules, err := policy.CompileDecisionAction("https://shop.example/mcp", action)
 	require.NoError(t, err)
-	got, err := rules.Decide(t.Context(), policy.DecisionCaller{Scopes: []string{"orders.read"}}, nil)
+	got, err := rules.Decide(t.Context(), policy.DecisionInput{Caller: policy.DecisionCaller{Scopes: []string{"orders.read"}}})
 	require.NoError(t, err)
 	assert.Equal(t, "self", got.Rule)
-	got, err = rules.Decide(t.Context(), policy.DecisionCaller{ClientID: "client_x", Delegated: true}, nil)
+	got, err = rules.Decide(t.Context(), policy.DecisionInput{Caller: policy.DecisionCaller{ClientID: "client_x", Delegated: true}})
 	require.NoError(t, err)
 	assert.Equal(t, policy.DecisionMatch{Rule: "agent", Decide: "ask", Approvals: 1}, got)
 }
@@ -95,7 +96,7 @@ func TestDecisionRules_Context(t *testing.T) {
 		assert.ErrorIs(t, err, policy.ErrDecisionContext, name)
 	}
 	// A rule that reads a key the call left out fails closed.
-	_, err = rules.Decide(t.Context(), policy.DecisionCaller{}, map[string]any{"currency": "USD"})
+	_, err = rules.Decide(t.Context(), policy.DecisionInput{Context: map[string]any{"currency": "USD"}})
 	assert.ErrorIs(t, err, policy.ErrDecisionContext)
 }
 
@@ -116,6 +117,8 @@ func TestCompileDecisionActions_Refuses(t *testing.T) {
 		"undeclared variable": func(a *domain.DecisionAction) { a.Rules[0].When = "context.total <= 500" },
 		"not bool":            func(a *domain.DecisionAction) { a.Rules[0].When = "context.amount" },
 		"syntax":              func(a *domain.DecisionAction) { a.Rules[0].When = "context.amount <=" },
+		"allowed arity":       func(a *domain.DecisionAction) { a.Rules[0].When = `allowed("can_refund")` },
+		"allowed types":       func(a *domain.DecisionAction) { a.Rules[0].When = `allowed("can_refund", context.amount)` },
 		"too long": func(a *domain.DecisionAction) {
 			a.Rules[0].When = "context.amount <= 500" + string(make([]byte, 300))
 		},
@@ -139,6 +142,106 @@ func TestDecisionRules_RuntimeCostIsBounded(t *testing.T) {
 	}
 	rules, err := policy.CompileDecisionAction("https://a.example", action)
 	require.NoError(t, err)
-	_, err = rules.Decide(context.Background(), policy.DecisionCaller{}, map[string]any{"s": "abc"})
+	_, err = rules.Decide(context.Background(), policy.DecisionInput{Context: map[string]any{"s": "abc"}})
 	require.NoError(t, err)
+}
+
+func TestDecisionRules_Allowed(t *testing.T) {
+	action := domain.DecisionAction{
+		Name:    "refund.create",
+		Context: map[string]string{"order_id": "string", "amount": "number"},
+		Rules: []domain.DecisionRule{
+			{Name: "blocked", When: `allowed("blocked", "order:" + context.order_id)`, Decide: "deny"},
+			{Name: "manager", When: `allowed("can_refund", "order:" + context.order_id) && context.amount <= 500`, Decide: "allow"},
+			{Name: "resource", When: `allowed("can_refund", resource)`, Decide: "ask"},
+		},
+	}
+	rules, err := policy.CompileDecisionAction("https://shop.example/mcp", action)
+	require.NoError(t, err)
+
+	holds := map[string]bool{"can_refund order:ord_42": true, "can_refund order:ord_7": true}
+	asked := 0
+	allowed := func(_ context.Context, relation, object string) (bool, error) {
+		asked++
+		return holds[relation+" "+object], nil
+	}
+
+	got, err := rules.Decide(t.Context(), policy.DecisionInput{
+		Context: map[string]any{"order_id": "ord_42", "amount": 100.0},
+		Allowed: allowed,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, policy.DecisionMatch{Rule: "manager", Decide: "allow", Relations: []policy.RelationCheck{
+		{Relation: "blocked", Object: "order:ord_42"},
+		{Relation: "can_refund", Object: "order:ord_42", Allowed: true},
+	}}, got)
+
+	// Each question is asked once, also across rules.
+	asked = 0
+	got, err = rules.Decide(t.Context(), policy.DecisionInput{
+		Context:  map[string]any{"order_id": "ord_42", "amount": 900.0},
+		Resource: "order:ord_42",
+		Allowed:  allowed,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "resource", got.Rule)
+	assert.Equal(t, 2, asked)
+	assert.Len(t, got.Relations, 2)
+
+	// A rule that reads resource fails closed when the call sent none.
+	_, err = rules.Decide(t.Context(), policy.DecisionInput{
+		Context: map[string]any{"order_id": "ord_1", "amount": 900.0},
+		Allowed: allowed,
+	})
+	assert.ErrorIs(t, err, policy.ErrDecisionContext)
+}
+
+func TestDecisionRules_AllowedFailsClosed(t *testing.T) {
+	action := domain.DecisionAction{
+		Name:    "refund.create",
+		Context: map[string]string{"order_id": "string"},
+		Rules: []domain.DecisionRule{
+			// A failed check must not make !allowed() or an || match.
+			{Name: "not_blocked", When: `!allowed("blocked", "order:" + context.order_id) || true`, Decide: "allow"},
+		},
+	}
+	rules, err := policy.CompileDecisionAction("https://shop.example/mcp", action)
+	require.NoError(t, err)
+	input := policy.DecisionInput{Context: map[string]any{"order_id": "ord_42"}}
+
+	_, err = rules.Decide(t.Context(), input)
+	require.ErrorIs(t, err, policy.ErrDecisionRelation, "no checker")
+
+	input.Allowed = func(context.Context, string, string) (bool, error) {
+		return false, fmt.Errorf("%w: the model declares no type order", policy.ErrDecisionRelation)
+	}
+	_, err = rules.Decide(t.Context(), input)
+	require.ErrorIs(t, err, policy.ErrDecisionRelation, "question does not fit")
+
+	boom := errors.New("database down")
+	input.Allowed = func(context.Context, string, string) (bool, error) { return false, boom }
+	_, err = rules.Decide(t.Context(), input)
+	require.ErrorIs(t, err, boom)
+	assert.NotErrorIs(t, err, policy.ErrDecisionRelation)
+}
+
+func TestDecisionRules_AllowedIsCapped(t *testing.T) {
+	action := domain.DecisionAction{
+		Name:    "bulk",
+		Context: map[string]string{"orders": "string"},
+		Rules: []domain.DecisionRule{
+			{Name: "all", When: `context.orders.split(",").all(o, allowed("can_refund", "order:" + o))`, Decide: "allow"},
+		},
+	}
+	rules, err := policy.CompileDecisionAction("https://shop.example/mcp", action)
+	require.NoError(t, err)
+	always := func(context.Context, string, string) (bool, error) { return true, nil }
+
+	got, err := rules.Decide(t.Context(), policy.DecisionInput{Context: map[string]any{"orders": "a,b,c,a"}, Allowed: always})
+	require.NoError(t, err)
+	assert.Equal(t, "all", got.Rule)
+	assert.Len(t, got.Relations, 3)
+
+	_, err = rules.Decide(t.Context(), policy.DecisionInput{Context: map[string]any{"orders": "1,2,3,4,5,6,7,8,9"}, Allowed: always})
+	assert.ErrorIs(t, err, policy.ErrDecisionRelation)
 }
