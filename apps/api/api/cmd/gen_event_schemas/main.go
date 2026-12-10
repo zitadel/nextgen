@@ -120,6 +120,10 @@ var payloadByEventType = map[string]string{
 	"authz.delegation.created": "authz-delegation-created-payload.yaml",
 	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
 
+	"authz.relation.written": "authz-relation-payload.yaml",
+	"authz.relation.deleted": "authz-relation-payload.yaml",
+	"authz.model.updated":    "authz-model-updated-payload.yaml",
+
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
@@ -351,6 +355,13 @@ var webhookByEventType = map[string]webhookDoc{
 	"authz.delegation.revoked": {description: "A delegation ended before it expired, and every delegation whose " +
 		"parent chain leads to it ended too, with the tokens and refresh tokens issued under them. The payload says " +
 		"why and how many delegations below it ended."},
+	"authz.relation.written": {description: "A relation of the project's own authorization model was written: " +
+		"`subject` now holds `relation` on `object`. Writing one that existed writes no event."},
+	"authz.relation.deleted": {description: "A relation of the project's own authorization model was deleted. " +
+		"Deleting one that did not exist writes no event."},
+	"authz.model.updated": {description: "The live login config now carries another authorization model, or " +
+		"none: a change set or removed it, or an undo went back. The payload names the login config version and " +
+		"the model's revision."},
 }
 
 func main() {

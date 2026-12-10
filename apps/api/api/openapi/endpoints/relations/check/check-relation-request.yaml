@@ -1,0 +1,43 @@
+title: CheckRelationRequest
+type: object
+description: |
+  Whether a subject holds a relation on an object. Send `subject` with
+  `project_id`, or `token`.
+additionalProperties: false
+required:
+  - relation
+  - object
+properties:
+  subject:
+    type: string
+    minLength: 3
+    maxLength: 520
+    description: Who is asked about, `user:<user id>` or `client:<client id>`.
+    example: user:user_01KWH1P4MYS7F0N9WD3P2E4YM5
+  token:
+    type: string
+    minLength: 1
+    maxLength: 16384
+    description: |
+      An access token the project issued, instead of `subject`: the
+      subject is the token's user, or its client when it acts as itself.
+      For a token where someone acts for the user (`act`), the answer is
+      the user's relation, and the token must hold a scope of an API the
+      calling client serves.
+  project_id:
+    $ref: ../../../components/schemas/project-id.yaml
+    description: |
+      The project, required with `subject`. With `token`, the token's
+      issuer names it, and a `project_id` sent must be the same.
+  relation:
+    type: string
+    minLength: 1
+    maxLength: 254
+    description: A relation the model declares on the object's type.
+    example: can_refund
+  object:
+    type: string
+    minLength: 3
+    maxLength: 512
+    description: The object, `type:id`.
+    example: order:ord_42

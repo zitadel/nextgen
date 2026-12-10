@@ -1,0 +1,42 @@
+title: AuthorizationModel
+type: object
+description: |
+  A project's own authorization model, in the OpenFGA DSL, schema 1.1.
+
+  `user`, `team` and `client` are Zitadel's types: they name the project's
+  users, teams and clients. Declare `type user` and `type client` without
+  relations, and `type team` with only `define member: [user]`, which the
+  project's team memberships answer. Every other type is yours, with ids of
+  1 to 255 letters, digits, `_`, `.`, `:` or `-`.
+
+  The server takes direct relations (`[user, team#member]`), computed
+  relations (`or manager`), union (`or`), and tuple-to-userset
+  (`refunder from store`) up to 4 hops, and `team#member` as the only
+  userset. Intersection (`and`), exclusion (`but not`), conditions
+  (`with`), wildcards (`user:*`) and contextual tuples are refused with
+  `azm.invalid`, whose details list each refused construct with its line
+  and column.
+additionalProperties: false
+required:
+  - model
+properties:
+  model:
+    type: string
+    minLength: 1
+    maxLength: 65536
+    description: The model in the OpenFGA DSL, starting with `model` and `schema 1.1`.
+    example: |
+      model
+        schema 1.1
+      type user
+      type team
+        relations
+          define member: [user]
+      type store
+        relations
+          define manager: [user, team#member]
+          define refunder: [user] or manager
+      type order
+        relations
+          define store: [store]
+          define can_refund: refunder from store
