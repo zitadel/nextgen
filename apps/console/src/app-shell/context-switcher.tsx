@@ -20,6 +20,7 @@ import { useMemo, useState } from "react";
 
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import { ProjectMark } from "@/components/project-mark";
+import { ProjectsDialog } from "@/features/projects/components/projects-dialog";
 import {
   Combobox,
   ComboboxAnchor,
@@ -31,7 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { usePlatformAccess, useRootSearch } from "@/features/platform/access";
+import { usePlatformAccess } from "@/features/platform/access";
 import { queryActiveTeams } from "@/features/teams/api";
 import { useAsync } from "@/hooks/use-async";
 import { withoutTrailingSlash } from "@/lib/base-path";
@@ -52,23 +53,21 @@ import {
 import { ALL_PROJECTS, PLATFORM, rootName } from "./root-name";
 
 /**
- * The top bar's context, a path from the root down, as Vercel's bar runs from
- * the team to the project (D44): at the root, the root's pill alone; in a
- * project, the root as the way up, a slash, and the project's pill; on a
- * team's page, a slash and the team switcher after that.
+ * The top bar's context (D93): the pill of the selected project, and on a
+ * team's page a slash and the team switcher after it. No crumb for a root
+ * comes before it.
  *
- * The root is the platform for someone who may act on it (D42), whose screens
- * it holds, and otherwise All projects. Every screen above every project is
- * the root's, Projects and Settings too, and holds the root as the selection
- * (the `_authed` guard): the bar names the root there, never the project left
- * behind, which the pill's Recent leads back to.
+ * On a screen drawn for the platform project the pill names the root,
+ * `Platform`, for someone who may act on it (D42); it is reached from the
+ * pill's list. Projects, Settings and the profile keep the project the person
+ * is in, and the pill names it there too.
  *
  * The pill is the design system's searchable picker (`Combobox`): it opens on
  * a search field, matched on the server across every project the person can
  * act on, above the platform, in a section of its own, the selected project
  * and the ones they opened recently, and, while all their projects fit on one
  * page, every other one by name. The row the pill stands for is checked. Its
- * footer opens Projects. The team switcher is a `Popover` over the project's
+ * footer opens every project in a dialog (`ProjectsDialog`). The team switcher is a `Popover` over the project's
  * active teams; its footer adds a team, opening the Add team drawer and then
  * the new team.
  */
@@ -116,9 +115,8 @@ export function ContextSwitcher({
 }: {
   userId?: string;
   /**
-   * The screen is the root's (D44): Projects, Settings, the person's profile,
-   * or a screen drawn for the reserved platform project (D42). The bar names
-   * the root alone then.
+   * The screen is drawn for the reserved platform project (D42). The pill
+   * names the root then.
    */
   root?: boolean;
 }) {
@@ -142,14 +140,6 @@ export function ContextSwitcher({
 
   return (
     <nav aria-label="Context" className="flex min-w-0 items-center gap-2">
-      {/* The root heads the bar, as Vercel's team heads a project: at the root
-          it is the pill, in a project the way up to it, then the project's pill. */}
-      {!root && (
-        <>
-          <RootCrumb platform={platform} />
-          <CrumbSlash />
-        </>
-      )}
       <ProjectSwitcher userId={userId} current={current} root={root} platform={platform} />
       {/* The team switcher joins the bar once a team is open — the team is the
           context then, and following another team from the list switches it.
@@ -172,32 +162,13 @@ function CrumbSlash() {
 }
 
 /**
- * The way up from a project to the root, in the bar: Projects, which the root
- * opens on, holding the root rather than the project (D44). The way back is
- * the pill's Recent.
- */
-function RootCrumb({ platform }: { platform: string | undefined }) {
-  const { label, Icon } = rootName(platform);
-  return (
-    <Link
-      to="/projects"
-      search={{ project: platform }}
-      className={cn(TRIGGER, "text-muted-foreground hover:text-foreground")}
-    >
-      <Icon size={16} className="shrink-0" aria-hidden />
-      <span className="min-w-0 truncate leading-5">{label}</span>
-    </Link>
-  );
-}
-
-/**
  * The pill and its list. At the root it names the root; in a project, the
  * project. Choosing one is a navigation, as a link would be: the selection
  * lives in the URL. The list offers the platform apart, in a section of its
  * own above the projects, for someone who may act on it; then the selected and
  * recent projects and, past the first page, no more than those, since that
  * page is only the oldest ones; the search reaches the rest. Its footer opens
- * Projects, the list of all of them.
+ * the list of all of them in a dialog.
  */
 function ProjectSwitcher({
   userId,
@@ -220,7 +191,8 @@ function ProjectSwitcher({
   const navigate = useNavigate();
   const scopeTo = useScopeTarget();
   const selected = useProjectScope();
-  const rootSearch = useRootSearch();
+  // The list of every project, which the footer opens over the screen (D93).
+  const [choosing, setChoosing] = useState(false);
   // Read as the list opens, so it holds what was opened since it last did.
   const recents = useMemo(() => (open ? readRecentProjects(userId) : []), [open, userId]);
 
@@ -282,50 +254,58 @@ function ProjectSwitcher({
       : (label ?? (mine.projects.length === 0 ? NO_PROJECTS : NO_SELECTION));
 
   return (
-    <Combobox open={open} onOpenChange={changeOpen}>
-      <ComboboxAnchor asChild>
-        <button
-          type="button"
-          aria-label={shown === undefined ? "Switch project" : `Switch project: ${shown}`}
-          className={TRIGGER}
-        >
-          {root ? (
-            <RootIcon size={16} className="shrink-0 text-foreground" aria-hidden />
-          ) : selected ? (
-            <ProjectMark projectId={selected} className="size-4" />
-          ) : (
-            <Boxes size={16} className="shrink-0 text-foreground" aria-hidden />
-          )}
-          {root ? (
-            <span className="min-w-0 truncate leading-5 text-foreground">{rootLabel}</span>
-          ) : mine === undefined ? (
-            <Skeleton className="h-4 w-24" />
-          ) : label === undefined ? (
-            <span className="min-w-0 truncate text-muted-foreground">{shown}</span>
-          ) : (
-            <span className="min-w-0 truncate leading-5 text-foreground">{label}</span>
-          )}
-          <ChevronsUpDown size={16} className="shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-      </ComboboxAnchor>
-      <ComboboxContent
-        groups={groups}
-        selected={marked ? [marked] : []}
-        searchPlaceholder={FIND_PROJECT}
-        emptyLabel={emptyLabel}
-        search={{ query, onQueryChange: setQuery }}
-        footer={{
-          label: ALL_PROJECTS,
-          icon: <Boxes aria-hidden />,
-          onSelect: () => void navigate({ to: "/projects", search: rootSearch }),
-        }}
-        label="Projects"
-        // Wider than the pill: a row carries a name and its host or id.
-        className="w-72"
-        onSelect={(projectId) => void navigate(scopeTo(projectId, projectId === platform))}
-        onClose={() => changeOpen(false)}
+    <>
+      {/* Outside the list, which unmounts as it closes. */}
+      <ProjectsDialog
+        open={choosing}
+        onOpenChange={setChoosing}
+        linkFor={(projectId) => scopeTo(projectId, false)}
       />
-    </Combobox>
+      <Combobox open={open} onOpenChange={changeOpen}>
+        <ComboboxAnchor asChild>
+          <button
+            type="button"
+            aria-label={shown === undefined ? "Switch project" : `Switch project: ${shown}`}
+            className={TRIGGER}
+          >
+            {root ? (
+              <RootIcon size={16} className="shrink-0 text-foreground" aria-hidden />
+            ) : selected ? (
+              <ProjectMark projectId={selected} className="size-4" />
+            ) : (
+              <Boxes size={16} className="shrink-0 text-foreground" aria-hidden />
+            )}
+            {root ? (
+              <span className="min-w-0 truncate leading-5 text-foreground">{rootLabel}</span>
+            ) : mine === undefined ? (
+              <Skeleton className="h-4 w-24" />
+            ) : label === undefined ? (
+              <span className="min-w-0 truncate text-muted-foreground">{shown}</span>
+            ) : (
+              <span className="min-w-0 truncate leading-5 text-foreground">{label}</span>
+            )}
+            <ChevronsUpDown size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+          </button>
+        </ComboboxAnchor>
+        <ComboboxContent
+          groups={groups}
+          selected={marked ? [marked] : []}
+          searchPlaceholder={FIND_PROJECT}
+          emptyLabel={emptyLabel}
+          search={{ query, onQueryChange: setQuery }}
+          footer={{
+            label: ALL_PROJECTS,
+            icon: <Boxes aria-hidden />,
+            onSelect: () => setChoosing(true),
+          }}
+          label="Projects"
+          // Wider than the pill: a row carries a name and its host or id.
+          className="w-72"
+          onSelect={(projectId) => void navigate(scopeTo(projectId, projectId === platform))}
+          onClose={() => changeOpen(false)}
+        />
+      </Combobox>
+    </>
   );
 }
 
@@ -404,9 +384,8 @@ const TEAM_PAGE = 25;
  * Projects row would (`useSelectProjectTarget`): the screen `?next=` names, or
  * the console's landing for that project.
  *
- * The platform is the root's (D42): a list of the root's stays too, but the
- * root has no Overview, so from anywhere else it opens Projects, the root's
- * home, with the platform selected.
+ * The platform is the root's (D42): a list of the root's stays too, and from
+ * anywhere else it opens the root's home, its Overview (D93).
  */
 function useScopeTarget(): (projectId: string, toRoot: boolean) => SwitcherOption["link"] {
   const leaf = useMatches({ select: (matches) => matches[matches.length - 1] });
@@ -418,7 +397,7 @@ function useScopeTarget(): (projectId: string, toRoot: boolean) => SwitcherOptio
     // A team's pages are a row of its list, and the team is the previous project's.
     leaf.staticData.nav.view !== "team";
   return (projectId, toRoot) => {
-    if (stays && path && !(toRoot && path === OVERVIEW_PATH)) {
+    if (stays && path) {
       return {
         to: path,
         search: (prev: Record<string, unknown>) => ({ ...prev, project: projectId }),
@@ -428,15 +407,12 @@ function useScopeTarget(): (projectId: string, toRoot: boolean) => SwitcherOptio
     // previous project would stay the selection.
     return toRoot
       ? {
-          to: "/projects",
+          to: "/",
           search: (prev: Record<string, unknown>) => ({ ...prev, project: projectId }),
         }
       : selectTarget(projectId);
   };
 }
-
-/** A project's home, Overview, which the root leaves out (D42). */
-const OVERVIEW_PATH = "/";
 
 function Switcher({
   icon: Icon,

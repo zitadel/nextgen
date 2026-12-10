@@ -1,5 +1,5 @@
 ---
-"@zitadel/server": patch
+"@zitadel/server": minor
 ---
 
-The console's logo leads to the project's Overview for a person with one project, and to Projects only for a person with several or none.
+The console's logo now leads to a project's Overview instead of the list of projects: the only project, or with several the one opened last. The top bar shows the project alone, without `All projects` before it. `All projects` in the project switcher opens a dialog to choose a project from, over the screen you are on. The profile, Projects and Settings keep the selected project and its sidebar, which has no Projects row; Settings pages an add-on contributes are listed in the account menu.

@@ -70,8 +70,8 @@ between files are the sign the component is missing.
   project the console signs into, not the one being managed.
 - A project's sidebar lists its screens; opened without a selection, a screen
   asks for a project first (Projects with `?next=`, D31).
-- The root's sidebar lists Projects, the platform project's screens and
-  Settings (`useAccountListItems`, D42). `/settings` lists the platform
+- The root's sidebar, shown while the platform project is selected, lists its
+  screens and Settings (`useAccountListItems`, D42). `/settings` lists the platform
   project's Settings pages and the add-on's (`useSettingsListItems`, D29); the
   person's profile is `/account`, opened from the account menu.
 - The reserved platform project is the root, never a project to choose (D42):
@@ -81,17 +81,15 @@ between files are the sign the component is missing.
   a copy of a screen for the root. A row that opens one sets `project` to it.
 - The chrome treats that selection as the root (`usePlatformSelected`): never
   show the platform project's name, or list or remember it as a project.
-- The bar names where the person is (D44): on a root screen the root alone
-  (`Platform`, or `All projects` without platform access); in a project, the
-  root then the project.
+- The bar is one pill (D93): the selected project, or `Platform` on a screen
+  drawn for the platform project.
 - A project's Settings opens its own list too (`nav.view: "project-settings"`,
   D40); add a project setting as a page there, never as a tab.
 - An open team shows a list of its own (`nav.view: "team"`, [ADR 0005](docs/adrs/0005-team-navigation.md) §2);
   add a team section as a page there, never as a tab.
-- Root screens (`isRootPath`) hold the root, never a project (D44): link up
-  with `useRootSearch`; the `_authed` guard enforces it for any URL.
-- Home is the project's Overview for a person with one project and Projects
-  otherwise (D93): the logo decides, so never send a "home" link to `/projects`.
+- Home is the selected project's Overview (D93): never link the chrome to
+  `/projects`; the pill's `All projects` opens `ProjectsDialog`.
+- No sidebar list has a Projects row, and no screen drops `?project=` (D93).
 - `/` is the project's Overview (D35): only reads a screen already makes, and no
   figures, since the API has no counts.
 - Screens outside every project (billing, operators) go in one of those lists,

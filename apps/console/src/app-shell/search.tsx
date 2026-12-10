@@ -40,7 +40,7 @@ import { recentHits, rememberHit } from "@/features/search/recents";
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import { cn } from "@/lib/utils";
-import { useRootSearch } from "@/features/platform/access";
+import { usePlatformAccess } from "@/features/platform/access";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
 import type { NavIcon } from "@/nav";
@@ -329,8 +329,7 @@ function SearchPalette({
   const projectName = atPlatform ? undefined : selected?.name;
   // What the root is called (D44): the platform for someone who may act on it,
   // whose screens it holds, and the account's for anyone else.
-  // The profile is the root's too, so opening it holds the root (`useRootSearch`).
-  const { project: platformAccess } = useRootSearch();
+  const platformAccess = usePlatformAccess();
   const rootPlace = platformAccess ? PLATFORM : ACCOUNT;
   // Where the selected project's rows are: its name, or its id until that is
   // read. The root's are the root's.
@@ -523,7 +522,8 @@ function SearchPalette({
             description: where(rootPlace),
             inProject: false,
             kind: KIND.account,
-            go: close(() => void navigate({ to: "/account", search: { project: platformAccess } })),
+            // It keeps the project the person is in (D93).
+            go: close(() => void navigate({ to: "/account" })),
           },
         ]
       : [];

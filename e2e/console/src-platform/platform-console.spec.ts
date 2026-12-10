@@ -91,15 +91,12 @@ test("a platform operator reaches every management screen without an error", asy
   await expect(page.getByRole("table").getByRole("link", { name: "Platform" })).toHaveCount(0);
   // Its screens are not this operator's: the server answers the platform
   // project's read with a refusal, so a URL that selects it goes on in their
-  // own project instead, and the root's sidebar lists none of its screens.
-  // The embedded console has no add-on either, so Projects is the root's
-  // only row.
+  // own project instead, and the root's sidebar is never theirs.
   await page.goto(`/ui/console/users?project=${runtime.platform_project_id}`);
   await expect(page).toHaveURL(new RegExp(`/users\\?project=${zitadel.handle.projectId}$`));
   await page.goto("/ui/console/projects");
   await expect(projectLink).toBeVisible();
-  const root = page.getByRole("navigation", { name: "Account" });
-  await expect(root.getByRole("link")).toHaveText(["Projects"]);
+  await expect(page.getByRole("navigation", { name: "Account" })).toHaveCount(0);
   await projectLink.click();
   await expect(page).toHaveURL(new RegExp(`/console/?\\?project=${zitadel.handle.projectId}$`));
   await expect(page.getByRole("region", { name: "Production" })).toBeVisible();

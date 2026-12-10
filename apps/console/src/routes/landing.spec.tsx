@@ -74,20 +74,39 @@ describe("landing routes", () => {
     expect(projectReads).toEqual(["proj_1"]);
   });
 
-  it("lands on Projects when there are several to choose from", async () => {
+  it("lands in the first project when there are several and none was opened before", async () => {
     server.use(
       http.get("http://localhost/api/v1/users/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
       ),
     );
+    server.use(...overviewReads([]));
     const router = await renderAt("/");
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
-    // Projects itself rather than the way to Overview: arriving at the console
-    // asked for no screen (D22).
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("next");
-    expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
+    // Home is a project, never the list of them (D93).
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
+  });
+
+  it("lands in the project the person opened last", async () => {
+    localStorage.setItem(
+      "zitadel.console.recent-projects:user_test",
+      JSON.stringify([{ id: "proj_2", name: "Globex" }]),
+    );
+    server.use(
+      http.get("http://localhost/api/v1/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
+      ),
+      ...overviewReads([]),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
   });
 
   it("keeps a scoped deep link's target while the person picks a project", async () => {
@@ -138,10 +157,9 @@ describe("landing routes", () => {
     expect(router.state.resolvedLocation?.pathname).toBe("/system");
   });
 
-  it("holds the root on Projects, never a project, however it is opened", async () => {
-    // Projects is the root's (D44): with one project, or with one carried in
-    // the URL, it holds no selection for someone who may not act on the
-    // platform.
+  it("keeps the selected project on Projects", async () => {
+    // Projects has no list of its own: it keeps the project it was opened
+    // from (D93).
     server.use(
       http.get("http://localhost/api/v1/users/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
@@ -150,9 +168,7 @@ describe("landing routes", () => {
     const router = await renderAt("/projects?project=proj_1");
 
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    await waitFor(() =>
-      expect(router.state.resolvedLocation?.search).not.toHaveProperty("project"),
-    );
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
   });
 
   it("asks for the person's projects once for the guard and the switcher", async () => {
@@ -197,15 +213,17 @@ describe("landing routes", () => {
   });
 
   it("does not take one listed project as the only one while more pages follow", async () => {
+    // A screen asks which project; home opens in the first.
     server.use(
       http.get("http://localhost/api/v1/users/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")], next_page_token: "page_2" }),
       ),
     );
-    const router = await renderAt("/");
+    const router = await renderAt("/teams");
 
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
     expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
+    expect(router.state.resolvedLocation?.search).toHaveProperty("next");
   });
 
   it("selects nothing for a person with no projects", async () => {

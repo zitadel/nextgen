@@ -25,9 +25,6 @@ export interface NavItem {
   project?: string;
 }
 
-/** A project's home, Overview. The root's home is Projects, so its list leaves this out. */
-const OVERVIEW_PATH = "/";
-
 /**
  * Builds one sidebar's list from `staticData.nav` on the route tree (Console
  * ADR 0001).
@@ -59,17 +56,15 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
 }
 
 /**
- * The root's list as the sidebar draws it (D42): Projects, the spine, then
- * the reserved platform project's screens for someone who may act on it, then
- * Settings.
+ * The root's list as the sidebar draws it (D42, D93): the reserved platform
+ * project's screens, for someone who may act on it, then Settings.
  *
  * The platform project is the root, so its screens are a project's own, under
- * a project's names (Teams, Users, Deployments and the rest), each drawn for
- * the platform project: the row selects it (`project`). Overview is left out,
- * since the root's home is Projects, and so is the project's Settings row,
- * whose pages join the root's Settings list (`useSettingsListItems`). Anyone
- * else sees Projects and Settings: a customer's project is reached by
- * choosing it.
+ * a project's names (Overview, Teams, Users and the rest), each drawn for the
+ * platform project: the row selects it (`project`). The project's Settings
+ * row is left out: its pages join the root's Settings list
+ * (`useSettingsListItems`). Projects is no row: the project switcher opens
+ * the list of them.
  *
  * Settings opens a list (D29): with nothing in it the row would open nothing,
  * so it is left out.
@@ -82,11 +77,10 @@ export function useAccountListItems(): NavItem[] {
 
   const own = platform
     ? portal
-        .filter(({ to }) => to !== OVERVIEW_PATH && to !== PROJECT_SETTINGS_PATH)
+        .filter(({ to }) => to !== PROJECT_SETTINGS_PATH)
         .map((item) => ({ ...item, project: platform }))
     : [];
   return [
-    ...account.filter((item) => item.to !== SETTINGS_PATH),
     ...own,
     ...(settings.length > 0 ? account.filter((item) => item.to === SETTINGS_PATH) : []),
   ];

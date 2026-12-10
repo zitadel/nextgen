@@ -100,9 +100,8 @@ describe("projects screen", () => {
     expect(drawer.getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
   });
 
-  it("is the home, a list like any other, with how projects work behind New project", async () => {
+  it("is a list like any other, with how projects work behind New project", async () => {
     server.use(
-      // Several, so Projects is the home (D93).
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
       ),
@@ -110,13 +109,11 @@ describe("projects screen", () => {
     await renderProjects();
 
     await screen.findByRole("link", { name: "River" });
-    // The home heads the account's list in the sidebar, behind the logo too.
-    const nav = within(screen.getByRole("navigation", { name: "Account" }));
-    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/projects\b/),
-    );
+    // It is no row of the sidebar and not the home: the project's list
+    // stands, and the logo leads to a project (D93).
+    const nav = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(nav.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
 
     // The guide is with the command, not under a list that can run to pages.
     const GUIDE = { name: "From your app’s folder to production" };
@@ -162,7 +159,7 @@ describe("projects screen", () => {
     expect(table.getAllByRole("button", { name: "Copy the ID of maxtest1" })).toHaveLength(2);
   });
 
-  it("holds the root rather than the project it was opened from, and singles out no row", async () => {
+  it("keeps the project it was opened from, and singles out no row", async () => {
     server.use(
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
@@ -172,12 +169,10 @@ describe("projects screen", () => {
 
     const table = within(await screen.findByRole("table"));
     await table.findByRole("link", { name: "Delta" });
-    // Projects is the root's: it holds the root, not the project it was
-    // opened from, and the pill names the root (D44). The list is every
-    // project's, so no row is singled out.
+    // Projects keeps the project it was opened from, which the pill names
+    // (D93). The list is every project's, so no row is singled out.
     const pill = screen.getByRole("button", { name: /^Switch project/ });
-    await waitFor(() => expect(pill).toHaveTextContent("All projects"));
-    expect(pill).not.toHaveTextContent("Delta");
+    await waitFor(() => expect(pill).toHaveTextContent("Delta"));
     expect(table.queryByText("Current")).not.toBeInTheDocument();
   });
 
@@ -565,26 +560,6 @@ describe("projects screen", () => {
     expect(await screen.findByText("No projects match “zzz”.")).toBeInTheDocument();
   });
 
-  it("clears the search when Projects is opened from the logo", async () => {
-    server.use(
-      http.get(PROJECTS_URL, () =>
-        HttpResponse.json({
-          projects: [listed("proj_1", "River"), listed("proj_2", "Delta")],
-          next_page_token: "page-2",
-        }),
-      ),
-    );
-    const router = await renderProjects("/projects?q=zep");
-    expect(await screen.findByRole("searchbox", { name: "Search projects" })).toHaveValue("zep");
-
-    await userEvent.click(screen.getByRole("link", { name: "Home" }));
-
-    await waitFor(() => expect(router.state.resolvedLocation?.search.q).toBeUndefined());
-    await waitFor(() =>
-      expect(screen.getByRole("searchbox", { name: "Search projects" })).toHaveValue(""),
-    );
-  });
-
   // On localhost the cookie may hold an app's session. Every read of the list
   // names the console's project, so the server refuses that session instead of
   // listing the app user's projects.
@@ -649,9 +624,8 @@ describe("projects screen", () => {
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
     expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
     expect(await screen.findByRole("button", { name: /^Switch project/ })).toHaveTextContent(
-      "All projects",
+      "Select a project",
     );
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/projects");
   });
 });
 

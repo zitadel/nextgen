@@ -113,15 +113,17 @@ describe("profile", () => {
     expect(email).toHaveAttribute("placeholder", "No email address");
   });
 
-  it("is the account's, apart from the root Settings (D42)", async () => {
+  it("keeps the project's list, with no row of its own (D93)", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
     await renderAt("/account");
     await screen.findByRole("heading", { name: "Profile" });
 
-    // Drawn with the account list, no row marked: the account menu opens it,
-    // as Vercel's account settings open from the avatar.
-    const nav = screen.getByRole("navigation", { name: "Account" });
+    // Drawn with the list the person came from, no row marked and none for
+    // Projects: the account menu opens it, as Vercel's account settings open
+    // from the avatar.
+    const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(within(nav).queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Settings" })).not.toBeInTheDocument();
   });

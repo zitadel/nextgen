@@ -13,8 +13,8 @@ import { routerRelativeHref, withoutTrailingSlash } from "@/lib/base-path";
 import { readPlatformAccess } from "@/features/platform/access";
 import {
   PROJECT_SCOPE_PARAM,
-  isRootPath,
   resolveDefaultProjectScope,
+  resolveLandingProjectScope,
   selectsPlatformProject,
   validateProjectScopeSearch,
 } from "@/features/projects/project-scope";
@@ -30,17 +30,14 @@ import {
  *
  * It also owns the selected project (`src/features/projects/project-scope.ts`): `?project=`
  * is validated here and retained on every navigation beneath the layout, so a
- * sidebar link or a row link keeps the selection without naming it. The
- * root's own screens (Projects, Settings, the profile) are the exception:
- * they hold the root, the platform project for someone who may act on it and
- * no selection for anyone else, so going up never leaves a project selected
- * that the bar does not name (D44). Any
+ * sidebar link or a row link keeps the selection without naming it, on
+ * Settings and the person's profile too (D93). Any
  * screen opened without a selection is redirected to itself with the default
  * one, so a single-project person gets it wherever they arrive. With no default
  * — several projects to choose from — an unscoped screen renders as it is, and
  * one declaring `staticData.scope: "project"` goes to Projects, carrying the
  * requested location in `?next=` so choosing a project ends there. The landing,
- * `/`, carries none: choosing a project then opens its Overview.
+ * `/`, asks nothing: it opens in the project the person was in last.
  *
  * The layout also renders the `AppShell` (moved here from `__root` so the
  * login screen stays shell-less) and feeds it the signed-in identity from the
@@ -55,21 +52,6 @@ export const Route = createFileRoute("/_authed")({
       throw redirect({ to: "/login", search: { next: routerRelativeHref(location.href) } });
     }
     const leaf = matches[matches.length - 1];
-    // The root's screens hold the root, never a project (D44): the platform
-    // project for someone who may act on it (D42), none for anyone else. So
-    // they take no default either.
-    if (leaf && isRootPath(withoutTrailingSlash(leaf.fullPath))) {
-      const root = await readPlatformAccess().catch(() => undefined);
-      if (search.project !== root) {
-        throw redirect({
-          to: withoutTrailingSlash(leaf.fullPath),
-          params: leaf.params,
-          search: { ...leaf.search, project: root },
-          replace: true,
-        });
-      }
-      return { session };
-    }
     // The reserved platform project is the root (D42): its screens are the
     // root's, for someone who may act on it. For anyone else a URL naming it
     // goes on without it, and gets the default like any project they cannot
@@ -98,13 +80,25 @@ export const Route = createFileRoute("/_authed")({
         });
       }
       if (leaf.staticData.scope === "project") {
-        // `/`, the project's Overview, is where arriving at the console lands:
-        // it asked for no screen, so it is Projects itself rather than the way
-        // to Overview (D22).
-        const landing = withoutTrailingSlash(leaf.fullPath) === "/";
+        // `/`, the project's Overview, is home and where arriving at the
+        // console lands. It asked for no screen, so it opens in the project
+        // the person was in last, or their first (D93). Projects is left for
+        // the person who has none to open.
+        if (withoutTrailingSlash(leaf.fullPath) === "/") {
+          // Someone with no project of their own who may act on the platform
+          // lands on the root's.
+          const landing =
+            (await resolveLandingProjectScope(session.user_id ?? undefined)) ??
+            (await readPlatformAccess().catch(() => undefined));
+          throw redirect(
+            landing
+              ? { to: "/", search: { project: landing }, replace: true }
+              : { to: "/projects", replace: true },
+          );
+        }
         throw redirect({
           to: "/projects",
-          search: landing ? {} : { next: routerRelativeHref(location.href) },
+          search: { next: routerRelativeHref(location.href) },
           replace: true,
         });
       }

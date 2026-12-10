@@ -267,10 +267,18 @@ the sidebar.
 > `All projects` for the root.
 
 > **Amendment (2026-12-10, design decision D93):** home, the logo, is the
-> project's Overview for a person with exactly one project, and Projects for
-> everyone else, a person with none included. The link names that project, so
-> it is the selection from the root's screens too. The platform project is
-> never that one project: its screens are the root's (D42).
+> selected project's Overview. `/` opened without a selection gets the only
+> project, else the one opened last on this browser, else the first listed
+> (`resolveLandingProjectScope`); only a person with none lands on Projects.
+> The root's screens no longer hold the root: Projects, `/account` and
+> `/settings` keep the selection and the list it came with, so the `_authed`
+> guard sets nothing on them. The bar has no root crumb. The pill's
+> `All projects` opens `ProjectsDialog` over the screen in place of
+> navigating to Projects. The root's list has no Projects row and shows only
+> while the platform project is selected, with its Overview as home; headings
+> that led back to Projects lead to `/`. The account menu lists the pages an
+> add-on adds to Settings. This replaces D44's root selection and crumb and
+> D42's Projects row and Overview exclusion.
 
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
 > project's Overview, declaring `scope: "project"` and the portal list's first

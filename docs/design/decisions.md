@@ -43,10 +43,16 @@
 
 ## Decisions
 
-### D93 · Home is the project for a person with one — 2026-12-10
-Amends D24 and D44. Most self-hosted and hosted customers have one project, and for them the logo led to Projects, a list of one row, a click away from everything they do. The logo now leads to that project's Overview. A person with several projects, or none yet, still lands on Projects, which is where a project is chosen or the first one made. The platform project is never that one project: its screens are the root's (D42). Projects stays a page in the one frame, with the account menu in the sidebar's footer, as on every screen.
+### D93 · Home is a project; every project is a dialog away — 2026-12-10
+Amends D24, D42 and D44. Most self-hosted and hosted customers have one project, and for them the logo led to Projects, a list of one row, and the bar read `All projects / name` over every screen. Review also found the root's own sidebar, a single Projects row on Projects and on the profile, read as a second navigation.
 
-→ Open: whether Projects should keep the project's sidebar list for a person who came from a project, which D44's root selection rules out today.
+- The logo leads to the selected project's Overview. Arriving without a selection opens the only project, else the one opened last on this browser, else the first listed. Projects remains only for a person with no project, and as the step before a linked screen that needs one (D22).
+- The bar is the project's pill alone. The root crumb before it is gone.
+- `All projects` in the pill's list opens a dialog over the screen: search, every project, Load more and New project.
+- Projects, the profile and Settings keep the selected project. The sidebar has no Projects row, and the account menu lists the Settings pages an add-on contributes.
+- The platform project keeps its own list for someone who may act on it (D42), now with Overview as its home and reached from the pill's list.
+
+→ Open: Projects as a page is no longer linked from the chrome; decide whether to remove the route once the first-project step has another home.
 
 ### D92 · Enterprise SSO configuration must reach the customer's customer — 2026-09-09
 B2B / Enterprise SSO has a different configuration boundary from social login. The ZITADEL operator can configure or enable the capability, but a downstream customer's admin must be able to configure their own SAML/OIDC connection without using the ZITADEL CLI.
