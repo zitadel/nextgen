@@ -162,7 +162,9 @@ answer a `ZitadelUnauthorized` with `zitadel.unauthorized()`; a missing
 scope with `zitadel.unauthorized({ error: "insufficient_scope", scope })`
 (`403`). A call that needs a limit or a person's approval, such as a large
 refund, goes through `zitadel.decided(caller, action, context, run)`, with
-the API's `actions` and rules declared in the login config.
+the API's `actions` and rules declared in the login config: the
+`zitadel-login-config` skill's `references/decisions.md` has the rules,
+approvers and the flow.
 
 ## 4. Check it
 
