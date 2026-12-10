@@ -236,6 +236,9 @@ func (h *Handler) AddProjectOrigin(ctx context.Context, req *api.ProjectOrigin, 
 // RemoveProjectOrigin deletes one origin pattern. opDelete maps to the project.admin
 // relation, matching other delete-shaped management ops.
 func (h *Handler) RemoveProjectOrigin(ctx context.Context, req *api.RemoveProjectOriginReq, params api.RemoveProjectOriginParams) (api.RemoveProjectOriginRes, error) {
+	if err := requireSignedInOnPlatform(ctx, string(params.ProjectID)); err != nil {
+		return nil, err
+	}
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), originAccess, opDelete); err != nil {
 		return nil, err
 	}

@@ -708,7 +708,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			assert.Equal(t, "shop", events[0].ClientID)
 			assert.Equal(t, new("token"), events[1].EntityType)
 			assert.Equal(t, new("tkn_access"), events[1].EntityID)
-			assert.JSONEq(t, `{"client_id":"shop","scopes":["user.read"]}`, string(events[1].Payload))
+			assert.JSONEq(t, `{"client_id":"shop","grant_type":"authorization_code","scopes":["user.read"]}`, string(events[1].Payload))
 			assert.Equal(t, "shop", events[1].ClientID)
 		})
 	}

@@ -9,6 +9,17 @@ properties:
   client_id:
     type: string
     description: The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it.
+  grant_type:
+    type: string
+    enum:
+      - authorization_code
+      - refresh_token
+      - client_credentials
+      - urn:ietf:params:oauth:grant-type:token-exchange
+      - urn:ietf:params:oauth:grant-type:jwt-bearer
+    description: |
+      The OAuth grant the token was issued on: `urn:ietf:params:oauth:grant-type:jwt-bearer`
+      for an identity assertion (ID-JAG). A session's token, a refresh token and a personal access token have none.
   type:
     type: string
     enum:

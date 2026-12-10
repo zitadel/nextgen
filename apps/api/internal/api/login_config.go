@@ -39,6 +39,9 @@ func (h *Handler) GetLoginConfig(ctx context.Context, params api.GetLoginConfigP
 
 func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfigRequest, params api.ApplyLoginConfigParams) (api.ApplyLoginConfigRes, error) {
 	projectID := string(params.ProjectID)
+	if err := requireSignedInOnPlatform(ctx, projectID); err != nil {
+		return nil, err
+	}
 	if err := h.requireProjectAccess(ctx, projectID, releaseAccess, opWrite); err != nil {
 		return nil, err
 	}
@@ -89,6 +92,9 @@ func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfi
 
 func (h *Handler) UndoLoginConfig(ctx context.Context, req api.OptUndoLoginConfigReq, params api.UndoLoginConfigParams) (api.UndoLoginConfigRes, error) {
 	projectID := string(params.ProjectID)
+	if err := requireSignedInOnPlatform(ctx, projectID); err != nil {
+		return nil, err
+	}
 	if err := h.requireProjectAccess(ctx, projectID, releaseAccess, opWrite); err != nil {
 		return nil, err
 	}

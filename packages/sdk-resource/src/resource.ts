@@ -107,7 +107,8 @@ export interface ZitadelCaller {
   readonly act?: ZitadelActor;
 
   /**
-   * The delegation the token was issued under (`delegation_id`), present only with `act`.
+   * The delegation the token was issued under (`delegation_id`): present for a token exchange (with `act`),
+   * an identity assertion grant (ID-JAG, without `act`) and a token a user consented to.
    */
   readonly delegationId?: string;
 
