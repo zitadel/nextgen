@@ -13,7 +13,6 @@
     "lint": "biome check ."
   },
   "dependencies": {
-    "@datadog/browser-rum-slim": "catalog:",
     "@vercel/analytics": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "botid": "catalog:",
