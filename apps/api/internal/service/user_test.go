@@ -1256,6 +1256,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_platform", "user_1").Return(nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
 			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
+			stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_platform", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonUserDeleted),
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
@@ -1310,6 +1311,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 				TeamIDs:    []string{"team_1"},
 			}, nil),
 		)
+		stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonUserDeleted)
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")

@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	"context"
 	"encoding/json"
 	"slices"
@@ -193,8 +195,26 @@ func (e *UndoneVersionEnder) End(ctx context.Context, projectID, version string)
 				return err
 			}
 		}
-		return nil
+		return revokeUndoneDelegations(ctx, stmts, projectID, version)
 	})
+}
+
+// revokeUndoneDelegations revokes the delegations given under version with
+// every delegation their chains lead to, reason config_undone at each root:
+// a consent goes with its client's refresh grants and codes, an exchange's
+// tokens are refused by the verifier.
+func revokeUndoneDelegations(ctx context.Context, stmts AllStatements, projectID, version string) error {
+	delegations, err := stmts.ListDelegationsByLoginConfigVersion(ctx, projectID, version)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	for _, delegation := range delegations {
+		if err := revokeDelegationChain(ctx, stmts, projectID, delegation.ID, domain.DelegationRevokedReasonConfigUndone, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // emitSessionUndone records a session the undo ended, as a revoke records

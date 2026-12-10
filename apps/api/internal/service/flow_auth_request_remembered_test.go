@@ -108,6 +108,36 @@ func TestFlowAuthRequests_AnswerRemembersTheConsent(t *testing.T) {
 	assert.Equal(t, []string{"project.read", "user.write"}, consent.Declined, "what the person left unticked is an answer too")
 	assert.NotEmpty(t, consent.ClientDigest)
 	assert.WithinDuration(t, before.Add(domain.ConsentTTL), consent.ExpiresAt, time.Minute)
+	assert.Equal(t, "dlg_1", consent.DelegationID, "the consent names the delegation it is")
+}
+
+// A remembered consent is a delegation: the client may act for the person
+// within its scopes until the consent expires or is revoked.
+func TestFlowAuthRequests_AnswerCreatesTheConsentsDelegation(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("https://client.example.test/callback")
+	shown := asks(t, webClient, request, nil)
+	w := answers(t, webClient, request, shown.Digest, "user.read", "offline_access")
+
+	require.Len(t, w.delegations, 1)
+	delegation := w.delegations[0]
+	assert.Equal(t, domain.DelegationTypeConsent, delegation.Type)
+	assert.Equal(t, "user_1", delegation.UserID)
+	assert.Equal(t, "user_1", delegation.Grantor, "the person granted it themselves")
+	assert.Equal(t, "client_1", delegation.ClientID)
+	assert.Equal(t, "https://api.example.test/api/v1", delegation.Resource)
+	assert.Equal(t, []string{"offline_access", "user.read"}, delegation.Scopes)
+	assert.Equal(t, w.put.ExpiresAt, delegation.ExpiresAt)
+
+	require.Len(t, w.events, 2)
+	created := w.events[0]
+	assert.Equal(t, domain.EventTypeAuthzDelegationCreated, created.EventType)
+	assert.Equal(t, domain.EventCategoryAuthz, created.Category)
+	require.NotNil(t, created.EntityID)
+	assert.Equal(t, "dlg_1", *created.EntityID)
+	assert.Equal(t, "dlg_1", created.DelegationID)
+	assert.Equal(t, "user_1", created.Grantor)
+	assert.Equal(t, "delegated", created.DelegationType)
 }
 
 // The remembered answer is recorded, with the scopes it grants and those it
@@ -118,8 +148,8 @@ func TestFlowAuthRequests_AnswerRecordsTheConsent(t *testing.T) {
 	shown := asks(t, webClient, request, nil)
 	w := answers(t, webClient, request, shown.Digest, "user.read", "offline_access")
 
-	require.Len(t, w.events, 1)
-	granted := w.events[0]
+	require.Len(t, w.events, 2, "the delegation the consent is, and the consent")
+	granted := w.events[1]
 	assert.Equal(t, domain.EventTypeAuthConsentGranted, granted.EventType)
 	assert.Equal(t, domain.EventCategoryAuth, granted.Category)
 	assert.Equal(t, "proj_1", granted.ProjectID)
