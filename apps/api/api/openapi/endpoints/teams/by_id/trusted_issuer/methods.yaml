@@ -67,6 +67,9 @@ put:
 
     It lets people in, so the caller needs to write identity providers on
     the team's project (`idp.write`).
+
+    A change sends a `team.trusted_issuer.updated` event, and an
+    `authz.delegation.revoked` event for each delegation it revokes.
   tags:
     - Teams
   parameters:

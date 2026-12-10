@@ -26,7 +26,7 @@ const (
 	revokeDelegationStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $3, revoked_reason = $4` +
 		` WHERE project_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING ` + delegationColumns
 	revokeTeamDelegationsStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $4, revoked_reason = $5` +
-		` WHERE project_id = $1 AND team_id = $2 AND ($3 = '' OR user_id = $3) AND revoked_at IS NULL` +
+		` WHERE project_id = $1 AND team_id = $2 AND ($3 = '' OR user_id = $3) AND revoked_at IS NULL AND expires_at > $4` +
 		` RETURNING ` + delegationColumns
 )
 

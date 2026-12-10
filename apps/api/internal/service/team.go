@@ -488,7 +488,8 @@ func emitMembershipUpdated(ctx context.Context, stmts AllStatements, projectID, 
 
 // Delete deactivates the team and cascades to its memberships, the users
 // whose lifecycle it owns (ADR 024), its trusted issuer and the delegations
-// granted on that issuer's assertions. The team is tombstoned, not erased, so it
+// granted on that issuer's assertions, and the delegations those users hold
+// on other teams they are removed from. The team is tombstoned, not erased, so it
 // stays readable through [TeamService.Get] with status deactivated.
 //
 // Delete is idempotent: DeactivateTeam only touches an active team, so an
@@ -519,8 +520,19 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
 			return err
 		}
-		if err := endTeamTrust(ctx, tx.Statements(), projectID, teamID, time.Now().UTC()); err != nil {
+		now := time.Now().UTC()
+		if err := endTeamTrust(ctx, tx.Statements(), projectID, teamID, now); err != nil {
 			return err
+		}
+		// The cascade also removes the owned users from other teams; agents
+		// acting for them on those teams' issuers stop as on any removal.
+		for _, m := range deactivation.RemovedMemberships {
+			if m.TeamID == teamID {
+				continue
+			}
+			if err := revokeTeamDelegations(ctx, tx.Statements(), projectID, m.TeamID, m.UserID, now, domain.DelegationRevokedReasonMemberRemoved); err != nil {
+				return err
+			}
 		}
 		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,

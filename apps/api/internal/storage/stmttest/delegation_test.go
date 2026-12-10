@@ -171,6 +171,7 @@ func TestDelegationStatements_RevokeTeamDelegations(t *testing.T) {
 		theirs := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, expires)
 		done := createDelegation(t, d, projectID, teamID, consentUser, "client_agent", delegationIssuer, expires)
 		elsewhere := createDelegation(t, d, projectID, otherTeamID, consentUser, "client_agent", "https://acme.okta.com", expires)
+		expired := createDelegation(t, d, projectID, teamID, consentOther, "client_agent", delegationIssuer, authRequestNow().Add(-time.Minute))
 		_, _, err := d.stmts.RevokeDelegation(t.Context(), projectID, done.ID, authRequestNow(), domain.DelegationRevokedReasonAdmin)
 		require.NoError(t, err)
 		revokedIDs := func(revoked []*domain.Delegation, reason string) []string {
@@ -198,6 +199,9 @@ func TestDelegationStatements_RevokeTeamDelegations(t *testing.T) {
 		got, err = d.stmts.GetDelegation(t.Context(), projectID, elsewhere.ID)
 		require.NoError(t, err)
 		assert.Nil(t, got.RevokedAt, "another team's delegation is untouched")
+		got, err = d.stmts.GetDelegation(t.Context(), projectID, expired.ID)
+		require.NoError(t, err)
+		assert.Nil(t, got.RevokedAt, "one that expired ended on its own and is left as it is")
 
 		revoked, err = d.stmts.RevokeTeamDelegations(t.Context(), projectID, teamID, "", authRequestNow(), domain.DelegationRevokedReasonTeamDeactivated)
 		require.NoError(t, err)

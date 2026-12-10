@@ -392,6 +392,12 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 				ProjectID: "proj_1", ID: "dlg_1", UserID: "user_other", ClientID: "client_agent", Grantor: "user_other",
 				TeamID: "team_1", Issuer: "https://issuer.example", RevokedReason: domain.DelegationRevokedReasonTeamDeactivated,
 			}}, nil)
+		// The owned user removed from another team stops acting there too.
+		s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_3", "user_gone", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).
+			Return([]*domain.Delegation{{
+				ProjectID: "proj_1", ID: "dlg_3", UserID: "user_gone", ClientID: "client_agent", Grantor: "user_gone",
+				TeamID: "team_3", Issuer: "https://other.example", RevokedReason: domain.DelegationRevokedReasonMemberRemoved,
+			}}, nil)
 	})
 
 	require.NoError(t, svc.Delete(t.Context(), "proj_1", "team_1"))
@@ -413,6 +419,7 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 	}
 	assert.Equal(t, []recorded{
 		{"authz.delegation.revoked", "dlg_1", "user_other", `{"reason":"team_deactivated","client_id":"client_agent","grantor":"user_other","issuer":"https://issuer.example","team_id":"team_1"}`},
+		{"authz.delegation.revoked", "dlg_3", "user_gone", `{"reason":"member_removed","client_id":"client_agent","grantor":"user_gone","issuer":"https://other.example","team_id":"team_3"}`},
 		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
 		removed("team_1", "user_owned"),
 		removed("team_1", "user_other"),

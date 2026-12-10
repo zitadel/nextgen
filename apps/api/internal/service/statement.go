@@ -119,9 +119,10 @@ type DelegationStatements interface {
 	// revoked keeps its revocation. One the project does not have returns a
 	// [database.NoRowFoundError].
 	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
-	// RevokeTeamDelegations revokes the delegations of the team that are not
-	// revoked yet, of every user or, when userID is not empty, of that one,
-	// at now with reason, and returns them.
+	// RevokeTeamDelegations revokes the delegations of the team that are
+	// active at now (not revoked, not expired), of every user or, when userID
+	// is not empty, of that one, at now with reason, and returns them. An
+	// expired one ended on its own and is left as it is.
 	RevokeTeamDelegations(ctx context.Context, projectID, teamID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 

@@ -581,6 +581,11 @@ type Handler interface {
 	//
 	// Deactivates a team and removes its memberships.
 	//
+	// It also deletes the team's trusted issuer and revokes the delegations granted on that issuer's
+	// assertions (reason `team_deactivated`), and the delegations its owned users hold on other teams they
+	// are removed from (`member_removed`). Each revoked delegation sends an `authz.delegation.revoked`
+	// event.
+	//
 	// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
 	// `deactivated`. The users whose lifecycle the team owns are deactivated with it.
 	//
@@ -619,14 +624,15 @@ type Handler interface {
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
 	// DeleteTeamMembership implements deleteTeamMembership operation.
 	//
-	// Removes a user from a team, and revokes the user's grants that are limited to that team.
+	// Removes a user from a team, and revokes the user's grants that are limited to that team and the
+	// user's delegations on the team's trusted issuer (reason `member_removed`).
 	//
 	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 	// but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-	// event for each revoked grant.
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, an `authz.revoked`
+	// event for each revoked grant, and an `authz.delegation.revoked` event for each revoked delegation.
 	//
 	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 	// which names those projects: add another member to the team with `createTeamMembership`
@@ -2075,6 +2081,9 @@ type Handler interface {
 	//
 	// It lets people in, so the caller needs to write identity providers on the team's project
 	// (`idp.write`).
+	//
+	// A change sends a `team.trusted_issuer.updated` event, and an `authz.delegation.revoked` event for
+	// each delegation it revokes.
 	//
 	// PUT /teams/{team_id}/trusted_issuer
 	SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (SetTeamTrustedIssuerRes, error)

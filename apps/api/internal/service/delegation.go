@@ -117,7 +117,12 @@ func delegationFilter(f Filter, now time.Time) (database.Filter[domain.Delegatio
 	var col domain.DelegationField
 	switch f.Field {
 	case delegationFieldActive:
+		// The CLI sends every filter value as text, so "true" and "false"
+		// are taken as well as JSON booleans.
 		active, ok := f.Value.(bool)
+		if text, isText := f.Value.(string); isText && (text == "true" || text == "false") {
+			active, ok = text == "true", true
+		}
 		if !ok {
 			return nil, domain.ErrRequestInvalid().WithDetails("active filter value must be true or false")
 		}

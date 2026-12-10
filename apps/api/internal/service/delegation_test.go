@@ -133,3 +133,19 @@ func TestDelegationService_Revoke(t *testing.T) {
 		})
 	}
 }
+
+// TestDelegationService_QueryActiveFromText pins that the active filter
+// takes "true" and "false" as text, as the CLI sends every filter value.
+func TestDelegationService_QueryActiveFromText(t *testing.T) {
+	t.Parallel()
+	for _, value := range []any{"true", "false", true, false} {
+		svc := newDelegationService(t, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
+			s.EXPECT().ListDelegations(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Delegation]{}, nil)
+		})
+		_, err := svc.Query(t.Context(), service.QueryDelegationsRequest{
+			ProjectID: "proj_1",
+			Filters:   []service.Filter{{Field: "active", Operation: "equals", Value: value}},
+		})
+		require.NoError(t, err, "active = %v", value)
+	}
+}
