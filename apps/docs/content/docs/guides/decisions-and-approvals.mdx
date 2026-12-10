@@ -159,6 +159,25 @@ In an HTTP API without MCP, catch the errors yourself:
 
 An allowed decision runs once. A second call with the same `decision_id` is denied with `used`.
 
+## Learn when an approval is decided
+
+An agent that got `ZitadelApprovalPending` does not have to be told to try again. Zitadel records `authz.approval.closed` when an approval is granted, declined or expires, and every [destination](/docs/guides/destinations-and-undo) of the project receives it. Point a webhook destination at your server, and check each delivery with `verifyEvents`:
+
+```ts
+export async function POST(request: Request): Promise<Response> {
+  const events = await zitadel.verifyEvents(request, { secret: process.env.ZITADEL_EVENTS_SECRET });
+  for (const event of events) {
+    if (event.type === "authz.approval.closed") {
+      // event.payload.decision_id, event.payload.status: granted, declined or expired
+      await notifyAgent(event.payload.decision_id, event.payload.status);
+    }
+  }
+  return new Response(null, { status: 204 });
+}
+```
+
+`verifyEvents` throws `ZitadelInvalidSignature` for a delivery not signed with the destination's secret or older than five minutes. A failed delivery comes again, so do each event's work once, by its `id`. Deliveries run every few seconds on a self-hosted server and about once a minute on the cloud. A granted approval allows the action for five minutes, so resume promptly. In hosts that show MCP Apps, the approval view watches the decision itself and asks the agent to call again once it is granted.
+
 ## Keep the receipt
 
 Every answered decision comes with a **receipt**: a JWS signed with your project's keys that records what Zitadel answered, by which rule, for whom and which agent, the approvers' answers, and a hash of the context. `decided` passes it to your function, and `ZitadelDenied` carries it as `receipt`. Store it with what the action did, such as in the refund's metadata:
