@@ -44,7 +44,8 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
         <StandaloneMessage title="Claim link expired">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           <p className={STANDALONE_BODY}>
-            Run the claim again from your terminal to mint a fresh link — this one is done.
+            Ask the agent that set up your project for a new claim link. This one can&rsquo;t be
+            used again.
           </p>
         </StandaloneMessage>
       );
@@ -56,7 +57,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
         <StandaloneMessage title="Your account has no team yet">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           <p className={STANDALONE_BODY}>
-            Signing in again normally provisions one. Retry, or reopen the link from your terminal.
+            Signing in again normally provisions one. Retry, or open the claim link again.
           </p>
           <Button onClick={retry} variant="outline" className="mx-auto w-fit">
             Try again
@@ -93,8 +94,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
           </p>
           <p className={STANDALONE_BODY}>
             If you signed in to the app you just set up, sign out of it — it shares this address.
-            Then reopen the claim link from your terminal to create an account or sign in for this
-            project.
+            Then open the claim link again to create an account or sign in for this project.
           </p>
           <Button onClick={retry} variant="outline" className="mx-auto w-fit">
             Try again
@@ -110,8 +110,8 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
         <StandaloneMessage title="The claim was not accepted from this page">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           <p className={STANDALONE_BODY}>
-            Your sign-in may have changed in another tab. Reload this page, or reopen the claim link
-            from your terminal.
+            Your sign-in may have changed in another tab. Reload this page, or open the claim link
+            again.
           </p>
           <Button
             onClick={() => window.location.reload()}

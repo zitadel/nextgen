@@ -15,7 +15,8 @@ const exists = (path: string) =>
     () => false,
   );
 
-// A child that exited is reaped on a later tick of the event loop.
+// After a stop that blocks the event loop, a child that exited is reaped on a
+// later tick of it.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 const alive = (pid: number) => {
@@ -46,7 +47,6 @@ describe("bootLocalServer", () => {
     });
 
     await server.stop();
-    await tick();
     expect(alive(server.runtime.pid)).toBe(false);
   });
 
@@ -139,7 +139,6 @@ describe("bootLocalServer", () => {
 
     await Promise.all([server.stop(), server.stop()]);
     await server.stop();
-    await tick();
     expect(alive(server.runtime.pid)).toBe(false);
   });
 
@@ -148,7 +147,28 @@ describe("bootLocalServer", () => {
     const server = await bootLocalServer({ serverBinary: fake.binPath });
 
     await server.stop();
-    await tick();
+    expect(alive(server.runtime.pid)).toBe(false);
+  });
+
+  it("resolves stop once the server is reaped, also when the loop was busy as it exited", async () => {
+    const fake = await fakeServerBin();
+    const dir = await mkdtemp(join(tmpdir(), "zitadel-testing-reap-"));
+    const server = await bootLocalServer({ serverBinary: fake.binPath, dir });
+
+    const stopped = server.stop();
+    // Keep the loop busy in its check phase while the server exits. Its next
+    // turn runs the stop's poll timer before it polls for the exit, so the
+    // timer sees the server as a zombie: exited, not reaped yet.
+    await new Promise<void>((resolve) =>
+      setImmediate(() => {
+        const until = Date.now() + 300;
+        while (Date.now() < until) {
+          // Busy.
+        }
+        resolve();
+      }),
+    );
+    await stopped;
     expect(alive(server.runtime.pid)).toBe(false);
   });
 });
