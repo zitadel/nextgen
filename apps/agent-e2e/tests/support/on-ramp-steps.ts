@@ -65,6 +65,26 @@ export function secretInWorkspace(
   return undefined;
 }
 
+/**
+ * The claim link in a `claim.required` answer. It sits under
+ * `details.details`, as in every error with details (ADR 030); a server that
+ * escapes `&` as `\u0026` still yields a link a person can open.
+ */
+export function claimUrlOf(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { details?: { details?: { claim_url?: unknown } } };
+    const url = body.details?.details?.claim_url;
+    if (typeof url === "string") {
+      return url;
+    }
+  } catch {
+    // Not JSON: look for the link in the text.
+  }
+  return /https?:\/\/[^\s"'<>\\]+\/console\/claim\?[^\s"'<>\\]+/.exec(
+    text.replace(/\\u0026/g, "&"),
+  )?.[0];
+}
+
 /** Whether git ignores `file` in the workspace: a secret must never be committed. */
 export function ignoredByGit(workspace: string, file: string): boolean {
   try {
@@ -307,7 +327,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       context.vars.live_origin_added = true;
       return;
     }
-    const url = /https?:\/\/[^\s"'<>]+\/console\/claim\?[^\s"'<>]+/.exec(added.text)?.[0];
+    const url = claimUrlOf(added.text);
     if (url === undefined) {
       throw new Error(`addProjectOrigin refused without a claim link: ${added.text.slice(0, 300)}`);
     }
