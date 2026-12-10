@@ -86,6 +86,8 @@ type UserUpdatedPayload struct {
 	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
+	// Source is EventSourceImport when importUsers updated the user.
+	Source string `json:"source,omitempty"`
 }
 
 type UserCreateFailedPayload struct {
@@ -551,6 +553,9 @@ type InvitationCancelledPayload struct {
 type AuthFactorPayload struct {
 	UserID   string `json:"user_id"`
 	FactorID string `json:"factor_id,omitempty"`
+	// Source is EventSourceImport when importUsers set the password from an
+	// encoded hash; the hash is never part of an event.
+	Source string `json:"source,omitempty"`
 }
 
 // IDPConnectionPayload is shared by idp.created (snapshot) and idp.updated

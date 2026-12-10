@@ -261,6 +261,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetVariableOperation: []string{
 		"variable.read",
 	},
+	ImportUsersOperation: []string{
+		"user.write",
+	},
 	ListBrandingOperation: []string{
 		"branding.read",
 	},

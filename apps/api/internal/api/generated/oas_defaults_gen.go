@@ -148,6 +148,14 @@ func (s *IdpConnectionProvisioning) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ImportUser) setDefaults() {
+	{
+		val := bool(false)
+		s.EmailVerified.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *PasswordSetEvaluateFacts) setDefaults() {
 	{
 		val := bool(true)

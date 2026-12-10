@@ -1,0 +1,21 @@
+title: ImportUsersRequest
+type: object
+additionalProperties: false
+required:
+  - source
+  - users
+properties:
+  source:
+    type: string
+    minLength: 1
+    description: |
+      The slug of the application whose users these are. Each user is linked
+      to it as `app:<slug>` with its `id`, the link an application's own
+      sign-in uses too.
+    example: shop
+  users:
+    type: array
+    minItems: 1
+    maxItems: 500
+    items:
+      $ref: import-user.yaml

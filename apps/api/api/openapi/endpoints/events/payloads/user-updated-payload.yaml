@@ -16,3 +16,9 @@ properties:
   attributes:
     type: object
     additionalProperties: true
+  source:
+    type: string
+    enum: [import]
+    description: |
+      `import` when `importUsers` (`POST /users/import`) updated the user.
+      Absent otherwise.

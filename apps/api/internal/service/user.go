@@ -68,6 +68,13 @@ type SetPasswordInput struct {
 	// EarlyCheck is true for a check ahead of the set itself, which checks
 	// again: its decision is not recorded.
 	EarlyCheck bool
+	// EncodedHash, when set, is stored as the password instead of a hash of
+	// Password: an import brings a hash another system wrote (ADR 038). It
+	// skips the password policy, which applies when the user next sets one,
+	// and must be in a format the project's hasher verifies.
+	EncodedHash string
+	// Source marks the password set's event, EventSourceImport for an import.
+	Source string
 }
 
 type GetUserInput struct {
@@ -91,6 +98,9 @@ type PatchUserInput struct {
 	// included; its error refuses the patch (ADR 094 §4). It runs outside
 	// the write's transaction, with the state the patch was computed from.
 	IdentifierChange func(ctx context.Context) error
+	// Source marks the user.updated event, domain.EventSourceImport for an
+	// import.
+	Source string
 }
 
 type PatchMyUserInput struct {
@@ -216,6 +226,10 @@ type UserService interface {
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
+	// ImportUsers creates or updates the users another system holds, each in
+	// a transaction of its own, linked by the source's id
+	// (docs/design/api/on-ramp.md §3).
+	ImportUsers(ctx context.Context, input ImportUsersInput) ([]ImportUserResult, error)
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -1524,6 +1538,7 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 			SchemaID:      movedTo,
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
+			Source:        o.Source,
 		},
 	})
 }
@@ -1566,6 +1581,17 @@ func NewSetUserPasswordAction(input SetPasswordInput, hashers ProjectHasherResol
 // The password policy is checked first, before the hash: a rejected password
 // costs neither an argon2 hash nor a transaction.
 func (o *SetPasswordUserAction) Prepare(ctx context.Context) (err error) {
+	if o.EncodedHash != "" {
+		hasher, err := o.hashers.HasherForProject(ctx, o.ProjectID)
+		if err != nil {
+			return err
+		}
+		if err := domain.ValidateImportedPasswordHash(hasher, o.EncodedHash); err != nil {
+			return err
+		}
+		o.hash = o.EncodedHash
+		return nil
+	}
 	if o.gate == nil {
 		return domain.ErrInternal(errors.New("set password: no password gate")).WithMessage("failed to set password")
 	}
@@ -1619,6 +1645,7 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: pw.ID,
+			Source:   o.Source,
 		},
 	})
 }
