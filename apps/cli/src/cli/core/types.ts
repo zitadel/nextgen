@@ -171,6 +171,8 @@ export type Connection = Readonly<{
   projectId: string;
   server: string;
   environment: Environment;
+  /** Set when the run acts as the person signed in with `zitadel login`, not with the project secret. */
+  asYou?: true;
 }>;
 
 /** How a project command opens its {@link Connection}. */

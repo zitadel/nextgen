@@ -13,3 +13,11 @@ export const CREDENTIALS = {
 } as const satisfies Record<string, EnvironmentKey>;
 
 export type CredentialKind = keyof typeof CREDENTIALS;
+
+/**
+ * The project a person signed in with `zitadel login` acts on when nothing
+ * names one: their home project, the platform project their account lives in
+ * (`domain.PlatformProjectID` on the server). The server signs people in to
+ * the platform with OAuth only where the platform project has this id.
+ */
+export const HOME_PROJECT_ID = "proj_platform";

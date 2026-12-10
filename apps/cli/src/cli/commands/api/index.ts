@@ -14,7 +14,8 @@ import {
 } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
 import { Output } from "@/lib/ui";
-import { ZitadelRuntime } from "@/lib/server";
+import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
+import { SignIn } from "@/lib/sign-in";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, CREDENTIALS, type CommandResult, nonBlankString } from "@/cli/core";
 import { reads, type Refused } from "@/cli/core/flags";
@@ -52,6 +53,14 @@ const UNCALLABLE_REFUSAL = {
   message: "{reason}",
   hint: "Call it from the app it belongs to, through the SDK; the api ls command marks what the CLI can call.",
   next: [{ id: "api:ls" }],
+} as const satisfies Refusal;
+
+/** How a call that reads the person who makes it is refused when nobody signed in at the server. */
+const NOT_SIGNED_IN_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message: "{operation} reads the person who calls it, and you are not signed in to {server}",
+  hint: "Run `zitadel login --server {server}` in a terminal first. A project secret is no person.",
+  next: [{ id: "login" }],
 } as const satisfies Refusal;
 
 const NOTHING_TO_PAGE_REFUSAL = {
@@ -199,10 +208,12 @@ function quote(value: string): string {
 
 /**
  * The api command — call any operation of the Zitadel API with the server and
- * project secret every other command uses: the escape hatch for what no
+ * credential every other command uses: the escape hatch for what no
  * resource command covers yet, as `gh api` and `vercel api` are for theirs.
- * Both come from the same environment, so the secret only ever goes to the
- * server its project belongs to.
+ * The server and the secret come from the same environment, so the secret
+ * only ever goes to the server its project belongs to; without one that
+ * fits, the call goes as you, with the sign-in the login command kept for that
+ * server.
  *
  * The operations are the spec's (`@zitadel/api/generated/operations`), so an
  * operation is named by its `operationId` or found by its path, a field is
@@ -218,7 +229,7 @@ export default class Api extends Telemetered(
   ),
 ) {
   static override description =
-    "Call any operation of the Zitadel API, with this project's server and project secret.";
+    "Call any operation of the Zitadel API, with this project's server and project secret, or as you once signed in with login.";
   static override group = CommandGroups.apiAndEvents;
   static override readonly headline = "operation";
   static override groupOrder = 2;
@@ -316,7 +327,7 @@ export default class Api extends Telemetered(
    * @returns The result of the dry run.
    */
   protected async preview({ args, argv, flags }: Admitted<typeof Api>): Promise<CommandResult> {
-    const { server, projectId, target, built } = await this.prepared({ args, flags });
+    const { server, projectId, target, built, asYou } = await this.prepared({ args, flags });
     const request = ApiCall.to(target).fill(
       built,
       await this.pathValues(
@@ -327,9 +338,11 @@ export default class Api extends Telemetered(
     const curl = prose(
       [
         `curl -X ${request.operation.method} ${quote(request.operation.urlOn(server, request))}`,
-        ...(request.operation.auth === "secret"
-          ? ['-H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"']
-          : []),
+        ...(asYou
+          ? ["-H 'Authorization: Bearer <your access token>'"]
+          : request.operation.auth === "secret"
+            ? ['-H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"']
+            : []),
         ...(request.body === undefined
           ? []
           : ["-H 'Content-Type: application/json'", `-d ${quote(JSON.stringify(request.body))}`]),
@@ -376,7 +389,7 @@ export default class Api extends Telemetered(
    * @returns The result of the call.
    */
   protected async apply({ args, argv, flags }: Admitted<typeof Api>): Promise<CommandResult> {
-    const { server, projectId, client, target, built, question } = await this.prepared({
+    const { server, projectId, client, target, built, question, asYou } = await this.prepared({
       args,
       flags,
     });
@@ -413,6 +426,15 @@ export default class Api extends Telemetered(
       ? operationService.callAll(request)
       : operationService.call(request)
     ).catch((error: unknown) => {
+      if (error instanceof UnauthorizedError && asYou) {
+        throw new ZitadelError("E_AUTH", error.message, {
+          hint: `${server} did not accept your sign-in. Sign in again.`,
+          details: {
+            server,
+          },
+          nextCommands: [{ id: "login" }],
+        });
+      }
       if (error instanceof UnauthorizedError && operation.auth === "secret") {
         throw new ZitadelError("E_AUTH", error.message, {
           hint: `${server} did not accept the ${CREDENTIALS.project} sent with this call. It must be the secret of the project on that server: check ZITADEL_URL and ${CREDENTIALS.project} in the environment, or pick one with --env or --env-file.`,
@@ -471,7 +493,7 @@ export default class Api extends Telemetered(
       operation: operation.id,
       is_paginated: flags.paginate,
     });
-    const { server, projectId, client } = await this.reach(operation);
+    const { server, projectId, client, asYou } = await this.reach(operation);
 
     const built = await requestOf(
       target,
@@ -496,31 +518,55 @@ export default class Api extends Telemetered(
       target,
       built,
       question,
+      asYou,
     };
   }
 
   /**
    * The server, project and client a call to `operation` uses. One that needs
-   * the project secret takes all three from the environment, as every other
-   * command does, and is refused, naming the variable, when one is missing:
+   * the project secret connects as every other project command does: with
+   * the folder's secret for its own project, else as you, signed in with
+   * `zitadel login`, on the project `--project` names, the folder's, or your
+   * home project. It is refused, naming the variable, when neither is there:
    * the secret is never sent to a server its project did not name. One that
-   * needs no credential runs anywhere: against the project's server when the
-   * environment names one, else against the cloud, with no project to fill in.
+   * reads the person signed in goes as you to the server the environment
+   * names, else the cloud, and is refused when nobody signed in there. One
+   * that needs no credential runs anywhere:
+   * against the project's server when the environment names one, else
+   * against the cloud, with no project to fill in.
    */
   private async reach(operation: Operation): Promise<
     Readonly<{
       server: string;
       projectId: string | undefined;
       client: ZitadelClient;
+      asYou: boolean;
     }>
   > {
     if (operation.auth === "secret") {
-      return this.connect();
+      const { server, projectId, client, asYou } = await this.connect();
+      return { server, projectId, client, asYou: asYou === true };
     }
     const { values } = this.environment;
     const named = values.ZITADEL_URL?.value;
-    const server = named ?? ZitadelRuntime.DEFAULT;
-    const projectId = named === undefined ? undefined : values.ZITADEL_PROJECT_ID?.value;
+    const server = await LocalRuntime.addressFor(this.cwd, named ?? ZitadelRuntime.DEFAULT);
+    const token =
+      operation.auth === "person"
+        ? await SignIn.at(named ?? ZitadelRuntime.DEFAULT, {
+            env: this.env,
+            signal: this.signal,
+          }).accessToken()
+        : undefined;
+    if (operation.auth === "person" && token === undefined) {
+      throw refusalError(NOT_SIGNED_IN_REFUSAL, {
+        operation: operation.id,
+        server: named ?? ZitadelRuntime.DEFAULT,
+      });
+    }
+    const projectId =
+      named === undefined || operation.auth === "person"
+        ? undefined
+        : values.ZITADEL_PROJECT_ID?.value;
     this.ui.ranAgainst(projectId, server);
     return {
       server,
@@ -528,24 +574,28 @@ export default class Api extends Telemetered(
       client: createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: server,
-        token: undefined,
+        token,
         signal: this.signal,
       }),
+      asYou: token !== undefined,
     };
   }
 
   /**
    * Choose an operation the CLI can call: its part of the API, then the
    * operation. One that needs the project secret is offered only where the
-   * environment has one.
+   * environment has one or you signed in at its server, and one that reads
+   * the person who calls it only where you signed in.
    */
   private async chooseOperation(paginate: boolean): Promise<string> {
-    const hasSecret = this.environment.values[CREDENTIALS.project] !== undefined;
+    const signedIn = await this.signedIn();
+    const hasSecret = this.environment.values[CREDENTIALS.project] !== undefined || signedIn;
     const callable = Operation.all().filter((operation) => {
       return (
         operation.uncallable === undefined &&
         (!paginate || operation.paging !== null) &&
-        (operation.auth !== "secret" || hasSecret)
+        (operation.auth !== "secret" || hasSecret) &&
+        (operation.auth !== "person" || signedIn)
       );
     });
     const retry = this.suggest({
@@ -626,5 +676,17 @@ export default class Api extends Telemetered(
       });
     }
     return filled;
+  }
+
+  /**
+   * Whether you signed in with `zitadel login` at the server the environment
+   * names, else the cloud.
+   *
+   * @returns Whether a sign-in is kept for it.
+   */
+  private async signedIn(): Promise<boolean> {
+    const named = this.environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
+    const stored = await SignIn.at(named, { env: this.env, signal: this.signal }).stored();
+    return stored !== undefined;
   }
 }
