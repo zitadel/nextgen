@@ -372,10 +372,12 @@ id; never the code or the address).
 ## 5. Customer authorization models
 
 A project defines its own types and relations, writes relations about its own
-objects, and asks Zitadel whether a user may do something. It uses the
-compiler and resolver that serve Zitadel's own access (ADR 032), in the
-app-group catalog (ADR 034). It answers ADR 034's open questions for this
-round below.
+objects, and asks Zitadel whether a user may do something. It shares the
+OpenFGA parser and the profile validator with Zitadel's own access (ADR 032)
+and the app-group catalog (ADR 034); relations live in their own
+`relation_tuples` table and a small checker of their own answers them,
+because the system resolver's tables take fixed principal kinds. It answers
+ADR 034's open questions for this round below.
 
 **The model.** The login config gains `authorization`:
 
@@ -394,7 +396,13 @@ round below.
   project's users, teams and clients; every other type is the customer's,
   with opaque ids (`[A-Za-z0-9_.:-]{1,255}`).
 - Applying a model that removes a type or relation still used by stored
-  relations answers `409` with the counts; undo restores the previous model.
+  relations answers `409` with the counts. Undo restores the previous model
+  without that check; a stored relation the model no longer allows is
+  ignored by checks (it never allows).
+- `getAuthorizationModel` `GET /authorization_model` reads the live model.
+- Scopes: `authorization.read` (read the model, `queryRelations`, viewer
+  role) and `authorization.write` (`writeRelations`, editor role; also needed
+  by `applyLoginConfig` when the config carries `authorization`).
 
 **Relations.** Management surface for writes, runtime surface for checks.
 
@@ -409,8 +417,10 @@ round below.
 - `checkRelation` `POST /relations/check`: `{ "subject": "user:user_...",
   "relation": "can_refund", "object": "order:ord_42" }` answers `{
   "allowed": true }`. Called by the app's server with HTTP Basic as a client
-  of the project. Instead of `subject` it may send `token`: the user is the
-  token's `sub`. For a token where someone acts for the user (`act`), the
+  of the project; with `subject` the body also names `project_id`, since a
+  client id alone does not name the project. Instead of `subject` it may send
+  `token`: the user is the token's `sub`, and the project is the token
+  issuer's. For a token where someone acts for the user (`act`), the
   answer is the user's relation, and the token must hold a scope of an API of
   the calling client's application; the decision call (below) is where
   delegation and limits are judged.
