@@ -747,7 +747,7 @@ describe("Store.inlineReferences", () => {
     it("refuses a reference through a symlink to a secret file", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
       await project.write({ ".env.local": "TOKEN=x" });
-      await project.symlink("../../.env.local", TEMPLATE);
+      await project.symlink(".env.local", TEMPLATE);
 
       const error = thrownBy(() => {
         return store.inlineReferences(aBrandingReferencing("./login.liquid"), "omit");
