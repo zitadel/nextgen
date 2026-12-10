@@ -1,0 +1,17 @@
+---
+title: Delegations
+description: Find which clients act for which users of a project, and revoke one, with every token issued under it.
+---
+
+A delegation is one client's authority to act for one user of a project. Each
+token issued under it names it in `delegation_id`, and it ends when it expires
+or is revoked. Type `id_jag` comes from an identity assertion of an issuer a
+team trusts: see the team's trusted issuer under
+[Teams](/docs/reference/api/teams). Turning that issuer off or replacing it
+revokes the delegations granted on it (reason `issuer_disabled`).
+
+Query a project's delegations by user, client, resource, issuer or whether
+they are active, read one, and revoke one (reason `admin_revoked`). A revoke
+of one already revoked keeps its first reason. All three need project `admin`.
+
+<Operations />
