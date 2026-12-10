@@ -35,6 +35,10 @@ type importFixture struct {
 var importFixtures = []importFixture{
 	{recipe: "clerk-bcrypt", hash: "$2a$10$dHpID/ku1PaNi.urxpERUO0.tClfc6cCamyJiuiAjss1c0F6zKV5a", password: importPassword},
 	{recipe: "auth0-bcrypt-2b", hash: "$2b$10$dHpID/ku1PaNi.urxpERUO0.tClfc6cCamyJiuiAjss1c0F6zKV5a", password: importPassword},
+	// A cost below the deployment's minimum still verifies and moves to the
+	// project's method: the source held it, and the maximum is what guards
+	// the server.
+	{recipe: "below-minimum-bcrypt", hash: "$2a$08$b3CUNpcWnBvBEQV3xqxdleKSu9rcCTge2cu16Rhx4NXQxSpIiuf4W", password: importPassword, rehashed: true},
 	{recipe: "own-argon2id", hash: "$argon2id$v=19$m=8192,t=1,p=1$GAKrANdHxjLcH1OhaTADXQ$HprL48YYgJqYadh9g31BVXm36aLcfCHoFELYQlXrbQQ", password: importPassword, rehashed: true},
 	{recipe: "own-scrypt", hash: "$scrypt$ln=12,r=8,p=1$1syYb4lQJwirpt9cYNCYJA$k4wnk4RK41E+2WqhKx8qv8rsV3Tlc2WPsUCXBGwAzJ8", password: importPassword, rehashed: true},
 	{recipe: "django-pbkdf2-sha256", hash: "$pbkdf2-sha256$100000$TOcZ6LhTonn/nTLugdr/Kg$vmoheLBa8ewwZms5eLdfOTxVohKE9LLm/PsAkFXKlmY", password: importPassword, rehashed: true},
@@ -196,13 +200,13 @@ func TestImportUsers_Refusals(t *testing.T) {
 			importUser("u_ok", "ok@shop.example", ""),
 			importUser("u_ok", "twice@shop.example", ""),
 			importUser("u_taken", "ok@shop.example", ""),
-			importUser("u_cheap", "cheap@shop.example", "$2a$04$abcdefghijklmnopqrstuuSzz6p1x9p3bk9IhR6U5OxIsH6p7.Gmq"),
+			importUser("u_dear", "dear@shop.example", "$2a$31$abcdefghijklmnopqrstuuSzz6p1x9p3bk9IhR6U5OxIsH6p7.Gmq"),
 			badLink,
 		)
 		assert.Equal(t, api.ImportUserResultStatusCreated, results[0].Status, helpers.MustMarshal(t, results[0]))
 		assert.Equal(t, "user.invalid", results[1].Code.Value, "the id twice in one call")
 		assert.Equal(t, "user.already_exists", results[2].Code.Value, "an email another user holds")
-		assert.Equal(t, "user.password_hash_invalid", results[3].Code.Value, "a cost below the limits")
+		assert.Equal(t, "user.password_hash_invalid", results[3].Code.Value, "a cost above the maximum")
 		assert.Equal(t, "user.invalid", results[4].Code.Value, "an idp of no such id")
 	})
 }

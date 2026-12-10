@@ -30,9 +30,9 @@ func ErrUserPasswordHashUnsupported() Error {
 }
 
 // ErrUserPasswordHashInvalid answers an imported hash whose format is known
-// but which cannot be read, or whose cost is outside the deployment's limits.
+// but which cannot be read, or whose cost is above the deployment's maximum.
 func ErrUserPasswordHashInvalid() Error {
-	return newError("user.password_hash_invalid", "The password hash cannot be read or its cost is outside the allowed limits.", nil, nil)
+	return newError("user.password_hash_invalid", "The password hash cannot be read or its cost is above the allowed maximum.", nil, nil)
 }
 
 // ValidateImportedPasswordHash checks a hash another system wrote before it is

@@ -59,7 +59,7 @@ A hash skips the project's password policy. On the user's first sign-in with the
 | phpass, Drupal 7 | `$P$<hash>`, `$H$<hash>`, `$S$<hash>` |
 | Firebase scrypt | `$firebase-scrypt$mem_cost=14,rounds=8$<signer key>$<salt separator>$<salt>$<hash>` |
 
-An unknown format fails that user with `user.password_hash_unsupported`. A known format whose cost is outside what the server accepts, such as bcrypt below cost 10, fails with `user.password_hash_invalid`.
+An unknown format fails that user with `user.password_hash_unsupported`. A hash that cannot be read, or whose cost is above the server's maximum (bcrypt above cost 16 by default), fails with `user.password_hash_invalid`. A hash cheaper than the project's method is accepted and rehashed at the first sign-in.
 
 For Firebase, the hash string carries the project's hash parameters beside the user's own salt and hash: `mem_cost`, `rounds`, `base64_signer_key` and `base64_salt_separator` come from the Firebase console (Authentication, Users, Password hash parameters), and `salt` and `passwordHash` from `firebase auth:export`, all as base64 as Firebase gives them.
 

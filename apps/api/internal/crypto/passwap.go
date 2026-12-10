@@ -240,6 +240,24 @@ type HashLimitsConfig struct {
 	Drupal7 Drupal7LimitsConfig
 }
 
+// ceilings keeps only the upper bounds: what a verifier holds a stored or
+// imported hash to. A hash below a minimum was already held by the source it
+// came from; refusing it would only strand its user, and the first sign-in
+// that matches stores a new hash with the project's method (ADR 038). Above a
+// maximum, reading the hash back costs the server too much, so that bound
+// stays. A project's own hashing method keeps both bounds (checkLimits).
+// Every floor is 1, not 0: passwap reads a zero minimum as its own default.
+func (l HashLimitsConfig) ceilings() HashLimitsConfig {
+	l.Bcrypt.MinCost = 1
+	l.Argon2.MinTime, l.Argon2.MinMemory, l.Argon2.MinThreads = 1, 1, 1
+	l.Scrypt.MinLN, l.Scrypt.MinR, l.Scrypt.MinP = 1, 1, 1
+	l.PBKDF2.MinRounds = 1
+	l.Sha2.MinSha256Rounds, l.Sha2.MinSha512Rounds = 1, 1
+	l.PHPass.MinRounds = 1
+	l.Drupal7.MinIterations = 1
+	return l
+}
+
 type BcryptLimitsConfig struct {
 	MinCost int
 	MaxCost int
@@ -412,7 +430,10 @@ func (f *HasherFactory) Default() *PasswapHasher {
 }
 
 func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
-	hasher, prefixes, err := cfg.buildHasher(f.limits)
+	// The hasher also reads hashes in its own format, stored or imported, so
+	// it holds them to the ceilings only; its own parameters were checked
+	// against both bounds (Check).
+	hasher, prefixes, err := cfg.buildHasher(f.limits.ceilings())
 	if err != nil {
 		return nil, fmt.Errorf("password hash config invalid: %w", err)
 	}
@@ -436,7 +457,7 @@ func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
 }
 
 func (f *HasherFactory) Check(cfg HasherConfig) error {
-	_, prefixes, err := cfg.buildHasher(f.limits)
+	_, prefixes, err := cfg.buildHasher(f.limits.ceilings())
 	if err != nil {
 		return fmt.Errorf("password hash config invalid: %w", err)
 	}
@@ -617,7 +638,7 @@ func (c *HashConfig) buildVerifiers() (verifiers []verifier.Verifier, prefixes [
 		if !ok {
 			return nil, nil, fmt.Errorf("invalid verifier %q", name)
 		}
-		v := factory(c.Limits)
+		v := factory(c.Limits.ceilings())
 		verifiers[i] = v.verifier
 		prefixes = append(prefixes, v.prefixes...)
 	}

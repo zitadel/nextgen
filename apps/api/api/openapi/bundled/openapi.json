@@ -13514,7 +13514,7 @@
         ]
       },
       "user-password_hash_invalid": {
-        "description": "The password hash cannot be read or its cost is outside the allowed limits.\n\nError code: user.password_hash_invalid\n",
+        "description": "The password hash cannot be read or its cost is above the allowed maximum.\n\nError code: user.password_hash_invalid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -30353,7 +30353,7 @@
         "summary": "user.password_hash_invalid",
         "value": {
           "code": "user.password_hash_invalid",
-          "message": "The password hash cannot be read or its cost is outside the allowed limits."
+          "message": "The password hash cannot be read or its cost is above the allowed maximum."
         }
       },
       "user-password_hash_unsupported": {

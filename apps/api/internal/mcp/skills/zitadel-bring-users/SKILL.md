@@ -89,17 +89,19 @@ that provider at once.
 
 ## 3. Hash formats
 
-`password.encoded_hash` takes these. Bounds are what the server accepts by
-default; a hash outside them fails with `user.password_hash_invalid`, and an
-unknown format with `user.password_hash_unsupported`.
+`password.encoded_hash` takes these. A hash cheaper than the project's method
+is fine: it is rehashed at the first sign-in. The maximums are the server's
+defaults; a hash above one, or one that cannot be read, fails with
+`user.password_hash_invalid`, and an unknown format with
+`user.password_hash_unsupported`.
 
 | Format | Looks like | Notes |
 |---|---|---|
-| bcrypt | `$2a$10$...`, `$2b$`, `$2y$` | cost 10 to 16 |
+| bcrypt | `$2a$10$...`, `$2b$`, `$2y$` | cost up to 16 |
 | argon2id, argon2i | `$argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>` | |
-| scrypt | `$scrypt$ln=15,r=8,p=1$<salt>$<hash>` | ln 12 to 20 |
-| PBKDF2 | `$pbkdf2-sha256$<rounds>$<salt>$<hash>` | also sha1, sha512; 100,000 rounds or more |
-| SHA-crypt | `$5$rounds=5000$<salt>$<hash>`, `$6$...` | 5,000 rounds or more |
+| scrypt | `$scrypt$ln=15,r=8,p=1$<salt>$<hash>` | ln up to 20, r 8 |
+| PBKDF2 | `$pbkdf2-sha256$<rounds>$<salt>$<hash>` | also sha1, sha512; up to 5,000,000 rounds |
+| SHA-crypt | `$5$rounds=5000$<salt>$<hash>`, `$6$...` | up to 1,000,000 rounds |
 | MD5-crypt | `$1$<salt>$<hash>` | |
 | salted MD5 | `$md5salted-suffix$<salt>$<base64 hash>`, `-prefix` | |
 | phpass (WordPress before 6.8) | `$P$...`, `$H$...` | |
