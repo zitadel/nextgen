@@ -15,7 +15,7 @@ import type { RequestData } from "fumadocs-openapi/requests";
 // not arguments; the fetch options carry the headers.
 
 /** The security schemes the spec declares, which pick how the sample authenticates. */
-export const securitySchemes = ["oauth2", "sessionCookie"] as const;
+export const securitySchemes = ["clientBasic", "oauth2", "sessionCookie"] as const;
 
 /** The server: the spec's is the current origin, its local one localhost:8080. */
 const baseUrl = 'process.env.ZITADEL_URL ?? "http://localhost:8080"';
@@ -102,7 +102,7 @@ export function clientMethod(operationId: string): string {
   return camel.charAt(0).toLowerCase() + camel.slice(1);
 }
 
-export type Authentication = "none" | "secret" | "person" | "session";
+export type Authentication = "none" | "secret" | "person" | "session" | "client";
 
 // A project secret is the server-side credential: the bearer the oauth2 scheme
 // accepts. An operation that accepts only the session cookie is called from
@@ -110,10 +110,15 @@ export type Authentication = "none" | "secret" | "person" | "session";
 // A person's own operation (x-zitadel-self) takes no project secret, which is
 // no person: its bearer is a token issued for the person, and its sample is
 // the browser's unless a bearer is chosen.
+// An operation that accepts only clientBasic is called by an API's backend,
+// with one of the API's clients' id and secret (HTTP Basic), server-side.
 export function authentication(operation: OperationObject, request?: RequestData): Authentication {
   const requirements = operation.security ?? [];
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
     return "none";
+  }
+  if (requirements.every((item) => "clientBasic" in item)) {
+    return "client";
   }
   // The playground's selected provider writes Authorization for oauth2,
   // including when its input is empty. Session auth adds no header: the
@@ -161,6 +166,27 @@ function setup(auth: Authentication, csrf: boolean): string[] {
       "    fetch: (input, init) => {",
       "      const headers = new Headers(init?.headers);",
       '      headers.set("X-Zitadel-CSRF", csrf_token);',
+      "      return fetch(input, { ...init, headers });",
+      "    },",
+      "  }),",
+      ");",
+    ];
+  }
+
+  if (auth === "client") {
+    return [
+      'import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";',
+      "",
+      "// Server-side, as one of the API's clients: HTTP Basic with its id and secret.",
+      "const basic = btoa(",
+      "  `${process.env.ZITADEL_CLIENT_ID}:${process.env.ZITADEL_CLIENT_SECRET}`,",
+      ");",
+      "const api = createZitadelApi(",
+      "  new ZitadelClient({",
+      `    baseUrl: ${baseUrl},`,
+      "    fetch: (input, init) => {",
+      "      const headers = new Headers(init?.headers);",
+      '      headers.set("Authorization", `Basic ${basic}`);',
       "      return fetch(input, { ...init, headers });",
       "    },",
       "  }),",
