@@ -187,6 +187,13 @@ jobs:
         env:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
+          # Turbo's run and task metrics to Axiom (turbo.json,
+          # `experimentalObservability`), only when the run has the ingest
+          # token: forks and Dependabot get none and send nothing. A failed
+          # export is logged and never fails the run.
+          TURBO_EXPERIMENTAL_OTEL_ENABLED: ${{ secrets.AXIOM_CI_TOKEN != '' && '1' || '0' }}
+          TURBO_EXPERIMENTAL_OTEL_HEADERS: Authorization=Bearer ${{ secrets.AXIOM_CI_TOKEN }},X-Axiom-Metrics-Dataset=ci-turbo-metrics
+          TURBO_EXPERIMENTAL_OTEL_RESOURCE: ci.provider=github-actions,github.workflow=${{ github.workflow }},github.event_name=${{ github.event_name }}
 
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
