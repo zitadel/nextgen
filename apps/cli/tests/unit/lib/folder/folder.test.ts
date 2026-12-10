@@ -74,7 +74,7 @@ describe("Folder", () => {
           return Folder.of(dir).readIfExists(".zitadel./secret");
         });
 
-        expect(error).toMatchObject({ code: "EOUTSIDE" });
+        expect(error).toMatchObject({ code: "EALIAS" });
       },
     );
 

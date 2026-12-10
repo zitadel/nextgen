@@ -259,13 +259,13 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `ELOOP` instead of throwing.
  * - P6 (CWE-755): no raw errno reaches the user. A link loop is refused with `ELOOP` and a
- *   message that names the path, and the command maps `ELINK`, `EOUTSIDE`, `ELOOP` and `EACCES`
+ *   message that names the path, and the command maps `ELINK`, `EOUTSIDE`, `EALIAS`, `ELOOP` and `EACCES`
  *   to an error with a hint.
  * - P7 (CWE-276): a private folder, such as `.zitadel`, is created with mode 0700.
  * - P8 (CWE-22): a path is split on a backslash only on Windows, and whether an entry is a link,
  *   a file or a folder is decided by looking at the entry, not by comparing names. On Windows a
  *   path with a name that can stand for another one (CWE-41: trailing dots or spaces, 8.3 short
- *   names, `:` streams) is refused with `EOUTSIDE`. Junctions (CWE-1386) are not handled yet.
+ *   names, `:` streams) is refused with `EALIAS`. Junctions (CWE-1386) are not handled yet.
  *
  * Out of scope (CWE-363, CWE-367), sensitive files included: another process of the same user that
  * swaps a folder on the path for a link between the check and the open. `O_EXCL` and
@@ -823,8 +823,8 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @returns Its segments, in order.
-   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`, and on Windows when a
-   *   name on it can stand for another one.
+   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`, and on Windows `EALIAS`
+   *   when a name on it can stand for another one.
    */
   private static segmentsOf(path: string): string[] {
     const windows = process.platform === "win32";
@@ -841,10 +841,9 @@ export class Folder {
         return Folder.isWindowsAlias(segment);
       })
     ) {
-      throw Object.assign(
-        new Error(`${path} has a name that Windows can read as another file. Use the full name`),
-        { code: "EOUTSIDE" },
-      );
+      throw Object.assign(new Error(`${path} has a name that Windows can read as another file`), {
+        code: "EALIAS",
+      });
     }
     return segments;
   }
