@@ -1,4 +1,4 @@
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -16,13 +16,13 @@ export class SvelteScaffolder extends AbstractCLIScaffolder {
   readonly nodeEngines = CREATE_VITE_NODE_ENGINES;
   override readonly pinnedPackages: ReadonlyArray<string> = [CREATE_VITE_NODE_ENGINES.spec];
 
-  protected async create(cwd: string, _framework: string): Promise<void> {
+  protected async create(folder: Folder, _framework: string): Promise<void> {
     this.runCommand(
       "npm",
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "svelte-ts"],
-      cwd,
+      folder.rootDir,
     );
-    await Folder.of(cwd).remove("src/App.svelte", { force: true });
-    await Folder.of(cwd).remove("src/lib/Counter.svelte", { force: true });
+    await folder.remove("src/App.svelte", { force: true });
+    await folder.remove("src/lib/Counter.svelte", { force: true });
   }
 }

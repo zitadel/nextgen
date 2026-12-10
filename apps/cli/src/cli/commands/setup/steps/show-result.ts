@@ -12,7 +12,6 @@ import {
   type SetupServices,
 } from "@/cli/commands/setup/shared";
 import { Claim } from "@/lib/claim";
-import { Folder } from "@/lib/folder";
 import { callbackUriFor, unpublished } from "@/lib/idp";
 import type { CommandResult } from "@/cli/core";
 import { asStepsShown } from "@/cli/core/next-steps";
@@ -110,7 +109,7 @@ type Needs = Fact<
  */
 type Deps = Pick<
   SetupServices,
-  "cliVersion" | "cwd" | "dryRun" | "isJson" | "realRun" | "suggest" | "ui"
+  "cliVersion" | "cwd" | "folder" | "dryRun" | "isJson" | "realRun" | "suggest" | "ui"
 >;
 
 /**
@@ -338,13 +337,11 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
     const projectFacts = this.deps.isJson
       ? undefined
       : await Promise.all([
-          Folder.of(this.deps.cwd)
-            .stat("tsconfig.json")
-            .then((entry) => {
-              return entry !== undefined;
-            }),
+          this.deps.folder.stat("tsconfig.json").then((entry) => {
+            return entry !== undefined;
+          }),
           PM.detect(this.deps.cwd),
-          PM.manifest(this.deps.cwd).catch(() => {
+          PM.manifest(this.deps.folder).catch(() => {
             return undefined;
           }),
         ]).then(([typescript, packageManager, packageJson]) => {

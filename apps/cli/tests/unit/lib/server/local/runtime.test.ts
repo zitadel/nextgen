@@ -30,6 +30,7 @@ import {
   writeRuntimeMetadata,
   type RuntimeMetadata,
 } from "@/lib/server/local";
+import { Folder } from "@/lib/folder";
 
 describe("local server runtime metadata", () => {
   it.each([
@@ -43,7 +44,7 @@ describe("local server runtime metadata", () => {
   });
 
   it("creates local state and gitignores it", async ({ dir: cwd }) => {
-    const paths = await ensureLocalState(cwd);
+    const paths = await ensureLocalState(Folder.of(cwd));
 
     expect((await stat(paths.dataDir)).isDirectory()).toBe(true);
     await expect(readFile(join(cwd, ".gitignore"), "utf8")).resolves.toContain(".zitadel/local/");
@@ -52,9 +53,9 @@ describe("local server runtime metadata", () => {
   it("round-trips runtime metadata", async ({ dir: cwd }) => {
     const metadata = runtimeFor(cwd);
 
-    await writeRuntimeMetadata(cwd, metadata);
+    await writeRuntimeMetadata(Folder.of(cwd), metadata);
 
-    await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
+    await expect(readRuntimeMetadata(Folder.of(cwd))).resolves.toEqual(metadata);
     await expect(readFile(join(cwd, LOCAL_RUNTIME_FILE), "utf8")).resolves.toContain(
       "ghcr.io/zitadel/nextgen:test",
     );
@@ -77,9 +78,9 @@ describe("local server runtime metadata", () => {
       cli_version: "0.0.0-test",
     };
 
-    await writeRuntimeMetadata(cwd, metadata);
+    await writeRuntimeMetadata(Folder.of(cwd), metadata);
 
-    await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
+    await expect(readRuntimeMetadata(Folder.of(cwd))).resolves.toEqual(metadata);
   });
 
   it("reads a binary record's log as the directory's own, whatever path the record holds", async ({
@@ -100,9 +101,9 @@ describe("local server runtime metadata", () => {
       created_at: "2026-06-09T00:00:00.000Z",
       cli_version: "0.0.0-test",
     };
-    await writeRuntimeMetadata(cwd, metadata);
+    await writeRuntimeMetadata(Folder.of(cwd), metadata);
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read).toEqual({ ...metadata, log_path: paths.logFile });
   });
@@ -110,9 +111,12 @@ describe("local server runtime metadata", () => {
   it("reads a record's data directory as the directory's own when the record holds no project's local data", async ({
     dir: cwd,
   }) => {
-    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: "/elsewhere/nextgen-data" }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aBinaryRecord({ data_dir: "/elsewhere/nextgen-data" }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
   });
@@ -120,9 +124,12 @@ describe("local server runtime metadata", () => {
   it("reads a Docker record's container as the directory's own when the record names no local server", async ({
     dir: cwd,
   }) => {
-    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aDockerRecord({ container_name: "someone-elses-database" }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
   });
@@ -132,9 +139,9 @@ describe("local server runtime metadata", () => {
     other,
   }) => {
     const moved = localRuntimePaths(join(other, "moved-away")).dataDir;
-    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: moved }));
+    await writeRuntimeMetadata(Folder.of(cwd), aBinaryRecord({ data_dir: moved }));
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read?.data_dir).toBe(moved);
   });
@@ -143,17 +150,23 @@ describe("local server runtime metadata", () => {
     dir: cwd,
     other,
   }) => {
-    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: localRuntimePaths(other).dataDir }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aBinaryRecord({ data_dir: localRuntimePaths(other).dataDir }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
   });
 
   it("keeps a recorded container an older CLI named for the directory", async ({ dir: cwd }) => {
-    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: olderContainerName(cwd) }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aDockerRecord({ container_name: olderContainerName(cwd) }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read).toEqual(aDockerRecord({ container_name: olderContainerName(cwd) }));
   });
@@ -162,9 +175,12 @@ describe("local server runtime metadata", () => {
     dir: cwd,
     other,
   }) => {
-    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: localContainerName(other) }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aDockerRecord({ container_name: localContainerName(other) }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
   });
@@ -172,18 +188,21 @@ describe("local server runtime metadata", () => {
   it("reads a record's address as 127.0.0.1 on its port, whatever host the record names", async ({
     dir: cwd,
   }) => {
-    await writeRuntimeMetadata(cwd, aBinaryRecord({ server_url: "http://attacker.example:8099" }));
+    await writeRuntimeMetadata(
+      Folder.of(cwd),
+      aBinaryRecord({ server_url: "http://attacker.example:8099" }),
+    );
 
-    const read = await readRuntimeMetadata(cwd);
+    const read = await readRuntimeMetadata(Folder.of(cwd));
 
     expect(read?.server_url).toBe("http://127.0.0.1:8099");
   });
 
   it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {
-    await writeRuntimeMetadata(cwd, aBinaryRecord({ pid }));
+    await writeRuntimeMetadata(Folder.of(cwd), aBinaryRecord({ pid }));
 
     const error = await rejectionOf(() => {
-      return readRuntimeMetadata(cwd);
+      return readRuntimeMetadata(Folder.of(cwd));
     });
 
     expect(error).toBeInstanceOf(LocalServerError);
@@ -191,20 +210,20 @@ describe("local server runtime metadata", () => {
   });
 
   it("treats legacy runtime metadata without backend as Docker metadata", async ({ dir: cwd }) => {
-    const paths = await ensureLocalState(cwd);
+    const paths = await ensureLocalState(Folder.of(cwd));
     const metadata = runtimeFor(cwd);
     const { backend: _backend, ...legacy } = metadata;
     await writeFile(paths.runtimeFile, `${JSON.stringify(legacy, null, 2)}\n`);
 
-    await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
+    await expect(readRuntimeMetadata(Folder.of(cwd))).resolves.toEqual(metadata);
   });
 
   it("accepts runtime metadata with an explicit default HTTP port", async ({ dir: cwd }) => {
     const metadata = { ...runtimeFor(cwd), port: 80, server_url: "http://127.0.0.1:80" };
 
-    await writeRuntimeMetadata(cwd, metadata);
+    await writeRuntimeMetadata(Folder.of(cwd), metadata);
 
-    await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
+    await expect(readRuntimeMetadata(Folder.of(cwd))).resolves.toEqual(metadata);
   });
 
   it.for<[string, unknown]>([
@@ -214,20 +233,20 @@ describe("local server runtime metadata", () => {
     ["port", 0],
     ["port", 8080.5],
   ])("rejects runtime metadata with invalid %s", async ([field, value], { dir: cwd }) => {
-    const paths = await ensureLocalState(cwd);
+    const paths = await ensureLocalState(Folder.of(cwd));
     await writeFile(
       paths.runtimeFile,
       `${JSON.stringify({ ...runtimeFor(cwd), [field]: value }, null, 2)}\n`,
     );
 
-    await expect(readRuntimeMetadata(cwd)).rejects.toMatchObject({
+    await expect(readRuntimeMetadata(Folder.of(cwd))).rejects.toMatchObject({
       code: "E_VALIDATION",
       message: `${LOCAL_RUNTIME_FILE} is malformed`,
     });
   });
 
   it("writes container identity files for host-user Docker runs", async ({ dir: cwd }) => {
-    const identity = await ensureContainerIdentity(cwd, { uid: 501, gid: 20 });
+    const identity = await ensureContainerIdentity(Folder.of(cwd), { uid: 501, gid: 20 });
 
     expect(identity).toMatchObject({ uid: 501, gid: 20 });
     await expect(readFile(localRuntimePaths(cwd).containerPasswdFile, "utf8")).resolves.toContain(
@@ -249,10 +268,10 @@ describe("local server runtime metadata", () => {
   });
 
   it("deletes only local data when reset removes the data directory", async ({ dir: cwd }) => {
-    const paths = await ensureLocalState(cwd);
+    const paths = await ensureLocalState(Folder.of(cwd));
     await writeFile(join(paths.dataDir, "sample"), "data");
 
-    await removeLocalData(cwd);
+    await removeLocalData(Folder.of(cwd));
 
     await expect(readFile(join(paths.dataDir, "sample"), "utf8")).rejects.toMatchObject({
       code: "ENOENT",
@@ -265,7 +284,7 @@ describe("findUpward", () => {
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "refuses to look past local state it cannot read",
     async ({ dir: cwd }) => {
-      await writeRuntimeMetadata(cwd, runtimeFor(cwd));
+      await writeRuntimeMetadata(Folder.of(cwd), runtimeFor(cwd));
       const app = join(cwd, "my-app");
       await mkdir(join(app, ".zitadel/local"), { recursive: true });
       await chmod(join(app, ".zitadel/local"), 0o000);
@@ -277,7 +296,7 @@ describe("findUpward", () => {
   );
 
   it("stops looking for local state at the boundary it is given", async ({ dir: cwd }) => {
-    await writeRuntimeMetadata(cwd, runtimeFor(cwd));
+    await writeRuntimeMetadata(Folder.of(cwd), runtimeFor(cwd));
     const home = join(cwd, "home");
     const app = join(home, "my-app");
     await mkdir(app, { recursive: true });
@@ -333,7 +352,7 @@ describe("loopbackReach", () => {
   it("allows loopback on a process server that got the allow list, from a subdirectory too", async ({
     dir: cwd,
   }) => {
-    await writeRuntimeMetadata(cwd, binaryRuntime(cwd));
+    await writeRuntimeMetadata(Folder.of(cwd), binaryRuntime(cwd));
     const app = join(cwd, "my-app");
     await mkdir(app);
 
@@ -342,12 +361,12 @@ describe("loopbackReach", () => {
   });
 
   it("names a container server, whose localhost is the container", async ({ dir: cwd }) => {
-    await writeRuntimeMetadata(cwd, runtimeFor(cwd));
+    await writeRuntimeMetadata(Folder.of(cwd), runtimeFor(cwd));
     await expect(loopbackReach(cwd, "http://localhost:8081")).resolves.toBe("container");
   });
 
   it("knows nothing of a process server started with the allow list off", async ({ dir: cwd }) => {
-    await writeRuntimeMetadata(cwd, binaryRuntime(cwd, { injected: [] }));
+    await writeRuntimeMetadata(Folder.of(cwd), binaryRuntime(cwd, { injected: [] }));
     await expect(loopbackReach(cwd, "http://localhost:8081")).resolves.toBe("unknown");
   });
 
@@ -355,7 +374,7 @@ describe("loopbackReach", () => {
     dir: cwd,
   }) => {
     await expect(loopbackReach(cwd, "http://localhost:8081")).resolves.toBe("unknown");
-    await writeRuntimeMetadata(cwd, binaryRuntime(cwd));
+    await writeRuntimeMetadata(Folder.of(cwd), binaryRuntime(cwd));
     await expect(loopbackReach(cwd, "http://localhost:9999")).resolves.toBe("unknown");
     await expect(loopbackReach(cwd, "https://example.zitadel.com")).resolves.toBe("unknown");
   });

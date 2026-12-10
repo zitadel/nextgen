@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 /**
  * The framework-specific facts a {@link Detector} extracts from a project.
  * Everything downstream (the patcher, the issuer, where managed files land)
@@ -46,12 +47,12 @@ export interface Detector {
   /** Optional reason appended to the upgrade hint when the floor is refused. */
   readonly versionFloorNote?: string;
   /**
-   * Probe `cwd`. Returns {@link FrameworkFacts} when it is a project of this
+   * Probe a folder. Returns {@link FrameworkFacts} when it is a project of this
    * framework, or `null` when it is not (so the orchestrator tries the next
    * detector). MAY throw a `ZitadelError` when the framework is recognised but
    * unsupported (e.g. Next.js Pages Router) — a hard error, distinct from "not
    * this framework", so an unsupported project is never mistaken for an empty
    * directory to scaffold.
    */
-  detect(cwd: string): Promise<FrameworkFacts | null>;
+  detect(folder: Folder): Promise<FrameworkFacts | null>;
 }

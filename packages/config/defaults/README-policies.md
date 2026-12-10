@@ -104,8 +104,7 @@ With `"mfa_enabled": true`, a release is refused unless all of these hold:
 - `factor_enrollment.json` sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` in
   `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enabled`
-  so far. A schema that enables none of the three is checked only when one of
-  its flow definitions offers an SSO provider.
+  so far.
 - Every flow definition of a checked schema offers a passkey. Its `login`
   purpose, if it has one, reaches a step with a `kind: passkey` action. Its
   `register` purpose, if it has one, reaches a step with a

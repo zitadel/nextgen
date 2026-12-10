@@ -3,7 +3,7 @@ import { parseEnv } from "node:util";
 
 import { SERVER } from "@/constants";
 import { ZitadelError } from "@/lib/errors";
-import { File } from "@/lib/folder";
+import { File, type Folder } from "@/lib/folder";
 
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
@@ -22,24 +22,33 @@ import { SecretPath } from "./secret-path";
  * is on an instance, made with {@link Project.at}.
  */
 export class Project {
-  /** The project's directory. */
-  readonly cwd: string;
+  /** The project's folder, which every file the CLI keeps in the project is confined to. */
+  readonly folder: Folder;
 
   /**
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    */
-  private constructor(cwd: string) {
-    this.cwd = cwd;
+  private constructor(folder: Folder) {
+    this.folder = folder;
   }
 
   /**
-   * The project in a directory.
+   * The project's directory, for what needs the path itself: a printed path, a spawned process.
    *
-   * @param cwd - The project's directory.
+   * @returns The folder's root path.
+   */
+  get cwd(): string {
+    return this.folder.rootDir;
+  }
+
+  /**
+   * The project in a folder.
+   *
+   * @param folder - The project's folder.
    * @returns The project.
    */
-  static at(cwd: string): Project {
-    return new Project(cwd);
+  static at(folder: Folder): Project {
+    return new Project(folder);
   }
 
   /**
@@ -145,7 +154,7 @@ export class Project {
    * @returns `true` when the file exists.
    */
   hasConfig(): Promise<boolean> {
-    return ProjectConfig.exists(this.cwd);
+    return ProjectConfig.exists(this.folder);
   }
 
   /**
@@ -155,7 +164,7 @@ export class Project {
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
    */
   config(): Promise<ProjectConfig> {
-    return ProjectConfig.read(this.cwd);
+    return ProjectConfig.read(this.folder);
   }
 
   /**
@@ -183,7 +192,7 @@ export class Project {
   async server(): Promise<string> {
     const configured = (await this.config()).server ?? SERVER;
     const file = EnvFile.nameFor("development");
-    const text = await File.of(join(this.cwd, file)).readIfExists();
+    const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
     if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
       throw new ZitadelError(
@@ -204,7 +213,7 @@ export class Project {
    * @returns `true` when `.zitadel/secret` exists.
    */
   hasSecret(): Promise<boolean> {
-    return ProjectSecret.exists(this.cwd);
+    return ProjectSecret.exists(this.folder);
   }
 
   /**
@@ -215,7 +224,7 @@ export class Project {
    * @throws {Error} When it lacks a required field.
    */
   secret(): Promise<ProjectSecret> {
-    return ProjectSecret.read(this.cwd);
+    return ProjectSecret.read(this.folder);
   }
 
   /**
@@ -224,6 +233,6 @@ export class Project {
    * @param data - What the file should hold.
    */
   writeSecret(data: ProjectSecretData): Promise<void> {
-    return new ProjectSecret(this.cwd, data).write();
+    return new ProjectSecret(this.folder, data).write();
   }
 }

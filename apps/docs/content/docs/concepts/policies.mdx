@@ -35,8 +35,7 @@ With `"mfa_enabled": true`, Zitadel refuses a
 - The `factor_enrollment` policy sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` also enables
   `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
-  meets `mfa_enabled` so far. A schema that enables none of the three is
-  checked only when one of its flow definitions offers an SSO provider.
+  meets `mfa_enabled` so far.
 - Every flow of a checked schema offers a passkey. Its `login` purpose, if it
   has one, reaches a step with a `passkey` action. Its `register` purpose, if
   it has one, reaches a step with a `passkey_register` action. When the flow

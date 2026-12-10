@@ -30,7 +30,7 @@ describe("ReactScaffolder", () => {
     const cwd = await projectIn(dir, { "src/App.tsx": "starter", "src/App.css": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new ReactScaffolder(SUPPORTED_NODE).scaffold(cwd, "react");
+    await new ReactScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "react");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npm");

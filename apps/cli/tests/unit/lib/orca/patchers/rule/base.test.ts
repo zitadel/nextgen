@@ -11,6 +11,7 @@ import type { PatchContext } from "@/lib/orca/patchers/types";
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { CliPackage } from "@/lib/upgrade";
+import { Folder } from "@/lib/folder";
 
 /**
  * The CLI version the patcher scaffolds for.
@@ -189,7 +190,7 @@ describe("AbstractRulePatcher.patch", () => {
     });
 
     const result = await aRulePatcher().patch(aContext(), {
-      cwd: dir,
+      folder: Folder.of(dir),
       dryRun: false,
       force: false,
     });
@@ -201,7 +202,11 @@ describe("AbstractRulePatcher.patch", () => {
     it("replaces it without --force", async ({ dir }) => {
       await write(dir, { ...REACT_APP, [BRANDING]: OUTDATED_BRANDING });
 
-      await aRulePatcher().patch(aContext(), { cwd: dir, dryRun: false, force: false });
+      await aRulePatcher().patch(aContext(), {
+        folder: Folder.of(dir),
+        dryRun: false,
+        force: false,
+      });
 
       expect(await readFile(join(dir, BRANDING), "utf8")).toBe(metaSchemaContents(BRANDING));
     });

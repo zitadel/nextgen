@@ -100,6 +100,17 @@ func visibleTeamStatusFilter() database.Filter[domain.TeamField] {
 	)
 }
 
+// activeTeamFilter matches the team teamID of projectID while it is active:
+// what a write that puts something into a team reads first, since a
+// deactivated team takes on no member, grant or user.
+func activeTeamFilter(projectID, teamID string) database.Filter[domain.TeamField] {
+	return database.And(
+		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
+		database.Equal(database.Col(domain.TeamFieldID), teamID),
+		database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
+	)
+}
+
 // ListTeamsRequest is the input for listing the teams of a project.
 type ListTeamsRequest struct {
 	// ProjectID restricts results to that project. Required: a team only has
@@ -295,9 +306,9 @@ type AddTeamMemberInput struct {
 }
 
 // AddMember makes an active user of the team's project an active member of
-// the active team. A membership that is already active is returned as it is,
-// with no event. A membership that is not active is made active again and
-// keeps its created_at.
+// the active team. A membership that is already active, or that a concurrent
+// request makes active first, is returned as it is, with no event. A
+// membership that is not active is made active again and keeps its created_at.
 func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (_ *domain.TeamMembership, err error) {
 	ctx, end := startSpan(ctx, "TeamService.AddMember")
 	defer end(&err)
@@ -305,14 +316,20 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 	var membership *domain.TeamMembership
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		_, err := stmts.GetTeam(ctx, database.And(
-			database.Equal(database.Col(domain.TeamFieldProjectID), input.ProjectID),
-			database.Equal(database.Col(domain.TeamFieldID), input.TeamID),
-			database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
-		))
-		if err != nil {
+		// The team and then the user stay as read until the membership
+		// commits: a deactivation of either, or a deletion of the user, that
+		// overlaps waits and then removes the membership, or is waited for and
+		// refuses the add. Team first, as a team's deactivation locks the
+		// users it owns.
+		if err := stmts.LockActiveTeam(ctx, input.ProjectID, input.TeamID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamNotFound()
+			}
+			return err
+		}
+		if err := stmts.LockUser(ctx, input.ProjectID, input.UserID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
 			}
 			return err
 		}
@@ -321,9 +338,6 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 			database.Equal(database.Col(domain.UserFieldID), input.UserID),
 		), UserQueryOptions{})
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrUserNotFound()
-			}
 			return err
 		}
 		if user.Metadata.Status != domain.UserStatusActive {
@@ -335,15 +349,20 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 		case err == nil && membership.Status == domain.MembershipStatusActive:
 			return nil
 		case err == nil:
-			if err := stmts.UpdateTeamMembershipStatus(ctx, input.ProjectID, input.TeamID, input.UserID, domain.MembershipStatusActive); err != nil {
+			changed, err := stmts.UpdateTeamMembershipStatus(ctx, input.ProjectID, input.TeamID, input.UserID, domain.MembershipStatusActive)
+			if err != nil {
+				return err
+			}
+			if membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID); err != nil {
 				// The user was deleted since the read, with their memberships.
 				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 					return domain.ErrUserNotFound()
 				}
 				return err
 			}
-			if membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID); err != nil {
-				return err
+			if !changed {
+				// A concurrent request made it active first and wrote the event.
+				return nil
 			}
 		default:
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
@@ -377,8 +396,9 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 
 // RemoveMember sets the user's membership of the team to removed and revokes
 // the user's assignments limited to that team. A missing or already removed
-// membership is success with no event. The last active member of a team that
-// owns a project is refused with proj.last_owner.
+// membership is success with no event, also when a concurrent request removes
+// it first. The last active member of a team that owns a project is refused
+// with proj.last_owner.
 func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userID string) (err error) {
 	ctx, end := startSpan(ctx, "TeamService.RemoveMember")
 	defer end(&err)
@@ -412,12 +432,13 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 			return err
 		}
-		if err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
-			// The user was deleted since the read, with their memberships.
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrUserNotFound()
-			}
+		changed, err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved)
+		if err != nil {
 			return err
+		}
+		if !changed {
+			// A concurrent request ended the membership first.
+			return nil
 		}
 		held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
 		if err != nil {

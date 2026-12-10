@@ -30,7 +30,7 @@ describe("SolidStartScaffolder", () => {
     const cwd = await projectIn(dir, { "src/routes/index.tsx": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new SolidStartScaffolder(SUPPORTED_NODE).scaffold(cwd, "solid-start");
+    await new SolidStartScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "solid-start");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");

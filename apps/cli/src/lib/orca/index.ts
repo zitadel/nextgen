@@ -89,13 +89,13 @@ export class Orca {
   /**
    * Reads the scaffold manifest from `.zitadel/state.json`.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns The manifest, or `undefined` when it is missing or malformed,
    *   which sends the doctor's managed-files check into its template-derived
    *   fallback.
    */
-  static readManifest(cwd: string): Promise<ScaffoldManifest | undefined> {
-    return new ScaffoldManifestFile(cwd).read();
+  static readManifest(folder: Folder): Promise<ScaffoldManifest | undefined> {
+    return new ScaffoldManifestFile(folder).read();
   }
 
   /**
@@ -105,9 +105,9 @@ export class Orca {
    * @param options - What setup wrote, and where.
    */
   static writeManifest(
-    options: { cwd: string } & Parameters<ScaffoldManifestFile["write"]>[0],
+    options: { folder: Folder } & Parameters<ScaffoldManifestFile["write"]>[0],
   ): Promise<void> {
-    return new ScaffoldManifestFile(options.cwd).write(options);
+    return new ScaffoldManifestFile(options.folder).write(options);
   }
 
   private readonly detectors: ReadonlyArray<Detector>;
@@ -136,13 +136,13 @@ export class Orca {
   }
 
   /**
-   * Detects the framework in `cwd` and extracts its {@link FrameworkFacts},
+   * Detects the framework in a folder and extracts its {@link FrameworkFacts},
    * honouring an explicit `requested` framework. Throws
    * `E_FRAMEWORK_NOT_DETECTED` when nothing matches, and `E_CONFLICT` when
-   * `cwd` holds an app of a framework other than `requested`; a detector's
+   * the folder holds an app of a framework other than `requested`; a detector's
    * `E_UNSUPPORTED_PROJECT_SHAPE` (recognised but unsupported) propagates.
    */
-  async detect(cwd: string, requested?: string): Promise<FrameworkFacts> {
+  async detect(folder: Folder, requested?: string): Promise<FrameworkFacts> {
     const candidates = requested
       ? this.detectors.filter((detector) => {
           return detector.framework === requested;
@@ -154,7 +154,7 @@ export class Orca {
       });
     }
     for (const detector of candidates) {
-      const facts = await detector.detect(cwd);
+      const facts = await detector.detect(folder);
       if (facts) {
         return facts;
       }
@@ -167,7 +167,7 @@ export class Orca {
         if (detector.framework === requested) {
           continue;
         }
-        const facts = await detector.detect(cwd);
+        const facts = await detector.detect(folder);
         if (facts) {
           throw this.frameworkMismatch(requested, facts.id);
         }
@@ -187,9 +187,9 @@ export class Orca {
    * project that is absent, unrecognised, or recognised-but-unsupported, so
    * callers (e.g. `eject`) can probe and degrade gracefully.
    */
-  async tryDetect(cwd: string): Promise<FrameworkFacts | undefined> {
+  async tryDetect(folder: Folder): Promise<FrameworkFacts | undefined> {
     try {
-      return await this.detect(cwd);
+      return await this.detect(folder);
     } catch (error) {
       if (
         error instanceof ZitadelError &&
@@ -202,41 +202,41 @@ export class Orca {
   }
 
   /**
-   * What stands in the way of scaffolding into `cwd`.
+   * What stands in the way of scaffolding into a folder.
    *
-   * @param cwd - The directory to scaffold into.
+   * @param folder - The folder to scaffold into.
    * @returns Whether it can be scaffolded, and what it holds.
    */
-  inspectScaffoldTarget(cwd: string): Promise<ScaffoldTarget> {
-    return inspectScaffoldTarget(cwd, this.localDirectory);
+  inspectScaffoldTarget(folder: Folder): Promise<ScaffoldTarget> {
+    return inspectScaffoldTarget(folder, this.localDirectory);
   }
 
-  /** Whether `cwd` is safe for an in-place framework scaffold. */
-  async isFreshScaffoldTarget(cwd: string): Promise<boolean> {
-    return (await this.inspectScaffoldTarget(cwd)).scaffoldable;
+  /** Whether the folder is safe for an in-place framework scaffold. */
+  async isFreshScaffoldTarget(folder: Folder): Promise<boolean> {
+    return (await this.inspectScaffoldTarget(folder)).scaffoldable;
   }
 
   /**
-   * Describes the new `framework` app {@link scaffold} would create in `cwd`,
+   * Describes the new `framework` app {@link scaffold} would create in a folder,
    * without touching the directory, so a caller can ask its questions first and
    * create the app only once it has every answer. Refuses up front what would
    * stop the app later: a framework no scaffolder can create or no patcher can
    * integrate.
    */
-  async planScaffold(cwd: string, framework: string): Promise<PlannedApp> {
+  async planScaffold(folder: Folder, framework: string): Promise<PlannedApp> {
     this.scaffolderFor(framework);
     this.patcherFor(framework);
-    return { framework, devPort: await detectDevPort(cwd, {}) };
+    return { framework, devPort: await detectDevPort(folder, {}) };
   }
 
   /**
-   * Creates a new `framework` project in `cwd`, then re-detects it to return
+   * Creates a new `framework` project in a folder, then re-detects it to return
    * the resulting {@link FrameworkFacts}. Throws `E_CONFLICT` when the directory
    * already contains a project ("already scaffolded") and `E_VALIDATION` when no
    * scaffolder supports the framework.
    */
-  async scaffold(cwd: string, framework: string, force = false): Promise<FrameworkFacts> {
-    const scaffold = await this.scaffoldUndoably(cwd, framework, force);
+  async scaffold(folder: Folder, framework: string, force = false): Promise<FrameworkFacts> {
+    const scaffold = await this.scaffoldUndoably(folder, framework, force);
     await scaffold.keep();
     return scaffold.facts;
   }
@@ -247,10 +247,14 @@ export class Orca {
    * back as it was when that fails. A scaffold that fails itself is undone
    * before this throws.
    */
-  async scaffoldUndoably(cwd: string, framework: string, force = false): Promise<UndoableScaffold> {
-    const target = await this.inspectScaffoldTarget(cwd);
+  async scaffoldUndoably(
+    folder: Folder,
+    framework: string,
+    force = false,
+  ): Promise<UndoableScaffold> {
+    const target = await this.inspectScaffoldTarget(folder);
     if (!target.scaffoldable && !force) {
-      throw new ZitadelError("E_CONFLICT", `Cannot scaffold: ${cwd} is not empty`, {
+      throw new ZitadelError("E_CONFLICT", `Cannot scaffold: ${folder.rootDir} is not empty`, {
         hint:
           `${target.reason ? `${target.reason} ` : ""}Pass --force to scaffold into a ` +
           "non-empty directory, or run setup from an existing supported app project.",
@@ -260,28 +264,28 @@ export class Orca {
     // A directory that does not exist yet is created only now, so a refusal or
     // a dry run leaves no trace of it, and an undo removes it again with any
     // parent it took to create it.
-    const created = await this.topmostMissing(resolve(cwd));
+    const created = await this.topmostMissing(folder.rootDir);
     if (created !== undefined) {
-      await Folder.of(dirname(created)).mkdir(relative(dirname(created), resolve(cwd)));
+      await Folder.of(dirname(created)).mkdir(relative(dirname(created), folder.rootDir));
     }
-    const before = await listEntries(cwd);
-    const workspace = await ScaffoldWorkspace.open(cwd, target.entries);
+    const before = await listEntries(folder);
+    const workspace = await ScaffoldWorkspace.open(folder, target.entries);
     const undo = () => {
       return created === undefined
-        ? undoScaffold(cwd, before, workspace)
+        ? undoScaffold(folder, before, workspace)
         : Folder.of(dirname(created)).remove(basename(created), { recursive: true, force: true });
     };
     // Starting from a resolved promise puts the scaffolder lookup, which throws
     // for an unknown framework, under the same undo as the scaffold itself.
     const facts = await Promise.resolve()
       .then(() => {
-        return this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
+        return this.scaffolderFor(framework).scaffold(workspace?.work ?? folder, framework);
       })
       .then(() => {
         return workspace?.moveInto();
       })
       .then(() => {
-        return this.detect(cwd, framework);
+        return this.detect(folder, framework);
       })
       .catch(async (error: unknown) => {
         await undo();
@@ -409,15 +413,15 @@ export function createOrca(localDirectory: string): Orca {
 }
 
 /**
- * What stands in the way of scaffolding a framework into `cwd`.
+ * What stands in the way of scaffolding a framework into a folder.
  *
- * @param cwd - The directory to scaffold into.
+ * @param folder - The folder to scaffold into.
  * @param localDirectory - Where a started local server keeps its state, which
  *   does not count as in the way.
  * @returns Whether the directory can be scaffolded, and what it holds.
  */
 export async function inspectScaffoldTarget(
-  cwd: string,
+  folder: Folder,
   localDirectory: string,
 ): Promise<ScaffoldTarget> {
   // A fresh scaffold needs an empty directory. We deliberately keep no allowlist
@@ -432,10 +436,10 @@ export async function inspectScaffoldTarget(
   // A scaffold target that does not exist yet has no entries: the scaffold
   // creates it, as a framework's own generator creates `my-app`, so a `--cwd`
   // naming the new app's directory works before that directory does.
-  const names = [...((await Folder.of(cwd).list(".")) ?? [])].sort();
+  const names = [...((await folder.list(".")) ?? [])].sort();
   const others: string[] = [];
   for (const name of names) {
-    if (!(await isLocalRuntimeEntry(cwd, name, localDirectory))) {
+    if (!(await isLocalRuntimeEntry(folder, name, localDirectory))) {
       others.push(name);
     }
   }
@@ -468,22 +472,21 @@ export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
 }
 
 /**
- * Whether `name` in `cwd` is one of the entries `zitadel start` writes
+ * Whether `name` in a folder is one of the entries `zitadel start` writes
  * (`ensureLocalState`): a `.zitadel` that holds nothing but the local runtime,
  * or a `.gitignore` that holds nothing but the line ignoring it. Either may be
  * empty once `reset` has removed the runtime.
  *
- * @param cwd - The project directory.
+ * @param folder - The project folder.
  * @param name - An entry in it.
  * @param localDirectory - Where a started local server keeps its state.
  * @returns Whether the entry is only what `start` wrote.
  */
 async function isLocalRuntimeEntry(
-  cwd: string,
+  folder: Folder,
   name: string,
   localDirectory: string,
 ): Promise<boolean> {
-  const folder = Folder.of(cwd);
   try {
     if (name === dirname(localDirectory)) {
       const inside = await folder.list(name);
@@ -517,11 +520,10 @@ type DirectoryListing = ReadonlyMap<string, ReadonlySet<string> | undefined>;
  * Lists what a directory holds, and what each folder in it holds. A link counts
  * as a file, whatever it points to.
  *
- * @param cwd - The project directory.
+ * @param folder - The project folder.
  * @returns The listing to undo against.
  */
-async function listEntries(cwd: string): Promise<DirectoryListing> {
-  const folder = Folder.of(cwd);
+async function listEntries(folder: Folder): Promise<DirectoryListing> {
   const listing = new Map<string, ReadonlySet<string> | undefined>();
   for (const name of (await folder.list(".")) ?? []) {
     const entry = await folder.stat(name);
@@ -534,22 +536,21 @@ async function listEntries(cwd: string): Promise<DirectoryListing> {
 }
 
 /**
- * Puts `cwd` back to `before`: removes what the scaffold and anything after
- * it added, including entries added inside a directory `cwd` already held,
+ * Puts a folder back to `before`: removes what the scaffold and anything after
+ * it added, including entries added inside a directory the folder already held,
  * then moves back what is still in the backup, which the scaffold replaced or
  * a failure kept from coming back.
  *
- * @param cwd - The project directory.
+ * @param folder - The project folder.
  * @param before - What the directory held before the scaffold.
  * @param workspace - The workspace the scaffold ran in, when it had one.
  */
 async function undoScaffold(
-  cwd: string,
+  folder: Folder,
   before: DirectoryListing,
   workspace: ScaffoldWorkspace | undefined,
 ): Promise<void> {
   const replaced = new Set(await workspace?.replaced());
-  const folder = Folder.of(cwd);
   for (const entry of (await folder.list(".")) ?? []) {
     const inside = before.get(entry);
     if (!before.has(entry) || replaced.has(entry)) {

@@ -197,20 +197,14 @@ func releaseMFASettings(policies []*Policy) (mfaEnabled bool, firstEnrollment st
 
 // validateReleaseMFASchema requires a schema whose users sign in to enable
 // passkey, the only method that meets mfa_enabled so far, and each of its
-// flow definitions to offer one. Users also sign in when a flow definition
-// offers an SSO provider: the flow engine does not read x-auth-methods.sso.
+// flow definitions to offer one.
 func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, flows []*FlowDefinition) error {
 	authMethods, err := NewSchemaReader(document).AuthMethods()
 	if err != nil {
 		return ErrInternal(err).WithMessage("failed to read user schema auth methods")
 	}
-	// TODO(#1014): a step can offer SSO while the schema does not enable sso.
-	// Drop offersSSO once the flow definition validator refuses such a step.
-	offersSSO := slices.ContainsFunc(flows, func(flow *FlowDefinition) bool {
-		return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool { return len(step.SSOProviders) > 0 })
-	})
 	// A schema whose users cannot start a sign-in has no requirement to meet.
-	if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") && !offersSSO {
+	if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") {
 		return nil
 	}
 	if !authMethods.IsEnabled("passkey") {

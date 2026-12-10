@@ -32,7 +32,7 @@ describe("TanStackStartScaffolder", () => {
     const cwd = await projectIn(dir, { "src/routes/index.tsx": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new TanStackStartScaffolder(SUPPORTED_NODE).scaffold(cwd, "tanstack-start");
+    await new TanStackStartScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "tanstack-start");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");

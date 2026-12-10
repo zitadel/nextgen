@@ -566,6 +566,12 @@ type Invoker interface {
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 	// it.
 	//
+	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+	// the rule above applies. In the deployment's platform project only an operator creates a user a team
+	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `operators_only`.
+	//
 	// POST /users
 	CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
 	// CreateUserPasskeyRegistration invokes createUserPasskeyRegistration operation.
@@ -5612,6 +5618,12 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 // it.
 //
+// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+// the rule above applies. In the deployment's platform project only an operator creates a user a team
+// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `operators_only`.
+//
 // POST /users
 func (c *Client) CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error) {
 	res, err := c.sendCreateUser(ctx, request, params)
@@ -5697,6 +5709,26 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.TeamID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "lifecycle_owner_team_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "lifecycle_owner_team_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.LifecycleOwnerTeamID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}

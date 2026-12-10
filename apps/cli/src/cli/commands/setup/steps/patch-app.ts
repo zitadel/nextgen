@@ -5,7 +5,6 @@ import {
   type SetupServices,
 } from "@/cli/commands/setup/shared";
 import { errorMessage } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import { WizardStep } from "@/lib/wizard";
@@ -31,7 +30,7 @@ type Needs = Fact<"patcher" | "patchContext" | "framework" | "project">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "force" | "ui">;
+type Deps = Pick<SetupServices, "cwd" | "folder" | "dryRun" | "force" | "ui">;
 
 /**
  * Patches the app's files to use the project.
@@ -89,7 +88,7 @@ export class PatchApp extends WizardStep<
     const envFilesBefore: ReadonlyMap<string, Buffer | undefined> = new Map(
       await Promise.all(
         CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, Buffer | undefined]> => {
-          return [file, await Folder.of(this.deps.cwd).readBytesIfExists(file)];
+          return [file, await this.deps.folder.readBytesIfExists(file)];
         }),
       ),
     );
@@ -114,7 +113,7 @@ export class PatchApp extends WizardStep<
     );
     const patched = await patcher
       .patch(patchContext(framework, project), {
-        cwd: this.deps.cwd,
+        folder: this.deps.folder,
         dryRun: this.deps.dryRun,
         force: this.deps.force,
       })
@@ -174,7 +173,7 @@ export class PatchApp extends WizardStep<
     if (!this.deps.dryRun) {
       for (const marker of SETUP_MARKERS) {
         try {
-          await Folder.of(this.deps.cwd).remove(marker, { force: true });
+          await this.deps.folder.remove(marker, { force: true });
         } catch (error) {
           warnings.report(
             `Could not remove ${marker} after the failed setup (${errorMessage(error)}); a rerun may refuse to start until it is removed.`,
@@ -184,9 +183,9 @@ export class PatchApp extends WizardStep<
       for (const [file, content] of envFilesBefore) {
         try {
           if (content === undefined) {
-            await Folder.of(this.deps.cwd).remove(file, { force: true });
+            await this.deps.folder.remove(file, { force: true });
           } else {
-            await Folder.of(this.deps.cwd).writeText(file, content);
+            await this.deps.folder.writeText(file, content);
           }
         } catch (error) {
           warnings.report(

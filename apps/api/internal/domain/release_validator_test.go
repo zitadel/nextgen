@@ -217,15 +217,10 @@ func TestValidateReleaseMFA(t *testing.T) {
 }`)}
 	serviceLogin := loginFlow()
 	serviceLogin.ID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
-	ssoFlow := loginFlow()
-	ssoFlow.Steps[0].SSOProviders = []string{"google"}
-	ssoFlow.Steps[0].Transitions["sso_authenticated"] = domain.FlowStepTransition{Target: "done"}
 	// A schema with passkeys needs the passkey action in its flow.
-	ssoPasskeyFlow := loginFlow()
-	ssoPasskeyFlow.Steps[0].SSOProviders = []string{"google"}
-	ssoPasskeyFlow.Steps[0].Actions = append(ssoPasskeyFlow.Steps[0].Actions, domain.FlowStepAction{Name: "passkey", Kind: domain.FlowActionKindPasskey})
-	ssoPasskeyFlow.Steps[0].Transitions["sso_authenticated"] = domain.FlowStepTransition{Target: "done"}
-	ssoPasskeyFlow.Steps[0].Transitions["passkey"] = domain.FlowStepTransition{Target: "done"}
+	passkeyFlow := loginFlow()
+	passkeyFlow.Steps[0].Actions = append(passkeyFlow.Steps[0].Actions, domain.FlowStepAction{Name: "passkey", Kind: domain.FlowActionKindPasskey})
+	passkeyFlow.Steps[0].Transitions["passkey"] = domain.FlowStepTransition{Target: "done"}
 
 	const (
 		enrollmentInvalid = "policy factor_enrollment: invalid"
@@ -308,32 +303,16 @@ func TestValidateReleaseMFA(t *testing.T) {
 			schemas:  []*domain.JSONSchema{withPasskey, schema("service-user", `{"otp": {"enabled": true}}`)},
 		},
 		{
-			name:     "row 9: a schema with no sign-in method and a flow without SSO is not checked",
+			name:     "row 9: a schema with no sign-in method and a flow is not checked",
 			policies: mfa,
 			schemas:  []*domain.JSONSchema{withoutMethod},
 			flows:    []*domain.FlowDefinition{loginFlow()},
 		},
 		{
-			name:     "a schema with no sign-in method whose flow offers SSO",
-			policies: mfa,
-			schemas:  []*domain.JSONSchema{withoutMethod},
-			flows:    []*domain.FlowDefinition{ssoFlow},
-			message:  schemaInvalid, details: "passkey",
-		},
-		{
-			name:     "another schema's flow that offers SSO does not count",
-			policies: mfa,
-			schemas: []*domain.JSONSchema{
-				passkeyOnly,
-				schema("service-user", `{"otp": {"enabled": true}}`),
-			},
-			flows: []*domain.FlowDefinition{ssoPasskeyFlow},
-		},
-		{
 			name:     "row 9: each flow is checked against its own schema",
 			policies: mfa,
 			schemas:  []*domain.JSONSchema{passkeyOnly, serviceUser},
-			flows:    []*domain.FlowDefinition{ssoPasskeyFlow, serviceLogin},
+			flows:    []*domain.FlowDefinition{passkeyFlow, serviceLogin},
 		},
 		{
 			name:     "row 17: first_enrollment without an authentication policy checks no schema",
@@ -628,7 +607,7 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 		},
 		{
 			name:     "no register purpose: the step after sso_user_not_found has no passkey_register action",
-			policies: mfa, schema: withPasskey,
+			policies: mfa, schema: schema(`{"passkey": {"enabled": true}, "sso": {"enabled": true}}`),
 			flow: flow(map[domain.FlowDefinitionPurpose]string{login: "identify"},
 				domain.FlowDefinitionStep{
 					Name: "identify", Fields: []domain.Field{"email"}, SSOProviders: []string{"google"},

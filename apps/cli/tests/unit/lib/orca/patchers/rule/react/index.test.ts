@@ -11,6 +11,7 @@ import { ReactPatcher } from "@/lib/orca/patchers/rule/react";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import { CliPackage } from "@/lib/upgrade";
+import { Folder } from "@/lib/folder";
 
 function ctx(): PatchContext {
   return {
@@ -115,7 +116,7 @@ export default defineConfig({
 
 describe("ReactPatcher.repair", () => {
   const repairOpts = (cwd: string) => {
-    return { cwd, dryRun: false, force: false, missingOnly: true };
+    return { folder: Folder.of(cwd), dryRun: false, force: false, missingOnly: true };
   };
 
   it("keeps the proxy an earlier CLI wrote while the client predates the publishable key", async ({
@@ -151,7 +152,7 @@ describe("ReactPatcher.repair", () => {
 describe("ReactPatcher.repair for a client that predates the publishable key", () => {
   const LEGACY_CLIENT = "src/App.tsx";
   const repairOpts = (cwd: string) => {
-    return { cwd, dryRun: false, force: false, missingOnly: true };
+    return { folder: Folder.of(cwd), dryRun: false, force: false, missingOnly: true };
   };
 
   it("restores a missing strict port and keeps the legacy proxy entry", async ({ dir }) => {
@@ -206,7 +207,7 @@ describe("ReactPatcher.repair for a client that predates the publishable key", (
       "vite.config.ts": LEGACY_VITE_CONFIG,
     });
 
-    const statuses = await new ReactPatcher().verify(ctx(), { cwd: dir });
+    const statuses = await new ReactPatcher().verify(ctx(), { folder: Folder.of(dir) });
 
     expect(statuses).toContainEqual(
       expect.objectContaining({
