@@ -23610,6 +23610,26 @@
           }
         ]
       },
+      "tkn-revoked": {
+        "description": "The token is not valid\n\nError code: tkn.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.revoked"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "decision-caller": {
         "type": "object",
         "description": "Who the decision was asked for, as Zitadel verified it from the token.",
@@ -30903,6 +30923,13 @@
         "value": {
           "code": "apv.unauthorized",
           "message": "approval: sign in to the project to answer"
+        }
+      },
+      "tkn-revoked": {
+        "summary": "tkn.revoked",
+        "value": {
+          "code": "tkn.revoked",
+          "message": "the token is not valid"
         }
       },
       "apv-conflict": {
@@ -41229,13 +41256,31 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -41248,9 +41293,15 @@
                   "apv.not_found": "#/components/schemas/apv-not_found",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -41268,14 +41319,32 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -41309,16 +41378,34 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -41333,10 +41420,16 @@
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -41360,17 +41453,35 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -41404,16 +41515,34 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -41428,10 +41557,16 @@
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -41455,17 +41590,35 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -41505,7 +41658,13 @@
                   "$ref": "#/components/schemas/dec-token_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
@@ -41515,6 +41674,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
@@ -41527,6 +41689,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -41543,14 +41714,20 @@
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.invalid": "#/components/schemas/dec-invalid",
                   "dec.token_invalid": "#/components/schemas/dec-token_invalid",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -41580,8 +41757,14 @@
               "dec.token_invalid": {
                 "$ref": "#/components/examples/dec-token_invalid"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -41591,6 +41774,9 @@
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -41603,6 +41789,15 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

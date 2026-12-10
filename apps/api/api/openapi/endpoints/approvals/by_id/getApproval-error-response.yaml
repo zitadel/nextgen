@@ -8,9 +8,15 @@ content:
         - $ref: '../../../components/schemas/errors/apv-not_found.yaml'
         - $ref: '../../../components/schemas/errors/apv-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
+        - $ref: '../../../components/schemas/errors/tkn-invalid.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/sess-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
+        - $ref: '../../../components/schemas/errors/tkn-revoked.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
@@ -19,9 +25,15 @@ content:
           apv.not_found: '../../../components/schemas/errors/apv-not_found.yaml'
           apv.unauthorized: '../../../components/schemas/errors/apv-unauthorized.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
+          enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+          enc_key.not_found: '../../../components/schemas/errors/enc_key-not_found.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
+          tkn.invalid: '../../../components/schemas/errors/tkn-invalid.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
+          sess.not_found: '../../../components/schemas/errors/sess-not_found.yaml'
+          enc_key.unknown_alg: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
+          tkn.revoked: '../../../components/schemas/errors/tkn-revoked.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
     examples:
       apv.forbidden:
@@ -32,11 +44,23 @@ content:
         $ref: '../../../components/examples/errors/apv-unauthorized.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
+      enc_key.decrypt_failed:
+        $ref: '../../../components/examples/errors/enc_key-decrypt_failed.yaml'
+      enc_key.not_found:
+        $ref: '../../../components/examples/errors/enc_key-not_found.yaml'
       internal:
         $ref: '../../../components/examples/errors/internal.yaml'
+      tkn.invalid:
+        $ref: '../../../components/examples/errors/tkn-invalid.yaml'
       not_implemented:
         $ref: '../../../components/examples/errors/not_implemented.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'
+      sess.not_found:
+        $ref: '../../../components/examples/errors/sess-not_found.yaml'
+      enc_key.unknown_alg:
+        $ref: '../../../components/examples/errors/enc_key-unknown_alg.yaml'
+      tkn.revoked:
+        $ref: '../../../components/examples/errors/tkn-revoked.yaml'
       unavailable:
         $ref: '../../../components/examples/errors/unavailable.yaml'
