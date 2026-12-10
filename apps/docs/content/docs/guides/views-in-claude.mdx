@@ -35,7 +35,7 @@ sequenceDiagram
 
 | View | Shown with | What it shows |
 | --- | --- | --- |
-| `ui://zitadel/user` | `getUser` | Status, attributes, teams, passkeys, recent sessions, and the agents acting for the user: the client, since when and how the person allowed it (consent, token exchange or identity assertion). |
+| `ui://zitadel/user` | `getUser`, `getMyUser` | Status, attributes, teams, passkeys, recent sessions, and the agents acting for the user: the client, since when and how the person allowed it (consent, token exchange or identity assertion). |
 | `ui://zitadel/events` | `listEvents` | The page of events as read. Filtered by `user_id` or `actor_id`, the user's recent events, both what they did and what concerns them, newest first. |
 | `ui://zitadel/who-allowed` | `getDelegation` | The chain behind an agent's act: the delegation and its parents, the decisions made under it with their rule and context, and each approval with who approved and how. |
 

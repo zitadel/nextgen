@@ -77,6 +77,7 @@ func TestToolsLinkTheirViews(t *testing.T) {
 	}
 	assert.Equal(t, map[string]string{
 		"getUser":       "ui://zitadel/user",
+		"getMyUser":     "ui://zitadel/user",
 		"listEvents":    "ui://zitadel/events",
 		"getDelegation": "ui://zitadel/who-allowed",
 	}, linked)

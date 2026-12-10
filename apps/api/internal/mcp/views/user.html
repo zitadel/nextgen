@@ -42,8 +42,13 @@ function attributes(user) {
   );
 }
 
-function list(title, read, item, empty) {
+// list is a section of what read found. Where the read is refused for a role
+// the caller lacks, it says who sees it instead of showing an error.
+function list(title, read, item, empty, whoSees) {
   if (read.error) {
+    if (whoSees && read.error.status === 403) {
+      return section(title, h("p", { class: "muted" }, whoSees));
+    }
     return section(title, failed(read.error));
   }
   const items = read.value || [];
@@ -103,7 +108,13 @@ async function load(args) {
   }
   show(
     header(user.value),
-    list("Agents acting for them", delegations, (d) => delegation(d, args.project_id), "No agent acts for this user."),
+    list(
+      "Agents acting for them",
+      delegations,
+      (d) => delegation(d, args.project_id),
+      "No agent acts for this user.",
+      "Only the project's admins see the agents acting for a user.",
+    ),
     attributes(user.value),
     list("Teams", teams, (t) => h("div", { class: "row" }, h("span", { class: "grow" }, t.name || t.id), t.membership_status ? badge(t.membership_status) : null), "On no team."),
     list("Passkeys", passkeys, (p) => h("div", { class: "row" }, h("span", { class: "grow" }, p.name), h("span", { class: "when" }, when(p.created_at))), "No passkey."),
@@ -119,11 +130,17 @@ async function load(args) {
           h("span", { class: "when" }, when(s.created_at)),
         ),
       "No session.",
+      "Only the project's admins see a user's sessions.",
     ),
   );
 }
 
-zitadel.on("ui/notifications/tool-input", (params) => load(params.arguments || {}).catch((error) => show(failed(error))));
+let input = {};
+
+zitadel.on("ui/notifications/tool-input", (params) => {
+  input = params.arguments || {};
+  load(input).catch((error) => show(failed(error)));
+});
 zitadel.on("ui/notifications/tool-result", (result) => {
   // The card reads the user itself; the result only fills it while the
   // input has not come, and says why when the call was refused.
@@ -134,6 +151,8 @@ zitadel.on("ui/notifications/tool-result", (result) => {
     const user = zitadel.resultData(result);
     if (user?.id) {
       show(header(user), attributes(user));
+      // getMyUser names no user in its input: the result does.
+      load({ ...input, user_id: user.id }).catch((error) => show(failed(error)));
     }
   } catch (error) {
     show(h("h1", null, "User"), failed(error));

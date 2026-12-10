@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"slices"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -31,8 +32,8 @@ const (
 type view struct {
 	// name is its resource's last segment: ui://zitadel/<name>.
 	name, title, description string
-	// linkedFrom is the tool whose results it shows, if any.
-	linkedFrom string
+	// linkedFrom are the tools whose results it shows, if any.
+	linkedFrom []string
 }
 
 // views are the views of the endpoint (contract: agent-authority.md §11).
@@ -42,19 +43,21 @@ var views = []view{
 		name:        "user",
 		title:       "User",
 		description: "The user card: attributes, status, teams, passkeys, recent sessions, and the agents that act for the user.",
-		linkedFrom:  "getUser",
+		// getMyUser answers the same user schema, and is what an agent calls
+		// first when the person asks about themselves.
+		linkedFrom: []string{"getUser", "getMyUser"},
 	},
 	{
 		name:        "events",
 		title:       "Events",
 		description: "Any page of events as it was read; filtered by a user, that user's recent events, newest first, as actor and as subject.",
-		linkedFrom:  "listEvents",
+		linkedFrom:  []string{"listEvents"},
 	},
 	{
 		name:        "who-allowed",
 		title:       "Who allowed this?",
 		description: "The chain behind an agent's act: the client, the user, how the delegation was granted, the decisions under it and who approved them.",
-		linkedFrom:  "getDelegation",
+		linkedFrom:  []string{"getDelegation"},
 	},
 }
 
@@ -66,7 +69,7 @@ func viewURI(name string) string {
 // viewOf names the view a tool links to: its resource URI, or "" for none.
 func viewOf(toolName string) string {
 	for _, v := range views {
-		if v.linkedFrom == toolName {
+		if slices.Contains(v.linkedFrom, toolName) {
 			return viewURI(v.name)
 		}
 	}
