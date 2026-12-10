@@ -245,7 +245,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	// which anyone could otherwise fill one malformed POST at a time.
 	if e, ok := errors.AsType[*APIError](err); ok && ClientError(err) {
 		h.log.InfoContext(r.Context(), "login: request refused", "err", err, "path", r.URL.Path)
-		http.Error(w, h.texts.Errors(string(e.Code))[0], e.Status)
+		http.Error(w, h.texts.Errors("", string(e.Code))[0], e.Status)
 		return
 	}
 	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "path", r.URL.Path)
