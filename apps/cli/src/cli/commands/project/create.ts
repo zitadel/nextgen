@@ -65,6 +65,12 @@ const STARTER_FILE_REFUSAL = {
 const APP_ENV_FILE = ".env.local";
 
 /**
+ * The prefixes under which a framework hands a variable to the app's browser
+ * code: Next.js, Nuxt, Vite and Qwik City.
+ */
+const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"] as const;
+
+/**
  * `zitadel project create --origin <url>` — create a project and link the
  * folder to it.
  *
@@ -107,6 +113,11 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         description: "Which fields the default user schema asks for: who signs in to the app.",
         options: SETUP_USE_CASES,
         default: DEFAULT_SETUP_USE_CASE,
+      })(),
+      "public-prefix": Flags.option({
+        description:
+          "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.",
+        options: PUBLIC_PREFIXES,
       })(),
     },
     { origin: { required: true } },
@@ -175,7 +186,11 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
 
     const ignored = await project.ignoreSecrets();
-    await this.writeCredentials(project, created, server, flags.origin[0] ?? "");
+    await this.writeCredentials(project, created, {
+      server,
+      issuer: flags.origin[0] ?? "",
+      publicPrefix: flags.publicPrefix,
+    });
     await project.writeConfig({
       $schema: PROJECT_FILE_SCHEMA_REF,
       project: created.id,
@@ -295,21 +310,22 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   }
 
   /**
-   * Writes the credential where the CLI and the app read it: `.zitadel/secret`,
-   * `.env.development.local` for the CLI and `.env.local` for the app. Each env
-   * file keeps the lines it already had.
+   * Writes the project's credential where the CLI and the app read it: the
+   * secret file, `.env.development.local` and `.env.local`. An existing env
+   * file keeps the lines it already had. With a public prefix, `.env.local`
+   * also holds the project's id and publishable key under it, which the app's
+   * browser code reads; the secret never gets one.
    *
    * @param project - The folder's project.
    * @param created - The project the server made.
-   * @param server - The server it is on.
-   * @param issuer - The origin the app is served from.
+   * @param where - The server it is on, the origin the app is served from and the public prefix, if any.
    */
   private async writeCredentials(
     project: Project,
     created: CreatedProject,
-    server: string,
-    issuer: string,
+    where: { server: string; issuer: string; publicPrefix?: (typeof PUBLIC_PREFIXES)[number] },
   ): Promise<void> {
+    const { server, issuer, publicPrefix } = where;
     const origins = Origins.wrap(created.origins);
     await project.writeSecret({
       project_id: created.id,
@@ -332,6 +348,12 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     await Project.envFile(join(this.folder.rootDir, APP_ENV_FILE)).upsert({
       ...values,
       ZITADEL_ENVIRONMENT: "development",
+      ...(publicPrefix === undefined
+        ? {}
+        : {
+            [`${publicPrefix}ZITADEL_PROJECT_ID`]: created.id,
+            [`${publicPrefix}ZITADEL_PUBLISHABLE_KEY`]: created.preview_secret,
+          }),
     });
   }
 

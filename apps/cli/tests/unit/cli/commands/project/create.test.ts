@@ -360,6 +360,40 @@ describe("project create", () => {
     });
   });
 
+  it.for(["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"])(
+    "names the project for the browser in .env.local under %s",
+    async (prefix, { dir, server }) => {
+      aServerCreatingProjects(server);
+
+      await create(dir, "--public-prefix", prefix);
+
+      expect(parseEnv(await readFile(join(dir, ".env.local"), "utf8"))).toEqual({
+        ...PROJECT_ENV,
+        ZITADEL_ENVIRONMENT: "development",
+        [`${prefix}ZITADEL_PROJECT_ID`]: "proj_new",
+        [`${prefix}ZITADEL_PUBLISHABLE_KEY`]: PREVIEW_SECRET,
+      });
+    },
+  );
+
+  it("keeps the public names out of .env.development.local", async ({ dir, server }) => {
+    aServerCreatingProjects(server);
+
+    await create(dir, "--public-prefix", "VITE_");
+
+    expect(parseEnv(await readFile(join(dir, ".env.development.local"), "utf8"))).toEqual(
+      PROJECT_ENV,
+    );
+  });
+
+  it("refuses a public prefix no framework uses", async ({ dir, server }) => {
+    aServerCreatingProjects(server);
+
+    const { envelope } = await create(dir, "--public-prefix", "REACT_APP_");
+
+    expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+  });
+
   it.for([".zitadel/secret", ".env.development.local", ".env.local", ".env.production.local"])(
     "keeps %s out of version control",
     async (file, { dir, server }) => {

@@ -979,6 +979,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "non-interactive",
     "origin",
     "preset",
+    "public-prefix",
     "server",
     "telemetry",
     "use-case",

@@ -1465,6 +1465,10 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   each at `0600`; an env file keeps the lines it already had. `.gitignore`
   gets what keeps them out of version control. Do not read the secret into
   your conversation: the commands after this one read it from the files.
+- `--public-prefix` also writes the project's id and publishable key, which a
+  browser may hold, into `.env.local` under the prefix the framework hands to
+  browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
+  Vite app) or `PUBLIC_` (Qwik City). The secret never gets one.
 - It writes `zitadel.json`, the default configuration under `.zitadel/`
   (schema, login flow, password and sign-up policies, a README in each
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
