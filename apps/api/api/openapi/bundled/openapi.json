@@ -2022,7 +2022,7 @@
                     "name": "Deploy from CI",
                     "scopes": [
                       "project.read",
-                      "deployment.read"
+                      "login_config.read"
                     ],
                     "expires_at": "2027-03-02T10:00:00Z"
                   }
@@ -7683,7 +7683,7 @@
         "security": [
           {
             "oauth2": [
-              "release.read"
+              "login_config.read"
             ]
           },
           {
@@ -7717,15 +7717,14 @@
         "x-zitadel-agent-schema": "shallow",
         "x-zitadel-agent-note": "Read skill://zitadel-login-config/SKILL.md first; it holds each kind's fields and worked examples. Send only what changes; it is live on return.",
         "summary": "Apply a change to the login config",
-        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
+        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`login_config.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write",
-              "deployment.write"
+              "login_config.write"
             ]
           }
         ],
@@ -7794,15 +7793,14 @@
         "operationId": "undoLoginConfig",
         "x-zitadel-surface": "runtime",
         "summary": "Undo the last login config change",
-        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
+        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`login_config.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write",
-              "deployment.write"
+              "login_config.write"
             ]
           }
         ],
@@ -11427,17 +11425,15 @@
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
-              "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
+              "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
               "idp.write": "Permission to create and revise identity provider connections",
               "application.read": "Permission to read applications",
-              "application.write": "Permission to create and revise applications, registered or through a release",
-              "release.read": "Permission to read project configuration releases",
-              "release.write": "Permission to create and revoke project configuration releases",
-              "deployment.read": "Permission to read deployments",
-              "deployment.write": "Permission to create deployments (deploy, roll back) and to end a preview early",
+              "application.write": "Permission to create and revise applications through the login config",
+              "login_config.read": "Permission to read the project's login config",
+              "login_config.write": "Permission to change the project's login config and undo a change",
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
@@ -11492,17 +11488,15 @@
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
-              "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
+              "oauth_settings.write": "Permission to set OAuth settings in the login config",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
               "idp.read": "Permission to read identity provider connections",
               "idp.write": "Permission to create and revise identity provider connections",
               "application.read": "Permission to read applications",
-              "application.write": "Permission to create and revise applications, registered or through a release",
-              "release.read": "Permission to read project configuration releases",
-              "release.write": "Permission to create and revoke project configuration releases",
-              "deployment.read": "Permission to read deployments",
-              "deployment.write": "Permission to create deployments (deploy, roll back) and to end a preview early",
+              "application.write": "Permission to create and revise applications through the login config",
+              "login_config.read": "Permission to read the project's login config",
+              "login_config.write": "Permission to change the project's login config and undo a change",
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
@@ -13123,7 +13117,7 @@
             },
             "example": [
               "project.read",
-              "deployment.read"
+              "login_config.read"
             ]
           },
           "created_at": {
@@ -13208,7 +13202,7 @@
             },
             "example": [
               "project.read",
-              "deployment.read"
+              "login_config.read"
             ]
           },
           "expires_at": {

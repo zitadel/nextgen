@@ -153,7 +153,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("project.write covers every kind", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"project.write", "release.write"},
+			Scope:     []string{"project.write", "login_config.write"},
 		})
 		require.NoError(t, requireBuildKindScopes(ctx, bundle))
 	})
@@ -168,8 +168,8 @@ func TestRequireBuildKindScopes(t *testing.T) {
 				Limited:       true,
 			})
 		}
-		require.NoError(t, requireBuildKindScopes(person("release.write", "idp.write", "branding.write"), bundle))
-		err := requireBuildKindScopes(person("release.write", "idp.write"), bundle)
+		require.NoError(t, requireBuildKindScopes(person("login_config.write", "idp.write", "branding.write"), bundle))
+		err := requireBuildKindScopes(person("login_config.write", "idp.write"), bundle)
 		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
 		assert.Contains(t, err.Error(), "branding.write")
 	})
@@ -186,7 +186,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("missing branding.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write", "idp.write"},
+			Scope:     []string{"login_config.write", "idp.write"},
 		})
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
@@ -197,7 +197,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("missing idp.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write", "branding.write"},
+			Scope:     []string{"login_config.write", "branding.write"},
 		})
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
@@ -208,7 +208,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("missing policy.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write"},
+			Scope:     []string{"login_config.write"},
 		})
 		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
 			Policies: []api.PublishPolicyRequest{api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
@@ -223,7 +223,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("missing oauth_settings.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write"},
+			Scope:     []string{"login_config.write"},
 		})
 		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
 			OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
@@ -236,7 +236,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write"},
+			Scope:     []string{"login_config.write"},
 		})
 		require.NoError(t, requireBuildKindScopes(ctx, api.ConfigurationBundle{}))
 	})

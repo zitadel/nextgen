@@ -500,10 +500,9 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).
 //
-// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-// `oauth_settings.write`.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // PUT /login_config
 func (s *Server) handleApplyLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21804,9 +21803,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 //
 // Pass `expected_version` to undo only while the version you read is live.
 //
-// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // POST /login_config/undo
 func (s *Server) handleUndoLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

@@ -15,7 +15,7 @@ get:
     - Login Config
   security:
     - oauth2:
-        - release.read
+        - login_config.read
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -57,7 +57,7 @@ put:
     (`POST /login_config/undo`).
 
     Applying writes revisions and makes them live, so besides
-    `release.write` and `deployment.write` it needs the write scope of every
+    `login_config.write` it needs the write scope of every
     kind `set` carries or `remove` names: `schema.write`,
     `flow_definition.write`, `branding.write`, `idp.write`,
     `application.write`, `policy.write` and `oauth_settings.write`.
@@ -65,8 +65,7 @@ put:
     - Login Config
   security:
     - oauth2:
-        - release.write
-        - deployment.write
+        - login_config.write
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
   requestBody:

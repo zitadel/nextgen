@@ -20,7 +20,7 @@ func TestScopeAccessOf(t *testing.T) {
 		"user.delete":            domain.ScopeAccessDelete,
 		"offline_access":         domain.ScopeAccessOffline,
 		"reader":                 domain.ScopeAccessChange,
-		"deployment.read.extras": domain.ScopeAccessChange,
+		"login_config.read.extras": domain.ScopeAccessChange,
 	} {
 		assert.Equal(t, want, domain.ScopeAccessOf(scope), scope)
 	}

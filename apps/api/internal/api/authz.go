@@ -845,11 +845,6 @@ func requireTeamRead(ctx context.Context) error {
 		"expanding a user's lifecycle owner team requires team.read")
 }
 
-func requireReleaseRead(ctx context.Context) error {
-	return requireExpandScope(ctx, "release.read", domain.ErrDeploymentPermissionDenied,
-		"expanding a deployment's release requires release.read")
-}
-
 func mapAuthzDecision(dec resolver.Decision, res resourceAccess, op accessOp) error {
 	switch dec {
 	case resolver.DecisionAllow:
