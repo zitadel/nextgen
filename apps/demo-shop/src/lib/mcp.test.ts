@@ -2,7 +2,6 @@ import { createZitadelResource } from "@zitadel/sdk-resource";
 import { zitadelMcp } from "@zitadel/sdk-resource/mcp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDecisions } from "./decisions";
 import { mcpRoute } from "./mcp";
 import { resetStore } from "./store";
 import {
@@ -37,16 +36,14 @@ async function setup(decision: Record<string, unknown>, tokenClaims: Record<stri
   });
   // The SDK reads the issuer's metadata and keys with the global fetch.
   vi.stubGlobal("fetch", fake.fetch);
-  const zitadel = createZitadelResource({ issuer: ISSUER, resource: RESOURCE });
-  const decisions = createDecisions({
-    apiUrl: API,
+  const zitadel = createZitadelResource({
+    issuer: ISSUER,
+    resource: RESOURCE,
     clientId: "c",
     clientSecret: "s",
-    resource: RESOURCE,
-    fetch: fake.fetch,
   });
   return {
-    serve: mcpRoute(zitadelMcp(zitadel), decisions),
+    serve: mcpRoute(zitadelMcp(zitadel), zitadel),
     token: await served.sign(claims({ client_id: "client_claude", ...tokenClaims })),
   };
 }
@@ -96,7 +93,7 @@ describe("Shop's MCP server", () => {
   });
 
   it("refunds when Zitadel allows", async () => {
-    const { serve, token } = await setup({ decision_id: "dec_1", decision: "allow" });
+    const { serve, token } = await setup({ decision_id: "dec_1", status: "allowed" });
     const result = await resultOf(
       await serve(callTool(token, "refund_order", { order_id: "ord_1" })),
     );
@@ -110,7 +107,7 @@ describe("Shop's MCP server", () => {
   it("tells the agent a person must approve, with the link and the decision id", async () => {
     const { serve, token } = await setup({
       decision_id: "dec_1",
-      decision: "ask",
+      status: "pending",
       approval: { url: "http://zitadel.test/approvals/apv_1" },
     });
     const result = await resultOf(
@@ -123,7 +120,7 @@ describe("Shop's MCP server", () => {
   });
 
   it("reports a deny as a tool error", async () => {
-    const { serve, token } = await setup({ decision_id: "dec_1", decision: "deny", rule: "large" });
+    const { serve, token } = await setup({ decision_id: "dec_1", status: "denied", rule: "large" });
     const result = await resultOf(
       await serve(callTool(token, "refund_order", { order_id: "ord_3" })),
     );
@@ -138,7 +135,7 @@ describe("Shop's MCP server", () => {
 
   it("refuses a refund to a connection without refunds.write, and names the scope", async () => {
     const { serve, token } = await setup(
-      { decision_id: "dec_1", decision: "allow" },
+      { decision_id: "dec_1", status: "allowed" },
       { scope: "orders.read" },
     );
     const result = await resultOf(

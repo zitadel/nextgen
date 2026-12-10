@@ -118,8 +118,8 @@ func assertNoMetadata(t *testing.T, rec *httptest.ResponseRecorder) {
 const metadataPath = "/.well-known/oauth-authorization-server"
 
 // The RFC 8414 document of a customer project: the issuer is the URL the
-// client fetched, the browser-facing endpoints are under it, and the
-// back-channel ones are on the server's public host.
+// client fetched, the browser-facing endpoints, token and revocation are
+// under it, and JWKS is on the server's public host.
 func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 	t.Parallel()
 	admitted := &admission{}
@@ -131,7 +131,7 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 	assert.JSONEq(t, `{
 		"issuer": "https://app.example.com/oauth/proj_123",
 		"authorization_endpoint": "https://app.example.com/oauth/proj_123/authorize",
-		"token_endpoint": "https://api.example.com/oauth/proj_123/token",
+		"token_endpoint": "https://app.example.com/oauth/proj_123/token",
 		"jwks_uri": "https://api.example.com/oauth/proj_123/jwks",
 		"scopes_supported": ["offline_access"],
 		"response_types_supported": ["code"],
@@ -140,7 +140,7 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"authorization_grant_profiles_supported": ["urn:ietf:params:oauth:grant-profile:id-jag"],
 		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"code_challenge_methods_supported": ["S256"],
-		"revocation_endpoint": "https://api.example.com/oauth/proj_123/revoke",
+		"revocation_endpoint": "https://app.example.com/oauth/proj_123/revoke",
 		"revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"authorization_response_iss_parameter_supported": true
 	}`, rec.Body.String())
@@ -152,9 +152,10 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 // https://app.example.com/__nextgen/oauth/proj_123:
 // /.well-known/oauth-authorization-server/__nextgen/oauth/proj_123 on the
 // app. The SDK forwards that as the request below, with the proxy prefix
-// moved to X-Forwarded-Prefix. The issuer and the authorization endpoint
-// carry the prefix; the token endpoint does not, because the client calls
-// the server directly.
+// moved to X-Forwarded-Prefix. The issuer, the authorization endpoint and
+// the token endpoint carry the prefix, so the token endpoint is on the
+// issuer's domain; JWKS does not, because a resource server calls the
+// server directly.
 func TestMetadataIssuerThroughTheSDKProxy(t *testing.T) {
 	t.Parallel()
 	mux := newMux(t, Config{})
@@ -165,7 +166,7 @@ func TestMetadataIssuerThroughTheSDKProxy(t *testing.T) {
 	require.NoError(t, decodeJSON(rec.Body.String(), &doc))
 	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_123", doc["issuer"])
 	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_123/authorize", doc["authorization_endpoint"])
-	assert.Equal(t, "https://api.example.com/oauth/proj_123/token", doc["token_endpoint"])
+	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_123/token", doc["token_endpoint"])
 	assert.Equal(t, "https://api.example.com/oauth/proj_123/jwks", doc["jwks_uri"])
 }
 

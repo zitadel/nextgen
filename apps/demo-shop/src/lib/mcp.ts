@@ -10,8 +10,7 @@ import type { ZitadelCaller } from "@zitadel/sdk-resource";
 import type { ZitadelMcp } from "@zitadel/sdk-resource/mcp";
 import { z } from "zod";
 
-import type { Decisions } from "./decisions";
-import { READ_SCOPE, REFUND_SCOPE, refundOrder } from "./refunds";
+import { type Decides, READ_SCOPE, REFUND_SCOPE, refundOrder } from "./refunds";
 import { listOrders, RefundError } from "./store";
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -24,7 +23,7 @@ const text = (value: unknown, isError = false): ToolResult => ({
 });
 
 /** The MCP server for one caller: the user who connected the agent. */
-export function shopMcp(mcp: ZitadelMcp, decisions: Decisions, caller: ZitadelCaller): McpServer {
+export function shopMcp(mcp: ZitadelMcp, decisions: Decides, caller: ZitadelCaller): McpServer {
   const server = new McpServer({ name: "shop", version: "0.0.0" });
 
   server.registerTool(
@@ -70,6 +69,6 @@ export function shopMcp(mcp: ZitadelMcp, decisions: Decisions, caller: ZitadelCa
 /** The `/mcp` route: 401 with the metadata header without a good token, the tools with one. */
 export const mcpRoute = (
   mcp: ZitadelMcp,
-  decisions: Decisions,
+  decisions: Decides,
 ): ((request: Request) => Promise<Response>) =>
   mcp.handler((caller) => shopMcp(mcp, decisions, caller));
