@@ -220,6 +220,14 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			return err
 		}
 		deactivation = changed
+		// The team's connection goes with it: nobody signs in through a
+		// deactivated team, and its email domains are free for another
+		// team of the project.
+		for _, stmt := range []string{deleteTeamConnectionDomainsStmt, deleteTeamConnectionStmt} {
+			if _, err := tx.Exec(ctx, stmt, projectID, id); err != nil {
+				return wrapError(err)
+			}
+		}
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)
 	})

@@ -35,6 +35,9 @@ type FlowEngineDeps struct {
 	Protection     SignupProtection
 	// HTTPClient makes the IdP calls of an SSO redirect.
 	HTTPClient *http.Client
+	// TeamConnections serves teams' own connections; nil, steps with
+	// team_connections offer none.
+	TeamConnections *TeamConnectionService
 }
 
 // NewFlowEngine builds the flow engine with the collaborators the service provides.
@@ -43,7 +46,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 	if deps.NoConsentSkip {
 		authRequests = authRequests.WithoutConsentSkip()
 	}
-	return flowengine.New(flowengine.Deps{
+	engineDeps := flowengine.Deps{
 		Schemas: deps.Schemas,
 		// The raw statements: the engine only hands this store to the
 		// resolver, which follows the namespace itself, so the aliasing wrapper
@@ -57,11 +60,18 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.SchemaStore,
 			deps.DB,
 			deps.Protection),
-		AuthAttempts:  NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection),
-		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
-		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
-		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
-		Passwords:     deps.Passwords,
-		AuthRequests:  authRequests,
-	})
+		AuthAttempts: NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection),
+		SSOProviders: NewFlowSSOProviderResolver(deps.IDPConnections),
+		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords).
+			WithTeamConnections(deps.TeamConnections),
+		SSORedirects: NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient).
+			WithTeamConnections(deps.TeamConnections),
+		Passwords:    deps.Passwords,
+		AuthRequests: authRequests,
+	}
+	// A nil service left in the interface would not read as nil.
+	if deps.TeamConnections != nil {
+		engineDeps.TeamConnections = deps.TeamConnections
+	}
+	return flowengine.New(engineDeps)
 }

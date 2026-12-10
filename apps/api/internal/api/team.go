@@ -188,6 +188,12 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	// current state is what refuses.
 	case domain.ErrTeamOwnsProject().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrTeamConnectionNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrTeamConnectionDomainTaken(nil).Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrTeamConnectionSecretRequired().Code, domain.ErrTeamConnectionInvalid(nil).Code:
+		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	default:
 		return internalErrorResponse(err)
 	}

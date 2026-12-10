@@ -1072,7 +1072,7 @@ func TestFlowSSOIdentityResolver_FindUniqueOwner(t *testing.T) {
 				f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, tc.user.SchemaURL).Return(nil, tc.schemaErr)
 			}
 
-			got, err := f.resolver.FindUniqueOwner(t.Context(), ssoProjectID, ssoSchemaURL, "email", "alice@example.com")
+			got, err := f.resolver.FindUniqueOwner(t.Context(), ssoProjectID, ssoSchemaURL, "", "email", "alice@example.com")
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				return
