@@ -71,7 +71,11 @@ A confidential client's `secret` names a project variable, never the value.
 The server generates no client secrets in the MVP: the agent generates one
 (32 random bytes, base64url), stores it as a secret with `setVariables`
 before `applyLoginConfig` (`PUT /login_config`, the only write of the
-config), and writes the same value to the product's environment.
+config), and writes the same value to the product's environment. A secret
+variable is read when a request uses it, not frozen with the config
+version: `setVariables` rotates it at once, and `undoLoginConfig` never
+brings back a secret that was replaced. Plain variables stay frozen with
+the version.
 
 Rules the server enforces:
 
