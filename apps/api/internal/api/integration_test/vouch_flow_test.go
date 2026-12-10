@@ -208,6 +208,38 @@ func TestVouchFlow(t *testing.T) {
 		assert.Equal(t, first.Vouch.UserID, again.Vouch.UserID)
 	})
 
+	t.Run("records the email Shop verified as the user's verified email", func(t *testing.T) {
+		t.Parallel()
+		verifiedEmail := func(userID string) string {
+			t.Helper()
+			email, err := harness.EnsureServiceDB(t).Statements().GetUserVerifiedEmail(t.Context(), shop.f.project.ID, userID)
+			require.NoError(t, err)
+			return email
+		}
+		vouch := func(user map[string]any) vouchAnswer {
+			t.Helper()
+			flow, cookie := shop.startFlow(t, nil)
+			answer, _ := shop.vouchOK(t, flow.ID, cookie, user)
+			return answer
+		}
+
+		email := helpers.RandString(8) + "@example.com"
+		created := vouch(map[string]any{"id": "cus_" + helpers.RandString(8), "email": email, "email_verified": true})
+		require.True(t, created.Vouch.Created)
+		assert.Equal(t, email, verifiedEmail(created.Vouch.UserID), "a created user's verified email")
+
+		subject := "cus_" + helpers.RandString(8)
+		email = helpers.RandString(8) + "@example.com"
+		unverified := vouch(map[string]any{"id": subject, "email": email})
+		assert.Empty(t, verifiedEmail(unverified.Vouch.UserID), "an email Shop did not verify")
+
+		vouch(map[string]any{"id": subject, "email": helpers.RandString(8) + "@example.com", "email_verified": true})
+		assert.Empty(t, verifiedEmail(unverified.Vouch.UserID), "an address the user does not hold here is not recorded")
+
+		vouch(map[string]any{"id": subject, "email": email, "email_verified": true})
+		assert.Equal(t, email, verifiedEmail(unverified.Vouch.UserID), "a linked user's own email, verified later")
+	})
+
 	t.Run("never links an existing account by its email", func(t *testing.T) {
 		t.Parallel()
 		subject := "cus_" + helpers.RandString(8)

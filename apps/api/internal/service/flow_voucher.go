@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -86,6 +87,9 @@ func (v *FlowVoucher) bindLinked(ctx context.Context, in flowengine.VouchInput, 
 		if user == nil {
 			return domain.ErrVouchUserInactive()
 		}
+		if err := recordVouchedEmail(ctx, stmts, in, user); err != nil {
+			return err
+		}
 		return bindVouch(ctx, stmts, in, link.UserID, link.ID)
 	})
 	if err != nil {
@@ -164,6 +168,19 @@ func (a *vouchLinkAction) Apply(ctx context.Context, stmts AllStatements) error 
 	if err := stmts.CreateIDPIdentityLink(ctx, link); err != nil {
 		return err
 	}
+	if a.in.User.EmailVerified && a.in.User.Email != "" {
+		// The create mapped the email onto the schema's email attribute, or
+		// the schema has none and there is nothing to verify.
+		user, err := activeUser(ctx, stmts, a.in.ProjectID, a.userID)
+		if err != nil {
+			return fmt.Errorf("vouch: read the created user: %w", err)
+		}
+		if user != nil {
+			if err := recordVouchedEmail(ctx, stmts, a.in, user); err != nil {
+				return err
+			}
+		}
+	}
 	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeIDPIdentityLinkCreated,
 		Category:   domain.EventCategoryEntity,
@@ -212,6 +229,32 @@ func bindVouch(ctx context.Context, stmts AllStatements, in flowengine.VouchInpu
 		return fmt.Errorf("vouch: %w", err)
 	}
 	return nil
+}
+
+// recordVouchedEmail records the email the application says the user proved
+// as the user's verified email, when it is the user's email attribute: the
+// application vouches for its own claim, never for an address the user
+// does not hold here. An address already recorded is not written again.
+func recordVouchedEmail(ctx context.Context, stmts AllStatements, in flowengine.VouchInput, user *domain.User) error {
+	if !in.User.EmailVerified {
+		return nil
+	}
+	claimed := strings.TrimSpace(in.User.Email)
+	if claimed == "" {
+		return nil
+	}
+	held, ok := user.Attributes.Get("email")
+	if email, isString := held.(string); !ok || !isString || !strings.EqualFold(strings.TrimSpace(email), claimed) {
+		return nil
+	}
+	recorded, err := stmts.GetUserVerifiedEmail(ctx, in.ProjectID, user.ID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("vouch: failed to read the verified email")
+	}
+	if strings.EqualFold(recorded, claimed) {
+		return nil
+	}
+	return SetUserVerifiedEmail(ctx, stmts, in.ProjectID, user.ID, held.(string))
 }
 
 // appLink is the link of source with subject, nil when there is none.

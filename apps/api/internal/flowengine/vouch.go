@@ -42,7 +42,9 @@ type VouchedUser struct {
 	// ID is the application's own id of the user, the link's subject.
 	ID    string
 	Email string
-	Name  string
+	// EmailVerified is the application's word that the user proved Email.
+	EmailVerified bool
+	Name          string
 }
 
 // VouchOutcome is who the vouch signed in.
