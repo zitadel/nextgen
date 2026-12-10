@@ -1,9 +1,13 @@
 type: string
-description: An authentication factor method.
+description: |
+  An authentication factor method. `vouch` is an application's server
+  confirming who is signed in to it (`vouchFlow`): a sign-in, never a passkey
+  or a second factor.
 enum:
   - identifier
   - password
   - passkey
   - sso
+  - vouch
 example: password
 

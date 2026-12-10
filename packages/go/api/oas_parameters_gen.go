@@ -1265,3 +1265,12 @@ type VerifyAuthAttemptChallengeParams struct {
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
+
+// VouchFlowParams is parameters of vouchFlow operation.
+type VouchFlowParams struct {
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
+	FlowID string
+}

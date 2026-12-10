@@ -15,6 +15,11 @@ const (
 	AuthCheckTypePasskeyRegistration
 	AuthCheckTypeSSOCallback
 	AuthCheckTypeSSO
+	// AuthCheckTypeVouch is an application's server confirming who is
+	// signed in to it (docs/design/api/on-ramp.md §2). It is a credential of
+	// its own class: it never satisfies a required password, passkey or SSO
+	// check, so a requirement for one still asks for it.
+	AuthCheckTypeVouch
 )
 
 // Class returns the factor class a check type competes in. Passkey
@@ -34,12 +39,12 @@ func (t AuthCheckType) Class() AuthCheckType {
 // authenticated, as opposed to merely identifying who they claim to be. The
 // user (identifier) check proves only a claimed identity, and the SSO callback
 // is an intermediate state record, not a factor; password, passkey (including
-// enrollment, which shares the passkey class) and a linked SSO sign-in are
-// credentials. Attempt completion and handoff gate on a verified credential
+// enrollment, which shares the passkey class), a linked SSO sign-in and an
+// application's vouch are credentials. Attempt completion and handoff gate on a verified credential
 // factor, never on the identifier alone (see [AuthAttempt.IsCompleted]).
 func (t AuthCheckType) IsCredential() bool {
 	switch t.Class() {
-	case AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypeSSO:
+	case AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypeSSO, AuthCheckTypeVouch:
 		return true
 	default:
 		return false

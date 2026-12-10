@@ -78,6 +78,9 @@ type ApplicationDocument struct {
 	Clients []ApplicationClientDocument `json:"clients"`
 	// APIs are the APIs and MCP servers the application serves.
 	APIs []ApplicationAPIDocument `json:"apis"`
+	// Vouch lets the application's server confirm who is signed in to it
+	// during a sign-in flow; nil, it cannot.
+	Vouch *ApplicationVouchDocument `json:"vouch"`
 }
 
 type ApplicationClientDocument struct {
@@ -496,6 +499,9 @@ func ValidateRegisteredApplication(doc ApplicationDocument) error {
 	if len(doc.APIs) > 0 {
 		failures["/apis"] = "only an application of the login config (applyLoginConfig) declares APIs"
 	}
+	if doc.Vouch != nil {
+		failures["/vouch"] = "only an application of the login config (applyLoginConfig) vouches for its users"
+	}
 	if len(failures) > 0 {
 		return ErrApplicationInvalid(failures, nil)
 	}
@@ -556,6 +562,7 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 		}
 	}
 	validateApplicationAPIs(doc, failures)
+	validateApplicationVouch(doc, failures)
 	return failures
 }
 

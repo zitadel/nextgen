@@ -1975,7 +1975,8 @@ type Application struct {
 	Clients []ApplicationClient `json:"clients"`
 	// The APIs and MCP servers the application serves, which Zitadel issues access tokens for. Each slug
 	// is unique within the application, and each identifier within the project.
-	Apis []ApplicationAPI `json:"apis"`
+	Apis  []ApplicationAPI    `json:"apis"`
+	Vouch OptApplicationVouch `json:"vouch"`
 }
 
 // GetSchema returns the value of Schema.
@@ -2003,6 +2004,11 @@ func (s *Application) GetApis() []ApplicationAPI {
 	return s.Apis
 }
 
+// GetVouch returns the value of Vouch.
+func (s *Application) GetVouch() OptApplicationVouch {
+	return s.Vouch
+}
+
 // SetSchema sets the value of Schema.
 func (s *Application) SetSchema(val OptString) {
 	s.Schema = val
@@ -2026,6 +2032,11 @@ func (s *Application) SetClients(val []ApplicationClient) {
 // SetApis sets the value of Apis.
 func (s *Application) SetApis(val []ApplicationAPI) {
 	s.Apis = val
+}
+
+// SetVouch sets the value of Vouch.
+func (s *Application) SetVouch(val OptApplicationVouch) {
+	s.Vouch = val
 }
 
 // An API or MCP server the application serves, which Zitadel issues access tokens for (ADR 082 §5,
@@ -4462,6 +4473,101 @@ func (s *ApplicationUpdatedEventDelegationType) UnmarshalText(data []byte) error
 		return nil
 	case ApplicationUpdatedEventDelegationTypeExchanged:
 		*s = ApplicationUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Lets the application's server confirm who is signed in to it while a sign-in flow it serves is open,
+// instead of asking the person to sign in again. The server SDK's sign-in proxy calls `vouchFlow`
+// (`POST /flows/{flow_id}/vouch`) as one of `clients`; Zitadel signs in the user linked to the
+// application's own user id (identity link source `app:<application slug>`), or creates one. Leave it
+// out and the application cannot vouch.
+// Ref: #
+type ApplicationVouch struct {
+	// Slugs of the application's confidential clients that may vouch. A public client cannot: it keeps no
+	// secret.
+	Clients []string `json:"clients"`
+	// `auto` creates a user for an application id no link names yet, from the email and name the
+	// application sends. `link_only` signs in only users already linked, as `importUsers` links them, and
+	// answers others with `404` `vouch.user_unknown`. Neither ever links an existing account by email: an
+	// email another user holds answers `409` `vouch.email_taken`.
+	Create OptApplicationVouchCreate `json:"create"`
+	// The user schema, by its `objectType`, that a created user follows. Leave it out for the schema the
+	// sign-in flow runs on.
+	Schema OptString `json:"schema"`
+}
+
+// GetClients returns the value of Clients.
+func (s *ApplicationVouch) GetClients() []string {
+	return s.Clients
+}
+
+// GetCreate returns the value of Create.
+func (s *ApplicationVouch) GetCreate() OptApplicationVouchCreate {
+	return s.Create
+}
+
+// GetSchema returns the value of Schema.
+func (s *ApplicationVouch) GetSchema() OptString {
+	return s.Schema
+}
+
+// SetClients sets the value of Clients.
+func (s *ApplicationVouch) SetClients(val []string) {
+	s.Clients = val
+}
+
+// SetCreate sets the value of Create.
+func (s *ApplicationVouch) SetCreate(val OptApplicationVouchCreate) {
+	s.Create = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *ApplicationVouch) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// `auto` creates a user for an application id no link names yet, from the email and name the
+// application sends. `link_only` signs in only users already linked, as `importUsers` links them, and
+// answers others with `404` `vouch.user_unknown`. Neither ever links an existing account by email: an
+// email another user holds answers `409` `vouch.email_taken`.
+type ApplicationVouchCreate string
+
+const (
+	ApplicationVouchCreateAuto     ApplicationVouchCreate = "auto"
+	ApplicationVouchCreateLinkOnly ApplicationVouchCreate = "link_only"
+)
+
+// AllValues returns all ApplicationVouchCreate values.
+func (ApplicationVouchCreate) AllValues() []ApplicationVouchCreate {
+	return []ApplicationVouchCreate{
+		ApplicationVouchCreateAuto,
+		ApplicationVouchCreateLinkOnly,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationVouchCreate) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationVouchCreateAuto:
+		return []byte(s), nil
+	case ApplicationVouchCreateLinkOnly:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationVouchCreate) UnmarshalText(data []byte) error {
+	switch ApplicationVouchCreate(data) {
+	case ApplicationVouchCreateAuto:
+		*s = ApplicationVouchCreateAuto
+		return nil
+	case ApplicationVouchCreateLinkOnly:
+		*s = ApplicationVouchCreateLinkOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -9286,6 +9392,8 @@ type AuthCheckPayload struct {
 	CheckID       string    `json:"check_id"`
 	CheckType     OptString `json:"check_type"`
 	AuthAttemptID OptString `json:"auth_attempt_id"`
+	// The client that vouched for the user, on a `Vouch` check (`vouchFlow`) alone.
+	ClientID OptString `json:"client_id"`
 }
 
 // GetCheckID returns the value of CheckID.
@@ -9303,6 +9411,11 @@ func (s *AuthCheckPayload) GetAuthAttemptID() OptString {
 	return s.AuthAttemptID
 }
 
+// GetClientID returns the value of ClientID.
+func (s *AuthCheckPayload) GetClientID() OptString {
+	return s.ClientID
+}
+
 // SetCheckID sets the value of CheckID.
 func (s *AuthCheckPayload) SetCheckID(val string) {
 	s.CheckID = val
@@ -9316,6 +9429,11 @@ func (s *AuthCheckPayload) SetCheckType(val OptString) {
 // SetAuthAttemptID sets the value of AuthAttemptID.
 func (s *AuthCheckPayload) SetAuthAttemptID(val OptString) {
 	s.AuthAttemptID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthCheckPayload) SetClientID(val OptString) {
+	s.ClientID = val
 }
 
 // Merged schema.
@@ -48764,7 +48882,8 @@ func (s *ExchangeRequest) SetTTL(val OptDuration) {
 	s.TTL = val
 }
 
-// An authentication factor method.
+// An authentication factor method. `vouch` is an application's server confirming who is signed in to
+// it (`vouchFlow`): a sign-in, never a passkey or a second factor.
 // Ref: #
 type FactorMethod string
 
@@ -48773,6 +48892,7 @@ const (
 	FactorMethodPassword   FactorMethod = "password"
 	FactorMethodPasskey    FactorMethod = "passkey"
 	FactorMethodSSO        FactorMethod = "sso"
+	FactorMethodVouch      FactorMethod = "vouch"
 )
 
 // AllValues returns all FactorMethod values.
@@ -48782,6 +48902,7 @@ func (FactorMethod) AllValues() []FactorMethod {
 		FactorMethodPassword,
 		FactorMethodPasskey,
 		FactorMethodSSO,
+		FactorMethodVouch,
 	}
 }
 
@@ -48795,6 +48916,8 @@ func (s FactorMethod) MarshalText() ([]byte, error) {
 	case FactorMethodPasskey:
 		return []byte(s), nil
 	case FactorMethodSSO:
+		return []byte(s), nil
+	case FactorMethodVouch:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -48815,6 +48938,9 @@ func (s *FactorMethod) UnmarshalText(data []byte) error {
 		return nil
 	case FactorMethodSSO:
 		*s = FactorMethodSSO
+		return nil
+	case FactorMethodVouch:
+		*s = FactorMethodVouch
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -71362,6 +71488,7 @@ type ImportUsersErrorResponse struct {
 	AuthScopeInsufficient       AuthScopeInsufficient
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
+	FlowNotFound                FlowNotFound
 	FlowRestartRequired         FlowRestartRequired
 	Internal                    Internal
 	NotImplemented              NotImplemented
@@ -71392,6 +71519,7 @@ const (
 	AuthScopeInsufficientImportUsersErrorResponse       ImportUsersErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedImportUsersErrorResponse            ImportUsersErrorResponseType = "auth.unauthorized"
 	EvtInvalidImportUsersErrorResponse                  ImportUsersErrorResponseType = "evt.invalid"
+	FlowNotFoundImportUsersErrorResponse                ImportUsersErrorResponseType = "flow.not_found"
 	FlowRestartRequiredImportUsersErrorResponse         ImportUsersErrorResponseType = "flow.restart_required"
 	InternalImportUsersErrorResponse                    ImportUsersErrorResponseType = "internal"
 	NotImplementedImportUsersErrorResponse              ImportUsersErrorResponseType = "not_implemented"
@@ -71435,6 +71563,11 @@ func (s ImportUsersErrorResponse) IsAuthUnauthorized() bool {
 // IsEvtInvalid reports whether ImportUsersErrorResponse is EvtInvalid.
 func (s ImportUsersErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidImportUsersErrorResponse
+}
+
+// IsFlowNotFound reports whether ImportUsersErrorResponse is FlowNotFound.
+func (s ImportUsersErrorResponse) IsFlowNotFound() bool {
+	return s.Type == FlowNotFoundImportUsersErrorResponse
 }
 
 // IsFlowRestartRequired reports whether ImportUsersErrorResponse is FlowRestartRequired.
@@ -71629,6 +71762,27 @@ func (s ImportUsersErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidImportUsersErrorResponse(v EvtInvalid) ImportUsersErrorResponse {
 	var s ImportUsersErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowNotFound sets ImportUsersErrorResponse to FlowNotFound.
+func (s *ImportUsersErrorResponse) SetFlowNotFound(v FlowNotFound) {
+	s.Type = FlowNotFoundImportUsersErrorResponse
+	s.FlowNotFound = v
+}
+
+// GetFlowNotFound returns FlowNotFound and true boolean if ImportUsersErrorResponse is FlowNotFound.
+func (s ImportUsersErrorResponse) GetFlowNotFound() (v FlowNotFound, ok bool) {
+	if !s.IsFlowNotFound() {
+		return v, false
+	}
+	return s.FlowNotFound, true
+}
+
+// NewFlowNotFoundImportUsersErrorResponse returns new ImportUsersErrorResponse from FlowNotFound.
+func NewFlowNotFoundImportUsersErrorResponse(v FlowNotFound) ImportUsersErrorResponse {
+	var s ImportUsersErrorResponse
+	s.SetFlowNotFound(v)
 	return s
 }
 
@@ -86265,6 +86419,98 @@ func (o OptApplicationUpdatedEventDelegationType) Get() (v ApplicationUpdatedEve
 
 // Or returns value if set, or given parameter if does not.
 func (o OptApplicationUpdatedEventDelegationType) Or(d ApplicationUpdatedEventDelegationType) ApplicationUpdatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApplicationVouch returns new OptApplicationVouch with value set to v.
+func NewOptApplicationVouch(v ApplicationVouch) OptApplicationVouch {
+	return OptApplicationVouch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationVouch is optional ApplicationVouch.
+type OptApplicationVouch struct {
+	Value ApplicationVouch
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationVouch was set.
+func (o OptApplicationVouch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationVouch) Reset() {
+	var v ApplicationVouch
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationVouch) SetTo(v ApplicationVouch) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationVouch) Get() (v ApplicationVouch, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationVouch) Or(d ApplicationVouch) ApplicationVouch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApplicationVouchCreate returns new OptApplicationVouchCreate with value set to v.
+func NewOptApplicationVouchCreate(v ApplicationVouchCreate) OptApplicationVouchCreate {
+	return OptApplicationVouchCreate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApplicationVouchCreate is optional ApplicationVouchCreate.
+type OptApplicationVouchCreate struct {
+	Value ApplicationVouchCreate
+	Set   bool
+}
+
+// IsSet returns true if OptApplicationVouchCreate was set.
+func (o OptApplicationVouchCreate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApplicationVouchCreate) Reset() {
+	var v ApplicationVouchCreate
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApplicationVouchCreate) SetTo(v ApplicationVouchCreate) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApplicationVouchCreate) Get() (v ApplicationVouchCreate, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApplicationVouchCreate) Or(d ApplicationVouchCreate) ApplicationVouchCreate {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -112085,6 +112331,282 @@ func (o OptVariableSetPayloadKind) Get() (v VariableSetPayloadKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptVariableSetPayloadKind) Or(d VariableSetPayloadKind) VariableSetPayloadKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchClientUnauthorizedDetails returns new OptVouchClientUnauthorizedDetails with value set to v.
+func NewOptVouchClientUnauthorizedDetails(v VouchClientUnauthorizedDetails) OptVouchClientUnauthorizedDetails {
+	return OptVouchClientUnauthorizedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchClientUnauthorizedDetails is optional VouchClientUnauthorizedDetails.
+type OptVouchClientUnauthorizedDetails struct {
+	Value VouchClientUnauthorizedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchClientUnauthorizedDetails was set.
+func (o OptVouchClientUnauthorizedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchClientUnauthorizedDetails) Reset() {
+	var v VouchClientUnauthorizedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchClientUnauthorizedDetails) SetTo(v VouchClientUnauthorizedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchClientUnauthorizedDetails) Get() (v VouchClientUnauthorizedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchClientUnauthorizedDetails) Or(d VouchClientUnauthorizedDetails) VouchClientUnauthorizedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchEmailTakenDetails returns new OptVouchEmailTakenDetails with value set to v.
+func NewOptVouchEmailTakenDetails(v VouchEmailTakenDetails) OptVouchEmailTakenDetails {
+	return OptVouchEmailTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchEmailTakenDetails is optional VouchEmailTakenDetails.
+type OptVouchEmailTakenDetails struct {
+	Value VouchEmailTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchEmailTakenDetails was set.
+func (o OptVouchEmailTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchEmailTakenDetails) Reset() {
+	var v VouchEmailTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchEmailTakenDetails) SetTo(v VouchEmailTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchEmailTakenDetails) Get() (v VouchEmailTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchEmailTakenDetails) Or(d VouchEmailTakenDetails) VouchEmailTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchInvalidDetails returns new OptVouchInvalidDetails with value set to v.
+func NewOptVouchInvalidDetails(v VouchInvalidDetails) OptVouchInvalidDetails {
+	return OptVouchInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchInvalidDetails is optional VouchInvalidDetails.
+type OptVouchInvalidDetails struct {
+	Value VouchInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchInvalidDetails was set.
+func (o OptVouchInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchInvalidDetails) Reset() {
+	var v VouchInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchInvalidDetails) SetTo(v VouchInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchInvalidDetails) Get() (v VouchInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchInvalidDetails) Or(d VouchInvalidDetails) VouchInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchNotAllowedDetails returns new OptVouchNotAllowedDetails with value set to v.
+func NewOptVouchNotAllowedDetails(v VouchNotAllowedDetails) OptVouchNotAllowedDetails {
+	return OptVouchNotAllowedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchNotAllowedDetails is optional VouchNotAllowedDetails.
+type OptVouchNotAllowedDetails struct {
+	Value VouchNotAllowedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchNotAllowedDetails was set.
+func (o OptVouchNotAllowedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchNotAllowedDetails) Reset() {
+	var v VouchNotAllowedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchNotAllowedDetails) SetTo(v VouchNotAllowedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchNotAllowedDetails) Get() (v VouchNotAllowedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchNotAllowedDetails) Or(d VouchNotAllowedDetails) VouchNotAllowedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchUserInactiveDetails returns new OptVouchUserInactiveDetails with value set to v.
+func NewOptVouchUserInactiveDetails(v VouchUserInactiveDetails) OptVouchUserInactiveDetails {
+	return OptVouchUserInactiveDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchUserInactiveDetails is optional VouchUserInactiveDetails.
+type OptVouchUserInactiveDetails struct {
+	Value VouchUserInactiveDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchUserInactiveDetails was set.
+func (o OptVouchUserInactiveDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchUserInactiveDetails) Reset() {
+	var v VouchUserInactiveDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchUserInactiveDetails) SetTo(v VouchUserInactiveDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchUserInactiveDetails) Get() (v VouchUserInactiveDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchUserInactiveDetails) Or(d VouchUserInactiveDetails) VouchUserInactiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVouchUserUnknownDetails returns new OptVouchUserUnknownDetails with value set to v.
+func NewOptVouchUserUnknownDetails(v VouchUserUnknownDetails) OptVouchUserUnknownDetails {
+	return OptVouchUserUnknownDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVouchUserUnknownDetails is optional VouchUserUnknownDetails.
+type OptVouchUserUnknownDetails struct {
+	Value VouchUserUnknownDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVouchUserUnknownDetails was set.
+func (o OptVouchUserUnknownDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVouchUserUnknownDetails) Reset() {
+	var v VouchUserUnknownDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVouchUserUnknownDetails) SetTo(v VouchUserUnknownDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVouchUserUnknownDetails) Get() (v VouchUserUnknownDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVouchUserUnknownDetails) Or(d VouchUserUnknownDetails) VouchUserUnknownDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -150431,7 +150953,8 @@ type UserCreatedPayload struct {
 	// The team that owns the user's lifecycle, set when the user was created with
 	// `lifecycle_owner_team_id`. Absent for a self-owned user.
 	LifecycleOwnerTeamID OptString `json:"lifecycle_owner_team_id"`
-	// `import` when `importUsers` (`POST /users/import`) created the user. Absent otherwise.
+	// `import` when `importUsers` (`POST /users/import`) created the user, `vouch` when an application
+	// vouched for its signed-in user (`vouchFlow`) and no user was linked yet. Absent otherwise.
 	Source OptUserCreatedPayloadSource `json:"source"`
 }
 
@@ -150496,17 +151019,20 @@ func (s *UserCreatedPayloadAttributes) init() UserCreatedPayloadAttributes {
 	return m
 }
 
-// `import` when `importUsers` (`POST /users/import`) created the user. Absent otherwise.
+// `import` when `importUsers` (`POST /users/import`) created the user, `vouch` when an application
+// vouched for its signed-in user (`vouchFlow`) and no user was linked yet. Absent otherwise.
 type UserCreatedPayloadSource string
 
 const (
 	UserCreatedPayloadSourceImport UserCreatedPayloadSource = "import"
+	UserCreatedPayloadSourceVouch  UserCreatedPayloadSource = "vouch"
 )
 
 // AllValues returns all UserCreatedPayloadSource values.
 func (UserCreatedPayloadSource) AllValues() []UserCreatedPayloadSource {
 	return []UserCreatedPayloadSource{
 		UserCreatedPayloadSourceImport,
+		UserCreatedPayloadSourceVouch,
 	}
 }
 
@@ -150514,6 +151040,8 @@ func (UserCreatedPayloadSource) AllValues() []UserCreatedPayloadSource {
 func (s UserCreatedPayloadSource) MarshalText() ([]byte, error) {
 	switch s {
 	case UserCreatedPayloadSourceImport:
+		return []byte(s), nil
+	case UserCreatedPayloadSourceVouch:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -150525,6 +151053,9 @@ func (s *UserCreatedPayloadSource) UnmarshalText(data []byte) error {
 	switch UserCreatedPayloadSource(data) {
 	case UserCreatedPayloadSourceImport:
 		*s = UserCreatedPayloadSourceImport
+		return nil
+	case UserCreatedPayloadSourceVouch:
+		*s = UserCreatedPayloadSourceVouch
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -156372,6 +156903,2060 @@ func NewPasskeyProofVerifyChallengeRequestSum(v PasskeyProof) VerifyChallengeReq
 	var s VerifyChallengeRequestSum
 	s.SetPasskeyProof(v)
 	return s
+}
+
+// Merged schema.
+// Ref: #
+type VouchClientUnauthorized struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchClientUnauthorizedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchClientUnauthorized) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchClientUnauthorized) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchClientUnauthorized) GetDetails() OptVouchClientUnauthorizedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchClientUnauthorized) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchClientUnauthorized) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchClientUnauthorized) SetDetails(val OptVouchClientUnauthorizedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchClientUnauthorizedDetails map[string]jx.Raw
+
+func (s *VouchClientUnauthorizedDetails) init() VouchClientUnauthorizedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type VouchEmailTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchEmailTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchEmailTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchEmailTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchEmailTaken) GetDetails() OptVouchEmailTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchEmailTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchEmailTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchEmailTaken) SetDetails(val OptVouchEmailTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchEmailTakenDetails map[string]jx.Raw
+
+func (s *VouchEmailTakenDetails) init() VouchEmailTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// VouchFlowErrorResponse represents sum type.
+type VouchFlowErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     VouchFlowErrorResponseType
+	AppAPINotFound           AppAPINotFound
+	AppClientNotFound        AppClientNotFound
+	AppClientSecretInvalid   AppClientSecretInvalid
+	AttAlreadyHandedOff      AttAlreadyHandedOff
+	AttInvalidState          AttInvalidState
+	AttNotCompleted          AttNotCompleted
+	AttNotFound              AttNotFound
+	AuthreqCodeNotIssued     AuthreqCodeNotIssued
+	AuthUnauthorized         AuthUnauthorized
+	ClientdocInvalid         ClientdocInvalid
+	ClientdocNotAdmitted     ClientdocNotAdmitted
+	ClientdocUnavailable     ClientdocUnavailable
+	DecClientUnauthorized    DecClientUnauthorized
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	DepNotFound              DepNotFound
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	EvtInvalid               EvtInvalid
+	VarDecryptionFailed      VarDecryptionFailed
+	FlowAuthRequestInvalid   FlowAuthRequestInvalid
+	FlowConsentScopesInvalid FlowConsentScopesInvalid
+	FlowCookieExpired        FlowCookieExpired
+	FlowCookieInvalid        FlowCookieInvalid
+	FlowIntegrity            FlowIntegrity
+	FlowNotFound             FlowNotFound
+	FlowRestartRequired      FlowRestartRequired
+	IdpNotFound              IdpNotFound
+	IdpEndpointCleartext     IdpEndpointCleartext
+	IdpEndpointsPartial      IdpEndpointsPartial
+	IdpProtocolBlockMissing  IdpProtocolBlockMissing
+	IdpScopesMissingOpenid   IdpScopesMissingOpenid
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	SchNotFound              SchNotFound
+	NotImplemented           NotImplemented
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	ProjPreviewNotLive       ProjPreviewNotLive
+	RelNotDeployed           RelNotDeployed
+	RelNotFound              RelNotFound
+	RelRevoked               RelRevoked
+	ReqInvalid               ReqInvalid
+	EncKeyUnknownAlg         EncKeyUnknownAlg
+	Unavailable              Unavailable
+	UserAlreadyExists        UserAlreadyExists
+	UserInvalid              UserInvalid
+	VouchClientUnauthorized  VouchClientUnauthorized
+	VouchEmailTaken          VouchEmailTaken
+	VouchInvalid             VouchInvalid
+	VouchNotAllowed          VouchNotAllowed
+	VouchUserInactive        VouchUserInactive
+	VouchUserUnknown         VouchUserUnknown
+}
+
+// VouchFlowErrorResponseType is oneOf type of VouchFlowErrorResponse.
+type VouchFlowErrorResponseType string
+
+// Possible values for VouchFlowErrorResponseType.
+const (
+	AppAPINotFoundVouchFlowErrorResponse           VouchFlowErrorResponseType = "app.api_not_found"
+	AppClientNotFoundVouchFlowErrorResponse        VouchFlowErrorResponseType = "app.client_not_found"
+	AppClientSecretInvalidVouchFlowErrorResponse   VouchFlowErrorResponseType = "app.client_secret_invalid"
+	AttAlreadyHandedOffVouchFlowErrorResponse      VouchFlowErrorResponseType = "att.already_handed_off"
+	AttInvalidStateVouchFlowErrorResponse          VouchFlowErrorResponseType = "att.invalid_state"
+	AttNotCompletedVouchFlowErrorResponse          VouchFlowErrorResponseType = "att.not_completed"
+	AttNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "att.not_found"
+	AuthreqCodeNotIssuedVouchFlowErrorResponse     VouchFlowErrorResponseType = "authreq.code_not_issued"
+	AuthUnauthorizedVouchFlowErrorResponse         VouchFlowErrorResponseType = "auth.unauthorized"
+	ClientdocInvalidVouchFlowErrorResponse         VouchFlowErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.not_admitted"
+	ClientdocUnavailableVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.unavailable"
+	DecClientUnauthorizedVouchFlowErrorResponse    VouchFlowErrorResponseType = "dec.client_unauthorized"
+	EncKeyDecryptFailedVouchFlowErrorResponse      VouchFlowErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "dep.not_found"
+	EncKeyEncryptFailedVouchFlowErrorResponse      VouchFlowErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundVouchFlowErrorResponse           VouchFlowErrorResponseType = "enc_key.not_found"
+	EvtInvalidVouchFlowErrorResponse               VouchFlowErrorResponseType = "evt.invalid"
+	VarDecryptionFailedVouchFlowErrorResponse      VouchFlowErrorResponseType = "var.decryption_failed"
+	FlowAuthRequestInvalidVouchFlowErrorResponse   VouchFlowErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidVouchFlowErrorResponse VouchFlowErrorResponseType = "flow.consent_scopes_invalid"
+	FlowCookieExpiredVouchFlowErrorResponse        VouchFlowErrorResponseType = "flow.cookie_expired"
+	FlowCookieInvalidVouchFlowErrorResponse        VouchFlowErrorResponseType = "flow.cookie_invalid"
+	FlowIntegrityVouchFlowErrorResponse            VouchFlowErrorResponseType = "flow.integrity"
+	FlowNotFoundVouchFlowErrorResponse             VouchFlowErrorResponseType = "flow.not_found"
+	FlowRestartRequiredVouchFlowErrorResponse      VouchFlowErrorResponseType = "flow.restart_required"
+	IdpNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "idp.not_found"
+	IdpEndpointCleartextVouchFlowErrorResponse     VouchFlowErrorResponseType = "idp.endpoint_cleartext"
+	IdpEndpointsPartialVouchFlowErrorResponse      VouchFlowErrorResponseType = "idp.endpoints_partial"
+	IdpProtocolBlockMissingVouchFlowErrorResponse  VouchFlowErrorResponseType = "idp.protocol_block_missing"
+	IdpScopesMissingOpenidVouchFlowErrorResponse   VouchFlowErrorResponseType = "idp.scopes_missing_openid"
+	InternalVouchFlowErrorResponse                 VouchFlowErrorResponseType = "internal"
+	TknInvalidVouchFlowErrorResponse               VouchFlowErrorResponseType = "tkn.invalid"
+	SchNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "sch.not_found"
+	NotImplementedVouchFlowErrorResponse           VouchFlowErrorResponseType = "not_implemented"
+	ProjOriginNotAllowedVouchFlowErrorResponse     VouchFlowErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveVouchFlowErrorResponse       VouchFlowErrorResponseType = "proj.preview_not_live"
+	RelNotDeployedVouchFlowErrorResponse           VouchFlowErrorResponseType = "rel.not_deployed"
+	RelNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "rel.not_found"
+	RelRevokedVouchFlowErrorResponse               VouchFlowErrorResponseType = "rel.revoked"
+	ReqInvalidVouchFlowErrorResponse               VouchFlowErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgVouchFlowErrorResponse         VouchFlowErrorResponseType = "enc_key.unknown_alg"
+	UnavailableVouchFlowErrorResponse              VouchFlowErrorResponseType = "unavailable"
+	UserAlreadyExistsVouchFlowErrorResponse        VouchFlowErrorResponseType = "user.already_exists"
+	UserInvalidVouchFlowErrorResponse              VouchFlowErrorResponseType = "user.invalid"
+	VouchClientUnauthorizedVouchFlowErrorResponse  VouchFlowErrorResponseType = "vouch.client_unauthorized"
+	VouchEmailTakenVouchFlowErrorResponse          VouchFlowErrorResponseType = "vouch.email_taken"
+	VouchInvalidVouchFlowErrorResponse             VouchFlowErrorResponseType = "vouch.invalid"
+	VouchNotAllowedVouchFlowErrorResponse          VouchFlowErrorResponseType = "vouch.not_allowed"
+	VouchUserInactiveVouchFlowErrorResponse        VouchFlowErrorResponseType = "vouch.user_inactive"
+	VouchUserUnknownVouchFlowErrorResponse         VouchFlowErrorResponseType = "vouch.user_unknown"
+)
+
+// IsAppAPINotFound reports whether VouchFlowErrorResponse is AppAPINotFound.
+func (s VouchFlowErrorResponse) IsAppAPINotFound() bool {
+	return s.Type == AppAPINotFoundVouchFlowErrorResponse
+}
+
+// IsAppClientNotFound reports whether VouchFlowErrorResponse is AppClientNotFound.
+func (s VouchFlowErrorResponse) IsAppClientNotFound() bool {
+	return s.Type == AppClientNotFoundVouchFlowErrorResponse
+}
+
+// IsAppClientSecretInvalid reports whether VouchFlowErrorResponse is AppClientSecretInvalid.
+func (s VouchFlowErrorResponse) IsAppClientSecretInvalid() bool {
+	return s.Type == AppClientSecretInvalidVouchFlowErrorResponse
+}
+
+// IsAttAlreadyHandedOff reports whether VouchFlowErrorResponse is AttAlreadyHandedOff.
+func (s VouchFlowErrorResponse) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffVouchFlowErrorResponse
+}
+
+// IsAttInvalidState reports whether VouchFlowErrorResponse is AttInvalidState.
+func (s VouchFlowErrorResponse) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateVouchFlowErrorResponse
+}
+
+// IsAttNotCompleted reports whether VouchFlowErrorResponse is AttNotCompleted.
+func (s VouchFlowErrorResponse) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedVouchFlowErrorResponse
+}
+
+// IsAttNotFound reports whether VouchFlowErrorResponse is AttNotFound.
+func (s VouchFlowErrorResponse) IsAttNotFound() bool {
+	return s.Type == AttNotFoundVouchFlowErrorResponse
+}
+
+// IsAuthreqCodeNotIssued reports whether VouchFlowErrorResponse is AuthreqCodeNotIssued.
+func (s VouchFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
+	return s.Type == AuthreqCodeNotIssuedVouchFlowErrorResponse
+}
+
+// IsAuthUnauthorized reports whether VouchFlowErrorResponse is AuthUnauthorized.
+func (s VouchFlowErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedVouchFlowErrorResponse
+}
+
+// IsClientdocInvalid reports whether VouchFlowErrorResponse is ClientdocInvalid.
+func (s VouchFlowErrorResponse) IsClientdocInvalid() bool {
+	return s.Type == ClientdocInvalidVouchFlowErrorResponse
+}
+
+// IsClientdocNotAdmitted reports whether VouchFlowErrorResponse is ClientdocNotAdmitted.
+func (s VouchFlowErrorResponse) IsClientdocNotAdmitted() bool {
+	return s.Type == ClientdocNotAdmittedVouchFlowErrorResponse
+}
+
+// IsClientdocUnavailable reports whether VouchFlowErrorResponse is ClientdocUnavailable.
+func (s VouchFlowErrorResponse) IsClientdocUnavailable() bool {
+	return s.Type == ClientdocUnavailableVouchFlowErrorResponse
+}
+
+// IsDecClientUnauthorized reports whether VouchFlowErrorResponse is DecClientUnauthorized.
+func (s VouchFlowErrorResponse) IsDecClientUnauthorized() bool {
+	return s.Type == DecClientUnauthorizedVouchFlowErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether VouchFlowErrorResponse is EncKeyDecryptFailed.
+func (s VouchFlowErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedVouchFlowErrorResponse
+}
+
+// IsDepNotFound reports whether VouchFlowErrorResponse is DepNotFound.
+func (s VouchFlowErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundVouchFlowErrorResponse
+}
+
+// IsEncKeyEncryptFailed reports whether VouchFlowErrorResponse is EncKeyEncryptFailed.
+func (s VouchFlowErrorResponse) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedVouchFlowErrorResponse
+}
+
+// IsEncKeyNotFound reports whether VouchFlowErrorResponse is EncKeyNotFound.
+func (s VouchFlowErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundVouchFlowErrorResponse
+}
+
+// IsEvtInvalid reports whether VouchFlowErrorResponse is EvtInvalid.
+func (s VouchFlowErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidVouchFlowErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether VouchFlowErrorResponse is VarDecryptionFailed.
+func (s VouchFlowErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedVouchFlowErrorResponse
+}
+
+// IsFlowAuthRequestInvalid reports whether VouchFlowErrorResponse is FlowAuthRequestInvalid.
+func (s VouchFlowErrorResponse) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidVouchFlowErrorResponse
+}
+
+// IsFlowConsentScopesInvalid reports whether VouchFlowErrorResponse is FlowConsentScopesInvalid.
+func (s VouchFlowErrorResponse) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidVouchFlowErrorResponse
+}
+
+// IsFlowCookieExpired reports whether VouchFlowErrorResponse is FlowCookieExpired.
+func (s VouchFlowErrorResponse) IsFlowCookieExpired() bool {
+	return s.Type == FlowCookieExpiredVouchFlowErrorResponse
+}
+
+// IsFlowCookieInvalid reports whether VouchFlowErrorResponse is FlowCookieInvalid.
+func (s VouchFlowErrorResponse) IsFlowCookieInvalid() bool {
+	return s.Type == FlowCookieInvalidVouchFlowErrorResponse
+}
+
+// IsFlowIntegrity reports whether VouchFlowErrorResponse is FlowIntegrity.
+func (s VouchFlowErrorResponse) IsFlowIntegrity() bool {
+	return s.Type == FlowIntegrityVouchFlowErrorResponse
+}
+
+// IsFlowNotFound reports whether VouchFlowErrorResponse is FlowNotFound.
+func (s VouchFlowErrorResponse) IsFlowNotFound() bool {
+	return s.Type == FlowNotFoundVouchFlowErrorResponse
+}
+
+// IsFlowRestartRequired reports whether VouchFlowErrorResponse is FlowRestartRequired.
+func (s VouchFlowErrorResponse) IsFlowRestartRequired() bool {
+	return s.Type == FlowRestartRequiredVouchFlowErrorResponse
+}
+
+// IsIdpNotFound reports whether VouchFlowErrorResponse is IdpNotFound.
+func (s VouchFlowErrorResponse) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundVouchFlowErrorResponse
+}
+
+// IsIdpEndpointCleartext reports whether VouchFlowErrorResponse is IdpEndpointCleartext.
+func (s VouchFlowErrorResponse) IsIdpEndpointCleartext() bool {
+	return s.Type == IdpEndpointCleartextVouchFlowErrorResponse
+}
+
+// IsIdpEndpointsPartial reports whether VouchFlowErrorResponse is IdpEndpointsPartial.
+func (s VouchFlowErrorResponse) IsIdpEndpointsPartial() bool {
+	return s.Type == IdpEndpointsPartialVouchFlowErrorResponse
+}
+
+// IsIdpProtocolBlockMissing reports whether VouchFlowErrorResponse is IdpProtocolBlockMissing.
+func (s VouchFlowErrorResponse) IsIdpProtocolBlockMissing() bool {
+	return s.Type == IdpProtocolBlockMissingVouchFlowErrorResponse
+}
+
+// IsIdpScopesMissingOpenid reports whether VouchFlowErrorResponse is IdpScopesMissingOpenid.
+func (s VouchFlowErrorResponse) IsIdpScopesMissingOpenid() bool {
+	return s.Type == IdpScopesMissingOpenidVouchFlowErrorResponse
+}
+
+// IsInternal reports whether VouchFlowErrorResponse is Internal.
+func (s VouchFlowErrorResponse) IsInternal() bool { return s.Type == InternalVouchFlowErrorResponse }
+
+// IsTknInvalid reports whether VouchFlowErrorResponse is TknInvalid.
+func (s VouchFlowErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidVouchFlowErrorResponse
+}
+
+// IsSchNotFound reports whether VouchFlowErrorResponse is SchNotFound.
+func (s VouchFlowErrorResponse) IsSchNotFound() bool {
+	return s.Type == SchNotFoundVouchFlowErrorResponse
+}
+
+// IsNotImplemented reports whether VouchFlowErrorResponse is NotImplemented.
+func (s VouchFlowErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedVouchFlowErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether VouchFlowErrorResponse is ProjOriginNotAllowed.
+func (s VouchFlowErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedVouchFlowErrorResponse
+}
+
+// IsProjPreviewNotLive reports whether VouchFlowErrorResponse is ProjPreviewNotLive.
+func (s VouchFlowErrorResponse) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveVouchFlowErrorResponse
+}
+
+// IsRelNotDeployed reports whether VouchFlowErrorResponse is RelNotDeployed.
+func (s VouchFlowErrorResponse) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedVouchFlowErrorResponse
+}
+
+// IsRelNotFound reports whether VouchFlowErrorResponse is RelNotFound.
+func (s VouchFlowErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundVouchFlowErrorResponse
+}
+
+// IsRelRevoked reports whether VouchFlowErrorResponse is RelRevoked.
+func (s VouchFlowErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedVouchFlowErrorResponse
+}
+
+// IsReqInvalid reports whether VouchFlowErrorResponse is ReqInvalid.
+func (s VouchFlowErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidVouchFlowErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether VouchFlowErrorResponse is EncKeyUnknownAlg.
+func (s VouchFlowErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgVouchFlowErrorResponse
+}
+
+// IsUnavailable reports whether VouchFlowErrorResponse is Unavailable.
+func (s VouchFlowErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableVouchFlowErrorResponse
+}
+
+// IsUserAlreadyExists reports whether VouchFlowErrorResponse is UserAlreadyExists.
+func (s VouchFlowErrorResponse) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsVouchFlowErrorResponse
+}
+
+// IsUserInvalid reports whether VouchFlowErrorResponse is UserInvalid.
+func (s VouchFlowErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidVouchFlowErrorResponse
+}
+
+// IsVouchClientUnauthorized reports whether VouchFlowErrorResponse is VouchClientUnauthorized.
+func (s VouchFlowErrorResponse) IsVouchClientUnauthorized() bool {
+	return s.Type == VouchClientUnauthorizedVouchFlowErrorResponse
+}
+
+// IsVouchEmailTaken reports whether VouchFlowErrorResponse is VouchEmailTaken.
+func (s VouchFlowErrorResponse) IsVouchEmailTaken() bool {
+	return s.Type == VouchEmailTakenVouchFlowErrorResponse
+}
+
+// IsVouchInvalid reports whether VouchFlowErrorResponse is VouchInvalid.
+func (s VouchFlowErrorResponse) IsVouchInvalid() bool {
+	return s.Type == VouchInvalidVouchFlowErrorResponse
+}
+
+// IsVouchNotAllowed reports whether VouchFlowErrorResponse is VouchNotAllowed.
+func (s VouchFlowErrorResponse) IsVouchNotAllowed() bool {
+	return s.Type == VouchNotAllowedVouchFlowErrorResponse
+}
+
+// IsVouchUserInactive reports whether VouchFlowErrorResponse is VouchUserInactive.
+func (s VouchFlowErrorResponse) IsVouchUserInactive() bool {
+	return s.Type == VouchUserInactiveVouchFlowErrorResponse
+}
+
+// IsVouchUserUnknown reports whether VouchFlowErrorResponse is VouchUserUnknown.
+func (s VouchFlowErrorResponse) IsVouchUserUnknown() bool {
+	return s.Type == VouchUserUnknownVouchFlowErrorResponse
+}
+
+// SetAppAPINotFound sets VouchFlowErrorResponse to AppAPINotFound.
+func (s *VouchFlowErrorResponse) SetAppAPINotFound(v AppAPINotFound) {
+	s.Type = AppAPINotFoundVouchFlowErrorResponse
+	s.AppAPINotFound = v
+}
+
+// GetAppAPINotFound returns AppAPINotFound and true boolean if VouchFlowErrorResponse is AppAPINotFound.
+func (s VouchFlowErrorResponse) GetAppAPINotFound() (v AppAPINotFound, ok bool) {
+	if !s.IsAppAPINotFound() {
+		return v, false
+	}
+	return s.AppAPINotFound, true
+}
+
+// NewAppAPINotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from AppAPINotFound.
+func NewAppAPINotFoundVouchFlowErrorResponse(v AppAPINotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAppAPINotFound(v)
+	return s
+}
+
+// SetAppClientNotFound sets VouchFlowErrorResponse to AppClientNotFound.
+func (s *VouchFlowErrorResponse) SetAppClientNotFound(v AppClientNotFound) {
+	s.Type = AppClientNotFoundVouchFlowErrorResponse
+	s.AppClientNotFound = v
+}
+
+// GetAppClientNotFound returns AppClientNotFound and true boolean if VouchFlowErrorResponse is AppClientNotFound.
+func (s VouchFlowErrorResponse) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
+	if !s.IsAppClientNotFound() {
+		return v, false
+	}
+	return s.AppClientNotFound, true
+}
+
+// NewAppClientNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from AppClientNotFound.
+func NewAppClientNotFoundVouchFlowErrorResponse(v AppClientNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAppClientNotFound(v)
+	return s
+}
+
+// SetAppClientSecretInvalid sets VouchFlowErrorResponse to AppClientSecretInvalid.
+func (s *VouchFlowErrorResponse) SetAppClientSecretInvalid(v AppClientSecretInvalid) {
+	s.Type = AppClientSecretInvalidVouchFlowErrorResponse
+	s.AppClientSecretInvalid = v
+}
+
+// GetAppClientSecretInvalid returns AppClientSecretInvalid and true boolean if VouchFlowErrorResponse is AppClientSecretInvalid.
+func (s VouchFlowErrorResponse) GetAppClientSecretInvalid() (v AppClientSecretInvalid, ok bool) {
+	if !s.IsAppClientSecretInvalid() {
+		return v, false
+	}
+	return s.AppClientSecretInvalid, true
+}
+
+// NewAppClientSecretInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from AppClientSecretInvalid.
+func NewAppClientSecretInvalidVouchFlowErrorResponse(v AppClientSecretInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAppClientSecretInvalid(v)
+	return s
+}
+
+// SetAttAlreadyHandedOff sets VouchFlowErrorResponse to AttAlreadyHandedOff.
+func (s *VouchFlowErrorResponse) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffVouchFlowErrorResponse
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if VouchFlowErrorResponse is AttAlreadyHandedOff.
+func (s VouchFlowErrorResponse) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffVouchFlowErrorResponse returns new VouchFlowErrorResponse from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffVouchFlowErrorResponse(v AttAlreadyHandedOff) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets VouchFlowErrorResponse to AttInvalidState.
+func (s *VouchFlowErrorResponse) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateVouchFlowErrorResponse
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if VouchFlowErrorResponse is AttInvalidState.
+func (s VouchFlowErrorResponse) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateVouchFlowErrorResponse returns new VouchFlowErrorResponse from AttInvalidState.
+func NewAttInvalidStateVouchFlowErrorResponse(v AttInvalidState) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets VouchFlowErrorResponse to AttNotCompleted.
+func (s *VouchFlowErrorResponse) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedVouchFlowErrorResponse
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if VouchFlowErrorResponse is AttNotCompleted.
+func (s VouchFlowErrorResponse) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedVouchFlowErrorResponse returns new VouchFlowErrorResponse from AttNotCompleted.
+func NewAttNotCompletedVouchFlowErrorResponse(v AttNotCompleted) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttNotFound sets VouchFlowErrorResponse to AttNotFound.
+func (s *VouchFlowErrorResponse) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundVouchFlowErrorResponse
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if VouchFlowErrorResponse is AttNotFound.
+func (s VouchFlowErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from AttNotFound.
+func NewAttNotFoundVouchFlowErrorResponse(v AttNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAuthreqCodeNotIssued sets VouchFlowErrorResponse to AuthreqCodeNotIssued.
+func (s *VouchFlowErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
+	s.Type = AuthreqCodeNotIssuedVouchFlowErrorResponse
+	s.AuthreqCodeNotIssued = v
+}
+
+// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if VouchFlowErrorResponse is AuthreqCodeNotIssued.
+func (s VouchFlowErrorResponse) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
+	if !s.IsAuthreqCodeNotIssued() {
+		return v, false
+	}
+	return s.AuthreqCodeNotIssued, true
+}
+
+// NewAuthreqCodeNotIssuedVouchFlowErrorResponse returns new VouchFlowErrorResponse from AuthreqCodeNotIssued.
+func NewAuthreqCodeNotIssuedVouchFlowErrorResponse(v AuthreqCodeNotIssued) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAuthreqCodeNotIssued(v)
+	return s
+}
+
+// SetAuthUnauthorized sets VouchFlowErrorResponse to AuthUnauthorized.
+func (s *VouchFlowErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedVouchFlowErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if VouchFlowErrorResponse is AuthUnauthorized.
+func (s VouchFlowErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedVouchFlowErrorResponse returns new VouchFlowErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedVouchFlowErrorResponse(v AuthUnauthorized) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClientdocInvalid sets VouchFlowErrorResponse to ClientdocInvalid.
+func (s *VouchFlowErrorResponse) SetClientdocInvalid(v ClientdocInvalid) {
+	s.Type = ClientdocInvalidVouchFlowErrorResponse
+	s.ClientdocInvalid = v
+}
+
+// GetClientdocInvalid returns ClientdocInvalid and true boolean if VouchFlowErrorResponse is ClientdocInvalid.
+func (s VouchFlowErrorResponse) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
+	if !s.IsClientdocInvalid() {
+		return v, false
+	}
+	return s.ClientdocInvalid, true
+}
+
+// NewClientdocInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from ClientdocInvalid.
+func NewClientdocInvalidVouchFlowErrorResponse(v ClientdocInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetClientdocInvalid(v)
+	return s
+}
+
+// SetClientdocNotAdmitted sets VouchFlowErrorResponse to ClientdocNotAdmitted.
+func (s *VouchFlowErrorResponse) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
+	s.Type = ClientdocNotAdmittedVouchFlowErrorResponse
+	s.ClientdocNotAdmitted = v
+}
+
+// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if VouchFlowErrorResponse is ClientdocNotAdmitted.
+func (s VouchFlowErrorResponse) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
+	if !s.IsClientdocNotAdmitted() {
+		return v, false
+	}
+	return s.ClientdocNotAdmitted, true
+}
+
+// NewClientdocNotAdmittedVouchFlowErrorResponse returns new VouchFlowErrorResponse from ClientdocNotAdmitted.
+func NewClientdocNotAdmittedVouchFlowErrorResponse(v ClientdocNotAdmitted) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetClientdocNotAdmitted(v)
+	return s
+}
+
+// SetClientdocUnavailable sets VouchFlowErrorResponse to ClientdocUnavailable.
+func (s *VouchFlowErrorResponse) SetClientdocUnavailable(v ClientdocUnavailable) {
+	s.Type = ClientdocUnavailableVouchFlowErrorResponse
+	s.ClientdocUnavailable = v
+}
+
+// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if VouchFlowErrorResponse is ClientdocUnavailable.
+func (s VouchFlowErrorResponse) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
+	if !s.IsClientdocUnavailable() {
+		return v, false
+	}
+	return s.ClientdocUnavailable, true
+}
+
+// NewClientdocUnavailableVouchFlowErrorResponse returns new VouchFlowErrorResponse from ClientdocUnavailable.
+func NewClientdocUnavailableVouchFlowErrorResponse(v ClientdocUnavailable) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetClientdocUnavailable(v)
+	return s
+}
+
+// SetDecClientUnauthorized sets VouchFlowErrorResponse to DecClientUnauthorized.
+func (s *VouchFlowErrorResponse) SetDecClientUnauthorized(v DecClientUnauthorized) {
+	s.Type = DecClientUnauthorizedVouchFlowErrorResponse
+	s.DecClientUnauthorized = v
+}
+
+// GetDecClientUnauthorized returns DecClientUnauthorized and true boolean if VouchFlowErrorResponse is DecClientUnauthorized.
+func (s VouchFlowErrorResponse) GetDecClientUnauthorized() (v DecClientUnauthorized, ok bool) {
+	if !s.IsDecClientUnauthorized() {
+		return v, false
+	}
+	return s.DecClientUnauthorized, true
+}
+
+// NewDecClientUnauthorizedVouchFlowErrorResponse returns new VouchFlowErrorResponse from DecClientUnauthorized.
+func NewDecClientUnauthorizedVouchFlowErrorResponse(v DecClientUnauthorized) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetDecClientUnauthorized(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets VouchFlowErrorResponse to EncKeyDecryptFailed.
+func (s *VouchFlowErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedVouchFlowErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if VouchFlowErrorResponse is EncKeyDecryptFailed.
+func (s VouchFlowErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedVouchFlowErrorResponse returns new VouchFlowErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedVouchFlowErrorResponse(v EncKeyDecryptFailed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDepNotFound sets VouchFlowErrorResponse to DepNotFound.
+func (s *VouchFlowErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundVouchFlowErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if VouchFlowErrorResponse is DepNotFound.
+func (s VouchFlowErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from DepNotFound.
+func NewDepNotFoundVouchFlowErrorResponse(v DepNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets VouchFlowErrorResponse to EncKeyEncryptFailed.
+func (s *VouchFlowErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedVouchFlowErrorResponse
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if VouchFlowErrorResponse is EncKeyEncryptFailed.
+func (s VouchFlowErrorResponse) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedVouchFlowErrorResponse returns new VouchFlowErrorResponse from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedVouchFlowErrorResponse(v EncKeyEncryptFailed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets VouchFlowErrorResponse to EncKeyNotFound.
+func (s *VouchFlowErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundVouchFlowErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if VouchFlowErrorResponse is EncKeyNotFound.
+func (s VouchFlowErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundVouchFlowErrorResponse(v EncKeyNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetEvtInvalid sets VouchFlowErrorResponse to EvtInvalid.
+func (s *VouchFlowErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidVouchFlowErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if VouchFlowErrorResponse is EvtInvalid.
+func (s VouchFlowErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from EvtInvalid.
+func NewEvtInvalidVouchFlowErrorResponse(v EvtInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets VouchFlowErrorResponse to VarDecryptionFailed.
+func (s *VouchFlowErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedVouchFlowErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if VouchFlowErrorResponse is VarDecryptionFailed.
+func (s VouchFlowErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedVouchFlowErrorResponse returns new VouchFlowErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedVouchFlowErrorResponse(v VarDecryptionFailed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets VouchFlowErrorResponse to FlowAuthRequestInvalid.
+func (s *VouchFlowErrorResponse) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidVouchFlowErrorResponse
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if VouchFlowErrorResponse is FlowAuthRequestInvalid.
+func (s VouchFlowErrorResponse) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidVouchFlowErrorResponse(v FlowAuthRequestInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets VouchFlowErrorResponse to FlowConsentScopesInvalid.
+func (s *VouchFlowErrorResponse) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidVouchFlowErrorResponse
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if VouchFlowErrorResponse is FlowConsentScopesInvalid.
+func (s VouchFlowErrorResponse) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidVouchFlowErrorResponse(v FlowConsentScopesInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowConsentScopesInvalid(v)
+	return s
+}
+
+// SetFlowCookieExpired sets VouchFlowErrorResponse to FlowCookieExpired.
+func (s *VouchFlowErrorResponse) SetFlowCookieExpired(v FlowCookieExpired) {
+	s.Type = FlowCookieExpiredVouchFlowErrorResponse
+	s.FlowCookieExpired = v
+}
+
+// GetFlowCookieExpired returns FlowCookieExpired and true boolean if VouchFlowErrorResponse is FlowCookieExpired.
+func (s VouchFlowErrorResponse) GetFlowCookieExpired() (v FlowCookieExpired, ok bool) {
+	if !s.IsFlowCookieExpired() {
+		return v, false
+	}
+	return s.FlowCookieExpired, true
+}
+
+// NewFlowCookieExpiredVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowCookieExpired.
+func NewFlowCookieExpiredVouchFlowErrorResponse(v FlowCookieExpired) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowCookieExpired(v)
+	return s
+}
+
+// SetFlowCookieInvalid sets VouchFlowErrorResponse to FlowCookieInvalid.
+func (s *VouchFlowErrorResponse) SetFlowCookieInvalid(v FlowCookieInvalid) {
+	s.Type = FlowCookieInvalidVouchFlowErrorResponse
+	s.FlowCookieInvalid = v
+}
+
+// GetFlowCookieInvalid returns FlowCookieInvalid and true boolean if VouchFlowErrorResponse is FlowCookieInvalid.
+func (s VouchFlowErrorResponse) GetFlowCookieInvalid() (v FlowCookieInvalid, ok bool) {
+	if !s.IsFlowCookieInvalid() {
+		return v, false
+	}
+	return s.FlowCookieInvalid, true
+}
+
+// NewFlowCookieInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowCookieInvalid.
+func NewFlowCookieInvalidVouchFlowErrorResponse(v FlowCookieInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowCookieInvalid(v)
+	return s
+}
+
+// SetFlowIntegrity sets VouchFlowErrorResponse to FlowIntegrity.
+func (s *VouchFlowErrorResponse) SetFlowIntegrity(v FlowIntegrity) {
+	s.Type = FlowIntegrityVouchFlowErrorResponse
+	s.FlowIntegrity = v
+}
+
+// GetFlowIntegrity returns FlowIntegrity and true boolean if VouchFlowErrorResponse is FlowIntegrity.
+func (s VouchFlowErrorResponse) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
+	if !s.IsFlowIntegrity() {
+		return v, false
+	}
+	return s.FlowIntegrity, true
+}
+
+// NewFlowIntegrityVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowIntegrity.
+func NewFlowIntegrityVouchFlowErrorResponse(v FlowIntegrity) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowIntegrity(v)
+	return s
+}
+
+// SetFlowNotFound sets VouchFlowErrorResponse to FlowNotFound.
+func (s *VouchFlowErrorResponse) SetFlowNotFound(v FlowNotFound) {
+	s.Type = FlowNotFoundVouchFlowErrorResponse
+	s.FlowNotFound = v
+}
+
+// GetFlowNotFound returns FlowNotFound and true boolean if VouchFlowErrorResponse is FlowNotFound.
+func (s VouchFlowErrorResponse) GetFlowNotFound() (v FlowNotFound, ok bool) {
+	if !s.IsFlowNotFound() {
+		return v, false
+	}
+	return s.FlowNotFound, true
+}
+
+// NewFlowNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowNotFound.
+func NewFlowNotFoundVouchFlowErrorResponse(v FlowNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowNotFound(v)
+	return s
+}
+
+// SetFlowRestartRequired sets VouchFlowErrorResponse to FlowRestartRequired.
+func (s *VouchFlowErrorResponse) SetFlowRestartRequired(v FlowRestartRequired) {
+	s.Type = FlowRestartRequiredVouchFlowErrorResponse
+	s.FlowRestartRequired = v
+}
+
+// GetFlowRestartRequired returns FlowRestartRequired and true boolean if VouchFlowErrorResponse is FlowRestartRequired.
+func (s VouchFlowErrorResponse) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
+	if !s.IsFlowRestartRequired() {
+		return v, false
+	}
+	return s.FlowRestartRequired, true
+}
+
+// NewFlowRestartRequiredVouchFlowErrorResponse returns new VouchFlowErrorResponse from FlowRestartRequired.
+func NewFlowRestartRequiredVouchFlowErrorResponse(v FlowRestartRequired) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetFlowRestartRequired(v)
+	return s
+}
+
+// SetIdpNotFound sets VouchFlowErrorResponse to IdpNotFound.
+func (s *VouchFlowErrorResponse) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundVouchFlowErrorResponse
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if VouchFlowErrorResponse is IdpNotFound.
+func (s VouchFlowErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from IdpNotFound.
+func NewIdpNotFoundVouchFlowErrorResponse(v IdpNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetIdpEndpointCleartext sets VouchFlowErrorResponse to IdpEndpointCleartext.
+func (s *VouchFlowErrorResponse) SetIdpEndpointCleartext(v IdpEndpointCleartext) {
+	s.Type = IdpEndpointCleartextVouchFlowErrorResponse
+	s.IdpEndpointCleartext = v
+}
+
+// GetIdpEndpointCleartext returns IdpEndpointCleartext and true boolean if VouchFlowErrorResponse is IdpEndpointCleartext.
+func (s VouchFlowErrorResponse) GetIdpEndpointCleartext() (v IdpEndpointCleartext, ok bool) {
+	if !s.IsIdpEndpointCleartext() {
+		return v, false
+	}
+	return s.IdpEndpointCleartext, true
+}
+
+// NewIdpEndpointCleartextVouchFlowErrorResponse returns new VouchFlowErrorResponse from IdpEndpointCleartext.
+func NewIdpEndpointCleartextVouchFlowErrorResponse(v IdpEndpointCleartext) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetIdpEndpointCleartext(v)
+	return s
+}
+
+// SetIdpEndpointsPartial sets VouchFlowErrorResponse to IdpEndpointsPartial.
+func (s *VouchFlowErrorResponse) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
+	s.Type = IdpEndpointsPartialVouchFlowErrorResponse
+	s.IdpEndpointsPartial = v
+}
+
+// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if VouchFlowErrorResponse is IdpEndpointsPartial.
+func (s VouchFlowErrorResponse) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
+	if !s.IsIdpEndpointsPartial() {
+		return v, false
+	}
+	return s.IdpEndpointsPartial, true
+}
+
+// NewIdpEndpointsPartialVouchFlowErrorResponse returns new VouchFlowErrorResponse from IdpEndpointsPartial.
+func NewIdpEndpointsPartialVouchFlowErrorResponse(v IdpEndpointsPartial) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetIdpEndpointsPartial(v)
+	return s
+}
+
+// SetIdpProtocolBlockMissing sets VouchFlowErrorResponse to IdpProtocolBlockMissing.
+func (s *VouchFlowErrorResponse) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
+	s.Type = IdpProtocolBlockMissingVouchFlowErrorResponse
+	s.IdpProtocolBlockMissing = v
+}
+
+// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if VouchFlowErrorResponse is IdpProtocolBlockMissing.
+func (s VouchFlowErrorResponse) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
+	if !s.IsIdpProtocolBlockMissing() {
+		return v, false
+	}
+	return s.IdpProtocolBlockMissing, true
+}
+
+// NewIdpProtocolBlockMissingVouchFlowErrorResponse returns new VouchFlowErrorResponse from IdpProtocolBlockMissing.
+func NewIdpProtocolBlockMissingVouchFlowErrorResponse(v IdpProtocolBlockMissing) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetIdpProtocolBlockMissing(v)
+	return s
+}
+
+// SetIdpScopesMissingOpenid sets VouchFlowErrorResponse to IdpScopesMissingOpenid.
+func (s *VouchFlowErrorResponse) SetIdpScopesMissingOpenid(v IdpScopesMissingOpenid) {
+	s.Type = IdpScopesMissingOpenidVouchFlowErrorResponse
+	s.IdpScopesMissingOpenid = v
+}
+
+// GetIdpScopesMissingOpenid returns IdpScopesMissingOpenid and true boolean if VouchFlowErrorResponse is IdpScopesMissingOpenid.
+func (s VouchFlowErrorResponse) GetIdpScopesMissingOpenid() (v IdpScopesMissingOpenid, ok bool) {
+	if !s.IsIdpScopesMissingOpenid() {
+		return v, false
+	}
+	return s.IdpScopesMissingOpenid, true
+}
+
+// NewIdpScopesMissingOpenidVouchFlowErrorResponse returns new VouchFlowErrorResponse from IdpScopesMissingOpenid.
+func NewIdpScopesMissingOpenidVouchFlowErrorResponse(v IdpScopesMissingOpenid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetIdpScopesMissingOpenid(v)
+	return s
+}
+
+// SetInternal sets VouchFlowErrorResponse to Internal.
+func (s *VouchFlowErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalVouchFlowErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if VouchFlowErrorResponse is Internal.
+func (s VouchFlowErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalVouchFlowErrorResponse returns new VouchFlowErrorResponse from Internal.
+func NewInternalVouchFlowErrorResponse(v Internal) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets VouchFlowErrorResponse to TknInvalid.
+func (s *VouchFlowErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidVouchFlowErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if VouchFlowErrorResponse is TknInvalid.
+func (s VouchFlowErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from TknInvalid.
+func NewTknInvalidVouchFlowErrorResponse(v TknInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetSchNotFound sets VouchFlowErrorResponse to SchNotFound.
+func (s *VouchFlowErrorResponse) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundVouchFlowErrorResponse
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if VouchFlowErrorResponse is SchNotFound.
+func (s VouchFlowErrorResponse) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from SchNotFound.
+func NewSchNotFoundVouchFlowErrorResponse(v SchNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetNotImplemented sets VouchFlowErrorResponse to NotImplemented.
+func (s *VouchFlowErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedVouchFlowErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if VouchFlowErrorResponse is NotImplemented.
+func (s VouchFlowErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedVouchFlowErrorResponse returns new VouchFlowErrorResponse from NotImplemented.
+func NewNotImplementedVouchFlowErrorResponse(v NotImplemented) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets VouchFlowErrorResponse to ProjOriginNotAllowed.
+func (s *VouchFlowErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedVouchFlowErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if VouchFlowErrorResponse is ProjOriginNotAllowed.
+func (s VouchFlowErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedVouchFlowErrorResponse returns new VouchFlowErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedVouchFlowErrorResponse(v ProjOriginNotAllowed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets VouchFlowErrorResponse to ProjPreviewNotLive.
+func (s *VouchFlowErrorResponse) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveVouchFlowErrorResponse
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if VouchFlowErrorResponse is ProjPreviewNotLive.
+func (s VouchFlowErrorResponse) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveVouchFlowErrorResponse returns new VouchFlowErrorResponse from ProjPreviewNotLive.
+func NewProjPreviewNotLiveVouchFlowErrorResponse(v ProjPreviewNotLive) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetRelNotDeployed sets VouchFlowErrorResponse to RelNotDeployed.
+func (s *VouchFlowErrorResponse) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedVouchFlowErrorResponse
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if VouchFlowErrorResponse is RelNotDeployed.
+func (s VouchFlowErrorResponse) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedVouchFlowErrorResponse returns new VouchFlowErrorResponse from RelNotDeployed.
+func NewRelNotDeployedVouchFlowErrorResponse(v RelNotDeployed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelNotFound sets VouchFlowErrorResponse to RelNotFound.
+func (s *VouchFlowErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundVouchFlowErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if VouchFlowErrorResponse is RelNotFound.
+func (s VouchFlowErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundVouchFlowErrorResponse returns new VouchFlowErrorResponse from RelNotFound.
+func NewRelNotFoundVouchFlowErrorResponse(v RelNotFound) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelRevoked sets VouchFlowErrorResponse to RelRevoked.
+func (s *VouchFlowErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedVouchFlowErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if VouchFlowErrorResponse is RelRevoked.
+func (s VouchFlowErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedVouchFlowErrorResponse returns new VouchFlowErrorResponse from RelRevoked.
+func NewRelRevokedVouchFlowErrorResponse(v RelRevoked) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetReqInvalid sets VouchFlowErrorResponse to ReqInvalid.
+func (s *VouchFlowErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidVouchFlowErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if VouchFlowErrorResponse is ReqInvalid.
+func (s VouchFlowErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from ReqInvalid.
+func NewReqInvalidVouchFlowErrorResponse(v ReqInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets VouchFlowErrorResponse to EncKeyUnknownAlg.
+func (s *VouchFlowErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgVouchFlowErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if VouchFlowErrorResponse is EncKeyUnknownAlg.
+func (s VouchFlowErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgVouchFlowErrorResponse returns new VouchFlowErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgVouchFlowErrorResponse(v EncKeyUnknownAlg) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetUnavailable sets VouchFlowErrorResponse to Unavailable.
+func (s *VouchFlowErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableVouchFlowErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if VouchFlowErrorResponse is Unavailable.
+func (s VouchFlowErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableVouchFlowErrorResponse returns new VouchFlowErrorResponse from Unavailable.
+func NewUnavailableVouchFlowErrorResponse(v Unavailable) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserAlreadyExists sets VouchFlowErrorResponse to UserAlreadyExists.
+func (s *VouchFlowErrorResponse) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsVouchFlowErrorResponse
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if VouchFlowErrorResponse is UserAlreadyExists.
+func (s VouchFlowErrorResponse) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsVouchFlowErrorResponse returns new VouchFlowErrorResponse from UserAlreadyExists.
+func NewUserAlreadyExistsVouchFlowErrorResponse(v UserAlreadyExists) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+// SetUserInvalid sets VouchFlowErrorResponse to UserInvalid.
+func (s *VouchFlowErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidVouchFlowErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if VouchFlowErrorResponse is UserInvalid.
+func (s VouchFlowErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from UserInvalid.
+func NewUserInvalidVouchFlowErrorResponse(v UserInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetVouchClientUnauthorized sets VouchFlowErrorResponse to VouchClientUnauthorized.
+func (s *VouchFlowErrorResponse) SetVouchClientUnauthorized(v VouchClientUnauthorized) {
+	s.Type = VouchClientUnauthorizedVouchFlowErrorResponse
+	s.VouchClientUnauthorized = v
+}
+
+// GetVouchClientUnauthorized returns VouchClientUnauthorized and true boolean if VouchFlowErrorResponse is VouchClientUnauthorized.
+func (s VouchFlowErrorResponse) GetVouchClientUnauthorized() (v VouchClientUnauthorized, ok bool) {
+	if !s.IsVouchClientUnauthorized() {
+		return v, false
+	}
+	return s.VouchClientUnauthorized, true
+}
+
+// NewVouchClientUnauthorizedVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchClientUnauthorized.
+func NewVouchClientUnauthorizedVouchFlowErrorResponse(v VouchClientUnauthorized) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchClientUnauthorized(v)
+	return s
+}
+
+// SetVouchEmailTaken sets VouchFlowErrorResponse to VouchEmailTaken.
+func (s *VouchFlowErrorResponse) SetVouchEmailTaken(v VouchEmailTaken) {
+	s.Type = VouchEmailTakenVouchFlowErrorResponse
+	s.VouchEmailTaken = v
+}
+
+// GetVouchEmailTaken returns VouchEmailTaken and true boolean if VouchFlowErrorResponse is VouchEmailTaken.
+func (s VouchFlowErrorResponse) GetVouchEmailTaken() (v VouchEmailTaken, ok bool) {
+	if !s.IsVouchEmailTaken() {
+		return v, false
+	}
+	return s.VouchEmailTaken, true
+}
+
+// NewVouchEmailTakenVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchEmailTaken.
+func NewVouchEmailTakenVouchFlowErrorResponse(v VouchEmailTaken) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchEmailTaken(v)
+	return s
+}
+
+// SetVouchInvalid sets VouchFlowErrorResponse to VouchInvalid.
+func (s *VouchFlowErrorResponse) SetVouchInvalid(v VouchInvalid) {
+	s.Type = VouchInvalidVouchFlowErrorResponse
+	s.VouchInvalid = v
+}
+
+// GetVouchInvalid returns VouchInvalid and true boolean if VouchFlowErrorResponse is VouchInvalid.
+func (s VouchFlowErrorResponse) GetVouchInvalid() (v VouchInvalid, ok bool) {
+	if !s.IsVouchInvalid() {
+		return v, false
+	}
+	return s.VouchInvalid, true
+}
+
+// NewVouchInvalidVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchInvalid.
+func NewVouchInvalidVouchFlowErrorResponse(v VouchInvalid) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchInvalid(v)
+	return s
+}
+
+// SetVouchNotAllowed sets VouchFlowErrorResponse to VouchNotAllowed.
+func (s *VouchFlowErrorResponse) SetVouchNotAllowed(v VouchNotAllowed) {
+	s.Type = VouchNotAllowedVouchFlowErrorResponse
+	s.VouchNotAllowed = v
+}
+
+// GetVouchNotAllowed returns VouchNotAllowed and true boolean if VouchFlowErrorResponse is VouchNotAllowed.
+func (s VouchFlowErrorResponse) GetVouchNotAllowed() (v VouchNotAllowed, ok bool) {
+	if !s.IsVouchNotAllowed() {
+		return v, false
+	}
+	return s.VouchNotAllowed, true
+}
+
+// NewVouchNotAllowedVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchNotAllowed.
+func NewVouchNotAllowedVouchFlowErrorResponse(v VouchNotAllowed) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchNotAllowed(v)
+	return s
+}
+
+// SetVouchUserInactive sets VouchFlowErrorResponse to VouchUserInactive.
+func (s *VouchFlowErrorResponse) SetVouchUserInactive(v VouchUserInactive) {
+	s.Type = VouchUserInactiveVouchFlowErrorResponse
+	s.VouchUserInactive = v
+}
+
+// GetVouchUserInactive returns VouchUserInactive and true boolean if VouchFlowErrorResponse is VouchUserInactive.
+func (s VouchFlowErrorResponse) GetVouchUserInactive() (v VouchUserInactive, ok bool) {
+	if !s.IsVouchUserInactive() {
+		return v, false
+	}
+	return s.VouchUserInactive, true
+}
+
+// NewVouchUserInactiveVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchUserInactive.
+func NewVouchUserInactiveVouchFlowErrorResponse(v VouchUserInactive) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchUserInactive(v)
+	return s
+}
+
+// SetVouchUserUnknown sets VouchFlowErrorResponse to VouchUserUnknown.
+func (s *VouchFlowErrorResponse) SetVouchUserUnknown(v VouchUserUnknown) {
+	s.Type = VouchUserUnknownVouchFlowErrorResponse
+	s.VouchUserUnknown = v
+}
+
+// GetVouchUserUnknown returns VouchUserUnknown and true boolean if VouchFlowErrorResponse is VouchUserUnknown.
+func (s VouchFlowErrorResponse) GetVouchUserUnknown() (v VouchUserUnknown, ok bool) {
+	if !s.IsVouchUserUnknown() {
+		return v, false
+	}
+	return s.VouchUserUnknown, true
+}
+
+// NewVouchUserUnknownVouchFlowErrorResponse returns new VouchFlowErrorResponse from VouchUserUnknown.
+func NewVouchUserUnknownVouchFlowErrorResponse(v VouchUserUnknown) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetVouchUserUnknown(v)
+	return s
+}
+
+// VouchFlowErrorResponseStatusCode wraps VouchFlowErrorResponse with StatusCode.
+type VouchFlowErrorResponseStatusCode struct {
+	StatusCode int
+	Response   VouchFlowErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *VouchFlowErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *VouchFlowErrorResponseStatusCode) GetResponse() VouchFlowErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *VouchFlowErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *VouchFlowErrorResponseStatusCode) SetResponse(val VouchFlowErrorResponse) {
+	s.Response = val
+}
+
+func (*VouchFlowErrorResponseStatusCode) vouchFlowRes() {}
+
+// The user the application says is signed in to it.
+// Ref: #
+type VouchFlowRequest struct {
+	// The application's own user, as its session names it.
+	User VouchFlowRequestUser `json:"user"`
+}
+
+// GetUser returns the value of User.
+func (s *VouchFlowRequest) GetUser() VouchFlowRequestUser {
+	return s.User
+}
+
+// SetUser sets the value of User.
+func (s *VouchFlowRequest) SetUser(val VouchFlowRequestUser) {
+	s.User = val
+}
+
+// The application's own user, as its session names it.
+type VouchFlowRequestUser struct {
+	// The application's own id of the user: the subject of the user's `app:<application slug>` identity
+	// link, and the `app_sub` claim of access tokens for the application's APIs.
+	ID string `json:"id"`
+	// The user's email. Used only when a user is created, as the schema's `email` attribute when it has
+	// one.
+	Email OptString `json:"email"`
+	// Whether the application verified the email. Accepted and not stored yet.
+	EmailVerified OptBool `json:"email_verified"`
+	// The user's name. Used only when a user is created, as the schema's `name` attribute when it has one.
+	Name OptString `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *VouchFlowRequestUser) GetID() string {
+	return s.ID
+}
+
+// GetEmail returns the value of Email.
+func (s *VouchFlowRequestUser) GetEmail() OptString {
+	return s.Email
+}
+
+// GetEmailVerified returns the value of EmailVerified.
+func (s *VouchFlowRequestUser) GetEmailVerified() OptBool {
+	return s.EmailVerified
+}
+
+// GetName returns the value of Name.
+func (s *VouchFlowRequestUser) GetName() OptString {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *VouchFlowRequestUser) SetID(val string) {
+	s.ID = val
+}
+
+// SetEmail sets the value of Email.
+func (s *VouchFlowRequestUser) SetEmail(val OptString) {
+	s.Email = val
+}
+
+// SetEmailVerified sets the value of EmailVerified.
+func (s *VouchFlowRequestUser) SetEmailVerified(val OptBool) {
+	s.EmailVerified = val
+}
+
+// SetName sets the value of Name.
+func (s *VouchFlowRequestUser) SetName(val OptString) {
+	s.Name = val
+}
+
+// Merged schema.
+// Ref: #
+type VouchFlowResponse struct {
+	// Flow handle. Use this as the path parameter for subsequent submit/event calls. May change between
+	// responses when a flow pivot or pop occurs. Empty when a `prompt=none` request is refused because no
+	// flow can start for it: nothing is left to submit.
+	ID string `json:"id"`
+	// Underlying session ID. Stable across all stacked flows. Empty when a flow for an authorization
+	// request ends as it starts with a refusal, which no session is behind; the browser's live session
+	// when it ends with the code.
+	SessionID string `json:"session_id"`
+	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
+	// today.
+	SessionToken OptString `json:"session_token"`
+	Step         FlowStep  `json:"step"`
+	// Resolved branding inherited from the app → team → project hierarchy. Determined at flow creation
+	// based on audience context. Does not change between steps.
+	Branding OptBranding `json:"branding"`
+	// The client whose authorization request the flow answers. Present on every response of a flow started
+	// with `auth_request_id`, absent on any other.
+	Client OptFlowClient `json:"client"`
+	// Present when `step.complete` is `redirect`.
+	RedirectURI OptURI `json:"redirect_uri"`
+	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
+	// `POST /sessions/exchange`. Only present when `step.complete` is set.
+	HandoffToken OptString `json:"handoff_token"`
+	// Expiry timestamp for `handoff_token`. Only present when `handoff_token` is set.
+	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
+	// The user the flow signed in.
+	Vouch VouchFlowResponseVouch `json:"vouch"`
+}
+
+// GetID returns the value of ID.
+func (s *VouchFlowResponse) GetID() string {
+	return s.ID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *VouchFlowResponse) GetSessionID() string {
+	return s.SessionID
+}
+
+// GetSessionToken returns the value of SessionToken.
+func (s *VouchFlowResponse) GetSessionToken() OptString {
+	return s.SessionToken
+}
+
+// GetStep returns the value of Step.
+func (s *VouchFlowResponse) GetStep() FlowStep {
+	return s.Step
+}
+
+// GetBranding returns the value of Branding.
+func (s *VouchFlowResponse) GetBranding() OptBranding {
+	return s.Branding
+}
+
+// GetClient returns the value of Client.
+func (s *VouchFlowResponse) GetClient() OptFlowClient {
+	return s.Client
+}
+
+// GetRedirectURI returns the value of RedirectURI.
+func (s *VouchFlowResponse) GetRedirectURI() OptURI {
+	return s.RedirectURI
+}
+
+// GetHandoffToken returns the value of HandoffToken.
+func (s *VouchFlowResponse) GetHandoffToken() OptString {
+	return s.HandoffToken
+}
+
+// GetHandoffTokenExpiresAt returns the value of HandoffTokenExpiresAt.
+func (s *VouchFlowResponse) GetHandoffTokenExpiresAt() OptDateTime {
+	return s.HandoffTokenExpiresAt
+}
+
+// GetVouch returns the value of Vouch.
+func (s *VouchFlowResponse) GetVouch() VouchFlowResponseVouch {
+	return s.Vouch
+}
+
+// SetID sets the value of ID.
+func (s *VouchFlowResponse) SetID(val string) {
+	s.ID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *VouchFlowResponse) SetSessionID(val string) {
+	s.SessionID = val
+}
+
+// SetSessionToken sets the value of SessionToken.
+func (s *VouchFlowResponse) SetSessionToken(val OptString) {
+	s.SessionToken = val
+}
+
+// SetStep sets the value of Step.
+func (s *VouchFlowResponse) SetStep(val FlowStep) {
+	s.Step = val
+}
+
+// SetBranding sets the value of Branding.
+func (s *VouchFlowResponse) SetBranding(val OptBranding) {
+	s.Branding = val
+}
+
+// SetClient sets the value of Client.
+func (s *VouchFlowResponse) SetClient(val OptFlowClient) {
+	s.Client = val
+}
+
+// SetRedirectURI sets the value of RedirectURI.
+func (s *VouchFlowResponse) SetRedirectURI(val OptURI) {
+	s.RedirectURI = val
+}
+
+// SetHandoffToken sets the value of HandoffToken.
+func (s *VouchFlowResponse) SetHandoffToken(val OptString) {
+	s.HandoffToken = val
+}
+
+// SetHandoffTokenExpiresAt sets the value of HandoffTokenExpiresAt.
+func (s *VouchFlowResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
+	s.HandoffTokenExpiresAt = val
+}
+
+// SetVouch sets the value of Vouch.
+func (s *VouchFlowResponse) SetVouch(val VouchFlowResponseVouch) {
+	s.Vouch = val
+}
+
+// VouchFlowResponseHeaders wraps VouchFlowResponse with response headers.
+type VouchFlowResponseHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     VouchFlowResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *VouchFlowResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *VouchFlowResponseHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *VouchFlowResponseHeaders) GetResponse() VouchFlowResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *VouchFlowResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *VouchFlowResponseHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *VouchFlowResponseHeaders) SetResponse(val VouchFlowResponse) {
+	s.Response = val
+}
+
+func (*VouchFlowResponseHeaders) vouchFlowRes() {}
+
+// The user the flow signed in.
+type VouchFlowResponseVouch struct {
+	UserID UserID `json:"user_id"`
+	// Whether the vouch created the user.
+	Created bool `json:"created"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *VouchFlowResponseVouch) GetUserID() UserID {
+	return s.UserID
+}
+
+// GetCreated returns the value of Created.
+func (s *VouchFlowResponseVouch) GetCreated() bool {
+	return s.Created
+}
+
+// SetUserID sets the value of UserID.
+func (s *VouchFlowResponseVouch) SetUserID(val UserID) {
+	s.UserID = val
+}
+
+// SetCreated sets the value of Created.
+func (s *VouchFlowResponseVouch) SetCreated(val bool) {
+	s.Created = val
+}
+
+// Merged schema.
+// Ref: #
+type VouchInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchInvalid) GetDetails() OptVouchInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchInvalid) SetDetails(val OptVouchInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchInvalidDetails map[string]jx.Raw
+
+func (s *VouchInvalidDetails) init() VouchInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type VouchNotAllowed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchNotAllowedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchNotAllowed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchNotAllowed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchNotAllowed) GetDetails() OptVouchNotAllowedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchNotAllowed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchNotAllowed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchNotAllowed) SetDetails(val OptVouchNotAllowedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchNotAllowedDetails map[string]jx.Raw
+
+func (s *VouchNotAllowedDetails) init() VouchNotAllowedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type VouchUserInactive struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchUserInactiveDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchUserInactive) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchUserInactive) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchUserInactive) GetDetails() OptVouchUserInactiveDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchUserInactive) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchUserInactive) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchUserInactive) SetDetails(val OptVouchUserInactiveDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchUserInactiveDetails map[string]jx.Raw
+
+func (s *VouchUserInactiveDetails) init() VouchUserInactiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type VouchUserUnknown struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVouchUserUnknownDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VouchUserUnknown) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VouchUserUnknown) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VouchUserUnknown) GetDetails() OptVouchUserUnknownDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VouchUserUnknown) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VouchUserUnknown) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VouchUserUnknown) SetDetails(val OptVouchUserUnknownDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VouchUserUnknownDetails map[string]jx.Raw
+
+func (s *VouchUserUnknownDetails) init() VouchUserUnknownDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #

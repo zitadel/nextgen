@@ -16,3 +16,34 @@ export function setRuntimeConfig(value: RuntimeConfig): void {
 export function useRuntimeConfig(): RuntimeConfig {
   return current;
 }
+
+type Hook = (...args: unknown[]) => unknown;
+
+const hooks = new Map<string, Hook[]>();
+
+/**
+ * Registers a Nitro runtime hook, as a server plugin of the app does with `nitroApp.hooks.hook`.
+ * Returns the function that removes it.
+ */
+export function hookNitro(name: string, hook: Hook): () => void {
+  hooks.set(name, [...(hooks.get(name) ?? []), hook]);
+  return () =>
+    hooks.set(
+      name,
+      (hooks.get(name) ?? []).filter((h) => h !== hook),
+    );
+}
+
+export function useNitroApp(): {
+  hooks: { callHook(name: string, ...args: unknown[]): Promise<void> };
+} {
+  return {
+    hooks: {
+      async callHook(name, ...args) {
+        for (const hook of hooks.get(name) ?? []) {
+          await hook(...args);
+        }
+      },
+    },
+  };
+}
