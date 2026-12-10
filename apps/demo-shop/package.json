@@ -26,6 +26,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "@zitadel/sdk-next": "workspace:*",
     "@zitadel/sdk-resource": "workspace:*",
+    "bcryptjs": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

@@ -279,3 +279,113 @@ func TestIDPIdentityLinkStatements_ListUnlinkedUserIsEmpty(t *testing.T) {
 		assert.Empty(t, got.NextCursor)
 	})
 }
+
+func appLink(projectID, source, subject, userID string) *domain.IDPIdentityLink {
+	return &domain.IDPIdentityLink{ProjectID: projectID, Source: source, Subject: subject, UserID: userID}
+}
+
+func appLinkBySubject(projectID, source, subject string) database.Filter[domain.IDPIdentityLinkField] {
+	return database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldSource), source),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), subject),
+	)
+}
+
+func appLinkByUser(projectID, source, userID string) database.Filter[domain.IDPIdentityLinkField] {
+	return database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldSource), source),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
+	)
+}
+
+// An application's link names a source instead of a connection, and is found
+// by its subject or by its user (docs/design/api/on-ramp.md §2-3).
+func TestIDPIdentityLinkStatements_AppSourceCreateAndGet(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		source := domain.AppIdentityLinkSource("shop")
+
+		link := appLink(f.projectID, source, "u_8812", f.userID)
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), link))
+		assert.True(t, domain.PrefixIDPIdentityLink.Matches(link.ID), "id %q", link.ID)
+
+		got, err := d.stmts.GetIDPIdentityLink(t.Context(), appLinkBySubject(f.projectID, source, "u_8812"))
+		require.NoError(t, err)
+		assert.Equal(t, link.ID, got.ID)
+		assert.Equal(t, source, got.Source)
+		assert.Empty(t, got.ConnectionID)
+		assert.Equal(t, f.userID, got.UserID)
+
+		got, err = d.stmts.GetIDPIdentityLink(t.Context(), appLinkByUser(f.projectID, source, f.userID))
+		require.NoError(t, err)
+		assert.Equal(t, link.ID, got.ID)
+
+		// A provider's link of the same user keeps its connection and no source.
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), f.link("u_8812")))
+		provider, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "u_8812"))
+		require.NoError(t, err)
+		assert.Empty(t, provider.Source)
+
+		list, err := d.stmts.ListIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
+			),
+		})
+		require.NoError(t, err)
+		assert.Len(t, list.Items, 2)
+	})
+}
+
+// One user per (source, subject) and one subject per (source, user): the
+// app's id finds one user, and a token's app_sub reads one id.
+func TestIDPIdentityLinkStatements_AppSourceUnique(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		source := domain.AppIdentityLinkSource("shop")
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, source, "u_1", f.userID)))
+
+		other := createLinkUser(t, d.stmts, f.projectID, f.schemaURL, "other")
+		err := d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, source, "u_1", other))
+		assert.ErrorIs(t, err, new(database.UniqueError), "same subject, another user")
+
+		err = d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, source, "u_2", f.userID))
+		assert.ErrorIs(t, err, new(database.UniqueError), "same user, another subject")
+
+		// Another application of the project holds its own ids.
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, domain.AppIdentityLinkSource("admin"), "u_1", other)))
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, domain.AppIdentityLinkSource("admin"), "u_2", f.userID)))
+	})
+}
+
+// A link names exactly one of a connection and a source.
+func TestIDPIdentityLinkStatements_ConnectionOrSource(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+
+		both := f.link("subject-1")
+		both.Source = domain.AppIdentityLinkSource("shop")
+		assert.ErrorIs(t, d.stmts.CreateIDPIdentityLink(t.Context(), both), new(database.CheckError))
+
+		neither := appLink(f.projectID, "", "subject-1", f.userID)
+		assert.ErrorIs(t, d.stmts.CreateIDPIdentityLink(t.Context(), neither), new(database.CheckError))
+
+		notApp := appLink(f.projectID, "shop", "subject-1", f.userID)
+		assert.ErrorIs(t, d.stmts.CreateIDPIdentityLink(t.Context(), notApp), new(database.CheckError))
+	})
+}
+
+func TestIDPIdentityLinkStatements_AppSourceUserDeleteCascades(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		source := domain.AppIdentityLinkSource("shop")
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), appLink(f.projectID, source, "u_1", f.userID)))
+
+		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), f.projectID, f.userID))
+
+		_, err := d.stmts.GetIDPIdentityLink(t.Context(), appLinkBySubject(f.projectID, source, "u_1"))
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}

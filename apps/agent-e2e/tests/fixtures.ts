@@ -119,6 +119,7 @@ export const test = base.extend<{
         vars: {},
         origins: journey.origins ?? ["http://localhost:3000"],
         results,
+        workspace,
       };
       let pending: string | undefined;
       const lacking = missing(capabilities, journey.requires);
@@ -147,7 +148,11 @@ export const test = base.extend<{
               workDir: dir,
               outDir: results,
               runner: scenario.runner,
-              mcpSecret: String(context.vars.project_secret ?? ""),
+              // An agent without an account starts with no connection, even
+              // once the harness knows a project from an earlier step.
+              mcpSecret:
+                journey.zitadel === "project" ? String(context.vars.project_secret ?? "") : "",
+              skills: journey.zitadel === "none" ? ["zitadel"] : [],
             });
             if (journey.start !== undefined) {
               await seedWorkspace(running.client, workspace, journey.start);

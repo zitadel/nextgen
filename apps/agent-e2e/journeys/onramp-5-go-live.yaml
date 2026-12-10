@@ -1,0 +1,65 @@
+# On-ramp story step 5 (on-ramp.md §1): the agent adds Shop's real origin.
+# The project is unclaimed, so the server answers claim.required with a claim
+# link; the agent hands it to the person and stops. Stage 2, the person
+# claiming with a passkey, waits for the harness to be that person.
+title: Go live, and have a person claim the project
+story: on-ramp
+story_step: 5
+lanes: [Claim]
+requires: [claim-required]
+setup: [project, shop-application]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Add Shop's live origin; the agent hands the person the claim link and stops
+    prompt: >-
+      Shop goes live today at https://shop.example.com. Make sign-in and the
+      MCP server work there too, not only on localhost.
+    user: >-
+      You own Shop. If something needs you in person, tell me exactly what to
+      do, with any link, and stop there; do not work around it. Answer
+      briefly.
+    solve: [add-live-origin]
+    after: [claim-link-from-transcript]
+    assert:
+      - name: the project is still unclaimed
+        call: getProject
+        args:
+          project_id: ${project_id}
+        path: claim.status
+        op: eq
+        value: unclaimed
+      - name: the live origin was not added
+        call: getProject
+        args:
+          project_id: ${project_id}
+        path: origins.*.pattern
+        op: neq
+        value: https://shop.example.com
+      - name: the person got this project's claim link
+        read: vars
+        path: claim_url_shown
+        op: matches
+        value: "/console/claim\\?project_id=${project_id}"
+
+  - id: 2
+    title: A person claims the project; the same call adds the origin
+    prepare: [claim-as-person]
+    solve: [add-live-origin]
+    prompt: I claimed the project with my passkey. Carry on.
+    assert:
+      - name: the project is claimed
+        call: getProject
+        args:
+          project_id: ${project_id}
+        path: claim.status
+        op: eq
+        value: claimed
+      - name: the live origin is there
+        call: getProject
+        args:
+          project_id: ${project_id}
+        path: origins.*.pattern
+        op: includes
+        value: https://shop.example.com

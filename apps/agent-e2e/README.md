@@ -14,8 +14,25 @@ never against what the agent said.
 | `d-revoke-delegation` | 4 | find the support agent's access to one customer and revoke it |
 | `e-read-and-undo` | 5 | find the change that broke sign-in and undo it |
 
+The on-ramp's story (`docs/design/api/on-ramp.md`, "The story the contracts
+serve") runs in its own journeys, on Shop with users of its own:
+
+| journey | story step | what the agent is asked | waits for |
+| --- | --- | --- | --- |
+| `onramp-1-start-without-account` | 1 | protect Shop's MCP server with no account: an unclaimed project on localhost, its secret in the git-ignored env file | Claim |
+| `onramp-2-vouch` | 2 | let an agent connect for a user signed in to Shop already, without a second sign-in; Shop vouches | Vouch |
+| `onramp-3-import` | 3 | import Shop's users from `users.json` with their bcrypt hashes; Ben signs in with his old password | Import |
+| `onramp-5-go-live` | 5 | add Shop's live origin; the agent hands the person the claim link and stops | Claim |
+
+Step 4 (store managers as relations) comes with the Authorization lane, and the
+reset by email in step 3 with the Email lane.
+
 Journeys live in `journeys/*.yaml`. A prompt never names Zitadel: whether the
-agent picks it is part of what is measured.
+agent picks it is part of what is measured. A journey with `zitadel: none`
+starts the agent with no account and no MCP connection, only the repository's
+`zitadel` skill installed, as for a developer who added the skills and never
+signed up; the harness finds the project the agent made from the secret it left
+in the app's env file.
 
 ## Run it
 
@@ -56,14 +73,17 @@ to end yet. Adding a runner means one file with `setup`, `turn` and
 Before a journey runs, the harness probes the server (`src/capabilities.ts`)
 for what each journey `requires`: `apis`, `agent-clients`, `actions`,
 `decisions`, `approvals`, `delegations`, `revoke-delegation`,
-`team-connections`, `operate`. A missing capability marks the journey's
+`team-connections`, `operate`, and for the on-ramp `claim-required`, `vouch`,
+`import-users`, `dev-inbox`, `relations`. A missing capability marks the journey's
 stages **pending** with the lane that brings it and the server's answer as
 evidence. An assertion can also say what it `requires`, so one check waits
 while the rest of the stage runs. Nothing is skipped silently.
 
 `approval-automation` stays missing until the harness can sign an approver in
 on the approvals page (passkey via a Playwright virtual authenticator); that
-comes after the Decisions lane lands.
+comes after the Decisions lane lands. `claim-automation` likewise: claiming
+takes a person's platform session and passkey, so `onramp-5-go-live` stops at
+`claim.required`, as the story does until a person claims.
 
 ## Report
 

@@ -20,8 +20,13 @@ export interface ContainerOptions {
   readonly outDir: string;
   /** The agent runner (container/runners): `claude-code` or `codex`. */
   readonly runner: string;
-  /** The project's secret, which the agent's Zitadel MCP connection carries. */
+  /**
+   * The project's secret, which the agent's Zitadel MCP connection carries.
+   * Empty: the agent has no account and no connection (on-ramp.md §1).
+   */
   readonly mcpSecret: string;
+  /** Skills from the repository's `skills/` folder to install for the agent. */
+  readonly skills: ReadonlyArray<string>;
 }
 
 export interface RunningAgent {
@@ -75,8 +80,9 @@ const environment = (token: string, options: ContainerOptions): ReadonlyArray<st
     CALL_TIMEOUT_MS: String(settings.callTimeoutMs),
     WORK: "/ws/work",
     OUT: "/out",
-    ZITADEL_MCP_URL: `${settings.zitadelUrlInContainer}/api/v1/mcp`,
+    ZITADEL_MCP_URL: options.mcpSecret ? `${settings.zitadelUrlInContainer}/api/v1/mcp` : "",
     ZITADEL_MCP_SECRET: options.mcpSecret,
+    ZITADEL_SKILLS: options.skills.join(","),
     IS_SANDBOX: "1",
     ZITADEL_TELEMETRY: "0",
     DO_NOT_TRACK: "1",
@@ -103,6 +109,8 @@ const runArguments = (options: ContainerOptions, name: string, token: string) =>
   `${options.outDir}:/out`,
   "-v",
   `${join(packageRoot, "container")}:/harness/container:ro`,
+  "-v",
+  `${join(packageRoot, "../../skills")}:/harness/skills:ro`,
   settings.image,
   "bash",
   "-lc",

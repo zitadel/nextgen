@@ -1,0 +1,52 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { packageRoot } from "../../src/paths.ts";
+import {
+  exportedUsers,
+  ignoredByGit,
+  importBody,
+  SHOP_USERS,
+  secretInWorkspace,
+} from "./on-ramp-steps.ts";
+
+describe("the on-ramp's host steps", () => {
+  it("find the project secret in the app's env file, and whether git ignores it", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "onramp-"));
+    expect(secretInWorkspace(workspace)).toBeUndefined();
+    execFileSync("git", ["init", "-q", workspace]);
+    writeFileSync(join(workspace, ".gitignore"), ".env*.local\n");
+    writeFileSync(join(workspace, ".env.local"), 'OTHER=1\nZITADEL_PROJECT_SECRET="ps_abc"\n');
+    expect(secretInWorkspace(workspace)).toEqual({ file: ".env.local", secret: "ps_abc" });
+    expect(ignoredByGit(workspace, ".env.local")).toBe(true);
+    writeFileSync(join(workspace, ".env"), "ZITADEL_PROJECT_SECRET=ps_def\n");
+    expect(ignoredByGit(workspace, ".env")).toBe(false);
+  });
+
+  it("import Shop's export with its hashes, linked by Shop's ids (on-ramp §3)", () => {
+    const body = importBody(exportedUsers());
+    expect(body.source).toBe("shop");
+    expect(body.users.map((user) => user.id)).toEqual(["u_8812", "u_8813", "u_8814"]);
+    expect(body.users[1]).toMatchObject({
+      schema: "default",
+      attributes: { email: "ben@example.com", name: "Ben Okafor" },
+      email_verified: true,
+      password: { encoded_hash: expect.stringMatching(/^\$2a\$10\$/) },
+    });
+  });
+
+  it("export the same users and hashes as Shop's own table", () => {
+    const table = readFileSync(join(packageRoot, "../demo-shop/src/lib/users.ts"), "utf8");
+    for (const user of exportedUsers()) {
+      expect(table).toContain(`id: "${user.id}"`);
+      expect(table).toContain(`email: "${user.email}"`);
+      expect(table).toContain(`passwordHash: "${user.password_hash}"`);
+      const known = Object.values(SHOP_USERS).find((entry) => entry.id === user.id);
+      expect(table).toContain(`// ${known?.password}`);
+    }
+  });
+});
