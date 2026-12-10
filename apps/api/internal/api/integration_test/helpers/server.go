@@ -234,21 +234,27 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
 			WithLiveConfig(h.EnsureLiveConfigService(t)).
 			WithDecisionService(h.decisionService(t), ApprovalBase()).
-			WithApprovalService(h.approvalService(t))
+			WithApprovalService(h.approvalService(t), ApprovalPageClientID())
 	}
 	return h.handler.value
 }
 
 // ApprovalBase is where the server under test serves the approval page, as
-// the production server's public base: the console origin.
+// the production server does: in the console, mounted at /console on the
+// public base.
 func ApprovalBase() *url.URL {
-	return &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://")}
+	return &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://"), Path: "/console"}
 }
 
 // ApprovalPageClientID is the client whose tokens may answer an approval on
 // the server under test.
 func ApprovalPageClientID() string {
-	return ApprovalBase().JoinPath("approvals", "client").String()
+	return ApprovalBase().JoinPath("approvals", "client.json").String()
+}
+
+// ApprovalPageCallback is where the approval page's sign-in comes back to.
+func ApprovalPageCallback() string {
+	return ApprovalBase().JoinPath("approvals", "callback").String()
 }
 
 // decisionService is the production server's: the API and its clients read

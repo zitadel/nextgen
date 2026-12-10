@@ -1,0 +1,19 @@
+type: object
+description: Where the approval page signs an approver in.
+required:
+  - issuer
+  - client_id
+properties:
+  issuer:
+    type: string
+    format: uri
+    description: |
+      The issuer of the approval's project the approver signs in at. Its
+      metadata is at `<issuer>/.well-known/oauth-authorization-server`.
+    example: https://shop.example/__nextgen/oauth/proj_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  client_id:
+    type: string
+    description: |
+      The approval page's client on that issuer: public, with PKCE, asked no
+      consent, and signed in afresh every time (`max_age=0`).
+    example: https://zitadel.example/console/approvals/client.json

@@ -55,6 +55,8 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			IssuerKeys:  oauth.NewIssuerKeys(h.EnsureAssertionIssuer(t).Client()),
 			SigningKeys: h.EnsureKeyService(t),
 			JWKSMaxAge:  5 * time.Minute,
+			// Every approval is a fresh sign-in.
+			ApprovalClientID: ApprovalPageClientID(),
 		})
 	}
 	return h.oauthHandlers.value

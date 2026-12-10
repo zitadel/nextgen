@@ -108,7 +108,7 @@ func refundCall(t *testing.T, method, path, user, secret string, body any) (int,
 	}
 	if user != "" {
 		req.SetBasicAuth(url.QueryEscape(user), url.QueryEscape(secret))
-	} else {
+	} else if secret != "" {
 		req.Header.Set("Authorization", "Bearer "+secret)
 	}
 	//egress:allow integration-test harness talking to the server under test
@@ -225,6 +225,18 @@ func TestDecisionRefund(t *testing.T) {
 		status, early := outcome(t, id, "succeeded")
 		assert.Equal(t, http.StatusConflict, status, "nothing runs before the approval: %v", early)
 
+		// The approval page learns, with no credential, where to sign the
+		// approver in: Shop's issuer on Shop's origin, as its built-in client.
+		status, signIn := refundCall(t, http.MethodGet, "/approvals/"+approvalID+"/sign_in", "", "", nil)
+		require.Equal(t, http.StatusOK, status, signIn)
+		issuer, err := url.Parse(signIn["issuer"].(string))
+		require.NoError(t, err)
+		assert.Equal(t, "https", issuer.Scheme, issuer)
+		assert.Equal(t, "/__nextgen/oauth/"+f.project.ID, issuer.Path, "Shop's issuer, through Shop's proxy")
+		assert.Equal(t, helpers.ApprovalPageClientID(), signIn["client_id"])
+		status, unknown := refundCall(t, http.MethodGet, "/approvals/apv_"+helpers.RandString(26)+"/sign_in", "", "", nil)
+		assert.Equal(t, http.StatusNotFound, status, unknown)
+
 		// The approver signs in to the approval page with a passkey and
 		// user verification.
 		passkey := domain.SetAuthFactorPasskey(time.Now())
@@ -233,6 +245,13 @@ func TestDecisionRefund(t *testing.T) {
 		session := harness.CreateSessionWithFactor(t, f.project.ID, f.userID, passkey)
 		page := harness.ProjectAccessToken(t, session, helpers.ConsoleOrigin+"/oauth/"+f.project.ID,
 			helpers.ApprovalPageClientID(), helpers.ApprovalBase().String())
+
+		// The approval page's token asks no decision: it was issued for no API.
+		status, asked := refundCall(t, http.MethodPost, "/decisions", refundBackend, refundBackendKey, map[string]any{
+			"token": page, "api": refundAPI, "action": "refund.create",
+			"context": map[string]any{"amount": 10, "order_id": "ord_" + helpers.RandString(6)},
+		})
+		assert.NotEqual(t, http.StatusOK, status, asked)
 
 		// The agent's own token answers no approval.
 		status, refused := refundCall(t, http.MethodPost, "/approvals/"+approvalID+"/approve", "", agentAccess, nil)
@@ -246,6 +265,8 @@ func TestDecisionRefund(t *testing.T) {
 		assert.Equal(t, "granted", granted["status"])
 		status, twice := refundCall(t, http.MethodPost, "/approvals/"+approvalID+"/approve", "", page, nil)
 		assert.Equal(t, http.StatusConflict, status, "one answer per person: %v", twice)
+		status, closed := refundCall(t, http.MethodGet, "/approvals/"+approvalID+"/sign_in", "", "", nil)
+		assert.Equal(t, http.StatusNotFound, status, "nobody signs in to a closed approval: %v", closed)
 
 		status, read = refundCall(t, http.MethodGet, "/decisions/"+id, refundBackend, refundBackendKey, nil)
 		require.Equal(t, http.StatusOK, status, read)

@@ -19,7 +19,7 @@ import (
 
 const (
 	decisionTokenProject = "proj_shop"
-	approvalPageClient   = "https://zitadel.example/approvals/client"
+	approvalPageClient   = "https://zitadel.example/console/approvals/client.json"
 )
 
 // decisionTokenStores is what the verifiers read: the project's signing

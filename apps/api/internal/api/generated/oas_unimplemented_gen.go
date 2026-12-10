@@ -829,6 +829,22 @@ func (UnimplementedHandler) GetApproval(ctx context.Context, params GetApprovalP
 	return r, ht.ErrNotImplemented
 }
 
+// GetApprovalSignIn implements getApprovalSignIn operation.
+//
+// Returns the issuer and the client the approval page signs an approver in with: the approval's
+// project's issuer on the origin of its live deployment, and the approval page's own client there.
+//
+// The request needs no credential, because the approval page calls it before anyone has signed in.
+// Holding the approval ID, which is opaque and unguessable, is the authorization. The response names
+// the issuer and nothing about the approval itself; reading it takes a token from that issuer
+// (`getApproval`). An unknown approval, or a project with nothing deployed, is `404` with code
+// `apv.not_found`.
+//
+// GET /approvals/{approval_id}/sign_in
+func (UnimplementedHandler) GetApprovalSignIn(ctx context.Context, params GetApprovalSignInParams) (r GetApprovalSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAuthAttempt implements getAuthAttempt operation.
 //
 // Returns the current state of an authentication attempt, one sign-in round.

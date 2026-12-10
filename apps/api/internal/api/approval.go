@@ -3,20 +3,42 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 
 	"github.com/go-faster/jx"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
 // WithApprovalService wires the approval operations
 // (docs/design/api/agent-authority.md §4); nil answers them not
-// implemented.
-func (h *Handler) WithApprovalService(s *service.ApprovalService) *Handler {
+// implemented. clientID is the approval page's client, which every issuer
+// serves.
+func (h *Handler) WithApprovalService(s *service.ApprovalService, clientID string) *Handler {
 	h.approvalService = s
+	h.approvalClientID = clientID
 	return h
+}
+
+// GetApprovalSignIn implements getApprovalSignIn: the issuer the approval
+// page signs an approver in at, a customer project's on the origin of its
+// live deployment through the app's proxy, and the page's client there.
+func (h *Handler) GetApprovalSignIn(ctx context.Context, params api.GetApprovalSignInParams) (api.GetApprovalSignInRes, error) {
+	if h.approvalService == nil || h.approvalClientID == "" {
+		return nil, domain.ErrNotImplemented()
+	}
+	signIn, err := h.approvalService.SignIn(ctx, string(params.ApprovalID))
+	if err != nil {
+		return nil, err
+	}
+	issuer, err := url.Parse(oauth.ProjectIssuer(signIn.Origin, signIn.ProjectID))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to name the approval's issuer")
+	}
+	return &api.ApprovalSignIn{Issuer: *issuer, ClientID: h.approvalClientID}, nil
 }
 
 // GetApproval implements getApproval.

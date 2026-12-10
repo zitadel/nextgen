@@ -622,17 +622,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// Decisions and approvals (docs/design/api/agent-authority.md §3, §4):
 	// an API asks about an action with its own client's secret and the
 	// caller's token, both read from the project's live login config; the
-	// people who hold approver on the API answer on the approval page,
-	// served under the server's public base.
-	approvalBase, err := url.Parse(cfg.Server.PublicBase)
+	// people who hold approver on the API answer on the approval page, a
+	// console page that signs them in afresh on the project's issuer as a
+	// client every issuer serves.
+	approvalPage, err := approvalPageOf(consoleBase)
 	if err != nil {
-		return fmt.Errorf("failed to parse server public base: %w", err)
+		return err
 	}
+	clientDirectory.ServeApprovalClient(approvalPage.clientID, approvalPage.callback)
 	decisionDirectory := service.NewDecisionDirectory(serviceDBPool, clientDirectory)
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
 		service.NewProjectDecisionTokens(keyService, serviceDBPool))
 	approvalService := service.NewApprovalService(serviceDBPool,
-		service.NewProjectApprovers(keyService, serviceDBPool, approvalPageClients(approvalBase)),
+		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
 		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }))
 
 	pinger.Start()
@@ -686,8 +688,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
-			WithDecisionService(decisionService, approvalBase).
-			WithApprovalService(approvalService).
+			WithDecisionService(decisionService, approvalPage.base).
+			WithApprovalService(approvalService, approvalPage.clientID).
 			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -743,6 +745,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			IssuerKeys:  oauth.NewIssuerKeys(issuerKeysClient),
 			SigningKeys: keyService,
 			JWKSMaxAge:  cfg.OAuth.JWKSMaxAge,
+			// Every approval is a fresh sign-in.
+			ApprovalClientID: approvalPage.clientID,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's
@@ -1871,10 +1875,30 @@ func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
 	})
 }
 
-// approvalPageClients names the client whose tokens may answer an approval:
-// the approval page's, the same for every project's issuer
-// (docs/design/api/agent-authority.md §4).
-func approvalPageClients(publicBase *url.URL) func(projectID string) []string {
-	clientID := publicBase.JoinPath("approvals", "client").String()
-	return func(string) []string { return []string{clientID} }
+// approvalPage is the console's approval page
+// (docs/design/api/agent-authority.md §4): an approval's URL is
+// base/approvals/{id}, and the page signs in on the project's issuer as
+// clientID, which comes back to callback.
+type approvalPage struct {
+	base     *url.URL
+	clientID string
+	callback string
+}
+
+func approvalPageOf(consoleBase string) (approvalPage, error) {
+	base, err := url.Parse(consoleBase)
+	if err != nil {
+		return approvalPage{}, fmt.Errorf("failed to parse console base: %w", err)
+	}
+	return approvalPage{
+		base:     base,
+		clientID: base.JoinPath("approvals", "client.json").String(),
+		callback: base.JoinPath("approvals", "callback").String(),
+	}, nil
+}
+
+// clients names the client whose tokens may answer an approval: the
+// approval page's, the same for every project's issuer.
+func (p approvalPage) clients() func(projectID string) []string {
+	return func(string) []string { return []string{p.clientID} }
 }
