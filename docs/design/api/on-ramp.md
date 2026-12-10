@@ -1,0 +1,391 @@
+# The on-ramp and customer authorization: contracts
+
+> **Status:** Contracts for the lanes after the MVP, 2026-12-10.
+> **Plan:** [After the MVP: the on-ramp](https://claude.ai/artifact/QPVpS13cRUyNxwS1duguWb).
+> **Builds on:** [agent-authority.md](agent-authority.md) (the MVP contracts),
+> [ADR 010](../../adrs/010-session-auth-attempt-check-model.md),
+> [ADR 032](../../adrs/032-permission-catalogs.md),
+> [ADR 034](../../adrs/034-external-permission-management.md),
+> [ADR 038](../../adrs/038-user-credential-migration-and-recovery.md),
+> [ADR 046](../../adrs/046-claim-lifecycle-v2.md),
+> [ADR 097](../../adrs/097-authentication-requirements.md).
+
+This page fixes the names, shapes and events that the on-ramp lanes and the
+customer authorization lane share, so each can build without waiting for the
+others. Internals (storage, packages, algorithms) belong to the lane that
+builds them. Where this page and an older ADR disagree, this page wins for
+these lanes, and the lane that touches the ADR adds an amendment.
+
+The lanes build on the MVP branch `claude/project-thread-688sgh`, as the MVP
+lanes did, and the review is at the end.
+
+## The story the contracts serve
+
+Shop from the MVP story now has users of its own before Zitadel arrives: a
+users table and its own sign-in. With no person clicking except where a
+person must:
+
+1. A coding agent, with no Zitadel account, creates a project and adds an MCP
+   server to Shop on `localhost`.
+2. Claude connects to Shop's MCP server for one of Shop's existing users. The
+   user is signed in to Shop already, so Shop vouches for them; Zitadel links
+   the user by Shop's own id and never asks for a password.
+3. The agent imports the rest of Shop's users with their password hashes;
+   a user signs in to Shop through Zitadel with the old password, and one who
+   forgot it resets it by email.
+4. Shop says who may refund which store's orders as relations in its own
+   model; the refund rule asks Zitadel whether the user may, and the decision
+   records the answer.
+5. The agent adds Shop's real origin. Zitadel asks the person to claim the
+   project, the person signs in with a passkey, the agent sends the same call
+   again, and Shop is live.
+
+## Decisions taken
+
+Florian chose to run the on-ramp and customer authorization side by side
+(10 Dec 2026). The plan's other choices are taken as recommended there, and
+this page builds on them:
+
+| Choice | Taken |
+| --- | --- |
+| Unclaimed projects | Loopback origins only until claimed |
+| Day 14, unclaimed | Stops, then deleted after a grace period |
+| Events before claim | Visible to the project secret |
+| Email | The customer's own provider key; managed sending later |
+| Trust in vouching | Accepted; vouched sign-ins are marked in events and sessions |
+| First way in | The app vouches; import follows in its own lane |
+
+## 1. Unclaimed projects and claim
+
+A project created without a credential is **unclaimed** until a person claims
+it (ADR 046). A project created with a person's token is owned at once and
+none of this section applies to it.
+
+**What an unclaimed project can do.**
+
+- **Origins: loopback only.** `createProject` without a credential takes only
+  loopback origins (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`, any
+  port); any other pattern, `primary` or `preview`, answers `400`
+  `claim.origin_needs_claim` and creates nothing. `addProjectOrigin` with a
+  non-loopback pattern on an unclaimed project answers `403`
+  `claim.required` (below). Loopback origins are admitted without a pattern
+  as today.
+- **Email: dev inbox only**, whatever the login config says (section 4).
+- **Events: visible to the project secret.** `listEvents`, `getEvent` and
+  `aggregateEvents` answer a project secret of an unclaimed project with the
+  project's events, as they answer a claimed project's admins. A person's
+  token sees an unclaimed project's events only as a platform operator, as
+  today.
+- Everything else works as for a claimed project.
+
+**`claim.required`.** An operation that needs a claimed project answers `403`:
+
+```jsonc
+{
+  "code": "claim.required",
+  "message": "A person must claim this project first.",
+  "details": {
+    "claim_url": "https://<zitadel>/console/claim?project_id=proj_...&challenge_id=clm_...",
+    "challenge_id": "clm_...",
+    "expires_at": "2026-12-24T06:00:00Z"   // the project's claim window end
+  }
+}
+```
+
+The server opens (or reuses) a claim challenge for the project and returns its
+link. The agent hands the link to the person, and after the claim sends the
+same call again. In this round only `addProjectOrigin` with a non-loopback
+pattern answers it; later paid capabilities will too.
+
+**Claim challenges.**
+
+- A challenge lives until the project's claim window ends (14 days from
+  creation), not 10 minutes, and is used once. `createProjectClaim` reuses
+  the open challenge of the project rather than opening a second one; there
+  is at most one open challenge per project.
+- The console's claim page shows the challenge's `expires_at`, which is now
+  the same as the window.
+- Completing a claim keeps the project secret. Nothing in the app changes.
+- Completing a claim emits `claim.completed` as today; the server also writes
+  a `project.updated` with the owning team.
+
+**After the window.** The claim window is 14 days from `created_at`. When it
+ends unclaimed:
+
+- The project is **stopped**: sign-ins, token requests, flows and the
+  management API answer `403` `claim.project_stopped` (the project secret
+  included), except `getProject` and `getProjectClaimWindow`.
+- A job deletes a stopped project 7 days after the window ended, with
+  `project.deleted` (reason `claim_window_lapsed`).
+- `getProject` gains `claim`: `{ "status": "unclaimed" | "claimed" |
+  "stopped", "window_ends_at": "...", "deletes_at": "..." }`, so an agent can
+  warn the person early. `deletes_at` is absent once claimed.
+
+**The agent's path without an account.** The `zitadel` skill changes:
+
+1. Signed in to Zitadel's MCP server: as today, the project is owned at once.
+2. Not signed in: the agent calls `POST /projects` with no credential and
+   loopback origins, writes `ZITADEL_PROJECT_SECRET` to the app's git-ignored
+   env file, and connects the MCP server with the secret as bearer
+   (`claude mcp add --transport http zitadel <url> --header "Authorization:
+   Bearer ${ZITADEL_PROJECT_SECRET}"`, or the client's equivalent). The MCP
+   server already takes a project secret.
+3. It tells the person the project is unclaimed and when it stops, and that
+   going live asks them to claim.
+
+## 2. The app vouches for its users
+
+An application whose users already sign in elsewhere can let its own server
+confirm who is signed in, instead of asking the user to sign in again. Zitadel
+links that user by the application's own id, or creates them.
+
+**Turning it on.** The application's document in the login config gains:
+
+```jsonc
+"vouch": {
+  "clients": ["web"],           // this application's confidential clients that may vouch
+  "create": "auto",             // "auto": create an unknown user; "link_only": only existing links
+  "schema": "default"           // the user schema a created user follows
+}
+```
+
+Absent means the application cannot vouch. Only confidential clients may be
+named.
+
+**The vouch call.** The app's server calls it while a sign-in flow it serves
+is open: the OAuth authorize already sends the browser to the app's own
+sign-in page, where the SDK's widget runs the flow (agent-authority.md
+section 2), so the SDK on the app's server sees the `flow_id` and the app's
+own session in the same request.
+
+`vouchFlow` `POST /flows/{flow_id}/vouch`, HTTP Basic authentication as a
+client named in `vouch.clients`. Runtime surface.
+
+```jsonc
+{
+  "user": {
+    "id": "u_8812",                 // the app's own user id; required, at most 255 bytes
+    "email": "ana@example.com",     // optional
+    "email_verified": true,         // optional, default false
+    "name": "Ana Lima"              // optional
+  }
+}
+```
+
+The server:
+
+1. Refuses unless the flow is open, belongs to the client's project, and was
+   started on an origin of that project (`404` `flow.not_found` otherwise, so
+   a flow id alone reveals nothing).
+2. Finds the user linked to `app:<application slug>` with subject `user.id`.
+   None found: with `create: "auto"` it creates a user from the given claims
+   (email and name mapped to the schema's `email` and `name` attributes when
+   the schema has them) and links it; with `link_only` it answers `404`
+   `vouch.user_unknown`. An email that another user of the project already
+   holds as a unique attribute answers `409` `vouch.email_taken` and creates
+   nothing: vouching never merges accounts.
+3. Records a `vouch` check on the flow's attempt and lets the flow finish as
+   a signed-in user. The session's `amr` holds `vouch`.
+
+It answers `200` `{ "user_id": "user_...", "created": true }`.
+
+**Links and tokens.** A vouched user has an identity link with source
+`app:<application slug>` and the app's id as subject; `listUserIdentityLinks`
+shows it with `source` instead of `idp_id`. An access token for an API of
+that application, issued for a user who has such a link, carries
+`app_sub`: the app's id for that user. The SDK's `caller` exposes it as
+`appUserId`, so the MCP server finds its own user without a lookup.
+
+**What a vouched session may do.** It signs in. It does not count as a
+passkey or a second factor: an approval (agent-authority.md section 4) still
+needs a fresh passkey or SSO step-up, and a login config that requires MFA
+refuses a vouch-only session with the usual step-up.
+
+**SDK.** The server SDKs that serve the sign-in proxy take one option:
+
+```ts
+zitadel({
+  vouch: async (request) => {
+    const me = await getSessionUser(request);   // the app's own session
+    return me ? { id: me.id, email: me.email, emailVerified: true, name: me.name } : null;
+  },
+});
+```
+
+When it returns a user while a flow is open, the proxy calls `vouchFlow` with
+the client credentials it already holds; `null` lets the flow run as usual.
+
+**Events.** `auth.check.succeeded` with `method: "vouch"` and the vouching
+client; `user.created` with `source: "vouch"` when one was created;
+`idp.identity_link.created` with `source: "app:<slug>"`.
+
+## 3. Import users
+
+`importUsers` `POST /users/import`, a project secret or an admin's token with
+`user.write`. Management surface.
+
+```jsonc
+{
+  "source": "shop",                       // an application slug: links are app:<source>
+  "users": [                              // 1 to 500
+    {
+      "id": "u_8812",                     // the source's id; the import is idempotent by it
+      "schema": "default",
+      "attributes": { "email": "ana@example.com", "name": "Ana Lima" },
+      "email_verified": true,
+      "password": { "encoded_hash": "$2a$10$..." },   // optional
+      "identity_links": [ { "idp_id": "idp_...", "subject": "1093..." } ]  // optional
+    }
+  ]
+}
+```
+
+- One user is one transaction. The answer lists every user with `status`
+  `created`, `updated`, `unchanged` or `failed` and, when failed, the error
+  `code`. The call answers `200` even when some failed.
+- A user already linked to `app:<source>` with that id is updated: its
+  attributes are replaced, its password is set only if it has none.
+- `encoded_hash` takes every format the server verifies (argon2, bcrypt,
+  scrypt, pbkdf2, sha2, the md5 forms, phpass, drupal7) plus Firebase's
+  scrypt, which the Import lane adds. An unknown format fails that user with
+  `user.password_hash_unsupported`. A password moves to the project's method
+  on the user's next sign-in (ADR 038).
+- Hashes skip the password policy, as the bootstrap import does; the policy
+  applies when the user next sets one.
+- `identity_links` must name an `idp_id` of the project; the link lets the
+  user sign in through that provider at once.
+- Events: per user as `createUser` and `setUserPassword` emit, with
+  `source: "import"`, never the hash.
+
+The `zitadel-bring-users` skill holds a recipe per source: where the export
+is, which hash format it uses, and what to do without hashes (vouch, then a
+reset by email). Known today: Clerk's dashboard CSV carries password digests,
+its API and CLI exports do not; Auth0 gives hashes only through a support
+case; Cognito gives none, so Cognito apps vouch.
+
+## 4. Email delivery
+
+**Configuration.** The login config gains `email`:
+
+```jsonc
+"email": {
+  "provider": "resend",                       // "resend" | "smtp"
+  "from": "Shop <no-reply@shop.example>",
+  "api_key": "${{ RESEND_API_KEY }}",         // resend: a secret variable
+  "smtp": {                                   // smtp only
+    "host": "smtp.example.com", "port": 587,
+    "username": "${{ SMTP_USER }}", "password": "${{ SMTP_PASSWORD }}"
+  }
+}
+```
+
+Secrets are secret variables, read live as for client secrets. Outbound
+connections follow the egress policy of
+[ADR 061](../../adrs/061-egress-policy-user-injectable-urls.md).
+
+**Dev inbox.** An unclaimed project, and a claimed one without `email`, sends
+nothing: every message lands in the project's dev inbox. `listDevMessages`
+`GET /dev_inbox/messages` (project secret or admin token) lists them, newest
+first, kept 24 hours. The MCP tool of the same name lets an agent read a code
+while it tests a flow.
+
+**What sends mail in this round.**
+
+- **Email verification:** a challenge method `email_code` (6 digits, 10
+  minutes, 5 tries) that a flow step can ask for after sign-up, and that sets
+  the user's email as verified.
+- **Password reset:** a forgotten password is recovered with an `email_code`
+  check and a new password, under ADR 097's recovery rules (a user with TOTP
+  also needs it).
+- **Invitations:** `createInvitation` sends the link by email when the
+  invitee has an email and the project sends mail, and still returns it.
+
+Events: `email.sent` and `email.failed` (provider, template, recipient's user
+id; never the code or the address).
+
+## 5. Customer authorization models
+
+A project defines its own types and relations, writes relations about its own
+objects, and asks Zitadel whether a user may do something. It uses the
+compiler and resolver that serve Zitadel's own access (ADR 032), in the
+app-group catalog (ADR 034). It answers ADR 034's open questions for this
+round below.
+
+**The model.** The login config gains `authorization`:
+
+```jsonc
+"authorization": {
+  "model": "model\n  schema 1.1\ntype user\ntype team\n  relations\n    define member: [user]\ntype store\n  relations\n    define manager: [user, team#member]\n    define refunder: [user] or manager\ntype order\n  relations\n    define store: [store]\n    define can_refund: refunder from store\n"
+}
+```
+
+- OpenFGA DSL 1.1, parsed by the upstream parser (ADR 032 §2). The profile in
+  this round: direct relations, computed usersets, union, tuple-to-userset up
+  to 4 hops, and `team#member` usersets. Intersection, exclusion,
+  conditions, wildcards and contextual tuples are refused when the config is
+  applied, with the position of the construct.
+- `user`, `team` and `client` are Zitadel's own types and refer to the
+  project's users, teams and clients; every other type is the customer's,
+  with opaque ids (`[A-Za-z0-9_.:-]{1,255}`).
+- Applying a model that removes a type or relation still used by stored
+  relations answers `409` with the counts; undo restores the previous model.
+
+**Relations.** Management surface for writes, runtime surface for checks.
+
+- `writeRelations` `POST /relations`: `{ "writes": [...], "deletes": [...] }`,
+  each `{ "object": "store:s1", "relation": "manager", "subject":
+  "user:user_..." | "team:team_...#member" | "client:client_..." }`, at most
+  100 in all, one transaction. A relation the model does not allow answers
+  `400` with the index. Writing an existing relation or deleting a missing one
+  succeeds unchanged.
+- `queryRelations` `POST /relations/query`: filter by `object`, `relation`,
+  `subject` (any combination), paged.
+- `checkRelation` `POST /relations/check`: `{ "subject": "user:user_...",
+  "relation": "can_refund", "object": "order:ord_42" }` answers `{
+  "allowed": true }`. Called by the app's server with HTTP Basic as a client
+  of the project. Instead of `subject` it may send `token`: the user is the
+  token's `sub`. For a token where someone acts for the user (`act`), the
+  answer is the user's relation, and the token must hold a scope of an API of
+  the calling client's application; the decision call (below) is where
+  delegation and limits are judged.
+- A client may hold relations (`client:` subjects), so an agent acting as
+  itself can be allowed on its own (ADR 034 question 1).
+- Permissions are checked at use, not copied into tokens, in this round
+  (ADR 034 question 2): no permission claims in access tokens.
+
+**In decisions.** An action's `when` (agent-authority.md section 3) gains
+`allowed(relation, object)`: true when the caller's user holds `relation` on
+`object` in the project's model. `object` is usually built from `resource` or
+`context`, for example `allowed("can_refund", "order:" + context.order_id)`.
+A decision that used it records the relations it checked in its event.
+
+**Events.** `authz.relation.written` and `authz.relation.deleted` (object,
+relation, subject); `authz.model.updated` with the login config version.
+Checks are not events, because an app may make many; decisions that use them
+are.
+
+## 6. Lanes
+
+Each lane branches from the MVP branch and opens pull requests into it. The
+review is at the end.
+
+| Lane | Builds | Owns | Needs first |
+| --- | --- | --- | --- |
+| Claim | Section 1: loopback-only origins, `claim.required`, challenge lifetime and reuse, events for the project secret, stop and delete job, `getProject.claim`, console expiry, the skill's path without an account | `endpoints/projects` claim parts, `internal/service/claim.go`, the console claim page, `skills/zitadel` and the MCP `zitadel-project` skill | nothing |
+| Vouch | Section 2: `vouch` in the application document, `vouchFlow`, `app:` links, `app_sub` in tokens, the SDK option in the server SDKs and `caller.appUserId` | `endpoints/flows` vouch, flow engine check, `internal/oauth` claim, `packages/sdk-*` proxy option, `packages/sdk-resource` caller | nothing |
+| Import | Section 3: `importUsers`, Firebase scrypt verifier, the `zitadel-bring-users` skill | `endpoints/users/import`, `internal/crypto` verifiers, the skill | Vouch's `app:` link shape (this page) |
+| Email | Section 4: `email` config, Resend and SMTP senders, dev inbox, `email_code`, reset, invitation mail | `internal/email` (new), flow engine email steps, `endpoints/dev_inbox` | Claim for the unclaimed rule (this page is enough to start) |
+| Authorization | Section 5: `authorization.model`, relations endpoints, `allowed()` in decisions | `internal/authz` app-group catalog, `endpoints/relations`, decision rules in `internal/policy` | nothing |
+| Shop and harness | Shop with its own users table and sign-in, vouching; import of its seed users; store managers as relations; the five steps of the story run by a real agent | `apps/demo-shop`, `apps/agent-e2e` | everything, against this page from day one |
+
+Generated code is never merged by hand: a lane regenerates it after each
+merge of the MVP branch. Each lane adds a guide, a skill change and a
+diagram, as the MVP lanes did. Migration numbers: take the branch's highest
+plus one at merge time, never a lower gap.
+
+## Not in this round
+
+Managed email sending, SMS, magic links as a primary sign-in, lazy migration
+that checks a password against the old system, permission claims in tokens,
+listing objects a user may act on, intersection and exclusion in models,
+SCIM inbound, passkey import.
