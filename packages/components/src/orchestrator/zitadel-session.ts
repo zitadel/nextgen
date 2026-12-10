@@ -36,9 +36,9 @@ import "../atoms/index.js";
  *   authenticates it. The card shows `name`, then `email`, then the
  *   always-present `user_id`. NOTE: the current server response includes only
  *   the `user_id`, so the card displays the raw id until the backend returns a
- *   human-readable `name`/`email` on `/sessions/me`. A failed or
- *   unauthenticated request renders the card without an identity line rather
- *   than throwing.
+ *   human-readable `name`/`email` on `/sessions/me`. With nobody to show (a
+ *   failed or unauthenticated request) the card renders without the heading and
+ *   identity line rather than throwing.
  * - **Sign out** calls the typed `revokeMySession` operation
  *   (`DELETE /sessions/me`); the server clears the session cookie. On success
  *   the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the
@@ -169,14 +169,14 @@ export class ZitadelSession extends ZitadelSurface {
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
-          <h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            ${this.heading}
-          </h1>
           ${
             this.session.label
-              ? html`<p slot=${this.suppressHeader ? nothing : "header"} class="identity">
-                ${this.session.label}
-              </p>`
+              ? html`<h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
+                  ${this.heading}
+                </h1>
+                <p slot=${this.suppressHeader ? nothing : "header"} class="identity">
+                  ${this.session.label}
+                </p>`
               : nothing
           }
 
