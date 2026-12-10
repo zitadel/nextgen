@@ -95,7 +95,7 @@ Check it: a member asks Claude for something your MCP server answers. `listDeleg
 - **Turning the issuer off ends access at once.** Call `setTeamTrustedIssuer` with `"enabled": false`: new assertions are refused and every `id_jag` delegation from that issuer is revoked with `revoked_reason` `issuer_disabled`.
 - **An issuer is trusted once per project.** Trusting an issuer another team already trusts answers `409 team.trusted_issuer_taken`.
 
-A team can also trust the company's own identity provider through its team connection. Assertions from that provider find people through the connection instead of by email.
+A team can also trust the company's own identity provider through its [team connection](/docs/guides/team-sso). Assertions from that provider find people through the connection instead of by email.
 
 ## Let Claude manage Zitadel itself
 

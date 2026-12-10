@@ -17,6 +17,24 @@ call returns. There is one per team. People whose email is in the
 connection's `domains` sign in through it, and a person new to the project
 gets an account owned by the team, as an active member of it.
 
+How a member signs in, once the team has a connection:
+
+```mermaid
+sequenceDiagram
+    actor Hana as Hana (Acme)
+    participant Shop
+    participant Zitadel
+    participant Okta as Acme's Okta
+    Hana->>Shop: Sign in
+    Shop->>Zitadel: createFlow (hint.team_id = Acme's team)
+    Zitadel-->>Hana: Email step, offers "Sign in with Acme"
+    Hana->>Zitadel: hana@acme.com, picks Acme
+    Zitadel->>Okta: Authorization request (the team's connection)
+    Okta-->>Zitadel: Code, then ID token (sub, email, email_verified)
+    Zitadel->>Zitadel: Find the user linked to (connection, sub), else create one in Acme's team
+    Zitadel-->>Shop: Signed in as Hana's user
+```
+
 ## Once per project: offer team connections in the login flow
 
 Skip this when `getLoginConfig` shows a flow step with
