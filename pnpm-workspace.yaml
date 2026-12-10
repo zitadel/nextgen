@@ -99,6 +99,7 @@ catalog:
   "@vitest/browser-playwright": ^4.1.12
   "@vitest/coverage-v8": ^4.1.12
   ajv: ^8.20.0
+  bcryptjs: ^3.0.3
   botid: ^1.5.12
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
