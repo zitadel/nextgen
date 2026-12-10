@@ -1,0 +1,10 @@
+name: delegation_id
+in: path
+required: true
+description: |
+  The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations`
+  (`POST /delegations/query`) lists, and the `delegation_id` claim of every
+  token issued under it.
+schema:
+  $ref: '../schemas/delegation-id.yaml'
+example: dlg_01KWH9D4R2V7F0N9WD3P2E4YM8

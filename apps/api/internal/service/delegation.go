@@ -293,3 +293,52 @@ func delegationError(err error, message string) error {
 }
 
 var _ DelegationService = (*delegationService)(nil)
+
+// consentDelegation is the delegation of the consent userID gave clientID
+// for resource, when there is one and it stands at now; nil when the client
+// acts on no consent. A token issued to the client for the user names it,
+// so the token ends when the consent is revoked (agent-authority contracts
+// §2).
+func consentDelegation(ctx context.Context, stmts AllStatements, projectID, userID, clientID, resource string, now time.Time) (*domain.Delegation, error) {
+	consent, err := stmts.GetConsent(ctx, projectID, userID, clientID, resource)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if consent.DelegationID == "" {
+		return nil, nil
+	}
+	delegation, err := stmts.GetDelegation(ctx, projectID, consent.DelegationID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !delegation.Active(now) {
+		return nil, nil
+	}
+	return delegation, nil
+}
+
+// withDelegation names delegation, when there is one, on an event about a
+// token issued under it (ADR 048 §5).
+func withDelegation(spec audit.EmitSpec, delegation *domain.Delegation) audit.EmitSpec {
+	if delegation == nil {
+		return spec
+	}
+	spec.DelegationID = delegation.ID
+	spec.Grantor = delegation.Grantor
+	spec.DelegationType = delegation.Type.EventDelegationType()
+	return spec
+}
+
+// delegationIDOf is delegation's id, empty for none.
+func delegationIDOf(delegation *domain.Delegation) string {
+	if delegation == nil {
+		return ""
+	}
+	return delegation.ID
+}

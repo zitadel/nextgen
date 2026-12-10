@@ -277,6 +277,10 @@ type GetDecisionRes interface {
 	getDecisionRes()
 }
 
+type GetDelegationRes interface {
+	getDelegationRes()
+}
+
 type GetEventRes interface {
 	getEventRes()
 }
@@ -419,6 +423,10 @@ type InvitationRejectedRes interface {
 
 type ListBrandingRes interface {
 	listBrandingRes()
+}
+
+type ListDelegationsRes interface {
+	listDelegationsRes()
 }
 
 type ListEventsRes interface {
@@ -599,6 +607,10 @@ type RequestApiRes interface {
 
 type RequestDecisionRes interface {
 	requestDecisionRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {

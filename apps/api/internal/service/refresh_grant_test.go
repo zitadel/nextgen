@@ -199,6 +199,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 			signer, verifyKey := refreshSigner(t)
@@ -428,6 +429,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
+	expectNoConsent(stmts)
 	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 	keys := servicemocks.NewMockKeyService(ctrl)
 	signer, _ := refreshSigner(t)
@@ -601,6 +603,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 			signer, verifyKey := refreshSigner(t)
@@ -709,4 +712,11 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			assert.Equal(t, "shop", events[1].ClientID)
 		})
 	}
+}
+
+// expectNoConsent answers that the person gave the client no consent, so its
+// tokens name no delegation.
+func expectNoConsent(stmts *servicemocks.MockAllStatements) {
+	stmts.EXPECT().GetConsent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil, database.NewNoRowFoundError(nil)).AnyTimes()
 }

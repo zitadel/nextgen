@@ -3,14 +3,18 @@
 package integration_test
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -192,6 +196,19 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 	refreshToken := refreshTokenOf(t, tokens)
+	// The client acts for the person under the consent: its token names the
+	// consent's delegation, and ends with it.
+	accessToken := tokens["access_token"].(string)
+	delegationID := claimsOf(t, accessToken).DelegationID
+	require.True(t, strings.HasPrefix(delegationID, "dlg_"), delegationID)
+	delegation, err := service.NewDelegationService(harness.EnsureServiceDB(t)).Get(t.Context(), f.project.ID, delegationID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.DelegationTypeConsent, delegation.Type)
+	assert.Equal(t, client.clientID, delegation.ClientID)
+	verifier := service.NewProjectTokenVerifier(harness.EnsureKeyService(t), harness.EnsureServiceDB(t))
+	verified, err := verifier.Verify(t.Context(), f.project.ID, accessToken)
+	require.NoError(t, err)
+	assert.Equal(t, f.userID, verified.Grantor)
 
 	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: project})
 	require.NoError(t, err)
@@ -223,6 +240,8 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 
 	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
 	requireInvalidGrant(t, resp, body)
+	_, err = verifier.Verify(t.Context(), f.project.ID, accessToken)
+	assert.True(t, errors.Is(err, domain.ErrTokenRevoked()), "the access token ends with the consent: %v", err)
 
 	resp, body = client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {pendingAnswer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {pendingVerifier}})
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)

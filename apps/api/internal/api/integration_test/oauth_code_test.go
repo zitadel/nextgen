@@ -132,7 +132,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 
 	t.Run("a code is redeemed once for a signed access token", func(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, project.ID)
-		code, request, _ := issue(t, userID)
+		code, request, session := issue(t, userID)
 
 		issued, err := requests.RedeemCode(t.Context(), input(code))
 		require.NoError(t, err)
@@ -165,7 +165,8 @@ func TestOAuthCodeRedemption(t *testing.T) {
 			"sub":       userID,
 			"aud":       []any{"web"},
 			"client_id": "web",
-		}, claims, "no scope, nbf or sid")
+			"sid":       session.ID,
+		}, claims, "no scope or nbf; sid on every token of a session")
 
 		_, err = requests.RedeemCode(t.Context(), input(code))
 		assert.ErrorIs(t, err, domain.ErrAuthCodeInvalid(), "a replayed code is refused")

@@ -689,6 +689,15 @@ type Handler interface {
 	//
 	// GET /decisions/{decision_id}
 	GetDecision(ctx context.Context, params GetDecisionParams) (GetDecisionRes, error)
+	// GetDelegation implements getDelegation operation.
+	//
+	// Returns a delegation, revoked, expired or not.
+	//
+	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+	// `delegation.read` scope and the admin role on the project.
+	//
+	// GET /delegations/{delegation_id}
+	GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error)
 	// GetEvent implements getEvent operation.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
@@ -1045,6 +1054,19 @@ type Handler interface {
 	//
 	// GET /branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListDelegations implements listDelegations operation.
+	//
+	// Returns a page of a project's delegations: which client acts for which user, under a consent or a
+	// token exchange.
+	//
+	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+	// `active`. They come in the order they were created. Filter by `user_id`, `client_id`, `resource`,
+	// `type` or `active`, each with `equals`.
+	//
+	// Requires the `delegation.read` scope and the admin role on the project.
+	//
+	// POST /delegations/query
+	ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (ListDelegationsRes, error)
 	// ListEvents implements listEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -1493,6 +1515,22 @@ type Handler interface {
 	//
 	// POST /decisions
 	RequestDecision(ctx context.Context, req *RequestDecisionRequest) (RequestDecisionRes, error)
+	// RevokeDelegation implements revokeDelegation operation.
+	//
+	// Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
+	// refresh grant issued under them.
+	//
+	// An access token issued under one of them is refused from its next call. A consent among them goes
+	// with the client's refresh tokens and unredeemed authorization codes for the user, so the client has
+	// to ask the user again. Each delegation it ends writes `authz.delegation.revoked`: this one with
+	// `reason` `admin_revoked` and the count of `revoked_children`, the others with `parent_revoked`.
+	//
+	// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+	// `delegation.delete` scope and the admin role on the project.
+	//
+	// POST /delegations/{delegation_id}/revoke
+	RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error)
 	// RevokeMyConsent implements revokeMyConsent operation.
 	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
