@@ -21,8 +21,15 @@ var Schema = database.NewSchema(map[domain.IDPIdentityLinkField]database.FieldBi
 	},
 	domain.IDPIdentityLinkFieldConnectionID: {
 		SQLName:  "connection_id",
-		Accessor: func(l *domain.IDPIdentityLink) any { return l.ConnectionID },
+		Accessor: func(l *domain.IDPIdentityLink) any { return nullIfEmpty(l.ConnectionID) },
 		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.IDPIdentityLinkFieldSource: {
+		SQLName:  "source",
+		Accessor: func(l *domain.IDPIdentityLink) any { return nullIfEmpty(l.Source) },
+		Coerce:   database.CoerceString,
+		Nullable: true,
 	},
 	domain.IDPIdentityLinkFieldSubject: {
 		SQLName:  "subject",
@@ -40,3 +47,12 @@ var Schema = database.NewSchema(map[domain.IDPIdentityLinkField]database.FieldBi
 		Coerce:   database.CoerceTime,
 	},
 })
+
+// nullIfEmpty stores an unset connection or source as NULL: a link holds
+// exactly one of the two.
+func nullIfEmpty(v string) any {
+	if v == "" {
+		return nil
+	}
+	return v
+}
