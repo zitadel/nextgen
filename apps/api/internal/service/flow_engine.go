@@ -68,6 +68,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			WithTeamConnections(deps.TeamConnections),
 		Passwords:    deps.Passwords,
 		AuthRequests: authRequests,
+		Vouches:      NewFlowVoucher(deps.DB, deps.Users, deps.SchemaStore),
 	}
 	// A nil service left in the interface would not read as nil.
 	if deps.TeamConnections != nil {

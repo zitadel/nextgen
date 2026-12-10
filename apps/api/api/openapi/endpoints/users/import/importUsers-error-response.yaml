@@ -10,6 +10,7 @@ content:
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/flow-not_found.yaml'
         - $ref: '../../../components/schemas/errors/flow-restart_required.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
@@ -37,6 +38,7 @@ content:
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           claim.project_stopped: '../../../components/schemas/errors/claim-project_stopped.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
+          flow.not_found: '../../../components/schemas/errors/flow-not_found.yaml'
           flow.restart_required: '../../../components/schemas/errors/flow-restart_required.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
@@ -68,6 +70,8 @@ content:
         $ref: '../../../components/examples/errors/claim-project_stopped.yaml'
       evt.invalid:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
+      flow.not_found:
+        $ref: '../../../components/examples/errors/flow-not_found.yaml'
       flow.restart_required:
         $ref: '../../../components/examples/errors/flow-restart_required.yaml'
       internal:

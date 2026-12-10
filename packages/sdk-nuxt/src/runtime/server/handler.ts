@@ -1,10 +1,11 @@
-import type { ZitadelMiddlewareOptions } from "@zitadel/sdk-core/middleware";
+import type { ZitadelMiddlewareOptions, ZitadelVouch } from "@zitadel/sdk-core/middleware";
+import type { H3Event } from "h3";
 
-import { useRuntimeConfig } from "#imports";
+import { useNitroApp, useRuntimeConfig } from "#imports";
 
 import { refuseLegacyConfig } from "../lib/legacy";
 import { resolveUrl } from "../lib/settings";
-import { createZitadelMiddleware } from "./middleware";
+import { createZitadelMiddleware, setVouchForEvent, type ZitadelVouchAnswer } from "./middleware";
 
 /**
  * Narrows a value to a non-empty string.
@@ -112,6 +113,25 @@ const config = useRuntimeConfig() as {
 
 // Refuses to start on an old name that only the running server's environment carries.
 refuseLegacyConfig({ env: PROCESS_ENV, runtimeConfig: config, publicConfig: config.public });
+
+/**
+ * Asks the app's `zitadel:vouch` Nitro hooks who is signed in to the app.
+ *
+ * The module's middleware takes its options from the runtime config, which holds no function, so
+ * a Nuxt app answers through this hook instead of the `vouch` option.
+ *
+ * @param event - The current H3 event, which the hooks read the app's session from.
+ * @returns The callback that the proxy calls.
+ */
+export function vouchHook(event: H3Event): ZitadelVouch {
+  return async () => {
+    const answer: ZitadelVouchAnswer = { user: null };
+    await useNitroApp().hooks.callHook("zitadel:vouch", event, answer);
+    return answer.user;
+  };
+}
+
+setVouchForEvent(vouchHook);
 
 /**
  * The global Nitro event handler that the module registers as server middleware.

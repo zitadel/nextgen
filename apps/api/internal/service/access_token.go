@@ -34,6 +34,12 @@ const AccessTokenGrantClaim = "grant_id"
 // (agent-authority contracts §1): the token ends when the delegation does.
 const AccessTokenDelegationClaim = "delegation_id"
 
+// AccessTokenAppSubjectClaim carries the application's own id of the user
+// (docs/design/api/on-ramp.md §2): on a token for an API of an application
+// that vouched for or imported the user, the subject of the user's
+// `app:<slug>` identity link.
+const AccessTokenAppSubjectClaim = "app_sub"
+
 // AccessTokenActorClaim names who acts for the token's subject (RFC 8693
 // §4.1), nested for each exchange of a chain.
 const AccessTokenActorClaim = "act"

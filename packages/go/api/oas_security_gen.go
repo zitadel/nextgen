@@ -50,6 +50,7 @@ var operationRolesClientBasic = map[string][]string{
 	GetDecisionOperation:     []string{},
 	ReportOutcomeOperation:   []string{},
 	RequestDecisionOperation: []string{},
+	VouchFlowOperation:       []string{},
 }
 
 // GetRolesForClientBasic returns the required roles for the given operation.

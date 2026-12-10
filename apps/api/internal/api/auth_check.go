@@ -74,6 +74,9 @@ func factorPayloadToAPI(factor domain.AuthFactor) api.OptCompletedFactorPayload 
 	case *domain.AuthFactorSSO:
 		// No payload: the connection and link ids stay server-side.
 		return api.OptCompletedFactorPayload{}
+	case *domain.AuthFactorVouch:
+		// No payload: the client and link ids stay server-side.
+		return api.OptCompletedFactorPayload{}
 	}
 	return api.OptCompletedFactorPayload{}
 }
@@ -98,6 +101,8 @@ func checkTypeToAPI(check domain.AuthCheckType) api.FactorMethod {
 		return api.FactorMethodPasskey
 	case domain.AuthCheckTypeSSO:
 		return api.FactorMethodSSO
+	case domain.AuthCheckTypeVouch:
+		return api.FactorMethodVouch
 	default:
 		return ""
 	}

@@ -16677,3 +16677,72 @@ func decodeVerifyAuthAttemptChallengeParams(args [2]string, argsEscaped bool, r 
 	}
 	return params, nil
 }
+
+// VouchFlowParams is parameters of vouchFlow operation.
+type VouchFlowParams struct {
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
+	FlowID string
+}
+
+func unpackVouchFlowParams(packed middleware.Parameters) (params VouchFlowParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "flow_id",
+			In:   "path",
+		}
+		params.FlowID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeVouchFlowParams(args [1]string, argsEscaped bool, r *http.Request) (params VouchFlowParams, _ error) {
+	// Decode path: flow_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "flow_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.FlowID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "flow_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}

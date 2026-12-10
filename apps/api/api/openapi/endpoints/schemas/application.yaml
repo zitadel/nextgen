@@ -48,3 +48,5 @@ properties:
       The APIs and MCP servers the application serves, which Zitadel issues
       access tokens for. Each slug is unique within the application, and each
       identifier within the project.
+  vouch:
+    $ref: application-vouch.yaml

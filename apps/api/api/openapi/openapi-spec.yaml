@@ -222,6 +222,8 @@ paths:
     $ref: endpoints/flows/session/methods.yaml
   /flows/{flow_id}/submit:
     $ref: endpoints/flows/submit/methods.yaml
+  /flows/{flow_id}/vouch:
+    $ref: endpoints/flows/vouch/methods.yaml
   /auth_attempts:
     $ref: endpoints/auth_attempts/methods.yaml
   /auth_attempts/{attempt_id}:

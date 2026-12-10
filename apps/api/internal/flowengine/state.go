@@ -34,6 +34,11 @@ type State struct {
 	DeploymentID string
 	ReleaseID    string
 
+	// Origin is the request Origin the project admitted when the flow
+	// started, empty when that request carried none. An application vouches
+	// only for a flow started on one of its project's origins.
+	Origin string `json:",omitempty"`
+
 	// Progress is the user's current progress: which definition is
 	// running, which step is being shown, and what's been collected so
 	// far. Promoted to the top level so callers read e.g.

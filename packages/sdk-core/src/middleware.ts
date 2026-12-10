@@ -240,6 +240,18 @@ export function requiresProjectSecret(
   if (method.toUpperCase() !== "POST" || operationPath(pathname) !== "/sessions/exchange") {
     return false;
   }
+  return fromThisApp(headers);
+}
+
+/**
+ * Returns whether a request comes from a page of the app itself, by the rule of
+ * {@link requiresProjectSecret}: `Sec-Fetch-Site` is `same-origin`; without it, `Origin` names the
+ * forwarded host; with neither, the client is not a browser page and passes.
+ *
+ * @param headers - The headers of the proxied request.
+ * @returns `true` for a request of the app's own pages.
+ */
+function fromThisApp(headers: Pick<Headers, "get">): boolean {
   const site = headers.get("sec-fetch-site");
   if (site !== null) {
     return site === "same-origin";
@@ -254,6 +266,330 @@ export function requiresProjectSecret(
   } catch {
     return false;
   }
+}
+
+// ─── Vouching ────────────────────────────────────────────────────────────────
+
+/**
+ * The user that the app's own session names, which the app vouches for.
+ *
+ * Zitadel finds the user linked to the app under `id`, or creates one from `email` and `name` when
+ * the login config lets the app create users, and signs the person in as that user.
+ *
+ * @example
+ * ```ts
+ * const user: ZitadelVouchedUser = { id: "u_8812", email: "ana@example.com", name: "Ana Lima" };
+ * ```
+ */
+export interface ZitadelVouchedUser {
+  /**
+   * The app's own id of the user, at most 255 bytes.
+   *
+   * It is the subject of the user's link to the app, and access tokens for the app's APIs carry it
+   * as `app_sub`, which `@zitadel/sdk-resource` reads as `caller.appUserId`. Keep it stable: a new
+   * id is a new user.
+   *
+   * @example "u_8812"
+   */
+  readonly id: string;
+  /**
+   * The user's email.
+   *
+   * Used only when Zitadel creates the user. An email that another user of the project holds
+   * creates nothing, and the person signs in as usual: a vouch never merges accounts.
+   *
+   * @defaultValue unset
+   * @example "ana@example.com"
+   */
+  readonly email?: string;
+  /**
+   * Whether the app verified the email. The server accepts it and does not store it yet.
+   *
+   * @defaultValue unset
+   */
+  readonly emailVerified?: boolean;
+  /**
+   * The user's name. Used only when Zitadel creates the user.
+   *
+   * @defaultValue unset
+   * @example "Ana Lima"
+   */
+  readonly name?: string;
+}
+
+/**
+ * The function that tells the proxy who is signed in to the app, so Zitadel signs them in without
+ * asking again.
+ *
+ * It receives a copy of the browser's request to the proxy, with its URL and headers and without a
+ * body, so it can read the app's own session cookie. It returns the user, or `null` or `undefined`
+ * when no one is signed in to the app. When it throws, the proxy logs the error and the person
+ * signs in as usual.
+ *
+ * @param request - The browser's request, without its body.
+ * @returns The signed-in user of the app, or `null` when there is none.
+ *
+ * @example
+ * ```ts
+ * const vouch: ZitadelVouch = async (request) => {
+ *   const me = await getSessionUser(request); // the app's own session
+ *   return me ? { id: me.id, email: me.email, name: me.name } : null;
+ * };
+ * ```
+ */
+export type ZitadelVouch = (
+  request: Request,
+) => ZitadelVouchedUser | null | undefined | Promise<ZitadelVouchedUser | null | undefined>;
+
+/**
+ * What the proxy vouches with: the app's callback and the credentials of one of its confidential
+ * clients that the login config's `vouch.clients` names.
+ */
+export interface ZitadelVouching {
+  /**
+   * Who is signed in to the app, or `undefined` when the app does not vouch.
+   */
+  readonly vouch: ZitadelVouch | undefined;
+  /**
+   * The client id, or `undefined` when none is configured, which turns vouching off.
+   */
+  readonly clientId: string | undefined;
+  /**
+   * The client secret, or `undefined` when none is configured, which turns vouching off.
+   */
+  readonly clientSecret: string | undefined;
+}
+
+/**
+ * The request that the proxy forwarded and the call that it made, as {@link vouchCreatedFlow}
+ * reads them.
+ */
+export interface ZitadelVouchContext {
+  /**
+   * The HTTP method of the browser's request, in any case.
+   */
+  readonly method: string;
+  /**
+   * The path after the proxy prefix, for example `/flows` or `/api/v1/flows`.
+   */
+  readonly path: string;
+  /**
+   * The full URL of the browser's request to the app.
+   */
+  readonly requestUrl: string | URL;
+  /**
+   * The headers of the browser's request to the app, as the browser sent them. The callback reads
+   * the app's own session from them.
+   */
+  readonly requestHeaders: HeadersInit;
+  /**
+   * The headers that the proxy sent upstream: the browser's, with the forwarded ones set.
+   */
+  readonly upstreamHeaders: Headers;
+  /**
+   * The URL that the proxy called, `POST {url}/flows`, which the vouch call extends.
+   */
+  readonly target: string;
+  /**
+   * The time to wait for the vouch call, in milliseconds.
+   */
+  readonly timeoutMs: number;
+}
+
+/**
+ * The error codes of `vouchFlow` that mean the app's user cannot be signed in this way, and after
+ * which the person signs in as usual with nothing logged.
+ */
+const VOUCH_FALLBACKS: ReadonlySet<string> = new Set([
+  "vouch.user_unknown",
+  "vouch.email_taken",
+  "vouch.user_inactive",
+]);
+
+/**
+ * Vouches for the app's signed-in user on the sign-in flow that the widget just started, so the
+ * person is not asked to sign in again.
+ *
+ * The proxy calls it with the answer to every request it forwards. It acts only on the widget's
+ * `POST /flows` from a page of the app itself (the `Sec-Fetch-Site` rule of
+ * {@link requiresProjectSecret}), when the app passes a `vouch` callback and client credentials,
+ * and when the server answered with a sign-in or sign-up that has not finished. It then asks the
+ * callback who is signed in to the app and, for a user, calls `vouchFlow`
+ * (`POST /flows/{flow_id}/vouch`) with HTTP Basic as the client and the new flow's cookie, so the
+ * call binds to this browser's flow. The browser gets the vouched answer: the finished flow with
+ * its handoff, the consent step of a third-party client, or the step that asks for a second
+ * credential the login config requires.
+ *
+ * Every other outcome hands back the server's answer to `POST /flows`, so the person signs in as
+ * usual: no user, a user Zitadel does not know (`vouch.user_unknown`), an email another user holds
+ * (`vouch.email_taken`), an inactive user, and any failure. A refusal that a configuration fixes,
+ * such as a wrong secret or a client the login config does not name, and a callback that throws
+ * are logged on the app's server log.
+ *
+ * @param created - The server's answer to the forwarded request.
+ * @param context - The forwarded request and the call the proxy made.
+ * @param vouching - The callback and the client credentials.
+ * @returns The answer to hand on: the vouched one, or the server's answer as it was.
+ *
+ * @example
+ * ```ts
+ * const created = await fetch(target, { method, headers: upstreamHeaders, body });
+ * const upstream = await vouchCreatedFlow(
+ *   created,
+ *   {
+ *     method,
+ *     path,
+ *     requestUrl: request.url,
+ *     requestHeaders: request.headers,
+ *     upstreamHeaders,
+ *     target,
+ *     timeoutMs: 5000,
+ *   },
+ *   { vouch, clientId: process.env.ZITADEL_CLIENT_ID, clientSecret: process.env.ZITADEL_CLIENT_SECRET },
+ * );
+ * ```
+ */
+export async function vouchCreatedFlow(
+  created: Response,
+  context: ZitadelVouchContext,
+  vouching: ZitadelVouching,
+): Promise<Response> {
+  const { vouch, clientId, clientSecret } = vouching;
+  if (
+    !vouch ||
+    !clientId ||
+    !clientSecret ||
+    !created.ok ||
+    context.method.toUpperCase() !== "POST" ||
+    operationPath(context.path) !== "/flows" ||
+    !fromThisApp(context.upstreamHeaders)
+  ) {
+    return created;
+  }
+  const text = await created.text();
+  const unchanged = (): Response =>
+    new Response(text, {
+      status: created.status,
+      statusText: created.statusText,
+      headers: created.headers,
+    });
+
+  const flowId = vouchableFlowId(parsedJson(text));
+  const createdCookies = created.headers.getSetCookie?.() ?? [];
+  const flowCookie =
+    flowId === undefined
+      ? undefined
+      : createdCookies.find((cookie) => setCookieName(cookie) === `_zflow_${flowId}`);
+  if (flowId === undefined || flowCookie === undefined) {
+    return unchanged();
+  }
+
+  const browserHeaders = new Headers(context.requestHeaders);
+  browserHeaders.delete("content-length");
+  browserHeaders.delete("content-type");
+  let user: ZitadelVouchedUser | null | undefined;
+  try {
+    user = await vouch(
+      new Request(context.requestUrl, { method: "POST", headers: browserHeaders }),
+    );
+  } catch (err) {
+    console.error("[zitadel] the vouch callback failed; the person signs in as usual", err);
+    return unchanged();
+  }
+  if (!user) {
+    return unchanged();
+  }
+
+  const target = new URL(context.target);
+  target.pathname = `${target.pathname.replace(/\/$/, "")}/${encodeURIComponent(flowId)}/vouch`;
+  target.search = "";
+  const headers = new Headers();
+  for (const name of ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"]) {
+    const value = context.upstreamHeaders.get(name);
+    if (value !== null) {
+      headers.set(name, value);
+    }
+  }
+  headers.set("content-type", "application/json");
+  headers.set("accept", "application/json");
+  headers.set("authorization", `Basic ${btoa(`${clientId}:${clientSecret}`)}`);
+  // The flow's cookie alone: it binds the call to this browser's flow, and the
+  // vouch needs no other cookie of the browser.
+  headers.set("cookie", flowCookie.split(";", 1)[0] ?? "");
+
+  let vouched: Response;
+  try {
+    vouched = await fetch(target, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        user: {
+          id: user.id,
+          ...(user.email === undefined ? {} : { email: user.email }),
+          ...(user.emailVerified === undefined ? {} : { email_verified: user.emailVerified }),
+          ...(user.name === undefined ? {} : { name: user.name }),
+        },
+      }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(context.timeoutMs),
+    });
+  } catch (err) {
+    console.error("[zitadel] the vouch call failed; the person signs in as usual", err);
+    return unchanged();
+  }
+  if (!vouched.ok) {
+    const code = await errorCode(vouched);
+    if (code === undefined || !VOUCH_FALLBACKS.has(code)) {
+      warnOnce(
+        `the server refused to vouch (${vouched.status} ${code ?? "no code"}); check the client ` +
+          "credentials and vouch.clients in the login config. The person signs in as usual.",
+      );
+    }
+    return unchanged();
+  }
+
+  // The flow's earlier cookie gives way to the one the vouch set; the other
+  // cookies of the start (an older flow's, cleared) stay.
+  const answerHeaders = new Headers(vouched.headers);
+  answerHeaders.delete("set-cookie");
+  for (const cookie of createdCookies) {
+    if (cookie !== flowCookie) {
+      answerHeaders.append("set-cookie", cookie);
+    }
+  }
+  for (const cookie of vouched.headers.getSetCookie?.() ?? []) {
+    answerHeaders.append("set-cookie", cookie);
+  }
+  return new Response(await vouched.text(), {
+    status: vouched.status,
+    statusText: vouched.statusText,
+    headers: answerHeaders,
+  });
+}
+
+/**
+ * Returns the id of a flow that `POST /flows` started and that takes a vouch: a sign-in or a
+ * sign-up that has not finished, with no handoff yet.
+ *
+ * @param body - The parsed answer.
+ * @returns The flow id, or `undefined` when the flow takes no vouch.
+ */
+function vouchableFlowId(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) {
+    return undefined;
+  }
+  const { id, step, handoff_token: handoff } = body as Record<string, unknown>;
+  if (typeof id !== "string" || id === "" || handoff !== undefined) {
+    return undefined;
+  }
+  if (typeof step !== "object" || step === null) {
+    return undefined;
+  }
+  const { complete, purpose } = step as Record<string, unknown>;
+  if (complete !== undefined && complete !== null) {
+    return undefined;
+  }
+  return purpose === undefined || purpose === "login" || purpose === "register" ? id : undefined;
 }
 
 // ─── Proxy routing ───────────────────────────────────────────────────────────
@@ -1551,6 +1887,58 @@ export interface ZitadelMiddlewareOptions {
    * @example process.env.ZITADEL_PROJECT_SECRET
    */
   projectSecret?: string;
+
+  /**
+   * The client id that the proxy vouches with: one of the app's confidential clients that the
+   * login config's `vouch.clients` names.
+   *
+   * It is used only for `vouchFlow`, the call that signs in the user that
+   * {@link ZitadelMiddlewareOptions.vouch} names, and for nothing else. An empty string counts as
+   * unset. Without it, or without the secret or the callback, the proxy does not vouch.
+   *
+   * @defaultValue process.env.ZITADEL_CLIENT_ID
+   * @example "web"
+   */
+  clientId?: string;
+
+  /**
+   * The secret of the client that {@link ZitadelMiddlewareOptions.clientId} names.
+   *
+   * It goes only to `vouchFlow`, as HTTP Basic, never to any other call and never to the browser.
+   * Keep it on the server as you keep the project secret: pass it from the environment of the
+   * running server. An empty string counts as unset.
+   *
+   * @defaultValue process.env.ZITADEL_CLIENT_SECRET
+   * @example process.env.ZITADEL_CLIENT_SECRET
+   */
+  clientSecret?: string;
+
+  /**
+   * Who is signed in to the app, so that a person who is already signed in to it is not asked to
+   * sign in again.
+   *
+   * When the widget on the app's sign-in page starts a sign-in (`POST /flows`, from a page of the
+   * app itself), the proxy calls this function with a copy of the browser's request, without its
+   * body. For a user it returns, the proxy calls `vouchFlow` with
+   * {@link ZitadelMiddlewareOptions.clientId} and the new flow's cookie, and the browser gets the
+   * signed-in answer: Zitadel finds the user linked to the app by `id`, or creates one when the
+   * login config's `vouch.create` is `auto`. For `null`, for a user Zitadel does not know under
+   * `link_only`, for an email another user holds, and on any failure, the person signs in as usual.
+   * A vouch is one credential: it is not a passkey, and an approval still asks for a fresh passkey
+   * or company sign-in.
+   *
+   * Turn vouching on in the login config first: the application's `vouch` names the client.
+   *
+   * @defaultValue undefined, so the proxy does not vouch
+   * @example
+   * ```ts
+   * async (request) => {
+   *   const me = await getSessionUser(request); // the app's own session
+   *   return me ? { id: me.id, email: me.email, name: me.name } : null;
+   * }
+   * ```
+   */
+  vouch?: ZitadelVouch;
 
   /**
    * The URL path prefix that is reverse-proxied to the auth backend.

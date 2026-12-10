@@ -1,0 +1,67 @@
+post:
+  operationId: vouchFlow
+  x-zitadel-surface: runtime
+  x-zitadel-cookie: _zflow_{flow_id}
+  x-zitadel-returns-secret: true
+  summary: Vouch for the user signed in to the app
+  description: |
+    Signs a flow in as the user the application's own server says is signed in to it, so the person is not asked to sign in again.
+
+    The server SDK's sign-in proxy calls it on the application's sign-in
+    page, right after the widget's `createFlow` (`POST /flows`), when the
+    app's own session names a user. It authenticates with HTTP Basic as one
+    of the application's confidential clients that its `vouch.clients` in the
+    login config names, and it sends the browser's flow cookie,
+    `_zflow_{flow_id}`, which binds the call to that browser's flow: a flow
+    id alone gets nothing. The flow must be an open sign-in or sign-up,
+    belong to the client's project and have been started on an origin the
+    project admits.
+
+    Zitadel finds the user linked to `app:<application slug>` with subject
+    `user.id`. With none, `vouch.create` `auto` creates a user from `email`
+    and `name` and links it; `link_only` answers `404`
+    `vouch.user_unknown`. An email another user of the project holds answers
+    `409` `vouch.email_taken` and creates nothing: vouching never merges
+    accounts. The proxy then lets the flow run as usual.
+
+    It records a `vouch` check on the flow's attempt and answers as
+    `submitFlowStep` (`POST /flows/{flow_id}/submit`) does with the step that
+    follows: the completed flow with its handoff token, or, for a
+    third-party client such as an AI agent, the consent step. A vouch stands
+    for one credential: when the flow asks for a second one, as a flow that
+    requires a passkey after the password does, the answer is the step that
+    asks for it. It is not a passkey or a second factor: an approval still
+    asks for a fresh passkey or company sign-in.
+
+    Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching
+    `client_id`), and when a user was created `user.created` with `source`
+    `vouch` and `idp.identity_link.created` with `source` `app:<slug>`.
+  tags:
+    - Flows
+  security:
+    - clientBasic: []
+  parameters:
+    - $ref: ../../../components/parameters/flow-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: vouch-flow-request.yaml
+  responses:
+    '200':
+      description: |
+        The flow continues as the vouched user: the completed flow, or the
+        consent step for a third-party client. The cookie moves on as after
+        a submit.
+      headers:
+        Set-Cookie:
+          $ref: ../../../components/headers/set-cookie-flow.yaml
+        Cache-Control:
+          $ref: ../../../components/headers/cache-control-private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: vouch-flow-response.yaml
+    default:
+      $ref: vouchFlow-error-response.yaml
