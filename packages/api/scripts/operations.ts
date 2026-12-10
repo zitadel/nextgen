@@ -25,7 +25,6 @@ type Operation = {
   parameters?: Parameter[];
   requestBody?: Media & { required?: boolean };
   responses?: Record<string, Media>;
-  "x-zitadel-cli"?: unknown;
   "x-zitadel-destructive"?: unknown;
   "x-zitadel-read-only"?: unknown;
   "x-zitadel-plane"?: unknown;
@@ -80,7 +79,6 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
       body?.content?.["application/json"]?.schema,
       successSchema(operation),
     ),
-    cli: typeof operation["x-zitadel-cli"] === "string" ? operation["x-zitadel-cli"] : null,
     // Every DELETE removes something; any other method says so itself.
     destructive: method === "delete" || operation["x-zitadel-destructive"] === true,
     // Every GET only reads; a POST that searches or evaluates says so itself.
@@ -327,8 +325,6 @@ export type ApiOperation = Readonly<{
    * body, and the response field that holds the page. \`null\` when it does not.
    */
   paging: Readonly<{ token: "query" | "body"; items: string }> | null;
-  /** The \`zitadel\` command that runs it (\`x-zitadel-cli\`), if one does. */
-  cli: string | null;
   /**
    * Whether it removes, revokes or rolls back something: every \`DELETE\`, and
    * any other operation that sets \`x-zitadel-destructive\`.

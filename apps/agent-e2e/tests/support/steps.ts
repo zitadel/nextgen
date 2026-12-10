@@ -140,7 +140,7 @@ const STEPS: Readonly<Record<string, Step>> = {
     await must(context, "setVariables", { body: secrets });
     await apply(
       context,
-      { applications: [shopApplication(settings.shopUrl, parts)] },
+      { oauth: { enabled: true }, applications: [shopApplication(settings.shopUrl, parts)] },
       "Shop's application",
     );
     context.vars.good_version = await liveVersion(context);

@@ -1,6 +1,5 @@
 post:
   operationId: queryApplications
-  x-zitadel-cli: application list
   x-zitadel-read-only: true
   summary: Query applications
   description: |
@@ -8,16 +7,12 @@ post:
     application appears once, at its newest revision, with each client's
     `client_id` in `definition`.
 
-    The list holds both the applications a release declares and the ones
-    registered through `publishApplication` (`POST /applications`). An entry
-    with `declared: true` comes from a release: to change it, edit its file
-    under `.zitadel/applications/` and deploy. An entry with
-    `declared: false` is registered: to change it, call `publishApplication`.
+    An entry with `declared: true` comes from the login config: to change
+    it, set it with `applyLoginConfig` (`PUT /login_config`).
 
-    It never returns a client secret. A registered client's secret is only
-    in the response of the `publishApplication` call that creates the client.
-    A declared client's `secret` is the `${{ NAME }}` reference from its
-    file, which names the variable holding the secret.
+    It never returns a client secret. A declared client's `secret` is the
+    `${{ NAME }}` reference the login config holds, which names the secret
+    variable holding the secret.
   tags:
     - Applications
   security:

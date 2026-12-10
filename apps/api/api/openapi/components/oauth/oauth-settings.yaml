@@ -2,16 +2,15 @@ x-meta-schema: true
 type: object
 description: |
   The OAuth settings of a project: whether the project's OAuth authorization
-  server answers. It has one shape in two places: the `oauth` resource of the
-  bundle `buildRelease` (`POST /releases/build`) takes, which publishes it as
-  a new immutable revision, and the read-only revision
+  server answers. It has one shape in two places: the `oauth` entry of the
+  login config that `applyLoginConfig` (`PUT /login_config`) sets, which
+  stores it as a new immutable revision, and the read-only revision
   `getOAuthSettings` (`GET /oauth_settings/{oauth_settings_id}`)
-  returns. Locally it is the `.zitadel/oauth/` descriptor that
-  `zitadel deploy` publishes with the rest of the bundle.
+  returns.
 
-  A release is the only writer: there is no operation that publishes OAuth
-  settings on their own. A release without `oauth` leaves the authorization
-  server off.
+  The login config is the only writer: there is no operation that sets OAuth
+  settings on their own. A login config without `oauth` leaves the
+  authorization server off.
 additionalProperties: false
 required:
   - enabled
@@ -20,8 +19,7 @@ properties:
     type: string
     description: |
       Editor affordance: path or URL of this file's JSON meta-schema, so an
-      editor validates and autocompletes it. The CLI strips it before upload;
-      the platform ignores it.
+      editor validates and autocompletes it. The server ignores it.
   enabled:
     type: boolean
     description: |

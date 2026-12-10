@@ -32,9 +32,9 @@ properties:
   declared:
     type: boolean
     description: |
-      True when a release declares the application, from a file under
-      `.zitadel/applications/`, and only a deploy revises it. False when it
-      was registered through `publishApplication` (`POST /applications`).
+      True when the login config declares the application, so only
+      `applyLoginConfig` revises it. False for an application registered
+      before the login config declared applications.
     example: false
   created_at:
     type: string

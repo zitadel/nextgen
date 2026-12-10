@@ -216,9 +216,8 @@
       "post": {
         "operationId": "createUser",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "user create",
         "summary": "Create a user",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
         "tags": [
           "Users"
         ],
@@ -334,7 +333,6 @@
       "post": {
         "operationId": "queryUsers",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "user list",
         "x-zitadel-read-only": true,
         "summary": "Query users",
         "description": "Returns the users of a project, paginated with a cursor.\n\n`project_id` names the project to list; without it, the credential's own\nproject is listed.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n",
@@ -418,7 +416,6 @@
       "get": {
         "operationId": "getUser",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "user get",
         "summary": "Get a user by ID",
         "description": "Returns a user by ID, with the attributes its schema defines.\n\nWith `team_id`, the user is returned only while they are an active member\nof that team.\n",
         "tags": [
@@ -486,9 +483,8 @@
       "patch": {
         "operationId": "updateUser",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "user update",
         "summary": "Update a user by ID",
-        "description": "Partially updates a user's schema-defined attributes, and optionally\nmoves the user to another registered schema. The merged result is\nvalidated against the schema before commit. Concurrent writes are\nlast-write-wins.\n\nTo move the user, send `schema` with the `id` of a registered schema, as\n`publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.\n\nTo ask whether a patch would succeed, send it with `\"dry_run\": true`. It takes\nthe same permission and answers the same status and `details` as the real\nrequest, and it changes nothing and emits no `user.updated`. The request\nitself is still recorded as `request.api`, like any other API call. A `200`\nholds for the moment of the check: a unique value that is free then can be\ntaken before the real request, which then answers `409`.\n\n`dry_run` is a body field so that a server from before it refuses the\nrequest as malformed (`400 req.invalid`) instead of applying the patch.\n\nA change to the attribute a sign-in identifies the user by (the one the\nschema designates with `x-identifier`, such as `email`), or a move to a\nschema that designates another, asks more than the editor role\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is\none. A caller who does not answers `403 user.permission_denied`, with\n`details.details.reason` `target_holds_more` when the user holds more. On\nthe reserved platform project only an operator changes another user's\nidentifier (reason `operators_only`), or, on a deployment that names no\noperator, its admins under the same check. A dry run answers the same.\n",
+        "description": "Partially updates a user's schema-defined attributes, and optionally\nmoves the user to another registered schema. The merged result is\nvalidated against the schema before commit. Concurrent writes are\nlast-write-wins.\n\nTo move the user, send `schema` with the `id` of a registered schema, as\n`listSchemas` (`GET /schemas`) lists it.\n\nTo ask whether a patch would succeed, send it with `\"dry_run\": true`. It takes\nthe same permission and answers the same status and `details` as the real\nrequest, and it changes nothing and emits no `user.updated`. The request\nitself is still recorded as `request.api`, like any other API call. A `200`\nholds for the moment of the check: a unique value that is free then can be\ntaken before the real request, which then answers `409`.\n\n`dry_run` is a body field so that a server from before it refuses the\nrequest as malformed (`400 req.invalid`) instead of applying the patch.\n\nA change to the attribute a sign-in identifies the user by (the one the\nschema designates with `x-identifier`, such as `email`), or a move to a\nschema that designates another, asks more than the editor role\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is\none. A caller who does not answers `403 user.permission_denied`, with\n`details.details.reason` `target_holds_more` when the user holds more. On\nthe reserved platform project only an operator changes another user's\nidentifier (reason `operators_only`), or, on a deployment that names no\noperator, its admins under the same check. A dry run answers the same.\n",
         "tags": [
           "Users"
         ],
@@ -587,7 +583,6 @@
       "delete": {
         "operationId": "deleteUser",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "user delete",
         "summary": "Delete a user by ID",
         "description": "Deletes a user, removes them from every team they belong to, and revokes\nevery grant they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `authz.revoked` for each grant on that grant's project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
@@ -2004,7 +1999,6 @@
     "/users/me/personal_access_tokens": {
       "post": {
         "operationId": "createMyPersonalAccessToken",
-        "x-zitadel-cli": "personal-access-token create",
         "x-zitadel-self": true,
         "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
@@ -2100,7 +2094,6 @@
       },
       "get": {
         "operationId": "listMyPersonalAccessTokens",
-        "x-zitadel-cli": "personal-access-token list",
         "x-zitadel-self": true,
         "x-zitadel-agent-note": "Lists the records of the caller's own personal access tokens; it never returns a token.",
         "summary": "List my personal access tokens",
@@ -2181,7 +2174,6 @@
     "/users/me/personal_access_tokens/{personal_access_token_id}": {
       "delete": {
         "operationId": "revokeMyPersonalAccessToken",
-        "x-zitadel-cli": "personal-access-token revoke",
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "x-zitadel-agent-note": "Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.",
@@ -3265,7 +3257,7 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. Set it to `false` to start empty and set the project's own with\n`applyLoginConfig` (`PUT /login_config`).\n",
         "tags": [
           "Projects"
         ],
@@ -3317,7 +3309,6 @@
     "/projects/query": {
       "post": {
         "operationId": "queryProjects",
-        "x-zitadel-cli": "project list",
         "x-zitadel-read-only": true,
         "x-zitadel-secret-only": true,
         "summary": "Query projects",
@@ -3403,7 +3394,6 @@
     "/projects/{project_id}": {
       "get": {
         "operationId": "getProject",
-        "x-zitadel-cli": "project get",
         "summary": "Get a project by ID",
         "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a grant on the project.\n",
         "tags": [
@@ -3462,7 +3452,6 @@
       },
       "patch": {
         "operationId": "updateProject",
-        "x-zitadel-cli": "project update",
         "summary": "Update a project",
         "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
@@ -3653,7 +3642,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
-        "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
+        "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`\nuntil it completes. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
         "tags": [
           "Projects"
         ],
@@ -3731,7 +3720,7 @@
         "operationId": "getProjectClaimStatus",
         "x-zitadel-secret-only": true,
         "summary": "Get the status of a project claim",
-        "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\n`zitadel claim` polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
+        "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\nA client polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
         "tags": [
           "Projects"
         ],
@@ -4037,7 +4026,6 @@
     "/projects/{project_id}/origins": {
       "post": {
         "operationId": "addProjectOrigin",
-        "x-zitadel-cli": "origin add",
         "summary": "Add an origin pattern",
         "description": "Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.\n\nAn origin pattern says which web origins the project accepts. A `primary`\npattern must be an exact URL with no wildcard. A `preview` pattern may\ninclude a single DNS-label wildcard.\n\nWhile the project has no patterns, it admits no origin except a loopback\norigin, so the first pattern you add opens it to the origins that\npattern matches. A new `primary` origin serves the project's login config\nas soon as the call returns; a `preview` origin serves nothing until\nsomething is deployed to it.\n\nAdding a pattern that already exists with the same kind is idempotent and\nanswers `201` with the stored origin. If the pattern exists with the other\nkind, the request is refused with `origin.kind_conflict`: remove it with\n`removeProjectOrigin` (`POST /projects/{project_id}/origins/remove`), then add it again.\n",
         "tags": [
@@ -4088,7 +4076,6 @@
     "/projects/{project_id}/origins/remove": {
       "post": {
         "operationId": "removeProjectOrigin",
-        "x-zitadel-cli": "origin rm",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern",
         "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
@@ -4204,7 +4191,6 @@
       "post": {
         "operationId": "querySessions",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "session list",
         "x-zitadel-read-only": true,
         "summary": "Query sessions",
         "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope and the admin role on the project: each\nsession records the IP and user agent its user signed in from, so a viewer\nor an editor is refused.\n",
@@ -4409,7 +4395,6 @@
       "get": {
         "operationId": "getSession",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "session get",
         "summary": "Get a session by ID",
         "description": "Returns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n\nA session is read by its own user, by an admin of its project and by the\ndeployment's operators. A viewer or an editor of the project is refused.\n",
         "tags": [
@@ -4476,7 +4461,6 @@
       "delete": {
         "operationId": "revokeSession",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "session revoke",
         "summary": "Revoke a session",
         "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
         "tags": [
@@ -4739,7 +4723,6 @@
     "/schemas": {
       "get": {
         "operationId": "listSchemas",
-        "x-zitadel-cli": "schema list",
         "summary": "List schemas",
         "description": "Lists the schemas of a project, newest first, paginated with a cursor.\nFilter by `object_type` or `kind`, and choose which revisions to return\nwith `revisions`.\n\nA schema's `id` is what `createUser` (`POST /users`) takes as `schema`.\n",
         "tags": [
@@ -4834,7 +4817,6 @@
     "/schemas/{schema_id}": {
       "get": {
         "operationId": "getSchema",
-        "x-zitadel-cli": "schema get",
         "summary": "Get a schema by ID",
         "description": "Returns a schema by ID. A schema ID identifies one immutable revision, so\nthis returns exactly that revision. To find the current revision of an\nobject type, call `listSchemas` (`GET /schemas`) with `revisions=latest`.\n\nSchema IDs are unique within a project, not across projects (the seeded\ndefault schema carries the same `$id` in every project). A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n",
         "tags": [
@@ -4881,7 +4863,6 @@
     "/flow_definitions": {
       "get": {
         "operationId": "listFlowDefinitions",
-        "x-zitadel-cli": "flow-definition list",
         "summary": "List flow definitions",
         "description": "Lists the project's flow definitions with their configurations, newest by\ncreation time first. A flow definition sets which step of a sign-in\nrenders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\ntakes. Filter by `name` to list the revisions of one flow.\n",
         "tags": [
@@ -4991,9 +4972,8 @@
     "/flow_definitions/{flow_definition_id}": {
       "get": {
         "operationId": "getFlowDefinition",
-        "x-zitadel-cli": "flow-definition get",
         "summary": "Get a flow definition by ID",
-        "description": "Returns one flow definition revision. Pass the `id` that\n`publishFlowDefinition` (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.\n",
+        "description": "Returns one flow definition revision. Pass the `id` that\n`listFlowDefinitions` (`GET /flow_definitions`) returns.\n",
         "tags": [
           "Flow Definitions"
         ],
@@ -5032,7 +5012,6 @@
     "/teams": {
       "post": {
         "operationId": "createTeam",
-        "x-zitadel-cli": "team create",
         "summary": "Create a team",
         "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet.\n",
         "tags": [
@@ -5143,7 +5122,6 @@
     "/teams/query": {
       "post": {
         "operationId": "queryTeams",
-        "x-zitadel-cli": "team list",
         "x-zitadel-read-only": true,
         "summary": "Query teams",
         "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage. `project_id` names the project to list; without it, the credential's\nown project is listed.\n",
@@ -5246,7 +5224,6 @@
     "/teams/{team_id}": {
       "get": {
         "operationId": "getTeam",
-        "x-zitadel-cli": "team get",
         "summary": "Get a team by ID",
         "description": "Returns a team, a group of users inside a project, by ID.\n\nA deactivated team is still returned, with status `deactivated`.\n",
         "tags": [
@@ -5305,7 +5282,6 @@
       },
       "delete": {
         "operationId": "deactivateTeam",
-        "x-zitadel-cli": "team deactivate",
         "summary": "Deactivate a team",
         "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
@@ -5374,7 +5350,6 @@
       },
       "patch": {
         "operationId": "updateTeam",
-        "x-zitadel-cli": "team update",
         "summary": "Update a team",
         "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name.\n",
         "tags": [
@@ -5476,7 +5451,6 @@
     "/teams/{team_id}/connection": {
       "get": {
         "operationId": "getTeamConnection",
-        "x-zitadel-cli": "team connection get",
         "summary": "Get a team's connection",
         "description": "Returns the team's own OIDC sign-in, without its client secret, and the\nredirect URIs to register at the provider.\n\nA team without one answers `404 team.connection_not_found`.\n",
         "tags": [
@@ -5545,7 +5519,6 @@
       },
       "put": {
         "operationId": "setTeamConnection",
-        "x-zitadel-cli": "team connection set",
         "x-zitadel-takes-secret": true,
         "x-zitadel-agent-note": "Connects a business customer's OIDC provider (Okta, Entra, Google) to its team at runtime; no login config change. Register the answer's redirect_uris at the provider. Read skill://zitadel-team-sso/SKILL.md first.",
         "summary": "Set a team's connection",
@@ -5663,7 +5636,6 @@
     "/teams/{team_id}/trusted_issuer": {
       "get": {
         "operationId": "getTeamTrustedIssuer",
-        "x-zitadel-cli": "team trusted-issuer get",
         "x-zitadel-read-only": true,
         "summary": "Get a team's trusted issuer",
         "description": "Returns the issuer of identity assertions the team trusts.\n\nA team without one answers `404 team.trusted_issuer_not_found`.\n",
@@ -5733,7 +5705,6 @@
       },
       "put": {
         "operationId": "setTeamTrustedIssuer",
-        "x-zitadel-cli": "team trusted-issuer set",
         "x-zitadel-agent-note": "Lets a business customer's agent platform (Claude's Claude-issued Enterprise Managed Auth) reach the project's APIs for the team's members, with no sign-in connection. Give the answer's tenant_id to the customer's admin. Read skill://zitadel-team-sso/SKILL.md first.",
         "summary": "Set a team's trusted issuer",
         "description": "Trusts an issuer of identity assertions for the team, such as a Claude\norganization's `https://identity.anthropic.com/issuers/<id>`. An agent\nof that issuer, a client the API admits as third party, then gets\ntokens for the team's members by the JWT bearer grant (ID-JAG) at the\nproject's token endpoint, with no consent screen and no refresh token.\nThe member is the one active member of the team whose `email`, a\nunique claim, equals the assertion's `email`, case ignored; nobody is\never created.\n\nOne per team. An issuer is trusted once in a project: one another\nteam trusts, or a team connection's issuer, answers\n`409 team.trusted_issuer_taken`. Turning it off, or replacing it,\nrevokes the active delegations granted on its assertions (reason\n`issuer_disabled`).\n\nIt lets people in, so the caller needs to write identity providers on\nthe team's project (`idp.write`).\n",
@@ -5843,7 +5814,6 @@
     "/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
-        "x-zitadel-cli": "team member add",
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -5944,7 +5914,6 @@
     "/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deleteTeamMembership",
-        "x-zitadel-cli": "team member rm",
         "summary": "Delete a team membership",
         "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
@@ -6132,7 +6101,6 @@
     "/branding": {
       "get": {
         "operationId": "listBranding",
-        "x-zitadel-cli": "branding list",
         "summary": "List branding revisions",
         "description": "Lists a project's branding revisions, newest first, paginated with a cursor.\nThe first entry of the first page is the newest revision.\n\nEvery publish adds a revision, so the list grows without bound. Pass\n`next_page_token` back as `page_token` to read the next page.\n\nThe `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and\nthat a release pins for `kind: branding`.\n",
         "tags": [
@@ -6208,9 +6176,8 @@
     "/branding/{branding_id}": {
       "get": {
         "operationId": "getBranding",
-        "x-zitadel-cli": "branding get",
         "summary": "Get a branding revision by ID",
-        "description": "Returns one branding revision, including its stored configuration. Pass the\n`id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.\n",
+        "description": "Returns one branding revision, including its stored configuration. Pass the\n`id` that `listBranding` (`GET /branding`) returns.\n",
         "tags": [
           "Branding"
         ],
@@ -6260,7 +6227,7 @@
       "get": {
         "operationId": "getOAuthSettings",
         "summary": "Get an OAuth settings revision by ID",
-        "description": "Returns one OAuth settings revision, including its stored settings. Pass\nthe `revision_id` of the `kind: oauth` pointer on a release, which\n`buildRelease` (`POST /releases/build`) and `getRelease`\n(`GET /releases/{release_id}`) return.\n\nA release is the only writer of OAuth settings, so there is no operation\nthat publishes a revision on its own: put `oauth` in the bundle that\n`buildRelease` takes.\n",
+        "description": "Returns one OAuth settings revision, including its stored settings. Pass\nthe `revision_id` of the OAuth settings that `getLoginConfig`\n(`GET /login_config`) returns.\n\nThe login config is the only writer of OAuth settings: set `oauth` with\n`applyLoginConfig` (`PUT /login_config`).\n",
         "tags": [
           "OAuth Settings"
         ],
@@ -6309,7 +6276,6 @@
     "/idps/query": {
       "post": {
         "operationId": "queryIdps",
-        "x-zitadel-cli": "idp list",
         "x-zitadel-read-only": true,
         "summary": "Query identity providers",
         "description": "Returns the identity providers of a project, external sign-ins such as\nGoogle, paginated with a cursor. Each identity provider appears once, with\nits newest revision.\n",
@@ -6556,7 +6522,6 @@
     "/idps/{idp_id}": {
       "get": {
         "operationId": "getIdp",
-        "x-zitadel-cli": "idp get",
         "summary": "Get an identity provider by ID",
         "description": "Returns an identity provider, an external sign-in such as Google, by ID at\nits newest revision. `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists\nevery revision of it.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
@@ -6964,10 +6929,9 @@
     "/applications/query": {
       "post": {
         "operationId": "queryApplications",
-        "x-zitadel-cli": "application list",
         "x-zitadel-read-only": true,
         "summary": "Query applications",
-        "description": "Returns the applications of a project, paginated with a cursor. Each\napplication appears once, at its newest revision, with each client's\n`client_id` in `definition`.\n\nThe list holds both the applications a release declares and the ones\nregistered through `publishApplication` (`POST /applications`). An entry\nwith `declared: true` comes from a release: to change it, edit its file\nunder `.zitadel/applications/` and deploy. An entry with\n`declared: false` is registered: to change it, call `publishApplication`.\n\nIt never returns a client secret. A registered client's secret is only\nin the response of the `publishApplication` call that creates the client.\nA declared client's `secret` is the `${{ NAME }}` reference from its\nfile, which names the variable holding the secret.\n",
+        "description": "Returns the applications of a project, paginated with a cursor. Each\napplication appears once, at its newest revision, with each client's\n`client_id` in `definition`.\n\nAn entry with `declared: true` comes from the login config: to change\nit, set it with `applyLoginConfig` (`PUT /login_config`).\n\nIt never returns a client secret. A declared client's `secret` is the\n`${{ NAME }}` reference the login config holds, which names the secret\nvariable holding the secret.\n",
         "tags": [
           "Applications"
         ],
@@ -7178,9 +7142,8 @@
     "/applications/{application_id}": {
       "get": {
         "operationId": "getApplication",
-        "x-zitadel-cli": "application get",
         "summary": "Get an application by ID",
-        "description": "Returns an application that authenticates its users via Zitadel, by ID\nat its newest revision, with each client's `client_id` in `definition`. It\nnever returns a client secret: `publishApplication` (`POST /applications`)\nshows one once, when it creates the client.\n\nThe lookup is scoped to the project in `project_id`.\n",
+        "description": "Returns an application that authenticates its users via Zitadel, by ID\nat its newest revision, with each client's `client_id` in `definition`. It\nnever returns a client secret: a confidential client's secret is a secret\nvariable the login config names.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
           "Applications"
         ],
@@ -7521,7 +7484,6 @@
     "/policies": {
       "get": {
         "operationId": "listPolicies",
-        "x-zitadel-cli": "policy list",
         "summary": "List policies",
         "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The list is ordered by `created_at` (first publish) and then\n`id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
@@ -7733,9 +7695,8 @@
     "/policies/{policy_id}": {
       "get": {
         "operationId": "getPolicy",
-        "x-zitadel-cli": "policy get",
         "summary": "Get a policy by ID",
-        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. Pass the `id` that `listPolicies` (`GET /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -7778,7 +7739,7 @@
       "get": {
         "operationId": "listPolicyRevisions",
         "summary": "List the revisions of a policy",
-        "description": "Lists every revision of one policy, newest first, one page at a time. The\norder is fixed, so there is no `sorting`.\n\nEach publish of a policy adds a revision. Pass the policy `id` that\n`listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Lists every revision of one policy, newest first, one page at a time. The\norder is fixed, so there is no `sorting`.\n\nEach publish of a policy adds a revision. Pass the policy `id` that\n`listPolicies` (`GET /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -7827,7 +7788,7 @@
       "get": {
         "operationId": "getPolicyRevision",
         "summary": "Get a policy revision by ID",
-        "description": "Returns one revision of a policy, the newest or an older one.\n\nPass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions` (`GET /policies/{policy_id}/revisions`)\nreturns.\n\nThe lookup is scoped to the project in `project_id`: a revision of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Returns one revision of a policy, the newest or an older one.\n\nPass the `revision_id` that `listPolicyRevisions` (`GET /policies/{policy_id}/revisions`)\nreturns.\n\nThe lookup is scoped to the project in `project_id`: a revision of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -8042,7 +8003,6 @@
     "/grants": {
       "post": {
         "operationId": "createGrant",
-        "x-zitadel-cli": "grant create",
         "summary": "Create a grant",
         "description": "Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the grant ID that\n`getGrant` (`GET /grants/{grant_id}`) and `deleteGrant` (`DELETE /grants/{grant_id}`) take. Owning-team (`project.team`) grants are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked grant with the same principal and relation holds that binding\neven after `expires_at`. Revoke it with `deleteGrant` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the grant already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nGranting the session caller's own user is `grant.invalid` on either user\nlocator. A `201` grant names its user or team by ID only: read it back\nwith `getGrant` for the identifier and display name. A `202` returns no\ngrant ID: find the grant with `queryGrants` (`POST /grants/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -8156,7 +8116,6 @@
     "/grants/query": {
       "post": {
         "operationId": "queryGrants",
-        "x-zitadel-cli": "grant list",
         "x-zitadel-read-only": true,
         "summary": "Query grants",
         "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role, or make them an approver for an API. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
@@ -8239,7 +8198,6 @@
     "/grants/{grant_id}": {
       "get": {
         "operationId": "getGrant",
-        "x-zitadel-cli": "grant get",
         "summary": "Get a grant by ID",
         "description": "Returns a grant by ID, when this API manages it and it has not been revoked.\n\nThis API manages grants that bind a user or team to the viewer, editor or\nadmin role. An expired grant is still returned, so you can revoke it with\n`deleteGrant` (`DELETE /grants/{grant_id}`) before you grant the same binding again. Authorization still\nignores expired grants. Send `project_id` as well as the grant ID.\nMisses, revoked grants, project-secret setup rows (`sk_proj`), owning-team\n(`relation=team`) rows and grants of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -8324,7 +8282,6 @@
       },
       "delete": {
         "operationId": "deleteGrant",
-        "x-zitadel-cli": "grant delete",
         "summary": "Delete a grant",
         "description": "Revokes a grant this API manages and emits `authz.revoked`.\n\nA revoked grant cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team grants return `404`. Expired grants can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -8814,7 +8771,6 @@
     "/invitations": {
       "post": {
         "operationId": "createInvitation",
-        "x-zitadel-cli": "invitation create",
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
         "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
@@ -8961,7 +8917,6 @@
       },
       "get": {
         "operationId": "listInvitations",
-        "x-zitadel-cli": "invitation list",
         "summary": "List invitations",
         "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /grants`).\n",
         "tags": [
@@ -9363,7 +9318,6 @@
     "/invitations/{invitation_id}": {
       "get": {
         "operationId": "getInvitation",
-        "x-zitadel-cli": "invitation get",
         "summary": "Get an invitation",
         "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createGrant` (`POST /grants`).\n",
         "tags": [
@@ -9435,7 +9389,6 @@
       },
       "delete": {
         "operationId": "cancelInvitation",
-        "x-zitadel-cli": "invitation cancel",
         "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
         "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
@@ -9724,7 +9677,6 @@
     "/events": {
       "get": {
         "operationId": "listEvents",
-        "x-zitadel-cli": "event list",
         "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
         "summary": "List events",
         "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
@@ -9991,7 +9943,6 @@
     "/events/{event_id}": {
       "get": {
         "operationId": "getEvent",
-        "x-zitadel-cli": "event get",
         "summary": "Get an event by ID",
         "description": "Returns one event of a project by its ID. Requires `events.read`.\n\nPass the `id` of an event that `listEvents` (`GET /events`) returns, with its\n`project_id`. An unknown ID and the ID of another project's event both\nanswer `404`.\n\nA project that is not claimed yet also answers `404`: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n",
         "tags": [
@@ -10065,7 +10016,6 @@
     "/variables": {
       "get": {
         "operationId": "listVariables",
-        "x-zitadel-cli": "variable list",
         "summary": "List a project's variables",
         "description": "Returns the project's variables, keyed by name, each with its value for\neach kind: `primary` for primary origins and `preview` for preview URLs.\nWith `kind`, only that kind's values are returned.\n\nSecret values are not returned. A secret appears as `{\"secret\": true}`,\nwhich says a value is held without disclosing it.\n",
         "tags": [
@@ -10108,7 +10058,6 @@
       "patch": {
         "operationId": "setVariables",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-cli": "variable set",
         "x-zitadel-takes-secret": true,
         "summary": "Set a project's variables",
         "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. A plain value\nreaches the login config with its next change; a secret is read where a\nrequest uses it, so a new secret value applies at once.\n\nA secret the live login config names as a client secret cannot be removed,\nemptied or made plain here: that answers `409` with `var.in_use`, whose\ndetails list the names and the clients that name them. Apply a login\nconfig without the reference first.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
@@ -10174,7 +10123,6 @@
     "/variables/{variable_name}": {
       "get": {
         "operationId": "getVariable",
-        "x-zitadel-cli": "variable get",
         "summary": "Get a variable by name",
         "description": "Returns one variable by name, with its value for each kind. A variable\nholds a value per kind: `primary` for primary origins and `preview` for\npreview URLs.\n\nPass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists\nit. A name with no value for the requested kind answers `var.not_found`;\nset it with `setVariables` (`PATCH /variables`). A secret reads back as `{\"secret\": true}`.\n",
         "tags": [
@@ -10219,7 +10167,6 @@
       },
       "delete": {
         "operationId": "deleteVariable",
-        "x-zitadel-cli": "variable rm",
         "summary": "Delete a variable by name",
         "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Each kind removed records a `variable.removed` event.\n\nA secret the live login config names as a client secret cannot be\ndeleted: that answers `409` with `var.in_use`, whose details list the\nnames and the clients that name them. Apply a login config without the\nreference first.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
         "tags": [
@@ -10317,7 +10264,7 @@
       "post": {
         "operationId": "applicationCreated",
         "summary": "application.created",
-        "description": "An application was created, through the API or by the release build that\nfirst declared it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "An application was created by the login config change that first\ndeclared it.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -10346,7 +10293,7 @@
       "post": {
         "operationId": "applicationUpdated",
         "summary": "application.updated",
-        "description": "An application was revised, through the API or by a release build. The\npayload holds the new revision, the name when it changed, and the\nclients the revision added.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "An application was revised by a login config change. The payload holds\nthe new revision, the name when it changed, and the clients the revision\nadded.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -10375,7 +10322,7 @@
       "post": {
         "operationId": "applicationClientSecretRotated",
         "summary": "application.client_secret.rotated",
-        "description": "A client's secret was replaced: by `rotateApplicationClientSecret`\n(`POST /applications/{application_id}/client_secret/rotate`), or by a\nretry of `publishApplication` (`POST /applications`) with the same\n`Idempotency-Key`, which replaces the secrets of the clients the first\nrequest created. The payload holds those clients, the application's\nnewest revision and when the secrets they held before stop working; the\nevent's actor is who replaced them.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A client's secret was replaced by `rotateApplicationClientSecret` (`POST\n/applications/{application_id}/client_secret/rotate`). The payload holds\nthe clients, the application's newest revision and when the secrets they\nheld before stop working; the event's actor is who replaced them.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -11245,7 +11192,7 @@
       "post": {
         "operationId": "deploymentCreated",
         "summary": "deployment.created",
-        "description": "A release was deployed, or a deployment rolled back. One event per\ndeployment, however many targets it has. A deployment makes a release\nlive on a set of origins.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A login config version went live on the project's origins:\n`applyLoginConfig` applied it, or `undoLoginConfig` went back to it. One\nevent per change.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -11943,7 +11890,7 @@
       "post": {
         "operationId": "releaseCreated",
         "summary": "release.created",
-        "description": "A release was created. A [release](/docs/concepts/repo-config) is an\nimmutable build of the project's configuration, which a deployment makes\nlive.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A login config version was recorded: `applyLoginConfig` and\n`undoLoginConfig` store each version as a release, the immutable set of\nrevisions it pins ([Change how users sign\nin](/docs/guides/login-config)).\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -12770,7 +12717,7 @@
           "schema": {
             "type": "string",
             "minLength": 1,
-            "description": "The ID of the schema that defines the content of `attributes`: the `id`\nthat `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A default schema is\nprovided.\n"
+            "description": "The ID of the schema that defines the content of `attributes`: the `id`\nthat `listSchemas` (`GET /schemas`) lists. A default schema is\nprovided.\n"
           },
           "attributes": {
             "type": "object",
@@ -13146,7 +13093,7 @@
           },
           "schema": {
             "type": "string",
-            "description": "The ID of the schema that defines the content of `attributes`.\n`getSchema` (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.\n"
+            "description": "The ID of the schema that defines the content of `attributes`.\n`getSchema` (`GET /schemas/{schema_id}`) returns it, and `applyLoginConfig` (`PUT /login_config`) sets one.\n"
           },
           "attributes": {
             "$ref": "#/components/schemas/user-attributes"
@@ -13394,7 +13341,7 @@
           "schema": {
             "type": "string",
             "minLength": 1,
-            "description": "The ID of the schema the user follows after this patch: the `id` that\n`publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. Omit it to keep the\ncurrent schema. The schema must already be registered and be a revision\nof the user's current schema.\n"
+            "description": "The ID of the schema the user follows after this patch: the `id` that\n`listSchemas` (`GET /schemas`) lists. Omit it to keep the\ncurrent schema. The schema must already be registered and be a revision\nof the user's current schema.\n"
           },
           "dry_run": {
             "type": "boolean",
@@ -14669,7 +14616,7 @@
                 "corp_idp"
               ]
             },
-            "description": "Slugs of the project's identity providers (external sign-ins such as Google) that users of this schema can sign in with. Each entry must match the `slug` of a connection document under `.zitadel/idps/`; an identity provider existing does not by itself make it available here."
+            "description": "Slugs of the project's identity providers (external sign-ins such as Google) that users of this schema can sign in with. Each entry must match the `slug` of an identity provider in the login config's `idps`; an identity provider existing does not by itself make it available here."
           }
         },
         "if": {
@@ -16495,12 +16442,12 @@
       "branding": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The branding of the login: logo, theme colors, typography, shape and\ntemplate. It has one shape in two places: the request body of\n`publishBranding` (`POST /branding`), which publishes it as a new immutable\nrevision, and a read-only copy on flow responses, which carries the\nrevision the request's release pins. Locally it is the `.zitadel/branding/` descriptor\nthat `zitadel deploy` publishes.\n\nEvery field is optional. An omitted key uses Zitadel's default, so a\nrevision carrying one color is as valid as one carrying the whole object.\n",
+        "description": "The branding of the login: logo, theme colors, typography, shape and\ntemplate. It has one shape in two places: the request body of\nthe `branding` entry of the login config that `applyLoginConfig`\n(`PUT /login_config`) sets, which stores it as a new immutable revision, and\na read-only copy on flow responses, which carries the revision the live\nlogin config pins.\n\nEvery field is optional. An omitted key uses Zitadel's default, so a\nrevision carrying one color is as valid as one carrying the whole object.\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "type": "string",
-            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The CLI strips it before upload;\nthe platform ignores it.\n"
+            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The server ignores it.\n"
           },
           "layout": {
             "type": "string",
@@ -16508,7 +16455,7 @@
               "centered",
               "split"
             ],
-            "description": "The layout preset the revision declares, `centered` or `split`. It is\nvalidated on publish and handed to the template as `branding.layout`.\nThe bundled default template does not read it, so changing it alone\nchanges nothing on screen. It is not an appearance control, and not a\ndesign catalog.\n\nTo switch designs, run `zitadel branding eject --design <name>` instead\nof editing this field. The ejectable designs (`centered`, `minimal`) ship\nas templates and both carry `centered`. `split` appears on revisions\npublished from the earlier split designs.\n",
+            "description": "The layout preset the revision declares, `centered` or `split`. It is\nvalidated on publish and handed to the template as `branding.layout`.\nThe bundled default template does not read it, so changing it alone\nchanges nothing on screen. It is not an appearance control, and not a\ndesign catalog.\n\nTo switch designs, set `liquid_template` to another starter design\ninstead of editing this field. The starter designs (`centered`,\n`minimal`) ship as templates in `@zitadel/config` and both carry\n`centered`. `split` appears on revisions stored from the earlier split\ndesigns.\n",
             "default": "centered"
           },
           "liquid_template": {
@@ -17486,7 +17433,7 @@
           "seed_defaults": {
             "type": "boolean",
             "default": true,
-            "description": "Whether the server creates a default user schema and flow for the project.\nCLI-managed projects set this to `false` and upload their local `.zitadel/`\nfiles through the schema and flow APIs.\n"
+            "description": "Whether the server creates a default user schema and flow for the project.\nSet it to `false` to start empty and set the project's own with\n`applyLoginConfig` (`PUT /login_config`).\n"
           }
         }
       },
@@ -19642,7 +19589,7 @@
           },
           "sso_providers": {
             "type": "array",
-            "description": "Slugs of the identity providers (external sign-ins such as Google) this\nstep offers, in display order. Each names the `slug` of a connection\ndocument under `.zitadel/idps/`; the document carries the display name\nand template, so a rename there reaches every step without editing the\nflow. The rendered step the client receives carries the resolved\n`{id, name, template}` objects instead. A step offers at most 20\nproviders.\n",
+            "description": "Slugs of the identity providers (external sign-ins such as Google) this\nstep offers, in display order. Each names the `slug` of an identity\nprovider in the login config's `idps`; the connection carries the display name\nand template, so a rename there reaches every step without editing the\nflow. The rendered step the client receives carries the resolved\n`{id, name, template}` objects instead. A step offers at most 20\nproviders.\n",
             "uniqueItems": true,
             "maxItems": 20,
             "items": {
@@ -19680,7 +19627,7 @@
           },
           "transitions": {
             "type": "object",
-            "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. `zitadel deploy` also requires `sso_user_not_found` and\n`user_already_exists` on a step that offers a provider that creates\nusers, since a provider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
+            "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. Give a step that offers a provider that creates users\n`sso_user_not_found` and `user_already_exists` as well, since a\nprovider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
             "additionalProperties": {
               "type": "object",
               "description": "Where the flow goes: a step (`target`), or the entry step of another\npurpose (`purpose`). Set at least one of them.\n",
@@ -19781,12 +19728,12 @@
           "purposes",
           "steps"
         ],
-        "description": "A flow definition is the configuration of one flow: the sequence of screens\nthe login component (`<zitadel-login>`) walks a user through to sign in,\nregister, recover access or similar. Each screen is a step. A step collects\nfields (inputs taken from properties of the user schema), offers actions\n(what the user can do, such as submit the form or follow a link) and may\nrequire gates (security checks, such as a captcha, that must pass before the\nserver accepts the submission). Transitions say which step follows each\naction.\n\nThe definition is server-side configuration and is never sent to the\nfrontend. The server evaluates it and returns the current step, with its\nfields, actions and gates, to the client.\n\nAdministrators create flow definitions, either as `.zitadel/flows/` files\nthat `zitadel deploy` publishes or through the API, and they are stored in\nthe project/team configuration hierarchy. The server selects the matching\ndefinition from the purpose and audience when a flow starts with\n`createFlow` (`POST /flows`).\n",
+        "description": "A flow definition is the configuration of one flow: the sequence of screens\nthe login component (`<zitadel-login>`) walks a user through to sign in,\nregister, recover access or similar. Each screen is a step. A step collects\nfields (inputs taken from properties of the user schema), offers actions\n(what the user can do, such as submit the form or follow a link) and may\nrequire gates (security checks, such as a captcha, that must pass before the\nserver accepts the submission). Transitions say which step follows each\naction.\n\nThe definition is server-side configuration and is never sent to the\nfrontend. The server evaluates it and returns the current step, with its\nfields, actions and gates, to the client.\n\nFlow definitions are part of a project's login config, which\n`applyLoginConfig` (`PUT /login_config`) sets, and they are stored in\nthe project/team configuration hierarchy. The server selects the matching\ndefinition from the purpose and audience when a flow starts with\n`createFlow` (`POST /flows`).\n",
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "type": "string",
-            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The CLI strips it before upload;\nthe platform ignores it.\n"
+            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The server ignores it.\n"
           },
           "name": {
             "type": "string",
@@ -19800,7 +19747,7 @@
           },
           "user_schema": {
             "type": "string",
-            "description": "The user schema this flow operates on, named by its `objectType`. The\nflow runs against the revision of that schema its release pins, so\npublishing a schema revision needs no change to the flow. A schema ID\nas `publishSchema` (`POST /schemas`) returns it is also accepted and is stored as that\nschema's `objectType`; reading the definition back returns the\n`objectType`. A value naming no schema of the project is refused with\n`flowdef.invalid`; use the `objectType` of a schema that `listSchemas` (`GET /schemas`)\nreturns. Step `fields` reference properties defined in the resolved\nschema; the server resolves field types, validation, and implicit\noutcomes from schema annotations at runtime.\n",
+            "description": "The user schema this flow operates on, named by its `objectType`. The\nflow runs against the revision of that schema the login config pins, so\na new schema revision needs no change to the flow. A schema ID\nas `listSchemas` (`GET /schemas`) lists it is also accepted and is stored as that\nschema's `objectType`; reading the definition back returns the\n`objectType`. A value naming no schema of the project is refused with\n`flowdef.invalid`; use the `objectType` of a schema that `listSchemas` (`GET /schemas`)\nreturns. Step `fields` reference properties defined in the resolved\nschema; the server resolves field types, validation, and implicit\noutcomes from schema annotations at runtime.\n",
             "example": "human-user"
           },
           "purposes": {
@@ -20974,7 +20921,7 @@
       },
       "branding-revision-response": {
         "type": "object",
-        "description": "A stored branding revision. `branding` echoes the canonical stored\nconfiguration, so a client such as the CLI can reconcile local files with\nthe server's stored state.\n",
+        "description": "A stored branding revision. `branding` echoes the canonical stored\nconfiguration, so a client can compare what it applied with the server's\nstored state.\n",
         "required": [
           "id",
           "created_at",
@@ -21038,7 +20985,7 @@
       "oauth-settings": {
         "x-meta-schema": true,
         "type": "object",
-        "description": "The OAuth settings of a project: whether the project's OAuth authorization\nserver answers. It has one shape in two places: the `oauth` resource of the\nbundle `buildRelease` (`POST /releases/build`) takes, which publishes it as\na new immutable revision, and the read-only revision\n`getOAuthSettings` (`GET /oauth_settings/{oauth_settings_id}`)\nreturns. Locally it is the `.zitadel/oauth/` descriptor that\n`zitadel deploy` publishes with the rest of the bundle.\n\nA release is the only writer: there is no operation that publishes OAuth\nsettings on their own. A release without `oauth` leaves the authorization\nserver off.\n",
+        "description": "The OAuth settings of a project: whether the project's OAuth authorization\nserver answers. It has one shape in two places: the `oauth` entry of the\nlogin config that `applyLoginConfig` (`PUT /login_config`) sets, which\nstores it as a new immutable revision, and the read-only revision\n`getOAuthSettings` (`GET /oauth_settings/{oauth_settings_id}`)\nreturns.\n\nThe login config is the only writer: there is no operation that sets OAuth\nsettings on their own. A login config without `oauth` leaves the\nauthorization server off.\n",
         "additionalProperties": false,
         "required": [
           "enabled"
@@ -21046,7 +20993,7 @@
         "properties": {
           "$schema": {
             "type": "string",
-            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The CLI strips it before upload;\nthe platform ignores it.\n"
+            "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The server ignores it.\n"
           },
           "enabled": {
             "type": "boolean",
@@ -21057,7 +21004,7 @@
       },
       "oauth-settings-revision-response": {
         "type": "object",
-        "description": "A stored OAuth settings revision. `oauth` echoes the canonical stored\nsettings, so a client such as the CLI can reconcile local files with the\nserver's stored state.\n",
+        "description": "A stored OAuth settings revision. `oauth` echoes the canonical stored\nsettings, so a client can compare what it applied with the server's stored\nstate.\n",
         "required": [
           "id",
           "created_at",
@@ -21169,7 +21116,7 @@
           "$schema": {
             "type": "string",
             "minLength": 1,
-            "description": "Editor affordance: path or URL of this schema so editors validate and autocomplete the file (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform."
+            "description": "Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored by the platform."
           },
           "slug": {
             "type": "string",
@@ -21617,7 +21564,7 @@
             "x-zitadel-pattern-message": "must be letters, digits, or _ . ~ @ -",
             "minLength": 1,
             "maxLength": 255,
-            "description": "The `client_id` the client presents. Leave it out and the server\ngenerates one the first time the client is written and fills it into\nthe stored document. Set it to keep an id the client already has: one\na Zitadel v4 issued (`<id>@<project>`), or one the CLI generated before\nany deploy. Once set, the id never changes: a later revision may leave it\nout, but may not provide a different one. No two clients in the project\nshare an id, and an id is never reused once a client has held it. A\nnew client may not supply an id that starts with `client_` or `dcr_`:\nthose prefixes mark ids the server generates. A server-generated id\nsent back unchanged in a revision is accepted. A client declared in a\nrelease must set it.\n",
+            "description": "The `client_id` the client presents. Leave it out and the server\ngenerates one the first time the client is written and fills it into\nthe stored document. Set it to keep an id the client already has: one\na Zitadel v4 issued (`<id>@<project>`). Once set, the id never changes: a later revision may leave it\nout, but may not provide a different one. No two clients in the project\nshare an id, and an id is never reused once a client has held it. A\nnew client may not supply an id that starts with `client_` or `dcr_`:\nthose prefixes mark ids the server generates. A server-generated id\nsent back unchanged in a revision is accepted. A client declared in a\nrelease must set it.\n",
             "examples": [
               "289374592837459283@shop"
             ]
@@ -21931,7 +21878,7 @@
       "application": {
         "x-meta-schema": true,
         "title": "Application",
-        "description": "An application that authenticates its users via Zitadel, with its OAuth\nclients. The document is a `.zitadel/applications/<slug>.json` file, which\na release declares, or the `application` field of the `publishApplication`\n(`POST /applications`) body, which registers it.\n",
+        "description": "An application that authenticates its users via Zitadel, with its OAuth\nclients, as the `applications` entry of the login config that\n`applyLoginConfig` (`PUT /login_config`) sets declares it.\n",
         "type": "object",
         "required": [
           "slug",
@@ -22012,7 +21959,7 @@
           },
           "declared": {
             "type": "boolean",
-            "description": "True when a release declares the application, from a file under\n`.zitadel/applications/`, and only a deploy revises it. False when it\nwas registered through `publishApplication` (`POST /applications`).\n",
+            "description": "True when the login config declares the application, so only\n`applyLoginConfig` revises it. False for an application registered\nbefore the login config declared applications.\n",
             "example": false
           },
           "created_at": {
@@ -22085,7 +22032,7 @@
         }
       },
       "app-declared": {
-        "description": "Application: declared in a release, so only a deploy revises it\n\nError code: app.declared\n",
+        "description": "Application: declared in the login config, so only applyLoginConfig revises it\n\nError code: app.declared\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -22937,13 +22884,13 @@
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
-        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, and one that never turned on its\nOAuth authorization server omits `oauth`. `branding` and `oauth` are\nsingle objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "description": "The resources of a project's login config, grouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this set. Failing that, it resolves to the\nlive login config's resource of that kind and handle, which the new version\nthen pins as well. A handle that neither holds refuses the change, naming\nthe pointer and the handle.\n\nA handle names one resource of its kind in a set. The server refuses the\nchange with `rel.invalid`, with an entry for each such resource, when the\nset holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty. `branding` and `oauth`\nare single objects, because a project has one of each. The login config\npins at most 50 resources, which counts the resources the set carries plus\nthose resolved from the live login config. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
         "additionalProperties": false,
         "properties": {
           "schemas": {
             "type": "array",
             "maxItems": 50,
-            "description": "User schemas, one per `.zitadel/schemas/*.json`, in either form\n`POST /schemas` takes.\n\nAn inline `user-schema` must not declare `$id`: a schema's `$id` is\nits revision's identity, so a changed schema under the same `$id`\ncould never become a new revision. Such a schema gets a `rel.invalid`\nentry.\n\nA `schema-url` entry's handle is the `objectType` of the document the\nURL serves. Its revision is identified by the URL, so the release\nreuses the project's revision for a URL the project already holds and\nfetches the document only for a URL it does not.\n",
+            "description": "User schemas, each an inline `user-schema` or a `schema-url`.\n\nAn inline `user-schema` must not declare `$id`: a schema's `$id` is\nits revision's identity, so a changed schema under the same `$id`\ncould never become a new revision. Such a schema gets a `rel.invalid`\nentry.\n\nA `schema-url` entry's handle is the `objectType` of the document the\nURL serves. Its revision is identified by the URL, so the change\nreuses the project's revision for a URL the project already holds and\nfetches the document only for a URL it does not.\n",
             "items": {
               "oneOf": [
                 {
@@ -22965,7 +22912,7 @@
           "flow_definitions": {
             "type": "array",
             "maxItems": 50,
-            "description": "Flow definitions, one per `.zitadel/flows/*.json`.",
+            "description": "Flow definitions, each named by its `name`.",
             "items": {
               "$ref": "#/components/schemas/flow-definition"
             }
@@ -22973,7 +22920,7 @@
           "idps": {
             "type": "array",
             "maxItems": 50,
-            "description": "IdP connections, one per `.zitadel/idps/<slug>.json`, each the\nconnection document `POST /idps` takes as `idp`. Secrets appear only\nas `${{ NAME }}` references to variables, never as values, so a bundle\ncarries no credentials.\n",
+            "description": "IdP connections, each named by its `slug`. Secrets appear only as\n`${{ NAME }}` references to secret variables (`setVariables`), never as\nvalues, so a login config carries no credentials.\n",
             "items": {
               "$ref": "#/components/schemas/idp-connection"
             }
@@ -22981,7 +22928,7 @@
           "applications": {
             "type": "array",
             "maxItems": 50,
-            "description": "Declared applications, one per `.zitadel/applications/<slug>.json`,\neach the document `POST /applications` takes as `application`. The\nhandle is `slug`. A release is the only writer of a declared\napplication: the build refuses a slug an application registered\nthrough `POST /applications` holds, with an `app.registered` entry.\n\nA declared application differs from a registered one in three ways,\neach refused with an `app.invalid` entry naming the setting:\n- every client sets its `client_id`, so the id is known before any\n  deploy;\n- every confidential client names its secret as a `${{ NAME }}`\n  reference to a variable in `secret`, and no two clients in the\n  bundle name the same variable;\n- no two clients in the bundle share a `client_id`.\nEvery client on either side of such a clash is refused.\n\nA `client_id` another client of the project holds, or once held, gets\nan `app.client_id_taken` entry, and a variable another client of the\nproject names, or once named, an `app.invalid` entry: a variable stays\nthe client's that first named it, so no other client is handed its\nsecret. A revision may not change a client's `client_id`\n(`app.field_immutable`), even for a client an earlier release dropped.\nUnlike on `POST /applications`, a revision may drop a client: the\ndeployments of that release stop serving it. A deploy is refused while\na variable a client names has no value for the target\n(`dep.variables_missing`), or holds a plain value instead of a secret\n(`dep.variables_not_secret`).\n\nA declared application's clients are first-party unless their\n`first_party` says otherwise.\n",
+            "description": "Declared applications. The handle is `slug`. The login config is the\nonly writer of an application: a slug an application registered\nearlier holds is refused with an `app.registered` entry.\n\nEach of these is refused with an `app.invalid` entry naming the\nsetting:\n- a client without its `client_id`, which is known before the change\n  applies;\n- a confidential client that does not name its secret as a\n  `${{ NAME }}` reference to a secret variable in `secret`, or two\n  clients in the set that name the same variable;\n- two clients in the set that share a `client_id`.\nEvery client on either side of such a clash is refused.\n\nA `client_id` another client of the project holds, or once held, gets\nan `app.client_id_taken` entry, and a variable another client of the\nproject names, or once named, an `app.invalid` entry: a variable stays\nthe client's that first named it, so no other client is handed its\nsecret. A revision may not change a client's `client_id`\n(`app.field_immutable`), even for a client an earlier version dropped.\nA revision may drop a client: it is no longer served once the change\napplies. A change is refused while a variable a client names has no\nvalue (`dep.variables_missing`), or holds a plain value instead of a\nsecret (`dep.variables_not_secret`).\n\nA declared application's clients are first-party unless their\n`first_party` says otherwise.\n",
             "items": {
               "$ref": "#/components/schemas/application"
             }
@@ -22989,18 +22936,18 @@
           "policies": {
             "type": "array",
             "maxItems": 50,
-            "description": "Operation policies, one per `.zitadel/policies/<policy>.json`, each\nthe body `POST /policies` takes. The handle is `policy`: a project\nhas one policy per policy name. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the policy template\nrefuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request served this release reads the policy revision it pins for\nthe operation, as it reads the user schema, branding and identity\nproviders. That holds once the release pins a flow. A release that pins\na flow and no policy for an operation means no policy for it.\n",
+            "description": "Operation policies. The handle is `policy`: a project\nhas one policy per policy name. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the policy template\nrefuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request reads the policy revision the live login config pins for the\noperation, as it reads the user schema, branding and identity\nproviders. That holds once the login config pins a flow. A login config\nthat pins a flow and no policy for an operation means no policy for it.\n",
             "items": {
               "$ref": "#/components/schemas/publish-policy-request"
             }
           },
           "branding": {
             "$ref": "#/components/schemas/branding",
-            "description": "The descriptor from `.zitadel/branding/branding.json` with its template\ninlined, exactly as `POST /branding` takes it. A project has one\nbranding, so this is a single object.\n"
+            "description": "The branding of the login, with its template inline. A project has one\nbranding, so this is a single object.\n"
           },
           "oauth": {
             "$ref": "#/components/schemas/oauth-settings",
-            "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the release is its only writer: there is no\nper-kind create endpoint. Omit it to leave the project's OAuth\nauthorization server off.\n"
+            "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the login config is its only writer. Omit it to leave the project's OAuth\nauthorization server off.\n"
           }
         }
       },
@@ -28266,7 +28213,7 @@
       "release-created-payload": {
         "title": "ReleaseCreatedPayload",
         "type": "object",
-        "description": "Payload for `release.created`. The release ID is the event's `entity_id`.\nThe payload repeats the pinned set, the revisions the\n[release](/docs/concepts/repo-config) freezes, so the event stream shows\nwhat a release contained without reading the release itself.\n",
+        "description": "Payload for `release.created`. The release ID is the event's `entity_id`.\nThe payload repeats the pinned set, the revisions the\n[login config version](/docs/guides/login-config) freezes, so the event\nstream shows what a version contained without reading it.\n",
         "properties": {
           "content_hash": {
             "type": "string"
@@ -28327,7 +28274,7 @@
       "release-content-hash": {
         "title": "ReleaseContentHash",
         "type": "string",
-        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the release as the `bundle` of\n   `POST /releases/build` carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding and oauth, the identity\n   provider's `slug`, the policy's name (`policy`) or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
+        "description": "The content digest of a release: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the release pins and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nrelease pins the project's revision of it too, and the digest covers that\nresource as the project holds it.\n\nTo compute it:\n\n1. Take every resource the login config pins, as the `set` of\n   `applyLoginConfig` (`PUT /login_config`) carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding and oauth, the identity\n   provider's `slug`, the policy's name (`policy`) or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nA release built from `pointers` has the digest its pinned revisions would\nhave if they were sent as a bundle.\n\nThe digest identifies a release on the wire but never appears in a path,\nwhich takes the `rel_` id. Fields that look a release up by content say\nso by name: the `content_hash` filter of `GET /releases`, and\n`content_hash` in place of `release_id` on `POST /deployments`.\n",
         "pattern": "^sha256:[0-9a-f]{64}$",
         "x-zitadel-pattern-message": "must be sha256: followed by 64 lowercase hex digits",
         "minLength": 71,
@@ -28337,7 +28284,7 @@
       "release-revoked-payload": {
         "title": "ReleaseRevokedPayload",
         "type": "object",
-        "description": "Payload for `release.revoked`. The release ID is the event's `entity_id`.\nThe payload repeats the content hash, which is how the CLI prints a\n[release](/docs/concepts/repo-config) and how builds pin it.\n",
+        "description": "Payload for `release.revoked`. The release ID is the event's `entity_id`.\nThe payload repeats the content hash, which identifies the\n[login config version](/docs/guides/login-config) it revoked.\n",
         "required": [
           "content_hash"
         ],
@@ -30818,7 +30765,7 @@
         "summary": "app.declared",
         "value": {
           "code": "app.declared",
-          "message": "application: declared in a release, so only a deploy revises it"
+          "message": "application: declared in the login config, so only applyLoginConfig revises it"
         }
       },
       "pol-not_found": {
@@ -43747,7 +43694,7 @@
       "project-id": {
         "name": "project_id",
         "in": "query",
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints\nit as \"Project id\" in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. An\napp reads it as `ZITADEL_PROJECT_ID`.\n",
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/project-id"
@@ -43876,7 +43823,7 @@
         "name": "project_id",
         "in": "path",
         "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },
@@ -43906,7 +43853,7 @@
         "name": "schema_id",
         "in": "path",
         "required": true,
-        "description": "The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists.\n",
+        "description": "The schema ID: the `id` that `listSchemas` (`GET /schemas`) lists.\n",
         "schema": {
           "type": "string"
         },
@@ -43925,7 +43872,7 @@
         "name": "flow_definition_id",
         "in": "path",
         "required": true,
-        "description": "The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns, that\n`listFlowDefinitions` lists, or a flow's `revision_id` in the login config.\n",
+        "description": "The `id` that `listFlowDefinitions` lists, or a flow's `revision_id` in the login config.\n",
         "schema": {
           "type": "string"
         },
@@ -43945,7 +43892,7 @@
         "name": "branding_id",
         "in": "path",
         "required": true,
-        "description": "The branding revision ID: the `id` that `publishBranding` (`POST /branding`) returns or\n`listBranding` (`GET /branding`) lists.\n",
+        "description": "The branding revision ID: the `id` that `listBranding` (`GET /branding`) lists or\n`getLoginConfig` (`GET /login_config`) returns.\n",
         "schema": {
           "type": "string"
         },
@@ -43955,7 +43902,7 @@
         "name": "oauth_settings_id",
         "in": "path",
         "required": true,
-        "description": "The OAuth settings revision ID: the `revision_id` of the `kind: oauth`\npointer on the release that `buildRelease` (`POST /releases/build`) or\n`getRelease` (`GET /releases/{release_id}`) returns.\n",
+        "description": "The OAuth settings revision ID: the `revision_id` of the OAuth settings\nthat `getLoginConfig` (`GET /login_config`) returns.\n",
         "schema": {
           "type": "string"
         },
@@ -43965,7 +43912,7 @@
         "name": "idp_id",
         "in": "path",
         "required": true,
-        "description": "The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps` (`POST /idps/query`) lists.\n",
+        "description": "The connection ID: the `id` that `queryIdps` (`POST /idps/query`) lists.\n",
         "schema": {
           "type": "string"
         },
@@ -43975,7 +43922,7 @@
         "name": "revision_id",
         "in": "path",
         "required": true,
-        "description": "The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that\n`listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.\n",
+        "description": "The revision ID: the `revision_id` that `getLoginConfig` (`GET /login_config`) returns, or that\n`listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.\n",
         "schema": {
           "type": "string"
         },
@@ -43985,7 +43932,7 @@
         "name": "application_id",
         "in": "path",
         "required": true,
-        "description": "The application ID: the `id` that `publishApplication` (`POST /applications`) returns\nor `queryApplications` lists.\n",
+        "description": "The application ID: the `id` that `queryApplications` lists.\n",
         "schema": {
           "type": "string"
         },
@@ -43995,7 +43942,7 @@
         "name": "revision_id",
         "in": "path",
         "required": true,
-        "description": "The revision ID: the `revision_id` that `publishApplication` (`POST /applications`)\nor `getApplication` returns, or that a release pins.\n",
+        "description": "The revision ID: the `revision_id` that `getApplication` returns, or that\nthe login config pins.\n",
         "schema": {
           "$ref": "#/components/schemas/application-revision-id"
         }

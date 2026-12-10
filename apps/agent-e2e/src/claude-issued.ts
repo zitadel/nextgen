@@ -188,7 +188,8 @@ async function setup(): Promise<void> {
     body: {
       expected_version: String(live.version ?? ""),
       message: "Shop's application, for Claude's ID-JAG",
-      set: { applications: [shopApplication(shopUrl)] },
+      // Without `oauth.enabled` the project has no authorization server for Claude to find.
+      set: { oauth: { enabled: true }, applications: [shopApplication(shopUrl)] },
     },
   });
   console.log(`Shop's application applied; its MCP API is ${shopUrl}/mcp`);

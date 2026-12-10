@@ -32,11 +32,10 @@ you at the right one for the task.
   it is applied, with no deploy step.
 
 - **Integrate the auth UI into an app** → use the SDK skill for that framework.
-  The SDK skills still open with `npx @zitadel/cli@latest setup` and other
-  `zitadel` commands: skip those steps. The MCP server creates the project,
-  allows the origin and applies the login config; take the SDK skill's
-  package, provider, routes and component steps only. For Next.js, follow
-  the MCP server's `zitadel-nextjs` skill first.
+  The MCP server creates the project, allows the origin and applies the
+  login config; the SDK skill covers the package, provider, routes and
+  components. For Next.js, follow the MCP server's `zitadel-nextjs` skill
+  first.
   - Next.js → **`zitadel-sdk-next`**
   - React (including Vite SPAs and TanStack) → **`zitadel-sdk-react`**
   - Angular → **`zitadel-sdk-angular`**

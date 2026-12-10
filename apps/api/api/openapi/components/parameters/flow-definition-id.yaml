@@ -2,8 +2,7 @@ name: flow_definition_id
 in: path
 required: true
 description: |
-  The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns, that
-  `listFlowDefinitions` lists, or a flow's `revision_id` in the login config.
+  The `id` that `listFlowDefinitions` lists, or a flow's `revision_id` in the login config.
 schema:
   type: string
 example: flowdef_01KWH8Q5NZT7F0N9WD3P2E4YM6

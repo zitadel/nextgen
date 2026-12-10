@@ -21,51 +21,26 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  */
 
 /**
- * The reads every `_authed` screen makes for its chrome rather than for the
- * screen under test: the context switcher and the `_authed` guard both list the
- * person's projects, and the default lists the fixture's project so the
- * selection most specs open under is a listed one. The profile's own reads
- * (schema, passkeys, identity links, consents, personal access tokens) are defaulted too, since specs reach it
- * through the account menu. A spec about the switcher or
- * the guard overrides it with `server.use(...)`.
- *
- * `GET /projects/{id}` is deliberately not defaulted: the switcher reads it only
- * for a selection the list does not carry, which is a spec opening under another
- * project, and a catch-all there would answer a forgotten mock with made-up data
- * instead of erroring. The two specs that do this (`app-shell`, `branding`) add
- * the handler themselves.
+ * The reads the signed-in screens make on every render: Home lists the
+ * person's projects, and the account page reads their sign-in methods,
+ * consents and personal access tokens. A spec about one of them overrides it
+ * with `server.use(...)`.
  */
 const shellHandlers = [
   http.get("*/api/v1/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
   ),
-  // The signed-in person's own schema (account settings' profile): the shipped
-  // default, email only, nothing designated for display.
-  http.get("*/api/v1/users/me/schema", () =>
-    HttpResponse.json({
-      id: "https://example.test/default-human-user.json",
-      schema: {
-        "x-identifier": "email",
-        required: ["email"],
-        properties: { email: { type: "string", format: "email" } },
-      },
-    }),
-  ),
-  // The person's own sign-in methods, on account settings' profile: none, and
+  // The person's own sign-in methods, on the account page: none, and
   // no password.
   http.get("*/api/v1/users/me/password", () => HttpResponse.json({})),
   http.get("*/api/v1/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
-  // The apps the person allowed to act for them, on the profile: none.
+  // The apps the person allowed to act for them, on the account page: none.
   http.get("*/api/v1/users/me/consents", () => HttpResponse.json({ consents: [] })),
-  // The personal access tokens an app created, beside it on the profile: none.
+  // The personal access tokens an app created, beside it on the account page: none.
   http.get("*/api/v1/users/me/personal_access_tokens", () =>
     HttpResponse.json({ personal_access_tokens: [] }),
   ),
-  // The Users list, where the console lands, reads the project's schema
-  // lineages for its filter (#1669). None by default: the filter stays off
-  // the title row, and a spec about it serves its own list.
-  http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
 ];
 
 export const server = setupServer(...shellHandlers);

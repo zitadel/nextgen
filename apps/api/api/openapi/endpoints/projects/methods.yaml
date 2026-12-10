@@ -23,7 +23,8 @@ post:
 
     The request is rate-limited. On `429`, wait and retry.
     Unless `seed_defaults` is `false`, the project starts with a default user schema
-    and flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.
+    and flow. Set it to `false` to start empty and set the project's own with
+    `applyLoginConfig` (`PUT /login_config`).
   tags:
     - Projects
   # No credential, or a person's token, whose personal team then owns the

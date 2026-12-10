@@ -3,12 +3,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Branding",
   "type": "object",
-  "description": "The branding of the login: logo, theme colors, typography, shape and\ntemplate. It has one shape in two places: the request body of\n`publishBranding` (`POST /branding`), which publishes it as a new immutable\nrevision, and a read-only copy on flow responses, which carries the\nrevision the request's release pins. Locally it is the `.zitadel/branding/` descriptor\nthat `zitadel deploy` publishes.\n\nEvery field is optional. An omitted key uses Zitadel's default, so a\nrevision carrying one color is as valid as one carrying the whole object.\n",
+  "description": "The branding of the login: logo, theme colors, typography, shape and\ntemplate. It has one shape in two places: the request body of\nthe `branding` entry of the login config that `applyLoginConfig`\n(`PUT /login_config`) sets, which stores it as a new immutable revision, and\na read-only copy on flow responses, which carries the revision the live\nlogin config pins.\n\nEvery field is optional. An omitted key uses Zitadel's default, so a\nrevision carrying one color is as valid as one carrying the whole object.\n",
   "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The CLI strips it before upload;\nthe platform ignores it.\n"
+      "description": "Editor affordance: path or URL of this file's JSON meta-schema, so an\neditor validates and autocompletes it. The server ignores it.\n"
     },
     "layout": {
       "type": "string",
@@ -16,7 +16,7 @@
         "centered",
         "split"
       ],
-      "description": "The layout preset the revision declares, `centered` or `split`. It is\nvalidated on publish and handed to the template as `branding.layout`.\nThe bundled default template does not read it, so changing it alone\nchanges nothing on screen. It is not an appearance control, and not a\ndesign catalog.\n\nTo switch designs, run `zitadel branding eject --design <name>` instead\nof editing this field. The ejectable designs (`centered`, `minimal`) ship\nas templates and both carry `centered`. `split` appears on revisions\npublished from the earlier split designs.\n",
+      "description": "The layout preset the revision declares, `centered` or `split`. It is\nvalidated on publish and handed to the template as `branding.layout`.\nThe bundled default template does not read it, so changing it alone\nchanges nothing on screen. It is not an appearance control, and not a\ndesign catalog.\n\nTo switch designs, set `liquid_template` to another starter design\ninstead of editing this field. The starter designs (`centered`,\n`minimal`) ship as templates in `@zitadel/config` and both carry\n`centered`. `split` appears on revisions stored from the earlier split\ndesigns.\n",
       "default": "centered"
     },
     "liquid_template": {

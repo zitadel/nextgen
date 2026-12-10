@@ -16,12 +16,9 @@ shared SPA config/handler types.
 
 ## When to use
 
-- **Fresh Qwik app → use the CLI instead.** `npx @zitadel/cli@latest setup --framework qwik`
-  scaffolds auth into a new or detected Qwik project end to end (it wires this
-  SDK, the dev proxy, and config). Reach for the `zitadel-cli` skill for that.
-  Note the CLI scaffolds against **Qwik 2**, which this package also targets.
-- **This skill is for an existing or custom Qwik app** where you are adding the
-  components by hand — or adjusting a wiring the CLI already produced.
+Use this skill to add the components to a Qwik app. The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -144,13 +141,11 @@ Confirm the current surface before wiring — do not rely on memory:
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not
   satisfy the peer range.
 - **Proxying is same-origin.** The widgets call `${proxyPath}/…` same-origin
-  (default `/__nextgen`). The CLI dev proxy covers local development. Per the
+  (default `/__nextgen`). In development, a dev-server proxy can forward it. Per the
   README, **production SPA deployment is not yet supported** — the same-origin
-  path must come from your hosting platform, and the CLI cannot scaffold those
-  configs yet.
+  path must come from your hosting platform.
 - **Local dev without the proxy.** You can point `proxyPath` straight at the
-  backend cross-origin, e.g. `proxyPath: 'http://localhost:8080'` (the
-  `zitadel start` local runtime default port).
+  backend cross-origin, e.g. `proxyPath: 'http://localhost:8080'` (the port of the self-hosted server).
 - **Properties and attributes.** Qwik 2 binds custom-element JSX props as
   lower-cased attributes only, so the wrapper writes string and boolean config
   as kebab-case attributes (present in server markup) and applies all config,

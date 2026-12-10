@@ -20,12 +20,9 @@ Zitadel backend over a same-origin proxy path.
 Use this skill for an **existing or custom** Svelte / SvelteKit / Vite app where
 you are adding the auth widgets by hand.
 
-If the user is starting fresh, prefer the `zitadel` CLI instead — it scaffolds a
-working Svelte app and wires the dev proxy for you:
-
-```sh
-npx @zitadel/cli@latest setup --framework svelte --non-interactive --json
-```
+The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -59,7 +56,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
 - **Proxy / same-origin.** The widgets call `${proxyPath}/…` same-origin
   (default `/__nextgen`). For local development you can skip the proxy and point
   `proxyPath` straight at the backend (cross-origin), e.g.
-  `proxyPath: "http://localhost:8080"` (the `zitadel start` default port).
+  `proxyPath: "http://localhost:8080"` (the port of the self-hosted server).
 - **Post URLs.** `postSignInUrl` (on `ZitadelLogin`) and `postSignOutUrl` (on
   `ZitadelLogout`) are where the browser lands after each flow.
 - **Session card.** `<ZitadelSession {project} />` renders the signed-in user.
@@ -147,9 +144,7 @@ The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
-  must come from your hosting platform, and the CLI cannot scaffold those configs
-  yet (see ADR 036 and zitadel/nextgen#560). The CLI dev proxy covers local
-  development only.
+  must come from your hosting platform (see ADR 036 and zitadel/nextgen#560). In development, a dev-server proxy can forward it.
 - **`proxyPath` must reach the backend.** A same-origin path needs a proxy in
   front of your app; without one, point `proxyPath` at the backend origin
   directly (dev only, cross-origin).

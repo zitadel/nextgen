@@ -26,7 +26,7 @@
           "corp_idp"
         ]
       },
-      "description": "Slugs of the project's identity providers (external sign-ins such as Google) that users of this schema can sign in with. Each entry must match the `slug` of a connection document under `.zitadel/idps/`; an identity provider existing does not by itself make it available here."
+      "description": "Slugs of the project's identity providers (external sign-ins such as Google) that users of this schema can sign in with. Each entry must match the `slug` of an identity provider in the login config's `idps`; an identity provider existing does not by itself make it available here."
     }
   },
   "if": {

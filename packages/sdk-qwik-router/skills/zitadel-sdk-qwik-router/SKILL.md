@@ -3,8 +3,7 @@ name: zitadel-sdk-qwik-router
 description: >-
   Integrate Zitadel authentication into an existing or custom Qwik Router app with
   @zitadel/sdk-qwik-router. Use when the user wants login, logout, session
-  handling, or protected routes in a Qwik 2 (Qwik Router) app and is wiring the
-  SDK by hand rather than letting the CLI scaffold a fresh project — adding the
+  handling, or protected routes in a Qwik 2 (Qwik Router) app — adding the
   request handler, reading auth state in a `routeLoader$`, or rendering the
   `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -19,11 +18,9 @@ routes. It also re-exports the widgets from `/components`, so one package is eno
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework qwik-router`) scaffolds the handler
-plugin, login/register/profile routes, and `.env.local` into a fresh or detected
-Qwik Router project — prefer it for greenfield work. Reach for **this skill** when
-you are adding auth to an **existing or custom** Qwik Router app by hand, or
-adjusting a scaffolded wiring.
+Use this skill to add auth to a Qwik Router app. The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 

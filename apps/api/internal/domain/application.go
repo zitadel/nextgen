@@ -408,7 +408,7 @@ func ErrApplicationNotFound() Error {
 // ErrApplicationDeclared refuses an API write to an application a release
 // declares: the release is its one writer.
 func ErrApplicationDeclared() Error {
-	return newError(PrefixApplication.ErrorCodePrefix("declared"), "application: declared in a release, so only a deploy revises it", nil, nil)
+	return newError(PrefixApplication.ErrorCodePrefix("declared"), "application: declared in the login config, so only applyLoginConfig revises it", nil, nil)
 }
 
 // ErrApplicationRegistered refuses a release that declares an application

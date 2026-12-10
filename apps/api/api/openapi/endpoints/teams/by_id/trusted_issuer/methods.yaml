@@ -1,6 +1,5 @@
 get:
   operationId: getTeamTrustedIssuer
-  x-zitadel-cli: team trusted-issuer get
   x-zitadel-read-only: true
   summary: Get a team's trusted issuer
   description: |
@@ -45,7 +44,6 @@ get:
 
 put:
   operationId: setTeamTrustedIssuer
-  x-zitadel-cli: team trusted-issuer set
   x-zitadel-agent-note: "Lets a business customer's agent platform (Claude's Claude-issued Enterprise Managed Auth) reach the project's APIs for the team's members, with no sign-in connection. Give the answer's tenant_id to the customer's admin. Read skill://zitadel-team-sso/SKILL.md first."
   summary: Set a team's trusted issuer
   description: |

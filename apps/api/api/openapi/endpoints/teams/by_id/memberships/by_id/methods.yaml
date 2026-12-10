@@ -1,6 +1,5 @@
 delete:
   operationId: deleteTeamMembership
-  x-zitadel-cli: team member rm
   summary: Delete a team membership
   description: |
     Removes a user from a team, and revokes the user's grants that are limited to that team.

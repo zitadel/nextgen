@@ -156,7 +156,7 @@ its config in place. `onMount` never runs during SSR, unlike the deprecated
 
 To read the project id from the environment, use Vite's
 `import.meta.env.VITE_ZITADEL_PROJECT_ID`, which SvelteKit exposes to the
-browser (`zitadel setup` seeds it in `.env.local`).
+browser (set it in `.env.local`).
 
 `ZitadelSession` renders the signed-in "signed in as" card with a sign-out
 button, and `ZitadelLogout` a sign-out control on its own. Mount them the same

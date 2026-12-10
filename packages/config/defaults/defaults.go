@@ -25,12 +25,6 @@ var defaultPasswordPolicy []byte
 //go:embed default-user-create-policy.json
 var defaultUserCreatePolicy []byte
 
-//go:embed README-schemas.md
-var schemasReadme []byte
-
-//go:embed README-flows.md
-var flowsReadme []byte
-
 // DefaultHumanUserSchema returns a copy of the default human user schema template.
 func DefaultHumanUserSchema() []byte {
 	return append([]byte(nil), defaultHumanUserSchema...)
@@ -54,16 +48,4 @@ func DefaultPasswordPolicy() []byte {
 // nothing.
 func DefaultUserCreatePolicy() []byte {
 	return append([]byte(nil), defaultUserCreatePolicy...)
-}
-
-// SchemasReadme returns the README content the CLI copies to
-// `.zitadel/schemas/README.md` at setup time.
-func SchemasReadme() []byte {
-	return append([]byte(nil), schemasReadme...)
-}
-
-// FlowsReadme returns the README content the CLI copies to
-// `.zitadel/flows/README.md` at setup time.
-func FlowsReadme() []byte {
-	return append([]byte(nil), flowsReadme...)
 }
