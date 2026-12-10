@@ -268,10 +268,18 @@ func ErrApprovalStepUpRequired() Error {
 }
 
 // ErrApprovalForbidden refuses a person who holds no approver relation on
-// the API, or who may not approve this decision: the user it acts for, or a
-// person whose client acts.
+// the API.
 func ErrApprovalForbidden() Error {
-	return newError(PrefixApproval.ErrorCodePrefix("forbidden"), "approval: you may not answer this approval", nil, nil)
+	return newError(PrefixApproval.ErrorCodePrefix("forbidden"), "approval: you are not an approver of this API, so you cannot answer this approval", nil, nil)
+}
+
+// ErrApprovalSelf refuses the person a decision acts for, the one who
+// granted its delegation, or anyone in the chain that acts: approving their
+// own agent's request would make the approval no check at all. It is a
+// 403 as [ErrApprovalForbidden] is, under a code of its own so the page can
+// say why.
+func ErrApprovalSelf() Error {
+	return newError(PrefixApproval.ErrorCodePrefix("self"), "approval: the agent acts for you, so another approver must answer this approval", nil, nil)
 }
 
 // ErrApprovalConflict refuses an answer to an approval that is no longer

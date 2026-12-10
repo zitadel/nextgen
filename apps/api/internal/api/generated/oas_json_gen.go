@@ -9545,6 +9545,22 @@ func (s ApproveErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ApvSelfApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("apv.self")
+		{
+			s := s.ApvSelf
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ApvStepUpRequiredApproveErrorResponse:
 		e.FieldStart("code")
 		e.Str("apv.step_up_required")
@@ -9804,6 +9820,9 @@ func (s *ApproveErrorResponse) Decode(d *jx.Decoder) error {
 				case "apv.not_found":
 					s.Type = ApvNotFoundApproveErrorResponse
 					found = true
+				case "apv.self":
+					s.Type = ApvSelfApproveErrorResponse
+					found = true
 				case "apv.step_up_required":
 					s.Type = ApvStepUpRequiredApproveErrorResponse
 					found = true
@@ -9870,6 +9889,10 @@ func (s *ApproveErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ApvNotFoundApproveErrorResponse:
 		if err := s.ApvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ApvSelfApproveErrorResponse:
+		if err := s.ApvSelf.Decode(d); err != nil {
 			return err
 		}
 	case ApvStepUpRequiredApproveErrorResponse:
@@ -10507,6 +10530,194 @@ func (s ApvNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ApvNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ApvSelf) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApvSelf) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("apv.self")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfApvSelf = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ApvSelf from json.
+func (s *ApvSelf) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApvSelf to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApvSelf")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfApvSelf) {
+					name = jsonFieldsNameOfApvSelf[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApvSelf) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApvSelf) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ApvSelfDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ApvSelfDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ApvSelfDetails from json.
+func (s *ApvSelfDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApvSelfDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApvSelfDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ApvSelfDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApvSelfDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -57799,6 +58010,22 @@ func (s DeclineErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ApvSelfDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("apv.self")
+		{
+			s := s.ApvSelf
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ApvStepUpRequiredDeclineErrorResponse:
 		e.FieldStart("code")
 		e.Str("apv.step_up_required")
@@ -58058,6 +58285,9 @@ func (s *DeclineErrorResponse) Decode(d *jx.Decoder) error {
 				case "apv.not_found":
 					s.Type = ApvNotFoundDeclineErrorResponse
 					found = true
+				case "apv.self":
+					s.Type = ApvSelfDeclineErrorResponse
+					found = true
 				case "apv.step_up_required":
 					s.Type = ApvStepUpRequiredDeclineErrorResponse
 					found = true
@@ -58124,6 +58354,10 @@ func (s *DeclineErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ApvNotFoundDeclineErrorResponse:
 		if err := s.ApvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ApvSelfDeclineErrorResponse:
+		if err := s.ApvSelf.Decode(d); err != nil {
 			return err
 		}
 	case ApvStepUpRequiredDeclineErrorResponse:
@@ -93283,6 +93517,22 @@ func (s GetApprovalErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ApvSelfGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("apv.self")
+		{
+			s := s.ApvSelf
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ApvUnauthorizedGetApprovalErrorResponse:
 		e.FieldStart("code")
 		e.Str("apv.unauthorized")
@@ -93507,6 +93757,9 @@ func (s *GetApprovalErrorResponse) Decode(d *jx.Decoder) error {
 				case "apv.not_found":
 					s.Type = ApvNotFoundGetApprovalErrorResponse
 					found = true
+				case "apv.self":
+					s.Type = ApvSelfGetApprovalErrorResponse
+					found = true
 				case "apv.unauthorized":
 					s.Type = ApvUnauthorizedGetApprovalErrorResponse
 					found = true
@@ -93563,6 +93816,10 @@ func (s *GetApprovalErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ApvNotFoundGetApprovalErrorResponse:
 		if err := s.ApvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ApvSelfGetApprovalErrorResponse:
+		if err := s.ApvSelf.Decode(d); err != nil {
 			return err
 		}
 	case ApvUnauthorizedGetApprovalErrorResponse:
@@ -134153,6 +134410,40 @@ func (s OptApvNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptApvNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ApvSelfDetails as json.
+func (o OptApvSelfDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ApvSelfDetails from json.
+func (o *OptApvSelfDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptApvSelfDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ApvSelfDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptApvSelfDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptApvSelfDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

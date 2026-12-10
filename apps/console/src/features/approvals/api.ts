@@ -10,6 +10,7 @@ import {
   type ApprovalSignIn,
   authorizeUrl,
   challengeOf,
+  metadataUrlFor,
   type PendingSignIn,
   randomToken,
   redirectUriFor,
@@ -62,7 +63,7 @@ type Metadata = { authorization_endpoint: string; token_endpoint: string };
 
 /** The issuer's endpoints, from its metadata (RFC 8414). */
 async function discover(issuer: string): Promise<Metadata> {
-  const response = await fetch(`${issuer}/.well-known/oauth-authorization-server`, {
+  const response = await fetch(metadataUrlFor(issuer), {
     credentials: "omit",
   });
   if (!response.ok)

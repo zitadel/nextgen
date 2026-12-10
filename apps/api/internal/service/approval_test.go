@@ -179,8 +179,8 @@ func TestApprovalService_Refusals(t *testing.T) {
 		"a passkey six minutes ago":       {decision: pendingDecision(1), token: "tok_bob_old", approval: "apv_1", want: domain.ErrApprovalStepUpRequired()},
 		"a password only":                 {decision: pendingDecision(1), token: "tok_bob_pass", approval: "apv_1", want: domain.ErrApprovalStepUpRequired()},
 		"no approver relation":            {decision: pendingDecision(1), token: "tok_dave", approval: "apv_1", want: domain.ErrApprovalForbidden()},
-		"the user the decision acts for":  {decision: pendingDecision(1), token: "tok_alice", approval: "apv_1", want: domain.ErrApprovalForbidden()},
-		"a person in the chain that acts": {decision: withPerson, token: "tok_carol", approval: "apv_1", want: domain.ErrApprovalForbidden()},
+		"the user the decision acts for":  {decision: pendingDecision(1), token: "tok_alice", approval: "apv_1", want: domain.ErrApprovalSelf()},
+		"a person in the chain that acts": {decision: withPerson, token: "tok_carol", approval: "apv_1", want: domain.ErrApprovalSelf()},
 		"an approval that expired":        {decision: expired, token: "tok_bob", approval: "apv_1", want: domain.ErrApprovalConflict("")},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -191,6 +191,10 @@ func TestApprovalService_Refusals(t *testing.T) {
 			}
 			_, err := svc.Answer(t.Context(), tc.token, tc.approval, domain.ApprovalAnswerApprove)
 			assert.ErrorIs(t, err, tc.want)
+			// The page shows the message: one's own agent's request says so.
+			if got, ok := errors.AsType[domain.Error](err); ok && got.Code == tc.want.Code {
+				assert.Equal(t, tc.want.Message, got.Message)
+			}
 		})
 	}
 }

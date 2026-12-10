@@ -6178,6 +6178,7 @@ type ApproveErrorResponse struct {
 	ApvConflict         ApvConflict
 	ApvForbidden        ApvForbidden
 	ApvNotFound         ApvNotFound
+	ApvSelf             ApvSelf
 	ApvStepUpRequired   ApvStepUpRequired
 	ApvUnauthorized     ApvUnauthorized
 	AuthUnauthorized    AuthUnauthorized
@@ -6202,6 +6203,7 @@ const (
 	ApvConflictApproveErrorResponse         ApproveErrorResponseType = "apv.conflict"
 	ApvForbiddenApproveErrorResponse        ApproveErrorResponseType = "apv.forbidden"
 	ApvNotFoundApproveErrorResponse         ApproveErrorResponseType = "apv.not_found"
+	ApvSelfApproveErrorResponse             ApproveErrorResponseType = "apv.self"
 	ApvStepUpRequiredApproveErrorResponse   ApproveErrorResponseType = "apv.step_up_required"
 	ApvUnauthorizedApproveErrorResponse     ApproveErrorResponseType = "apv.unauthorized"
 	AuthUnauthorizedApproveErrorResponse    ApproveErrorResponseType = "auth.unauthorized"
@@ -6228,6 +6230,9 @@ func (s ApproveErrorResponse) IsApvForbidden() bool {
 
 // IsApvNotFound reports whether ApproveErrorResponse is ApvNotFound.
 func (s ApproveErrorResponse) IsApvNotFound() bool { return s.Type == ApvNotFoundApproveErrorResponse }
+
+// IsApvSelf reports whether ApproveErrorResponse is ApvSelf.
+func (s ApproveErrorResponse) IsApvSelf() bool { return s.Type == ApvSelfApproveErrorResponse }
 
 // IsApvStepUpRequired reports whether ApproveErrorResponse is ApvStepUpRequired.
 func (s ApproveErrorResponse) IsApvStepUpRequired() bool {
@@ -6347,6 +6352,27 @@ func (s ApproveErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
 func NewApvNotFoundApproveErrorResponse(v ApvNotFound) ApproveErrorResponse {
 	var s ApproveErrorResponse
 	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvSelf sets ApproveErrorResponse to ApvSelf.
+func (s *ApproveErrorResponse) SetApvSelf(v ApvSelf) {
+	s.Type = ApvSelfApproveErrorResponse
+	s.ApvSelf = v
+}
+
+// GetApvSelf returns ApvSelf and true boolean if ApproveErrorResponse is ApvSelf.
+func (s ApproveErrorResponse) GetApvSelf() (v ApvSelf, ok bool) {
+	if !s.IsApvSelf() {
+		return v, false
+	}
+	return s.ApvSelf, true
+}
+
+// NewApvSelfApproveErrorResponse returns new ApproveErrorResponse from ApvSelf.
+func NewApvSelfApproveErrorResponse(v ApvSelf) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvSelf(v)
 	return s
 }
 
@@ -6823,6 +6849,59 @@ func (s *ApvNotFound) SetDetails(val OptApvNotFoundDetails) {
 type ApvNotFoundDetails map[string]jx.Raw
 
 func (s *ApvNotFoundDetails) init() ApvNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ApvSelf struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvSelfDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvSelf) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvSelf) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvSelf) GetDetails() OptApvSelfDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvSelf) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvSelf) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvSelf) SetDetails(val OptApvSelfDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvSelfDetails map[string]jx.Raw
+
+func (s *ApvSelfDetails) init() ApvSelfDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -39239,6 +39318,7 @@ type DeclineErrorResponse struct {
 	ApvConflict         ApvConflict
 	ApvForbidden        ApvForbidden
 	ApvNotFound         ApvNotFound
+	ApvSelf             ApvSelf
 	ApvStepUpRequired   ApvStepUpRequired
 	ApvUnauthorized     ApvUnauthorized
 	AuthUnauthorized    AuthUnauthorized
@@ -39263,6 +39343,7 @@ const (
 	ApvConflictDeclineErrorResponse         DeclineErrorResponseType = "apv.conflict"
 	ApvForbiddenDeclineErrorResponse        DeclineErrorResponseType = "apv.forbidden"
 	ApvNotFoundDeclineErrorResponse         DeclineErrorResponseType = "apv.not_found"
+	ApvSelfDeclineErrorResponse             DeclineErrorResponseType = "apv.self"
 	ApvStepUpRequiredDeclineErrorResponse   DeclineErrorResponseType = "apv.step_up_required"
 	ApvUnauthorizedDeclineErrorResponse     DeclineErrorResponseType = "apv.unauthorized"
 	AuthUnauthorizedDeclineErrorResponse    DeclineErrorResponseType = "auth.unauthorized"
@@ -39289,6 +39370,9 @@ func (s DeclineErrorResponse) IsApvForbidden() bool {
 
 // IsApvNotFound reports whether DeclineErrorResponse is ApvNotFound.
 func (s DeclineErrorResponse) IsApvNotFound() bool { return s.Type == ApvNotFoundDeclineErrorResponse }
+
+// IsApvSelf reports whether DeclineErrorResponse is ApvSelf.
+func (s DeclineErrorResponse) IsApvSelf() bool { return s.Type == ApvSelfDeclineErrorResponse }
 
 // IsApvStepUpRequired reports whether DeclineErrorResponse is ApvStepUpRequired.
 func (s DeclineErrorResponse) IsApvStepUpRequired() bool {
@@ -39408,6 +39492,27 @@ func (s DeclineErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
 func NewApvNotFoundDeclineErrorResponse(v ApvNotFound) DeclineErrorResponse {
 	var s DeclineErrorResponse
 	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvSelf sets DeclineErrorResponse to ApvSelf.
+func (s *DeclineErrorResponse) SetApvSelf(v ApvSelf) {
+	s.Type = ApvSelfDeclineErrorResponse
+	s.ApvSelf = v
+}
+
+// GetApvSelf returns ApvSelf and true boolean if DeclineErrorResponse is ApvSelf.
+func (s DeclineErrorResponse) GetApvSelf() (v ApvSelf, ok bool) {
+	if !s.IsApvSelf() {
+		return v, false
+	}
+	return s.ApvSelf, true
+}
+
+// NewApvSelfDeclineErrorResponse returns new DeclineErrorResponse from ApvSelf.
+func NewApvSelfDeclineErrorResponse(v ApvSelf) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvSelf(v)
 	return s
 }
 
@@ -55718,6 +55823,7 @@ type GetApprovalErrorResponse struct {
 	Type                GetApprovalErrorResponseType
 	ApvForbidden        ApvForbidden
 	ApvNotFound         ApvNotFound
+	ApvSelf             ApvSelf
 	ApvUnauthorized     ApvUnauthorized
 	AuthUnauthorized    AuthUnauthorized
 	EncKeyDecryptFailed EncKeyDecryptFailed
@@ -55739,6 +55845,7 @@ type GetApprovalErrorResponseType string
 const (
 	ApvForbiddenGetApprovalErrorResponse        GetApprovalErrorResponseType = "apv.forbidden"
 	ApvNotFoundGetApprovalErrorResponse         GetApprovalErrorResponseType = "apv.not_found"
+	ApvSelfGetApprovalErrorResponse             GetApprovalErrorResponseType = "apv.self"
 	ApvUnauthorizedGetApprovalErrorResponse     GetApprovalErrorResponseType = "apv.unauthorized"
 	AuthUnauthorizedGetApprovalErrorResponse    GetApprovalErrorResponseType = "auth.unauthorized"
 	EncKeyDecryptFailedGetApprovalErrorResponse GetApprovalErrorResponseType = "enc_key.decrypt_failed"
@@ -55762,6 +55869,9 @@ func (s GetApprovalErrorResponse) IsApvForbidden() bool {
 func (s GetApprovalErrorResponse) IsApvNotFound() bool {
 	return s.Type == ApvNotFoundGetApprovalErrorResponse
 }
+
+// IsApvSelf reports whether GetApprovalErrorResponse is ApvSelf.
+func (s GetApprovalErrorResponse) IsApvSelf() bool { return s.Type == ApvSelfGetApprovalErrorResponse }
 
 // IsApvUnauthorized reports whether GetApprovalErrorResponse is ApvUnauthorized.
 func (s GetApprovalErrorResponse) IsApvUnauthorized() bool {
@@ -55862,6 +55972,27 @@ func (s GetApprovalErrorResponse) GetApvNotFound() (v ApvNotFound, ok bool) {
 func NewApvNotFoundGetApprovalErrorResponse(v ApvNotFound) GetApprovalErrorResponse {
 	var s GetApprovalErrorResponse
 	s.SetApvNotFound(v)
+	return s
+}
+
+// SetApvSelf sets GetApprovalErrorResponse to ApvSelf.
+func (s *GetApprovalErrorResponse) SetApvSelf(v ApvSelf) {
+	s.Type = ApvSelfGetApprovalErrorResponse
+	s.ApvSelf = v
+}
+
+// GetApvSelf returns ApvSelf and true boolean if GetApprovalErrorResponse is ApvSelf.
+func (s GetApprovalErrorResponse) GetApvSelf() (v ApvSelf, ok bool) {
+	if !s.IsApvSelf() {
+		return v, false
+	}
+	return s.ApvSelf, true
+}
+
+// NewApvSelfGetApprovalErrorResponse returns new GetApprovalErrorResponse from ApvSelf.
+func NewApvSelfGetApprovalErrorResponse(v ApvSelf) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetApvSelf(v)
 	return s
 }
 
@@ -84944,6 +85075,52 @@ func (o OptApvNotFoundDetails) Get() (v ApvNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptApvNotFoundDetails) Or(d ApvNotFoundDetails) ApvNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptApvSelfDetails returns new OptApvSelfDetails with value set to v.
+func NewOptApvSelfDetails(v ApvSelfDetails) OptApvSelfDetails {
+	return OptApvSelfDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvSelfDetails is optional ApvSelfDetails.
+type OptApvSelfDetails struct {
+	Value ApvSelfDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvSelfDetails was set.
+func (o OptApvSelfDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvSelfDetails) Reset() {
+	var v ApvSelfDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvSelfDetails) SetTo(v ApvSelfDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvSelfDetails) Get() (v ApvSelfDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvSelfDetails) Or(d ApvSelfDetails) ApvSelfDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -8350,7 +8350,7 @@
         "operationId": "getApproval",
         "x-zitadel-surface": "runtime",
         "summary": "Read an approval",
-        "description": "Returns an approval with exactly what it asks: the action, its context,\nthe caller chain, the rule, and the answers so far.\n\nOnly a user of the approval's project who holds `approver` on the API may\nread it, and never the user the decision acts for or a person in the\nchain that acts. Anyone else gets `403` with code `apv.forbidden`.\n",
+        "description": "Returns an approval with exactly what it asks: the action, its context,\nthe caller chain, the rule, and the answers so far.\n\nOnly a user of the approval's project who holds `approver` on the API may\nread it (anyone else gets `403` with code `apv.forbidden`), and never the\nuser the decision acts for or a person in the chain that acts (`403`\nwith code `apv.self`).\n",
         "tags": [
           "Approvals"
         ],
@@ -8386,7 +8386,7 @@
         "operationId": "approve",
         "x-zitadel-surface": "runtime",
         "summary": "Approve an action",
-        "description": "Approves the action. Once `required` people approve, the approval is `granted` and its decision `allowed` for 5 minutes, so the API may act once.\n\nEach person answers once. They must hold `approver` on the API, must\nnot be the user the decision acts for or anyone in the chain that acts\n(`403`, `apv.forbidden`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
+        "description": "Approves the action. Once `required` people approve, the approval is `granted` and its decision `allowed` for 5 minutes, so the API may act once.\n\nEach person answers once. They must hold `approver` on the API\n(`403`, `apv.forbidden`), must not be the user the decision acts for or\nanyone in the chain that acts (`403`, `apv.self`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
         "tags": [
           "Approvals"
         ],
@@ -8422,7 +8422,7 @@
         "operationId": "decline",
         "x-zitadel-surface": "runtime",
         "summary": "Decline an action",
-        "description": "Declines the action. One decline ends the approval: it is `declined` and its decision too.\n\nEach person answers once. They must hold `approver` on the API, must\nnot be the user the decision acts for or anyone in the chain that acts\n(`403`, `apv.forbidden`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
+        "description": "Declines the action. One decline ends the approval: it is `declined` and its decision too.\n\nEach person answers once. They must hold `approver` on the API\n(`403`, `apv.forbidden`), must not be the user the decision acts for or\nanyone in the chain that acts (`403`, `apv.self`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
         "tags": [
           "Approvals"
         ],
@@ -23550,7 +23550,7 @@
         "example": "apv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "apv-forbidden": {
-        "description": "Approval: you may not answer this approval\n\nError code: apv.forbidden\n",
+        "description": "Approval: you are not an approver of this API, so you cannot answer this approval\n\nError code: apv.forbidden\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -23581,6 +23581,26 @@
               "code": {
                 "type": "string",
                 "const": "apv.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "apv-self": {
+        "description": "Approval: the agent acts for you, so another approver must answer this approval\n\nError code: apv.self\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.self"
               }
             },
             "required": [
@@ -30976,7 +30996,7 @@
         "summary": "apv.forbidden",
         "value": {
           "code": "apv.forbidden",
-          "message": "approval: you may not answer this approval"
+          "message": "approval: you are not an approver of this API, so you cannot answer this approval"
         }
       },
       "apv-not_found": {
@@ -30984,6 +31004,13 @@
         "value": {
           "code": "apv.not_found",
           "message": "approval: not found"
+        }
+      },
+      "apv-self": {
+        "summary": "apv.self",
+        "value": {
+          "code": "apv.self",
+          "message": "approval: the agent acts for you, so another approver must answer this approval"
         }
       },
       "apv-unauthorized": {
@@ -41409,6 +41436,9 @@
                   "$ref": "#/components/schemas/apv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/apv-self"
+                },
+                {
                   "$ref": "#/components/schemas/apv-unauthorized"
                 },
                 {
@@ -41450,6 +41480,7 @@
                 "mapping": {
                   "apv.forbidden": "#/components/schemas/apv-forbidden",
                   "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.self": "#/components/schemas/apv-self",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
@@ -41471,6 +41502,9 @@
               },
               "apv.not_found": {
                 "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.self": {
+                "$ref": "#/components/examples/apv-self"
               },
               "apv.unauthorized": {
                 "$ref": "#/components/examples/apv-unauthorized"
@@ -41528,6 +41562,9 @@
                   "$ref": "#/components/schemas/apv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/apv-self"
+                },
+                {
                   "$ref": "#/components/schemas/apv-step_up_required"
                 },
                 {
@@ -41576,6 +41613,7 @@
                   "apv.conflict": "#/components/schemas/apv-conflict",
                   "apv.forbidden": "#/components/schemas/apv-forbidden",
                   "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.self": "#/components/schemas/apv-self",
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -41602,6 +41640,9 @@
               },
               "apv.not_found": {
                 "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.self": {
+                "$ref": "#/components/examples/apv-self"
               },
               "apv.step_up_required": {
                 "$ref": "#/components/examples/apv-step_up_required"
@@ -41665,6 +41706,9 @@
                   "$ref": "#/components/schemas/apv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/apv-self"
+                },
+                {
                   "$ref": "#/components/schemas/apv-step_up_required"
                 },
                 {
@@ -41713,6 +41757,7 @@
                   "apv.conflict": "#/components/schemas/apv-conflict",
                   "apv.forbidden": "#/components/schemas/apv-forbidden",
                   "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.self": "#/components/schemas/apv-self",
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
                   "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
@@ -41739,6 +41784,9 @@
               },
               "apv.not_found": {
                 "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.self": {
+                "$ref": "#/components/examples/apv-self"
               },
               "apv.step_up_required": {
                 "$ref": "#/components/examples/apv-step_up_required"

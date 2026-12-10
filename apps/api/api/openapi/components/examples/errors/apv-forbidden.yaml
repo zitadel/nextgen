@@ -2,4 +2,4 @@
 summary: apv.forbidden
 value:
   code: apv.forbidden
-  message: 'approval: you may not answer this approval'
+  message: 'approval: you are not an approver of this API, so you cannot answer this approval'

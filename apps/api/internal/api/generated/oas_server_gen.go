@@ -73,11 +73,11 @@ type Handler interface {
 	// Approves the action. Once `required` people approve, the approval is `granted` and its decision
 	// `allowed` for 5 minutes, so the API may act once.
 	//
-	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
-	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
-	// passkey with user verification or through the company's identity provider in the last five minutes
-	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
-	// (`apv.conflict`).
+	// Each person answers once. They must hold `approver` on the API (`403`, `apv.forbidden`), must not be
+	// the user the decision acts for or anyone in the chain that acts (`403`, `apv.self`), and must have
+	// signed in with a passkey with user verification or through the company's identity provider in the
+	// last five minutes (`401`, `apv.step_up_required`). An approval that is no longer pending, or a
+	// second answer, is `409` (`apv.conflict`).
 	//
 	// POST /approvals/{approval_id}/approve
 	Approve(ctx context.Context, params ApproveParams) (ApproveRes, error)
@@ -538,11 +538,11 @@ type Handler interface {
 	//
 	// Declines the action. One decline ends the approval: it is `declined` and its decision too.
 	//
-	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
-	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
-	// passkey with user verification or through the company's identity provider in the last five minutes
-	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
-	// (`apv.conflict`).
+	// Each person answers once. They must hold `approver` on the API (`403`, `apv.forbidden`), must not be
+	// the user the decision acts for or anyone in the chain that acts (`403`, `apv.self`), and must have
+	// signed in with a passkey with user verification or through the company's identity provider in the
+	// last five minutes (`401`, `apv.step_up_required`). An approval that is no longer pending, or a
+	// second answer, is `409` (`apv.conflict`).
 	//
 	// POST /approvals/{approval_id}/decline
 	Decline(ctx context.Context, params DeclineParams) (DeclineRes, error)
@@ -716,9 +716,9 @@ type Handler interface {
 	// Returns an approval with exactly what it asks: the action, its context, the caller chain, the rule,
 	// and the answers so far.
 	//
-	// Only a user of the approval's project who holds `approver` on the API may read it, and never the
-	// user the decision acts for or a person in the chain that acts. Anyone else gets `403` with code
-	// `apv.forbidden`.
+	// Only a user of the approval's project who holds `approver` on the API may read it (anyone else gets
+	// `403` with code `apv.forbidden`), and never the user the decision acts for or a person in the chain
+	// that acts (`403` with code `apv.self`).
 	//
 	// GET /approvals/{approval_id}
 	GetApproval(ctx context.Context, params GetApprovalParams) (GetApprovalRes, error)

@@ -233,8 +233,11 @@ func (s *ApprovalService) approverDecision(ctx context.Context, token, approvalI
 // mayAnswer lets through a person who holds approver on the decision's API
 // and is neither the user it acts for nor anyone in the chain that acts.
 func (s *ApprovalService) mayAnswer(ctx context.Context, decision *domain.Decision, approver *Approver) error {
-	if approver.UserID == "" || excludedApprover(decision, approver.UserID) {
+	if approver.UserID == "" {
 		return domain.ErrApprovalForbidden()
+	}
+	if excludedApprover(decision, approver.UserID) {
+		return domain.ErrApprovalSelf()
 	}
 	ok, err := s.checker.IsApprover(ctx, decision.ProjectID, decision.API, approver.UserID)
 	if err != nil {
