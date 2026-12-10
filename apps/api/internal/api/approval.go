@@ -16,10 +16,12 @@ import (
 // WithApprovalService wires the approval operations
 // (docs/design/api/agent-authority.md §4); nil answers them not
 // implemented. clientID is the approval page's client, which every issuer
-// serves.
-func (h *Handler) WithApprovalService(s *service.ApprovalService, clientID string) *Handler {
+// serves; platformIssuer is the platform project's issuer, where Zitadel's
+// own operations are approved.
+func (h *Handler) WithApprovalService(s *service.ApprovalService, clientID, platformIssuer string) *Handler {
 	h.approvalService = s
 	h.approvalClientID = clientID
+	h.platformIssuer = platformIssuer
 	return h
 }
 
@@ -34,7 +36,16 @@ func (h *Handler) GetApprovalSignIn(ctx context.Context, params api.GetApprovalS
 	if err != nil {
 		return nil, err
 	}
-	issuer, err := url.Parse(oauth.ProjectIssuer(signIn.Origin, signIn.ProjectID))
+	name := oauth.ProjectIssuer(signIn.Origin, signIn.ProjectID)
+	if signIn.Origin == "" {
+		// One of Zitadel's own operations: the platform's people approve it
+		// on the platform issuer.
+		if h.platformIssuer == "" {
+			return nil, domain.ErrApprovalNotFound()
+		}
+		name = h.platformIssuer
+	}
+	issuer, err := url.Parse(name)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to name the approval's issuer")
 	}

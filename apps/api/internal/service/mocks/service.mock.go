@@ -3739,6 +3739,45 @@ func (c *MockAllStatementsFailCall) DoAndReturn(f func(context.Context, string, 
 	return c
 }
 
+// FindOwnDecision mocks base method.
+func (m *MockAllStatements) FindOwnDecision(ctx context.Context, projectID, operation, userID, clientID, requestSHA256 string) (*domain.Decision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindOwnDecision", ctx, projectID, operation, userID, clientID, requestSHA256)
+	ret0, _ := ret[0].(*domain.Decision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindOwnDecision indicates an expected call of FindOwnDecision.
+func (mr *MockAllStatementsMockRecorder) FindOwnDecision(ctx, projectID, operation, userID, clientID, requestSHA256 any) *MockAllStatementsFindOwnDecisionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindOwnDecision", reflect.TypeOf((*MockAllStatements)(nil).FindOwnDecision), ctx, projectID, operation, userID, clientID, requestSHA256)
+	return &MockAllStatementsFindOwnDecisionCall{Call: call}
+}
+
+// MockAllStatementsFindOwnDecisionCall wrap *gomock.Call
+type MockAllStatementsFindOwnDecisionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsFindOwnDecisionCall) Return(arg0 *domain.Decision, arg1 error) *MockAllStatementsFindOwnDecisionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsFindOwnDecisionCall) Do(f func(context.Context, string, string, string, string, string) (*domain.Decision, error)) *MockAllStatementsFindOwnDecisionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsFindOwnDecisionCall) DoAndReturn(f func(context.Context, string, string, string, string, string) (*domain.Decision, error)) *MockAllStatementsFindOwnDecisionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetActiveOwningTeamGrant mocks base method.
 func (m *MockAllStatements) GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()

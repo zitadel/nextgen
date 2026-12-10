@@ -136,7 +136,7 @@ func TestOnlyAPersonsTokenCreatesAPersonalAccessToken(t *testing.T) {
 
 	_, err = accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, "user.read", domain.ScopePersonalAccessTokenCreate)}).HandleOAuth2(t.Context(),
 		api.CreateMyPersonalAccessTokenOperation, api.OAuth2{Token: testAccessToken, Scopes: needed})
-	require.NoError(t, err)
+	require.ErrorIs(t, err, domain.ErrAuthApprovalRequired(), "with the scope, the agent's call waits for the person's approval")
 
 	verifier := &stubPersonalAccessTokens{token: personalAccessToken("user.read", domain.ScopePersonalAccessTokenCreate)}
 	_, err = personalAccessTokenHandler(verifier).HandleOAuth2(t.Context(),

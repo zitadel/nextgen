@@ -1102,6 +1102,11 @@ type DecisionStatements interface {
 	// GetDecisionByApproval returns the decision whose approval id is
 	// approvalID, or a [database.NoRowFoundError].
 	GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error)
+	// FindOwnDecision returns the newest allowed or pending decision of the
+	// project about one of Zitadel's own operations, for userID through
+	// clientID, whose request hash is requestSHA256, or a
+	// [database.NoRowFoundError].
+	FindOwnDecision(ctx context.Context, projectID, operation, userID, clientID, requestSHA256 string) (*domain.Decision, error)
 	// UpdateDecision writes decision's status, approval status, approvals
 	// given, outcome detail and expiry, and sets UpdatedAt, only while the
 	// stored status and approval status are still from and fromApproval. A

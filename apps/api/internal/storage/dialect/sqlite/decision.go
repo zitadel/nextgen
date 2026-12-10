@@ -23,6 +23,10 @@ const (
 	updateDecisionStmt        = `UPDATE decisions SET status = ?3, approval_status = ?4, approvals_given = ?5,` +
 		` outcome_detail = ?6, expires_at = ?7, updated_at = ?8` +
 		` WHERE project_id = ?1 AND id = ?2 AND status = ?9 AND approval_status = ?10`
+	findOwnDecisionStmt = `SELECT ` + decisionColumns + ` FROM decisions` +
+		` WHERE project_id = ? AND application_id = '' AND action = ? AND user_id = ? AND client_id = ?` +
+		` AND json_extract(context, '$.request_sha256') = ? AND status IN ('allowed', 'pending')` +
+		` ORDER BY created_at DESC, id DESC LIMIT 1`
 	listLapsedDecisionsStmt = `SELECT ` + decisionColumns + ` FROM decisions` +
 		` WHERE status = ? AND expires_at <= ? ORDER BY expires_at, id LIMIT ?`
 	createApprovalAnswerStmt = `INSERT INTO approval_answers` +
@@ -79,6 +83,19 @@ func (s decisionStatements) GetDecision(ctx context.Context, id string) (*domain
 // GetDecisionByApproval implements [service.DecisionStatements].
 func (s decisionStatements) GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error) {
 	return s.getOne(ctx, getDecisionByApprovalStmt, approvalID)
+}
+
+// FindOwnDecision implements [service.DecisionStatements].
+func (s decisionStatements) FindOwnDecision(ctx context.Context, projectID, operation, userID, clientID, requestSHA256 string) (*domain.Decision, error) {
+	rows, err := s.client.Query(ctx, findOwnDecisionStmt, projectID, operation, userID, clientID, requestSHA256)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	d, err := collectExactlyOneRow(rows, scanDecision)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return d, nil
 }
 
 func (s decisionStatements) getOne(ctx context.Context, stmt, id string) (*domain.Decision, error) {

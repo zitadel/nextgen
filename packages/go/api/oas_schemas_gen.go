@@ -29474,6 +29474,7 @@ func (s *CreateAuthAttemptRequest) SetSessionToken(val OptSessionProofToken) {
 type CreateDestinationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateDestinationErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
@@ -29499,6 +29500,7 @@ type CreateDestinationErrorResponseType string
 
 // Possible values for CreateDestinationErrorResponseType.
 const (
+	AuthApprovalRequiredCreateDestinationErrorResponse  CreateDestinationErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidCreateDestinationErrorResponse       CreateDestinationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientCreateDestinationErrorResponse CreateDestinationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "auth.unauthorized"
@@ -29518,6 +29520,11 @@ const (
 	EncKeyUnknownAlgCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateDestinationErrorResponse           CreateDestinationErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether CreateDestinationErrorResponse is AuthApprovalRequired.
+func (s CreateDestinationErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredCreateDestinationErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether CreateDestinationErrorResponse is AuthCsrfInvalid.
 func (s CreateDestinationErrorResponse) IsAuthCsrfInvalid() bool {
@@ -29607,6 +29614,27 @@ func (s CreateDestinationErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateDestinationErrorResponse is Unavailable.
 func (s CreateDestinationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateDestinationErrorResponse
+}
+
+// SetAuthApprovalRequired sets CreateDestinationErrorResponse to AuthApprovalRequired.
+func (s *CreateDestinationErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredCreateDestinationErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if CreateDestinationErrorResponse is AuthApprovalRequired.
+func (s CreateDestinationErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredCreateDestinationErrorResponse(v AuthApprovalRequired) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets CreateDestinationErrorResponse to AuthCsrfInvalid.
@@ -40226,6 +40254,7 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 type DeleteDestinationErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteDestinationErrorResponseType
+	AuthApprovalRequired  AuthApprovalRequired
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthUnauthorized      AuthUnauthorized
@@ -40244,6 +40273,7 @@ type DeleteDestinationErrorResponseType string
 
 // Possible values for DeleteDestinationErrorResponseType.
 const (
+	AuthApprovalRequiredDeleteDestinationErrorResponse  DeleteDestinationErrorResponseType = "auth.approval_required"
 	AuthCsrfInvalidDeleteDestinationErrorResponse       DeleteDestinationErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteDestinationErrorResponse DeleteDestinationErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedDeleteDestinationErrorResponse      DeleteDestinationErrorResponseType = "auth.unauthorized"
@@ -40256,6 +40286,11 @@ const (
 	ReqInvalidDeleteDestinationErrorResponse            DeleteDestinationErrorResponseType = "req.invalid"
 	UnavailableDeleteDestinationErrorResponse           DeleteDestinationErrorResponseType = "unavailable"
 )
+
+// IsAuthApprovalRequired reports whether DeleteDestinationErrorResponse is AuthApprovalRequired.
+func (s DeleteDestinationErrorResponse) IsAuthApprovalRequired() bool {
+	return s.Type == AuthApprovalRequiredDeleteDestinationErrorResponse
+}
 
 // IsAuthCsrfInvalid reports whether DeleteDestinationErrorResponse is AuthCsrfInvalid.
 func (s DeleteDestinationErrorResponse) IsAuthCsrfInvalid() bool {
@@ -40310,6 +40345,27 @@ func (s DeleteDestinationErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether DeleteDestinationErrorResponse is Unavailable.
 func (s DeleteDestinationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableDeleteDestinationErrorResponse
+}
+
+// SetAuthApprovalRequired sets DeleteDestinationErrorResponse to AuthApprovalRequired.
+func (s *DeleteDestinationErrorResponse) SetAuthApprovalRequired(v AuthApprovalRequired) {
+	s.Type = AuthApprovalRequiredDeleteDestinationErrorResponse
+	s.AuthApprovalRequired = v
+}
+
+// GetAuthApprovalRequired returns AuthApprovalRequired and true boolean if DeleteDestinationErrorResponse is AuthApprovalRequired.
+func (s DeleteDestinationErrorResponse) GetAuthApprovalRequired() (v AuthApprovalRequired, ok bool) {
+	if !s.IsAuthApprovalRequired() {
+		return v, false
+	}
+	return s.AuthApprovalRequired, true
+}
+
+// NewAuthApprovalRequiredDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from AuthApprovalRequired.
+func NewAuthApprovalRequiredDeleteDestinationErrorResponse(v AuthApprovalRequired) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetAuthApprovalRequired(v)
+	return s
 }
 
 // SetAuthCsrfInvalid sets DeleteDestinationErrorResponse to AuthCsrfInvalid.

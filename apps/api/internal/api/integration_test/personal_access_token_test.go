@@ -213,12 +213,12 @@ func TestPersonalAccessTokenCreation(t *testing.T) {
 		assert.Contains(t, body, "personal_access_token.create")
 
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
-		status, body = bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("beyond", "user.read", "team.write"))
+		status, body = approvedBearerCall(t, session, token, http.MethodPost, personalAccessTokens, patBody("beyond", "user.read", "team.write"))
 		require.Equal(t, http.StatusBadRequest, status, body)
 		assert.Equal(t, "tkn.pat_invalid", errorCode([]byte(body)))
 		assert.Contains(t, body, "team.write", "the refusal names the scope the creating token lacks")
 
-		status, body = bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+		status, body = approvedBearerCall(t, session, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
 		require.Equal(t, http.StatusCreated, status, body)
 		pat := decodePAT(t, body)
 		require.NotNil(t, pat.ClientID)
@@ -443,6 +443,10 @@ func TestAnAgentCreatesItsOwnPersonalAccessTokenThroughTheMCPEndpoint(t *testing
 	var mu sync.Mutex
 	connect := func(t *testing.T, bearer string) *sdk.ClientSession {
 		client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, &sdk.ClientOptions{
+			// It asks its user in a form and opens a URL for them.
+			Capabilities: &sdk.ClientCapabilities{Elicitation: &sdk.ElicitationCapabilities{
+				Form: &sdk.FormElicitationCapabilities{}, URL: &sdk.URLElicitationCapabilities{},
+			}},
 			ElicitationHandler: func(_ context.Context, req *sdk.ElicitRequest) (*sdk.ElicitResult, error) {
 				mu.Lock()
 				defer mu.Unlock()
@@ -460,21 +464,39 @@ func TestAnAgentCreatesItsOwnPersonalAccessTokenThroughTheMCPEndpoint(t *testing
 	}
 
 	signedIn := connect(t, harness.AccessToken(t, session, helpers.EndpointAudience, "user.read", "personal_access_token.create"))
-	created, err := signedIn.CallTool(t.Context(), &sdk.CallToolParams{
+	create := &sdk.CallToolParams{
 		Name: "createMyPersonalAccessToken",
 		Arguments: map[string]any{"body": map[string]any{
 			"name":       "nightly report",
 			"scopes":     []string{"user.read"},
 			"expires_at": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
 		}},
-	})
+	}
+	// The person approves their agent's new credential first; the agent is
+	// given the approval's page and sends the same call again.
+	waiting, err := signedIn.CallTool(t.Context(), create)
+	require.NoError(t, err)
+	require.True(t, waiting.IsError, mcpText(t, waiting))
+	var pending struct {
+		ApprovalURL string `json:"approval_url"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(mcpText(t, waiting)), &pending))
+	require.NotEmpty(t, pending.ApprovalURL, mcpText(t, waiting))
+	approvalID := pending.ApprovalURL[strings.LastIndex(pending.ApprovalURL, "/")+1:]
+	status, answer := bearerCall(t, approverToken(t, *session.UserID), http.MethodPost, "/approvals/"+approvalID+"/approve", "")
+	require.Equal(t, http.StatusOK, status, answer)
+	created, err := signedIn.CallTool(t.Context(), create)
 	require.NoError(t, err)
 	require.False(t, created.IsError, mcpText(t, created))
 	pat := decodePAT(t, mcpText(t, created))
 	require.NotEmpty(t, pat.Token)
 	mu.Lock()
-	require.Len(t, asked, 1, "the person is asked before the PAT is created")
+	// Asked to confirm, then sent to the approval page (a URL elicitation),
+	// then asked to confirm the try that goes through.
+	require.Len(t, asked, 3, "the person is asked before each try at creating the PAT")
 	assert.Contains(t, asked[0], "createMyPersonalAccessToken")
+	assert.Contains(t, asked[1], "a person approves it first")
+	assert.Contains(t, asked[2], "createMyPersonalAccessToken")
 	mu.Unlock()
 
 	unattended := connect(t, pat.Token)
@@ -610,7 +632,7 @@ func TestNoCredentialFromBeforeAPasswordSetCreatesAPersonalAccessToken(t *testin
 	// Both credentials create one while the password they signed in with
 	// stands.
 	createPAT(t, cookie, "user.read")
-	status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+	status, body := approvedBearerCall(t, session, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
 	require.Equal(t, http.StatusCreated, status, body)
 
 	require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
@@ -624,14 +646,16 @@ func TestNoCredentialFromBeforeAPasswordSetCreatesAPersonalAccessToken(t *testin
 		requireNewSignIn(t, status, body)
 	})
 
+	// An agent's token is refused once its person approved: the approval
+	// opens before the operation's own checks (agent-authority.md §4).
 	t.Run("the access token issued in that session", func(t *testing.T) {
-		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		status, body := approvedBearerCall(t, session, token, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
 		requireNewSignIn(t, status, body)
 	})
 
 	t.Run("a new access token issued in that session", func(t *testing.T) {
 		refreshed := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
-		status, body := bearerCall(t, refreshed, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
+		status, body := approvedBearerCall(t, session, refreshed, http.MethodPost, personalAccessTokens, patBody("again", "user.read"))
 		requireNewSignIn(t, status, body)
 	})
 
@@ -647,7 +671,7 @@ func TestNoCredentialFromBeforeAPasswordSetCreatesAPersonalAccessToken(t *testin
 		again := harness.CreateActiveSession(t, platform.ID, *session.UserID)
 		createPAT(t, sessionCookieOf(t, again), "user.read")
 		fresh := harness.AccessToken(t, again, helpers.APIAudience, "user.read", "personal_access_token.create")
-		status, body := bearerCall(t, fresh, http.MethodPost, personalAccessTokens, patBody("from a new sign-in", "user.read"))
+		status, body := approvedBearerCall(t, again, fresh, http.MethodPost, personalAccessTokens, patBody("from a new sign-in", "user.read"))
 		require.Equal(t, http.StatusCreated, status, body)
 	})
 }
@@ -792,7 +816,7 @@ func TestPersonalAccessTokenNeedsARecentSignIn(t *testing.T) {
 		t.Parallel()
 		session := signedInAt(t, platformUser(t), longAgo())
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read", "personal_access_token.create")
-		status, body := bearerCall(t, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
+		status, body := approvedBearerCall(t, session, token, http.MethodPost, personalAccessTokens, patBody("from a token", "user.read"))
 		require.Equal(t, http.StatusCreated, status, body)
 	})
 }

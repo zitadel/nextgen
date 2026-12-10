@@ -231,6 +231,10 @@ const credentialExtra = "credential"
 // under, and the name of the one field the answer holds.
 const confirmation = "confirm"
 
+// approval is the key the approval of a call that lets someone in or locks
+// someone out travels under (docs/design/api/agent-authority.md §4).
+const approval = "approve"
+
 // multiRoundTripVersion is the first protocol revision whose clients answer a
 // question a result carries and send the call again. An earlier client takes
 // questions as requests of the server's own, which a stateless endpoint has
@@ -794,8 +798,11 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		if err != nil {
 			return invalid(err.Error())
 		}
+		// A call sent again once its approval was asked for was confirmed
+		// before it was: the approval, which the API checks, is its gate now.
+		_, approvalAnswered := req.Params.InputResponses[approval]
 		confirmed := false
-		if op.asks() {
+		if op.asks() && !approvalAnswered {
 			asked, outcome := confirm(op, inner, from.request, req, s.cfg.Now(), s.cfg.AccountPage)
 			metrics.RecordMCPConfirmation(ctx, outcome)
 			if asked != nil {
@@ -815,6 +822,9 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 			metrics.RecordMCPToolCall(ctx, metrics.MCPCallFailed, revision)
 		}
 		body := bytes.TrimSpace(recorded.body.Bytes())
+		if pending, ok := approvalPending(recorded.status, body); ok {
+			return askApproval(op, pending, from.request, urlElicitation(req), approvalAnswered), nil
+		}
 		var result *sdk.CallToolResult
 		// An empty answer (an accepted 202) has nothing to cut, and its
 		// result says so with its status.
@@ -1410,4 +1420,77 @@ func failure(value map[string]any) *sdk.CallToolResult {
 	result := structured(encoded)
 	result.IsError = true
 	return result
+}
+
+// pendingApproval is the approval the API asks for before it lets an
+// agent's call through: the details of its auth.approval_required answer.
+type pendingApproval struct {
+	DecisionID  string `json:"decision_id"`
+	ApprovalID  string `json:"approval_id"`
+	ApprovalURL string `json:"approval_url"`
+	error       json.RawMessage
+}
+
+// approvalPending reads an answer that asks for a person's approval, one
+// that names where to give it.
+func approvalPending(status int, body []byte) (pendingApproval, bool) {
+	if status != http.StatusForbidden {
+		return pendingApproval{}, false
+	}
+	// The error envelope carries what its producer attached under
+	// details.details.
+	var answer struct {
+		Code    string `json:"code"`
+		Details struct {
+			Details pendingApproval `json:"details"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(body, &answer) != nil || answer.Code != approvalRequiredCode || answer.Details.Details.ApprovalURL == "" {
+		return pendingApproval{}, false
+	}
+	pending := answer.Details.Details
+	pending.error = json.RawMessage(body)
+	return pending, true
+}
+
+// approvalRequiredCode is the API's answer to a call a person must approve.
+const approvalRequiredCode = "auth.approval_required"
+
+// urlElicitation reports whether the client says it opens a URL for its
+// user (URL-mode elicitation); one that does not is given the URL as data.
+func urlElicitation(req *sdk.CallToolRequest) bool {
+	caps := req.ClientCapabilities()
+	return caps != nil && caps.Elicitation != nil && caps.Elicitation.URL != nil
+}
+
+// askApproval answers a call a person must approve first. A client that can
+// ask its user gets the approval page as a URL-mode question, and sends the
+// call again once they answered it. One that cannot, or a call sent again
+// that is still not approved, gets the approval's URL to give the person,
+// and is told to send the same call again after they approved it.
+func askApproval(op operation, pending pendingApproval, outer *http.Request, canOpenURL, answered bool) *sdk.CallToolResult {
+	message := fmt.Sprintf("%s lets someone in or locks someone out, so a person approves it first: you, signed in afresh, or an admin of the project.", op.id)
+	if !answered && canOpenURL && outer.Header.Get(protocolVersionHeader) >= multiRoundTripVersion {
+		return &sdk.CallToolResult{
+			InputRequests: sdk.InputRequestMap{
+				approval: &sdk.ElicitParams{
+					Mode:          "url",
+					Message:       message,
+					URL:           pending.ApprovalURL,
+					ElicitationID: pending.DecisionID,
+				},
+			},
+		}
+	}
+	hint := "Give the person approval_url to open; once they or a project admin approved, call " + op.id + " again with the same arguments."
+	if answered {
+		hint = "The approval is not granted yet. Once it is, call " + op.id + " again with the same arguments; a declined or expired approval asks anew."
+	}
+	return failure(map[string]any{
+		"status":       http.StatusForbidden,
+		"error":        pending.error,
+		"message":      message,
+		"approval_url": pending.ApprovalURL,
+		"hint":         hint,
+	})
 }

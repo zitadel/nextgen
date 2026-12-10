@@ -245,7 +245,7 @@ func TestDecisionService_Refuses(t *testing.T) {
 
 func allowedDecision() *domain.Decision {
 	return &domain.Decision{
-		ProjectID: "proj_shop", ID: "dec_1", API: shopAPI, AskedBy: "client_mcp", Action: "refund.create",
+		ProjectID: "proj_shop", ID: "dec_1", API: shopAPI, ApplicationID: "app_shop", AskedBy: "client_mcp", Action: "refund.create",
 		Decision: domain.DecideAllow, Status: domain.DecisionStatusAllowed, ExpiresAt: time.Now().Add(time.Minute),
 		Caller: agentToken().Caller,
 	}

@@ -38,6 +38,11 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
+	// ownDecisions asks a person to approve an agent's call that lets
+	// someone in or locks someone out, on the page approvalURL names. Nil
+	// refuses every such call.
+	ownDecisions OwnDecisions
+	approvalURL  func(approvalID string) string
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -149,8 +154,12 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if err := admitPersonToken(operationName, t.Scopes, token.Scopes); err != nil {
 		return nil, err
 	}
-	if token.Asserted && approvedOperations[operationName] {
-		return nil, domain.ErrAuthApprovalRequired()
+	// An agent's call that lets someone in or locks someone out waits for
+	// a person to approve that very request (agent-authority contracts §4).
+	if s.asksApproval(ctx, operationName, token.Asserted) {
+		if err := s.admitApproved(ctx, token); err != nil {
+			return nil, err
+		}
 	}
 
 	session := token.SessionToken()
@@ -224,36 +233,18 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 	}), nil
 }
 
-// approvedOperations let someone in or lock someone out (agent-authority
-// contracts §4): a person approves each. A token issued on an identity
-// assertion, which no person signed in for, is refused on them until such
-// a token can ask for that approval.
-var approvedOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:                   true,
-	api.DeleteGrantOperation:                   true,
-	api.CreateInvitationOperation:              true,
-	api.RevokeDelegationOperation:              true,
-	api.CreateMyPersonalAccessTokenOperation:   true,
-	api.SetTeamConnectionOperation:             true,
-	api.SetTeamTrustedIssuerOperation:          true,
-	api.CreateTeamMembershipOperation:          true,
-	api.SetUserPasswordOperation:               true,
-	api.CreateUserPasskeyRegistrationOperation: true,
-	api.RotateApplicationClientSecretOperation: true,
-	api.AddProjectOriginOperation:              true,
-}
-
 // assertedTokenKey marks a request made with a token issued on an identity
 // assertion.
 type assertedTokenKey struct{}
 
 // requireSignedInOnPlatform refuses a token issued on an identity assertion
 // on an operation that changes how the platform project signs people in:
-// its login config and its origins (agent-authority contracts §2). A
-// customer project's are open to it, within the person's grants.
+// its login config and its origins (agent-authority contracts §2), unless a
+// person approved the request. A customer project's are open to it, within
+// the person's grants.
 func requireSignedInOnPlatform(ctx context.Context, projectID string) error {
 	asserted, _ := ctx.Value(assertedTokenKey{}).(bool)
-	if !asserted {
+	if !asserted || approvedRequest(ctx) {
 		return nil
 	}
 	scope, ok := GetScopeContext(ctx)

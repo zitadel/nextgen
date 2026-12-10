@@ -2,4 +2,4 @@
 summary: auth.approval_required
 value:
   code: auth.approval_required
-  message: 'This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet.'
+  message: 'This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves.'

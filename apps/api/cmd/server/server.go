@@ -642,10 +642,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.NewDecisionReceipts(keyService, func(projectID string) string {
 			return oauth.BackChannelIssuer(receiptBase, projectID)
 		}))
-	approvalService := service.NewApprovalService(serviceDBPool,
+	approvalService := service.NewApprovalService(serviceDBPool, cfg.Platform.ResolvedProjectID(),
 		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
-		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() },
+			cfg.Platform.ResolvedProjectID()),
 		clientDirectory, userRefs)
+	// Zitadel's own operations that let someone in or lock someone out are
+	// approved by the platform's people on the platform issuer; without it
+	// nothing signs the token an agent would call them with.
+	platformIssuer := ""
+	if cfg.OAuth.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		platformIssuer = oauth.PlatformIssuer(receiptBase)
+	}
 
 	pinger.Start()
 	defer pinger.Close()
@@ -699,7 +707,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithDecisionService(decisionService, approvalPage.base).
-			WithApprovalService(approvalService, approvalPage.clientID).
+			WithApprovalService(approvalService, approvalPage.clientID, platformIssuer).
 			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -777,7 +785,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
-				apiAudience(publicBase), endpointAudience(publicBase))
+				apiAudience(publicBase), endpointAudience(publicBase)).
+				// An agent's call that lets someone in or locks someone
+				// out asks a person to approve it (agent-authority §4).
+				WithOwnDecisions(decisionService, func(approvalID string) string {
+					return approvalPage.base.JoinPath("approvals", approvalID).String()
+				})
 			// A client that holds no credential learns from the endpoint
 			// where to sign a person in (RFC 9728): the metadata names the
 			// platform project's issuer and the scopes a person's token can

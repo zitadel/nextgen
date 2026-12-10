@@ -23,6 +23,10 @@ const (
 	updateDecisionStmt        = `UPDATE zitadel_nextgen.decisions SET status = $3, approval_status = $4, approvals_given = $5,` +
 		` outcome_detail = $6, expires_at = $7, updated_at = now()` +
 		` WHERE project_id = $1 AND id = $2 AND status = $8 AND approval_status = $9 RETURNING updated_at`
+	findOwnDecisionStmt = `SELECT ` + decisionColumns + ` FROM zitadel_nextgen.decisions` +
+		` WHERE project_id = $1 AND application_id = '' AND action = $2 AND user_id = $3 AND client_id = $4` +
+		` AND context->>'request_sha256' = $5 AND status IN ('allowed', 'pending')` +
+		` ORDER BY created_at DESC, id DESC LIMIT 1`
 	listLapsedDecisionsStmt = `SELECT ` + decisionColumns + ` FROM zitadel_nextgen.decisions` +
 		` WHERE status = $1 AND expires_at <= $2 ORDER BY expires_at, id LIMIT $3`
 	createApprovalAnswerStmt = `INSERT INTO zitadel_nextgen.approval_answers` +
@@ -72,6 +76,19 @@ func (s decisionStatements) GetDecision(ctx context.Context, id string) (*domain
 // GetDecisionByApproval implements [service.DecisionStatements].
 func (s decisionStatements) GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error) {
 	return s.getOne(ctx, getDecisionByApprovalStmt, approvalID)
+}
+
+// FindOwnDecision implements [service.DecisionStatements].
+func (s decisionStatements) FindOwnDecision(ctx context.Context, projectID, operation, userID, clientID, requestSHA256 string) (*domain.Decision, error) {
+	rows, err := s.client.Query(ctx, findOwnDecisionStmt, projectID, operation, userID, clientID, requestSHA256)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	d, err := pgx.CollectExactlyOneRow(rows, scanDecision)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return d, nil
 }
 
 func (s decisionStatements) getOne(ctx context.Context, stmt, id string) (*domain.Decision, error) {

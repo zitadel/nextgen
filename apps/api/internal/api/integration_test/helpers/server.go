@@ -235,7 +235,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
 			WithLiveConfig(h.EnsureLiveConfigService(t)).
 			WithDecisionService(h.decisionService(t), ApprovalBase()).
-			WithApprovalService(h.approvalService(t), ApprovalPageClientID())
+			WithApprovalService(h.approvalService(t), ApprovalPageClientID(), AccessTokenIssuer)
 	}
 	return h.handler.value
 }
@@ -277,9 +277,10 @@ func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
 func (h *Harness) approvalService(t testing.TB) *service.ApprovalService {
 	t.Helper()
 	db := h.EnsureServiceDB(t)
-	return service.NewApprovalService(db,
+	platformID := h.platformProjectID(t)
+	return service.NewApprovalService(db, platformID,
 		service.NewProjectApprovers(h.EnsureKeyService(t), db, func(string) []string { return []string{ApprovalPageClientID()} }),
-		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }, platformID),
 		h.EnsureClientDirectory(t), service.StatementsUserRefResolver{Pool: db})
 }
 
@@ -294,7 +295,10 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 			h.EnsureTokenService(t),
 		).WithPlatformProject(platformID).WithAccessTokens(
 			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
-			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
+			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t)).
+			WithOwnDecisions(h.decisionService(t), func(approvalID string) string {
+				return ApprovalBase().JoinPath("approvals", approvalID).String()
+			})
 	}
 	return h.securityHandler.value
 }
