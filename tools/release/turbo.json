@@ -33,7 +33,6 @@
         "@zitadel/sdk-solid-start#build",
         "@zitadel/sdk-qwik-router#build",
         "@zitadel/sdk-tanstack-start#build",
-        "@zitadel/sdk-resource#build",
         "@zitadel/testing#build",
         "@zitadel/server-linux-x64#build-binary",
         "@zitadel/server-linux-arm64#build-binary",

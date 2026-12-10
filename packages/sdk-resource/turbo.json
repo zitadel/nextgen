@@ -11,6 +11,13 @@
     },
     "build": {
       "dependsOn": ["@zitadel/sdk-core#build"]
+    },
+    // The specs import @zitadel/sdk-core's built entries (./jwt).
+    "typecheck": {
+      "dependsOn": ["@zitadel/sdk-core#build"]
+    },
+    "test": {
+      "dependsOn": ["@zitadel/sdk-core#build"]
     }
   }
 }

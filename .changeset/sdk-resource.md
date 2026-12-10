@@ -1,6 +1,5 @@
 ---
-"@zitadel/sdk-resource": minor
 "@zitadel/sdk-core": minor
 ---
 
-New package `@zitadel/sdk-resource` protects an API or MCP server with Zitadel: `createZitadelResource` verifies access tokens and answers `401` with the protected-resource metadata, and `zitadelMcp` from `./mcp` wires it into `@modelcontextprotocol/server` ([README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-resource#readme)). `verifyJwt` verifies `EdDSA` (Ed25519), which Zitadel signs project tokens with, and takes `jwksUri` and `additionalIssuers`.
+`verifyJwt` verifies `EdDSA` (Ed25519) tokens, which Zitadel signs project access tokens with, and takes `jwksUri` and `additionalIssuers` for a resource server that reads them from the issuer's metadata ([README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-core#readme)).

@@ -1,5 +1,6 @@
 {
   "name": "@zitadel/sdk-resource",
+  "private": true,
   "version": "0.11.0",
   "description": "Protect an API or MCP server with Zitadel: verify access tokens, answer 401 with the protected-resource metadata, and wire it into the TypeScript MCP SDK",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-resource#readme",

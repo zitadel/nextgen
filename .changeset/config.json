@@ -29,7 +29,6 @@
       "@zitadel/sdk-solid-start",
       "@zitadel/sdk-qwik-router",
       "@zitadel/sdk-tanstack-start",
-      "@zitadel/sdk-resource",
       "@zitadel/testing"
     ]
   ],
