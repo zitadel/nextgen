@@ -49,6 +49,7 @@ function ruleFor(path: string, entry: string): GitignoreRule {
  */
 const ZITADEL_RULES: ReadonlyArray<GitignoreRule> = [
   ruleFor(".zitadel/secret", ".zitadel/secret"),
+  ruleFor(`.zitadel/secret.tmp-${ANY_STAMP}`, ".zitadel/secret.tmp-*"),
   ruleFor(".env", ".env*"),
   ruleFor(".env.local", ".env*"),
   ruleFor(EnvFile.nameFor("development"), ".env*"),

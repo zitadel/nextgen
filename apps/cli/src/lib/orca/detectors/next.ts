@@ -67,6 +67,9 @@ export class NextDetector implements Detector {
  * leaves the project: the layout is the user's own, and the link is only looked at, never read
  * through. A link to a file inside the project does not count.
  *
+ * Known limit: when a folder above `path` is itself a link that leaves the project, such as a
+ * linked `src`, this throws `ELINK`. That layout is not supported.
+ *
  * @param folder - The folder the path is in.
  * @param path - The path to look at, relative to the folder.
  * @returns Whether a folder, or a link that is not to a file, is there.

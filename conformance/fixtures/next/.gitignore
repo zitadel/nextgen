@@ -40,4 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .zitadel/secret
+.zitadel/secret.tmp-*
 !.env.example

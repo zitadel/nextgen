@@ -16,8 +16,10 @@ export const SVELTEKIT_GITIGNORE =
  */
 export function asAnOlderSetupLeft(text: string): string {
   const lines = text.split("\n");
-  const missing = [".zitadel/secret", ".env*", "!.env.example"].filter((entry) => {
-    return !lines.includes(entry);
-  });
+  const missing = [".zitadel/secret", ".zitadel/secret.tmp-*", ".env*", "!.env.example"].filter(
+    (entry) => {
+      return !lines.includes(entry);
+    },
+  );
   return missing.length === 0 ? text : `${text}${missing.join("\n")}\n`;
 }

@@ -217,9 +217,10 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
 /**
  * A file system confined to one folder. Every path is relative to that folder.
  *
- * Reads (`readIfExists`, `list`) answer `undefined` when the path is missing, and `stat` answers
- * `undefined` when the path is missing or cannot be looked at. Every other method throws when
- * the path is missing, except `remove` with `force`.
+ * Reads (`readIfExists`, `list`, `stat`) answer `undefined` when the path is missing, and
+ * `stat` does so for a link loop too. A path that cannot be looked at, such as one in a folder
+ * that may not be searched, throws. Every other method throws when the path is missing, except
+ * `remove` with `force`.
  *
  * The folder itself may be reached through a link: the caller named it. A path inside the
  * folder is resolved with `realpath`, so every link on it is followed, and the result is

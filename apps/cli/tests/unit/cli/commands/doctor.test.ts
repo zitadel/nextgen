@@ -150,7 +150,7 @@ async function makeHealthyProject(cwd: string): Promise<string> {
   await chmod(join(cwd, ".zitadel/secret"), 0o600);
   await writeFile(
     join(cwd, ".gitignore"),
-    [".zitadel/secret", ".env*", "!.env.example"].join("\n"),
+    [".zitadel/secret", ".zitadel/secret.tmp-*", ".env*", "!.env.example"].join("\n"),
   );
   await writeFile(
     join(cwd, ".env.example"),
