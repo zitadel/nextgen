@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -21,17 +22,17 @@ export class AngularDetector implements Detector {
   readonly versionPackage = "@angular/core";
   readonly versionFloor = "19";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, this.versionPackage)) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "angular", appDir: "src/app", devPort, url: issuerFromPort(devPort) };
   }
 }

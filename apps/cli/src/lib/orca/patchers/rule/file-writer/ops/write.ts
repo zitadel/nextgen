@@ -21,7 +21,7 @@ export class WriteOp extends Operation<"write"> {
   }
 
   /**
-   * @returns The file as the op wants it, written atomically.
+   * @returns The file as the op wants it.
    * @throws `E_CONFLICT` when the file holds something else and `force` is not set.
    */
   protected change(source: Source): Change {
@@ -39,7 +39,6 @@ export class WriteOp extends Operation<"write"> {
 
     return this.file(source, this.op.contents, {
       mode: this.op.mode,
-      atomic: true,
     });
   }
 }

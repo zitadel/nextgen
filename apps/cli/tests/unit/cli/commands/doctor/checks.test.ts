@@ -32,6 +32,7 @@ import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignor
 import { readJson } from "@tests/helpers/local-project";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { ManagedFile } from "@/lib/orca/managed-file";
+import { Folder } from "@/lib/folder";
 
 /**
  * The project the config and the secret name.
@@ -2559,7 +2560,11 @@ describe("loadPatchContext", () => {
   it("reconstructs the patch context from on-disk project files", async ({ dir }) => {
     await aNextProject(dir);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context).toMatchObject({
       framework: { id: "next" },
@@ -2586,7 +2591,11 @@ describe("loadPatchContext", () => {
     });
     await writeScaffold(dir, { files: {}, scaffolded_framework: true, dev_port: 3005 });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context).toMatchObject({
       preset: "passkey-first",
@@ -2602,7 +2611,11 @@ describe("loadPatchContext", () => {
       "zitadel.json": JSON.stringify({ project: PROJECT_ID, framework: { id: "next" } }),
     });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.server).toBe("");
   });
@@ -2613,7 +2626,11 @@ describe("loadPatchContext", () => {
   ])("pins the SDK for CLI %s at %s", async ([cliVersion, expected], { dir }) => {
     await aNextProject(dir);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), cliVersion ?? "");
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      cliVersion ?? "",
+    );
 
     expect(context.sdkVersion).toBe(expected);
   });
@@ -2625,7 +2642,11 @@ describe("loadPatchContext", () => {
     vi.stubEnv("ZITADEL_ENV", "production");
     vi.stubEnv("ZITADEL_ISSUER", "https://auth.example.com");
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.issuer).toBe(ISSUER);
   });
@@ -2635,7 +2656,11 @@ describe("loadPatchContext", () => {
     await rm(join(dir, ".env.local"));
     await writeScaffold(dir, { files: {}, dev_port: 3005 });
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.issuer).toBe("http://localhost:3005");
   });
@@ -2652,7 +2677,11 @@ describe("loadPatchContext", () => {
     await aNextProject(dir);
     await writeScaffold(dir, scaffold);
 
-    const context = await loadPatchContext(dir, createOrca(LocalRuntime.DIR), CHECK_CLI_VERSION);
+    const context = await loadPatchContext(
+      Folder.of(dir),
+      createOrca(LocalRuntime.DIR),
+      CHECK_CLI_VERSION,
+    );
 
     expect(context.posture).toBe(posture);
   });

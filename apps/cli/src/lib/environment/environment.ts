@@ -2,7 +2,7 @@ import { SERVER } from "@/constants";
 import { join, resolve } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { Project } from "@/lib/project";
 
 import { Dotenv } from "./dotenv";
@@ -100,7 +100,10 @@ export class Environment {
         values: input.serverFlag
           ? {
               ZITADEL_URL: (
-                await input.servers.resolve({ cwd: input.cwd, serverFlag: input.serverFlag })
+                await input.servers.resolve({
+                  cwd: input.folder.rootDir,
+                  serverFlag: input.serverFlag,
+                })
               ).value,
             }
           : undefined,
@@ -128,11 +131,14 @@ export class Environment {
     const setupFiles = name.value === "development" && input.envFile === undefined;
     if (input.envFile === undefined) {
       for (const file of name.files(setupFiles)) {
-        sources.push({ source: file, values: await Dotenv.at(join(input.cwd, file)).read() });
+        sources.push({
+          source: file,
+          values: await Dotenv.at(join(input.folder.rootDir, file)).read(),
+        });
       }
     }
     if (setupFiles) {
-      const project = Project.at(input.cwd);
+      const project = Project.at(input.folder);
       const secret = (await project.hasSecret()) ? await project.secret() : undefined;
       sources.push({
         source: ".zitadel/secret",
@@ -167,7 +173,7 @@ export class Environment {
       values,
       consulted,
       envFile: input.envFile,
-      cwd: input.cwd,
+      cwd: input.folder.rootDir,
       servers: input.servers,
     });
   }
@@ -188,15 +194,16 @@ export class Environment {
    * The `.env.<name>.local` files in a directory that bind an environment to
    * a project.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns The name, file and values of each, ordered by file.
    * @throws When the directory cannot be read. A missing directory has no environments.
    */
-  static async bound(cwd: string): Promise<BoundEnvironment[]> {
+  static async bound(folder: Folder): Promise<BoundEnvironment[]> {
     const bound: BoundEnvironment[] = [];
-    for (const file of ((await Folder.of(cwd).list(".")) ?? []).sort()) {
+    for (const file of ((await folder.list(".")) ?? []).sort()) {
       const name = /^\.env\.(.+)\.local$/.exec(file)?.[1];
-      const values = name === undefined ? undefined : await Dotenv.at(join(cwd, file)).read();
+      const values =
+        name === undefined ? undefined : await Dotenv.at(join(folder.rootDir, file)).read();
       if (name !== undefined && values?.ZITADEL_PROJECT_ID) {
         bound.push({ name, file, values });
       }

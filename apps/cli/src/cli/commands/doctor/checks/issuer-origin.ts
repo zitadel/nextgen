@@ -13,6 +13,7 @@ import { warnings } from "@/lib/ui";
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type ProjectSecret } from "@/lib/project";
 import { LocalRuntime } from "@/lib/server";
+import type { Folder } from "@/lib/folder";
 
 /** What {@link inspect} found: a pass, or the preview issuer `fix` makes primary. */
 type Finding =
@@ -46,7 +47,7 @@ export class IssuerOriginCheck implements SanityCheck {
   readonly path = ".zitadel/secret";
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
-    const finding = await inspect(ctx.cwd, ctx.signal);
+    const finding = await inspect(ctx.folder, ctx.signal);
     if (finding.status === "pass") {
       return {
         name: this.name,
@@ -87,7 +88,7 @@ export class IssuerOriginCheck implements SanityCheck {
     if (ctx.dryRun) {
       return;
     }
-    const finding = await inspect(ctx.cwd, ctx.signal);
+    const finding = await inspect(ctx.folder, ctx.signal);
     if (finding.status === "pass") {
       return;
     }
@@ -134,18 +135,18 @@ export class IssuerOriginCheck implements SanityCheck {
  * could not read: the person asked `doctor` to stop, so it stops rather than
  * passing a check it skipped.
  *
- * @param cwd - The project folder.
+ * @param folder - The project folder.
  * @param signal - The run's cancellation.
  * @returns The finding.
  * @throws The cancellation, when the person stopped the run.
  */
-async function inspect(cwd: string, signal: AbortSignal): Promise<Finding> {
-  const records = await Project.at(cwd)
+async function inspect(folder: Folder, signal: AbortSignal): Promise<Finding> {
+  const records = await Project.at(folder)
     .secret()
     .then(async (secret) => {
       return {
         secret,
-        server: await LocalRuntime.addressFor(cwd, await Project.at(cwd).server()),
+        server: await LocalRuntime.addressFor(folder.rootDir, await Project.at(folder).server()),
       };
     })
     .catch(() => {
@@ -158,7 +159,7 @@ async function inspect(cwd: string, signal: AbortSignal): Promise<Finding> {
     };
   }
   const { secret, server } = records;
-  const issuer = await configuredIssuer(cwd);
+  const issuer = await configuredIssuer(folder);
   if (issuer === undefined) {
     return {
       status: "pass",

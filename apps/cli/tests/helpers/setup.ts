@@ -1,3 +1,4 @@
+import { Folder } from "@/lib/folder";
 import type { LocalMachine } from "@/lib/server";
 import { FakeMachine } from "@tests/helpers/local-machine";
 import type { SetupServices } from "@/cli/commands/setup/shared";
@@ -57,12 +58,21 @@ export function aPromptDeps(
   machine: LocalMachine = new FakeMachine(),
 ): Pick<
   SetupServices,
-  "ask" | "cwd" | "dryRun" | "machine" | "nonInteractive" | "serverFlag" | "suggest" | "ui"
+  | "ask"
+  | "cwd"
+  | "dryRun"
+  | "folder"
+  | "machine"
+  | "nonInteractive"
+  | "serverFlag"
+  | "suggest"
+  | "ui"
 > {
   const audience = { interactive: true, force: false };
   return {
     ask: Ui.asker(audience),
     cwd,
+    folder: Folder.of(cwd),
     dryRun: false,
     machine,
     nonInteractive: false,

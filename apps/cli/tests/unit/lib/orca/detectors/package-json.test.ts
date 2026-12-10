@@ -14,6 +14,7 @@ import {
   readPackageJson,
   type PackageJson,
 } from "@/lib/orca/detectors/package-json";
+import { Folder } from "@/lib/folder";
 
 describe("readPackageJson", () => {
   it("reads and parses a valid package.json", async ({ dir }) => {
@@ -21,18 +22,18 @@ describe("readPackageJson", () => {
       join(dir, "package.json"),
       JSON.stringify({ name: "demo", dependencies: { next: "14.0.0" } }),
     );
-    const pkg = await readPackageJson(dir);
+    const pkg = await readPackageJson(Folder.of(dir));
     expect(pkg.name).toBe("demo");
     expect(pkg.dependencies?.next).toBe("14.0.0");
   });
 
   it("rejects when package.json is missing", async ({ dir }) => {
-    await expect(readPackageJson(dir)).rejects.toThrow();
+    await expect(readPackageJson(Folder.of(dir))).rejects.toThrow();
   });
 
   it("rejects when package.json is malformed", async ({ dir }) => {
     await writeFile(join(dir, "package.json"), "{not json");
-    await expect(readPackageJson(dir)).rejects.toThrow();
+    await expect(readPackageJson(Folder.of(dir))).rejects.toThrow();
   });
 });
 

@@ -11,6 +11,7 @@ import type { Connection, ConnectOptions, GlobalOptions } from "./types";
 export type { Connection } from "./types";
 
 import { Runtime } from "@/lib/runtime";
+import { Folder } from "@/lib/folder";
 
 /**
  * A command that talks to a project. The server, the project and the
@@ -80,7 +81,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
     }
     this.environment = await Environment.resolve({
       servers: this.servers(),
-      cwd: resolveCwd(text(flags.cwd)),
+      folder: Folder.of(resolveCwd(text(flags.cwd))),
       env: process.env,
       serverFlag: options.source ?? text(flags.server),
       envName: text(flags.env),
