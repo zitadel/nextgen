@@ -288,7 +288,8 @@ describe("project invitations", () => {
     ).toBeInTheDocument();
     expect(section.queryByRole("button")).not.toBeInTheDocument();
     expect(section.queryByRole("link")).not.toBeInTheDocument();
-    // Inviting stays on the tabs' row.
+    // Inviting stays on the tabs' row, outlined like the cards' own actions.
+    expect(inviteButton()).toHaveAttribute("data-variant", "outline");
     await userEvent.click(inviteButton());
     expect(await screen.findByRole("dialog", { name: "Invite member" })).toBeInTheDocument();
   });
