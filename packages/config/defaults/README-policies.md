@@ -99,14 +99,33 @@ their settings change no sign-in and no enrollment.
 | `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
 | `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
 
-With `"mfa_enabled": true`, a release is refused unless both of these hold:
+With `"mfa_enabled": true`, a release is refused unless all of these hold:
 
 - `factor_enrollment.json` sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` in
   `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enabled`
   so far.
+- Every flow definition of a checked schema offers a passkey. Its `login`
+  purpose, if it has one, reaches a step with a `kind: passkey` action. Its
+  `register` purpose, if it has one, reaches a step with a
+  `kind: passkey_register` action. When the flow definition has both purposes,
+  a step that one purpose reaches only by changing to the other does not
+  count. Under `login`, a step reached only through `user_already_exists` does
+  not count either. A flow definition without one of the two purposes is still
+  checked for it when a step routes `user_already_exists` (to sign-in), or
+  `user_not_found` or `sso_user_not_found` (to sign-up). The check then starts
+  at the step that the transition points to. A purpose that reaches only
+  steps with `complete` is not checked.
 
-The error shows the policy or the schema to change.
+The error shows the policy, the schema or the flow definition to change. For
+a flow definition it lists the steps that count.
+
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa_enabled": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add
+a `passkey` action to a login step and a `passkey_register` action to a
+register step, each with a transition of the same name. The section "Offer a
+password or a passkey" in `.zitadel/flows/README.md` shows how. The
+`passkey-first` preset's flow is a complete example.
 
 `zitadel policy test` takes no test file for either policy yet.
 
