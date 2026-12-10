@@ -273,19 +273,27 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		// The consent is a delegation: the tokens issued under it name it,
+		// and revoking it ends them (agent-authority contracts §2).
+		if err := rememberConsentDelegation(ctx, tx.Statements(), consent, request.ReleaseID, now); err != nil {
+			return err
+		}
 		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
 			return err
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeAuthConsentGranted,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  consent.ProjectID,
-			EntityType: "auth_request",
-			EntityID:   request.ID,
-			UserID:     consent.UserID,
-			SessionID:  optionalString(consent.SessionID),
-			ClientID:   consent.ClientID,
-			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+			Type:           domain.EventTypeAuthConsentGranted,
+			Category:       domain.EventCategoryAuth,
+			ProjectID:      consent.ProjectID,
+			EntityType:     "auth_request",
+			EntityID:       request.ID,
+			UserID:         consent.UserID,
+			SessionID:      optionalString(consent.SessionID),
+			ClientID:       consent.ClientID,
+			DelegationID:   consent.DelegationID,
+			Grantor:        consent.UserID,
+			DelegationType: domain.DelegationTypeConsent.EventDelegationType(),
+			Payload:        domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
 		})
 	}); err != nil {
 		err = mapStorageError(err)

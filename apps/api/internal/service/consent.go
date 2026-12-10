@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -111,6 +112,13 @@ func (s *consentService) RevokeMine(ctx context.Context, input RevokeMyConsentIn
 		if err != nil {
 			return err
 		}
+		// The delegation the consent is ends with it, and every exchange
+		// made under it.
+		if revoked.DelegationID != "" {
+			if err := revokeDelegationChain(ctx, tx.Statements(), input.ProjectID, revoked.DelegationID, domain.DelegationRevokedReasonConsent, time.Now().UTC()); err != nil {
+				return err
+			}
+		}
 		// The consent goes with its client's grants and unredeemed codes for
 		// the person, so the revoke is recorded like the one that ends every
 		// app's: one auth.token.revoked for the person, naming the client.
@@ -163,6 +171,11 @@ func (a *endUserGrantsAction) Apply(ctx context.Context, stmts AllStatements) er
 // acts on someone else's account, and may delete consents and codes while
 // no grant ends, so it is recorded whatever it ended.
 func endUserGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
+	// Every client that acts for the person stops: their consents' and
+	// exchanges' delegations end before the consents go.
+	if err := revokeUserDelegations(ctx, stmts, projectID, userID, reason, time.Now().UTC()); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's delegations")
+	}
 	ended, err := stmts.EndUserGrants(ctx, projectID, userID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to end the person's grants")

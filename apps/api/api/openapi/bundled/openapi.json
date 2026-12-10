@@ -8924,7 +8924,8 @@
                   "admin",
                   "entity",
                   "signal",
-                  "policy"
+                  "policy",
+                  "authz"
                 ]
               }
             }
@@ -9982,6 +9983,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-token-revoked-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.delegation.created": {
+      "post": {
+        "operationId": "authzDelegationCreated",
+        "summary": "authz.delegation.created",
+        "description": "A client may now act for a user: the user consented to it, or it\nexchanged a token of theirs (`type`). `user_id` names the user,\n`client_id` who acts, `delegation_id` the delegation every token issued\nunder it names, and `grantor` who allowed it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.delegation.revoked": {
+      "post": {
+        "operationId": "authzDelegationRevoked",
+        "summary": "authz.delegation.revoked",
+        "description": "A delegation ended before it expired, and every delegation whose parent\nchain leads to it ended too, with the tokens and refresh tokens issued\nunder them. The payload says why and how many delegations below it\nended.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-event"
               }
             }
           }
@@ -20299,10 +20358,13 @@
               "type": "string",
               "enum": [
                 "authorization_code",
-                "refresh_token"
+                "refresh_token",
+                "client_credentials",
+                "urn:ietf:params:oauth:grant-type:token-exchange",
+                "urn:ietf:params:oauth:grant-type:jwt-bearer"
               ]
             },
-            "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n"
+            "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n`client_credentials` gets the client a token for an API in its own\nname. `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693)\ntrades a user's access token from a client of the same application for\none that acts for the user, such as an agent's.\n`urn:ietf:params:oauth:grant-type:jwt-bearer` takes an identity\nassertion (ID-JAG) from a trusted identity provider. These three need\na `confidential` client and no `redirect_uris`.\n"
           },
           "redirect_uris": {
             "type": "array",
@@ -23181,7 +23243,8 @@
               "admin",
               "entity",
               "signal",
-              "policy"
+              "policy",
+              "authz"
             ],
             "example": "entity"
           },
@@ -23991,6 +24054,125 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/auth-token-revoked-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-created-payload": {
+        "title": "AuthzDelegationCreatedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.created` events. The event's `user_id` names\nthe user acted for, `client_id` who acts, `delegation_id` the delegation and\n`grantor` the user who allowed it.\n",
+        "required": [
+          "type",
+          "scopes",
+          "expires_at"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "consent",
+              "exchange"
+            ],
+            "description": "`consent` when the user consented to the client, `exchange` when the\nclient exchanged a token of the user's (RFC 8693).\n"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API the delegation is for, by its identifier. Absent when it names none."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the client may use for the user."
+          },
+          "parent_id": {
+            "type": "string",
+            "description": "The delegation of the token the client exchanged. Absent when that token\nwas issued under none.\n"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation ends unless it is revoked first."
+          }
+        }
+      },
+      "authz-delegation-created-event": {
+        "title": "AuthzDelegationCreatedEvent",
+        "description": "An event of type authz.delegation.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-revoked-payload": {
+        "title": "AuthzDelegationRevokedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.revoked` events: why the delegation ended,\nand how many delegations below it ended with it.\n",
+        "required": [
+          "reason",
+          "revoked_children"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "admin_revoked",
+              "parent_revoked",
+              "consent_revoked",
+              "apps_disconnected",
+              "password_set",
+              "user_deleted",
+              "config_undone"
+            ],
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted. `config_undone` when the login config\nversion it was given under was undone (`undoLoginConfig`).\n"
+          },
+          "revoked_children": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many delegations below this one were revoked with it."
+          }
+        }
+      },
+      "authz-delegation-revoked-event": {
+        "title": "AuthzDelegationRevokedEvent",
+        "description": "An event of type authz.delegation.revoked, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.revoked"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-payload"
               }
             }
           }
@@ -26115,6 +26297,12 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-delegation-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-delegation-revoked-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-granted-event"
           },
           {
@@ -26280,6 +26468,8 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
+            "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",

@@ -366,6 +366,10 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
+  authz.delegation.created:
+    $ref: endpoints/events/webhooks/authz-delegation-created.yaml
+  authz.delegation.revoked:
+    $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   authz.granted:
     $ref: endpoints/events/webhooks/authz-granted.yaml
   authz.revoked:

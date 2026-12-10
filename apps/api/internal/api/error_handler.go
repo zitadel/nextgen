@@ -157,6 +157,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return invitationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
 		return consentErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
+		return delegationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
 	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:

@@ -1,9 +1,10 @@
+import { ZitadelApprovalPending } from "@zitadel/sdk-resource";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { actorOf, refundOrder } from "./refunds";
-import { createZitadelResource, ZitadelApprovalPending } from "./sdk-resource";
+import { createDecisions } from "./decisions";
 import { getOrder, listOrders, listRefunds, RefundError, refund, resetStore } from "./store";
-import { API, fakeFetch, ISSUER, RESOURCE } from "./testing";
+import { API, fakeFetch, RESOURCE } from "./testing";
 
 beforeEach(resetStore);
 
@@ -20,12 +21,11 @@ function zitadelAnswering(decision: Record<string, unknown>) {
     [`POST ${API}/decisions`]: () => Response.json(decision),
     [`POST ${API}/decisions/dec_1/outcome`]: () => Response.json({}),
   });
-  const zitadel = createZitadelResource({
-    issuer: ISSUER,
-    resource: RESOURCE,
+  const zitadel = createDecisions({
+    apiUrl: API,
     clientId: "c",
     clientSecret: "s",
-    apiUrl: API,
+    resource: RESOURCE,
     fetch: fake.fetch,
   });
   return { zitadel, calls: fake.calls };

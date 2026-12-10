@@ -1,6 +1,6 @@
 import { protectedRoute } from "@/lib/http";
 import { REFUND_SCOPE, refundOrder } from "@/lib/refunds";
-import { zitadel } from "@/lib/zitadel";
+import { decisions, zitadel } from "@/lib/zitadel";
 
 /**
  * Refund one of the caller's user's orders: `{ "order_id": "ord_2" }`, and
@@ -16,7 +16,7 @@ export function POST(request: Request) {
     if (typeof body.order_id !== "string") {
       return Response.json({ error: "order_id is required" }, { status: 400 });
     }
-    const refund = await refundOrder(zitadel, caller, body.order_id, {
+    const refund = await refundOrder(decisions, caller, body.order_id, {
       ...(typeof body.decision_id === "string" ? { decisionId: body.decision_id } : {}),
     });
     return Response.json({ status: "refunded", refund });

@@ -105,10 +105,13 @@
             "type": "string",
             "enum": [
               "authorization_code",
-              "refresh_token"
+              "refresh_token",
+              "client_credentials",
+              "urn:ietf:params:oauth:grant-type:token-exchange",
+              "urn:ietf:params:oauth:grant-type:jwt-bearer"
             ]
           },
-          "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n"
+          "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n`client_credentials` gets the client a token for an API in its own\nname. `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693)\ntrades a user's access token from a client of the same application for\none that acts for the user, such as an agent's.\n`urn:ietf:params:oauth:grant-type:jwt-bearer` takes an identity\nassertion (ID-JAG) from a trusted identity provider. These three need\na `confidential` client and no `redirect_uris`.\n"
         },
         "redirect_uris": {
           "type": "array",

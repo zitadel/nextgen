@@ -1,96 +1,20 @@
+import { ZitadelApprovalPending, ZitadelDenied } from "@zitadel/sdk-resource";
 import { describe, expect, it } from "vitest";
 
-import {
-  createZitadelResource,
-  ZitadelApprovalPending,
-  ZitadelDenied,
-  ZitadelUnauthorized,
-} from "./sdk-resource";
-import { API, claims, fakeFetch, ISSUER, RESOURCE, signer } from "./testing";
+import { createDecisions } from "./decisions";
+import { API, fakeFetch, RESOURCE } from "./testing";
 
-const bearer = (token: string) =>
-  new Request(RESOURCE, { headers: { authorization: `Bearer ${token}` } });
-
-async function setup(routes: Parameters<typeof fakeFetch>[0] = {}) {
-  const keys = await signer();
-  const fake = fakeFetch({ [`GET ${ISSUER}/jwks`]: () => Response.json(keys.jwks), ...routes });
-  const zitadel = createZitadelResource({
-    issuer: ISSUER,
-    resource: RESOURCE,
+function setup(routes: Parameters<typeof fakeFetch>[0]) {
+  const fake = fakeFetch(routes);
+  const zitadel = createDecisions({
+    apiUrl: API,
     clientId: "client_mcp",
     clientSecret: "s3cret",
-    apiUrl: API,
-    otherIssuers: ["http://zitadel.test/oauth/proj_1"],
+    resource: RESOURCE,
     fetch: fake.fetch,
   });
-  return { keys, zitadel, calls: fake.calls };
+  return { zitadel, calls: fake.calls };
 }
-
-describe("verify", () => {
-  it("returns the caller of a good token, act and delegation included", async () => {
-    const { keys, zitadel } = await setup();
-    const token = await keys.sign(
-      claims({ client_id: "client_agent", act: { sub: "client_agent" }, delegation_id: "dlg_1" }),
-    );
-    await expect(zitadel.verify(bearer(token))).resolves.toEqual({
-      userId: "user_1",
-      clientId: "client_agent",
-      act: { sub: "client_agent" },
-      delegationId: "dlg_1",
-      scopes: ["orders.read", "refunds.write"],
-      token,
-    });
-  });
-
-  it("accepts a client credentials token from the public issuer", async () => {
-    const { keys, zitadel } = await setup();
-    const token = await keys.sign(
-      claims({ iss: "http://zitadel.test/oauth/proj_1", sub: "client_agent" }),
-    );
-    await expect(zitadel.verify(bearer(token))).resolves.toMatchObject({ userId: "client_agent" });
-  });
-
-  it.each([
-    ["another audience", claims({ aud: "https://other.test" }), {}],
-    ["another issuer", claims({ iss: "https://evil.test" }), {}],
-    ["an expired token", claims({ exp: 1 }), {}],
-    ["an id token", claims(), { typ: "JWT" }],
-  ])("refuses %s", async (_, body, header) => {
-    const { keys, zitadel } = await setup();
-    await expect(zitadel.verify(bearer(await keys.sign(body, header)))).rejects.toBeInstanceOf(
-      ZitadelUnauthorized,
-    );
-  });
-
-  it("refuses a token signed by another key", async () => {
-    const { zitadel } = await setup();
-    const other = await signer();
-    await expect(zitadel.verify(bearer(await other.sign(claims())))).rejects.toBeInstanceOf(
-      ZitadelUnauthorized,
-    );
-  });
-
-  it("refuses a request without a bearer token", async () => {
-    const { zitadel } = await setup();
-    await expect(zitadel.verify(new Request(RESOURCE))).rejects.toBeInstanceOf(ZitadelUnauthorized);
-  });
-});
-
-describe("unauthorized and metadata", () => {
-  it("points the challenge at the RFC 9728 metadata", async () => {
-    const { zitadel } = await setup();
-    const response = zitadel.unauthorized({ scope: "refunds.write" });
-    expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe(
-      'Bearer resource_metadata="http://shop.test/.well-known/oauth-protected-resource/mcp", scope="refunds.write"',
-    );
-    expect(zitadel.metadata()).toEqual({
-      resource: RESOURCE,
-      authorization_servers: [ISSUER],
-      bearer_methods_supported: ["header"],
-    });
-  });
-});
 
 describe("decided", () => {
   const caller = {
@@ -102,7 +26,7 @@ describe("decided", () => {
   const answer = (body: Record<string, unknown>) => () => Response.json(body);
 
   it("runs on allow and reports succeeded", async () => {
-    const { zitadel, calls } = await setup({
+    const { zitadel, calls } = setup({
       [`POST ${API}/decisions`]: answer({ decision_id: "dec_1", decision: "allow" }),
       [`POST ${API}/decisions/dec_1/outcome`]: answer({ decision_id: "dec_1", decision: "allow" }),
     });
@@ -121,7 +45,7 @@ describe("decided", () => {
   });
 
   it("reports failed when the action throws, and rethrows", async () => {
-    const { zitadel, calls } = await setup({
+    const { zitadel, calls } = setup({
       [`POST ${API}/decisions`]: answer({ decision_id: "dec_1", decision: "allow" }),
       [`POST ${API}/decisions/dec_1/outcome`]: answer({ decision_id: "dec_1", decision: "allow" }),
     });
@@ -137,7 +61,7 @@ describe("decided", () => {
   });
 
   it("throws ZitadelDenied on deny and never runs", async () => {
-    const { zitadel } = await setup({
+    const { zitadel } = setup({
       [`POST ${API}/decisions`]: answer({
         decision_id: "dec_2",
         decision: "deny",
@@ -156,7 +80,7 @@ describe("decided", () => {
 
   it("throws ZitadelApprovalPending on ask, and resumes by decision id", async () => {
     let status = "pending";
-    const { zitadel } = await setup({
+    const { zitadel } = setup({
       [`POST ${API}/decisions`]: answer({
         decision_id: "dec_3",
         decision: "ask",
