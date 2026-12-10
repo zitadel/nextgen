@@ -269,11 +269,10 @@ above, with these differences:
 - Every operation that lets someone in or locks someone out still answers
   with a decision (section 4), approved on the approval page with a fresh
   passkey or company sign-in on the platform issuer. An assertion alone
-  makes no admin, no personal access token and no project secret. Until
-  those operations answer with decisions, Zitadel's API refuses them to a
-  token without a session with `403` `auth.approval_required`; so it does
-  `applyLoginConfig`, `undoLoginConfig` and the origin operations on the
-  platform project, checked where the project is known.
+  makes no admin, no personal access token and no project secret: those
+  calls ask a person (section 4), and `applyLoginConfig` and
+  `undoLoginConfig` on the platform project are refused to such a token
+  with `403` `auth.approval_required`.
 - It lands after the Shop's run with Claude passes, as one pull request of
   the Delegation lane.
 
@@ -470,25 +469,61 @@ the action, context, caller chain, rule and `given`/`required` in plain
 words, approves or declines, and signs in again on `step_up_required`.
 Approval inside the customer's product, through components, comes later.
 
-**Zitadel's own operations use the same machinery.** An operation that lets
-someone in or locks someone out (granting or revoking project admin,
-changing a sign-in method, identity provider or origin of the platform
-project, revoking a delegation, creating a personal access token, project
-secret or client secret, setting a password or registering a passkey for
-another user, adding someone to a team that has a connection or trusted
-issuer, setting or turning off a team's connection or trusted issuer
-(section 10), making someone an approver of an API (section 3), deleting a
-project) answers an agent's MCP call with a decision. Out of the
-box that decision is `ask` with one approval by a project admin, and the
-person the agent acts for may give it: that is their passkey on their own
-agent's act. The exclusion above (neither the user acted for nor the actor
-approves) holds for an API's decisions only. A rule can ask for more, such
-as two admins other than the actor. The MCP
-server sends the approval page as a URL-mode elicitation, and the agent
-retries once the approval is granted. A project can set rules for its own
-operations in the same `rules` shape, keyed by `operationId`, through its
-operation policies ([ADR 066](../../adrs/066-operation-policies.md)); that
-is how "the company's rules say the agent may revoke it" is written.
+**Zitadel's own operations use the same machinery.** An agent's call of an
+operation that lets someone in or locks someone out answers with a
+decision. The operations are `createGrant` and `deleteGrant` (project
+admin, approver of an API, section 3), `createInvitation`,
+`revokeDelegation`, `createMyPersonalAccessToken`, `setTeamConnection`,
+`setTeamTrustedIssuer` and `createTeamMembership` (section 10),
+`setUserPassword`, `createUserPasskeyRegistration`,
+`rotateApplicationClientSecret`, `createDestination` and
+`deleteDestination` (silencing a project's destinations is how a hijacked
+agent would hide what it does), and `addProjectOrigin` and
+`removeProjectOrigin` on the platform project, or on any project for a
+token issued on an identity assertion. An agent is any OAuth access token
+a client holds for a person, from the code flow or an ID-JAG. A Console
+session, a personal access token and a project secret are not asked in
+the MVP; making a personal access token is. The platform's own
+`applyLoginConfig` and `undoLoginConfig` stay refused to a token issued
+on an assertion, with a bare `403` `auth.approval_required`.
+
+- **The ask.** `403` `auth.approval_required` with
+  `{decision_id, approval_id, approval_url}` under `details.details`, the
+  slot every error's details use. The decision is recorded in the project
+  the call targets (the path's `project_id`, else the `project_id` query
+  parameter, else the platform), so its `authz` events are in that
+  project's stream and reach its destinations. Its `api` is the audience
+  the agent's token was issued for (Zitadel's API identifier, or the MCP
+  endpoint's for a call through MCP), its `action` the `operationId`, and
+  its `context`
+  `{project_id, method, path, request_sha256}`, the hash over the
+  RFC 8785 canonical JSON of `{method, path, query, body}`.
+- **Who approves.** Out of the box the decision is `ask` with one approval
+  by an admin of the target project, and the person the agent acts for
+  may give it: that is their passkey on their own agent's act. A call that
+  names no project (the person's own account, such as
+  `createMyPersonalAccessToken`) is recorded in the platform, and only
+  the person acted for may approve it. The
+  exclusion above (neither the user acted for nor the actor approves)
+  holds for an API's decisions only. A rule can ask for more, such as two
+  admins other than the actor. Approvers sign in on the platform issuer,
+  which `getApprovalSignIn` names for these decisions.
+- **The retry.** The same call again (same user, client, operation and
+  request hash) uses the granted decision once, and the decision then
+  records `succeeded`, or `failed` when the operation answers an error. The
+  operation's own authorization runs after the ask, so an approved call
+  can still be refused, and its decision records `failed`. A retry while
+  the approval is pending answers with the same approval; after a decline
+  or expiry the next call opens a new one.
+- **MCP.** Zitadel's MCP server sends the approval page as a URL-mode
+  elicitation when the client speaks protocol `2026-07-28` and declares
+  `elicitation.url`; any other client gets a tool error with the
+  `approval_url` and a hint to call again once it is approved.
+- **Rules.** A project can set rules for its own operations in the same
+  `rules` shape, keyed by `operationId`, through its operation policies
+  ([ADR 066](../../adrs/066-operation-policies.md)); that is how "the
+  company's rules say the agent may revoke it" is written. The MVP has
+  only the default rule.
 
 ## 5. Events
 
@@ -522,8 +557,8 @@ resource, and operator sinks stay for the platform.
 - `createDestination` `POST /destinations`:
   `{ "name": "siem", "type": "webhook" | "otlp", "url": "https://..." }`.
   A webhook destination answers once with its generated `signing_secret`
-  (`x-zitadel-returns-secret`). Creating one lets data out, so it is a
-  privileged operation (section 4).
+  (`x-zitadel-returns-secret`). Creating one lets data out and deleting
+  one silences it, so an agent's call of either asks a person (section 4).
 - `listDestinations` `GET /destinations`, `getDestination`
   `GET /destinations/{destination_id}` (with delivery status: last
   delivered event, last error), `deleteDestination`
