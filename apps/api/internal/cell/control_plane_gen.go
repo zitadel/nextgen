@@ -13,13 +13,36 @@ var controlPlaneOperations = []operationRoute{
 	{Method: "POST", Path: "/projects/{project_id}/claim/init", Operation: "createProjectClaim"},
 	{Method: "GET", Path: "/projects/{project_id}/claim/status", Operation: "getProjectClaimStatus"},
 	{Method: "GET", Path: "/projects/{project_id}/claim/window", Operation: "getProjectClaimWindow"},
-	{Method: "POST", Path: "/projects/{project_id}/grants", Operation: "createGrant"},
-	{Method: "POST", Path: "/projects/{project_id}/grants/query", Operation: "queryGrants"},
-	{Method: "DELETE", Path: "/projects/{project_id}/grants/{grant_id}", Operation: "deleteGrant"},
-	{Method: "GET", Path: "/projects/{project_id}/grants/{grant_id}", Operation: "getGrant"},
 	{Method: "GET", Path: "/projects/{project_id}/invitations", Operation: "listInvitations"},
 	{Method: "POST", Path: "/projects/{project_id}/invitations", Operation: "createInvitation"},
 	{Method: "DELETE", Path: "/projects/{project_id}/invitations/{invitation_id}", Operation: "cancelInvitation"},
 	{Method: "GET", Path: "/projects/{project_id}/invitations/{invitation_id}", Operation: "getInvitation"},
 	{Method: "GET", Path: "/projects/{project_id}/members", Operation: "listProjectMembers"},
+	{Method: "POST", Path: "/projects/{project_id}/role_assignments", Operation: "createRoleAssignment"},
+	{Method: "POST", Path: "/projects/{project_id}/role_assignments/query", Operation: "queryRoleAssignments"},
+	{Method: "DELETE", Path: "/projects/{project_id}/role_assignments/{role_assignment_id}", Operation: "deleteRoleAssignment"},
+	{Method: "GET", Path: "/projects/{project_id}/role_assignments/{role_assignment_id}", Operation: "getRoleAssignment"},
+}
+
+// readOnlyWrites are the operations the spec marks x-zitadel-read-only
+// although their method is not GET or HEAD (a query that takes its filter
+// in a body): a region's copy may answer them.
+var readOnlyWrites = []operationRoute{
+	{Method: "POST", Path: "/platform/applications/query", Operation: "queryPlatformApplications"},
+	{Method: "POST", Path: "/platform/idps/query", Operation: "queryPlatformIdps"},
+	{Method: "POST", Path: "/platform/invitations/lookup", Operation: "lookupInvitation"},
+	{Method: "POST", Path: "/platform/policies/evaluate", Operation: "evaluatePlatformPolicy"},
+	{Method: "POST", Path: "/platform/role_assignments/query", Operation: "queryPlatformRoleAssignments"},
+	{Method: "POST", Path: "/platform/search", Operation: "search"},
+	{Method: "POST", Path: "/platform/sessions/query", Operation: "queryPlatformSessions"},
+	{Method: "POST", Path: "/platform/teams/query", Operation: "queryPlatformTeams"},
+	{Method: "POST", Path: "/platform/users/query", Operation: "queryPlatformUsers"},
+	{Method: "POST", Path: "/projects/query", Operation: "queryProjects"},
+	{Method: "POST", Path: "/projects/{project_id}/applications/query", Operation: "queryApplications"},
+	{Method: "POST", Path: "/projects/{project_id}/idps/query", Operation: "queryIdps"},
+	{Method: "POST", Path: "/projects/{project_id}/policies/evaluate", Operation: "evaluatePolicy"},
+	{Method: "POST", Path: "/projects/{project_id}/role_assignments/query", Operation: "queryRoleAssignments"},
+	{Method: "POST", Path: "/projects/{project_id}/sessions/query", Operation: "querySessions"},
+	{Method: "POST", Path: "/projects/{project_id}/teams/query", Operation: "queryTeams"},
+	{Method: "POST", Path: "/projects/{project_id}/users/query", Operation: "queryUsers"},
 }

@@ -1225,7 +1225,7 @@ describe("user detail", () => {
     await screen.findByLabelText("Company name");
 
     // `companyName` is optional, `email` required and unmarked.
-    const markers = screen.getAllByText("Optional");
+    const markers = screen.getAllByText("(optional)");
     expect(markers).toHaveLength(1);
     expect(markers[0]?.parentElement).toHaveTextContent("Company name");
   });
@@ -1838,7 +1838,7 @@ describe("user detail", () => {
       expect(screen.queryByText("user not found")).not.toBeInTheDocument();
       expect(screen.getByText("req_01TEST")).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("link", { name: "Back to Users" }));
+      await userEvent.click(screen.getByRole("link", { name: "Go to Users" }));
       await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: TEST_PROJECT_ID });
     } finally {

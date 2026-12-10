@@ -87,7 +87,9 @@ import (
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/staticui/console"
 )
 
 const (
@@ -124,6 +126,7 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	instance.Mark(instance.StepMain)
 	// The deployment's environment as it came, before applyCell points it
 	// at the cell's databases: the control plane a lead starts runs on it.
 	startEnv := os.Environ()
@@ -131,10 +134,20 @@ func main() {
 	// process: its configuration is rendered first, from the deployment's
 	// environment as it came.
 	if servingArgs(os.Args[1:]) && leadsPlatform() && !notProvisioned(cellID()) {
-		b, err := prepareBeside(startEnv)
+		b, err := prepareBeside(startEnv, "")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "launcher: the control plane beside this cell:", err)
 			os.Exit(64)
+		}
+		platformBeside = b
+	}
+	// Every other region's function answers platform reads from its copy of
+	// the control plane's database. A read side that cannot be set up is
+	// no reason not to serve: the lead answers those reads then.
+	if servingArgs(os.Args[1:]) && readsPlatform() && !notProvisioned(cellID()) {
+		b, err := prepareBeside(startEnv, platformCopyDSN())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "launcher: platform reads go to the lead, the read side beside this cell could not be set up:", err)
 		}
 		platformBeside = b
 	}
@@ -274,13 +287,13 @@ func runSeed() error {
 
 // deploymentDatabase is the direct URL of the database a deployment's build
 // migrates and seeds: the migrator URL, with a preview's own database swapped
-// in, whose name comes back too. Production is only ever changed from its
-// production branch, so a production build of any other branch (a promoted
-// preview, which Vercel rebuilds with production variables, or a CLI deploy)
-// fails instead.
+// in, whose name comes back too. On Vercel production is only ever changed
+// from its production branch, so a production build of any other branch (a
+// promoted preview, which Vercel rebuilds with production variables, or a
+// CLI deploy) fails instead. Elsewhere the operator picks the image.
 func deploymentDatabase(env string) (dsn, preview string, err error) {
 	ref := gitRef()
-	if env == "production" {
+	if env == "production" && onVercel() {
 		if branch := productionBranch(); ref != branch {
 			return "", "", fmt.Errorf("refusing to change production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
 		}
@@ -332,7 +345,7 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 	base := os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE")
 	if base == "" {
 		cleanup()
-		return nil, nil, errors.New("the build does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or enable access to System Environment Variables on the Vercel project (VERCEL_PROJECT_PRODUCTION_URL, VERCEL_BRANCH_URL, VERCEL_URL)")
+		return nil, nil, errors.New("the build does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or on Vercel enable access to the project's System Environment Variables (VERCEL_PROJECT_PRODUCTION_URL, VERCEL_BRANCH_URL, VERCEL_URL)")
 	}
 	fmt.Fprintf(os.Stderr, "launcher: seeding the %s database%s for %s\n", describeEnv(r.env), r.database, base)
 	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil
@@ -656,10 +669,11 @@ func parseServing(env string) (*serving, error) {
 		s.adminID = admin.Header.ID
 	}
 
-	// Without it a deployment would never purge or drain jobs: the cron jobs
-	// are the only callers, and the server refuses a call without the secret.
+	// Without it a Vercel deployment would never purge or drain jobs: the
+	// cron jobs are the only callers, and the server refuses a call without
+	// the secret. Off Vercel the server runs both itself unless it is set.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) {
+	if s.cronSecret == "" && deployed(env) && onVercel() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
@@ -745,25 +759,12 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
 	}
-	if !onVercel() {
-		// Off Vercel (Cloud Run) no edge serves the console or replaces
-		// x-vercel-id: a build with the console embedded serves it when
-		// NEXTGEN_SERVER_CONSOLE_ENABLED says so, and the server mints its
-		// own request IDs unless the deployment names a header its proxy
-		// overwrites.
-		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
-		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
-	}
-	for key, value := range forced {
-		if err := os.Setenv(key, value); err != nil {
-			return nil, err
-		}
-	}
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
-	for key, value := range map[string]string{
+	defaults := map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
+		"NEXTGEN_SERVER_CONSOLE_ENABLED":     strconv.FormatBool(console.ValidateDist() == nil),
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
 		// The bootstrap admin administers every project (ADR 075), unless
@@ -787,7 +788,25 @@ func render() (*rendered, error) {
 		// API until the Console offers it. The step is still shown, with the
 		// person's last answer ticked.
 		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
-	} {
+	}
+	if !onVercel() {
+		// Off Vercel (ECS, Cloud Run) no edge serves the console or replaces
+		// x-vercel-id, and nothing pauses the server between requests: it
+		// serves the console the binary embeds, unless
+		// NEXTGEN_SERVER_CONSOLE_ENABLED says otherwise, mints its own
+		// request IDs unless the deployment names a header its proxy
+		// overwrites, and keeps its own idle timeout and audit write.
+		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
+		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
+		delete(forced, "NEXTGEN_SERVER_IDLE_TIMEOUT")
+		delete(defaults, "NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT")
+	}
+	for key, value := range forced {
+		if err := os.Setenv(key, value); err != nil {
+			return nil, err
+		}
+	}
+	for key, value := range defaults {
 		if err := setDefault(key, value); err != nil {
 			return nil, err
 		}
@@ -839,6 +858,9 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 
 	args := []string{"server", "--config", r.configPath}
+	// What follows from how Vercel runs a function is set only there; off
+	// Vercel the server keeps its own defaults.
+	vercel := deployed(r.env) && onVercel()
 	// A deployment's build migrated and seeded its database (runMigrate,
 	// runSeed), so its function does neither by starting. A local run has no
 	// build step: the server seeds when it starts, and migrates first when it
@@ -846,13 +868,6 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		// A container platform (NEXTGEN_DEPLOYMENT_ENV) gives the server a
-		// cgroup limit to read; a Vercel function has none.
-		if os.Getenv("NEXTGEN_DEPLOYMENT_ENV") == "" {
-			if err := vercelDefaults(); err != nil {
-				return nil, err
-			}
-		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")
@@ -863,14 +878,22 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 		args = append(args, admin...)
 	}
+	// A container platform gives the server a cgroup limit to read; a
+	// Vercel function has none.
+	if vercel {
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
+	}
 
 	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
 	// the project. A deployment that names no OTLP endpoint of its own, for
 	// any signal, exports to that site's Vercel OTLP intake with that key; the
 	// key never goes to another backend, and replaces any headers meant for
 	// one. Telemetry is not worth an outage: without DD_SITE the server runs
-	// and exports nothing. A local run never exports to Datadog.
-	if deployed(r.env) && !otlpEndpointSet() {
+	// and exports nothing. A local run, or one off Vercel, never exports to
+	// that intake.
+	if vercel && !otlpEndpointSet() {
 		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
 		site := strings.TrimSpace(os.Getenv("DD_SITE"))
 		switch {
@@ -924,7 +947,7 @@ func prepareServer(extra []string) ([]string, error) {
 		// instance pauses in. Exporting the records over OTLP as well would
 		// send each one twice, so there only a logs endpoint of its own
 		// turns the log exporter on.
-		if signal.name == "LOG" && deployed(r.env) && !own {
+		if signal.name == "LOG" && vercel && !own {
 			continue
 		}
 		exporting = true
@@ -965,9 +988,7 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 		}
-		// Preview and production share the service name; the environment
-		// tells them apart (Datadog's env).
-		if deployed(r.env) {
+		if vercel {
 			// Every request reaches the server through Vercel's edge, which
 			// hands the function the traceparent of the trace a Trace Drain
 			// forwards. Continuing it nests the server's spans under
@@ -996,6 +1017,10 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+		}
+		// Preview and production share the service name; the environment
+		// tells them apart (Datadog's env).
+		if deployed(r.env) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")

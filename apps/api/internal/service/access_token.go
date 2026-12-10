@@ -122,10 +122,14 @@ type accessTokenClaims struct {
 	GrantID   string           `json:"grant_id"`
 }
 
-// accessTokenAlgorithms are the algorithms a project's token signing key may
+// ErrUnknownSigningKey is why a token that names a key the issuer does not
+// have (or a copy of its database does not have yet) is refused.
+var ErrUnknownSigningKey = errors.New("the token names no signing key of its issuer")
+
+// AccessTokenAlgorithms are the algorithms a project's token signing key may
 // use (ADR 082 §7). A token that names another is refused before any key is
 // read.
-var accessTokenAlgorithms = []jose.SignatureAlgorithm{jose.EdDSA}
+var AccessTokenAlgorithms = []jose.SignatureAlgorithm{jose.EdDSA}
 
 // Verify implements [AccessTokenVerifier].
 func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *AccessToken, err error) {
@@ -136,7 +140,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		metrics.RecordCredentialValidation(ctx, credentialResult(err), time.Since(start))
 	}()
 
-	parsed, err := jwt.ParseSigned(token, accessTokenAlgorithms)
+	parsed, err := jwt.ParseSigned(token, AccessTokenAlgorithms)
 	if err != nil {
 		return nil, domain.ErrInvalidToken().WithParent(err)
 	}
@@ -154,7 +158,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	}
 	index := slices.IndexFunc(keys, func(key jose.JSONWebKey) bool { return key.KeyID != "" && key.KeyID == header.KeyID })
 	if index < 0 {
-		return nil, domain.ErrInvalidToken()
+		return nil, domain.ErrInvalidToken().WithParent(ErrUnknownSigningKey)
 	}
 	var claims accessTokenClaims
 	if err := parsed.Claims(keys[index].Key, &claims); err != nil {
@@ -237,11 +241,11 @@ func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTok
 		!now.Before(grant.ExpiresAt) {
 		return nil, domain.ErrTokenRevoked()
 	}
-	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	active, err := userActive(ctx, stmts, v.projectID, claims.Subject)
 	if err != nil {
 		return nil, verifierFault(err, "failed to read the token's user")
 	}
-	if user == nil {
+	if !active {
 		return nil, domain.ErrTokenRevoked()
 	}
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)

@@ -425,33 +425,44 @@ func NewUnavailableAcceptInvitationErrorResponse(v Unavailable) AcceptInvitation
 	return s
 }
 
-// AcceptInvitationErrorResponseStatusCode wraps AcceptInvitationErrorResponse with StatusCode.
-type AcceptInvitationErrorResponseStatusCode struct {
+// AcceptInvitationErrorResponseStatusCodeWithHeaders wraps AcceptInvitationErrorResponse with status code and response headers.
+type AcceptInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   AcceptInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *AcceptInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *AcceptInvitationErrorResponseStatusCode) GetResponse() AcceptInvitationErrorResponse {
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) GetResponse() AcceptInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *AcceptInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *AcceptInvitationErrorResponseStatusCode) SetResponse(val AcceptInvitationErrorResponse) {
+func (s *AcceptInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val AcceptInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*AcceptInvitationErrorResponseStatusCode) acceptInvitationRes() {}
+func (*AcceptInvitationErrorResponseStatusCodeWithHeaders) acceptInvitationRes() {}
 
 type AcceptInvitationForbidden ErrorDetails
 
@@ -494,7 +505,8 @@ func (s *AddOriginResponse) SetKind(val AddOriginResponseKind) {
 	s.Kind = val
 }
 
-func (*AddOriginResponse) addProjectOriginRes() {}
+func (*AddOriginResponse) addPlatformOriginRes() {}
+func (*AddOriginResponse) addProjectOriginRes()  {}
 
 // What the pattern is for, `primary` or `preview`.
 type AddOriginResponseKind string
@@ -971,33 +983,45 @@ func NewUnavailableAddProjectOriginErrorResponse(v Unavailable) AddProjectOrigin
 	return s
 }
 
-// AddProjectOriginErrorResponseStatusCode wraps AddProjectOriginErrorResponse with StatusCode.
-type AddProjectOriginErrorResponseStatusCode struct {
+// AddProjectOriginErrorResponseStatusCodeWithHeaders wraps AddProjectOriginErrorResponse with status code and response headers.
+type AddProjectOriginErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   AddProjectOriginErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *AddProjectOriginErrorResponseStatusCode) GetStatusCode() int {
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *AddProjectOriginErrorResponseStatusCode) GetResponse() AddProjectOriginErrorResponse {
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) GetResponse() AddProjectOriginErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *AddProjectOriginErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *AddProjectOriginErrorResponseStatusCode) SetResponse(val AddProjectOriginErrorResponse) {
+func (s *AddProjectOriginErrorResponseStatusCodeWithHeaders) SetResponse(val AddProjectOriginErrorResponse) {
 	s.Response = val
 }
 
-func (*AddProjectOriginErrorResponseStatusCode) addProjectOriginRes() {}
+func (*AddProjectOriginErrorResponseStatusCodeWithHeaders) addPlatformOriginRes() {}
+func (*AddProjectOriginErrorResponseStatusCodeWithHeaders) addProjectOriginRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -1099,7 +1123,9 @@ type AppClientIDTaken struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppClientIDTakenDetails `json:"details"`
 }
 
@@ -1133,7 +1159,9 @@ func (s *AppClientIDTaken) SetDetails(val OptAppClientIDTakenDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppClientIDTakenDetails map[string]jx.Raw
 
 func (s *AppClientIDTakenDetails) init() AppClientIDTakenDetails {
@@ -1152,7 +1180,9 @@ type AppClientNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppClientNotFoundDetails `json:"details"`
 }
 
@@ -1186,7 +1216,9 @@ func (s *AppClientNotFound) SetDetails(val OptAppClientNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppClientNotFoundDetails map[string]jx.Raw
 
 func (s *AppClientNotFoundDetails) init() AppClientNotFoundDetails {
@@ -1205,7 +1237,9 @@ type AppDeclared struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppDeclaredDetails `json:"details"`
 }
 
@@ -1239,7 +1273,9 @@ func (s *AppDeclared) SetDetails(val OptAppDeclaredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppDeclaredDetails map[string]jx.Raw
 
 func (s *AppDeclaredDetails) init() AppDeclaredDetails {
@@ -1258,7 +1294,9 @@ type AppFieldImmutable struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppFieldImmutableDetails `json:"details"`
 }
 
@@ -1292,7 +1330,9 @@ func (s *AppFieldImmutable) SetDetails(val OptAppFieldImmutableDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppFieldImmutableDetails map[string]jx.Raw
 
 func (s *AppFieldImmutableDetails) init() AppFieldImmutableDetails {
@@ -1311,7 +1351,9 @@ type AppIdempotencyKeyReused struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppIdempotencyKeyReusedDetails `json:"details"`
 }
 
@@ -1345,7 +1387,9 @@ func (s *AppIdempotencyKeyReused) SetDetails(val OptAppIdempotencyKeyReusedDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppIdempotencyKeyReusedDetails map[string]jx.Raw
 
 func (s *AppIdempotencyKeyReusedDetails) init() AppIdempotencyKeyReusedDetails {
@@ -1364,7 +1408,9 @@ type AppInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppInvalidDetails `json:"details"`
 }
 
@@ -1398,7 +1444,9 @@ func (s *AppInvalid) SetDetails(val OptAppInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppInvalidDetails map[string]jx.Raw
 
 func (s *AppInvalidDetails) init() AppInvalidDetails {
@@ -1417,7 +1465,9 @@ type AppNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppNotFoundDetails `json:"details"`
 }
 
@@ -1451,7 +1501,9 @@ func (s *AppNotFound) SetDetails(val OptAppNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppNotFoundDetails map[string]jx.Raw
 
 func (s *AppNotFoundDetails) init() AppNotFoundDetails {
@@ -1470,7 +1522,9 @@ type AppPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppPermissionDeniedDetails `json:"details"`
 }
 
@@ -1504,7 +1558,9 @@ func (s *AppPermissionDenied) SetDetails(val OptAppPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppPermissionDeniedDetails map[string]jx.Raw
 
 func (s *AppPermissionDeniedDetails) init() AppPermissionDeniedDetails {
@@ -1523,7 +1579,9 @@ type AppRegistered struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppRegisteredDetails `json:"details"`
 }
 
@@ -1557,7 +1615,9 @@ func (s *AppRegistered) SetDetails(val OptAppRegisteredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppRegisteredDetails map[string]jx.Raw
 
 func (s *AppRegisteredDetails) init() AppRegisteredDetails {
@@ -1576,7 +1636,9 @@ type AppRevisionConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAppRevisionConflictDetails `json:"details"`
 }
 
@@ -1610,7 +1672,9 @@ func (s *AppRevisionConflict) SetDetails(val OptAppRevisionConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AppRevisionConflictDetails map[string]jx.Raw
 
 func (s *AppRevisionConflictDetails) init() AppRevisionConflictDetails {
@@ -3112,8 +3176,10 @@ func (s *ApplicationResponse) SetDefinition(val Application) {
 	s.Definition = val
 }
 
-func (*ApplicationResponse) getApplicationRes()         {}
-func (*ApplicationResponse) getApplicationRevisionRes() {}
+func (*ApplicationResponse) getApplicationRes()                 {}
+func (*ApplicationResponse) getApplicationRevisionRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRevisionRes() {}
 
 type ApplicationRevisionID string
 
@@ -3651,7 +3717,9 @@ type AttAlreadyHandedOff struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttAlreadyHandedOffDetails `json:"details"`
 }
 
@@ -3685,7 +3753,9 @@ func (s *AttAlreadyHandedOff) SetDetails(val OptAttAlreadyHandedOffDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttAlreadyHandedOffDetails map[string]jx.Raw
 
 func (s *AttAlreadyHandedOffDetails) init() AttAlreadyHandedOffDetails {
@@ -3704,7 +3774,9 @@ type AttInvalidProof struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttInvalidProofDetails `json:"details"`
 }
 
@@ -3738,7 +3810,9 @@ func (s *AttInvalidProof) SetDetails(val OptAttInvalidProofDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttInvalidProofDetails map[string]jx.Raw
 
 func (s *AttInvalidProofDetails) init() AttInvalidProofDetails {
@@ -3757,7 +3831,9 @@ type AttInvalidRequest struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttInvalidRequestDetails `json:"details"`
 }
 
@@ -3791,7 +3867,9 @@ func (s *AttInvalidRequest) SetDetails(val OptAttInvalidRequestDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttInvalidRequestDetails map[string]jx.Raw
 
 func (s *AttInvalidRequestDetails) init() AttInvalidRequestDetails {
@@ -3810,7 +3888,9 @@ type AttInvalidState struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttInvalidStateDetails `json:"details"`
 }
 
@@ -3844,7 +3924,9 @@ func (s *AttInvalidState) SetDetails(val OptAttInvalidStateDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttInvalidStateDetails map[string]jx.Raw
 
 func (s *AttInvalidStateDetails) init() AttInvalidStateDetails {
@@ -3863,7 +3945,9 @@ type AttNotCompleted struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttNotCompletedDetails `json:"details"`
 }
 
@@ -3897,7 +3981,9 @@ func (s *AttNotCompleted) SetDetails(val OptAttNotCompletedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttNotCompletedDetails map[string]jx.Raw
 
 func (s *AttNotCompletedDetails) init() AttNotCompletedDetails {
@@ -3916,7 +4002,9 @@ type AttNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttNotFoundDetails `json:"details"`
 }
 
@@ -3950,7 +4038,9 @@ func (s *AttNotFound) SetDetails(val OptAttNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttNotFoundDetails map[string]jx.Raw
 
 func (s *AttNotFoundDetails) init() AttNotFoundDetails {
@@ -3969,7 +4059,9 @@ type AttProofRejected struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttProofRejectedDetails `json:"details"`
 }
 
@@ -4003,7 +4095,9 @@ func (s *AttProofRejected) SetDetails(val OptAttProofRejectedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttProofRejectedDetails map[string]jx.Raw
 
 func (s *AttProofRejectedDetails) init() AttProofRejectedDetails {
@@ -4022,7 +4116,9 @@ type AttStaleChallenge struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAttStaleChallengeDetails `json:"details"`
 }
 
@@ -4056,7 +4152,9 @@ func (s *AttStaleChallenge) SetDetails(val OptAttStaleChallengeDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AttStaleChallengeDetails map[string]jx.Raw
 
 func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
@@ -5188,9 +5286,12 @@ func (s *AuthAttemptResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*AuthAttemptResponse) createAuthAttemptRes()          {}
-func (*AuthAttemptResponse) getAuthAttemptRes()             {}
-func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
+func (*AuthAttemptResponse) createAuthAttemptRes()                  {}
+func (*AuthAttemptResponse) createPlatformAuthAttemptRes()          {}
+func (*AuthAttemptResponse) getAuthAttemptRes()                     {}
+func (*AuthAttemptResponse) getPlatformAuthAttemptRes()             {}
+func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes()         {}
+func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
@@ -6269,7 +6370,9 @@ type AuthCsrfInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAuthCsrfInvalidDetails `json:"details"`
 }
 
@@ -6303,7 +6406,9 @@ func (s *AuthCsrfInvalid) SetDetails(val OptAuthCsrfInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AuthCsrfInvalidDetails map[string]jx.Raw
 
 func (s *AuthCsrfInvalidDetails) init() AuthCsrfInvalidDetails {
@@ -9958,7 +10063,9 @@ type AuthScopeInsufficient struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAuthScopeInsufficientDetails `json:"details"`
 }
 
@@ -9992,7 +10099,9 @@ func (s *AuthScopeInsufficient) SetDetails(val OptAuthScopeInsufficientDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AuthScopeInsufficientDetails map[string]jx.Raw
 
 func (s *AuthScopeInsufficientDetails) init() AuthScopeInsufficientDetails {
@@ -11209,7 +11318,9 @@ type AuthUnauthorized struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAuthUnauthorizedDetails `json:"details"`
 }
 
@@ -11266,7 +11377,9 @@ func (*AuthUnauthorized) revokeMyPlatformConsentsRes()    {}
 func (*AuthUnauthorized) revokeMyPlatformSessionRes()     {}
 func (*AuthUnauthorized) revokeMySessionRes()             {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AuthUnauthorizedDetails map[string]jx.Raw
 
 func (s *AuthUnauthorizedDetails) init() AuthUnauthorizedDetails {
@@ -11316,7 +11429,9 @@ type AuthreqCodeNotIssued struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptAuthreqCodeNotIssuedDetails `json:"details"`
 }
 
@@ -11350,7 +11465,9 @@ func (s *AuthreqCodeNotIssued) SetDetails(val OptAuthreqCodeNotIssuedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type AuthreqCodeNotIssuedDetails map[string]jx.Raw
 
 func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
@@ -11360,1012 +11477,6 @@ func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
 		*s = m
 	}
 	return m
-}
-
-// Merged schema.
-// Ref: #
-type AuthzGrantedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzGrantedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzGrantedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzGrantedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzGrantedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzGrantedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzGrantedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzGrantedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzGrantedEvent) GetCategory() AuthzGrantedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzGrantedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzGrantedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzGrantedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzGrantedEvent) GetActorType() OptNilAuthzGrantedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzGrantedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzGrantedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzGrantedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzGrantedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzGrantedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzGrantedEvent) GetDelegationType() OptAuthzGrantedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzGrantedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzGrantedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzGrantedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzGrantedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzGrantedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzGrantedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzGrantedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzGrantedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzGrantedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzGrantedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzGrantedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzGrantedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzGrantedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzGrantedEvent) SetCategory(val AuthzGrantedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzGrantedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzGrantedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzGrantedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzGrantedEvent) SetActorType(val OptNilAuthzGrantedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzGrantedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzGrantedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzGrantedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzGrantedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzGrantedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzGrantedEvent) SetDelegationType(val OptAuthzGrantedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzGrantedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzGrantedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzGrantedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzGrantedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzGrantedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzGrantedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzGrantedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzGrantedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzGrantedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzGrantedEventActorType string
-
-const (
-	AuthzGrantedEventActorTypeHuman   AuthzGrantedEventActorType = "human"
-	AuthzGrantedEventActorTypeService AuthzGrantedEventActorType = "service"
-	AuthzGrantedEventActorTypeSystem  AuthzGrantedEventActorType = "system"
-	AuthzGrantedEventActorTypeAgent   AuthzGrantedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzGrantedEventActorType values.
-func (AuthzGrantedEventActorType) AllValues() []AuthzGrantedEventActorType {
-	return []AuthzGrantedEventActorType{
-		AuthzGrantedEventActorTypeHuman,
-		AuthzGrantedEventActorTypeService,
-		AuthzGrantedEventActorTypeSystem,
-		AuthzGrantedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventActorType(data) {
-	case AuthzGrantedEventActorTypeHuman:
-		*s = AuthzGrantedEventActorTypeHuman
-		return nil
-	case AuthzGrantedEventActorTypeService:
-		*s = AuthzGrantedEventActorTypeService
-		return nil
-	case AuthzGrantedEventActorTypeSystem:
-		*s = AuthzGrantedEventActorTypeSystem
-		return nil
-	case AuthzGrantedEventActorTypeAgent:
-		*s = AuthzGrantedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzGrantedEventCategory string
-
-const (
-	AuthzGrantedEventCategoryRequest AuthzGrantedEventCategory = "request"
-	AuthzGrantedEventCategoryAuth    AuthzGrantedEventCategory = "auth"
-	AuthzGrantedEventCategorySession AuthzGrantedEventCategory = "session"
-	AuthzGrantedEventCategoryAdmin   AuthzGrantedEventCategory = "admin"
-	AuthzGrantedEventCategoryEntity  AuthzGrantedEventCategory = "entity"
-	AuthzGrantedEventCategorySignal  AuthzGrantedEventCategory = "signal"
-	AuthzGrantedEventCategoryPolicy  AuthzGrantedEventCategory = "policy"
-)
-
-// AllValues returns all AuthzGrantedEventCategory values.
-func (AuthzGrantedEventCategory) AllValues() []AuthzGrantedEventCategory {
-	return []AuthzGrantedEventCategory{
-		AuthzGrantedEventCategoryRequest,
-		AuthzGrantedEventCategoryAuth,
-		AuthzGrantedEventCategorySession,
-		AuthzGrantedEventCategoryAdmin,
-		AuthzGrantedEventCategoryEntity,
-		AuthzGrantedEventCategorySignal,
-		AuthzGrantedEventCategoryPolicy,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySession:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryPolicy:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventCategory(data) {
-	case AuthzGrantedEventCategoryRequest:
-		*s = AuthzGrantedEventCategoryRequest
-		return nil
-	case AuthzGrantedEventCategoryAuth:
-		*s = AuthzGrantedEventCategoryAuth
-		return nil
-	case AuthzGrantedEventCategorySession:
-		*s = AuthzGrantedEventCategorySession
-		return nil
-	case AuthzGrantedEventCategoryAdmin:
-		*s = AuthzGrantedEventCategoryAdmin
-		return nil
-	case AuthzGrantedEventCategoryEntity:
-		*s = AuthzGrantedEventCategoryEntity
-		return nil
-	case AuthzGrantedEventCategorySignal:
-		*s = AuthzGrantedEventCategorySignal
-		return nil
-	case AuthzGrantedEventCategoryPolicy:
-		*s = AuthzGrantedEventCategoryPolicy
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzGrantedEventDelegationType string
-
-const (
-	AuthzGrantedEventDelegationTypeDirect    AuthzGrantedEventDelegationType = "direct"
-	AuthzGrantedEventDelegationTypeDelegated AuthzGrantedEventDelegationType = "delegated"
-	AuthzGrantedEventDelegationTypePatShared AuthzGrantedEventDelegationType = "pat_shared"
-	AuthzGrantedEventDelegationTypeExchanged AuthzGrantedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzGrantedEventDelegationType values.
-func (AuthzGrantedEventDelegationType) AllValues() []AuthzGrantedEventDelegationType {
-	return []AuthzGrantedEventDelegationType{
-		AuthzGrantedEventDelegationTypeDirect,
-		AuthzGrantedEventDelegationTypeDelegated,
-		AuthzGrantedEventDelegationTypePatShared,
-		AuthzGrantedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventDelegationType(data) {
-	case AuthzGrantedEventDelegationTypeDirect:
-		*s = AuthzGrantedEventDelegationTypeDirect
-		return nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		*s = AuthzGrantedEventDelegationTypeDelegated
-		return nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		*s = AuthzGrantedEventDelegationTypePatShared
-		return nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		*s = AuthzGrantedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Payload for `authz.granted` events.
-// Ref: #
-type AuthzGrantedPayload struct {
-	PrincipalType OptString `json:"principal_type"`
-	PrincipalID   OptString `json:"principal_id"`
-	Relation      OptString `json:"relation"`
-}
-
-// GetPrincipalType returns the value of PrincipalType.
-func (s *AuthzGrantedPayload) GetPrincipalType() OptString {
-	return s.PrincipalType
-}
-
-// GetPrincipalID returns the value of PrincipalID.
-func (s *AuthzGrantedPayload) GetPrincipalID() OptString {
-	return s.PrincipalID
-}
-
-// GetRelation returns the value of Relation.
-func (s *AuthzGrantedPayload) GetRelation() OptString {
-	return s.Relation
-}
-
-// SetPrincipalType sets the value of PrincipalType.
-func (s *AuthzGrantedPayload) SetPrincipalType(val OptString) {
-	s.PrincipalType = val
-}
-
-// SetPrincipalID sets the value of PrincipalID.
-func (s *AuthzGrantedPayload) SetPrincipalID(val OptString) {
-	s.PrincipalID = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *AuthzGrantedPayload) SetRelation(val OptString) {
-	s.Relation = val
-}
-
-// Merged schema.
-// Ref: #
-type AuthzRevokedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzRevokedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzRevokedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzRevokedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzRevokedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzRevokedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzRevokedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzRevokedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzRevokedEvent) GetCategory() AuthzRevokedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzRevokedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzRevokedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzRevokedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzRevokedEvent) GetActorType() OptNilAuthzRevokedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzRevokedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzRevokedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzRevokedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzRevokedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzRevokedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzRevokedEvent) GetDelegationType() OptAuthzRevokedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzRevokedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzRevokedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzRevokedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzRevokedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzRevokedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzRevokedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzRevokedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzRevokedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzRevokedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzRevokedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzRevokedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzRevokedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzRevokedEvent) SetCategory(val AuthzRevokedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzRevokedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzRevokedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzRevokedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzRevokedEvent) SetActorType(val OptNilAuthzRevokedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzRevokedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzRevokedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzRevokedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzRevokedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzRevokedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzRevokedEvent) SetDelegationType(val OptAuthzRevokedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzRevokedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzRevokedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzRevokedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzRevokedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzRevokedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzRevokedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzRevokedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzRevokedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzRevokedEventActorType string
-
-const (
-	AuthzRevokedEventActorTypeHuman   AuthzRevokedEventActorType = "human"
-	AuthzRevokedEventActorTypeService AuthzRevokedEventActorType = "service"
-	AuthzRevokedEventActorTypeSystem  AuthzRevokedEventActorType = "system"
-	AuthzRevokedEventActorTypeAgent   AuthzRevokedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzRevokedEventActorType values.
-func (AuthzRevokedEventActorType) AllValues() []AuthzRevokedEventActorType {
-	return []AuthzRevokedEventActorType{
-		AuthzRevokedEventActorTypeHuman,
-		AuthzRevokedEventActorTypeService,
-		AuthzRevokedEventActorTypeSystem,
-		AuthzRevokedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventActorType(data) {
-	case AuthzRevokedEventActorTypeHuman:
-		*s = AuthzRevokedEventActorTypeHuman
-		return nil
-	case AuthzRevokedEventActorTypeService:
-		*s = AuthzRevokedEventActorTypeService
-		return nil
-	case AuthzRevokedEventActorTypeSystem:
-		*s = AuthzRevokedEventActorTypeSystem
-		return nil
-	case AuthzRevokedEventActorTypeAgent:
-		*s = AuthzRevokedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzRevokedEventCategory string
-
-const (
-	AuthzRevokedEventCategoryRequest AuthzRevokedEventCategory = "request"
-	AuthzRevokedEventCategoryAuth    AuthzRevokedEventCategory = "auth"
-	AuthzRevokedEventCategorySession AuthzRevokedEventCategory = "session"
-	AuthzRevokedEventCategoryAdmin   AuthzRevokedEventCategory = "admin"
-	AuthzRevokedEventCategoryEntity  AuthzRevokedEventCategory = "entity"
-	AuthzRevokedEventCategorySignal  AuthzRevokedEventCategory = "signal"
-	AuthzRevokedEventCategoryPolicy  AuthzRevokedEventCategory = "policy"
-)
-
-// AllValues returns all AuthzRevokedEventCategory values.
-func (AuthzRevokedEventCategory) AllValues() []AuthzRevokedEventCategory {
-	return []AuthzRevokedEventCategory{
-		AuthzRevokedEventCategoryRequest,
-		AuthzRevokedEventCategoryAuth,
-		AuthzRevokedEventCategorySession,
-		AuthzRevokedEventCategoryAdmin,
-		AuthzRevokedEventCategoryEntity,
-		AuthzRevokedEventCategorySignal,
-		AuthzRevokedEventCategoryPolicy,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySession:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryPolicy:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventCategory(data) {
-	case AuthzRevokedEventCategoryRequest:
-		*s = AuthzRevokedEventCategoryRequest
-		return nil
-	case AuthzRevokedEventCategoryAuth:
-		*s = AuthzRevokedEventCategoryAuth
-		return nil
-	case AuthzRevokedEventCategorySession:
-		*s = AuthzRevokedEventCategorySession
-		return nil
-	case AuthzRevokedEventCategoryAdmin:
-		*s = AuthzRevokedEventCategoryAdmin
-		return nil
-	case AuthzRevokedEventCategoryEntity:
-		*s = AuthzRevokedEventCategoryEntity
-		return nil
-	case AuthzRevokedEventCategorySignal:
-		*s = AuthzRevokedEventCategorySignal
-		return nil
-	case AuthzRevokedEventCategoryPolicy:
-		*s = AuthzRevokedEventCategoryPolicy
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzRevokedEventDelegationType string
-
-const (
-	AuthzRevokedEventDelegationTypeDirect    AuthzRevokedEventDelegationType = "direct"
-	AuthzRevokedEventDelegationTypeDelegated AuthzRevokedEventDelegationType = "delegated"
-	AuthzRevokedEventDelegationTypePatShared AuthzRevokedEventDelegationType = "pat_shared"
-	AuthzRevokedEventDelegationTypeExchanged AuthzRevokedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzRevokedEventDelegationType values.
-func (AuthzRevokedEventDelegationType) AllValues() []AuthzRevokedEventDelegationType {
-	return []AuthzRevokedEventDelegationType{
-		AuthzRevokedEventDelegationTypeDirect,
-		AuthzRevokedEventDelegationTypeDelegated,
-		AuthzRevokedEventDelegationTypePatShared,
-		AuthzRevokedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventDelegationType(data) {
-	case AuthzRevokedEventDelegationTypeDirect:
-		*s = AuthzRevokedEventDelegationTypeDirect
-		return nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		*s = AuthzRevokedEventDelegationTypeDelegated
-		return nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		*s = AuthzRevokedEventDelegationTypePatShared
-		return nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		*s = AuthzRevokedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
@@ -13435,8 +12546,10 @@ func (s *BrandingRevisionResponse) SetBranding(val Branding) {
 	s.Branding = val
 }
 
-func (*BrandingRevisionResponse) getBrandingRes()     {}
-func (*BrandingRevisionResponse) publishBrandingRes() {}
+func (*BrandingRevisionResponse) getBrandingRes()             {}
+func (*BrandingRevisionResponse) getPlatformBrandingRes()     {}
+func (*BrandingRevisionResponse) publishBrandingRes()         {}
+func (*BrandingRevisionResponse) publishPlatformBrandingRes() {}
 
 // A branding revision without its configuration: the shape `GET /projects/{project_id}/branding`
 // returns. Read the configuration with `GET /projects/{project_id}/branding/{branding_id}`.
@@ -13818,7 +12931,9 @@ type BrndInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptBrndInvalidDetails `json:"details"`
 }
 
@@ -13852,7 +12967,9 @@ func (s *BrndInvalid) SetDetails(val OptBrndInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type BrndInvalidDetails map[string]jx.Raw
 
 func (s *BrndInvalidDetails) init() BrndInvalidDetails {
@@ -13871,7 +12988,9 @@ type BrndMissingProjectID struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptBrndMissingProjectIDDetails `json:"details"`
 }
 
@@ -13905,7 +13024,9 @@ func (s *BrndMissingProjectID) SetDetails(val OptBrndMissingProjectIDDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type BrndMissingProjectIDDetails map[string]jx.Raw
 
 func (s *BrndMissingProjectIDDetails) init() BrndMissingProjectIDDetails {
@@ -13924,7 +13045,9 @@ type BrndNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptBrndNotFoundDetails `json:"details"`
 }
 
@@ -13958,7 +13081,9 @@ func (s *BrndNotFound) SetDetails(val OptBrndNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type BrndNotFoundDetails map[string]jx.Raw
 
 func (s *BrndNotFoundDetails) init() BrndNotFoundDetails {
@@ -13977,7 +13102,9 @@ type BrndPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptBrndPermissionDeniedDetails `json:"details"`
 }
 
@@ -14011,7 +13138,9 @@ func (s *BrndPermissionDenied) SetDetails(val OptBrndPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type BrndPermissionDeniedDetails map[string]jx.Raw
 
 func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
@@ -14022,6 +13151,14 @@ func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
 	}
 	return m
 }
+
+type BuildPlatformReleaseCreated Release
+
+func (*BuildPlatformReleaseCreated) buildPlatformReleaseRes() {}
+
+type BuildPlatformReleaseOK Release
+
+func (*BuildPlatformReleaseOK) buildPlatformReleaseRes() {}
 
 // Merged schema.
 // Ref: #
@@ -14063,7 +13200,8 @@ func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails
 	s.Details = val
 }
 
-func (*BuildReleaseBadRequest) buildReleaseRes() {}
+func (*BuildReleaseBadRequest) buildPlatformReleaseRes() {}
+func (*BuildReleaseBadRequest) buildReleaseRes()         {}
 
 // Merged schema.
 type BuildReleaseBadRequestDetails struct {
@@ -14932,33 +14070,45 @@ func NewUnavailableBuildReleaseErrorResponse(v Unavailable) BuildReleaseErrorRes
 	return s
 }
 
-// BuildReleaseErrorResponseStatusCode wraps BuildReleaseErrorResponse with StatusCode.
-type BuildReleaseErrorResponseStatusCode struct {
+// BuildReleaseErrorResponseStatusCodeWithHeaders wraps BuildReleaseErrorResponse with status code and response headers.
+type BuildReleaseErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   BuildReleaseErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *BuildReleaseErrorResponseStatusCode) GetStatusCode() int {
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *BuildReleaseErrorResponseStatusCode) GetResponse() BuildReleaseErrorResponse {
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) GetResponse() BuildReleaseErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *BuildReleaseErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *BuildReleaseErrorResponseStatusCode) SetResponse(val BuildReleaseErrorResponse) {
+func (s *BuildReleaseErrorResponseStatusCodeWithHeaders) SetResponse(val BuildReleaseErrorResponse) {
 	s.Response = val
 }
 
-func (*BuildReleaseErrorResponseStatusCode) buildReleaseRes() {}
+func (*BuildReleaseErrorResponseStatusCodeWithHeaders) buildPlatformReleaseRes() {}
+func (*BuildReleaseErrorResponseStatusCodeWithHeaders) buildReleaseRes()         {}
 
 type BuildReleaseOK Release
 
@@ -15027,7 +14177,9 @@ type BundleResourceError struct {
 	Code ErrorCode `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptBundleResourceErrorDetails `json:"details"`
 	Kind    ReleasePointerKind            `json:"kind"`
 	// The resource's position in its kind's array in the bundle; `0` for the branding and for the OAuth
@@ -15097,7 +14249,9 @@ func (s *BundleResourceError) SetHandle(val OptString) {
 	s.Handle = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type BundleResourceErrorDetails map[string]jx.Raw
 
 func (s *BundleResourceErrorDetails) init() BundleResourceErrorDetails {
@@ -15402,33 +14556,45 @@ func NewUnavailableCancelInvitationErrorResponse(v Unavailable) CancelInvitation
 	return s
 }
 
-// CancelInvitationErrorResponseStatusCode wraps CancelInvitationErrorResponse with StatusCode.
-type CancelInvitationErrorResponseStatusCode struct {
+// CancelInvitationErrorResponseStatusCodeWithHeaders wraps CancelInvitationErrorResponse with status code and response headers.
+type CancelInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CancelInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CancelInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CancelInvitationErrorResponseStatusCode) GetResponse() CancelInvitationErrorResponse {
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) GetResponse() CancelInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CancelInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CancelInvitationErrorResponseStatusCode) SetResponse(val CancelInvitationErrorResponse) {
+func (s *CancelInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val CancelInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*CancelInvitationErrorResponseStatusCode) cancelInvitationRes() {}
+func (*CancelInvitationErrorResponseStatusCodeWithHeaders) cancelInvitationRes()         {}
+func (*CancelInvitationErrorResponseStatusCodeWithHeaders) cancelPlatformInvitationRes() {}
 
 type CancelInvitationForbidden ErrorDetails
 
@@ -15446,6 +14612,23 @@ func (*CancelInvitationNotFound) cancelInvitationRes() {}
 type CancelInvitationUnauthorized ErrorDetails
 
 func (*CancelInvitationUnauthorized) cancelInvitationRes() {}
+
+type CancelPlatformInvitationForbidden ErrorDetails
+
+func (*CancelPlatformInvitationForbidden) cancelPlatformInvitationRes() {}
+
+// CancelPlatformInvitationNoContent is response for CancelPlatformInvitation operation.
+type CancelPlatformInvitationNoContent struct{}
+
+func (*CancelPlatformInvitationNoContent) cancelPlatformInvitationRes() {}
+
+type CancelPlatformInvitationNotFound ErrorDetails
+
+func (*CancelPlatformInvitationNotFound) cancelPlatformInvitationRes() {}
+
+type CancelPlatformInvitationUnauthorized ErrorDetails
+
+func (*CancelPlatformInvitationUnauthorized) cancelPlatformInvitationRes() {}
 
 type ChallengeID string
 
@@ -15593,7 +14776,8 @@ func (s *ChallengeResponse) SetPayload(val OptChallengeResponsePayload) {
 	s.Payload = val
 }
 
-func (*ChallengeResponse) createAuthAttemptChallengeRes() {}
+func (*ChallengeResponse) createAuthAttemptChallengeRes()         {}
+func (*ChallengeResponse) createPlatformAuthAttemptChallengeRes() {}
 
 // Method-specific challenge data. Structure depends on the `method` field.
 //
@@ -15758,7 +14942,9 @@ type ClaimChallengeInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClaimChallengeInvalidDetails `json:"details"`
 }
 
@@ -15792,7 +14978,9 @@ func (s *ClaimChallengeInvalid) SetDetails(val OptClaimChallengeInvalidDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClaimChallengeInvalidDetails map[string]jx.Raw
 
 func (s *ClaimChallengeInvalidDetails) init() ClaimChallengeInvalidDetails {
@@ -15811,7 +14999,9 @@ type ClaimChallengeNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClaimChallengeNotFoundDetails `json:"details"`
 }
 
@@ -15845,7 +15035,9 @@ func (s *ClaimChallengeNotFound) SetDetails(val OptClaimChallengeNotFoundDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClaimChallengeNotFoundDetails map[string]jx.Raw
 
 func (s *ClaimChallengeNotFoundDetails) init() ClaimChallengeNotFoundDetails {
@@ -15864,7 +15056,9 @@ type ClaimNoPersonalTeam struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClaimNoPersonalTeamDetails `json:"details"`
 }
 
@@ -15898,7 +15092,9 @@ func (s *ClaimNoPersonalTeam) SetDetails(val OptClaimNoPersonalTeamDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClaimNoPersonalTeamDetails map[string]jx.Raw
 
 func (s *ClaimNoPersonalTeamDetails) init() ClaimNoPersonalTeamDetails {
@@ -15917,7 +15113,9 @@ type ClaimPersonalTeamNotActive struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClaimPersonalTeamNotActiveDetails `json:"details"`
 }
 
@@ -15951,7 +15149,9 @@ func (s *ClaimPersonalTeamNotActive) SetDetails(val OptClaimPersonalTeamNotActiv
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClaimPersonalTeamNotActiveDetails map[string]jx.Raw
 
 func (s *ClaimPersonalTeamNotActiveDetails) init() ClaimPersonalTeamNotActiveDetails {
@@ -16211,13 +15411,49 @@ func (s *ClaimWindowResponse) SetExpired(val bool) {
 
 func (*ClaimWindowResponse) getProjectClaimWindowRes() {}
 
-// The settings of an `auth.client.admit` policy, checked before the OAuth server serves a client
-// nobody registered: one that presents the URL of its client ID metadata document as its client ID.
-// Every setting is optional; a setting left out switches its rule off, and `{}` switches every rule
-// off, which admits every such client. The policy narrows admission where an issuer admits such
-// clients at all, which today is the platform project's issuer only. It never switches off what holds
-// for every such client: consent on each request, public addresses only for the fetch, and tokens that
-// end with the session.
+// The name of the client admission policy.
+// Ref: #
+type ClientAdmissionPolicyName string
+
+const (
+	ClientAdmissionPolicyNameClientAdmission ClientAdmissionPolicyName = "client_admission"
+)
+
+// AllValues returns all ClientAdmissionPolicyName values.
+func (ClientAdmissionPolicyName) AllValues() []ClientAdmissionPolicyName {
+	return []ClientAdmissionPolicyName{
+		ClientAdmissionPolicyNameClientAdmission,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClientAdmissionPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case ClientAdmissionPolicyNameClientAdmission:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClientAdmissionPolicyName) UnmarshalText(data []byte) error {
+	switch ClientAdmissionPolicyName(data) {
+	case ClientAdmissionPolicyNameClientAdmission:
+		*s = ClientAdmissionPolicyNameClientAdmission
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings of a `client_admission` policy, checked before the OAuth server serves a client nobody
+// registered: one that presents the URL of its client ID metadata document as its client ID. Every
+// setting is optional; a setting left out switches its rule off, and `{}` switches every rule off,
+// which admits every such client. The policy narrows admission where an issuer admits such clients at
+// all, which today is the platform project's issuer only. It never switches off what holds for every
+// such client: consent on each request, public addresses only for the fetch, and tokens that end with
+// the session.
 // Ref: #
 type ClientAdmitConfig struct {
 	// The hosts whose client documents are admitted. A client is admitted when the host of its client ID
@@ -16259,15 +15495,15 @@ func (s *ClientAdmitEvaluateInput) SetClientID(val string) {
 // A dry run of the client admission policy for one client.
 // Ref: #
 type ClientAdmitEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation ClientAdmitEvaluateRequestOperation `json:"operation"`
-	Config    ClientAdmitConfig                   `json:"config"`
-	Input     ClientAdmitEvaluateInput            `json:"input"`
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
+	Input  ClientAdmitEvaluateInput  `json:"input"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitEvaluateRequest) GetOperation() ClientAdmitEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitEvaluateRequest) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16280,9 +15516,9 @@ func (s *ClientAdmitEvaluateRequest) GetInput() ClientAdmitEvaluateInput {
 	return s.Input
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitEvaluateRequest) SetOperation(val ClientAdmitEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitEvaluateRequest) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -16295,53 +15531,18 @@ func (s *ClientAdmitEvaluateRequest) SetInput(val ClientAdmitEvaluateInput) {
 	s.Input = val
 }
 
-// The operation the policy guards.
-type ClientAdmitEvaluateRequestOperation string
-
-const (
-	ClientAdmitEvaluateRequestOperationAuthClientAdmit ClientAdmitEvaluateRequestOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitEvaluateRequestOperation values.
-func (ClientAdmitEvaluateRequestOperation) AllValues() []ClientAdmitEvaluateRequestOperation {
-	return []ClientAdmitEvaluateRequestOperation{
-		ClientAdmitEvaluateRequestOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitEvaluateRequestOperation(data) {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		*s = ClientAdmitEvaluateRequestOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// One revision of a project's `auth.client.admit` policy. `id` is shared by every revision of the
-// operation's policy; `revision_id` names this revision.
+// One revision of a project's `client_admission` policy. `id` is shared by every revision of the
+// policy; `revision_id` names this revision.
 // Ref: #
 type ClientAdmitPolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation ClientAdmitPolicyOperation `json:"operation"`
-	Config    ClientAdmitConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -16362,9 +15563,9 @@ func (s *ClientAdmitPolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitPolicy) GetOperation() ClientAdmitPolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitPolicy) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16397,9 +15598,9 @@ func (s *ClientAdmitPolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitPolicy) SetOperation(val ClientAdmitPolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitPolicy) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -16421,14 +15622,14 @@ func (s *ClientAdmitPolicy) SetUpdatedAt(val time.Time) {
 // document is served.
 // Ref: #
 type ClientAdmitPolicyInput struct {
-	// The operation the policy guards.
-	Operation ClientAdmitPolicyInputOperation `json:"operation"`
-	Config    ClientAdmitConfig               `json:"config"`
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitPolicyInput) GetOperation() ClientAdmitPolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitPolicyInput) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16436,84 +15637,14 @@ func (s *ClientAdmitPolicyInput) GetConfig() ClientAdmitConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitPolicyInput) SetOperation(val ClientAdmitPolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitPolicyInput) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *ClientAdmitPolicyInput) SetConfig(val ClientAdmitConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type ClientAdmitPolicyInputOperation string
-
-const (
-	ClientAdmitPolicyInputOperationAuthClientAdmit ClientAdmitPolicyInputOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitPolicyInputOperation values.
-func (ClientAdmitPolicyInputOperation) AllValues() []ClientAdmitPolicyInputOperation {
-	return []ClientAdmitPolicyInputOperation{
-		ClientAdmitPolicyInputOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitPolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitPolicyInputOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitPolicyInputOperation(data) {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyInputOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type ClientAdmitPolicyOperation string
-
-const (
-	ClientAdmitPolicyOperationAuthClientAdmit ClientAdmitPolicyOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitPolicyOperation values.
-func (ClientAdmitPolicyOperation) AllValues() []ClientAdmitPolicyOperation {
-	return []ClientAdmitPolicyOperation{
-		ClientAdmitPolicyOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitPolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitPolicyOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitPolicyOperation(data) {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -16523,7 +15654,9 @@ type ClientdocInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClientdocInvalidDetails `json:"details"`
 }
 
@@ -16557,7 +15690,9 @@ func (s *ClientdocInvalid) SetDetails(val OptClientdocInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClientdocInvalidDetails map[string]jx.Raw
 
 func (s *ClientdocInvalidDetails) init() ClientdocInvalidDetails {
@@ -16576,7 +15711,9 @@ type ClientdocNotAdmitted struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClientdocNotAdmittedDetails `json:"details"`
 }
 
@@ -16610,7 +15747,9 @@ func (s *ClientdocNotAdmitted) SetDetails(val OptClientdocNotAdmittedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClientdocNotAdmittedDetails map[string]jx.Raw
 
 func (s *ClientdocNotAdmittedDetails) init() ClientdocNotAdmittedDetails {
@@ -16629,7 +15768,9 @@ type ClientdocUnavailable struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptClientdocUnavailableDetails `json:"details"`
 }
 
@@ -16663,7 +15804,9 @@ func (s *ClientdocUnavailable) SetDetails(val OptClientdocUnavailableDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ClientdocUnavailableDetails map[string]jx.Raw
 
 func (s *ClientdocUnavailableDetails) init() ClientdocUnavailableDetails {
@@ -17194,33 +16337,44 @@ func NewUnavailableCompleteProjectClaimErrorResponse(v Unavailable) CompleteProj
 	return s
 }
 
-// CompleteProjectClaimErrorResponseStatusCode wraps CompleteProjectClaimErrorResponse with StatusCode.
-type CompleteProjectClaimErrorResponseStatusCode struct {
+// CompleteProjectClaimErrorResponseStatusCodeWithHeaders wraps CompleteProjectClaimErrorResponse with status code and response headers.
+type CompleteProjectClaimErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CompleteProjectClaimErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CompleteProjectClaimErrorResponseStatusCode) GetStatusCode() int {
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CompleteProjectClaimErrorResponseStatusCode) GetResponse() CompleteProjectClaimErrorResponse {
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) GetResponse() CompleteProjectClaimErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CompleteProjectClaimErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CompleteProjectClaimErrorResponseStatusCode) SetResponse(val CompleteProjectClaimErrorResponse) {
+func (s *CompleteProjectClaimErrorResponseStatusCodeWithHeaders) SetResponse(val CompleteProjectClaimErrorResponse) {
 	s.Response = val
 }
 
-func (*CompleteProjectClaimErrorResponseStatusCode) completeProjectClaimRes() {}
+func (*CompleteProjectClaimErrorResponseStatusCodeWithHeaders) completeProjectClaimRes() {}
 
 // CompleteProjectClaimForbidden represents sum type.
 type CompleteProjectClaimForbidden struct {
@@ -17977,35 +17131,47 @@ func NewUserPermissionDeniedCompleteUserPasskeyRegistrationErrorResponse(v UserP
 	return s
 }
 
-// CompleteUserPasskeyRegistrationErrorResponseStatusCode wraps CompleteUserPasskeyRegistrationErrorResponse with StatusCode.
-type CompleteUserPasskeyRegistrationErrorResponseStatusCode struct {
+// CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders wraps CompleteUserPasskeyRegistrationErrorResponse with status code and response headers.
+type CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CompleteUserPasskeyRegistrationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) GetStatusCode() int {
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) GetResponse() CompleteUserPasskeyRegistrationErrorResponse {
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetResponse() CompleteUserPasskeyRegistrationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val CompleteUserPasskeyRegistrationErrorResponse) {
+func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetResponse(val CompleteUserPasskeyRegistrationErrorResponse) {
 	s.Response = val
 }
 
-func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completePlatformUserPasskeyRegistrationRes() {
+func (*CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) completePlatformUserPasskeyRegistrationRes() {
 }
-func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) completeUserPasskeyRegistrationRes() {
+}
 
 type CompleteUserPasskeyRegistrationForbidden ErrorDetails
 
@@ -18190,7 +17356,7 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - two flow definitions with the same `name`;
 //   - two IdP connections with the same `slug`;
 //   - two applications with the same `slug`;
-//   - two policies for the same `operation`;
+//   - two policies with the same `policy`;
 //   - a schema without an `objectType`.
 //
 // Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
@@ -18243,10 +17409,10 @@ type ConfigurationBundle struct {
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
-	// Operation policies, one per `.zitadel/policies/<operation>.json`, each the body
-	// `POST /projects/{project_id}/policies` takes. The handle is `operation`: a project has one policy
-	// per operation. An unknown setting or a value outside a setting's bounds is refused while the request
-	// is decoded, with `req.invalid` and no `details.resources`. A config the operation's template refuses
+	// Operation policies, one per `.zitadel/policies/<policy>.json`, each the body
+	// `POST /projects/{project_id}/policies` takes. The handle is `policy`: a project has one policy per
+	// policy name. An unknown setting or a value outside a setting's bounds is refused while the request
+	// is decoded, with `req.invalid` and no `details.resources`. A config the policy template refuses
 	// beyond that, such as settings that contradict each other, gets a `rel.invalid` entry.
 	//
 	// A request served this release reads the policy revision it pins for the operation, as it reads the
@@ -18516,7 +17682,9 @@ type ConsentNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptConsentNotFoundDetails `json:"details"`
 }
 
@@ -18553,7 +17721,9 @@ func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
 func (*ConsentNotFound) revokeMyConsentRes()         {}
 func (*ConsentNotFound) revokeMyPlatformConsentRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ConsentNotFoundDetails map[string]jx.Raw
 
 func (s *ConsentNotFoundDetails) init() ConsentNotFoundDetails {
@@ -18985,33 +18155,47 @@ func NewUnavailableCreateAuthAttemptChallengeErrorResponse(v Unavailable) Create
 	return s
 }
 
-// CreateAuthAttemptChallengeErrorResponseStatusCode wraps CreateAuthAttemptChallengeErrorResponse with StatusCode.
-type CreateAuthAttemptChallengeErrorResponseStatusCode struct {
+// CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders wraps CreateAuthAttemptChallengeErrorResponse with status code and response headers.
+type CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateAuthAttemptChallengeErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateAuthAttemptChallengeErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateAuthAttemptChallengeErrorResponseStatusCode) GetResponse() CreateAuthAttemptChallengeErrorResponse {
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetResponse() CreateAuthAttemptChallengeErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateAuthAttemptChallengeErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateAuthAttemptChallengeErrorResponseStatusCode) SetResponse(val CreateAuthAttemptChallengeErrorResponse) {
+func (s *CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetResponse(val CreateAuthAttemptChallengeErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateAuthAttemptChallengeErrorResponseStatusCode) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) createAuthAttemptChallengeRes() {
+}
+func (*CreateAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) createPlatformAuthAttemptChallengeRes() {
+}
 
 // CreateAuthAttemptErrorResponse represents sum type.
 type CreateAuthAttemptErrorResponse struct {
@@ -19502,33 +18686,45 @@ func NewUnavailableCreateAuthAttemptErrorResponse(v Unavailable) CreateAuthAttem
 	return s
 }
 
-// CreateAuthAttemptErrorResponseStatusCode wraps CreateAuthAttemptErrorResponse with StatusCode.
-type CreateAuthAttemptErrorResponseStatusCode struct {
+// CreateAuthAttemptErrorResponseStatusCodeWithHeaders wraps CreateAuthAttemptErrorResponse with status code and response headers.
+type CreateAuthAttemptErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateAuthAttemptErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateAuthAttemptErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateAuthAttemptErrorResponseStatusCode) GetResponse() CreateAuthAttemptErrorResponse {
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) GetResponse() CreateAuthAttemptErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateAuthAttemptErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateAuthAttemptErrorResponseStatusCode) SetResponse(val CreateAuthAttemptErrorResponse) {
+func (s *CreateAuthAttemptErrorResponseStatusCodeWithHeaders) SetResponse(val CreateAuthAttemptErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateAuthAttemptErrorResponseStatusCode) createAuthAttemptRes() {}
+func (*CreateAuthAttemptErrorResponseStatusCodeWithHeaders) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptErrorResponseStatusCodeWithHeaders) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptHandoffErrorResponse represents sum type.
 type CreateAuthAttemptHandoffErrorResponse struct {
@@ -19851,33 +19047,46 @@ func NewUnavailableCreateAuthAttemptHandoffErrorResponse(v Unavailable) CreateAu
 	return s
 }
 
-// CreateAuthAttemptHandoffErrorResponseStatusCode wraps CreateAuthAttemptHandoffErrorResponse with StatusCode.
-type CreateAuthAttemptHandoffErrorResponseStatusCode struct {
+// CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders wraps CreateAuthAttemptHandoffErrorResponse with status code and response headers.
+type CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateAuthAttemptHandoffErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateAuthAttemptHandoffErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateAuthAttemptHandoffErrorResponseStatusCode) GetResponse() CreateAuthAttemptHandoffErrorResponse {
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) GetResponse() CreateAuthAttemptHandoffErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateAuthAttemptHandoffErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateAuthAttemptHandoffErrorResponseStatusCode) SetResponse(val CreateAuthAttemptHandoffErrorResponse) {
+func (s *CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) SetResponse(val CreateAuthAttemptHandoffErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateAuthAttemptHandoffErrorResponseStatusCode) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffErrorResponseStatusCodeWithHeaders) createPlatformAuthAttemptHandoffRes() {
+}
 
 // Request to create an authentication attempt.
 // Ref: #
@@ -20047,7 +19256,8 @@ func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRe
 	return s
 }
 
-func (*CreateDeploymentBadRequest) createDeploymentRes() {}
+func (*CreateDeploymentBadRequest) createDeploymentRes()         {}
+func (*CreateDeploymentBadRequest) createPlatformDeploymentRes() {}
 
 type CreateDeploymentCreated Deployment
 
@@ -20654,33 +19864,45 @@ func NewVarDocumentTooDeepCreateDeploymentErrorResponse(v VarDocumentTooDeep) Cr
 	return s
 }
 
-// CreateDeploymentErrorResponseStatusCode wraps CreateDeploymentErrorResponse with StatusCode.
-type CreateDeploymentErrorResponseStatusCode struct {
+// CreateDeploymentErrorResponseStatusCodeWithHeaders wraps CreateDeploymentErrorResponse with status code and response headers.
+type CreateDeploymentErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateDeploymentErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateDeploymentErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateDeploymentErrorResponseStatusCode) GetResponse() CreateDeploymentErrorResponse {
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) GetResponse() CreateDeploymentErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateDeploymentErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateDeploymentErrorResponseStatusCode) SetResponse(val CreateDeploymentErrorResponse) {
+func (s *CreateDeploymentErrorResponseStatusCodeWithHeaders) SetResponse(val CreateDeploymentErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateDeploymentErrorResponseStatusCode) createDeploymentRes() {}
+func (*CreateDeploymentErrorResponseStatusCodeWithHeaders) createDeploymentRes()         {}
+func (*CreateDeploymentErrorResponseStatusCodeWithHeaders) createPlatformDeploymentRes() {}
 
 type CreateDeploymentForbidden ErrorDetails
 
@@ -21727,33 +20949,45 @@ func NewUnavailableCreateFlowErrorResponse(v Unavailable) CreateFlowErrorRespons
 	return s
 }
 
-// CreateFlowErrorResponseStatusCode wraps CreateFlowErrorResponse with StatusCode.
-type CreateFlowErrorResponseStatusCode struct {
+// CreateFlowErrorResponseStatusCodeWithHeaders wraps CreateFlowErrorResponse with status code and response headers.
+type CreateFlowErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateFlowErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateFlowErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateFlowErrorResponseStatusCode) GetResponse() CreateFlowErrorResponse {
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) GetResponse() CreateFlowErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateFlowErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateFlowErrorResponseStatusCode) SetResponse(val CreateFlowErrorResponse) {
+func (s *CreateFlowErrorResponseStatusCodeWithHeaders) SetResponse(val CreateFlowErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateFlowErrorResponseStatusCode) createFlowRes() {}
+func (*CreateFlowErrorResponseStatusCodeWithHeaders) createFlowRes()         {}
+func (*CreateFlowErrorResponseStatusCodeWithHeaders) createPlatformFlowRes() {}
 
 type CreateFlowForbidden ErrorDetails
 
@@ -22000,574 +21234,6 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// CreateGrantAccepted is response for CreateGrant operation.
-type CreateGrantAccepted struct{}
-
-func (*CreateGrantAccepted) createGrantRes() {}
-
-type CreateGrantBadRequest ErrorDetails
-
-func (*CreateGrantBadRequest) createGrantRes() {}
-
-type CreateGrantConflict ErrorDetails
-
-func (*CreateGrantConflict) createGrantRes() {}
-
-// CreateGrantErrorResponse represents sum type.
-type CreateGrantErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   CreateGrantErrorResponseType
-	AuthCsrfInvalid        AuthCsrfInvalid
-	AuthScopeInsufficient  AuthScopeInsufficient
-	AuthUnauthorized       AuthUnauthorized
-	EvtInvalid             EvtInvalid
-	GrantAlreadyExists     GrantAlreadyExists
-	GrantInvalid           GrantInvalid
-	GrantNotFound          GrantNotFound
-	GrantPermissionDenied  GrantPermissionDenied
-	GrantPrincipalNotFound GrantPrincipalNotFound
-	GrantProjectUnclaimed  GrantProjectUnclaimed
-	Internal               Internal
-	NotImplemented         NotImplemented
-	ReqInvalid             ReqInvalid
-	Unavailable            Unavailable
-}
-
-// CreateGrantErrorResponseType is oneOf type of CreateGrantErrorResponse.
-type CreateGrantErrorResponseType string
-
-// Possible values for CreateGrantErrorResponseType.
-const (
-	AuthCsrfInvalidCreateGrantErrorResponse        CreateGrantErrorResponseType = "auth.csrf_invalid"
-	AuthScopeInsufficientCreateGrantErrorResponse  CreateGrantErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedCreateGrantErrorResponse       CreateGrantErrorResponseType = "auth.unauthorized"
-	EvtInvalidCreateGrantErrorResponse             CreateGrantErrorResponseType = "evt.invalid"
-	GrantAlreadyExistsCreateGrantErrorResponse     CreateGrantErrorResponseType = "grant.already_exists"
-	GrantInvalidCreateGrantErrorResponse           CreateGrantErrorResponseType = "grant.invalid"
-	GrantNotFoundCreateGrantErrorResponse          CreateGrantErrorResponseType = "grant.not_found"
-	GrantPermissionDeniedCreateGrantErrorResponse  CreateGrantErrorResponseType = "grant.permission_denied"
-	GrantPrincipalNotFoundCreateGrantErrorResponse CreateGrantErrorResponseType = "grant.principal_not_found"
-	GrantProjectUnclaimedCreateGrantErrorResponse  CreateGrantErrorResponseType = "grant.project_unclaimed"
-	InternalCreateGrantErrorResponse               CreateGrantErrorResponseType = "internal"
-	NotImplementedCreateGrantErrorResponse         CreateGrantErrorResponseType = "not_implemented"
-	ReqInvalidCreateGrantErrorResponse             CreateGrantErrorResponseType = "req.invalid"
-	UnavailableCreateGrantErrorResponse            CreateGrantErrorResponseType = "unavailable"
-)
-
-// IsAuthCsrfInvalid reports whether CreateGrantErrorResponse is AuthCsrfInvalid.
-func (s CreateGrantErrorResponse) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidCreateGrantErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether CreateGrantErrorResponse is AuthScopeInsufficient.
-func (s CreateGrantErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateGrantErrorResponse
-}
-
-// IsAuthUnauthorized reports whether CreateGrantErrorResponse is AuthUnauthorized.
-func (s CreateGrantErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateGrantErrorResponse
-}
-
-// IsEvtInvalid reports whether CreateGrantErrorResponse is EvtInvalid.
-func (s CreateGrantErrorResponse) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidCreateGrantErrorResponse
-}
-
-// IsGrantAlreadyExists reports whether CreateGrantErrorResponse is GrantAlreadyExists.
-func (s CreateGrantErrorResponse) IsGrantAlreadyExists() bool {
-	return s.Type == GrantAlreadyExistsCreateGrantErrorResponse
-}
-
-// IsGrantInvalid reports whether CreateGrantErrorResponse is GrantInvalid.
-func (s CreateGrantErrorResponse) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidCreateGrantErrorResponse
-}
-
-// IsGrantNotFound reports whether CreateGrantErrorResponse is GrantNotFound.
-func (s CreateGrantErrorResponse) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundCreateGrantErrorResponse
-}
-
-// IsGrantPermissionDenied reports whether CreateGrantErrorResponse is GrantPermissionDenied.
-func (s CreateGrantErrorResponse) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedCreateGrantErrorResponse
-}
-
-// IsGrantPrincipalNotFound reports whether CreateGrantErrorResponse is GrantPrincipalNotFound.
-func (s CreateGrantErrorResponse) IsGrantPrincipalNotFound() bool {
-	return s.Type == GrantPrincipalNotFoundCreateGrantErrorResponse
-}
-
-// IsGrantProjectUnclaimed reports whether CreateGrantErrorResponse is GrantProjectUnclaimed.
-func (s CreateGrantErrorResponse) IsGrantProjectUnclaimed() bool {
-	return s.Type == GrantProjectUnclaimedCreateGrantErrorResponse
-}
-
-// IsInternal reports whether CreateGrantErrorResponse is Internal.
-func (s CreateGrantErrorResponse) IsInternal() bool {
-	return s.Type == InternalCreateGrantErrorResponse
-}
-
-// IsNotImplemented reports whether CreateGrantErrorResponse is NotImplemented.
-func (s CreateGrantErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateGrantErrorResponse
-}
-
-// IsReqInvalid reports whether CreateGrantErrorResponse is ReqInvalid.
-func (s CreateGrantErrorResponse) IsReqInvalid() bool {
-	return s.Type == ReqInvalidCreateGrantErrorResponse
-}
-
-// IsUnavailable reports whether CreateGrantErrorResponse is Unavailable.
-func (s CreateGrantErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableCreateGrantErrorResponse
-}
-
-// SetAuthCsrfInvalid sets CreateGrantErrorResponse to AuthCsrfInvalid.
-func (s *CreateGrantErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidCreateGrantErrorResponse
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateGrantErrorResponse is AuthCsrfInvalid.
-func (s CreateGrantErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidCreateGrantErrorResponse returns new CreateGrantErrorResponse from AuthCsrfInvalid.
-func NewAuthCsrfInvalidCreateGrantErrorResponse(v AuthCsrfInvalid) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateGrantErrorResponse to AuthScopeInsufficient.
-func (s *CreateGrantErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateGrantErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateGrantErrorResponse is AuthScopeInsufficient.
-func (s CreateGrantErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateGrantErrorResponse returns new CreateGrantErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateGrantErrorResponse(v AuthScopeInsufficient) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetAuthUnauthorized sets CreateGrantErrorResponse to AuthUnauthorized.
-func (s *CreateGrantErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateGrantErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateGrantErrorResponse is AuthUnauthorized.
-func (s CreateGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateGrantErrorResponse returns new CreateGrantErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedCreateGrantErrorResponse(v AuthUnauthorized) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetEvtInvalid sets CreateGrantErrorResponse to EvtInvalid.
-func (s *CreateGrantErrorResponse) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateGrantErrorResponse
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateGrantErrorResponse is EvtInvalid.
-func (s CreateGrantErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateGrantErrorResponse returns new CreateGrantErrorResponse from EvtInvalid.
-func NewEvtInvalidCreateGrantErrorResponse(v EvtInvalid) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetGrantAlreadyExists sets CreateGrantErrorResponse to GrantAlreadyExists.
-func (s *CreateGrantErrorResponse) SetGrantAlreadyExists(v GrantAlreadyExists) {
-	s.Type = GrantAlreadyExistsCreateGrantErrorResponse
-	s.GrantAlreadyExists = v
-}
-
-// GetGrantAlreadyExists returns GrantAlreadyExists and true boolean if CreateGrantErrorResponse is GrantAlreadyExists.
-func (s CreateGrantErrorResponse) GetGrantAlreadyExists() (v GrantAlreadyExists, ok bool) {
-	if !s.IsGrantAlreadyExists() {
-		return v, false
-	}
-	return s.GrantAlreadyExists, true
-}
-
-// NewGrantAlreadyExistsCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantAlreadyExists.
-func NewGrantAlreadyExistsCreateGrantErrorResponse(v GrantAlreadyExists) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantAlreadyExists(v)
-	return s
-}
-
-// SetGrantInvalid sets CreateGrantErrorResponse to GrantInvalid.
-func (s *CreateGrantErrorResponse) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidCreateGrantErrorResponse
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if CreateGrantErrorResponse is GrantInvalid.
-func (s CreateGrantErrorResponse) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantInvalid.
-func NewGrantInvalidCreateGrantErrorResponse(v GrantInvalid) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetGrantNotFound sets CreateGrantErrorResponse to GrantNotFound.
-func (s *CreateGrantErrorResponse) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundCreateGrantErrorResponse
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if CreateGrantErrorResponse is GrantNotFound.
-func (s CreateGrantErrorResponse) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantNotFound.
-func NewGrantNotFoundCreateGrantErrorResponse(v GrantNotFound) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets CreateGrantErrorResponse to GrantPermissionDenied.
-func (s *CreateGrantErrorResponse) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedCreateGrantErrorResponse
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if CreateGrantErrorResponse is GrantPermissionDenied.
-func (s CreateGrantErrorResponse) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantPermissionDenied.
-func NewGrantPermissionDeniedCreateGrantErrorResponse(v GrantPermissionDenied) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetGrantPrincipalNotFound sets CreateGrantErrorResponse to GrantPrincipalNotFound.
-func (s *CreateGrantErrorResponse) SetGrantPrincipalNotFound(v GrantPrincipalNotFound) {
-	s.Type = GrantPrincipalNotFoundCreateGrantErrorResponse
-	s.GrantPrincipalNotFound = v
-}
-
-// GetGrantPrincipalNotFound returns GrantPrincipalNotFound and true boolean if CreateGrantErrorResponse is GrantPrincipalNotFound.
-func (s CreateGrantErrorResponse) GetGrantPrincipalNotFound() (v GrantPrincipalNotFound, ok bool) {
-	if !s.IsGrantPrincipalNotFound() {
-		return v, false
-	}
-	return s.GrantPrincipalNotFound, true
-}
-
-// NewGrantPrincipalNotFoundCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantPrincipalNotFound.
-func NewGrantPrincipalNotFoundCreateGrantErrorResponse(v GrantPrincipalNotFound) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantPrincipalNotFound(v)
-	return s
-}
-
-// SetGrantProjectUnclaimed sets CreateGrantErrorResponse to GrantProjectUnclaimed.
-func (s *CreateGrantErrorResponse) SetGrantProjectUnclaimed(v GrantProjectUnclaimed) {
-	s.Type = GrantProjectUnclaimedCreateGrantErrorResponse
-	s.GrantProjectUnclaimed = v
-}
-
-// GetGrantProjectUnclaimed returns GrantProjectUnclaimed and true boolean if CreateGrantErrorResponse is GrantProjectUnclaimed.
-func (s CreateGrantErrorResponse) GetGrantProjectUnclaimed() (v GrantProjectUnclaimed, ok bool) {
-	if !s.IsGrantProjectUnclaimed() {
-		return v, false
-	}
-	return s.GrantProjectUnclaimed, true
-}
-
-// NewGrantProjectUnclaimedCreateGrantErrorResponse returns new CreateGrantErrorResponse from GrantProjectUnclaimed.
-func NewGrantProjectUnclaimedCreateGrantErrorResponse(v GrantProjectUnclaimed) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetGrantProjectUnclaimed(v)
-	return s
-}
-
-// SetInternal sets CreateGrantErrorResponse to Internal.
-func (s *CreateGrantErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalCreateGrantErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateGrantErrorResponse is Internal.
-func (s CreateGrantErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateGrantErrorResponse returns new CreateGrantErrorResponse from Internal.
-func NewInternalCreateGrantErrorResponse(v Internal) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets CreateGrantErrorResponse to NotImplemented.
-func (s *CreateGrantErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateGrantErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateGrantErrorResponse is NotImplemented.
-func (s CreateGrantErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateGrantErrorResponse returns new CreateGrantErrorResponse from NotImplemented.
-func NewNotImplementedCreateGrantErrorResponse(v NotImplemented) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetReqInvalid sets CreateGrantErrorResponse to ReqInvalid.
-func (s *CreateGrantErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateGrantErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateGrantErrorResponse is ReqInvalid.
-func (s CreateGrantErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateGrantErrorResponse returns new CreateGrantErrorResponse from ReqInvalid.
-func NewReqInvalidCreateGrantErrorResponse(v ReqInvalid) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUnavailable sets CreateGrantErrorResponse to Unavailable.
-func (s *CreateGrantErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateGrantErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateGrantErrorResponse is Unavailable.
-func (s CreateGrantErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateGrantErrorResponse returns new CreateGrantErrorResponse from Unavailable.
-func NewUnavailableCreateGrantErrorResponse(v Unavailable) CreateGrantErrorResponse {
-	var s CreateGrantErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// CreateGrantErrorResponseStatusCode wraps CreateGrantErrorResponse with StatusCode.
-type CreateGrantErrorResponseStatusCode struct {
-	StatusCode int
-	Response   CreateGrantErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *CreateGrantErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *CreateGrantErrorResponseStatusCode) GetResponse() CreateGrantErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *CreateGrantErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *CreateGrantErrorResponseStatusCode) SetResponse(val CreateGrantErrorResponse) {
-	s.Response = val
-}
-
-func (*CreateGrantErrorResponseStatusCode) createGrantRes() {}
-
-type CreateGrantForbidden ErrorDetails
-
-func (*CreateGrantForbidden) createGrantRes() {}
-
-type CreateGrantNotFound ErrorDetails
-
-func (*CreateGrantNotFound) createGrantRes() {}
-
-// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
-// are `relation` and optional `expires_at`. Sending both locators or neither is `grant.invalid`.
-// Ref: #
-type CreateGrantRequest struct {
-	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-	Relation CreateGrantRequestRelation `json:"relation"`
-	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
-	// binding: delete the grant before creating the same principal and relation again.
-	ExpiresAt OptDateTime `json:"expires_at"`
-	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `team`.
-	User OptUserLocator `json:"user"`
-	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `user`.
-	Team OptTeamLocator `json:"team"`
-}
-
-// GetRelation returns the value of Relation.
-func (s *CreateGrantRequest) GetRelation() CreateGrantRequestRelation {
-	return s.Relation
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *CreateGrantRequest) GetExpiresAt() OptDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *CreateGrantRequest) GetUser() OptUserLocator {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *CreateGrantRequest) GetTeam() OptTeamLocator {
-	return s.Team
-}
-
-// SetRelation sets the value of Relation.
-func (s *CreateGrantRequest) SetRelation(val CreateGrantRequestRelation) {
-	s.Relation = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *CreateGrantRequest) SetExpiresAt(val OptDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *CreateGrantRequest) SetUser(val OptUserLocator) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *CreateGrantRequest) SetTeam(val OptTeamLocator) {
-	s.Team = val
-}
-
-// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-type CreateGrantRequestRelation string
-
-const (
-	CreateGrantRequestRelationViewer CreateGrantRequestRelation = "viewer"
-	CreateGrantRequestRelationEditor CreateGrantRequestRelation = "editor"
-	CreateGrantRequestRelationAdmin  CreateGrantRequestRelation = "admin"
-)
-
-// AllValues returns all CreateGrantRequestRelation values.
-func (CreateGrantRequestRelation) AllValues() []CreateGrantRequestRelation {
-	return []CreateGrantRequestRelation{
-		CreateGrantRequestRelationViewer,
-		CreateGrantRequestRelationEditor,
-		CreateGrantRequestRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CreateGrantRequestRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case CreateGrantRequestRelationViewer:
-		return []byte(s), nil
-	case CreateGrantRequestRelationEditor:
-		return []byte(s), nil
-	case CreateGrantRequestRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CreateGrantRequestRelation) UnmarshalText(data []byte) error {
-	switch CreateGrantRequestRelation(data) {
-	case CreateGrantRequestRelationViewer:
-		*s = CreateGrantRequestRelationViewer
-		return nil
-	case CreateGrantRequestRelationEditor:
-		*s = CreateGrantRequestRelationEditor
-		return nil
-	case CreateGrantRequestRelationAdmin:
-		*s = CreateGrantRequestRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type CreateGrantTooManyRequests ErrorDetails
-
-func (*CreateGrantTooManyRequests) createGrantRes() {}
-
-type CreateGrantUnauthorized ErrorDetails
-
-func (*CreateGrantUnauthorized) createGrantRes() {}
 
 // The request body for creating or revising an identity provider.
 // Ref: #
@@ -23142,33 +21808,45 @@ func NewUnavailableCreateInvitationErrorResponse(v Unavailable) CreateInvitation
 	return s
 }
 
-// CreateInvitationErrorResponseStatusCode wraps CreateInvitationErrorResponse with StatusCode.
-type CreateInvitationErrorResponseStatusCode struct {
+// CreateInvitationErrorResponseStatusCodeWithHeaders wraps CreateInvitationErrorResponse with status code and response headers.
+type CreateInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateInvitationErrorResponseStatusCode) GetResponse() CreateInvitationErrorResponse {
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) GetResponse() CreateInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateInvitationErrorResponseStatusCode) SetResponse(val CreateInvitationErrorResponse) {
+func (s *CreateInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val CreateInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateInvitationErrorResponseStatusCode) createInvitationRes() {}
+func (*CreateInvitationErrorResponseStatusCodeWithHeaders) createInvitationRes()         {}
+func (*CreateInvitationErrorResponseStatusCodeWithHeaders) createPlatformInvitationRes() {}
 
 type CreateInvitationForbidden ErrorDetails
 
@@ -23685,7 +22363,8 @@ func NewCreateInvitationTeamMemberResponseCreateInvitationResponse(v CreateInvit
 	return s
 }
 
-func (*CreateInvitationResponse) createInvitationRes() {}
+func (*CreateInvitationResponse) createInvitationRes()         {}
+func (*CreateInvitationResponse) createPlatformInvitationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -24436,33 +23115,45 @@ func NewUnavailableCreateMyPersonalAccessTokenErrorResponse(v Unavailable) Creat
 	return s
 }
 
-// CreateMyPersonalAccessTokenErrorResponseStatusCode wraps CreateMyPersonalAccessTokenErrorResponse with StatusCode.
-type CreateMyPersonalAccessTokenErrorResponseStatusCode struct {
+// CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders wraps CreateMyPersonalAccessTokenErrorResponse with status code and response headers.
+type CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateMyPersonalAccessTokenErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() CreateMyPersonalAccessTokenErrorResponse {
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetResponse() CreateMyPersonalAccessTokenErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val CreateMyPersonalAccessTokenErrorResponse) {
+func (s *CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetResponse(val CreateMyPersonalAccessTokenErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateMyPersonalAccessTokenErrorResponseStatusCode) createMyPersonalAccessTokenRes() {}
+func (*CreateMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) createMyPersonalAccessTokenRes() {
+}
 
 type CreateMyPersonalAccessTokenForbidden ErrorDetails
 
@@ -24522,8 +23213,8 @@ type CreatePersonalAccessTokenResponse struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
-	// themselves.
+	// The scopes it may be used with. They cap what its owner's role assignments allow and never grant
+	// anything themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -24635,6 +23326,91 @@ func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersona
 }
 
 func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
+
+type CreatePlatformDeploymentCreated Deployment
+
+func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentForbidden ErrorDetails
+
+func (*CreatePlatformDeploymentForbidden) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentNotFound ErrorDetails
+
+func (*CreatePlatformDeploymentNotFound) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentOK Deployment
+
+func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
+
+type CreatePlatformFlowBadRequest ErrorDetails
+
+func (*CreatePlatformFlowBadRequest) createPlatformFlowRes() {}
+
+type CreatePlatformFlowConflict ErrorDetails
+
+func (*CreatePlatformFlowConflict) createPlatformFlowRes() {}
+
+type CreatePlatformFlowForbidden ErrorDetails
+
+func (*CreatePlatformFlowForbidden) createPlatformFlowRes() {}
+
+type CreatePlatformInvitationBadRequest ErrorDetails
+
+func (*CreatePlatformInvitationBadRequest) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationConflict ErrorDetails
+
+func (*CreatePlatformInvitationConflict) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationForbidden ErrorDetails
+
+func (*CreatePlatformInvitationForbidden) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationNotFound ErrorDetails
+
+func (*CreatePlatformInvitationNotFound) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationUnauthorized ErrorDetails
+
+func (*CreatePlatformInvitationUnauthorized) createPlatformInvitationRes() {}
+
+type CreatePlatformReleaseCreated Release
+
+func (*CreatePlatformReleaseCreated) createPlatformReleaseRes() {}
+
+type CreatePlatformReleaseOK Release
+
+func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
+
+// CreatePlatformRoleAssignmentAccepted is response for CreatePlatformRoleAssignment operation.
+type CreatePlatformRoleAssignmentAccepted struct{}
+
+func (*CreatePlatformRoleAssignmentAccepted) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentBadRequest ErrorDetails
+
+func (*CreatePlatformRoleAssignmentBadRequest) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentConflict ErrorDetails
+
+func (*CreatePlatformRoleAssignmentConflict) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentForbidden ErrorDetails
+
+func (*CreatePlatformRoleAssignmentForbidden) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentNotFound ErrorDetails
+
+func (*CreatePlatformRoleAssignmentNotFound) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentTooManyRequests ErrorDetails
+
+func (*CreatePlatformRoleAssignmentTooManyRequests) createPlatformRoleAssignmentRes() {}
+
+type CreatePlatformRoleAssignmentUnauthorized ErrorDetails
+
+func (*CreatePlatformRoleAssignmentUnauthorized) createPlatformRoleAssignmentRes() {}
 
 type CreatePlatformTeamBadRequest ErrorDetails
 
@@ -25015,33 +23791,44 @@ func NewUnavailableCreateProjectClaimErrorResponse(v Unavailable) CreateProjectC
 	return s
 }
 
-// CreateProjectClaimErrorResponseStatusCode wraps CreateProjectClaimErrorResponse with StatusCode.
-type CreateProjectClaimErrorResponseStatusCode struct {
+// CreateProjectClaimErrorResponseStatusCodeWithHeaders wraps CreateProjectClaimErrorResponse with status code and response headers.
+type CreateProjectClaimErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateProjectClaimErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateProjectClaimErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateProjectClaimErrorResponseStatusCode) GetResponse() CreateProjectClaimErrorResponse {
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) GetResponse() CreateProjectClaimErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateProjectClaimErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateProjectClaimErrorResponseStatusCode) SetResponse(val CreateProjectClaimErrorResponse) {
+func (s *CreateProjectClaimErrorResponseStatusCodeWithHeaders) SetResponse(val CreateProjectClaimErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateProjectClaimErrorResponseStatusCode) createProjectClaimRes() {}
+func (*CreateProjectClaimErrorResponseStatusCodeWithHeaders) createProjectClaimRes() {}
 
 // CreateProjectErrorResponse represents sum type.
 type CreateProjectErrorResponse struct {
@@ -25700,33 +24487,44 @@ func NewUnavailableCreateProjectErrorResponse(v Unavailable) CreateProjectErrorR
 	return s
 }
 
-// CreateProjectErrorResponseStatusCode wraps CreateProjectErrorResponse with StatusCode.
-type CreateProjectErrorResponseStatusCode struct {
+// CreateProjectErrorResponseStatusCodeWithHeaders wraps CreateProjectErrorResponse with status code and response headers.
+type CreateProjectErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateProjectErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateProjectErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateProjectErrorResponseStatusCode) GetResponse() CreateProjectErrorResponse {
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) GetResponse() CreateProjectErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateProjectErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateProjectErrorResponseStatusCode) SetResponse(val CreateProjectErrorResponse) {
+func (s *CreateProjectErrorResponseStatusCodeWithHeaders) SetResponse(val CreateProjectErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateProjectErrorResponseStatusCode) createProjectRes() {}
+func (*CreateProjectErrorResponseStatusCodeWithHeaders) createProjectRes() {}
 
 // Ref: #
 type CreateProjectRequest struct {
@@ -26326,33 +25124,45 @@ func NewUnavailableCreateReleaseErrorResponse(v Unavailable) CreateReleaseErrorR
 	return s
 }
 
-// CreateReleaseErrorResponseStatusCode wraps CreateReleaseErrorResponse with StatusCode.
-type CreateReleaseErrorResponseStatusCode struct {
+// CreateReleaseErrorResponseStatusCodeWithHeaders wraps CreateReleaseErrorResponse with status code and response headers.
+type CreateReleaseErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateReleaseErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateReleaseErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateReleaseErrorResponseStatusCode) GetResponse() CreateReleaseErrorResponse {
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) GetResponse() CreateReleaseErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateReleaseErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateReleaseErrorResponseStatusCode) SetResponse(val CreateReleaseErrorResponse) {
+func (s *CreateReleaseErrorResponseStatusCodeWithHeaders) SetResponse(val CreateReleaseErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateReleaseErrorResponseStatusCode) createReleaseRes() {}
+func (*CreateReleaseErrorResponseStatusCodeWithHeaders) createPlatformReleaseRes() {}
+func (*CreateReleaseErrorResponseStatusCodeWithHeaders) createReleaseRes()         {}
 
 type CreateReleaseOK Release
 
@@ -26457,22 +25267,598 @@ func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
 	s.GitDirty = val
 }
 
+// CreateRoleAssignmentAccepted is response for CreateRoleAssignment operation.
+type CreateRoleAssignmentAccepted struct{}
+
+func (*CreateRoleAssignmentAccepted) createRoleAssignmentRes() {}
+
+type CreateRoleAssignmentBadRequest ErrorDetails
+
+func (*CreateRoleAssignmentBadRequest) createRoleAssignmentRes() {}
+
+type CreateRoleAssignmentConflict ErrorDetails
+
+func (*CreateRoleAssignmentConflict) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentErrorResponse represents sum type.
+type CreateRoleAssignmentErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                            CreateRoleAssignmentErrorResponseType
+	AuthCsrfInvalid                 AuthCsrfInvalid
+	AuthScopeInsufficient           AuthScopeInsufficient
+	AuthUnauthorized                AuthUnauthorized
+	EvtInvalid                      EvtInvalid
+	Internal                        Internal
+	NotImplemented                  NotImplemented
+	ReqInvalid                      ReqInvalid
+	RoleAssignmentAlreadyExists     RoleAssignmentAlreadyExists
+	RoleAssignmentInvalid           RoleAssignmentInvalid
+	RoleAssignmentNotFound          RoleAssignmentNotFound
+	RoleAssignmentPermissionDenied  RoleAssignmentPermissionDenied
+	RoleAssignmentPrincipalNotFound RoleAssignmentPrincipalNotFound
+	RoleAssignmentProjectUnclaimed  RoleAssignmentProjectUnclaimed
+	Unavailable                     Unavailable
+}
+
+// CreateRoleAssignmentErrorResponseType is oneOf type of CreateRoleAssignmentErrorResponse.
+type CreateRoleAssignmentErrorResponseType string
+
+// Possible values for CreateRoleAssignmentErrorResponseType.
+const (
+	AuthCsrfInvalidCreateRoleAssignmentErrorResponse                 CreateRoleAssignmentErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateRoleAssignmentErrorResponse           CreateRoleAssignmentErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateRoleAssignmentErrorResponse                CreateRoleAssignmentErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateRoleAssignmentErrorResponse                      CreateRoleAssignmentErrorResponseType = "evt.invalid"
+	InternalCreateRoleAssignmentErrorResponse                        CreateRoleAssignmentErrorResponseType = "internal"
+	NotImplementedCreateRoleAssignmentErrorResponse                  CreateRoleAssignmentErrorResponseType = "not_implemented"
+	ReqInvalidCreateRoleAssignmentErrorResponse                      CreateRoleAssignmentErrorResponseType = "req.invalid"
+	RoleAssignmentAlreadyExistsCreateRoleAssignmentErrorResponse     CreateRoleAssignmentErrorResponseType = "role_assignment.already_exists"
+	RoleAssignmentInvalidCreateRoleAssignmentErrorResponse           CreateRoleAssignmentErrorResponseType = "role_assignment.invalid"
+	RoleAssignmentNotFoundCreateRoleAssignmentErrorResponse          CreateRoleAssignmentErrorResponseType = "role_assignment.not_found"
+	RoleAssignmentPermissionDeniedCreateRoleAssignmentErrorResponse  CreateRoleAssignmentErrorResponseType = "role_assignment.permission_denied"
+	RoleAssignmentPrincipalNotFoundCreateRoleAssignmentErrorResponse CreateRoleAssignmentErrorResponseType = "role_assignment.principal_not_found"
+	RoleAssignmentProjectUnclaimedCreateRoleAssignmentErrorResponse  CreateRoleAssignmentErrorResponseType = "role_assignment.project_unclaimed"
+	UnavailableCreateRoleAssignmentErrorResponse                     CreateRoleAssignmentErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether CreateRoleAssignmentErrorResponse is AuthCsrfInvalid.
+func (s CreateRoleAssignmentErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateRoleAssignmentErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s CreateRoleAssignmentErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateRoleAssignmentErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s CreateRoleAssignmentErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateRoleAssignmentErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateRoleAssignmentErrorResponse is EvtInvalid.
+func (s CreateRoleAssignmentErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateRoleAssignmentErrorResponse
+}
+
+// IsInternal reports whether CreateRoleAssignmentErrorResponse is Internal.
+func (s CreateRoleAssignmentErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateRoleAssignmentErrorResponse
+}
+
+// IsNotImplemented reports whether CreateRoleAssignmentErrorResponse is NotImplemented.
+func (s CreateRoleAssignmentErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateRoleAssignmentErrorResponse
+}
+
+// IsReqInvalid reports whether CreateRoleAssignmentErrorResponse is ReqInvalid.
+func (s CreateRoleAssignmentErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentAlreadyExists reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentAlreadyExists() bool {
+	return s.Type == RoleAssignmentAlreadyExistsCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentInvalid reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentNotFound reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentPermissionDenied reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentPrincipalNotFound reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentPrincipalNotFound() bool {
+	return s.Type == RoleAssignmentPrincipalNotFoundCreateRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentProjectUnclaimed reports whether CreateRoleAssignmentErrorResponse is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentErrorResponse) IsRoleAssignmentProjectUnclaimed() bool {
+	return s.Type == RoleAssignmentProjectUnclaimedCreateRoleAssignmentErrorResponse
+}
+
+// IsUnavailable reports whether CreateRoleAssignmentErrorResponse is Unavailable.
+func (s CreateRoleAssignmentErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateRoleAssignmentErrorResponse
+}
+
+// SetAuthCsrfInvalid sets CreateRoleAssignmentErrorResponse to AuthCsrfInvalid.
+func (s *CreateRoleAssignmentErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateRoleAssignmentErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateRoleAssignmentErrorResponse is AuthCsrfInvalid.
+func (s CreateRoleAssignmentErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateRoleAssignmentErrorResponse(v AuthCsrfInvalid) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateRoleAssignmentErrorResponse to AuthScopeInsufficient.
+func (s *CreateRoleAssignmentErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateRoleAssignmentErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s CreateRoleAssignmentErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateRoleAssignmentErrorResponse(v AuthScopeInsufficient) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateRoleAssignmentErrorResponse to AuthUnauthorized.
+func (s *CreateRoleAssignmentErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateRoleAssignmentErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s CreateRoleAssignmentErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateRoleAssignmentErrorResponse(v AuthUnauthorized) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateRoleAssignmentErrorResponse to EvtInvalid.
+func (s *CreateRoleAssignmentErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateRoleAssignmentErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateRoleAssignmentErrorResponse is EvtInvalid.
+func (s CreateRoleAssignmentErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateRoleAssignmentErrorResponse(v EvtInvalid) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateRoleAssignmentErrorResponse to Internal.
+func (s *CreateRoleAssignmentErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateRoleAssignmentErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateRoleAssignmentErrorResponse is Internal.
+func (s CreateRoleAssignmentErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from Internal.
+func NewInternalCreateRoleAssignmentErrorResponse(v Internal) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets CreateRoleAssignmentErrorResponse to NotImplemented.
+func (s *CreateRoleAssignmentErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateRoleAssignmentErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateRoleAssignmentErrorResponse is NotImplemented.
+func (s CreateRoleAssignmentErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from NotImplemented.
+func NewNotImplementedCreateRoleAssignmentErrorResponse(v NotImplemented) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets CreateRoleAssignmentErrorResponse to ReqInvalid.
+func (s *CreateRoleAssignmentErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateRoleAssignmentErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateRoleAssignmentErrorResponse is ReqInvalid.
+func (s CreateRoleAssignmentErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from ReqInvalid.
+func NewReqInvalidCreateRoleAssignmentErrorResponse(v ReqInvalid) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentAlreadyExists sets CreateRoleAssignmentErrorResponse to RoleAssignmentAlreadyExists.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentAlreadyExists(v RoleAssignmentAlreadyExists) {
+	s.Type = RoleAssignmentAlreadyExistsCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentAlreadyExists = v
+}
+
+// GetRoleAssignmentAlreadyExists returns RoleAssignmentAlreadyExists and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentAlreadyExists() (v RoleAssignmentAlreadyExists, ok bool) {
+	if !s.IsRoleAssignmentAlreadyExists() {
+		return v, false
+	}
+	return s.RoleAssignmentAlreadyExists, true
+}
+
+// NewRoleAssignmentAlreadyExistsCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentAlreadyExists.
+func NewRoleAssignmentAlreadyExistsCreateRoleAssignmentErrorResponse(v RoleAssignmentAlreadyExists) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentAlreadyExists(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets CreateRoleAssignmentErrorResponse to RoleAssignmentInvalid.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidCreateRoleAssignmentErrorResponse(v RoleAssignmentInvalid) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentNotFound sets CreateRoleAssignmentErrorResponse to RoleAssignmentNotFound.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundCreateRoleAssignmentErrorResponse(v RoleAssignmentNotFound) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets CreateRoleAssignmentErrorResponse to RoleAssignmentPermissionDenied.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedCreateRoleAssignmentErrorResponse(v RoleAssignmentPermissionDenied) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetRoleAssignmentPrincipalNotFound sets CreateRoleAssignmentErrorResponse to RoleAssignmentPrincipalNotFound.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentPrincipalNotFound(v RoleAssignmentPrincipalNotFound) {
+	s.Type = RoleAssignmentPrincipalNotFoundCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentPrincipalNotFound = v
+}
+
+// GetRoleAssignmentPrincipalNotFound returns RoleAssignmentPrincipalNotFound and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentPrincipalNotFound() (v RoleAssignmentPrincipalNotFound, ok bool) {
+	if !s.IsRoleAssignmentPrincipalNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentPrincipalNotFound, true
+}
+
+// NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentPrincipalNotFound.
+func NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentErrorResponse(v RoleAssignmentPrincipalNotFound) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentPrincipalNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentProjectUnclaimed sets CreateRoleAssignmentErrorResponse to RoleAssignmentProjectUnclaimed.
+func (s *CreateRoleAssignmentErrorResponse) SetRoleAssignmentProjectUnclaimed(v RoleAssignmentProjectUnclaimed) {
+	s.Type = RoleAssignmentProjectUnclaimedCreateRoleAssignmentErrorResponse
+	s.RoleAssignmentProjectUnclaimed = v
+}
+
+// GetRoleAssignmentProjectUnclaimed returns RoleAssignmentProjectUnclaimed and true boolean if CreateRoleAssignmentErrorResponse is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentErrorResponse) GetRoleAssignmentProjectUnclaimed() (v RoleAssignmentProjectUnclaimed, ok bool) {
+	if !s.IsRoleAssignmentProjectUnclaimed() {
+		return v, false
+	}
+	return s.RoleAssignmentProjectUnclaimed, true
+}
+
+// NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from RoleAssignmentProjectUnclaimed.
+func NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentErrorResponse(v RoleAssignmentProjectUnclaimed) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetRoleAssignmentProjectUnclaimed(v)
+	return s
+}
+
+// SetUnavailable sets CreateRoleAssignmentErrorResponse to Unavailable.
+func (s *CreateRoleAssignmentErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateRoleAssignmentErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateRoleAssignmentErrorResponse is Unavailable.
+func (s CreateRoleAssignmentErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateRoleAssignmentErrorResponse returns new CreateRoleAssignmentErrorResponse from Unavailable.
+func NewUnavailableCreateRoleAssignmentErrorResponse(v Unavailable) CreateRoleAssignmentErrorResponse {
+	var s CreateRoleAssignmentErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// CreateRoleAssignmentErrorResponseStatusCodeWithHeaders wraps CreateRoleAssignmentErrorResponse with status code and response headers.
+type CreateRoleAssignmentErrorResponseStatusCodeWithHeaders struct {
+	StatusCode int
+	RetryAfter OptInt
+	Response   CreateRoleAssignmentErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) GetResponse() CreateRoleAssignmentErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) SetResponse(val CreateRoleAssignmentErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) createPlatformRoleAssignmentRes() {}
+func (*CreateRoleAssignmentErrorResponseStatusCodeWithHeaders) createRoleAssignmentRes()         {}
+
+type CreateRoleAssignmentForbidden ErrorDetails
+
+func (*CreateRoleAssignmentForbidden) createRoleAssignmentRes() {}
+
+type CreateRoleAssignmentNotFound ErrorDetails
+
+func (*CreateRoleAssignmentNotFound) createRoleAssignmentRes() {}
+
+// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
+// are `role` and optional `expires_at`. Sending both locators or neither is `role_assignment.invalid`.
+// Ref: #
+type CreateRoleAssignmentRequest struct {
+	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+	Role CreateRoleAssignmentRequestRole `json:"role"`
+	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
+	// binding: delete the role assignment before creating the same principal and role again.
+	ExpiresAt OptDateTime `json:"expires_at"`
+	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `team`.
+	User OptUserLocator `json:"user"`
+	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `user`.
+	Team OptTeamLocator `json:"team"`
+}
+
+// GetRole returns the value of Role.
+func (s *CreateRoleAssignmentRequest) GetRole() CreateRoleAssignmentRequestRole {
+	return s.Role
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *CreateRoleAssignmentRequest) GetUser() OptUserLocator {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *CreateRoleAssignmentRequest) GetTeam() OptTeamLocator {
+	return s.Team
+}
+
+// SetRole sets the value of Role.
+func (s *CreateRoleAssignmentRequest) SetRole(val CreateRoleAssignmentRequestRole) {
+	s.Role = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *CreateRoleAssignmentRequest) SetUser(val OptUserLocator) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *CreateRoleAssignmentRequest) SetTeam(val OptTeamLocator) {
+	s.Team = val
+}
+
+// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+type CreateRoleAssignmentRequestRole string
+
+const (
+	CreateRoleAssignmentRequestRoleViewer CreateRoleAssignmentRequestRole = "viewer"
+	CreateRoleAssignmentRequestRoleEditor CreateRoleAssignmentRequestRole = "editor"
+	CreateRoleAssignmentRequestRoleAdmin  CreateRoleAssignmentRequestRole = "admin"
+)
+
+// AllValues returns all CreateRoleAssignmentRequestRole values.
+func (CreateRoleAssignmentRequestRole) AllValues() []CreateRoleAssignmentRequestRole {
+	return []CreateRoleAssignmentRequestRole{
+		CreateRoleAssignmentRequestRoleViewer,
+		CreateRoleAssignmentRequestRoleEditor,
+		CreateRoleAssignmentRequestRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateRoleAssignmentRequestRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateRoleAssignmentRequestRoleViewer:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateRoleAssignmentRequestRole) UnmarshalText(data []byte) error {
+	switch CreateRoleAssignmentRequestRole(data) {
+	case CreateRoleAssignmentRequestRoleViewer:
+		*s = CreateRoleAssignmentRequestRoleViewer
+		return nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		*s = CreateRoleAssignmentRequestRoleEditor
+		return nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		*s = CreateRoleAssignmentRequestRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CreateRoleAssignmentTooManyRequests ErrorDetails
+
+func (*CreateRoleAssignmentTooManyRequests) createRoleAssignmentRes() {}
+
+type CreateRoleAssignmentUnauthorized ErrorDetails
+
+func (*CreateRoleAssignmentUnauthorized) createRoleAssignmentRes() {}
+
 // CreateSessionErrorResponse represents sum type.
 type CreateSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSessionErrorResponseType
 	AuthUnauthorized        AuthUnauthorized
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	EvtInvalid              EvtInvalid
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	NotImplemented          NotImplemented
 	ProjMismatch            ProjMismatch
 	ReqInvalid              ReqInvalid
 	SessTokenCreationFailed SessTokenCreationFailed
-	EncKeyUnknownAlg        EncKeyUnknownAlg
 	Unavailable             Unavailable
 }
 
@@ -26482,33 +25868,19 @@ type CreateSessionErrorResponseType string
 // Possible values for CreateSessionErrorResponseType.
 const (
 	AuthUnauthorizedCreateSessionErrorResponse        CreateSessionErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedCreateSessionErrorResponse     CreateSessionErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateSessionErrorResponse          CreateSessionErrorResponseType = "enc_key.not_found"
 	EvtInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "evt.invalid"
 	InternalCreateSessionErrorResponse                CreateSessionErrorResponseType = "internal"
-	TknInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "tkn.invalid"
 	TknInvalidTknidCreateSessionErrorResponse         CreateSessionErrorResponseType = "tkn.invalid_tknid"
 	NotImplementedCreateSessionErrorResponse          CreateSessionErrorResponseType = "not_implemented"
 	ProjMismatchCreateSessionErrorResponse            CreateSessionErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "req.invalid"
 	SessTokenCreationFailedCreateSessionErrorResponse CreateSessionErrorResponseType = "sess.token_creation_failed"
-	EncKeyUnknownAlgCreateSessionErrorResponse        CreateSessionErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateSessionErrorResponse             CreateSessionErrorResponseType = "unavailable"
 )
 
 // IsAuthUnauthorized reports whether CreateSessionErrorResponse is AuthUnauthorized.
 func (s CreateSessionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateSessionErrorResponse
-}
-
-// IsEncKeyDecryptFailed reports whether CreateSessionErrorResponse is EncKeyDecryptFailed.
-func (s CreateSessionErrorResponse) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedCreateSessionErrorResponse
-}
-
-// IsEncKeyNotFound reports whether CreateSessionErrorResponse is EncKeyNotFound.
-func (s CreateSessionErrorResponse) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateSessionErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateSessionErrorResponse is EvtInvalid.
@@ -26519,11 +25891,6 @@ func (s CreateSessionErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether CreateSessionErrorResponse is Internal.
 func (s CreateSessionErrorResponse) IsInternal() bool {
 	return s.Type == InternalCreateSessionErrorResponse
-}
-
-// IsTknInvalid reports whether CreateSessionErrorResponse is TknInvalid.
-func (s CreateSessionErrorResponse) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateSessionErrorResponse
 }
 
 // IsTknInvalidTknid reports whether CreateSessionErrorResponse is TknInvalidTknid.
@@ -26551,11 +25918,6 @@ func (s CreateSessionErrorResponse) IsSessTokenCreationFailed() bool {
 	return s.Type == SessTokenCreationFailedCreateSessionErrorResponse
 }
 
-// IsEncKeyUnknownAlg reports whether CreateSessionErrorResponse is EncKeyUnknownAlg.
-func (s CreateSessionErrorResponse) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgCreateSessionErrorResponse
-}
-
 // IsUnavailable reports whether CreateSessionErrorResponse is Unavailable.
 func (s CreateSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateSessionErrorResponse
@@ -26579,48 +25941,6 @@ func (s CreateSessionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedCreateSessionErrorResponse(v AuthUnauthorized) CreateSessionErrorResponse {
 	var s CreateSessionErrorResponse
 	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetEncKeyDecryptFailed sets CreateSessionErrorResponse to EncKeyDecryptFailed.
-func (s *CreateSessionErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedCreateSessionErrorResponse
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateSessionErrorResponse is EncKeyDecryptFailed.
-func (s CreateSessionErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedCreateSessionErrorResponse(v EncKeyDecryptFailed) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets CreateSessionErrorResponse to EncKeyNotFound.
-func (s *CreateSessionErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateSessionErrorResponse
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSessionErrorResponse is EncKeyNotFound.
-func (s CreateSessionErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyNotFound.
-func NewEncKeyNotFoundCreateSessionErrorResponse(v EncKeyNotFound) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -26663,27 +25983,6 @@ func (s CreateSessionErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateSessionErrorResponse(v Internal) CreateSessionErrorResponse {
 	var s CreateSessionErrorResponse
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateSessionErrorResponse to TknInvalid.
-func (s *CreateSessionErrorResponse) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateSessionErrorResponse
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateSessionErrorResponse is TknInvalid.
-func (s CreateSessionErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateSessionErrorResponse returns new CreateSessionErrorResponse from TknInvalid.
-func NewTknInvalidCreateSessionErrorResponse(v TknInvalid) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -26792,27 +26091,6 @@ func NewSessTokenCreationFailedCreateSessionErrorResponse(v SessTokenCreationFai
 	return s
 }
 
-// SetEncKeyUnknownAlg sets CreateSessionErrorResponse to EncKeyUnknownAlg.
-func (s *CreateSessionErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgCreateSessionErrorResponse
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateSessionErrorResponse is EncKeyUnknownAlg.
-func (s CreateSessionErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgCreateSessionErrorResponse(v EncKeyUnknownAlg) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyUnknownAlg(v)
-	return s
-}
-
 // SetUnavailable sets CreateSessionErrorResponse to Unavailable.
 func (s *CreateSessionErrorResponse) SetUnavailable(v Unavailable) {
 	s.Type = UnavailableCreateSessionErrorResponse
@@ -26834,34 +26112,45 @@ func NewUnavailableCreateSessionErrorResponse(v Unavailable) CreateSessionErrorR
 	return s
 }
 
-// CreateSessionErrorResponseStatusCode wraps CreateSessionErrorResponse with StatusCode.
-type CreateSessionErrorResponseStatusCode struct {
+// CreateSessionErrorResponseStatusCodeWithHeaders wraps CreateSessionErrorResponse with status code and response headers.
+type CreateSessionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateSessionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateSessionErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateSessionErrorResponseStatusCode) GetResponse() CreateSessionErrorResponse {
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) GetResponse() CreateSessionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateSessionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateSessionErrorResponseStatusCode) SetResponse(val CreateSessionErrorResponse) {
+func (s *CreateSessionErrorResponseStatusCodeWithHeaders) SetResponse(val CreateSessionErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateSessionErrorResponseStatusCode) createPlatformSessionRes() {}
-func (*CreateSessionErrorResponseStatusCode) createSessionRes()         {}
+func (*CreateSessionErrorResponseStatusCodeWithHeaders) createPlatformSessionRes() {}
+func (*CreateSessionErrorResponseStatusCodeWithHeaders) createSessionRes()         {}
 
 // Request to create an anonymous session.
 // Ref: #
@@ -27315,34 +26604,45 @@ func NewUnavailableCreateTeamErrorResponse(v Unavailable) CreateTeamErrorRespons
 	return s
 }
 
-// CreateTeamErrorResponseStatusCode wraps CreateTeamErrorResponse with StatusCode.
-type CreateTeamErrorResponseStatusCode struct {
+// CreateTeamErrorResponseStatusCodeWithHeaders wraps CreateTeamErrorResponse with status code and response headers.
+type CreateTeamErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateTeamErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateTeamErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateTeamErrorResponseStatusCode) GetResponse() CreateTeamErrorResponse {
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) GetResponse() CreateTeamErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateTeamErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateTeamErrorResponseStatusCode) SetResponse(val CreateTeamErrorResponse) {
+func (s *CreateTeamErrorResponseStatusCodeWithHeaders) SetResponse(val CreateTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateTeamErrorResponseStatusCode) createPlatformTeamRes() {}
-func (*CreateTeamErrorResponseStatusCode) createTeamRes()         {}
+func (*CreateTeamErrorResponseStatusCodeWithHeaders) createPlatformTeamRes() {}
+func (*CreateTeamErrorResponseStatusCodeWithHeaders) createTeamRes()         {}
 
 type CreateTeamForbidden ErrorDetails
 
@@ -27705,34 +27005,45 @@ func NewUserNotFoundCreateTeamMembershipErrorResponse(v UserNotFound) CreateTeam
 	return s
 }
 
-// CreateTeamMembershipErrorResponseStatusCode wraps CreateTeamMembershipErrorResponse with StatusCode.
-type CreateTeamMembershipErrorResponseStatusCode struct {
+// CreateTeamMembershipErrorResponseStatusCodeWithHeaders wraps CreateTeamMembershipErrorResponse with status code and response headers.
+type CreateTeamMembershipErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateTeamMembershipErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateTeamMembershipErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateTeamMembershipErrorResponseStatusCode) GetResponse() CreateTeamMembershipErrorResponse {
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) GetResponse() CreateTeamMembershipErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateTeamMembershipErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateTeamMembershipErrorResponseStatusCode) SetResponse(val CreateTeamMembershipErrorResponse) {
+func (s *CreateTeamMembershipErrorResponseStatusCodeWithHeaders) SetResponse(val CreateTeamMembershipErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateTeamMembershipErrorResponseStatusCode) createPlatformTeamMembershipRes() {}
-func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes()         {}
+func (*CreateTeamMembershipErrorResponseStatusCodeWithHeaders) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipErrorResponseStatusCodeWithHeaders) createTeamMembershipRes()         {}
 
 type CreateTeamMembershipForbidden ErrorDetails
 
@@ -28147,34 +27458,45 @@ func NewUserPermissionDeniedCreateUserErrorResponse(v UserPermissionDenied) Crea
 	return s
 }
 
-// CreateUserErrorResponseStatusCode wraps CreateUserErrorResponse with StatusCode.
-type CreateUserErrorResponseStatusCode struct {
+// CreateUserErrorResponseStatusCodeWithHeaders wraps CreateUserErrorResponse with status code and response headers.
+type CreateUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateUserErrorResponseStatusCode) GetResponse() CreateUserErrorResponse {
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) GetResponse() CreateUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateUserErrorResponseStatusCode) SetResponse(val CreateUserErrorResponse) {
+func (s *CreateUserErrorResponseStatusCodeWithHeaders) SetResponse(val CreateUserErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateUserErrorResponseStatusCode) createPlatformUserRes() {}
-func (*CreateUserErrorResponseStatusCode) createUserRes()         {}
+func (*CreateUserErrorResponseStatusCodeWithHeaders) createPlatformUserRes() {}
+func (*CreateUserErrorResponseStatusCodeWithHeaders) createUserRes()         {}
 
 type CreateUserForbidden ErrorDetails
 
@@ -28565,35 +27887,47 @@ func NewUserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse(v UserPer
 	return s
 }
 
-// CreateUserPasskeyRegistrationErrorResponseStatusCode wraps CreateUserPasskeyRegistrationErrorResponse with StatusCode.
-type CreateUserPasskeyRegistrationErrorResponseStatusCode struct {
+// CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders wraps CreateUserPasskeyRegistrationErrorResponse with status code and response headers.
+type CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   CreateUserPasskeyRegistrationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) GetStatusCode() int {
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) GetResponse() CreateUserPasskeyRegistrationErrorResponse {
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) GetResponse() CreateUserPasskeyRegistrationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val CreateUserPasskeyRegistrationErrorResponse) {
+func (s *CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) SetResponse(val CreateUserPasskeyRegistrationErrorResponse) {
 	s.Response = val
 }
 
-func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createPlatformUserPasskeyRegistrationRes() {
+func (*CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) createPlatformUserPasskeyRegistrationRes() {
 }
-func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationErrorResponseStatusCodeWithHeaders) createUserPasskeyRegistrationRes() {
+}
 
 type CreateUserPasskeyRegistrationForbidden ErrorDetails
 
@@ -29064,34 +28398,45 @@ func NewUnavailableDeactivateTeamErrorResponse(v Unavailable) DeactivateTeamErro
 	return s
 }
 
-// DeactivateTeamErrorResponseStatusCode wraps DeactivateTeamErrorResponse with StatusCode.
-type DeactivateTeamErrorResponseStatusCode struct {
+// DeactivateTeamErrorResponseStatusCodeWithHeaders wraps DeactivateTeamErrorResponse with status code and response headers.
+type DeactivateTeamErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   DeactivateTeamErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *DeactivateTeamErrorResponseStatusCode) GetStatusCode() int {
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *DeactivateTeamErrorResponseStatusCode) GetResponse() DeactivateTeamErrorResponse {
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) GetResponse() DeactivateTeamErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *DeactivateTeamErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *DeactivateTeamErrorResponseStatusCode) SetResponse(val DeactivateTeamErrorResponse) {
+func (s *DeactivateTeamErrorResponseStatusCodeWithHeaders) SetResponse(val DeactivateTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*DeactivateTeamErrorResponseStatusCode) deactivatePlatformTeamRes() {}
-func (*DeactivateTeamErrorResponseStatusCode) deactivateTeamRes()         {}
+func (*DeactivateTeamErrorResponseStatusCodeWithHeaders) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamErrorResponseStatusCodeWithHeaders) deactivateTeamRes()         {}
 
 type DeactivateTeamForbidden ErrorDetails
 
@@ -29106,343 +28451,22 @@ type DeactivateTeamUnauthorized ErrorDetails
 
 func (*DeactivateTeamUnauthorized) deactivateTeamRes() {}
 
-// DeleteGrantErrorResponse represents sum type.
-type DeleteGrantErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  DeleteGrantErrorResponseType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	EvtInvalid            EvtInvalid
-	GrantNotFound         GrantNotFound
-	GrantPermissionDenied GrantPermissionDenied
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-}
+type DeletePlatformRoleAssignmentForbidden ErrorDetails
 
-// DeleteGrantErrorResponseType is oneOf type of DeleteGrantErrorResponse.
-type DeleteGrantErrorResponseType string
+func (*DeletePlatformRoleAssignmentForbidden) deletePlatformRoleAssignmentRes() {}
 
-// Possible values for DeleteGrantErrorResponseType.
-const (
-	AuthCsrfInvalidDeleteGrantErrorResponse       DeleteGrantErrorResponseType = "auth.csrf_invalid"
-	AuthScopeInsufficientDeleteGrantErrorResponse DeleteGrantErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedDeleteGrantErrorResponse      DeleteGrantErrorResponseType = "auth.unauthorized"
-	EvtInvalidDeleteGrantErrorResponse            DeleteGrantErrorResponseType = "evt.invalid"
-	GrantNotFoundDeleteGrantErrorResponse         DeleteGrantErrorResponseType = "grant.not_found"
-	GrantPermissionDeniedDeleteGrantErrorResponse DeleteGrantErrorResponseType = "grant.permission_denied"
-	InternalDeleteGrantErrorResponse              DeleteGrantErrorResponseType = "internal"
-	NotImplementedDeleteGrantErrorResponse        DeleteGrantErrorResponseType = "not_implemented"
-	ReqInvalidDeleteGrantErrorResponse            DeleteGrantErrorResponseType = "req.invalid"
-	UnavailableDeleteGrantErrorResponse           DeleteGrantErrorResponseType = "unavailable"
-)
+// DeletePlatformRoleAssignmentNoContent is response for DeletePlatformRoleAssignment operation.
+type DeletePlatformRoleAssignmentNoContent struct{}
 
-// IsAuthCsrfInvalid reports whether DeleteGrantErrorResponse is AuthCsrfInvalid.
-func (s DeleteGrantErrorResponse) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidDeleteGrantErrorResponse
-}
+func (*DeletePlatformRoleAssignmentNoContent) deletePlatformRoleAssignmentRes() {}
 
-// IsAuthScopeInsufficient reports whether DeleteGrantErrorResponse is AuthScopeInsufficient.
-func (s DeleteGrantErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientDeleteGrantErrorResponse
-}
+type DeletePlatformRoleAssignmentNotFound ErrorDetails
 
-// IsAuthUnauthorized reports whether DeleteGrantErrorResponse is AuthUnauthorized.
-func (s DeleteGrantErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeleteGrantErrorResponse
-}
+func (*DeletePlatformRoleAssignmentNotFound) deletePlatformRoleAssignmentRes() {}
 
-// IsEvtInvalid reports whether DeleteGrantErrorResponse is EvtInvalid.
-func (s DeleteGrantErrorResponse) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidDeleteGrantErrorResponse
-}
+type DeletePlatformRoleAssignmentUnauthorized ErrorDetails
 
-// IsGrantNotFound reports whether DeleteGrantErrorResponse is GrantNotFound.
-func (s DeleteGrantErrorResponse) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundDeleteGrantErrorResponse
-}
-
-// IsGrantPermissionDenied reports whether DeleteGrantErrorResponse is GrantPermissionDenied.
-func (s DeleteGrantErrorResponse) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedDeleteGrantErrorResponse
-}
-
-// IsInternal reports whether DeleteGrantErrorResponse is Internal.
-func (s DeleteGrantErrorResponse) IsInternal() bool {
-	return s.Type == InternalDeleteGrantErrorResponse
-}
-
-// IsNotImplemented reports whether DeleteGrantErrorResponse is NotImplemented.
-func (s DeleteGrantErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeleteGrantErrorResponse
-}
-
-// IsReqInvalid reports whether DeleteGrantErrorResponse is ReqInvalid.
-func (s DeleteGrantErrorResponse) IsReqInvalid() bool {
-	return s.Type == ReqInvalidDeleteGrantErrorResponse
-}
-
-// IsUnavailable reports whether DeleteGrantErrorResponse is Unavailable.
-func (s DeleteGrantErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableDeleteGrantErrorResponse
-}
-
-// SetAuthCsrfInvalid sets DeleteGrantErrorResponse to AuthCsrfInvalid.
-func (s *DeleteGrantErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidDeleteGrantErrorResponse
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteGrantErrorResponse is AuthCsrfInvalid.
-func (s DeleteGrantErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from AuthCsrfInvalid.
-func NewAuthCsrfInvalidDeleteGrantErrorResponse(v AuthCsrfInvalid) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets DeleteGrantErrorResponse to AuthScopeInsufficient.
-func (s *DeleteGrantErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientDeleteGrantErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteGrantErrorResponse is AuthScopeInsufficient.
-func (s DeleteGrantErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientDeleteGrantErrorResponse(v AuthScopeInsufficient) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetAuthUnauthorized sets DeleteGrantErrorResponse to AuthUnauthorized.
-func (s *DeleteGrantErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeleteGrantErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteGrantErrorResponse is AuthUnauthorized.
-func (s DeleteGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedDeleteGrantErrorResponse(v AuthUnauthorized) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetEvtInvalid sets DeleteGrantErrorResponse to EvtInvalid.
-func (s *DeleteGrantErrorResponse) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidDeleteGrantErrorResponse
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if DeleteGrantErrorResponse is EvtInvalid.
-func (s DeleteGrantErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from EvtInvalid.
-func NewEvtInvalidDeleteGrantErrorResponse(v EvtInvalid) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetGrantNotFound sets DeleteGrantErrorResponse to GrantNotFound.
-func (s *DeleteGrantErrorResponse) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundDeleteGrantErrorResponse
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if DeleteGrantErrorResponse is GrantNotFound.
-func (s DeleteGrantErrorResponse) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from GrantNotFound.
-func NewGrantNotFoundDeleteGrantErrorResponse(v GrantNotFound) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets DeleteGrantErrorResponse to GrantPermissionDenied.
-func (s *DeleteGrantErrorResponse) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedDeleteGrantErrorResponse
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if DeleteGrantErrorResponse is GrantPermissionDenied.
-func (s DeleteGrantErrorResponse) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from GrantPermissionDenied.
-func NewGrantPermissionDeniedDeleteGrantErrorResponse(v GrantPermissionDenied) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetInternal sets DeleteGrantErrorResponse to Internal.
-func (s *DeleteGrantErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalDeleteGrantErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeleteGrantErrorResponse is Internal.
-func (s DeleteGrantErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from Internal.
-func NewInternalDeleteGrantErrorResponse(v Internal) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets DeleteGrantErrorResponse to NotImplemented.
-func (s *DeleteGrantErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeleteGrantErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeleteGrantErrorResponse is NotImplemented.
-func (s DeleteGrantErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from NotImplemented.
-func NewNotImplementedDeleteGrantErrorResponse(v NotImplemented) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetReqInvalid sets DeleteGrantErrorResponse to ReqInvalid.
-func (s *DeleteGrantErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidDeleteGrantErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if DeleteGrantErrorResponse is ReqInvalid.
-func (s DeleteGrantErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from ReqInvalid.
-func NewReqInvalidDeleteGrantErrorResponse(v ReqInvalid) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUnavailable sets DeleteGrantErrorResponse to Unavailable.
-func (s *DeleteGrantErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeleteGrantErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeleteGrantErrorResponse is Unavailable.
-func (s DeleteGrantErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeleteGrantErrorResponse returns new DeleteGrantErrorResponse from Unavailable.
-func NewUnavailableDeleteGrantErrorResponse(v Unavailable) DeleteGrantErrorResponse {
-	var s DeleteGrantErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// DeleteGrantErrorResponseStatusCode wraps DeleteGrantErrorResponse with StatusCode.
-type DeleteGrantErrorResponseStatusCode struct {
-	StatusCode int
-	Response   DeleteGrantErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *DeleteGrantErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *DeleteGrantErrorResponseStatusCode) GetResponse() DeleteGrantErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *DeleteGrantErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *DeleteGrantErrorResponseStatusCode) SetResponse(val DeleteGrantErrorResponse) {
-	s.Response = val
-}
-
-func (*DeleteGrantErrorResponseStatusCode) deleteGrantRes() {}
-
-type DeleteGrantForbidden ErrorDetails
-
-func (*DeleteGrantForbidden) deleteGrantRes() {}
-
-// DeleteGrantNoContent is response for DeleteGrant operation.
-type DeleteGrantNoContent struct{}
-
-func (*DeleteGrantNoContent) deleteGrantRes() {}
-
-type DeleteGrantNotFound ErrorDetails
-
-func (*DeleteGrantNotFound) deleteGrantRes() {}
-
-type DeleteGrantUnauthorized ErrorDetails
-
-func (*DeleteGrantUnauthorized) deleteGrantRes() {}
+func (*DeletePlatformRoleAssignmentUnauthorized) deletePlatformRoleAssignmentRes() {}
 
 type DeletePlatformTeamMembershipBadRequest ErrorDetails
 
@@ -29485,6 +28509,361 @@ func (*DeletePlatformUserNotFound) deletePlatformUserRes() {}
 type DeletePlatformUserUnauthorized ErrorDetails
 
 func (*DeletePlatformUserUnauthorized) deletePlatformUserRes() {}
+
+// DeletePlatformVariableNoContent is response for DeletePlatformVariable operation.
+type DeletePlatformVariableNoContent struct{}
+
+func (*DeletePlatformVariableNoContent) deletePlatformVariableRes() {}
+
+// DeleteRoleAssignmentErrorResponse represents sum type.
+type DeleteRoleAssignmentErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           DeleteRoleAssignmentErrorResponseType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthScopeInsufficient          AuthScopeInsufficient
+	AuthUnauthorized               AuthUnauthorized
+	EvtInvalid                     EvtInvalid
+	Internal                       Internal
+	NotImplemented                 NotImplemented
+	ReqInvalid                     ReqInvalid
+	RoleAssignmentNotFound         RoleAssignmentNotFound
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	Unavailable                    Unavailable
+}
+
+// DeleteRoleAssignmentErrorResponseType is oneOf type of DeleteRoleAssignmentErrorResponse.
+type DeleteRoleAssignmentErrorResponseType string
+
+// Possible values for DeleteRoleAssignmentErrorResponseType.
+const (
+	AuthCsrfInvalidDeleteRoleAssignmentErrorResponse                DeleteRoleAssignmentErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientDeleteRoleAssignmentErrorResponse          DeleteRoleAssignmentErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedDeleteRoleAssignmentErrorResponse               DeleteRoleAssignmentErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteRoleAssignmentErrorResponse                     DeleteRoleAssignmentErrorResponseType = "evt.invalid"
+	InternalDeleteRoleAssignmentErrorResponse                       DeleteRoleAssignmentErrorResponseType = "internal"
+	NotImplementedDeleteRoleAssignmentErrorResponse                 DeleteRoleAssignmentErrorResponseType = "not_implemented"
+	ReqInvalidDeleteRoleAssignmentErrorResponse                     DeleteRoleAssignmentErrorResponseType = "req.invalid"
+	RoleAssignmentNotFoundDeleteRoleAssignmentErrorResponse         DeleteRoleAssignmentErrorResponseType = "role_assignment.not_found"
+	RoleAssignmentPermissionDeniedDeleteRoleAssignmentErrorResponse DeleteRoleAssignmentErrorResponseType = "role_assignment.permission_denied"
+	UnavailableDeleteRoleAssignmentErrorResponse                    DeleteRoleAssignmentErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteRoleAssignmentErrorResponse is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteRoleAssignmentErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether DeleteRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteRoleAssignmentErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeleteRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s DeleteRoleAssignmentErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeleteRoleAssignmentErrorResponse
+}
+
+// IsEvtInvalid reports whether DeleteRoleAssignmentErrorResponse is EvtInvalid.
+func (s DeleteRoleAssignmentErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteRoleAssignmentErrorResponse
+}
+
+// IsInternal reports whether DeleteRoleAssignmentErrorResponse is Internal.
+func (s DeleteRoleAssignmentErrorResponse) IsInternal() bool {
+	return s.Type == InternalDeleteRoleAssignmentErrorResponse
+}
+
+// IsNotImplemented reports whether DeleteRoleAssignmentErrorResponse is NotImplemented.
+func (s DeleteRoleAssignmentErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeleteRoleAssignmentErrorResponse
+}
+
+// IsReqInvalid reports whether DeleteRoleAssignmentErrorResponse is ReqInvalid.
+func (s DeleteRoleAssignmentErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentNotFound reports whether DeleteRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentErrorResponse) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundDeleteRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentPermissionDenied reports whether DeleteRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentErrorResponse) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedDeleteRoleAssignmentErrorResponse
+}
+
+// IsUnavailable reports whether DeleteRoleAssignmentErrorResponse is Unavailable.
+func (s DeleteRoleAssignmentErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableDeleteRoleAssignmentErrorResponse
+}
+
+// SetAuthCsrfInvalid sets DeleteRoleAssignmentErrorResponse to AuthCsrfInvalid.
+func (s *DeleteRoleAssignmentErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteRoleAssignmentErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteRoleAssignmentErrorResponse is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteRoleAssignmentErrorResponse(v AuthCsrfInvalid) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteRoleAssignmentErrorResponse to AuthScopeInsufficient.
+func (s *DeleteRoleAssignmentErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteRoleAssignmentErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteRoleAssignmentErrorResponse(v AuthScopeInsufficient) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeleteRoleAssignmentErrorResponse to AuthUnauthorized.
+func (s *DeleteRoleAssignmentErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeleteRoleAssignmentErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s DeleteRoleAssignmentErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeleteRoleAssignmentErrorResponse(v AuthUnauthorized) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets DeleteRoleAssignmentErrorResponse to EvtInvalid.
+func (s *DeleteRoleAssignmentErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteRoleAssignmentErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteRoleAssignmentErrorResponse is EvtInvalid.
+func (s DeleteRoleAssignmentErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from EvtInvalid.
+func NewEvtInvalidDeleteRoleAssignmentErrorResponse(v EvtInvalid) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeleteRoleAssignmentErrorResponse to Internal.
+func (s *DeleteRoleAssignmentErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeleteRoleAssignmentErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeleteRoleAssignmentErrorResponse is Internal.
+func (s DeleteRoleAssignmentErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from Internal.
+func NewInternalDeleteRoleAssignmentErrorResponse(v Internal) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeleteRoleAssignmentErrorResponse to NotImplemented.
+func (s *DeleteRoleAssignmentErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeleteRoleAssignmentErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeleteRoleAssignmentErrorResponse is NotImplemented.
+func (s DeleteRoleAssignmentErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from NotImplemented.
+func NewNotImplementedDeleteRoleAssignmentErrorResponse(v NotImplemented) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteRoleAssignmentErrorResponse to ReqInvalid.
+func (s *DeleteRoleAssignmentErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteRoleAssignmentErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteRoleAssignmentErrorResponse is ReqInvalid.
+func (s DeleteRoleAssignmentErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from ReqInvalid.
+func NewReqInvalidDeleteRoleAssignmentErrorResponse(v ReqInvalid) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentNotFound sets DeleteRoleAssignmentErrorResponse to RoleAssignmentNotFound.
+func (s *DeleteRoleAssignmentErrorResponse) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundDeleteRoleAssignmentErrorResponse
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if DeleteRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentErrorResponse) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundDeleteRoleAssignmentErrorResponse(v RoleAssignmentNotFound) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets DeleteRoleAssignmentErrorResponse to RoleAssignmentPermissionDenied.
+func (s *DeleteRoleAssignmentErrorResponse) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedDeleteRoleAssignmentErrorResponse
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if DeleteRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentErrorResponse) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentErrorResponse(v RoleAssignmentPermissionDenied) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUnavailable sets DeleteRoleAssignmentErrorResponse to Unavailable.
+func (s *DeleteRoleAssignmentErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeleteRoleAssignmentErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeleteRoleAssignmentErrorResponse is Unavailable.
+func (s DeleteRoleAssignmentErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeleteRoleAssignmentErrorResponse returns new DeleteRoleAssignmentErrorResponse from Unavailable.
+func NewUnavailableDeleteRoleAssignmentErrorResponse(v Unavailable) DeleteRoleAssignmentErrorResponse {
+	var s DeleteRoleAssignmentErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders wraps DeleteRoleAssignmentErrorResponse with status code and response headers.
+type DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders struct {
+	StatusCode int
+	RetryAfter OptInt
+	Response   DeleteRoleAssignmentErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) GetResponse() DeleteRoleAssignmentErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) SetResponse(val DeleteRoleAssignmentErrorResponse) {
+	s.Response = val
+}
+
+func (*DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) deletePlatformRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentErrorResponseStatusCodeWithHeaders) deleteRoleAssignmentRes()         {}
+
+type DeleteRoleAssignmentForbidden ErrorDetails
+
+func (*DeleteRoleAssignmentForbidden) deleteRoleAssignmentRes() {}
+
+// DeleteRoleAssignmentNoContent is response for DeleteRoleAssignment operation.
+type DeleteRoleAssignmentNoContent struct{}
+
+func (*DeleteRoleAssignmentNoContent) deleteRoleAssignmentRes() {}
+
+type DeleteRoleAssignmentNotFound ErrorDetails
+
+func (*DeleteRoleAssignmentNotFound) deleteRoleAssignmentRes() {}
+
+type DeleteRoleAssignmentUnauthorized ErrorDetails
+
+func (*DeleteRoleAssignmentUnauthorized) deleteRoleAssignmentRes() {}
 
 type DeleteTeamMembershipBadRequest ErrorDetails
 
@@ -29843,34 +29222,45 @@ func NewUserNotFoundDeleteTeamMembershipErrorResponse(v UserNotFound) DeleteTeam
 	return s
 }
 
-// DeleteTeamMembershipErrorResponseStatusCode wraps DeleteTeamMembershipErrorResponse with StatusCode.
-type DeleteTeamMembershipErrorResponseStatusCode struct {
+// DeleteTeamMembershipErrorResponseStatusCodeWithHeaders wraps DeleteTeamMembershipErrorResponse with status code and response headers.
+type DeleteTeamMembershipErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   DeleteTeamMembershipErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *DeleteTeamMembershipErrorResponseStatusCode) GetStatusCode() int {
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *DeleteTeamMembershipErrorResponseStatusCode) GetResponse() DeleteTeamMembershipErrorResponse {
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) GetResponse() DeleteTeamMembershipErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *DeleteTeamMembershipErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *DeleteTeamMembershipErrorResponseStatusCode) SetResponse(val DeleteTeamMembershipErrorResponse) {
+func (s *DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) SetResponse(val DeleteTeamMembershipErrorResponse) {
 	s.Response = val
 }
 
-func (*DeleteTeamMembershipErrorResponseStatusCode) deletePlatformTeamMembershipRes() {}
-func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes()         {}
+func (*DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipErrorResponseStatusCodeWithHeaders) deleteTeamMembershipRes()         {}
 
 type DeleteTeamMembershipForbidden ErrorDetails
 
@@ -30212,34 +29602,45 @@ func NewUserPermissionDeniedDeleteUserErrorResponse(v UserPermissionDenied) Dele
 	return s
 }
 
-// DeleteUserErrorResponseStatusCode wraps DeleteUserErrorResponse with StatusCode.
-type DeleteUserErrorResponseStatusCode struct {
+// DeleteUserErrorResponseStatusCodeWithHeaders wraps DeleteUserErrorResponse with status code and response headers.
+type DeleteUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   DeleteUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *DeleteUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *DeleteUserErrorResponseStatusCode) GetResponse() DeleteUserErrorResponse {
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) GetResponse() DeleteUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *DeleteUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *DeleteUserErrorResponseStatusCode) SetResponse(val DeleteUserErrorResponse) {
+func (s *DeleteUserErrorResponseStatusCodeWithHeaders) SetResponse(val DeleteUserErrorResponse) {
 	s.Response = val
 }
 
-func (*DeleteUserErrorResponseStatusCode) deletePlatformUserRes() {}
-func (*DeleteUserErrorResponseStatusCode) deleteUserRes()         {}
+func (*DeleteUserErrorResponseStatusCodeWithHeaders) deletePlatformUserRes() {}
+func (*DeleteUserErrorResponseStatusCodeWithHeaders) deleteUserRes()         {}
 
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
@@ -30519,33 +29920,45 @@ func NewVarPermissionDeniedDeleteVariableErrorResponse(v VarPermissionDenied) De
 	return s
 }
 
-// DeleteVariableErrorResponseStatusCode wraps DeleteVariableErrorResponse with StatusCode.
-type DeleteVariableErrorResponseStatusCode struct {
+// DeleteVariableErrorResponseStatusCodeWithHeaders wraps DeleteVariableErrorResponse with status code and response headers.
+type DeleteVariableErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   DeleteVariableErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *DeleteVariableErrorResponseStatusCode) GetStatusCode() int {
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *DeleteVariableErrorResponseStatusCode) GetResponse() DeleteVariableErrorResponse {
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) GetResponse() DeleteVariableErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *DeleteVariableErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *DeleteVariableErrorResponseStatusCode) SetResponse(val DeleteVariableErrorResponse) {
+func (s *DeleteVariableErrorResponseStatusCodeWithHeaders) SetResponse(val DeleteVariableErrorResponse) {
 	s.Response = val
 }
 
-func (*DeleteVariableErrorResponseStatusCode) deleteVariableRes() {}
+func (*DeleteVariableErrorResponseStatusCodeWithHeaders) deletePlatformVariableRes() {}
+func (*DeleteVariableErrorResponseStatusCodeWithHeaders) deleteVariableRes()         {}
 
 // DeleteVariableNoContent is response for DeleteVariable operation.
 type DeleteVariableNoContent struct{}
@@ -30559,7 +29972,9 @@ type DepConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepConflictDetails `json:"details"`
 }
 
@@ -30593,7 +30008,9 @@ func (s *DepConflict) SetDetails(val OptDepConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepConflictDetails map[string]jx.Raw
 
 func (s *DepConflictDetails) init() DepConflictDetails {
@@ -30612,7 +30029,9 @@ type DepInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepInvalidDetails `json:"details"`
 }
 
@@ -30646,7 +30065,9 @@ func (s *DepInvalid) SetDetails(val OptDepInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepInvalidDetails map[string]jx.Raw
 
 func (s *DepInvalidDetails) init() DepInvalidDetails {
@@ -30665,7 +30086,9 @@ type DepNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepNotFoundDetails `json:"details"`
 }
 
@@ -30699,7 +30122,9 @@ func (s *DepNotFound) SetDetails(val OptDepNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepNotFoundDetails map[string]jx.Raw
 
 func (s *DepNotFoundDetails) init() DepNotFoundDetails {
@@ -30718,7 +30143,9 @@ type DepPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepPermissionDeniedDetails `json:"details"`
 }
 
@@ -30752,7 +30179,9 @@ func (s *DepPermissionDenied) SetDetails(val OptDepPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepPermissionDeniedDetails map[string]jx.Raw
 
 func (s *DepPermissionDeniedDetails) init() DepPermissionDeniedDetails {
@@ -30771,7 +30200,9 @@ type DepVariablesMissing struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepVariablesMissingDetails `json:"details"`
 }
 
@@ -30805,7 +30236,9 @@ func (s *DepVariablesMissing) SetDetails(val OptDepVariablesMissingDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepVariablesMissingDetails map[string]jx.Raw
 
 func (s *DepVariablesMissingDetails) init() DepVariablesMissingDetails {
@@ -30824,7 +30257,9 @@ type DepVariablesNotSecret struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptDepVariablesNotSecretDetails `json:"details"`
 }
 
@@ -30858,7 +30293,9 @@ func (s *DepVariablesNotSecret) SetDetails(val OptDepVariablesNotSecretDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type DepVariablesNotSecretDetails map[string]jx.Raw
 
 func (s *DepVariablesNotSecretDetails) init() DepVariablesNotSecretDetails {
@@ -30992,7 +30429,8 @@ func (s *Deployment) SetRelease(val OptRelease) {
 	s.Release = val
 }
 
-func (*Deployment) getDeploymentRes() {}
+func (*Deployment) getDeploymentRes()         {}
+func (*Deployment) getPlatformDeploymentRes() {}
 
 // The deployment conflicts with the project, told apart by `code`: `dep.conflict` (guard mismatch) or
 // `rel.revoked`.
@@ -31066,8 +30504,10 @@ func NewReleaseRevokedConflictDeploymentConflict(v ReleaseRevokedConflict) Deplo
 	return s
 }
 
-func (*DeploymentConflict) createDeploymentRes()   {}
-func (*DeploymentConflict) rollbackDeploymentRes() {}
+func (*DeploymentConflict) createDeploymentRes()           {}
+func (*DeploymentConflict) createPlatformDeploymentRes()   {}
+func (*DeploymentConflict) rollbackDeploymentRes()         {}
+func (*DeploymentConflict) rollbackPlatformDeploymentRes() {}
 
 // Merged schema.
 // Ref: #
@@ -32243,7 +31683,9 @@ type EncKeyDecryptFailed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEncKeyDecryptFailedDetails `json:"details"`
 }
 
@@ -32277,7 +31719,9 @@ func (s *EncKeyDecryptFailed) SetDetails(val OptEncKeyDecryptFailedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EncKeyDecryptFailedDetails map[string]jx.Raw
 
 func (s *EncKeyDecryptFailedDetails) init() EncKeyDecryptFailedDetails {
@@ -32296,7 +31740,9 @@ type EncKeyEncryptFailed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEncKeyEncryptFailedDetails `json:"details"`
 }
 
@@ -32330,7 +31776,9 @@ func (s *EncKeyEncryptFailed) SetDetails(val OptEncKeyEncryptFailedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EncKeyEncryptFailedDetails map[string]jx.Raw
 
 func (s *EncKeyEncryptFailedDetails) init() EncKeyEncryptFailedDetails {
@@ -32349,7 +31797,9 @@ type EncKeyNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEncKeyNotFoundDetails `json:"details"`
 }
 
@@ -32383,7 +31833,9 @@ func (s *EncKeyNotFound) SetDetails(val OptEncKeyNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EncKeyNotFoundDetails map[string]jx.Raw
 
 func (s *EncKeyNotFoundDetails) init() EncKeyNotFoundDetails {
@@ -32402,7 +31854,9 @@ type EncKeyUnknownAlg struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEncKeyUnknownAlgDetails `json:"details"`
 }
 
@@ -32436,7 +31890,9 @@ func (s *EncKeyUnknownAlg) SetDetails(val OptEncKeyUnknownAlgDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EncKeyUnknownAlgDetails map[string]jx.Raw
 
 func (s *EncKeyUnknownAlgDetails) init() EncKeyUnknownAlgDetails {
@@ -32455,7 +31911,9 @@ type EnvProjectNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEnvProjectNotFoundDetails `json:"details"`
 }
 
@@ -32489,7 +31947,9 @@ func (s *EnvProjectNotFound) SetDetails(val OptEnvProjectNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EnvProjectNotFoundDetails map[string]jx.Raw
 
 func (s *EnvProjectNotFoundDetails) init() EnvProjectNotFoundDetails {
@@ -32509,7 +31969,9 @@ type ErrorDetails struct {
 	Code ErrorCode `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptErrorDetailsDetails `json:"details"`
 }
 
@@ -32543,32 +32005,44 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) createAuthAttemptHandoffRes()   {}
-func (*ErrorDetails) createAuthAttemptRes()          {}
-func (*ErrorDetails) createPlatformSessionRes()      {}
-func (*ErrorDetails) createProjectClaimRes()         {}
-func (*ErrorDetails) createProjectRes()              {}
-func (*ErrorDetails) createSessionRes()              {}
-func (*ErrorDetails) getBrandingRes()                {}
-func (*ErrorDetails) getMyPasswordStateRes()         {}
-func (*ErrorDetails) getMyPlatformPasswordStateRes() {}
-func (*ErrorDetails) getMyPlatformUserSchemaRes()    {}
-func (*ErrorDetails) getMyUserSchemaRes()            {}
-func (*ErrorDetails) getOAuthSettingsRes()           {}
-func (*ErrorDetails) listFlowDefinitionsRes()        {}
-func (*ErrorDetails) publishBrandingRes()            {}
-func (*ErrorDetails) publishFlowDefinitionRes()      {}
-func (*ErrorDetails) revokeMyConsentRes()            {}
-func (*ErrorDetails) revokeMyConsentsRes()           {}
-func (*ErrorDetails) revokeMyPlatformConsentRes()    {}
-func (*ErrorDetails) revokeMyPlatformConsentsRes()   {}
-func (*ErrorDetails) revokeMyPlatformSessionRes()    {}
-func (*ErrorDetails) revokeMySessionRes()            {}
-func (*ErrorDetails) rollbackDeploymentRes()         {}
-func (*ErrorDetails) submitFlowStepRes()             {}
-func (*ErrorDetails) verifyAuthAttemptChallengeRes() {}
+func (*ErrorDetails) createAuthAttemptHandoffRes()           {}
+func (*ErrorDetails) createAuthAttemptRes()                  {}
+func (*ErrorDetails) createPlatformAuthAttemptHandoffRes()   {}
+func (*ErrorDetails) createPlatformAuthAttemptRes()          {}
+func (*ErrorDetails) createPlatformSessionRes()              {}
+func (*ErrorDetails) createProjectClaimRes()                 {}
+func (*ErrorDetails) createProjectRes()                      {}
+func (*ErrorDetails) createSessionRes()                      {}
+func (*ErrorDetails) getBrandingRes()                        {}
+func (*ErrorDetails) getMyPasswordStateRes()                 {}
+func (*ErrorDetails) getMyPlatformPasswordStateRes()         {}
+func (*ErrorDetails) getMyPlatformUserSchemaRes()            {}
+func (*ErrorDetails) getMyUserSchemaRes()                    {}
+func (*ErrorDetails) getOAuthSettingsRes()                   {}
+func (*ErrorDetails) getPlatformBrandingRes()                {}
+func (*ErrorDetails) getPlatformOAuthSettingsRes()           {}
+func (*ErrorDetails) listFlowDefinitionsRes()                {}
+func (*ErrorDetails) listPlatformFlowDefinitionsRes()        {}
+func (*ErrorDetails) publishBrandingRes()                    {}
+func (*ErrorDetails) publishFlowDefinitionRes()              {}
+func (*ErrorDetails) publishPlatformBrandingRes()            {}
+func (*ErrorDetails) publishPlatformFlowDefinitionRes()      {}
+func (*ErrorDetails) revokeMyConsentRes()                    {}
+func (*ErrorDetails) revokeMyConsentsRes()                   {}
+func (*ErrorDetails) revokeMyPlatformConsentRes()            {}
+func (*ErrorDetails) revokeMyPlatformConsentsRes()           {}
+func (*ErrorDetails) revokeMyPlatformSessionRes()            {}
+func (*ErrorDetails) revokeMySessionRes()                    {}
+func (*ErrorDetails) rollbackDeploymentRes()                 {}
+func (*ErrorDetails) rollbackPlatformDeploymentRes()         {}
+func (*ErrorDetails) submitFlowStepRes()                     {}
+func (*ErrorDetails) submitPlatformFlowStepRes()             {}
+func (*ErrorDetails) verifyAuthAttemptChallengeRes()         {}
+func (*ErrorDetails) verifyPlatformAuthAttemptChallengeRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ErrorDetailsDetails map[string]jx.Raw
 
 func (s *ErrorDetailsDetails) init() ErrorDetailsDetails {
@@ -32902,38 +32376,50 @@ func NewUnavailableEvaluatePolicyErrorResponse(v Unavailable) EvaluatePolicyErro
 	return s
 }
 
-// EvaluatePolicyErrorResponseStatusCode wraps EvaluatePolicyErrorResponse with StatusCode.
-type EvaluatePolicyErrorResponseStatusCode struct {
+// EvaluatePolicyErrorResponseStatusCodeWithHeaders wraps EvaluatePolicyErrorResponse with status code and response headers.
+type EvaluatePolicyErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   EvaluatePolicyErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *EvaluatePolicyErrorResponseStatusCode) GetStatusCode() int {
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *EvaluatePolicyErrorResponseStatusCode) GetResponse() EvaluatePolicyErrorResponse {
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) GetResponse() EvaluatePolicyErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *EvaluatePolicyErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *EvaluatePolicyErrorResponseStatusCode) SetResponse(val EvaluatePolicyErrorResponse) {
+func (s *EvaluatePolicyErrorResponseStatusCodeWithHeaders) SetResponse(val EvaluatePolicyErrorResponse) {
 	s.Response = val
 }
 
-func (*EvaluatePolicyErrorResponseStatusCode) evaluatePolicyRes() {}
+func (*EvaluatePolicyErrorResponseStatusCodeWithHeaders) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyErrorResponseStatusCodeWithHeaders) evaluatePolicyRes()         {}
 
-// One dry run of an operation's policy. `operation` selects the operation's template. `config` is the
-// policy to evaluate, checked exactly as a publish checks it. `input` is what the operation's request
-// carries, in the operation's own terms. `facts` states what the operation would look up at runtime.
-// The policy catalog lists the fields each operation accepts.
+// One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
+// checked exactly as a publish checks it. `input` is what the operation's request carries, in the
+// operation's own terms. `facts` states what the operation would look up at runtime. The policy
+// catalog lists the fields each policy accepts.
 // Ref: #
 // EvaluatePolicyRequest represents sum type.
 type EvaluatePolicyRequest struct {
@@ -32949,9 +32435,9 @@ type EvaluatePolicyRequestType string
 
 // Possible values for EvaluatePolicyRequestType.
 const (
-	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.client.admit"
-	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.factor.password.set"
-	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "user.create"
+	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "client_admission"
+	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "password"
+	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "sign_up"
 )
 
 // IsClientAdmitEvaluateRequest reports whether EvaluatePolicyRequest is ClientAdmitEvaluateRequest.
@@ -33043,7 +32529,7 @@ type EvaluatePolicyResponse struct {
 	// example `user.password_empty`, `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
 	// or for a client `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
-	// Every failed rule keyed by name, with the value of the setting it is named after, for example
+	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 	// `user.password_policy_violation`.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
@@ -33079,9 +32565,10 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 	s.Violations = val
 }
 
-func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePolicyRes()         {}
 
-// Every failed rule keyed by name, with the value of the setting it is named after, for example
+// Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 // `user.password_policy_violation`.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
@@ -33118,8 +32605,6 @@ type Event struct {
 	AuthSSOExchangeSucceededEvent       AuthSSOExchangeSucceededEvent
 	AuthTokenIssuedEvent                AuthTokenIssuedEvent
 	AuthTokenRevokedEvent               AuthTokenRevokedEvent
-	AuthzGrantedEvent                   AuthzGrantedEvent
-	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
@@ -33148,6 +32633,8 @@ type Event struct {
 	ReleaseCreatedEvent                 ReleaseCreatedEvent
 	ReleaseRevokedEvent                 ReleaseRevokedEvent
 	RequestAPIEvent                     RequestAPIEvent
+	RoleAssignmentCreatedEvent          RoleAssignmentCreatedEvent
+	RoleAssignmentDeletedEvent          RoleAssignmentDeletedEvent
 	SchemaCreatedEvent                  SchemaCreatedEvent
 	SessionDeletedEvent                 SessionDeletedEvent
 	SessionEstablishedEvent             SessionEstablishedEvent
@@ -33185,8 +32672,6 @@ const (
 	AuthSSOExchangeSucceededEventEvent       EventType = "auth.sso.exchange.succeeded"
 	AuthTokenIssuedEventEvent                EventType = "auth.token.issued"
 	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
-	AuthzGrantedEventEvent                   EventType = "authz.granted"
-	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
@@ -33215,6 +32700,8 @@ const (
 	ReleaseCreatedEventEvent                 EventType = "release.created"
 	ReleaseRevokedEventEvent                 EventType = "release.revoked"
 	RequestAPIEventEvent                     EventType = "request.api"
+	RoleAssignmentCreatedEventEvent          EventType = "role_assignment.created"
+	RoleAssignmentDeletedEventEvent          EventType = "role_assignment.deleted"
 	SchemaCreatedEventEvent                  EventType = "schema.created"
 	SessionDeletedEventEvent                 EventType = "session.deleted"
 	SessionEstablishedEventEvent             EventType = "session.established"
@@ -33288,12 +32775,6 @@ func (s Event) IsAuthTokenIssuedEvent() bool { return s.Type == AuthTokenIssuedE
 
 // IsAuthTokenRevokedEvent reports whether Event is AuthTokenRevokedEvent.
 func (s Event) IsAuthTokenRevokedEvent() bool { return s.Type == AuthTokenRevokedEventEvent }
-
-// IsAuthzGrantedEvent reports whether Event is AuthzGrantedEvent.
-func (s Event) IsAuthzGrantedEvent() bool { return s.Type == AuthzGrantedEventEvent }
-
-// IsAuthzRevokedEvent reports whether Event is AuthzRevokedEvent.
-func (s Event) IsAuthzRevokedEvent() bool { return s.Type == AuthzRevokedEventEvent }
 
 // IsBrandingCreatedEvent reports whether Event is BrandingCreatedEvent.
 func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedEventEvent }
@@ -33384,6 +32865,12 @@ func (s Event) IsReleaseRevokedEvent() bool { return s.Type == ReleaseRevokedEve
 
 // IsRequestAPIEvent reports whether Event is RequestAPIEvent.
 func (s Event) IsRequestAPIEvent() bool { return s.Type == RequestAPIEventEvent }
+
+// IsRoleAssignmentCreatedEvent reports whether Event is RoleAssignmentCreatedEvent.
+func (s Event) IsRoleAssignmentCreatedEvent() bool { return s.Type == RoleAssignmentCreatedEventEvent }
+
+// IsRoleAssignmentDeletedEvent reports whether Event is RoleAssignmentDeletedEvent.
+func (s Event) IsRoleAssignmentDeletedEvent() bool { return s.Type == RoleAssignmentDeletedEventEvent }
 
 // IsSchemaCreatedEvent reports whether Event is SchemaCreatedEvent.
 func (s Event) IsSchemaCreatedEvent() bool { return s.Type == SchemaCreatedEventEvent }
@@ -33760,48 +33247,6 @@ func (s Event) GetAuthTokenRevokedEvent() (v AuthTokenRevokedEvent, ok bool) {
 func NewAuthTokenRevokedEventEvent(v AuthTokenRevokedEvent) Event {
 	var s Event
 	s.SetAuthTokenRevokedEvent(v)
-	return s
-}
-
-// SetAuthzGrantedEvent sets Event to AuthzGrantedEvent.
-func (s *Event) SetAuthzGrantedEvent(v AuthzGrantedEvent) {
-	s.Type = AuthzGrantedEventEvent
-	s.AuthzGrantedEvent = v
-}
-
-// GetAuthzGrantedEvent returns AuthzGrantedEvent and true boolean if Event is AuthzGrantedEvent.
-func (s Event) GetAuthzGrantedEvent() (v AuthzGrantedEvent, ok bool) {
-	if !s.IsAuthzGrantedEvent() {
-		return v, false
-	}
-	return s.AuthzGrantedEvent, true
-}
-
-// NewAuthzGrantedEventEvent returns new Event from AuthzGrantedEvent.
-func NewAuthzGrantedEventEvent(v AuthzGrantedEvent) Event {
-	var s Event
-	s.SetAuthzGrantedEvent(v)
-	return s
-}
-
-// SetAuthzRevokedEvent sets Event to AuthzRevokedEvent.
-func (s *Event) SetAuthzRevokedEvent(v AuthzRevokedEvent) {
-	s.Type = AuthzRevokedEventEvent
-	s.AuthzRevokedEvent = v
-}
-
-// GetAuthzRevokedEvent returns AuthzRevokedEvent and true boolean if Event is AuthzRevokedEvent.
-func (s Event) GetAuthzRevokedEvent() (v AuthzRevokedEvent, ok bool) {
-	if !s.IsAuthzRevokedEvent() {
-		return v, false
-	}
-	return s.AuthzRevokedEvent, true
-}
-
-// NewAuthzRevokedEventEvent returns new Event from AuthzRevokedEvent.
-func NewAuthzRevokedEventEvent(v AuthzRevokedEvent) Event {
-	var s Event
-	s.SetAuthzRevokedEvent(v)
 	return s
 }
 
@@ -34393,6 +33838,48 @@ func NewRequestAPIEventEvent(v RequestAPIEvent) Event {
 	return s
 }
 
+// SetRoleAssignmentCreatedEvent sets Event to RoleAssignmentCreatedEvent.
+func (s *Event) SetRoleAssignmentCreatedEvent(v RoleAssignmentCreatedEvent) {
+	s.Type = RoleAssignmentCreatedEventEvent
+	s.RoleAssignmentCreatedEvent = v
+}
+
+// GetRoleAssignmentCreatedEvent returns RoleAssignmentCreatedEvent and true boolean if Event is RoleAssignmentCreatedEvent.
+func (s Event) GetRoleAssignmentCreatedEvent() (v RoleAssignmentCreatedEvent, ok bool) {
+	if !s.IsRoleAssignmentCreatedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentCreatedEvent, true
+}
+
+// NewRoleAssignmentCreatedEventEvent returns new Event from RoleAssignmentCreatedEvent.
+func NewRoleAssignmentCreatedEventEvent(v RoleAssignmentCreatedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentCreatedEvent(v)
+	return s
+}
+
+// SetRoleAssignmentDeletedEvent sets Event to RoleAssignmentDeletedEvent.
+func (s *Event) SetRoleAssignmentDeletedEvent(v RoleAssignmentDeletedEvent) {
+	s.Type = RoleAssignmentDeletedEventEvent
+	s.RoleAssignmentDeletedEvent = v
+}
+
+// GetRoleAssignmentDeletedEvent returns RoleAssignmentDeletedEvent and true boolean if Event is RoleAssignmentDeletedEvent.
+func (s Event) GetRoleAssignmentDeletedEvent() (v RoleAssignmentDeletedEvent, ok bool) {
+	if !s.IsRoleAssignmentDeletedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentDeletedEvent, true
+}
+
+// NewRoleAssignmentDeletedEventEvent returns new Event from RoleAssignmentDeletedEvent.
+func NewRoleAssignmentDeletedEventEvent(v RoleAssignmentDeletedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentDeletedEvent(v)
+	return s
+}
+
 // SetSchemaCreatedEvent sets Event to SchemaCreatedEvent.
 func (s *Event) SetSchemaCreatedEvent(v SchemaCreatedEvent) {
 	s.Type = SchemaCreatedEventEvent
@@ -34687,15 +34174,16 @@ func NewVariableSetEventEvent(v VariableSetEvent) Event {
 	return s
 }
 
-func (*Event) getEventRes() {}
+func (*Event) getEventRes()         {}
+func (*Event) getPlatformEventRes() {}
 
 // Metadata the server records when it emits the event, already redacted when written. An event from an
 // API request (`request.api`) may set `client` (`ip`, `user_agent`, `origin`), so a SIEM can join it
 // on `request_id`. It is not a live risk-evaluator input.
 // Ref: #
 type EventMetadata struct {
-	// What authorized the request, when it was not a grant on the event's project. Every event of such a
-	// request carries it.
+	// What authorized the request, when it was not a role assignment on the event's project. Every event
+	// of such a request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
@@ -34788,8 +34276,8 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 	return m
 }
 
-// What authorized the request, when it was not a grant on the event's project. Every event of such a
-// request carries it.
+// What authorized the request, when it was not a role assignment on the event's project. Every event
+// of such a request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
 	//
@@ -34978,7 +34466,9 @@ type EvtInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEvtInvalidDetails `json:"details"`
 }
 
@@ -35012,7 +34502,9 @@ func (s *EvtInvalid) SetDetails(val OptEvtInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EvtInvalidDetails map[string]jx.Raw
 
 func (s *EvtInvalidDetails) init() EvtInvalidDetails {
@@ -35031,7 +34523,9 @@ type EvtNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEvtNotFoundDetails `json:"details"`
 }
 
@@ -35065,7 +34559,9 @@ func (s *EvtNotFound) SetDetails(val OptEvtNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EvtNotFoundDetails map[string]jx.Raw
 
 func (s *EvtNotFoundDetails) init() EvtNotFoundDetails {
@@ -35084,7 +34580,9 @@ type EvtPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptEvtPermissionDeniedDetails `json:"details"`
 }
 
@@ -35118,7 +34616,9 @@ func (s *EvtPermissionDenied) SetDetails(val OptEvtPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type EvtPermissionDeniedDetails map[string]jx.Raw
 
 func (s *EvtPermissionDeniedDetails) init() EvtPermissionDeniedDetails {
@@ -35144,11 +34644,8 @@ type ExchangeHandoffErrorResponse struct {
 	Type                    ExchangeHandoffErrorResponseType
 	AttNotFound             AttNotFound
 	AuthUnauthorized        AuthUnauthorized
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	EvtInvalid              EvtInvalid
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	NotImplemented          NotImplemented
 	ProjMismatch            ProjMismatch
@@ -35159,7 +34656,6 @@ type ExchangeHandoffErrorResponse struct {
 	SessInvalidTTL          SessInvalidTTL
 	SessNotFound            SessNotFound
 	SessTokenCreationFailed SessTokenCreationFailed
-	EncKeyUnknownAlg        EncKeyUnknownAlg
 	Unavailable             Unavailable
 }
 
@@ -35170,11 +34666,8 @@ type ExchangeHandoffErrorResponseType string
 const (
 	AttNotFoundExchangeHandoffErrorResponse             ExchangeHandoffErrorResponseType = "att.not_found"
 	AuthUnauthorizedExchangeHandoffErrorResponse        ExchangeHandoffErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedExchangeHandoffErrorResponse     ExchangeHandoffErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "enc_key.not_found"
 	EvtInvalidExchangeHandoffErrorResponse              ExchangeHandoffErrorResponseType = "evt.invalid"
 	InternalExchangeHandoffErrorResponse                ExchangeHandoffErrorResponseType = "internal"
-	TknInvalidExchangeHandoffErrorResponse              ExchangeHandoffErrorResponseType = "tkn.invalid"
 	TknInvalidTknidExchangeHandoffErrorResponse         ExchangeHandoffErrorResponseType = "tkn.invalid_tknid"
 	NotImplementedExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "not_implemented"
 	ProjMismatchExchangeHandoffErrorResponse            ExchangeHandoffErrorResponseType = "proj.mismatch"
@@ -35185,7 +34678,6 @@ const (
 	SessInvalidTTLExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "sess.invalid_ttl"
 	SessNotFoundExchangeHandoffErrorResponse            ExchangeHandoffErrorResponseType = "sess.not_found"
 	SessTokenCreationFailedExchangeHandoffErrorResponse ExchangeHandoffErrorResponseType = "sess.token_creation_failed"
-	EncKeyUnknownAlgExchangeHandoffErrorResponse        ExchangeHandoffErrorResponseType = "enc_key.unknown_alg"
 	UnavailableExchangeHandoffErrorResponse             ExchangeHandoffErrorResponseType = "unavailable"
 )
 
@@ -35199,16 +34691,6 @@ func (s ExchangeHandoffErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedExchangeHandoffErrorResponse
 }
 
-// IsEncKeyDecryptFailed reports whether ExchangeHandoffErrorResponse is EncKeyDecryptFailed.
-func (s ExchangeHandoffErrorResponse) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedExchangeHandoffErrorResponse
-}
-
-// IsEncKeyNotFound reports whether ExchangeHandoffErrorResponse is EncKeyNotFound.
-func (s ExchangeHandoffErrorResponse) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundExchangeHandoffErrorResponse
-}
-
 // IsEvtInvalid reports whether ExchangeHandoffErrorResponse is EvtInvalid.
 func (s ExchangeHandoffErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidExchangeHandoffErrorResponse
@@ -35217,11 +34699,6 @@ func (s ExchangeHandoffErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether ExchangeHandoffErrorResponse is Internal.
 func (s ExchangeHandoffErrorResponse) IsInternal() bool {
 	return s.Type == InternalExchangeHandoffErrorResponse
-}
-
-// IsTknInvalid reports whether ExchangeHandoffErrorResponse is TknInvalid.
-func (s ExchangeHandoffErrorResponse) IsTknInvalid() bool {
-	return s.Type == TknInvalidExchangeHandoffErrorResponse
 }
 
 // IsTknInvalidTknid reports whether ExchangeHandoffErrorResponse is TknInvalidTknid.
@@ -35274,11 +34751,6 @@ func (s ExchangeHandoffErrorResponse) IsSessTokenCreationFailed() bool {
 	return s.Type == SessTokenCreationFailedExchangeHandoffErrorResponse
 }
 
-// IsEncKeyUnknownAlg reports whether ExchangeHandoffErrorResponse is EncKeyUnknownAlg.
-func (s ExchangeHandoffErrorResponse) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgExchangeHandoffErrorResponse
-}
-
 // IsUnavailable reports whether ExchangeHandoffErrorResponse is Unavailable.
 func (s ExchangeHandoffErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableExchangeHandoffErrorResponse
@@ -35326,48 +34798,6 @@ func NewAuthUnauthorizedExchangeHandoffErrorResponse(v AuthUnauthorized) Exchang
 	return s
 }
 
-// SetEncKeyDecryptFailed sets ExchangeHandoffErrorResponse to EncKeyDecryptFailed.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedExchangeHandoffErrorResponse
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if ExchangeHandoffErrorResponse is EncKeyDecryptFailed.
-func (s ExchangeHandoffErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedExchangeHandoffErrorResponse(v EncKeyDecryptFailed) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets ExchangeHandoffErrorResponse to EncKeyNotFound.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundExchangeHandoffErrorResponse
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if ExchangeHandoffErrorResponse is EncKeyNotFound.
-func (s ExchangeHandoffErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyNotFound.
-func NewEncKeyNotFoundExchangeHandoffErrorResponse(v EncKeyNotFound) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetEvtInvalid sets ExchangeHandoffErrorResponse to EvtInvalid.
 func (s *ExchangeHandoffErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidExchangeHandoffErrorResponse
@@ -35407,27 +34837,6 @@ func (s ExchangeHandoffErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalExchangeHandoffErrorResponse(v Internal) ExchangeHandoffErrorResponse {
 	var s ExchangeHandoffErrorResponse
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets ExchangeHandoffErrorResponse to TknInvalid.
-func (s *ExchangeHandoffErrorResponse) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidExchangeHandoffErrorResponse
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if ExchangeHandoffErrorResponse is TknInvalid.
-func (s ExchangeHandoffErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from TknInvalid.
-func NewTknInvalidExchangeHandoffErrorResponse(v TknInvalid) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -35641,27 +35050,6 @@ func NewSessTokenCreationFailedExchangeHandoffErrorResponse(v SessTokenCreationF
 	return s
 }
 
-// SetEncKeyUnknownAlg sets ExchangeHandoffErrorResponse to EncKeyUnknownAlg.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgExchangeHandoffErrorResponse
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if ExchangeHandoffErrorResponse is EncKeyUnknownAlg.
-func (s ExchangeHandoffErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgExchangeHandoffErrorResponse(v EncKeyUnknownAlg) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyUnknownAlg(v)
-	return s
-}
-
 // SetUnavailable sets ExchangeHandoffErrorResponse to Unavailable.
 func (s *ExchangeHandoffErrorResponse) SetUnavailable(v Unavailable) {
 	s.Type = UnavailableExchangeHandoffErrorResponse
@@ -35683,34 +35071,45 @@ func NewUnavailableExchangeHandoffErrorResponse(v Unavailable) ExchangeHandoffEr
 	return s
 }
 
-// ExchangeHandoffErrorResponseStatusCode wraps ExchangeHandoffErrorResponse with StatusCode.
-type ExchangeHandoffErrorResponseStatusCode struct {
+// ExchangeHandoffErrorResponseStatusCodeWithHeaders wraps ExchangeHandoffErrorResponse with status code and response headers.
+type ExchangeHandoffErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ExchangeHandoffErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ExchangeHandoffErrorResponseStatusCode) GetStatusCode() int {
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ExchangeHandoffErrorResponseStatusCode) GetResponse() ExchangeHandoffErrorResponse {
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) GetResponse() ExchangeHandoffErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ExchangeHandoffErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ExchangeHandoffErrorResponseStatusCode) SetResponse(val ExchangeHandoffErrorResponse) {
+func (s *ExchangeHandoffErrorResponseStatusCodeWithHeaders) SetResponse(val ExchangeHandoffErrorResponse) {
 	s.Response = val
 }
 
-func (*ExchangeHandoffErrorResponseStatusCode) exchangeHandoffRes()         {}
-func (*ExchangeHandoffErrorResponseStatusCode) exchangePlatformHandoffRes() {}
+func (*ExchangeHandoffErrorResponseStatusCodeWithHeaders) exchangeHandoffRes()         {}
+func (*ExchangeHandoffErrorResponseStatusCodeWithHeaders) exchangePlatformHandoffRes() {}
 
 type ExchangeHandoffForbidden ErrorDetails
 
@@ -36578,7 +35977,9 @@ type FlowAuthRequestInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowAuthRequestInvalidDetails `json:"details"`
 }
 
@@ -36612,7 +36013,9 @@ func (s *FlowAuthRequestInvalid) SetDetails(val OptFlowAuthRequestInvalidDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowAuthRequestInvalidDetails map[string]jx.Raw
 
 func (s *FlowAuthRequestInvalidDetails) init() FlowAuthRequestInvalidDetails {
@@ -36713,7 +36116,9 @@ type FlowCompleted struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowCompletedDetails `json:"details"`
 }
 
@@ -36747,7 +36152,9 @@ func (s *FlowCompleted) SetDetails(val OptFlowCompletedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowCompletedDetails map[string]jx.Raw
 
 func (s *FlowCompletedDetails) init() FlowCompletedDetails {
@@ -36766,7 +36173,9 @@ type FlowConsentScopesInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowConsentScopesInvalidDetails `json:"details"`
 }
 
@@ -36800,7 +36209,9 @@ func (s *FlowConsentScopesInvalid) SetDetails(val OptFlowConsentScopesInvalidDet
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowConsentScopesInvalidDetails map[string]jx.Raw
 
 func (s *FlowConsentScopesInvalidDetails) init() FlowConsentScopesInvalidDetails {
@@ -36819,7 +36230,9 @@ type FlowCookieExpired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowCookieExpiredDetails `json:"details"`
 }
 
@@ -36853,7 +36266,9 @@ func (s *FlowCookieExpired) SetDetails(val OptFlowCookieExpiredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowCookieExpiredDetails map[string]jx.Raw
 
 func (s *FlowCookieExpiredDetails) init() FlowCookieExpiredDetails {
@@ -36872,7 +36287,9 @@ type FlowCookieInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowCookieInvalidDetails `json:"details"`
 }
 
@@ -36906,7 +36323,9 @@ func (s *FlowCookieInvalid) SetDetails(val OptFlowCookieInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowCookieInvalidDetails map[string]jx.Raw
 
 func (s *FlowCookieInvalidDetails) init() FlowCookieInvalidDetails {
@@ -37101,7 +36520,8 @@ func (s *FlowDefinitionListResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*FlowDefinitionListResponse) listFlowDefinitionsRes() {}
+func (*FlowDefinitionListResponse) listFlowDefinitionsRes()         {}
+func (*FlowDefinitionListResponse) listPlatformFlowDefinitionsRes() {}
 
 // Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 // doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -37202,8 +36622,10 @@ func (s *FlowDefinitionResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*FlowDefinitionResponse) getFlowDefinitionRes()     {}
-func (*FlowDefinitionResponse) publishFlowDefinitionRes() {}
+func (*FlowDefinitionResponse) getFlowDefinitionRes()             {}
+func (*FlowDefinitionResponse) getPlatformFlowDefinitionRes()     {}
+func (*FlowDefinitionResponse) publishFlowDefinitionRes()         {}
+func (*FlowDefinitionResponse) publishPlatformFlowDefinitionRes() {}
 
 // A step in a flow definition: one screen of the flow, as an administrator writes it. This is
 // configuration, not the runtime payload sent to the frontend.
@@ -37719,7 +37141,9 @@ type FlowIntegrity struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowIntegrityDetails `json:"details"`
 }
 
@@ -37753,7 +37177,9 @@ func (s *FlowIntegrity) SetDetails(val OptFlowIntegrityDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowIntegrityDetails map[string]jx.Raw
 
 func (s *FlowIntegrityDetails) init() FlowIntegrityDetails {
@@ -37772,7 +37198,9 @@ type FlowInvalidAction struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowInvalidActionDetails `json:"details"`
 }
 
@@ -37806,7 +37234,9 @@ func (s *FlowInvalidAction) SetDetails(val OptFlowInvalidActionDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowInvalidActionDetails map[string]jx.Raw
 
 func (s *FlowInvalidActionDetails) init() FlowInvalidActionDetails {
@@ -37825,7 +37255,9 @@ type FlowInvalidPurpose struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowInvalidPurposeDetails `json:"details"`
 }
 
@@ -37859,7 +37291,9 @@ func (s *FlowInvalidPurpose) SetDetails(val OptFlowInvalidPurposeDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowInvalidPurposeDetails map[string]jx.Raw
 
 func (s *FlowInvalidPurposeDetails) init() FlowInvalidPurposeDetails {
@@ -37878,7 +37312,9 @@ type FlowNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowNotFoundDetails `json:"details"`
 }
 
@@ -37912,7 +37348,9 @@ func (s *FlowNotFound) SetDetails(val OptFlowNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowNotFoundDetails map[string]jx.Raw
 
 func (s *FlowNotFoundDetails) init() FlowNotFoundDetails {
@@ -37931,7 +37369,9 @@ type FlowProofInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowProofInvalidDetails `json:"details"`
 }
 
@@ -37965,7 +37405,9 @@ func (s *FlowProofInvalid) SetDetails(val OptFlowProofInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowProofInvalidDetails map[string]jx.Raw
 
 func (s *FlowProofInvalidDetails) init() FlowProofInvalidDetails {
@@ -37984,7 +37426,9 @@ type FlowRateLimited struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowRateLimitedDetails `json:"details"`
 }
 
@@ -38018,7 +37462,9 @@ func (s *FlowRateLimited) SetDetails(val OptFlowRateLimitedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowRateLimitedDetails map[string]jx.Raw
 
 func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
@@ -38187,9 +37633,12 @@ func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
 	s.Response = val
 }
 
-func (*FlowResponseHeaders) createFlowRes()     {}
-func (*FlowResponseHeaders) getFlowStepRes()    {}
-func (*FlowResponseHeaders) submitFlowStepRes() {}
+func (*FlowResponseHeaders) createFlowRes()             {}
+func (*FlowResponseHeaders) createPlatformFlowRes()     {}
+func (*FlowResponseHeaders) getFlowStepRes()            {}
+func (*FlowResponseHeaders) getPlatformFlowStepRes()    {}
+func (*FlowResponseHeaders) submitFlowStepRes()         {}
+func (*FlowResponseHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -38198,7 +37647,9 @@ type FlowRestartRequired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowRestartRequiredDetails `json:"details"`
 }
 
@@ -38232,7 +37683,9 @@ func (s *FlowRestartRequired) SetDetails(val OptFlowRestartRequiredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowRestartRequiredDetails map[string]jx.Raw
 
 func (s *FlowRestartRequiredDetails) init() FlowRestartRequiredDetails {
@@ -38251,7 +37704,9 @@ type FlowSSOUserSchemaMismatch struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowSSOUserSchemaMismatchDetails `json:"details"`
 }
 
@@ -38285,7 +37740,9 @@ func (s *FlowSSOUserSchemaMismatch) SetDetails(val OptFlowSSOUserSchemaMismatchD
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowSSOUserSchemaMismatchDetails map[string]jx.Raw
 
 func (s *FlowSSOUserSchemaMismatchDetails) init() FlowSSOUserSchemaMismatchDetails {
@@ -40399,7 +39856,9 @@ type FlowUnsupported struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowUnsupportedDetails `json:"details"`
 }
 
@@ -40433,7 +39892,9 @@ func (s *FlowUnsupported) SetDetails(val OptFlowUnsupportedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowUnsupportedDetails map[string]jx.Raw
 
 func (s *FlowUnsupportedDetails) init() FlowUnsupportedDetails {
@@ -41420,7 +40881,9 @@ type FlowdefInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefInvalidDetails `json:"details"`
 }
 
@@ -41454,7 +40917,9 @@ func (s *FlowdefInvalid) SetDetails(val OptFlowdefInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefInvalidDetails map[string]jx.Raw
 
 func (s *FlowdefInvalidDetails) init() FlowdefInvalidDetails {
@@ -41473,7 +40938,9 @@ type FlowdefMissingID struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefMissingIDDetails `json:"details"`
 }
 
@@ -41507,7 +40974,9 @@ func (s *FlowdefMissingID) SetDetails(val OptFlowdefMissingIDDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefMissingIDDetails map[string]jx.Raw
 
 func (s *FlowdefMissingIDDetails) init() FlowdefMissingIDDetails {
@@ -41526,7 +40995,9 @@ type FlowdefMissingProjectID struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefMissingProjectIDDetails `json:"details"`
 }
 
@@ -41560,7 +41031,9 @@ func (s *FlowdefMissingProjectID) SetDetails(val OptFlowdefMissingProjectIDDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefMissingProjectIDDetails map[string]jx.Raw
 
 func (s *FlowdefMissingProjectIDDetails) init() FlowdefMissingProjectIDDetails {
@@ -41579,7 +41052,9 @@ type FlowdefNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefNotFoundDetails `json:"details"`
 }
 
@@ -41613,7 +41088,9 @@ func (s *FlowdefNotFound) SetDetails(val OptFlowdefNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefNotFoundDetails map[string]jx.Raw
 
 func (s *FlowdefNotFoundDetails) init() FlowdefNotFoundDetails {
@@ -41718,7 +41195,9 @@ type FlowdefPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefPermissionDeniedDetails `json:"details"`
 }
 
@@ -41752,7 +41231,9 @@ func (s *FlowdefPermissionDenied) SetDetails(val OptFlowdefPermissionDeniedDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefPermissionDeniedDetails map[string]jx.Raw
 
 func (s *FlowdefPermissionDeniedDetails) init() FlowdefPermissionDeniedDetails {
@@ -41771,7 +41252,9 @@ type FlowdefPurposeMismatch struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefPurposeMismatchDetails `json:"details"`
 }
 
@@ -41805,7 +41288,9 @@ func (s *FlowdefPurposeMismatch) SetDetails(val OptFlowdefPurposeMismatchDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefPurposeMismatchDetails map[string]jx.Raw
 
 func (s *FlowdefPurposeMismatchDetails) init() FlowdefPurposeMismatchDetails {
@@ -41824,7 +41309,9 @@ type FlowdefRevisionConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefRevisionConflictDetails `json:"details"`
 }
 
@@ -41858,7 +41345,9 @@ func (s *FlowdefRevisionConflict) SetDetails(val OptFlowdefRevisionConflictDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefRevisionConflictDetails map[string]jx.Raw
 
 func (s *FlowdefRevisionConflictDetails) init() FlowdefRevisionConflictDetails {
@@ -41877,7 +41366,9 @@ type FlowdefSchemaFetchFailed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptFlowdefSchemaFetchFailedDetails `json:"details"`
 }
 
@@ -41911,7 +41402,9 @@ func (s *FlowdefSchemaFetchFailed) SetDetails(val OptFlowdefSchemaFetchFailedDet
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type FlowdefSchemaFetchFailedDetails map[string]jx.Raw
 
 func (s *FlowdefSchemaFetchFailedDetails) init() FlowdefSchemaFetchFailedDetails {
@@ -42738,33 +42231,45 @@ func NewUnavailableGetApplicationErrorResponse(v Unavailable) GetApplicationErro
 	return s
 }
 
-// GetApplicationErrorResponseStatusCode wraps GetApplicationErrorResponse with StatusCode.
-type GetApplicationErrorResponseStatusCode struct {
+// GetApplicationErrorResponseStatusCodeWithHeaders wraps GetApplicationErrorResponse with status code and response headers.
+type GetApplicationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetApplicationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetApplicationErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetApplicationErrorResponseStatusCode) GetResponse() GetApplicationErrorResponse {
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) GetResponse() GetApplicationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetApplicationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetApplicationErrorResponseStatusCode) SetResponse(val GetApplicationErrorResponse) {
+func (s *GetApplicationErrorResponseStatusCodeWithHeaders) SetResponse(val GetApplicationErrorResponse) {
 	s.Response = val
 }
 
-func (*GetApplicationErrorResponseStatusCode) getApplicationRes() {}
+func (*GetApplicationErrorResponseStatusCodeWithHeaders) getApplicationRes()         {}
+func (*GetApplicationErrorResponseStatusCodeWithHeaders) getPlatformApplicationRes() {}
 
 type GetApplicationForbidden ErrorDetails
 
@@ -43011,33 +42516,46 @@ func NewUnavailableGetApplicationRevisionErrorResponse(v Unavailable) GetApplica
 	return s
 }
 
-// GetApplicationRevisionErrorResponseStatusCode wraps GetApplicationRevisionErrorResponse with StatusCode.
-type GetApplicationRevisionErrorResponseStatusCode struct {
+// GetApplicationRevisionErrorResponseStatusCodeWithHeaders wraps GetApplicationRevisionErrorResponse with status code and response headers.
+type GetApplicationRevisionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetApplicationRevisionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetApplicationRevisionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetApplicationRevisionErrorResponseStatusCode) GetResponse() GetApplicationRevisionErrorResponse {
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) GetResponse() GetApplicationRevisionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetApplicationRevisionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetApplicationRevisionErrorResponseStatusCode) SetResponse(val GetApplicationRevisionErrorResponse) {
+func (s *GetApplicationRevisionErrorResponseStatusCodeWithHeaders) SetResponse(val GetApplicationRevisionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetApplicationRevisionErrorResponseStatusCode) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionErrorResponseStatusCodeWithHeaders) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionErrorResponseStatusCodeWithHeaders) getPlatformApplicationRevisionRes() {
+}
 
 type GetApplicationRevisionForbidden ErrorDetails
 
@@ -43264,33 +42782,45 @@ func NewUnavailableGetAuthAttemptErrorResponse(v Unavailable) GetAuthAttemptErro
 	return s
 }
 
-// GetAuthAttemptErrorResponseStatusCode wraps GetAuthAttemptErrorResponse with StatusCode.
-type GetAuthAttemptErrorResponseStatusCode struct {
+// GetAuthAttemptErrorResponseStatusCodeWithHeaders wraps GetAuthAttemptErrorResponse with status code and response headers.
+type GetAuthAttemptErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetAuthAttemptErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetAuthAttemptErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetAuthAttemptErrorResponseStatusCode) GetResponse() GetAuthAttemptErrorResponse {
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) GetResponse() GetAuthAttemptErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetAuthAttemptErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetAuthAttemptErrorResponseStatusCode) SetResponse(val GetAuthAttemptErrorResponse) {
+func (s *GetAuthAttemptErrorResponseStatusCodeWithHeaders) SetResponse(val GetAuthAttemptErrorResponse) {
 	s.Response = val
 }
 
-func (*GetAuthAttemptErrorResponseStatusCode) getAuthAttemptRes() {}
+func (*GetAuthAttemptErrorResponseStatusCodeWithHeaders) getAuthAttemptRes()         {}
+func (*GetAuthAttemptErrorResponseStatusCodeWithHeaders) getPlatformAuthAttemptRes() {}
 
 // GetBrandingErrorResponse represents sum type.
 type GetBrandingErrorResponse struct {
@@ -43529,33 +43059,45 @@ func NewUnavailableGetBrandingErrorResponse(v Unavailable) GetBrandingErrorRespo
 	return s
 }
 
-// GetBrandingErrorResponseStatusCode wraps GetBrandingErrorResponse with StatusCode.
-type GetBrandingErrorResponseStatusCode struct {
+// GetBrandingErrorResponseStatusCodeWithHeaders wraps GetBrandingErrorResponse with status code and response headers.
+type GetBrandingErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetBrandingErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetBrandingErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetBrandingErrorResponseStatusCode) GetResponse() GetBrandingErrorResponse {
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) GetResponse() GetBrandingErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetBrandingErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetBrandingErrorResponseStatusCode) SetResponse(val GetBrandingErrorResponse) {
+func (s *GetBrandingErrorResponseStatusCodeWithHeaders) SetResponse(val GetBrandingErrorResponse) {
 	s.Response = val
 }
 
-func (*GetBrandingErrorResponseStatusCode) getBrandingRes() {}
+func (*GetBrandingErrorResponseStatusCodeWithHeaders) getBrandingRes()         {}
+func (*GetBrandingErrorResponseStatusCodeWithHeaders) getPlatformBrandingRes() {}
 
 // GetDeploymentErrorResponse represents sum type.
 type GetDeploymentErrorResponse struct {
@@ -43794,33 +43336,45 @@ func NewUnavailableGetDeploymentErrorResponse(v Unavailable) GetDeploymentErrorR
 	return s
 }
 
-// GetDeploymentErrorResponseStatusCode wraps GetDeploymentErrorResponse with StatusCode.
-type GetDeploymentErrorResponseStatusCode struct {
+// GetDeploymentErrorResponseStatusCodeWithHeaders wraps GetDeploymentErrorResponse with status code and response headers.
+type GetDeploymentErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetDeploymentErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetDeploymentErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetDeploymentErrorResponseStatusCode) GetResponse() GetDeploymentErrorResponse {
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) GetResponse() GetDeploymentErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetDeploymentErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetDeploymentErrorResponseStatusCode) SetResponse(val GetDeploymentErrorResponse) {
+func (s *GetDeploymentErrorResponseStatusCodeWithHeaders) SetResponse(val GetDeploymentErrorResponse) {
 	s.Response = val
 }
 
-func (*GetDeploymentErrorResponseStatusCode) getDeploymentRes() {}
+func (*GetDeploymentErrorResponseStatusCodeWithHeaders) getDeploymentRes()         {}
+func (*GetDeploymentErrorResponseStatusCodeWithHeaders) getPlatformDeploymentRes() {}
 
 // GetEventErrorResponse represents sum type.
 type GetEventErrorResponse struct {
@@ -44081,33 +43635,45 @@ func NewUnavailableGetEventErrorResponse(v Unavailable) GetEventErrorResponse {
 	return s
 }
 
-// GetEventErrorResponseStatusCode wraps GetEventErrorResponse with StatusCode.
-type GetEventErrorResponseStatusCode struct {
+// GetEventErrorResponseStatusCodeWithHeaders wraps GetEventErrorResponse with status code and response headers.
+type GetEventErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetEventErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetEventErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetEventErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetEventErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetEventErrorResponseStatusCode) GetResponse() GetEventErrorResponse {
+func (s *GetEventErrorResponseStatusCodeWithHeaders) GetResponse() GetEventErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetEventErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetEventErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetEventErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetEventErrorResponseStatusCode) SetResponse(val GetEventErrorResponse) {
+func (s *GetEventErrorResponseStatusCodeWithHeaders) SetResponse(val GetEventErrorResponse) {
 	s.Response = val
 }
 
-func (*GetEventErrorResponseStatusCode) getEventRes() {}
+func (*GetEventErrorResponseStatusCodeWithHeaders) getEventRes()         {}
+func (*GetEventErrorResponseStatusCodeWithHeaders) getPlatformEventRes() {}
 
 type GetEventForbidden ErrorDetails
 
@@ -44414,33 +43980,45 @@ func NewUnavailableGetFlowDefinitionErrorResponse(v Unavailable) GetFlowDefiniti
 	return s
 }
 
-// GetFlowDefinitionErrorResponseStatusCode wraps GetFlowDefinitionErrorResponse with StatusCode.
-type GetFlowDefinitionErrorResponseStatusCode struct {
+// GetFlowDefinitionErrorResponseStatusCodeWithHeaders wraps GetFlowDefinitionErrorResponse with status code and response headers.
+type GetFlowDefinitionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetFlowDefinitionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetFlowDefinitionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetFlowDefinitionErrorResponseStatusCode) GetResponse() GetFlowDefinitionErrorResponse {
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) GetResponse() GetFlowDefinitionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetFlowDefinitionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetFlowDefinitionErrorResponseStatusCode) SetResponse(val GetFlowDefinitionErrorResponse) {
+func (s *GetFlowDefinitionErrorResponseStatusCodeWithHeaders) SetResponse(val GetFlowDefinitionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetFlowDefinitionErrorResponseStatusCode) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionErrorResponseStatusCodeWithHeaders) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionErrorResponseStatusCodeWithHeaders) getPlatformFlowDefinitionRes() {}
 
 type GetFlowStepConflict ErrorDetails
 
@@ -45859,33 +45437,45 @@ func NewUserPasswordTooLongGetFlowStepErrorResponse(v UserPasswordTooLong) GetFl
 	return s
 }
 
-// GetFlowStepErrorResponseStatusCode wraps GetFlowStepErrorResponse with StatusCode.
-type GetFlowStepErrorResponseStatusCode struct {
+// GetFlowStepErrorResponseStatusCodeWithHeaders wraps GetFlowStepErrorResponse with status code and response headers.
+type GetFlowStepErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetFlowStepErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetFlowStepErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetFlowStepErrorResponseStatusCode) GetResponse() GetFlowStepErrorResponse {
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) GetResponse() GetFlowStepErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetFlowStepErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetFlowStepErrorResponseStatusCode) SetResponse(val GetFlowStepErrorResponse) {
+func (s *GetFlowStepErrorResponseStatusCodeWithHeaders) SetResponse(val GetFlowStepErrorResponse) {
 	s.Response = val
 }
 
-func (*GetFlowStepErrorResponseStatusCode) getFlowStepRes() {}
+func (*GetFlowStepErrorResponseStatusCodeWithHeaders) getFlowStepRes()         {}
+func (*GetFlowStepErrorResponseStatusCodeWithHeaders) getPlatformFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -45894,307 +45484,6 @@ func (*GetFlowStepGone) getFlowStepRes() {}
 type GetFlowStepNotFound ErrorDetails
 
 func (*GetFlowStepNotFound) getFlowStepRes() {}
-
-// GetGrantErrorResponse represents sum type.
-type GetGrantErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetGrantErrorResponseType
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	GrantNotFound         GrantNotFound
-	GrantPermissionDenied GrantPermissionDenied
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// GetGrantErrorResponseType is oneOf type of GetGrantErrorResponse.
-type GetGrantErrorResponseType string
-
-// Possible values for GetGrantErrorResponseType.
-const (
-	AuthScopeInsufficientGetGrantErrorResponse GetGrantErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedGetGrantErrorResponse      GetGrantErrorResponseType = "auth.unauthorized"
-	GrantNotFoundGetGrantErrorResponse         GetGrantErrorResponseType = "grant.not_found"
-	GrantPermissionDeniedGetGrantErrorResponse GetGrantErrorResponseType = "grant.permission_denied"
-	InternalGetGrantErrorResponse              GetGrantErrorResponseType = "internal"
-	NotImplementedGetGrantErrorResponse        GetGrantErrorResponseType = "not_implemented"
-	ReqInvalidGetGrantErrorResponse            GetGrantErrorResponseType = "req.invalid"
-	UnavailableGetGrantErrorResponse           GetGrantErrorResponseType = "unavailable"
-	UserPermissionDeniedGetGrantErrorResponse  GetGrantErrorResponseType = "user.permission_denied"
-)
-
-// IsAuthScopeInsufficient reports whether GetGrantErrorResponse is AuthScopeInsufficient.
-func (s GetGrantErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetGrantErrorResponse
-}
-
-// IsAuthUnauthorized reports whether GetGrantErrorResponse is AuthUnauthorized.
-func (s GetGrantErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetGrantErrorResponse
-}
-
-// IsGrantNotFound reports whether GetGrantErrorResponse is GrantNotFound.
-func (s GetGrantErrorResponse) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundGetGrantErrorResponse
-}
-
-// IsGrantPermissionDenied reports whether GetGrantErrorResponse is GrantPermissionDenied.
-func (s GetGrantErrorResponse) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedGetGrantErrorResponse
-}
-
-// IsInternal reports whether GetGrantErrorResponse is Internal.
-func (s GetGrantErrorResponse) IsInternal() bool { return s.Type == InternalGetGrantErrorResponse }
-
-// IsNotImplemented reports whether GetGrantErrorResponse is NotImplemented.
-func (s GetGrantErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetGrantErrorResponse
-}
-
-// IsReqInvalid reports whether GetGrantErrorResponse is ReqInvalid.
-func (s GetGrantErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidGetGrantErrorResponse }
-
-// IsUnavailable reports whether GetGrantErrorResponse is Unavailable.
-func (s GetGrantErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableGetGrantErrorResponse
-}
-
-// IsUserPermissionDenied reports whether GetGrantErrorResponse is UserPermissionDenied.
-func (s GetGrantErrorResponse) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedGetGrantErrorResponse
-}
-
-// SetAuthScopeInsufficient sets GetGrantErrorResponse to AuthScopeInsufficient.
-func (s *GetGrantErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetGrantErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetGrantErrorResponse is AuthScopeInsufficient.
-func (s GetGrantErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetGrantErrorResponse returns new GetGrantErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetGrantErrorResponse(v AuthScopeInsufficient) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetAuthUnauthorized sets GetGrantErrorResponse to AuthUnauthorized.
-func (s *GetGrantErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetGrantErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetGrantErrorResponse is AuthUnauthorized.
-func (s GetGrantErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetGrantErrorResponse returns new GetGrantErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedGetGrantErrorResponse(v AuthUnauthorized) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetGrantNotFound sets GetGrantErrorResponse to GrantNotFound.
-func (s *GetGrantErrorResponse) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundGetGrantErrorResponse
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if GetGrantErrorResponse is GrantNotFound.
-func (s GetGrantErrorResponse) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundGetGrantErrorResponse returns new GetGrantErrorResponse from GrantNotFound.
-func NewGrantNotFoundGetGrantErrorResponse(v GrantNotFound) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets GetGrantErrorResponse to GrantPermissionDenied.
-func (s *GetGrantErrorResponse) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedGetGrantErrorResponse
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if GetGrantErrorResponse is GrantPermissionDenied.
-func (s GetGrantErrorResponse) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedGetGrantErrorResponse returns new GetGrantErrorResponse from GrantPermissionDenied.
-func NewGrantPermissionDeniedGetGrantErrorResponse(v GrantPermissionDenied) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetInternal sets GetGrantErrorResponse to Internal.
-func (s *GetGrantErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalGetGrantErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetGrantErrorResponse is Internal.
-func (s GetGrantErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetGrantErrorResponse returns new GetGrantErrorResponse from Internal.
-func NewInternalGetGrantErrorResponse(v Internal) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets GetGrantErrorResponse to NotImplemented.
-func (s *GetGrantErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetGrantErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetGrantErrorResponse is NotImplemented.
-func (s GetGrantErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetGrantErrorResponse returns new GetGrantErrorResponse from NotImplemented.
-func NewNotImplementedGetGrantErrorResponse(v NotImplemented) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetReqInvalid sets GetGrantErrorResponse to ReqInvalid.
-func (s *GetGrantErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetGrantErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetGrantErrorResponse is ReqInvalid.
-func (s GetGrantErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetGrantErrorResponse returns new GetGrantErrorResponse from ReqInvalid.
-func NewReqInvalidGetGrantErrorResponse(v ReqInvalid) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUnavailable sets GetGrantErrorResponse to Unavailable.
-func (s *GetGrantErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetGrantErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetGrantErrorResponse is Unavailable.
-func (s GetGrantErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetGrantErrorResponse returns new GetGrantErrorResponse from Unavailable.
-func NewUnavailableGetGrantErrorResponse(v Unavailable) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// SetUserPermissionDenied sets GetGrantErrorResponse to UserPermissionDenied.
-func (s *GetGrantErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedGetGrantErrorResponse
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetGrantErrorResponse is UserPermissionDenied.
-func (s GetGrantErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedGetGrantErrorResponse returns new GetGrantErrorResponse from UserPermissionDenied.
-func NewUserPermissionDeniedGetGrantErrorResponse(v UserPermissionDenied) GetGrantErrorResponse {
-	var s GetGrantErrorResponse
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-// GetGrantErrorResponseStatusCode wraps GetGrantErrorResponse with StatusCode.
-type GetGrantErrorResponseStatusCode struct {
-	StatusCode int
-	Response   GetGrantErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *GetGrantErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *GetGrantErrorResponseStatusCode) GetResponse() GetGrantErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *GetGrantErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *GetGrantErrorResponseStatusCode) SetResponse(val GetGrantErrorResponse) {
-	s.Response = val
-}
-
-func (*GetGrantErrorResponseStatusCode) getGrantRes() {}
-
-type GetGrantForbidden ErrorDetails
-
-func (*GetGrantForbidden) getGrantRes() {}
-
-type GetGrantNotFound ErrorDetails
-
-func (*GetGrantNotFound) getGrantRes() {}
-
-type GetGrantUnauthorized ErrorDetails
-
-func (*GetGrantUnauthorized) getGrantRes() {}
 
 // GetIdpErrorResponse represents sum type.
 type GetIdpErrorResponse struct {
@@ -46425,33 +45714,45 @@ func NewUnavailableGetIdpErrorResponse(v Unavailable) GetIdpErrorResponse {
 	return s
 }
 
-// GetIdpErrorResponseStatusCode wraps GetIdpErrorResponse with StatusCode.
-type GetIdpErrorResponseStatusCode struct {
+// GetIdpErrorResponseStatusCodeWithHeaders wraps GetIdpErrorResponse with status code and response headers.
+type GetIdpErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetIdpErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetIdpErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetIdpErrorResponseStatusCode) GetResponse() GetIdpErrorResponse {
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) GetResponse() GetIdpErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetIdpErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetIdpErrorResponseStatusCode) SetResponse(val GetIdpErrorResponse) {
+func (s *GetIdpErrorResponseStatusCodeWithHeaders) SetResponse(val GetIdpErrorResponse) {
 	s.Response = val
 }
 
-func (*GetIdpErrorResponseStatusCode) getIdpRes() {}
+func (*GetIdpErrorResponseStatusCodeWithHeaders) getIdpRes()         {}
+func (*GetIdpErrorResponseStatusCodeWithHeaders) getPlatformIdpRes() {}
 
 type GetIdpForbidden ErrorDetails
 
@@ -46698,33 +45999,45 @@ func NewUnavailableGetIdpRevisionErrorResponse(v Unavailable) GetIdpRevisionErro
 	return s
 }
 
-// GetIdpRevisionErrorResponseStatusCode wraps GetIdpRevisionErrorResponse with StatusCode.
-type GetIdpRevisionErrorResponseStatusCode struct {
+// GetIdpRevisionErrorResponseStatusCodeWithHeaders wraps GetIdpRevisionErrorResponse with status code and response headers.
+type GetIdpRevisionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetIdpRevisionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetIdpRevisionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetIdpRevisionErrorResponseStatusCode) GetResponse() GetIdpRevisionErrorResponse {
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) GetResponse() GetIdpRevisionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetIdpRevisionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetIdpRevisionErrorResponseStatusCode) SetResponse(val GetIdpRevisionErrorResponse) {
+func (s *GetIdpRevisionErrorResponseStatusCodeWithHeaders) SetResponse(val GetIdpRevisionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetIdpRevisionErrorResponseStatusCode) getIdpRevisionRes() {}
+func (*GetIdpRevisionErrorResponseStatusCodeWithHeaders) getIdpRevisionRes()         {}
+func (*GetIdpRevisionErrorResponseStatusCodeWithHeaders) getPlatformIdpRevisionRes() {}
 
 type GetIdpRevisionForbidden ErrorDetails
 
@@ -46979,33 +46292,45 @@ func NewUnavailableGetInvitationErrorResponse(v Unavailable) GetInvitationErrorR
 	return s
 }
 
-// GetInvitationErrorResponseStatusCode wraps GetInvitationErrorResponse with StatusCode.
-type GetInvitationErrorResponseStatusCode struct {
+// GetInvitationErrorResponseStatusCodeWithHeaders wraps GetInvitationErrorResponse with status code and response headers.
+type GetInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetInvitationErrorResponseStatusCode) GetResponse() GetInvitationErrorResponse {
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) GetResponse() GetInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetInvitationErrorResponseStatusCode) SetResponse(val GetInvitationErrorResponse) {
+func (s *GetInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val GetInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*GetInvitationErrorResponseStatusCode) getInvitationRes() {}
+func (*GetInvitationErrorResponseStatusCodeWithHeaders) getInvitationRes()         {}
+func (*GetInvitationErrorResponseStatusCodeWithHeaders) getPlatformInvitationRes() {}
 
 type GetInvitationForbidden ErrorDetails
 
@@ -47084,33 +46409,44 @@ func NewReqInvalidGetLiveErrorResponse(v ReqInvalid) GetLiveErrorResponse {
 	return s
 }
 
-// GetLiveErrorResponseStatusCode wraps GetLiveErrorResponse with StatusCode.
-type GetLiveErrorResponseStatusCode struct {
+// GetLiveErrorResponseStatusCodeWithHeaders wraps GetLiveErrorResponse with status code and response headers.
+type GetLiveErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetLiveErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetLiveErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetLiveErrorResponseStatusCode) GetResponse() GetLiveErrorResponse {
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) GetResponse() GetLiveErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetLiveErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetLiveErrorResponseStatusCode) SetResponse(val GetLiveErrorResponse) {
+func (s *GetLiveErrorResponseStatusCodeWithHeaders) SetResponse(val GetLiveErrorResponse) {
 	s.Response = val
 }
 
-func (*GetLiveErrorResponseStatusCode) getLiveRes() {}
+func (*GetLiveErrorResponseStatusCodeWithHeaders) getLiveRes() {}
 
 type GetLiveOK struct {
 	Data io.Reader
@@ -47365,34 +46701,45 @@ func NewUserNotFoundGetMyPasswordStateErrorResponse(v UserNotFound) GetMyPasswor
 	return s
 }
 
-// GetMyPasswordStateErrorResponseStatusCode wraps GetMyPasswordStateErrorResponse with StatusCode.
-type GetMyPasswordStateErrorResponseStatusCode struct {
+// GetMyPasswordStateErrorResponseStatusCodeWithHeaders wraps GetMyPasswordStateErrorResponse with status code and response headers.
+type GetMyPasswordStateErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetMyPasswordStateErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetMyPasswordStateErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetMyPasswordStateErrorResponseStatusCode) GetResponse() GetMyPasswordStateErrorResponse {
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) GetResponse() GetMyPasswordStateErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetMyPasswordStateErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetMyPasswordStateErrorResponseStatusCode) SetResponse(val GetMyPasswordStateErrorResponse) {
+func (s *GetMyPasswordStateErrorResponseStatusCodeWithHeaders) SetResponse(val GetMyPasswordStateErrorResponse) {
 	s.Response = val
 }
 
-func (*GetMyPasswordStateErrorResponseStatusCode) getMyPasswordStateRes()         {}
-func (*GetMyPasswordStateErrorResponseStatusCode) getMyPlatformPasswordStateRes() {}
+func (*GetMyPasswordStateErrorResponseStatusCodeWithHeaders) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateErrorResponseStatusCodeWithHeaders) getMyPlatformPasswordStateRes() {}
 
 type GetMyPlatformUserForbidden ErrorDetails
 
@@ -47611,34 +46958,45 @@ func NewUnavailableGetMySessionCsrfTokenErrorResponse(v Unavailable) GetMySessio
 	return s
 }
 
-// GetMySessionCsrfTokenErrorResponseStatusCode wraps GetMySessionCsrfTokenErrorResponse with StatusCode.
-type GetMySessionCsrfTokenErrorResponseStatusCode struct {
+// GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders wraps GetMySessionCsrfTokenErrorResponse with status code and response headers.
+type GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetMySessionCsrfTokenErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetMySessionCsrfTokenErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetMySessionCsrfTokenErrorResponseStatusCode) GetResponse() GetMySessionCsrfTokenErrorResponse {
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) GetResponse() GetMySessionCsrfTokenErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetMySessionCsrfTokenErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetMySessionCsrfTokenErrorResponseStatusCode) SetResponse(val GetMySessionCsrfTokenErrorResponse) {
+func (s *GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) SetResponse(val GetMySessionCsrfTokenErrorResponse) {
 	s.Response = val
 }
 
-func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMyPlatformSessionCsrfTokenRes() {}
-func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMySessionCsrfTokenRes()         {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCodeWithHeaders) getMySessionCsrfTokenRes()         {}
 
 // GetMySessionErrorResponse represents sum type.
 type GetMySessionErrorResponse struct {
@@ -47849,34 +47207,45 @@ func NewUnavailableGetMySessionErrorResponse(v Unavailable) GetMySessionErrorRes
 	return s
 }
 
-// GetMySessionErrorResponseStatusCode wraps GetMySessionErrorResponse with StatusCode.
-type GetMySessionErrorResponseStatusCode struct {
+// GetMySessionErrorResponseStatusCodeWithHeaders wraps GetMySessionErrorResponse with status code and response headers.
+type GetMySessionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetMySessionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetMySessionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetMySessionErrorResponseStatusCode) GetResponse() GetMySessionErrorResponse {
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) GetResponse() GetMySessionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetMySessionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetMySessionErrorResponseStatusCode) SetResponse(val GetMySessionErrorResponse) {
+func (s *GetMySessionErrorResponseStatusCodeWithHeaders) SetResponse(val GetMySessionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetMySessionErrorResponseStatusCode) getMyPlatformSessionRes() {}
-func (*GetMySessionErrorResponseStatusCode) getMySessionRes()         {}
+func (*GetMySessionErrorResponseStatusCodeWithHeaders) getMyPlatformSessionRes() {}
+func (*GetMySessionErrorResponseStatusCodeWithHeaders) getMySessionRes()         {}
 
 // GetMyUserErrorResponse represents sum type.
 type GetMyUserErrorResponse struct {
@@ -48113,34 +47482,45 @@ func NewUserNotFoundGetMyUserErrorResponse(v UserNotFound) GetMyUserErrorRespons
 	return s
 }
 
-// GetMyUserErrorResponseStatusCode wraps GetMyUserErrorResponse with StatusCode.
-type GetMyUserErrorResponseStatusCode struct {
+// GetMyUserErrorResponseStatusCodeWithHeaders wraps GetMyUserErrorResponse with status code and response headers.
+type GetMyUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetMyUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetMyUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetMyUserErrorResponseStatusCode) GetResponse() GetMyUserErrorResponse {
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) GetResponse() GetMyUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetMyUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetMyUserErrorResponseStatusCode) SetResponse(val GetMyUserErrorResponse) {
+func (s *GetMyUserErrorResponseStatusCodeWithHeaders) SetResponse(val GetMyUserErrorResponse) {
 	s.Response = val
 }
 
-func (*GetMyUserErrorResponseStatusCode) getMyPlatformUserRes() {}
-func (*GetMyUserErrorResponseStatusCode) getMyUserRes()         {}
+func (*GetMyUserErrorResponseStatusCodeWithHeaders) getMyPlatformUserRes() {}
+func (*GetMyUserErrorResponseStatusCodeWithHeaders) getMyUserRes()         {}
 
 type GetMyUserForbidden ErrorDetails
 
@@ -48383,34 +47763,45 @@ func NewUserNotFoundGetMyUserSchemaErrorResponse(v UserNotFound) GetMyUserSchema
 	return s
 }
 
-// GetMyUserSchemaErrorResponseStatusCode wraps GetMyUserSchemaErrorResponse with StatusCode.
-type GetMyUserSchemaErrorResponseStatusCode struct {
+// GetMyUserSchemaErrorResponseStatusCodeWithHeaders wraps GetMyUserSchemaErrorResponse with status code and response headers.
+type GetMyUserSchemaErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetMyUserSchemaErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetMyUserSchemaErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetMyUserSchemaErrorResponseStatusCode) GetResponse() GetMyUserSchemaErrorResponse {
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) GetResponse() GetMyUserSchemaErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetMyUserSchemaErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetMyUserSchemaErrorResponseStatusCode) SetResponse(val GetMyUserSchemaErrorResponse) {
+func (s *GetMyUserSchemaErrorResponseStatusCodeWithHeaders) SetResponse(val GetMyUserSchemaErrorResponse) {
 	s.Response = val
 }
 
-func (*GetMyUserSchemaErrorResponseStatusCode) getMyPlatformUserSchemaRes() {}
-func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes()         {}
+func (*GetMyUserSchemaErrorResponseStatusCodeWithHeaders) getMyPlatformUserSchemaRes() {}
+func (*GetMyUserSchemaErrorResponseStatusCodeWithHeaders) getMyUserSchemaRes()         {}
 
 type GetMyUserUnauthorized ErrorDetails
 
@@ -48653,33 +48044,145 @@ func NewUnavailableGetOAuthSettingsErrorResponse(v Unavailable) GetOAuthSettings
 	return s
 }
 
-// GetOAuthSettingsErrorResponseStatusCode wraps GetOAuthSettingsErrorResponse with StatusCode.
-type GetOAuthSettingsErrorResponseStatusCode struct {
+// GetOAuthSettingsErrorResponseStatusCodeWithHeaders wraps GetOAuthSettingsErrorResponse with status code and response headers.
+type GetOAuthSettingsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetOAuthSettingsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetOAuthSettingsErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetOAuthSettingsErrorResponseStatusCode) GetResponse() GetOAuthSettingsErrorResponse {
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) GetResponse() GetOAuthSettingsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetOAuthSettingsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetOAuthSettingsErrorResponseStatusCode) SetResponse(val GetOAuthSettingsErrorResponse) {
+func (s *GetOAuthSettingsErrorResponseStatusCodeWithHeaders) SetResponse(val GetOAuthSettingsErrorResponse) {
 	s.Response = val
 }
 
-func (*GetOAuthSettingsErrorResponseStatusCode) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsErrorResponseStatusCodeWithHeaders) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsErrorResponseStatusCodeWithHeaders) getPlatformOAuthSettingsRes() {}
+
+type GetPlatformApplicationForbidden ErrorDetails
+
+func (*GetPlatformApplicationForbidden) getPlatformApplicationRes() {}
+
+type GetPlatformApplicationNotFound ErrorDetails
+
+func (*GetPlatformApplicationNotFound) getPlatformApplicationRes() {}
+
+type GetPlatformApplicationRevisionForbidden ErrorDetails
+
+func (*GetPlatformApplicationRevisionForbidden) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationRevisionNotFound ErrorDetails
+
+func (*GetPlatformApplicationRevisionNotFound) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationRevisionUnauthorized ErrorDetails
+
+func (*GetPlatformApplicationRevisionUnauthorized) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationUnauthorized ErrorDetails
+
+func (*GetPlatformApplicationUnauthorized) getPlatformApplicationRes() {}
+
+type GetPlatformEventForbidden ErrorDetails
+
+func (*GetPlatformEventForbidden) getPlatformEventRes() {}
+
+type GetPlatformEventNotFound ErrorDetails
+
+func (*GetPlatformEventNotFound) getPlatformEventRes() {}
+
+type GetPlatformEventUnauthorized ErrorDetails
+
+func (*GetPlatformEventUnauthorized) getPlatformEventRes() {}
+
+type GetPlatformFlowStepConflict ErrorDetails
+
+func (*GetPlatformFlowStepConflict) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepGone ErrorDetails
+
+func (*GetPlatformFlowStepGone) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepNotFound ErrorDetails
+
+func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
+
+type GetPlatformIdpForbidden ErrorDetails
+
+func (*GetPlatformIdpForbidden) getPlatformIdpRes() {}
+
+type GetPlatformIdpNotFound ErrorDetails
+
+func (*GetPlatformIdpNotFound) getPlatformIdpRes() {}
+
+type GetPlatformIdpRevisionForbidden ErrorDetails
+
+func (*GetPlatformIdpRevisionForbidden) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpRevisionNotFound ErrorDetails
+
+func (*GetPlatformIdpRevisionNotFound) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpRevisionUnauthorized ErrorDetails
+
+func (*GetPlatformIdpRevisionUnauthorized) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpUnauthorized ErrorDetails
+
+func (*GetPlatformIdpUnauthorized) getPlatformIdpRes() {}
+
+type GetPlatformInvitationForbidden ErrorDetails
+
+func (*GetPlatformInvitationForbidden) getPlatformInvitationRes() {}
+
+type GetPlatformInvitationNotFound ErrorDetails
+
+func (*GetPlatformInvitationNotFound) getPlatformInvitationRes() {}
+
+type GetPlatformInvitationUnauthorized ErrorDetails
+
+func (*GetPlatformInvitationUnauthorized) getPlatformInvitationRes() {}
+
+type GetPlatformNotFound ErrorDetails
+
+func (*GetPlatformNotFound) getPlatformRes() {}
+
+type GetPlatformRoleAssignmentForbidden ErrorDetails
+
+func (*GetPlatformRoleAssignmentForbidden) getPlatformRoleAssignmentRes() {}
+
+type GetPlatformRoleAssignmentNotFound ErrorDetails
+
+func (*GetPlatformRoleAssignmentNotFound) getPlatformRoleAssignmentRes() {}
+
+type GetPlatformRoleAssignmentUnauthorized ErrorDetails
+
+func (*GetPlatformRoleAssignmentUnauthorized) getPlatformRoleAssignmentRes() {}
 
 type GetPlatformSessionForbidden ErrorDetails
 
@@ -48700,6 +48203,10 @@ func (*GetPlatformTeamNotFound) getPlatformTeamRes() {}
 type GetPlatformTeamUnauthorized ErrorDetails
 
 func (*GetPlatformTeamUnauthorized) getPlatformTeamRes() {}
+
+type GetPlatformUnauthorized ErrorDetails
+
+func (*GetPlatformUnauthorized) getPlatformRes() {}
 
 type GetPlatformUserNotFound ErrorDetails
 
@@ -48960,33 +48467,45 @@ func NewUnavailableGetPolicyErrorResponse(v Unavailable) GetPolicyErrorResponse 
 	return s
 }
 
-// GetPolicyErrorResponseStatusCode wraps GetPolicyErrorResponse with StatusCode.
-type GetPolicyErrorResponseStatusCode struct {
+// GetPolicyErrorResponseStatusCodeWithHeaders wraps GetPolicyErrorResponse with status code and response headers.
+type GetPolicyErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetPolicyErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetPolicyErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetPolicyErrorResponseStatusCode) GetResponse() GetPolicyErrorResponse {
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) GetResponse() GetPolicyErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetPolicyErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetPolicyErrorResponseStatusCode) SetResponse(val GetPolicyErrorResponse) {
+func (s *GetPolicyErrorResponseStatusCodeWithHeaders) SetResponse(val GetPolicyErrorResponse) {
 	s.Response = val
 }
 
-func (*GetPolicyErrorResponseStatusCode) getPolicyRes() {}
+func (*GetPolicyErrorResponseStatusCodeWithHeaders) getPlatformPolicyRes() {}
+func (*GetPolicyErrorResponseStatusCodeWithHeaders) getPolicyRes()         {}
 
 // GetPolicyRevisionErrorResponse represents sum type.
 type GetPolicyRevisionErrorResponse struct {
@@ -49225,33 +48744,45 @@ func NewUnavailableGetPolicyRevisionErrorResponse(v Unavailable) GetPolicyRevisi
 	return s
 }
 
-// GetPolicyRevisionErrorResponseStatusCode wraps GetPolicyRevisionErrorResponse with StatusCode.
-type GetPolicyRevisionErrorResponseStatusCode struct {
+// GetPolicyRevisionErrorResponseStatusCodeWithHeaders wraps GetPolicyRevisionErrorResponse with status code and response headers.
+type GetPolicyRevisionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetPolicyRevisionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetPolicyRevisionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetPolicyRevisionErrorResponseStatusCode) GetResponse() GetPolicyRevisionErrorResponse {
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) GetResponse() GetPolicyRevisionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetPolicyRevisionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetPolicyRevisionErrorResponseStatusCode) SetResponse(val GetPolicyRevisionErrorResponse) {
+func (s *GetPolicyRevisionErrorResponseStatusCodeWithHeaders) SetResponse(val GetPolicyRevisionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetPolicyRevisionErrorResponseStatusCode) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionErrorResponseStatusCodeWithHeaders) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionErrorResponseStatusCodeWithHeaders) getPolicyRevisionRes()         {}
 
 // GetProjectClaimStatusErrorResponse represents sum type.
 type GetProjectClaimStatusErrorResponse struct {
@@ -49546,33 +49077,44 @@ func NewUnavailableGetProjectClaimStatusErrorResponse(v Unavailable) GetProjectC
 	return s
 }
 
-// GetProjectClaimStatusErrorResponseStatusCode wraps GetProjectClaimStatusErrorResponse with StatusCode.
-type GetProjectClaimStatusErrorResponseStatusCode struct {
+// GetProjectClaimStatusErrorResponseStatusCodeWithHeaders wraps GetProjectClaimStatusErrorResponse with status code and response headers.
+type GetProjectClaimStatusErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetProjectClaimStatusErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetProjectClaimStatusErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetProjectClaimStatusErrorResponseStatusCode) GetResponse() GetProjectClaimStatusErrorResponse {
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) GetResponse() GetProjectClaimStatusErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetProjectClaimStatusErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetProjectClaimStatusErrorResponseStatusCode) SetResponse(val GetProjectClaimStatusErrorResponse) {
+func (s *GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) SetResponse(val GetProjectClaimStatusErrorResponse) {
 	s.Response = val
 }
 
-func (*GetProjectClaimStatusErrorResponseStatusCode) getProjectClaimStatusRes() {}
+func (*GetProjectClaimStatusErrorResponseStatusCodeWithHeaders) getProjectClaimStatusRes() {}
 
 // GetProjectClaimStatusGone represents sum type.
 type GetProjectClaimStatusGone struct {
@@ -49754,33 +49296,44 @@ func NewReqInvalidGetProjectClaimWindowErrorResponse(v ReqInvalid) GetProjectCla
 	return s
 }
 
-// GetProjectClaimWindowErrorResponseStatusCode wraps GetProjectClaimWindowErrorResponse with StatusCode.
-type GetProjectClaimWindowErrorResponseStatusCode struct {
+// GetProjectClaimWindowErrorResponseStatusCodeWithHeaders wraps GetProjectClaimWindowErrorResponse with status code and response headers.
+type GetProjectClaimWindowErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetProjectClaimWindowErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetProjectClaimWindowErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetProjectClaimWindowErrorResponseStatusCode) GetResponse() GetProjectClaimWindowErrorResponse {
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) GetResponse() GetProjectClaimWindowErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetProjectClaimWindowErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetProjectClaimWindowErrorResponseStatusCode) SetResponse(val GetProjectClaimWindowErrorResponse) {
+func (s *GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) SetResponse(val GetProjectClaimWindowErrorResponse) {
 	s.Response = val
 }
 
-func (*GetProjectClaimWindowErrorResponseStatusCode) getProjectClaimWindowRes() {}
+func (*GetProjectClaimWindowErrorResponseStatusCodeWithHeaders) getProjectClaimWindowRes() {}
 
 type GetProjectClaimWindowNotFound ErrorDetails
 
@@ -49798,6 +49351,7 @@ type GetProjectErrorResponse struct {
 	AuthUnauthorized      AuthUnauthorized
 	Internal              Internal
 	NotImplemented        NotImplemented
+	ProjCellForbidden     ProjCellForbidden
 	ProjNotFound          ProjNotFound
 	ProjPermissionDenied  ProjPermissionDenied
 	ReqInvalid            ReqInvalid
@@ -49813,6 +49367,7 @@ const (
 	AuthUnauthorizedGetProjectErrorResponse      GetProjectErrorResponseType = "auth.unauthorized"
 	InternalGetProjectErrorResponse              GetProjectErrorResponseType = "internal"
 	NotImplementedGetProjectErrorResponse        GetProjectErrorResponseType = "not_implemented"
+	ProjCellForbiddenGetProjectErrorResponse     GetProjectErrorResponseType = "proj.cell_forbidden"
 	ProjNotFoundGetProjectErrorResponse          GetProjectErrorResponseType = "proj.not_found"
 	ProjPermissionDeniedGetProjectErrorResponse  GetProjectErrorResponseType = "proj.permission_denied"
 	ReqInvalidGetProjectErrorResponse            GetProjectErrorResponseType = "req.invalid"
@@ -49835,6 +49390,11 @@ func (s GetProjectErrorResponse) IsInternal() bool { return s.Type == InternalGe
 // IsNotImplemented reports whether GetProjectErrorResponse is NotImplemented.
 func (s GetProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedGetProjectErrorResponse
+}
+
+// IsProjCellForbidden reports whether GetProjectErrorResponse is ProjCellForbidden.
+func (s GetProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenGetProjectErrorResponse
 }
 
 // IsProjNotFound reports whether GetProjectErrorResponse is ProjNotFound.
@@ -49941,6 +49501,27 @@ func NewNotImplementedGetProjectErrorResponse(v NotImplemented) GetProjectErrorR
 	return s
 }
 
+// SetProjCellForbidden sets GetProjectErrorResponse to ProjCellForbidden.
+func (s *GetProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenGetProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if GetProjectErrorResponse is ProjCellForbidden.
+func (s GetProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenGetProjectErrorResponse returns new GetProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenGetProjectErrorResponse(v ProjCellForbidden) GetProjectErrorResponse {
+	var s GetProjectErrorResponse
+	s.SetProjCellForbidden(v)
+	return s
+}
+
 // SetProjNotFound sets GetProjectErrorResponse to ProjNotFound.
 func (s *GetProjectErrorResponse) SetProjNotFound(v ProjNotFound) {
 	s.Type = ProjNotFoundGetProjectErrorResponse
@@ -50025,33 +49606,45 @@ func NewUnavailableGetProjectErrorResponse(v Unavailable) GetProjectErrorRespons
 	return s
 }
 
-// GetProjectErrorResponseStatusCode wraps GetProjectErrorResponse with StatusCode.
-type GetProjectErrorResponseStatusCode struct {
+// GetProjectErrorResponseStatusCodeWithHeaders wraps GetProjectErrorResponse with status code and response headers.
+type GetProjectErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetProjectErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetProjectErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetProjectErrorResponseStatusCode) GetResponse() GetProjectErrorResponse {
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) GetResponse() GetProjectErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetProjectErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetProjectErrorResponseStatusCode) SetResponse(val GetProjectErrorResponse) {
+func (s *GetProjectErrorResponseStatusCodeWithHeaders) SetResponse(val GetProjectErrorResponse) {
 	s.Response = val
 }
 
-func (*GetProjectErrorResponseStatusCode) getProjectRes() {}
+func (*GetProjectErrorResponseStatusCodeWithHeaders) getPlatformRes() {}
+func (*GetProjectErrorResponseStatusCodeWithHeaders) getProjectRes()  {}
 
 type GetProjectNotFound ErrorDetails
 
@@ -50126,33 +49719,44 @@ func NewReqInvalidGetReadyErrorResponse(v ReqInvalid) GetReadyErrorResponse {
 	return s
 }
 
-// GetReadyErrorResponseStatusCode wraps GetReadyErrorResponse with StatusCode.
-type GetReadyErrorResponseStatusCode struct {
+// GetReadyErrorResponseStatusCodeWithHeaders wraps GetReadyErrorResponse with status code and response headers.
+type GetReadyErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetReadyErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetReadyErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetReadyErrorResponseStatusCode) GetResponse() GetReadyErrorResponse {
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) GetResponse() GetReadyErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetReadyErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetReadyErrorResponseStatusCode) SetResponse(val GetReadyErrorResponse) {
+func (s *GetReadyErrorResponseStatusCodeWithHeaders) SetResponse(val GetReadyErrorResponse) {
 	s.Response = val
 }
 
-func (*GetReadyErrorResponseStatusCode) getReadyRes() {}
+func (*GetReadyErrorResponseStatusCodeWithHeaders) getReadyRes() {}
 
 type GetReadyOK struct {
 	Data io.Reader
@@ -50421,33 +50025,45 @@ func NewUnavailableGetReleaseErrorResponse(v Unavailable) GetReleaseErrorRespons
 	return s
 }
 
-// GetReleaseErrorResponseStatusCode wraps GetReleaseErrorResponse with StatusCode.
-type GetReleaseErrorResponseStatusCode struct {
+// GetReleaseErrorResponseStatusCodeWithHeaders wraps GetReleaseErrorResponse with status code and response headers.
+type GetReleaseErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetReleaseErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetReleaseErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetReleaseErrorResponseStatusCode) GetResponse() GetReleaseErrorResponse {
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) GetResponse() GetReleaseErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetReleaseErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetReleaseErrorResponseStatusCode) SetResponse(val GetReleaseErrorResponse) {
+func (s *GetReleaseErrorResponseStatusCodeWithHeaders) SetResponse(val GetReleaseErrorResponse) {
 	s.Response = val
 }
 
-func (*GetReleaseErrorResponseStatusCode) getReleaseRes() {}
+func (*GetReleaseErrorResponseStatusCodeWithHeaders) getPlatformReleaseRes() {}
+func (*GetReleaseErrorResponseStatusCodeWithHeaders) getReleaseRes()         {}
 
 // GetResidenciesErrorResponse represents sum type.
 type GetResidenciesErrorResponse struct {
@@ -50518,33 +50134,361 @@ func NewReqInvalidGetResidenciesErrorResponse(v ReqInvalid) GetResidenciesErrorR
 	return s
 }
 
-// GetResidenciesErrorResponseStatusCode wraps GetResidenciesErrorResponse with StatusCode.
-type GetResidenciesErrorResponseStatusCode struct {
+// GetResidenciesErrorResponseStatusCodeWithHeaders wraps GetResidenciesErrorResponse with status code and response headers.
+type GetResidenciesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetResidenciesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetResidenciesErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetResidenciesErrorResponseStatusCode) GetResponse() GetResidenciesErrorResponse {
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) GetResponse() GetResidenciesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetResidenciesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetResidenciesErrorResponseStatusCode) SetResponse(val GetResidenciesErrorResponse) {
+func (s *GetResidenciesErrorResponseStatusCodeWithHeaders) SetResponse(val GetResidenciesErrorResponse) {
 	s.Response = val
 }
 
-func (*GetResidenciesErrorResponseStatusCode) getResidenciesRes() {}
+func (*GetResidenciesErrorResponseStatusCodeWithHeaders) getResidenciesRes() {}
+
+// GetRoleAssignmentErrorResponse represents sum type.
+type GetRoleAssignmentErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           GetRoleAssignmentErrorResponseType
+	AuthScopeInsufficient          AuthScopeInsufficient
+	AuthUnauthorized               AuthUnauthorized
+	Internal                       Internal
+	NotImplemented                 NotImplemented
+	ReqInvalid                     ReqInvalid
+	RoleAssignmentNotFound         RoleAssignmentNotFound
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	Unavailable                    Unavailable
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// GetRoleAssignmentErrorResponseType is oneOf type of GetRoleAssignmentErrorResponse.
+type GetRoleAssignmentErrorResponseType string
+
+// Possible values for GetRoleAssignmentErrorResponseType.
+const (
+	AuthScopeInsufficientGetRoleAssignmentErrorResponse          GetRoleAssignmentErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetRoleAssignmentErrorResponse               GetRoleAssignmentErrorResponseType = "auth.unauthorized"
+	InternalGetRoleAssignmentErrorResponse                       GetRoleAssignmentErrorResponseType = "internal"
+	NotImplementedGetRoleAssignmentErrorResponse                 GetRoleAssignmentErrorResponseType = "not_implemented"
+	ReqInvalidGetRoleAssignmentErrorResponse                     GetRoleAssignmentErrorResponseType = "req.invalid"
+	RoleAssignmentNotFoundGetRoleAssignmentErrorResponse         GetRoleAssignmentErrorResponseType = "role_assignment.not_found"
+	RoleAssignmentPermissionDeniedGetRoleAssignmentErrorResponse GetRoleAssignmentErrorResponseType = "role_assignment.permission_denied"
+	UnavailableGetRoleAssignmentErrorResponse                    GetRoleAssignmentErrorResponseType = "unavailable"
+	UserPermissionDeniedGetRoleAssignmentErrorResponse           GetRoleAssignmentErrorResponseType = "user.permission_denied"
+)
+
+// IsAuthScopeInsufficient reports whether GetRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s GetRoleAssignmentErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetRoleAssignmentErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s GetRoleAssignmentErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetRoleAssignmentErrorResponse
+}
+
+// IsInternal reports whether GetRoleAssignmentErrorResponse is Internal.
+func (s GetRoleAssignmentErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetRoleAssignmentErrorResponse
+}
+
+// IsNotImplemented reports whether GetRoleAssignmentErrorResponse is NotImplemented.
+func (s GetRoleAssignmentErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetRoleAssignmentErrorResponse
+}
+
+// IsReqInvalid reports whether GetRoleAssignmentErrorResponse is ReqInvalid.
+func (s GetRoleAssignmentErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentNotFound reports whether GetRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s GetRoleAssignmentErrorResponse) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundGetRoleAssignmentErrorResponse
+}
+
+// IsRoleAssignmentPermissionDenied reports whether GetRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentErrorResponse) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedGetRoleAssignmentErrorResponse
+}
+
+// IsUnavailable reports whether GetRoleAssignmentErrorResponse is Unavailable.
+func (s GetRoleAssignmentErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetRoleAssignmentErrorResponse
+}
+
+// IsUserPermissionDenied reports whether GetRoleAssignmentErrorResponse is UserPermissionDenied.
+func (s GetRoleAssignmentErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedGetRoleAssignmentErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetRoleAssignmentErrorResponse to AuthScopeInsufficient.
+func (s *GetRoleAssignmentErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetRoleAssignmentErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetRoleAssignmentErrorResponse is AuthScopeInsufficient.
+func (s GetRoleAssignmentErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetRoleAssignmentErrorResponse(v AuthScopeInsufficient) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetRoleAssignmentErrorResponse to AuthUnauthorized.
+func (s *GetRoleAssignmentErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetRoleAssignmentErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetRoleAssignmentErrorResponse is AuthUnauthorized.
+func (s GetRoleAssignmentErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetRoleAssignmentErrorResponse(v AuthUnauthorized) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets GetRoleAssignmentErrorResponse to Internal.
+func (s *GetRoleAssignmentErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetRoleAssignmentErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetRoleAssignmentErrorResponse is Internal.
+func (s GetRoleAssignmentErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from Internal.
+func NewInternalGetRoleAssignmentErrorResponse(v Internal) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetRoleAssignmentErrorResponse to NotImplemented.
+func (s *GetRoleAssignmentErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetRoleAssignmentErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetRoleAssignmentErrorResponse is NotImplemented.
+func (s GetRoleAssignmentErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from NotImplemented.
+func NewNotImplementedGetRoleAssignmentErrorResponse(v NotImplemented) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetRoleAssignmentErrorResponse to ReqInvalid.
+func (s *GetRoleAssignmentErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetRoleAssignmentErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetRoleAssignmentErrorResponse is ReqInvalid.
+func (s GetRoleAssignmentErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from ReqInvalid.
+func NewReqInvalidGetRoleAssignmentErrorResponse(v ReqInvalid) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentNotFound sets GetRoleAssignmentErrorResponse to RoleAssignmentNotFound.
+func (s *GetRoleAssignmentErrorResponse) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundGetRoleAssignmentErrorResponse
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if GetRoleAssignmentErrorResponse is RoleAssignmentNotFound.
+func (s GetRoleAssignmentErrorResponse) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundGetRoleAssignmentErrorResponse(v RoleAssignmentNotFound) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets GetRoleAssignmentErrorResponse to RoleAssignmentPermissionDenied.
+func (s *GetRoleAssignmentErrorResponse) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedGetRoleAssignmentErrorResponse
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if GetRoleAssignmentErrorResponse is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentErrorResponse) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedGetRoleAssignmentErrorResponse(v RoleAssignmentPermissionDenied) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUnavailable sets GetRoleAssignmentErrorResponse to Unavailable.
+func (s *GetRoleAssignmentErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetRoleAssignmentErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetRoleAssignmentErrorResponse is Unavailable.
+func (s GetRoleAssignmentErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from Unavailable.
+func NewUnavailableGetRoleAssignmentErrorResponse(v Unavailable) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserPermissionDenied sets GetRoleAssignmentErrorResponse to UserPermissionDenied.
+func (s *GetRoleAssignmentErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedGetRoleAssignmentErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetRoleAssignmentErrorResponse is UserPermissionDenied.
+func (s GetRoleAssignmentErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedGetRoleAssignmentErrorResponse returns new GetRoleAssignmentErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedGetRoleAssignmentErrorResponse(v UserPermissionDenied) GetRoleAssignmentErrorResponse {
+	var s GetRoleAssignmentErrorResponse
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// GetRoleAssignmentErrorResponseStatusCodeWithHeaders wraps GetRoleAssignmentErrorResponse with status code and response headers.
+type GetRoleAssignmentErrorResponseStatusCodeWithHeaders struct {
+	StatusCode int
+	RetryAfter OptInt
+	Response   GetRoleAssignmentErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) GetResponse() GetRoleAssignmentErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetRoleAssignmentErrorResponseStatusCodeWithHeaders) SetResponse(val GetRoleAssignmentErrorResponse) {
+	s.Response = val
+}
+
+func (*GetRoleAssignmentErrorResponseStatusCodeWithHeaders) getPlatformRoleAssignmentRes() {}
+func (*GetRoleAssignmentErrorResponseStatusCodeWithHeaders) getRoleAssignmentRes()         {}
+
+type GetRoleAssignmentForbidden ErrorDetails
+
+func (*GetRoleAssignmentForbidden) getRoleAssignmentRes() {}
+
+type GetRoleAssignmentNotFound ErrorDetails
+
+func (*GetRoleAssignmentNotFound) getRoleAssignmentRes() {}
+
+type GetRoleAssignmentUnauthorized ErrorDetails
+
+func (*GetRoleAssignmentUnauthorized) getRoleAssignmentRes() {}
 
 // GetSchemaErrorResponse represents sum type.
 type GetSchemaErrorResponse struct {
@@ -50781,33 +50725,45 @@ func NewUnavailableGetSchemaErrorResponse(v Unavailable) GetSchemaErrorResponse 
 	return s
 }
 
-// GetSchemaErrorResponseStatusCode wraps GetSchemaErrorResponse with StatusCode.
-type GetSchemaErrorResponseStatusCode struct {
+// GetSchemaErrorResponseStatusCodeWithHeaders wraps GetSchemaErrorResponse with status code and response headers.
+type GetSchemaErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetSchemaErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetSchemaErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetSchemaErrorResponseStatusCode) GetResponse() GetSchemaErrorResponse {
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) GetResponse() GetSchemaErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetSchemaErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetSchemaErrorResponseStatusCode) SetResponse(val GetSchemaErrorResponse) {
+func (s *GetSchemaErrorResponseStatusCodeWithHeaders) SetResponse(val GetSchemaErrorResponse) {
 	s.Response = val
 }
 
-func (*GetSchemaErrorResponseStatusCode) getSchemaRes() {}
+func (*GetSchemaErrorResponseStatusCodeWithHeaders) getPlatformSchemaRes() {}
+func (*GetSchemaErrorResponseStatusCodeWithHeaders) getSchemaRes()         {}
 
 // GetSessionErrorResponse represents sum type.
 type GetSessionErrorResponse struct {
@@ -51044,34 +51000,45 @@ func NewUnavailableGetSessionErrorResponse(v Unavailable) GetSessionErrorRespons
 	return s
 }
 
-// GetSessionErrorResponseStatusCode wraps GetSessionErrorResponse with StatusCode.
-type GetSessionErrorResponseStatusCode struct {
+// GetSessionErrorResponseStatusCodeWithHeaders wraps GetSessionErrorResponse with status code and response headers.
+type GetSessionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetSessionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetSessionErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetSessionErrorResponseStatusCode) GetResponse() GetSessionErrorResponse {
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) GetResponse() GetSessionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetSessionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetSessionErrorResponseStatusCode) SetResponse(val GetSessionErrorResponse) {
+func (s *GetSessionErrorResponseStatusCodeWithHeaders) SetResponse(val GetSessionErrorResponse) {
 	s.Response = val
 }
 
-func (*GetSessionErrorResponseStatusCode) getPlatformSessionRes() {}
-func (*GetSessionErrorResponseStatusCode) getSessionRes()         {}
+func (*GetSessionErrorResponseStatusCodeWithHeaders) getPlatformSessionRes() {}
+func (*GetSessionErrorResponseStatusCodeWithHeaders) getSessionRes()         {}
 
 type GetSessionForbidden ErrorDetails
 
@@ -51316,34 +51283,45 @@ func NewUnavailableGetTeamErrorResponse(v Unavailable) GetTeamErrorResponse {
 	return s
 }
 
-// GetTeamErrorResponseStatusCode wraps GetTeamErrorResponse with StatusCode.
-type GetTeamErrorResponseStatusCode struct {
+// GetTeamErrorResponseStatusCodeWithHeaders wraps GetTeamErrorResponse with status code and response headers.
+type GetTeamErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetTeamErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetTeamErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetTeamErrorResponseStatusCode) GetResponse() GetTeamErrorResponse {
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) GetResponse() GetTeamErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetTeamErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetTeamErrorResponseStatusCode) SetResponse(val GetTeamErrorResponse) {
+func (s *GetTeamErrorResponseStatusCodeWithHeaders) SetResponse(val GetTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*GetTeamErrorResponseStatusCode) getPlatformTeamRes() {}
-func (*GetTeamErrorResponseStatusCode) getTeamRes()         {}
+func (*GetTeamErrorResponseStatusCodeWithHeaders) getPlatformTeamRes() {}
+func (*GetTeamErrorResponseStatusCodeWithHeaders) getTeamRes()         {}
 
 type GetTeamNotFound ErrorDetails
 
@@ -51584,34 +51562,45 @@ func NewUserPermissionDeniedGetUserErrorResponse(v UserPermissionDenied) GetUser
 	return s
 }
 
-// GetUserErrorResponseStatusCode wraps GetUserErrorResponse with StatusCode.
-type GetUserErrorResponseStatusCode struct {
+// GetUserErrorResponseStatusCodeWithHeaders wraps GetUserErrorResponse with status code and response headers.
+type GetUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetUserErrorResponseStatusCode) GetResponse() GetUserErrorResponse {
+func (s *GetUserErrorResponseStatusCodeWithHeaders) GetResponse() GetUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetUserErrorResponseStatusCode) SetResponse(val GetUserErrorResponse) {
+func (s *GetUserErrorResponseStatusCodeWithHeaders) SetResponse(val GetUserErrorResponse) {
 	s.Response = val
 }
 
-func (*GetUserErrorResponseStatusCode) getPlatformUserRes() {}
-func (*GetUserErrorResponseStatusCode) getUserRes()         {}
+func (*GetUserErrorResponseStatusCodeWithHeaders) getPlatformUserRes() {}
+func (*GetUserErrorResponseStatusCodeWithHeaders) getUserRes()         {}
 
 type GetUserNotFound ErrorDetails
 
@@ -51854,34 +51843,45 @@ func NewUserPermissionDeniedGetUserPasswordStateErrorResponse(v UserPermissionDe
 	return s
 }
 
-// GetUserPasswordStateErrorResponseStatusCode wraps GetUserPasswordStateErrorResponse with StatusCode.
-type GetUserPasswordStateErrorResponseStatusCode struct {
+// GetUserPasswordStateErrorResponseStatusCodeWithHeaders wraps GetUserPasswordStateErrorResponse with status code and response headers.
+type GetUserPasswordStateErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetUserPasswordStateErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetUserPasswordStateErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetUserPasswordStateErrorResponseStatusCode) GetResponse() GetUserPasswordStateErrorResponse {
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) GetResponse() GetUserPasswordStateErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetUserPasswordStateErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetUserPasswordStateErrorResponseStatusCode) SetResponse(val GetUserPasswordStateErrorResponse) {
+func (s *GetUserPasswordStateErrorResponseStatusCodeWithHeaders) SetResponse(val GetUserPasswordStateErrorResponse) {
 	s.Response = val
 }
 
-func (*GetUserPasswordStateErrorResponseStatusCode) getPlatformUserPasswordStateRes() {}
-func (*GetUserPasswordStateErrorResponseStatusCode) getUserPasswordStateRes()         {}
+func (*GetUserPasswordStateErrorResponseStatusCodeWithHeaders) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateErrorResponseStatusCodeWithHeaders) getUserPasswordStateRes()         {}
 
 type GetUserPasswordStateForbidden ErrorDetails
 
@@ -52140,877 +52140,45 @@ func NewVarPermissionDeniedGetVariableErrorResponse(v VarPermissionDenied) GetVa
 	return s
 }
 
-// GetVariableErrorResponseStatusCode wraps GetVariableErrorResponse with StatusCode.
-type GetVariableErrorResponseStatusCode struct {
+// GetVariableErrorResponseStatusCodeWithHeaders wraps GetVariableErrorResponse with status code and response headers.
+type GetVariableErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   GetVariableErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *GetVariableErrorResponseStatusCode) GetStatusCode() int {
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *GetVariableErrorResponseStatusCode) GetResponse() GetVariableErrorResponse {
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) GetResponse() GetVariableErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *GetVariableErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *GetVariableErrorResponseStatusCode) SetResponse(val GetVariableErrorResponse) {
+func (s *GetVariableErrorResponseStatusCodeWithHeaders) SetResponse(val GetVariableErrorResponse) {
 	s.Response = val
 }
 
-func (*GetVariableErrorResponseStatusCode) getVariableRes() {}
-
-// A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
-// `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
-// on the same object rather than a sibling.
-// Ref: #
-type Grant struct {
-	// Managed assignment id (`asgn_<opaque>`).
-	ID string `json:"id"`
-	// The project this grant is scoped to.
-	ProjectID string `json:"project_id"`
-	// The type of object the role applies to. Always `project` for this API.
-	ObjectType GrantObjectType `json:"object_type"`
-	// The role on the project.
-	Relation GrantRelation `json:"relation"`
-	// When the grant was created.
-	CreatedAt time.Time `json:"created_at"`
-	// When the grant expires. Null when it does not expire. GET still returns expired unrevoked grants;
-	// authorization ignores them.
-	ExpiresAt OptNilDateTime `json:"expires_at"`
-	// Present on a user grant. Omit on a team grant. Always a user-ref (`user_id`); expand adds envelope
-	// fields on this same object.
-	User OptGrantUser `json:"user"`
-	// Present on a team grant. Omit on a user grant. Always a team-ref (`team_id`); expand adds envelope
-	// fields on this same object.
-	Team OptGrantTeam `json:"team"`
-}
-
-// GetID returns the value of ID.
-func (s *Grant) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *Grant) GetProjectID() string {
-	return s.ProjectID
-}
-
-// GetObjectType returns the value of ObjectType.
-func (s *Grant) GetObjectType() GrantObjectType {
-	return s.ObjectType
-}
-
-// GetRelation returns the value of Relation.
-func (s *Grant) GetRelation() GrantRelation {
-	return s.Relation
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Grant) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *Grant) GetExpiresAt() OptNilDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *Grant) GetUser() OptGrantUser {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *Grant) GetTeam() OptGrantTeam {
-	return s.Team
-}
-
-// SetID sets the value of ID.
-func (s *Grant) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *Grant) SetProjectID(val string) {
-	s.ProjectID = val
-}
-
-// SetObjectType sets the value of ObjectType.
-func (s *Grant) SetObjectType(val GrantObjectType) {
-	s.ObjectType = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *Grant) SetRelation(val GrantRelation) {
-	s.Relation = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Grant) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *Grant) SetExpiresAt(val OptNilDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *Grant) SetUser(val OptGrantUser) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *Grant) SetTeam(val OptGrantTeam) {
-	s.Team = val
-}
-
-func (*Grant) createGrantRes() {}
-func (*Grant) getGrantRes()    {}
-
-// Merged schema.
-// Ref: #
-type GrantAlreadyExists struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantAlreadyExistsDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantAlreadyExists) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantAlreadyExists) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantAlreadyExists) GetDetails() OptGrantAlreadyExistsDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantAlreadyExists) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantAlreadyExists) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantAlreadyExists) SetDetails(val OptGrantAlreadyExistsDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantAlreadyExistsDetails map[string]jx.Raw
-
-func (s *GrantAlreadyExistsDetails) init() GrantAlreadyExistsDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
-// there is no sibling `principal` object.
-//
-// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
-// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
-// be loaded, the object stays id-only — the same shape as not expanding.
-//
-// Expanding requires read on the whole of the principal's home project (the platform project when the
-// server has one), checked once per home project. A project secret of another project never has it,
-// and a session has it only with a grant that covers the whole of that project. A caller without it
-// gets 403 `user.permission_denied`; extras are never omitted silently. An access token issued for a
-// person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without
-// `expand`, every caller who may read the grants sees `user_id`, `identifier` and `display`, or the
-// team's `name`.
-// Ref: #
-type GrantExpand string
-
-const (
-	GrantExpandPrincipal GrantExpand = "principal"
-)
-
-// AllValues returns all GrantExpand values.
-func (GrantExpand) AllValues() []GrantExpand {
-	return []GrantExpand{
-		GrantExpandPrincipal,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantExpand) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantExpandPrincipal:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantExpand) UnmarshalText(data []byte) error {
-	switch GrantExpand(data) {
-	case GrantExpandPrincipal:
-		*s = GrantExpandPrincipal
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to filter grants by:
-//
-//   - `created_at`: RFC3339 timestamp
-//   - `user_id`: user principal id (`user_<opaque>`)
-//   - `team_id`: team principal id (`team_<opaque>`)
-//   - `relation`: `viewer`, `editor`, or `admin`
-//   - `expires_at`: RFC3339 timestamp (null when the grant does not expire)
-//
-// Ref: #
-type GrantFilterField string
-
-const (
-	GrantFilterFieldCreatedAt GrantFilterField = "created_at"
-	GrantFilterFieldUserID    GrantFilterField = "user_id"
-	GrantFilterFieldTeamID    GrantFilterField = "team_id"
-	GrantFilterFieldRelation  GrantFilterField = "relation"
-	GrantFilterFieldExpiresAt GrantFilterField = "expires_at"
-)
-
-// AllValues returns all GrantFilterField values.
-func (GrantFilterField) AllValues() []GrantFilterField {
-	return []GrantFilterField{
-		GrantFilterFieldCreatedAt,
-		GrantFilterFieldUserID,
-		GrantFilterFieldTeamID,
-		GrantFilterFieldRelation,
-		GrantFilterFieldExpiresAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantFilterField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantFilterFieldCreatedAt:
-		return []byte(s), nil
-	case GrantFilterFieldUserID:
-		return []byte(s), nil
-	case GrantFilterFieldTeamID:
-		return []byte(s), nil
-	case GrantFilterFieldRelation:
-		return []byte(s), nil
-	case GrantFilterFieldExpiresAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantFilterField) UnmarshalText(data []byte) error {
-	switch GrantFilterField(data) {
-	case GrantFilterFieldCreatedAt:
-		*s = GrantFilterFieldCreatedAt
-		return nil
-	case GrantFilterFieldUserID:
-		*s = GrantFilterFieldUserID
-		return nil
-	case GrantFilterFieldTeamID:
-		*s = GrantFilterFieldTeamID
-		return nil
-	case GrantFilterFieldRelation:
-		*s = GrantFilterFieldRelation
-		return nil
-	case GrantFilterFieldExpiresAt:
-		*s = GrantFilterFieldExpiresAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantInvalid) GetDetails() OptGrantInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantInvalid) SetDetails(val OptGrantInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantInvalidDetails map[string]jx.Raw
-
-func (s *GrantInvalidDetails) init() GrantInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantNotFound) GetDetails() OptGrantNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantNotFound) SetDetails(val OptGrantNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantNotFoundDetails map[string]jx.Raw
-
-func (s *GrantNotFoundDetails) init() GrantNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The type of object the role applies to. Always `project` for this API.
-type GrantObjectType string
-
-const (
-	GrantObjectTypeProject GrantObjectType = "project"
-)
-
-// AllValues returns all GrantObjectType values.
-func (GrantObjectType) AllValues() []GrantObjectType {
-	return []GrantObjectType{
-		GrantObjectTypeProject,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantObjectType) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantObjectTypeProject:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantObjectType) UnmarshalText(data []byte) error {
-	switch GrantObjectType(data) {
-	case GrantObjectTypeProject:
-		*s = GrantObjectTypeProject
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantPermissionDenied struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPermissionDeniedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPermissionDenied) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPermissionDenied) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPermissionDenied) GetDetails() OptGrantPermissionDeniedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPermissionDenied) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPermissionDenied) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPermissionDenied) SetDetails(val OptGrantPermissionDeniedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPermissionDeniedDetails map[string]jx.Raw
-
-func (s *GrantPermissionDeniedDetails) init() GrantPermissionDeniedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantPrincipalNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPrincipalNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPrincipalNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPrincipalNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPrincipalNotFound) GetDetails() OptGrantPrincipalNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPrincipalNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPrincipalNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPrincipalNotFound) SetDetails(val OptGrantPrincipalNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPrincipalNotFoundDetails map[string]jx.Raw
-
-func (s *GrantPrincipalNotFoundDetails) init() GrantPrincipalNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantProjectUnclaimed struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantProjectUnclaimedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantProjectUnclaimed) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantProjectUnclaimed) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantProjectUnclaimed) GetDetails() OptGrantProjectUnclaimedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantProjectUnclaimed) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantProjectUnclaimed) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantProjectUnclaimed) SetDetails(val OptGrantProjectUnclaimedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantProjectUnclaimedDetails map[string]jx.Raw
-
-func (s *GrantProjectUnclaimedDetails) init() GrantProjectUnclaimedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The role on the project.
-type GrantRelation string
-
-const (
-	GrantRelationViewer GrantRelation = "viewer"
-	GrantRelationEditor GrantRelation = "editor"
-	GrantRelationAdmin  GrantRelation = "admin"
-)
-
-// AllValues returns all GrantRelation values.
-func (GrantRelation) AllValues() []GrantRelation {
-	return []GrantRelation{
-		GrantRelationViewer,
-		GrantRelationEditor,
-		GrantRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantRelationViewer:
-		return []byte(s), nil
-	case GrantRelationEditor:
-		return []byte(s), nil
-	case GrantRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantRelation) UnmarshalText(data []byte) error {
-	switch GrantRelation(data) {
-	case GrantRelationViewer:
-		*s = GrantRelationViewer
-		return nil
-	case GrantRelationEditor:
-		*s = GrantRelationEditor
-		return nil
-	case GrantRelationAdmin:
-		*s = GrantRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to sort grants by. Default is `created_at` ascending with `id` as the tiebreaker.
-// Ref: #
-type GrantSortingField string
-
-const (
-	GrantSortingFieldCreatedAt GrantSortingField = "created_at"
-	GrantSortingFieldExpiresAt GrantSortingField = "expires_at"
-	GrantSortingFieldID        GrantSortingField = "id"
-)
-
-// AllValues returns all GrantSortingField values.
-func (GrantSortingField) AllValues() []GrantSortingField {
-	return []GrantSortingField{
-		GrantSortingFieldCreatedAt,
-		GrantSortingFieldExpiresAt,
-		GrantSortingFieldID,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantSortingField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantSortingFieldCreatedAt:
-		return []byte(s), nil
-	case GrantSortingFieldExpiresAt:
-		return []byte(s), nil
-	case GrantSortingFieldID:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantSortingField) UnmarshalText(data []byte) error {
-	switch GrantSortingField(data) {
-	case GrantSortingFieldCreatedAt:
-		*s = GrantSortingFieldCreatedAt
-		return nil
-	case GrantSortingFieldExpiresAt:
-		*s = GrantSortingFieldExpiresAt
-		return nil
-	case GrantSortingFieldID:
-		*s = GrantSortingFieldID
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantTeam struct {
-	// The referenced team's ID (`team_<opaque>`). Always present.
-	TeamID string `json:"team_id"`
-	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
-	// leaves it out for a team the caller may not see.
-	Name OptString `json:"name"`
-	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
-	// be loaded.
-	Status OptTeamStatus `json:"status"`
-	// When the team was created. Present only when expand loaded the team.
-	CreatedAt OptDateTime `json:"created_at"`
-	// When the team was last updated. Present only when expand loaded the team.
-	UpdatedAt OptDateTime `json:"updated_at"`
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *GrantTeam) GetTeamID() string {
-	return s.TeamID
-}
-
-// GetName returns the value of Name.
-func (s *GrantTeam) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *GrantTeam) GetStatus() OptTeamStatus {
-	return s.Status
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *GrantTeam) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *GrantTeam) GetUpdatedAt() OptDateTime {
-	return s.UpdatedAt
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *GrantTeam) SetTeamID(val string) {
-	s.TeamID = val
-}
-
-// SetName sets the value of Name.
-func (s *GrantTeam) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *GrantTeam) SetStatus(val OptTeamStatus) {
-	s.Status = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *GrantTeam) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *GrantTeam) SetUpdatedAt(val OptDateTime) {
-	s.UpdatedAt = val
-}
-
-// Merged schema.
-// Ref: #
-type GrantUser struct {
-	// The referenced user's ID. Always present.
-	UserID UserID `json:"user_id"`
-	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
-	// designates no identifier or the user carries no value for it.
-	Identifier OptString `json:"identifier"`
-	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
-	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
-	// is.
-	IdentifierProperty OptString `json:"identifier_property"`
-	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
-	// only and names no source. Absent when the schema designates no display properties or the user
-	// carries no values for them.
-	Display OptString `json:"display"`
-	// The schema that defines `attributes`. Present only when the request asked for
-	// `expand: ["principal"]` and the user could be loaded.
-	Schema OptString `json:"schema"`
-	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
-	Attributes OptUserAttributes `json:"attributes"`
-	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
-	// user could be loaded. Grant expand does not populate `lifecycle_owner_team`.
-	Metadata OptUserMetadata `json:"metadata"`
-}
-
-// GetUserID returns the value of UserID.
-func (s *GrantUser) GetUserID() UserID {
-	return s.UserID
-}
-
-// GetIdentifier returns the value of Identifier.
-func (s *GrantUser) GetIdentifier() OptString {
-	return s.Identifier
-}
-
-// GetIdentifierProperty returns the value of IdentifierProperty.
-func (s *GrantUser) GetIdentifierProperty() OptString {
-	return s.IdentifierProperty
-}
-
-// GetDisplay returns the value of Display.
-func (s *GrantUser) GetDisplay() OptString {
-	return s.Display
-}
-
-// GetSchema returns the value of Schema.
-func (s *GrantUser) GetSchema() OptString {
-	return s.Schema
-}
-
-// GetAttributes returns the value of Attributes.
-func (s *GrantUser) GetAttributes() OptUserAttributes {
-	return s.Attributes
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *GrantUser) GetMetadata() OptUserMetadata {
-	return s.Metadata
-}
-
-// SetUserID sets the value of UserID.
-func (s *GrantUser) SetUserID(val UserID) {
-	s.UserID = val
-}
-
-// SetIdentifier sets the value of Identifier.
-func (s *GrantUser) SetIdentifier(val OptString) {
-	s.Identifier = val
-}
-
-// SetIdentifierProperty sets the value of IdentifierProperty.
-func (s *GrantUser) SetIdentifierProperty(val OptString) {
-	s.IdentifierProperty = val
-}
-
-// SetDisplay sets the value of Display.
-func (s *GrantUser) SetDisplay(val OptString) {
-	s.Display = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *GrantUser) SetSchema(val OptString) {
-	s.Schema = val
-}
-
-// SetAttributes sets the value of Attributes.
-func (s *GrantUser) SetAttributes(val OptUserAttributes) {
-	s.Attributes = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *GrantUser) SetMetadata(val OptUserMetadata) {
-	s.Metadata = val
-}
+func (*GetVariableErrorResponseStatusCodeWithHeaders) getPlatformVariableRes() {}
+func (*GetVariableErrorResponseStatusCodeWithHeaders) getVariableRes()         {}
 
 // The handoff token and its expiry.
 //
@@ -53053,7 +52221,8 @@ func (s *HandoffResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*HandoffResponse) createAuthAttemptHandoffRes() {}
+func (*HandoffResponse) createAuthAttemptHandoffRes()         {}
+func (*HandoffResponse) createPlatformAuthAttemptHandoffRes() {}
 
 // An identifier challenge has no data beyond the base challenge fields.
 // Ref: #
@@ -54169,7 +53338,9 @@ type IdpEndpointCleartext struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpEndpointCleartextDetails `json:"details"`
 }
 
@@ -54203,7 +53374,9 @@ func (s *IdpEndpointCleartext) SetDetails(val OptIdpEndpointCleartextDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpEndpointCleartextDetails map[string]jx.Raw
 
 func (s *IdpEndpointCleartextDetails) init() IdpEndpointCleartextDetails {
@@ -54222,7 +53395,9 @@ type IdpEndpointsPartial struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpEndpointsPartialDetails `json:"details"`
 }
 
@@ -54256,7 +53431,9 @@ func (s *IdpEndpointsPartial) SetDetails(val OptIdpEndpointsPartialDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpEndpointsPartialDetails map[string]jx.Raw
 
 func (s *IdpEndpointsPartialDetails) init() IdpEndpointsPartialDetails {
@@ -54275,7 +53452,9 @@ type IdpFieldImmutable struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpFieldImmutableDetails `json:"details"`
 }
 
@@ -54309,7 +53488,9 @@ func (s *IdpFieldImmutable) SetDetails(val OptIdpFieldImmutableDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpFieldImmutableDetails map[string]jx.Raw
 
 func (s *IdpFieldImmutableDetails) init() IdpFieldImmutableDetails {
@@ -54890,7 +54071,9 @@ type IdpNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpNotFoundDetails `json:"details"`
 }
 
@@ -54924,7 +54107,9 @@ func (s *IdpNotFound) SetDetails(val OptIdpNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpNotFoundDetails map[string]jx.Raw
 
 func (s *IdpNotFoundDetails) init() IdpNotFoundDetails {
@@ -55008,7 +54193,9 @@ type IdpPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpPermissionDeniedDetails `json:"details"`
 }
 
@@ -55042,7 +54229,9 @@ func (s *IdpPermissionDenied) SetDetails(val OptIdpPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpPermissionDeniedDetails map[string]jx.Raw
 
 func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
@@ -55097,7 +54286,9 @@ type IdpProtocolBlockMissing struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpProtocolBlockMissingDetails `json:"details"`
 }
 
@@ -55131,7 +54322,9 @@ func (s *IdpProtocolBlockMissing) SetDetails(val OptIdpProtocolBlockMissingDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpProtocolBlockMissingDetails map[string]jx.Raw
 
 func (s *IdpProtocolBlockMissingDetails) init() IdpProtocolBlockMissingDetails {
@@ -55227,8 +54420,10 @@ func (s *IdpResponse) SetDefinition(val IdpConnection) {
 	s.Definition = val
 }
 
-func (*IdpResponse) getIdpRes()         {}
-func (*IdpResponse) getIdpRevisionRes() {}
+func (*IdpResponse) getIdpRes()                 {}
+func (*IdpResponse) getIdpRevisionRes()         {}
+func (*IdpResponse) getPlatformIdpRes()         {}
+func (*IdpResponse) getPlatformIdpRevisionRes() {}
 
 // Merged schema.
 // Ref: #
@@ -55237,7 +54432,9 @@ type IdpRevisionConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpRevisionConflictDetails `json:"details"`
 }
 
@@ -55271,7 +54468,9 @@ func (s *IdpRevisionConflict) SetDetails(val OptIdpRevisionConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpRevisionConflictDetails map[string]jx.Raw
 
 func (s *IdpRevisionConflictDetails) init() IdpRevisionConflictDetails {
@@ -55290,7 +54489,9 @@ type IdpScopesMissingOpenid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptIdpScopesMissingOpenidDetails `json:"details"`
 }
 
@@ -55324,7 +54525,9 @@ func (s *IdpScopesMissingOpenid) SetDetails(val OptIdpScopesMissingOpenidDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type IdpScopesMissingOpenidDetails map[string]jx.Raw
 
 func (s *IdpScopesMissingOpenidDetails) init() IdpScopesMissingOpenidDetails {
@@ -55870,7 +55073,9 @@ type Internal struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInternalDetails `json:"details"`
 }
 
@@ -55904,7 +55109,9 @@ func (s *Internal) SetDetails(val OptInternalDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InternalDetails map[string]jx.Raw
 
 func (s *InternalDetails) init() InternalDetails {
@@ -55923,7 +55130,9 @@ type InvAlreadyMember struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvAlreadyMemberDetails `json:"details"`
 }
 
@@ -55957,7 +55166,9 @@ func (s *InvAlreadyMember) SetDetails(val OptInvAlreadyMemberDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvAlreadyMemberDetails map[string]jx.Raw
 
 func (s *InvAlreadyMemberDetails) init() InvAlreadyMemberDetails {
@@ -55976,7 +55187,9 @@ type InvInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvInvalidDetails `json:"details"`
 }
 
@@ -56010,7 +55223,9 @@ func (s *InvInvalid) SetDetails(val OptInvInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvInvalidDetails map[string]jx.Raw
 
 func (s *InvInvalidDetails) init() InvInvalidDetails {
@@ -56029,7 +55244,9 @@ type InvInviterNotAdmin struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvInviterNotAdminDetails `json:"details"`
 }
 
@@ -56063,7 +55280,9 @@ func (s *InvInviterNotAdmin) SetDetails(val OptInvInviterNotAdminDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvInviterNotAdminDetails map[string]jx.Raw
 
 func (s *InvInviterNotAdminDetails) init() InvInviterNotAdminDetails {
@@ -56082,7 +55301,9 @@ type InvNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvNotFoundDetails `json:"details"`
 }
 
@@ -56116,7 +55337,9 @@ func (s *InvNotFound) SetDetails(val OptInvNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvNotFoundDetails map[string]jx.Raw
 
 func (s *InvNotFoundDetails) init() InvNotFoundDetails {
@@ -56135,7 +55358,9 @@ type InvPendingLimit struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvPendingLimitDetails `json:"details"`
 }
 
@@ -56169,7 +55394,9 @@ func (s *InvPendingLimit) SetDetails(val OptInvPendingLimitDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvPendingLimitDetails map[string]jx.Raw
 
 func (s *InvPendingLimitDetails) init() InvPendingLimitDetails {
@@ -56188,7 +55415,9 @@ type InvPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvPermissionDeniedDetails `json:"details"`
 }
 
@@ -56222,7 +55451,9 @@ func (s *InvPermissionDenied) SetDetails(val OptInvPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvPermissionDeniedDetails map[string]jx.Raw
 
 func (s *InvPermissionDeniedDetails) init() InvPermissionDeniedDetails {
@@ -56241,7 +55472,9 @@ type InvPlatformRequired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvPlatformRequiredDetails `json:"details"`
 }
 
@@ -56275,7 +55508,9 @@ func (s *InvPlatformRequired) SetDetails(val OptInvPlatformRequiredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvPlatformRequiredDetails map[string]jx.Raw
 
 func (s *InvPlatformRequiredDetails) init() InvPlatformRequiredDetails {
@@ -56294,7 +55529,9 @@ type InvProjectUnclaimed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvProjectUnclaimedDetails `json:"details"`
 }
 
@@ -56328,7 +55565,9 @@ func (s *InvProjectUnclaimed) SetDetails(val OptInvProjectUnclaimedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvProjectUnclaimedDetails map[string]jx.Raw
 
 func (s *InvProjectUnclaimedDetails) init() InvProjectUnclaimedDetails {
@@ -56347,7 +55586,9 @@ type InvSelfAccept struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvSelfAcceptDetails `json:"details"`
 }
 
@@ -56381,7 +55622,9 @@ func (s *InvSelfAccept) SetDetails(val OptInvSelfAcceptDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvSelfAcceptDetails map[string]jx.Raw
 
 func (s *InvSelfAcceptDetails) init() InvSelfAcceptDetails {
@@ -56400,7 +55643,9 @@ type InvSelfReject struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptInvSelfRejectDetails `json:"details"`
 }
 
@@ -56434,7 +55679,9 @@ func (s *InvSelfReject) SetDetails(val OptInvSelfRejectDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type InvSelfRejectDetails map[string]jx.Raw
 
 func (s *InvSelfRejectDetails) init() InvSelfRejectDetails {
@@ -56446,7 +55693,7 @@ func (s *InvSelfRejectDetails) init() InvSelfRejectDetails {
 	return m
 }
 
-// An invitation is a link, valid for 72 hours, that grants a role to whoever redeems it. Discriminate
+// An invitation is a link, valid for 72 hours, that gives a role to whoever redeems it. Discriminate
 // on `type`; the object named after the type holds everything specific to that type.
 // Ref: #
 // Invitation represents sum type.
@@ -56516,9 +55763,10 @@ func NewInvitationTeamMemberInvitation(v InvitationTeamMember) Invitation {
 	return s
 }
 
-func (*Invitation) acceptInvitationRes() {}
-func (*Invitation) getInvitationRes()    {}
-func (*Invitation) rejectInvitationRes() {}
+func (*Invitation) acceptInvitationRes()      {}
+func (*Invitation) getInvitationRes()         {}
+func (*Invitation) getPlatformInvitationRes() {}
+func (*Invitation) rejectInvitationRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -57006,8 +56254,9 @@ func (s *InvitationAcceptedEventDelegationType) UnmarshalText(data []byte) error
 
 // Payload for `invitation.accepted`. The invitation ID is the event's `entity_id`, and `user_id` is
 // the user who redeemed the link. Discriminate on `type`; the object named after it says what the
-// invitation granted. Grant events the acceptance writes, such as `authz.granted`, carry this event's
-// `request_id`. There are none when the user already holds an identical active grant.
+// invitation granted. Role assignment events the acceptance writes, such as `role_assignment.created`,
+// carry this event's `request_id`. There are none when the user already holds an identical active role
+// assignment.
 // Ref: #
 // InvitationAcceptedPayload represents sum type.
 type InvitationAcceptedPayload struct {
@@ -58424,7 +57673,7 @@ func (s *InvitationCreatedEventDelegationType) UnmarshalText(data []byte) error 
 }
 
 // Payload for `invitation.created`. The invitation ID is the event's `entity_id`. Discriminate on
-// `type`; the object named after it says what the invitation's link grants. The metadata entered at
+// `type`; the object named after it says what the invitation's link gives. The metadata entered at
 // creation and the link's token never appear.
 // Ref: #
 // InvitationCreatedPayload represents sum type.
@@ -58692,8 +57941,8 @@ func (s *InvitationCreatedTeamMemberPayloadType) UnmarshalText(data []byte) erro
 //
 //   - `inviter`: the user who created the invitation, as `inviter`, a user reference. It is null when a
 //     project secret created the invitation. The property is omitted when not requested.
-//     It needs no permission beyond listing: like the user on a grant, the reference carries only
-//     `user_id`, `identifier` and `display`, never the user's record.
+//     It needs no permission beyond listing: like the user on a role assignment, the reference carries
+//     only `user_id`, `identifier` and `display`, never the user's record.
 //
 // Ref: #
 type InvitationExpand string
@@ -58735,48 +57984,48 @@ type InvitationID string
 // The access the signed-in user already has to the project.
 // Ref: #
 type InvitationLookupMembership struct {
-	// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-	// owning team, or operating the deployment. A stronger role includes the weaker ones.
-	Relation InvitationLookupMembershipRelation `json:"relation"`
+	// The user's strongest role on the project, by any path: a role assignment to them or to a team
+	// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+	Role InvitationLookupMembershipRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationLookupMembership) GetRelation() InvitationLookupMembershipRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationLookupMembership) GetRole() InvitationLookupMembershipRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationLookupMembership) SetRelation(val InvitationLookupMembershipRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationLookupMembership) SetRole(val InvitationLookupMembershipRole) {
+	s.Role = val
 }
 
-// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-// owning team, or operating the deployment. A stronger role includes the weaker ones.
-type InvitationLookupMembershipRelation string
+// The user's strongest role on the project, by any path: a role assignment to them or to a team
+// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+type InvitationLookupMembershipRole string
 
 const (
-	InvitationLookupMembershipRelationViewer InvitationLookupMembershipRelation = "viewer"
-	InvitationLookupMembershipRelationEditor InvitationLookupMembershipRelation = "editor"
-	InvitationLookupMembershipRelationAdmin  InvitationLookupMembershipRelation = "admin"
+	InvitationLookupMembershipRoleViewer InvitationLookupMembershipRole = "viewer"
+	InvitationLookupMembershipRoleEditor InvitationLookupMembershipRole = "editor"
+	InvitationLookupMembershipRoleAdmin  InvitationLookupMembershipRole = "admin"
 )
 
-// AllValues returns all InvitationLookupMembershipRelation values.
-func (InvitationLookupMembershipRelation) AllValues() []InvitationLookupMembershipRelation {
-	return []InvitationLookupMembershipRelation{
-		InvitationLookupMembershipRelationViewer,
-		InvitationLookupMembershipRelationEditor,
-		InvitationLookupMembershipRelationAdmin,
+// AllValues returns all InvitationLookupMembershipRole values.
+func (InvitationLookupMembershipRole) AllValues() []InvitationLookupMembershipRole {
+	return []InvitationLookupMembershipRole{
+		InvitationLookupMembershipRoleViewer,
+		InvitationLookupMembershipRoleEditor,
+		InvitationLookupMembershipRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
+func (s InvitationLookupMembershipRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationLookupMembershipRelationViewer:
+	case InvitationLookupMembershipRoleViewer:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationEditor:
+	case InvitationLookupMembershipRoleEditor:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationAdmin:
+	case InvitationLookupMembershipRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -58784,16 +58033,16 @@ func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationLookupMembershipRelation) UnmarshalText(data []byte) error {
-	switch InvitationLookupMembershipRelation(data) {
-	case InvitationLookupMembershipRelationViewer:
-		*s = InvitationLookupMembershipRelationViewer
+func (s *InvitationLookupMembershipRole) UnmarshalText(data []byte) error {
+	switch InvitationLookupMembershipRole(data) {
+	case InvitationLookupMembershipRoleViewer:
+		*s = InvitationLookupMembershipRoleViewer
 		return nil
-	case InvitationLookupMembershipRelationEditor:
-		*s = InvitationLookupMembershipRelationEditor
+	case InvitationLookupMembershipRoleEditor:
+		*s = InvitationLookupMembershipRoleEditor
 		return nil
-	case InvitationLookupMembershipRelationAdmin:
-		*s = InvitationLookupMembershipRelationAdmin
+	case InvitationLookupMembershipRoleAdmin:
+		*s = InvitationLookupMembershipRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -59535,46 +58784,46 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
-	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
+	// The project role the accepter receives, as in `POST /projects/{project_id}/role_assignments`.
+	Role InvitationProjectMemberPayloadRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationProjectMemberPayload) GetRelation() InvitationProjectMemberPayloadRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationProjectMemberPayload) GetRole() InvitationProjectMemberPayloadRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMemberPayloadRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationProjectMemberPayload) SetRole(val InvitationProjectMemberPayloadRole) {
+	s.Role = val
 }
 
-// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
-type InvitationProjectMemberPayloadRelation string
+// The project role the accepter receives, as in `POST /projects/{project_id}/role_assignments`.
+type InvitationProjectMemberPayloadRole string
 
 const (
-	InvitationProjectMemberPayloadRelationViewer InvitationProjectMemberPayloadRelation = "viewer"
-	InvitationProjectMemberPayloadRelationEditor InvitationProjectMemberPayloadRelation = "editor"
-	InvitationProjectMemberPayloadRelationAdmin  InvitationProjectMemberPayloadRelation = "admin"
+	InvitationProjectMemberPayloadRoleViewer InvitationProjectMemberPayloadRole = "viewer"
+	InvitationProjectMemberPayloadRoleEditor InvitationProjectMemberPayloadRole = "editor"
+	InvitationProjectMemberPayloadRoleAdmin  InvitationProjectMemberPayloadRole = "admin"
 )
 
-// AllValues returns all InvitationProjectMemberPayloadRelation values.
-func (InvitationProjectMemberPayloadRelation) AllValues() []InvitationProjectMemberPayloadRelation {
-	return []InvitationProjectMemberPayloadRelation{
-		InvitationProjectMemberPayloadRelationViewer,
-		InvitationProjectMemberPayloadRelationEditor,
-		InvitationProjectMemberPayloadRelationAdmin,
+// AllValues returns all InvitationProjectMemberPayloadRole values.
+func (InvitationProjectMemberPayloadRole) AllValues() []InvitationProjectMemberPayloadRole {
+	return []InvitationProjectMemberPayloadRole{
+		InvitationProjectMemberPayloadRoleViewer,
+		InvitationProjectMemberPayloadRoleEditor,
+		InvitationProjectMemberPayloadRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
+func (s InvitationProjectMemberPayloadRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationProjectMemberPayloadRelationViewer:
+	case InvitationProjectMemberPayloadRoleViewer:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationEditor:
+	case InvitationProjectMemberPayloadRoleEditor:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationAdmin:
+	case InvitationProjectMemberPayloadRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -59582,16 +58831,16 @@ func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationProjectMemberPayloadRelation) UnmarshalText(data []byte) error {
-	switch InvitationProjectMemberPayloadRelation(data) {
-	case InvitationProjectMemberPayloadRelationViewer:
-		*s = InvitationProjectMemberPayloadRelationViewer
+func (s *InvitationProjectMemberPayloadRole) UnmarshalText(data []byte) error {
+	switch InvitationProjectMemberPayloadRole(data) {
+	case InvitationProjectMemberPayloadRoleViewer:
+		*s = InvitationProjectMemberPayloadRoleViewer
 		return nil
-	case InvitationProjectMemberPayloadRelationEditor:
-		*s = InvitationProjectMemberPayloadRelationEditor
+	case InvitationProjectMemberPayloadRoleEditor:
+		*s = InvitationProjectMemberPayloadRoleEditor
 		return nil
-	case InvitationProjectMemberPayloadRelationAdmin:
-		*s = InvitationProjectMemberPayloadRelationAdmin
+	case InvitationProjectMemberPayloadRoleAdmin:
+		*s = InvitationProjectMemberPayloadRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -60910,33 +60159,45 @@ func NewUnavailableListBrandingErrorResponse(v Unavailable) ListBrandingErrorRes
 	return s
 }
 
-// ListBrandingErrorResponseStatusCode wraps ListBrandingErrorResponse with StatusCode.
-type ListBrandingErrorResponseStatusCode struct {
+// ListBrandingErrorResponseStatusCodeWithHeaders wraps ListBrandingErrorResponse with status code and response headers.
+type ListBrandingErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListBrandingErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListBrandingErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListBrandingErrorResponseStatusCode) GetResponse() ListBrandingErrorResponse {
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) GetResponse() ListBrandingErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListBrandingErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListBrandingErrorResponseStatusCode) SetResponse(val ListBrandingErrorResponse) {
+func (s *ListBrandingErrorResponseStatusCodeWithHeaders) SetResponse(val ListBrandingErrorResponse) {
 	s.Response = val
 }
 
-func (*ListBrandingErrorResponseStatusCode) listBrandingRes() {}
+func (*ListBrandingErrorResponseStatusCodeWithHeaders) listBrandingRes()         {}
+func (*ListBrandingErrorResponseStatusCodeWithHeaders) listPlatformBrandingRes() {}
 
 // A page of the project's branding revisions, newest first.
 // Ref: #
@@ -60967,7 +60228,8 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListBrandingResponse) listBrandingRes() {}
+func (*ListBrandingResponse) listBrandingRes()         {}
+func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
 // ListDeploymentVariablesErrorResponse represents sum type.
 type ListDeploymentVariablesErrorResponse struct {
@@ -61262,33 +60524,46 @@ func NewVarPermissionDeniedListDeploymentVariablesErrorResponse(v VarPermissionD
 	return s
 }
 
-// ListDeploymentVariablesErrorResponseStatusCode wraps ListDeploymentVariablesErrorResponse with StatusCode.
-type ListDeploymentVariablesErrorResponseStatusCode struct {
+// ListDeploymentVariablesErrorResponseStatusCodeWithHeaders wraps ListDeploymentVariablesErrorResponse with status code and response headers.
+type ListDeploymentVariablesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListDeploymentVariablesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListDeploymentVariablesErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListDeploymentVariablesErrorResponseStatusCode) GetResponse() ListDeploymentVariablesErrorResponse {
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) GetResponse() ListDeploymentVariablesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListDeploymentVariablesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListDeploymentVariablesErrorResponseStatusCode) SetResponse(val ListDeploymentVariablesErrorResponse) {
+func (s *ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) SetResponse(val ListDeploymentVariablesErrorResponse) {
 	s.Response = val
 }
 
-func (*ListDeploymentVariablesErrorResponseStatusCode) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesErrorResponseStatusCodeWithHeaders) listPlatformDeploymentVariablesRes() {
+}
 
 // ListDeploymentsErrorResponse represents sum type.
 type ListDeploymentsErrorResponse struct {
@@ -61527,33 +60802,45 @@ func NewUnavailableListDeploymentsErrorResponse(v Unavailable) ListDeploymentsEr
 	return s
 }
 
-// ListDeploymentsErrorResponseStatusCode wraps ListDeploymentsErrorResponse with StatusCode.
-type ListDeploymentsErrorResponseStatusCode struct {
+// ListDeploymentsErrorResponseStatusCodeWithHeaders wraps ListDeploymentsErrorResponse with status code and response headers.
+type ListDeploymentsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListDeploymentsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListDeploymentsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListDeploymentsErrorResponseStatusCode) GetResponse() ListDeploymentsErrorResponse {
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) GetResponse() ListDeploymentsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListDeploymentsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListDeploymentsErrorResponseStatusCode) SetResponse(val ListDeploymentsErrorResponse) {
+func (s *ListDeploymentsErrorResponseStatusCodeWithHeaders) SetResponse(val ListDeploymentsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListDeploymentsErrorResponseStatusCode) listDeploymentsRes() {}
+func (*ListDeploymentsErrorResponseStatusCodeWithHeaders) listDeploymentsRes()         {}
+func (*ListDeploymentsErrorResponseStatusCodeWithHeaders) listPlatformDeploymentsRes() {}
 
 // One page of deployments, ordered as the operation describes.
 // Ref: #
@@ -61584,7 +60871,8 @@ func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListDeploymentsResponse) listDeploymentsRes() {}
+func (*ListDeploymentsResponse) listDeploymentsRes()         {}
+func (*ListDeploymentsResponse) listPlatformDeploymentsRes() {}
 
 type ListEventsBadRequest ErrorDetails
 
@@ -61929,33 +61217,45 @@ func NewUnavailableListEventsErrorResponse(v Unavailable) ListEventsErrorRespons
 	return s
 }
 
-// ListEventsErrorResponseStatusCode wraps ListEventsErrorResponse with StatusCode.
-type ListEventsErrorResponseStatusCode struct {
+// ListEventsErrorResponseStatusCodeWithHeaders wraps ListEventsErrorResponse with status code and response headers.
+type ListEventsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListEventsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListEventsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListEventsErrorResponseStatusCode) GetResponse() ListEventsErrorResponse {
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) GetResponse() ListEventsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListEventsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListEventsErrorResponseStatusCode) SetResponse(val ListEventsErrorResponse) {
+func (s *ListEventsErrorResponseStatusCodeWithHeaders) SetResponse(val ListEventsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListEventsErrorResponseStatusCode) listEventsRes() {}
+func (*ListEventsErrorResponseStatusCodeWithHeaders) listEventsRes()         {}
+func (*ListEventsErrorResponseStatusCodeWithHeaders) listPlatformEventsRes() {}
 
 type ListEventsForbidden ErrorDetails
 
@@ -62034,7 +61334,8 @@ func (s *ListEventsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListEventsResponse) listEventsRes() {}
+func (*ListEventsResponse) listEventsRes()         {}
+func (*ListEventsResponse) listPlatformEventsRes() {}
 
 type ListEventsStatusClassItem string
 
@@ -62451,33 +61752,45 @@ func NewUnavailableListFlowDefinitionsErrorResponse(v Unavailable) ListFlowDefin
 	return s
 }
 
-// ListFlowDefinitionsErrorResponseStatusCode wraps ListFlowDefinitionsErrorResponse with StatusCode.
-type ListFlowDefinitionsErrorResponseStatusCode struct {
+// ListFlowDefinitionsErrorResponseStatusCodeWithHeaders wraps ListFlowDefinitionsErrorResponse with status code and response headers.
+type ListFlowDefinitionsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListFlowDefinitionsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListFlowDefinitionsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListFlowDefinitionsErrorResponseStatusCode) GetResponse() ListFlowDefinitionsErrorResponse {
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) GetResponse() ListFlowDefinitionsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListFlowDefinitionsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListFlowDefinitionsErrorResponseStatusCode) SetResponse(val ListFlowDefinitionsErrorResponse) {
+func (s *ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) SetResponse(val ListFlowDefinitionsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListFlowDefinitionsErrorResponseStatusCode) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsErrorResponseStatusCodeWithHeaders) listPlatformFlowDefinitionsRes() {}
 
 type ListFlowDefinitionsPurpose string
 
@@ -62826,33 +62139,45 @@ func NewUnavailableListIdpRevisionsErrorResponse(v Unavailable) ListIdpRevisions
 	return s
 }
 
-// ListIdpRevisionsErrorResponseStatusCode wraps ListIdpRevisionsErrorResponse with StatusCode.
-type ListIdpRevisionsErrorResponseStatusCode struct {
+// ListIdpRevisionsErrorResponseStatusCodeWithHeaders wraps ListIdpRevisionsErrorResponse with status code and response headers.
+type ListIdpRevisionsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListIdpRevisionsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListIdpRevisionsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListIdpRevisionsErrorResponseStatusCode) GetResponse() ListIdpRevisionsErrorResponse {
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) GetResponse() ListIdpRevisionsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListIdpRevisionsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListIdpRevisionsErrorResponseStatusCode) SetResponse(val ListIdpRevisionsErrorResponse) {
+func (s *ListIdpRevisionsErrorResponseStatusCodeWithHeaders) SetResponse(val ListIdpRevisionsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListIdpRevisionsErrorResponseStatusCode) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsErrorResponseStatusCodeWithHeaders) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsErrorResponseStatusCodeWithHeaders) listPlatformIdpRevisionsRes() {}
 
 type ListIdpRevisionsForbidden ErrorDetails
 
@@ -62891,7 +62216,8 @@ func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsResponse) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsResponse) listPlatformIdpRevisionsRes() {}
 
 type ListIdpRevisionsUnauthorized ErrorDetails
 
@@ -63138,33 +62464,45 @@ func NewUnavailableListInvitationsErrorResponse(v Unavailable) ListInvitationsEr
 	return s
 }
 
-// ListInvitationsErrorResponseStatusCode wraps ListInvitationsErrorResponse with StatusCode.
-type ListInvitationsErrorResponseStatusCode struct {
+// ListInvitationsErrorResponseStatusCodeWithHeaders wraps ListInvitationsErrorResponse with status code and response headers.
+type ListInvitationsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListInvitationsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListInvitationsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListInvitationsErrorResponseStatusCode) GetResponse() ListInvitationsErrorResponse {
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) GetResponse() ListInvitationsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListInvitationsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListInvitationsErrorResponseStatusCode) SetResponse(val ListInvitationsErrorResponse) {
+func (s *ListInvitationsErrorResponseStatusCodeWithHeaders) SetResponse(val ListInvitationsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListInvitationsErrorResponseStatusCode) listInvitationsRes() {}
+func (*ListInvitationsErrorResponseStatusCodeWithHeaders) listInvitationsRes()         {}
+func (*ListInvitationsErrorResponseStatusCodeWithHeaders) listPlatformInvitationsRes() {}
 
 type ListInvitationsForbidden ErrorDetails
 
@@ -63203,7 +62541,8 @@ func (s *ListInvitationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListInvitationsResponse) listInvitationsRes() {}
+func (*ListInvitationsResponse) listInvitationsRes()         {}
+func (*ListInvitationsResponse) listPlatformInvitationsRes() {}
 
 type ListInvitationsType string
 
@@ -63463,34 +62802,45 @@ func NewUnavailableListMyConsentsErrorResponse(v Unavailable) ListMyConsentsErro
 	return s
 }
 
-// ListMyConsentsErrorResponseStatusCode wraps ListMyConsentsErrorResponse with StatusCode.
-type ListMyConsentsErrorResponseStatusCode struct {
+// ListMyConsentsErrorResponseStatusCodeWithHeaders wraps ListMyConsentsErrorResponse with status code and response headers.
+type ListMyConsentsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyConsentsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyConsentsErrorResponseStatusCode) GetResponse() ListMyConsentsErrorResponse {
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) GetResponse() ListMyConsentsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsErrorResponse) {
+func (s *ListMyConsentsErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyConsentsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes()         {}
-func (*ListMyConsentsErrorResponseStatusCode) listMyPlatformConsentsRes() {}
+func (*ListMyConsentsErrorResponseStatusCodeWithHeaders) listMyConsentsRes()         {}
+func (*ListMyConsentsErrorResponseStatusCodeWithHeaders) listMyPlatformConsentsRes() {}
 
 type ListMyConsentsForbidden ErrorDetails
 
@@ -63795,34 +63145,45 @@ func NewUserNotFoundListMyIdentityLinksErrorResponse(v UserNotFound) ListMyIdent
 	return s
 }
 
-// ListMyIdentityLinksErrorResponseStatusCode wraps ListMyIdentityLinksErrorResponse with StatusCode.
-type ListMyIdentityLinksErrorResponseStatusCode struct {
+// ListMyIdentityLinksErrorResponseStatusCodeWithHeaders wraps ListMyIdentityLinksErrorResponse with status code and response headers.
+type ListMyIdentityLinksErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyIdentityLinksErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyIdentityLinksErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyIdentityLinksErrorResponseStatusCode) GetResponse() ListMyIdentityLinksErrorResponse {
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) GetResponse() ListMyIdentityLinksErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyIdentityLinksErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyIdentityLinksErrorResponseStatusCode) SetResponse(val ListMyIdentityLinksErrorResponse) {
+func (s *ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyIdentityLinksErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes()         {}
-func (*ListMyIdentityLinksErrorResponseStatusCode) listMyPlatformIdentityLinksRes() {}
+func (*ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksErrorResponseStatusCodeWithHeaders) listMyPlatformIdentityLinksRes() {}
 
 type ListMyIdentityLinksForbidden ErrorDetails
 
@@ -64069,34 +63430,45 @@ func NewUserNotFoundListMyPasskeysErrorResponse(v UserNotFound) ListMyPasskeysEr
 	return s
 }
 
-// ListMyPasskeysErrorResponseStatusCode wraps ListMyPasskeysErrorResponse with StatusCode.
-type ListMyPasskeysErrorResponseStatusCode struct {
+// ListMyPasskeysErrorResponseStatusCodeWithHeaders wraps ListMyPasskeysErrorResponse with status code and response headers.
+type ListMyPasskeysErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyPasskeysErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyPasskeysErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyPasskeysErrorResponseStatusCode) GetResponse() ListMyPasskeysErrorResponse {
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) GetResponse() ListMyPasskeysErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyPasskeysErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyPasskeysErrorResponseStatusCode) SetResponse(val ListMyPasskeysErrorResponse) {
+func (s *ListMyPasskeysErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyPasskeysErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes()         {}
-func (*ListMyPasskeysErrorResponseStatusCode) listMyPlatformPasskeysRes() {}
+func (*ListMyPasskeysErrorResponseStatusCodeWithHeaders) listMyPasskeysRes()         {}
+func (*ListMyPasskeysErrorResponseStatusCodeWithHeaders) listMyPlatformPasskeysRes() {}
 
 type ListMyPasskeysForbidden ErrorDetails
 
@@ -64343,33 +63715,45 @@ func NewUnavailableListMyPersonalAccessTokensErrorResponse(v Unavailable) ListMy
 	return s
 }
 
-// ListMyPersonalAccessTokensErrorResponseStatusCode wraps ListMyPersonalAccessTokensErrorResponse with StatusCode.
-type ListMyPersonalAccessTokensErrorResponseStatusCode struct {
+// ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders wraps ListMyPersonalAccessTokensErrorResponse with status code and response headers.
+type ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyPersonalAccessTokensErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) GetResponse() ListMyPersonalAccessTokensErrorResponse {
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) GetResponse() ListMyPersonalAccessTokensErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyPersonalAccessTokensErrorResponseStatusCode) SetResponse(val ListMyPersonalAccessTokensErrorResponse) {
+func (s *ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyPersonalAccessTokensErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyPersonalAccessTokensErrorResponseStatusCode) listMyPersonalAccessTokensRes() {}
+func (*ListMyPersonalAccessTokensErrorResponseStatusCodeWithHeaders) listMyPersonalAccessTokensRes() {
+}
 
 type ListMyPersonalAccessTokensForbidden ErrorDetails
 
@@ -64632,33 +64016,44 @@ func NewUnavailableListMyProjectsErrorResponse(v Unavailable) ListMyProjectsErro
 	return s
 }
 
-// ListMyProjectsErrorResponseStatusCode wraps ListMyProjectsErrorResponse with StatusCode.
-type ListMyProjectsErrorResponseStatusCode struct {
+// ListMyProjectsErrorResponseStatusCodeWithHeaders wraps ListMyProjectsErrorResponse with status code and response headers.
+type ListMyProjectsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyProjectsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyProjectsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyProjectsErrorResponseStatusCode) GetResponse() ListMyProjectsErrorResponse {
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) GetResponse() ListMyProjectsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyProjectsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyProjectsErrorResponseStatusCode) SetResponse(val ListMyProjectsErrorResponse) {
+func (s *ListMyProjectsErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyProjectsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyProjectsErrorResponseStatusCode) listMyProjectsRes() {}
+func (*ListMyProjectsErrorResponseStatusCodeWithHeaders) listMyProjectsRes() {}
 
 type ListMyProjectsForbidden ErrorDetails
 
@@ -64966,34 +64361,45 @@ func NewUnavailableListMySessionsErrorResponse(v Unavailable) ListMySessionsErro
 	return s
 }
 
-// ListMySessionsErrorResponseStatusCode wraps ListMySessionsErrorResponse with StatusCode.
-type ListMySessionsErrorResponseStatusCode struct {
+// ListMySessionsErrorResponseStatusCodeWithHeaders wraps ListMySessionsErrorResponse with status code and response headers.
+type ListMySessionsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMySessionsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMySessionsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMySessionsErrorResponseStatusCode) GetResponse() ListMySessionsErrorResponse {
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) GetResponse() ListMySessionsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMySessionsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMySessionsErrorResponseStatusCode) SetResponse(val ListMySessionsErrorResponse) {
+func (s *ListMySessionsErrorResponseStatusCodeWithHeaders) SetResponse(val ListMySessionsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMySessionsErrorResponseStatusCode) listMyPlatformSessionsRes() {}
-func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes()         {}
+func (*ListMySessionsErrorResponseStatusCodeWithHeaders) listMyPlatformSessionsRes() {}
+func (*ListMySessionsErrorResponseStatusCodeWithHeaders) listMySessionsRes()         {}
 
 type ListMySessionsForbidden ErrorDetails
 
@@ -65240,34 +64646,45 @@ func NewUserNotFoundListMyTeamsErrorResponse(v UserNotFound) ListMyTeamsErrorRes
 	return s
 }
 
-// ListMyTeamsErrorResponseStatusCode wraps ListMyTeamsErrorResponse with StatusCode.
-type ListMyTeamsErrorResponseStatusCode struct {
+// ListMyTeamsErrorResponseStatusCodeWithHeaders wraps ListMyTeamsErrorResponse with status code and response headers.
+type ListMyTeamsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListMyTeamsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListMyTeamsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListMyTeamsErrorResponseStatusCode) GetResponse() ListMyTeamsErrorResponse {
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) GetResponse() ListMyTeamsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListMyTeamsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListMyTeamsErrorResponseStatusCode) SetResponse(val ListMyTeamsErrorResponse) {
+func (s *ListMyTeamsErrorResponseStatusCodeWithHeaders) SetResponse(val ListMyTeamsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListMyTeamsErrorResponseStatusCode) listMyPlatformTeamsRes() {}
-func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes()         {}
+func (*ListMyTeamsErrorResponseStatusCodeWithHeaders) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsErrorResponseStatusCodeWithHeaders) listMyTeamsRes()         {}
 
 type ListMyTeamsForbidden ErrorDetails
 
@@ -65329,6 +64746,515 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 }
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
+
+type ListPlatformEventsBadRequest ErrorDetails
+
+func (*ListPlatformEventsBadRequest) listPlatformEventsRes() {}
+
+type ListPlatformEventsCategoryItem string
+
+const (
+	ListPlatformEventsCategoryItemRequest ListPlatformEventsCategoryItem = "request"
+	ListPlatformEventsCategoryItemAuth    ListPlatformEventsCategoryItem = "auth"
+	ListPlatformEventsCategoryItemSession ListPlatformEventsCategoryItem = "session"
+	ListPlatformEventsCategoryItemAdmin   ListPlatformEventsCategoryItem = "admin"
+	ListPlatformEventsCategoryItemEntity  ListPlatformEventsCategoryItem = "entity"
+	ListPlatformEventsCategoryItemSignal  ListPlatformEventsCategoryItem = "signal"
+	ListPlatformEventsCategoryItemPolicy  ListPlatformEventsCategoryItem = "policy"
+)
+
+// AllValues returns all ListPlatformEventsCategoryItem values.
+func (ListPlatformEventsCategoryItem) AllValues() []ListPlatformEventsCategoryItem {
+	return []ListPlatformEventsCategoryItem{
+		ListPlatformEventsCategoryItemRequest,
+		ListPlatformEventsCategoryItemAuth,
+		ListPlatformEventsCategoryItemSession,
+		ListPlatformEventsCategoryItemAdmin,
+		ListPlatformEventsCategoryItemEntity,
+		ListPlatformEventsCategoryItemSignal,
+		ListPlatformEventsCategoryItemPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsCategoryItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsCategoryItemRequest:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuth:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSession:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAdmin:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemEntity:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSignal:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsCategoryItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsCategoryItem(data) {
+	case ListPlatformEventsCategoryItemRequest:
+		*s = ListPlatformEventsCategoryItemRequest
+		return nil
+	case ListPlatformEventsCategoryItemAuth:
+		*s = ListPlatformEventsCategoryItemAuth
+		return nil
+	case ListPlatformEventsCategoryItemSession:
+		*s = ListPlatformEventsCategoryItemSession
+		return nil
+	case ListPlatformEventsCategoryItemAdmin:
+		*s = ListPlatformEventsCategoryItemAdmin
+		return nil
+	case ListPlatformEventsCategoryItemEntity:
+		*s = ListPlatformEventsCategoryItemEntity
+		return nil
+	case ListPlatformEventsCategoryItemSignal:
+		*s = ListPlatformEventsCategoryItemSignal
+		return nil
+	case ListPlatformEventsCategoryItemPolicy:
+		*s = ListPlatformEventsCategoryItemPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsForbidden ErrorDetails
+
+func (*ListPlatformEventsForbidden) listPlatformEventsRes() {}
+
+type ListPlatformEventsOrder string
+
+const (
+	ListPlatformEventsOrderAsc  ListPlatformEventsOrder = "asc"
+	ListPlatformEventsOrderDesc ListPlatformEventsOrder = "desc"
+)
+
+// AllValues returns all ListPlatformEventsOrder values.
+func (ListPlatformEventsOrder) AllValues() []ListPlatformEventsOrder {
+	return []ListPlatformEventsOrder{
+		ListPlatformEventsOrderAsc,
+		ListPlatformEventsOrderDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsOrderAsc:
+		return []byte(s), nil
+	case ListPlatformEventsOrderDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsOrder) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsOrder(data) {
+	case ListPlatformEventsOrderAsc:
+		*s = ListPlatformEventsOrderAsc
+		return nil
+	case ListPlatformEventsOrderDesc:
+		*s = ListPlatformEventsOrderDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsStatusClassItem string
+
+const (
+	ListPlatformEventsStatusClassItem1xx ListPlatformEventsStatusClassItem = "1xx"
+	ListPlatformEventsStatusClassItem2xx ListPlatformEventsStatusClassItem = "2xx"
+	ListPlatformEventsStatusClassItem3xx ListPlatformEventsStatusClassItem = "3xx"
+	ListPlatformEventsStatusClassItem4xx ListPlatformEventsStatusClassItem = "4xx"
+	ListPlatformEventsStatusClassItem5xx ListPlatformEventsStatusClassItem = "5xx"
+)
+
+// AllValues returns all ListPlatformEventsStatusClassItem values.
+func (ListPlatformEventsStatusClassItem) AllValues() []ListPlatformEventsStatusClassItem {
+	return []ListPlatformEventsStatusClassItem{
+		ListPlatformEventsStatusClassItem1xx,
+		ListPlatformEventsStatusClassItem2xx,
+		ListPlatformEventsStatusClassItem3xx,
+		ListPlatformEventsStatusClassItem4xx,
+		ListPlatformEventsStatusClassItem5xx,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsStatusClassItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsStatusClassItem1xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem2xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem3xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem4xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem5xx:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsStatusClassItem(data) {
+	case ListPlatformEventsStatusClassItem1xx:
+		*s = ListPlatformEventsStatusClassItem1xx
+		return nil
+	case ListPlatformEventsStatusClassItem2xx:
+		*s = ListPlatformEventsStatusClassItem2xx
+		return nil
+	case ListPlatformEventsStatusClassItem3xx:
+		*s = ListPlatformEventsStatusClassItem3xx
+		return nil
+	case ListPlatformEventsStatusClassItem4xx:
+		*s = ListPlatformEventsStatusClassItem4xx
+		return nil
+	case ListPlatformEventsStatusClassItem5xx:
+		*s = ListPlatformEventsStatusClassItem5xx
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsUnauthorized ErrorDetails
+
+func (*ListPlatformEventsUnauthorized) listPlatformEventsRes() {}
+
+type ListPlatformFlowDefinitionsPurpose string
+
+const (
+	ListPlatformFlowDefinitionsPurposeLogin       ListPlatformFlowDefinitionsPurpose = "login"
+	ListPlatformFlowDefinitionsPurposeRegister    ListPlatformFlowDefinitionsPurpose = "register"
+	ListPlatformFlowDefinitionsPurposeRecovery    ListPlatformFlowDefinitionsPurpose = "recovery"
+	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
+	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
+	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsPurpose values.
+func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefinitionsPurpose {
+	return []ListPlatformFlowDefinitionsPurpose{
+		ListPlatformFlowDefinitionsPurposeLogin,
+		ListPlatformFlowDefinitionsPurposeRegister,
+		ListPlatformFlowDefinitionsPurposeRecovery,
+		ListPlatformFlowDefinitionsPurposeProfiling,
+		ListPlatformFlowDefinitionsPurposeReauth,
+		ListPlatformFlowDefinitionsPurposeLinkAccount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsPurpose(data) {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		*s = ListPlatformFlowDefinitionsPurposeLogin
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		*s = ListPlatformFlowDefinitionsPurposeRegister
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		*s = ListPlatformFlowDefinitionsPurposeRecovery
+		return nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		*s = ListPlatformFlowDefinitionsPurposeProfiling
+		return nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		*s = ListPlatformFlowDefinitionsPurposeReauth
+		return nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsRevisions string
+
+const (
+	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
+	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
+func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
+	return []ListPlatformFlowDefinitionsRevisions{
+		ListPlatformFlowDefinitionsRevisionsAll,
+		ListPlatformFlowDefinitionsRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsRevisions(data) {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		*s = ListPlatformFlowDefinitionsRevisionsAll
+		return nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		*s = ListPlatformFlowDefinitionsRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformIdpRevisionsForbidden ErrorDetails
+
+func (*ListPlatformIdpRevisionsForbidden) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformIdpRevisionsNotFound ErrorDetails
+
+func (*ListPlatformIdpRevisionsNotFound) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformIdpRevisionsUnauthorized ErrorDetails
+
+func (*ListPlatformIdpRevisionsUnauthorized) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformInvitationsBadRequest ErrorDetails
+
+func (*ListPlatformInvitationsBadRequest) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsForbidden ErrorDetails
+
+func (*ListPlatformInvitationsForbidden) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsNotFound ErrorDetails
+
+func (*ListPlatformInvitationsNotFound) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsType string
+
+const (
+	ListPlatformInvitationsTypeProjectMember ListPlatformInvitationsType = "project_member"
+	ListPlatformInvitationsTypeTeamMember    ListPlatformInvitationsType = "team_member"
+)
+
+// AllValues returns all ListPlatformInvitationsType values.
+func (ListPlatformInvitationsType) AllValues() []ListPlatformInvitationsType {
+	return []ListPlatformInvitationsType{
+		ListPlatformInvitationsTypeProjectMember,
+		ListPlatformInvitationsTypeTeamMember,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformInvitationsType) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformInvitationsTypeProjectMember:
+		return []byte(s), nil
+	case ListPlatformInvitationsTypeTeamMember:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformInvitationsType) UnmarshalText(data []byte) error {
+	switch ListPlatformInvitationsType(data) {
+	case ListPlatformInvitationsTypeProjectMember:
+		*s = ListPlatformInvitationsTypeProjectMember
+		return nil
+	case ListPlatformInvitationsTypeTeamMember:
+		*s = ListPlatformInvitationsTypeTeamMember
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformInvitationsUnauthorized ErrorDetails
+
+func (*ListPlatformInvitationsUnauthorized) listPlatformInvitationsRes() {}
+
+type ListPlatformMembersBadRequest ErrorDetails
+
+func (*ListPlatformMembersBadRequest) listPlatformMembersRes() {}
+
+type ListPlatformMembersForbidden ErrorDetails
+
+func (*ListPlatformMembersForbidden) listPlatformMembersRes() {}
+
+type ListPlatformMembersNotFound ErrorDetails
+
+func (*ListPlatformMembersNotFound) listPlatformMembersRes() {}
+
+type ListPlatformMembersRole string
+
+const (
+	ListPlatformMembersRoleViewer ListPlatformMembersRole = "viewer"
+	ListPlatformMembersRoleEditor ListPlatformMembersRole = "editor"
+	ListPlatformMembersRoleAdmin  ListPlatformMembersRole = "admin"
+)
+
+// AllValues returns all ListPlatformMembersRole values.
+func (ListPlatformMembersRole) AllValues() []ListPlatformMembersRole {
+	return []ListPlatformMembersRole{
+		ListPlatformMembersRoleViewer,
+		ListPlatformMembersRoleEditor,
+		ListPlatformMembersRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformMembersRole) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformMembersRoleViewer:
+		return []byte(s), nil
+	case ListPlatformMembersRoleEditor:
+		return []byte(s), nil
+	case ListPlatformMembersRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformMembersRole) UnmarshalText(data []byte) error {
+	switch ListPlatformMembersRole(data) {
+	case ListPlatformMembersRoleViewer:
+		*s = ListPlatformMembersRoleViewer
+		return nil
+	case ListPlatformMembersRoleEditor:
+		*s = ListPlatformMembersRoleEditor
+		return nil
+	case ListPlatformMembersRoleAdmin:
+		*s = ListPlatformMembersRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformMembersUnauthorized ErrorDetails
+
+func (*ListPlatformMembersUnauthorized) listPlatformMembersRes() {}
+
+type ListPlatformSchemasKind string
+
+const (
+	ListPlatformSchemasKindUserSchema ListPlatformSchemasKind = "user-schema"
+)
+
+// AllValues returns all ListPlatformSchemasKind values.
+func (ListPlatformSchemasKind) AllValues() []ListPlatformSchemasKind {
+	return []ListPlatformSchemasKind{
+		ListPlatformSchemasKindUserSchema,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasKindUserSchema:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasKind) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasKind(data) {
+	case ListPlatformSchemasKindUserSchema:
+		*s = ListPlatformSchemasKindUserSchema
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasRevisions string
+
+const (
+	ListPlatformSchemasRevisionsAll    ListPlatformSchemasRevisions = "all"
+	ListPlatformSchemasRevisionsLatest ListPlatformSchemasRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformSchemasRevisions values.
+func (ListPlatformSchemasRevisions) AllValues() []ListPlatformSchemasRevisions {
+	return []ListPlatformSchemasRevisions{
+		ListPlatformSchemasRevisionsAll,
+		ListPlatformSchemasRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformSchemasRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasRevisions(data) {
+	case ListPlatformSchemasRevisionsAll:
+		*s = ListPlatformSchemasRevisionsAll
+		return nil
+	case ListPlatformSchemasRevisionsLatest:
+		*s = ListPlatformSchemasRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type ListPlatformUserIdentityLinksBadRequest ErrorDetails
 
@@ -65627,35 +65553,47 @@ func NewUnavailableListPoliciesErrorResponse(v Unavailable) ListPoliciesErrorRes
 	return s
 }
 
-// ListPoliciesErrorResponseStatusCode wraps ListPoliciesErrorResponse with StatusCode.
-type ListPoliciesErrorResponseStatusCode struct {
+// ListPoliciesErrorResponseStatusCodeWithHeaders wraps ListPoliciesErrorResponse with status code and response headers.
+type ListPoliciesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListPoliciesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListPoliciesErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListPoliciesErrorResponseStatusCode) GetResponse() ListPoliciesErrorResponse {
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) GetResponse() ListPoliciesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListPoliciesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListPoliciesErrorResponseStatusCode) SetResponse(val ListPoliciesErrorResponse) {
+func (s *ListPoliciesErrorResponseStatusCodeWithHeaders) SetResponse(val ListPoliciesErrorResponse) {
 	s.Response = val
 }
 
-func (*ListPoliciesErrorResponseStatusCode) listPoliciesRes() {}
+func (*ListPoliciesErrorResponseStatusCodeWithHeaders) listPlatformPoliciesRes() {}
+func (*ListPoliciesErrorResponseStatusCodeWithHeaders) listPoliciesRes()         {}
 
-// A page of the project's policies, one per operation, each as its newest revision.
+// A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
 type ListPoliciesResponse struct {
 	Policies []Policy `json:"policies"`
@@ -65684,7 +65622,8 @@ func (s *ListPoliciesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPoliciesResponse) listPoliciesRes() {}
+func (*ListPoliciesResponse) listPlatformPoliciesRes() {}
+func (*ListPoliciesResponse) listPoliciesRes()         {}
 
 // ListPolicyRevisionsErrorResponse represents sum type.
 type ListPolicyRevisionsErrorResponse struct {
@@ -65923,33 +65862,45 @@ func NewUnavailableListPolicyRevisionsErrorResponse(v Unavailable) ListPolicyRev
 	return s
 }
 
-// ListPolicyRevisionsErrorResponseStatusCode wraps ListPolicyRevisionsErrorResponse with StatusCode.
-type ListPolicyRevisionsErrorResponseStatusCode struct {
+// ListPolicyRevisionsErrorResponseStatusCodeWithHeaders wraps ListPolicyRevisionsErrorResponse with status code and response headers.
+type ListPolicyRevisionsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListPolicyRevisionsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListPolicyRevisionsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListPolicyRevisionsErrorResponseStatusCode) GetResponse() ListPolicyRevisionsErrorResponse {
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) GetResponse() ListPolicyRevisionsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListPolicyRevisionsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListPolicyRevisionsErrorResponseStatusCode) SetResponse(val ListPolicyRevisionsErrorResponse) {
+func (s *ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) SetResponse(val ListPolicyRevisionsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListPolicyRevisionsErrorResponseStatusCode) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsErrorResponseStatusCodeWithHeaders) listPolicyRevisionsRes()         {}
 
 // A page of the revisions of one policy, newest first.
 // Ref: #
@@ -65980,7 +65931,8 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes()         {}
 
 // The project's live previews, newest first.
 // Ref: #
@@ -66011,7 +65963,8 @@ func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPreviewsResponse) listProjectPreviewsRes() {}
+func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
+func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
 
 type ListProjectMembersBadRequest ErrorDetails
 
@@ -66282,33 +66235,45 @@ func NewUnavailableListProjectMembersErrorResponse(v Unavailable) ListProjectMem
 	return s
 }
 
-// ListProjectMembersErrorResponseStatusCode wraps ListProjectMembersErrorResponse with StatusCode.
-type ListProjectMembersErrorResponseStatusCode struct {
+// ListProjectMembersErrorResponseStatusCodeWithHeaders wraps ListProjectMembersErrorResponse with status code and response headers.
+type ListProjectMembersErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListProjectMembersErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListProjectMembersErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListProjectMembersErrorResponseStatusCode) GetResponse() ListProjectMembersErrorResponse {
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) GetResponse() ListProjectMembersErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListProjectMembersErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListProjectMembersErrorResponseStatusCode) SetResponse(val ListProjectMembersErrorResponse) {
+func (s *ListProjectMembersErrorResponseStatusCodeWithHeaders) SetResponse(val ListProjectMembersErrorResponse) {
 	s.Response = val
 }
 
-func (*ListProjectMembersErrorResponseStatusCode) listProjectMembersRes() {}
+func (*ListProjectMembersErrorResponseStatusCodeWithHeaders) listPlatformMembersRes() {}
+func (*ListProjectMembersErrorResponseStatusCodeWithHeaders) listProjectMembersRes()  {}
 
 type ListProjectMembersForbidden ErrorDetails
 
@@ -66317,54 +66282,6 @@ func (*ListProjectMembersForbidden) listProjectMembersRes() {}
 type ListProjectMembersNotFound ErrorDetails
 
 func (*ListProjectMembersNotFound) listProjectMembersRes() {}
-
-type ListProjectMembersRelation string
-
-const (
-	ListProjectMembersRelationViewer ListProjectMembersRelation = "viewer"
-	ListProjectMembersRelationEditor ListProjectMembersRelation = "editor"
-	ListProjectMembersRelationAdmin  ListProjectMembersRelation = "admin"
-)
-
-// AllValues returns all ListProjectMembersRelation values.
-func (ListProjectMembersRelation) AllValues() []ListProjectMembersRelation {
-	return []ListProjectMembersRelation{
-		ListProjectMembersRelationViewer,
-		ListProjectMembersRelationEditor,
-		ListProjectMembersRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListProjectMembersRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case ListProjectMembersRelationViewer:
-		return []byte(s), nil
-	case ListProjectMembersRelationEditor:
-		return []byte(s), nil
-	case ListProjectMembersRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListProjectMembersRelation) UnmarshalText(data []byte) error {
-	switch ListProjectMembersRelation(data) {
-	case ListProjectMembersRelationViewer:
-		*s = ListProjectMembersRelationViewer
-		return nil
-	case ListProjectMembersRelationEditor:
-		*s = ListProjectMembersRelationEditor
-		return nil
-	case ListProjectMembersRelationAdmin:
-		*s = ListProjectMembersRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
 
 // A page of the people who have a role on a project.
 // Ref: #
@@ -66395,7 +66312,56 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListProjectMembersResponse) listProjectMembersRes() {}
+func (*ListProjectMembersResponse) listPlatformMembersRes() {}
+func (*ListProjectMembersResponse) listProjectMembersRes()  {}
+
+type ListProjectMembersRole string
+
+const (
+	ListProjectMembersRoleViewer ListProjectMembersRole = "viewer"
+	ListProjectMembersRoleEditor ListProjectMembersRole = "editor"
+	ListProjectMembersRoleAdmin  ListProjectMembersRole = "admin"
+)
+
+// AllValues returns all ListProjectMembersRole values.
+func (ListProjectMembersRole) AllValues() []ListProjectMembersRole {
+	return []ListProjectMembersRole{
+		ListProjectMembersRoleViewer,
+		ListProjectMembersRoleEditor,
+		ListProjectMembersRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProjectMembersRole) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProjectMembersRoleViewer:
+		return []byte(s), nil
+	case ListProjectMembersRoleEditor:
+		return []byte(s), nil
+	case ListProjectMembersRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProjectMembersRole) UnmarshalText(data []byte) error {
+	switch ListProjectMembersRole(data) {
+	case ListProjectMembersRoleViewer:
+		*s = ListProjectMembersRoleViewer
+		return nil
+	case ListProjectMembersRoleEditor:
+		*s = ListProjectMembersRoleEditor
+		return nil
+	case ListProjectMembersRoleAdmin:
+		*s = ListProjectMembersRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type ListProjectMembersUnauthorized ErrorDetails
 
@@ -66638,33 +66604,45 @@ func NewUnavailableListProjectPreviewsErrorResponse(v Unavailable) ListProjectPr
 	return s
 }
 
-// ListProjectPreviewsErrorResponseStatusCode wraps ListProjectPreviewsErrorResponse with StatusCode.
-type ListProjectPreviewsErrorResponseStatusCode struct {
+// ListProjectPreviewsErrorResponseStatusCodeWithHeaders wraps ListProjectPreviewsErrorResponse with status code and response headers.
+type ListProjectPreviewsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListProjectPreviewsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListProjectPreviewsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListProjectPreviewsErrorResponseStatusCode) GetResponse() ListProjectPreviewsErrorResponse {
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) GetResponse() ListProjectPreviewsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListProjectPreviewsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListProjectPreviewsErrorResponseStatusCode) SetResponse(val ListProjectPreviewsErrorResponse) {
+func (s *ListProjectPreviewsErrorResponseStatusCodeWithHeaders) SetResponse(val ListProjectPreviewsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListProjectPreviewsErrorResponseStatusCode) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsErrorResponseStatusCodeWithHeaders) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsErrorResponseStatusCodeWithHeaders) listProjectPreviewsRes()  {}
 
 // ListReleasesErrorResponse represents sum type.
 type ListReleasesErrorResponse struct {
@@ -66903,33 +66881,45 @@ func NewUnavailableListReleasesErrorResponse(v Unavailable) ListReleasesErrorRes
 	return s
 }
 
-// ListReleasesErrorResponseStatusCode wraps ListReleasesErrorResponse with StatusCode.
-type ListReleasesErrorResponseStatusCode struct {
+// ListReleasesErrorResponseStatusCodeWithHeaders wraps ListReleasesErrorResponse with status code and response headers.
+type ListReleasesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListReleasesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListReleasesErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListReleasesErrorResponseStatusCode) GetResponse() ListReleasesErrorResponse {
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) GetResponse() ListReleasesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListReleasesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListReleasesErrorResponseStatusCode) SetResponse(val ListReleasesErrorResponse) {
+func (s *ListReleasesErrorResponseStatusCodeWithHeaders) SetResponse(val ListReleasesErrorResponse) {
 	s.Response = val
 }
 
-func (*ListReleasesErrorResponseStatusCode) listReleasesRes() {}
+func (*ListReleasesErrorResponseStatusCodeWithHeaders) listPlatformReleasesRes() {}
+func (*ListReleasesErrorResponseStatusCodeWithHeaders) listReleasesRes()         {}
 
 // A page of the project's releases, newest first.
 // Ref: #
@@ -66960,7 +66950,8 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListReleasesResponse) listReleasesRes() {}
+func (*ListReleasesResponse) listPlatformReleasesRes() {}
+func (*ListReleasesResponse) listReleasesRes()         {}
 
 // ListSchemasErrorResponse represents sum type.
 type ListSchemasErrorResponse struct {
@@ -67199,33 +67190,45 @@ func NewUnavailableListSchemasErrorResponse(v Unavailable) ListSchemasErrorRespo
 	return s
 }
 
-// ListSchemasErrorResponseStatusCode wraps ListSchemasErrorResponse with StatusCode.
-type ListSchemasErrorResponseStatusCode struct {
+// ListSchemasErrorResponseStatusCodeWithHeaders wraps ListSchemasErrorResponse with status code and response headers.
+type ListSchemasErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListSchemasErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListSchemasErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListSchemasErrorResponseStatusCode) GetResponse() ListSchemasErrorResponse {
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) GetResponse() ListSchemasErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListSchemasErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListSchemasErrorResponseStatusCode) SetResponse(val ListSchemasErrorResponse) {
+func (s *ListSchemasErrorResponseStatusCodeWithHeaders) SetResponse(val ListSchemasErrorResponse) {
 	s.Response = val
 }
 
-func (*ListSchemasErrorResponseStatusCode) listSchemasRes() {}
+func (*ListSchemasErrorResponseStatusCodeWithHeaders) listPlatformSchemasRes() {}
+func (*ListSchemasErrorResponseStatusCodeWithHeaders) listSchemasRes()         {}
 
 type ListSchemasKind string
 
@@ -67290,7 +67293,8 @@ func (s *ListSchemasResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListSchemasResponse) listSchemasRes() {}
+func (*ListSchemasResponse) listPlatformSchemasRes() {}
+func (*ListSchemasResponse) listSchemasRes()         {}
 
 type ListSchemasRevisions string
 
@@ -67574,34 +67578,45 @@ func NewUserPermissionDeniedListUserIdentityLinksErrorResponse(v UserPermissionD
 	return s
 }
 
-// ListUserIdentityLinksErrorResponseStatusCode wraps ListUserIdentityLinksErrorResponse with StatusCode.
-type ListUserIdentityLinksErrorResponseStatusCode struct {
+// ListUserIdentityLinksErrorResponseStatusCodeWithHeaders wraps ListUserIdentityLinksErrorResponse with status code and response headers.
+type ListUserIdentityLinksErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListUserIdentityLinksErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListUserIdentityLinksErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListUserIdentityLinksErrorResponseStatusCode) GetResponse() ListUserIdentityLinksErrorResponse {
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) GetResponse() ListUserIdentityLinksErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListUserIdentityLinksErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListUserIdentityLinksErrorResponseStatusCode) SetResponse(val ListUserIdentityLinksErrorResponse) {
+func (s *ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) SetResponse(val ListUserIdentityLinksErrorResponse) {
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksErrorResponseStatusCode) listPlatformUserIdentityLinksRes() {}
-func (*ListUserIdentityLinksErrorResponseStatusCode) listUserIdentityLinksRes()         {}
+func (*ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksErrorResponseStatusCodeWithHeaders) listUserIdentityLinksRes()         {}
 
 type ListUserIdentityLinksForbidden ErrorDetails
 
@@ -67921,34 +67936,45 @@ func NewUserPermissionDeniedListUserPasskeysErrorResponse(v UserPermissionDenied
 	return s
 }
 
-// ListUserPasskeysErrorResponseStatusCode wraps ListUserPasskeysErrorResponse with StatusCode.
-type ListUserPasskeysErrorResponseStatusCode struct {
+// ListUserPasskeysErrorResponseStatusCodeWithHeaders wraps ListUserPasskeysErrorResponse with status code and response headers.
+type ListUserPasskeysErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListUserPasskeysErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListUserPasskeysErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListUserPasskeysErrorResponseStatusCode) GetResponse() ListUserPasskeysErrorResponse {
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) GetResponse() ListUserPasskeysErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListUserPasskeysErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListUserPasskeysErrorResponseStatusCode) SetResponse(val ListUserPasskeysErrorResponse) {
+func (s *ListUserPasskeysErrorResponseStatusCodeWithHeaders) SetResponse(val ListUserPasskeysErrorResponse) {
 	s.Response = val
 }
 
-func (*ListUserPasskeysErrorResponseStatusCode) listPlatformUserPasskeysRes() {}
-func (*ListUserPasskeysErrorResponseStatusCode) listUserPasskeysRes()         {}
+func (*ListUserPasskeysErrorResponseStatusCodeWithHeaders) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysErrorResponseStatusCodeWithHeaders) listUserPasskeysRes()         {}
 
 type ListUserPasskeysForbidden ErrorDetails
 
@@ -68307,34 +68333,45 @@ func NewUserPermissionDeniedListUserTeamsErrorResponse(v UserPermissionDenied) L
 	return s
 }
 
-// ListUserTeamsErrorResponseStatusCode wraps ListUserTeamsErrorResponse with StatusCode.
-type ListUserTeamsErrorResponseStatusCode struct {
+// ListUserTeamsErrorResponseStatusCodeWithHeaders wraps ListUserTeamsErrorResponse with status code and response headers.
+type ListUserTeamsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListUserTeamsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListUserTeamsErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListUserTeamsErrorResponseStatusCode) GetResponse() ListUserTeamsErrorResponse {
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) GetResponse() ListUserTeamsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListUserTeamsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListUserTeamsErrorResponseStatusCode) SetResponse(val ListUserTeamsErrorResponse) {
+func (s *ListUserTeamsErrorResponseStatusCodeWithHeaders) SetResponse(val ListUserTeamsErrorResponse) {
 	s.Response = val
 }
 
-func (*ListUserTeamsErrorResponseStatusCode) listPlatformUserTeamsRes() {}
-func (*ListUserTeamsErrorResponseStatusCode) listUserTeamsRes()         {}
+func (*ListUserTeamsErrorResponseStatusCodeWithHeaders) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsErrorResponseStatusCodeWithHeaders) listUserTeamsRes()         {}
 
 type ListUserTeamsForbidden ErrorDetails
 
@@ -68650,33 +68687,45 @@ func NewVarPermissionDeniedListVariablesErrorResponse(v VarPermissionDenied) Lis
 	return s
 }
 
-// ListVariablesErrorResponseStatusCode wraps ListVariablesErrorResponse with StatusCode.
-type ListVariablesErrorResponseStatusCode struct {
+// ListVariablesErrorResponseStatusCodeWithHeaders wraps ListVariablesErrorResponse with status code and response headers.
+type ListVariablesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   ListVariablesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *ListVariablesErrorResponseStatusCode) GetStatusCode() int {
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *ListVariablesErrorResponseStatusCode) GetResponse() ListVariablesErrorResponse {
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) GetResponse() ListVariablesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *ListVariablesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *ListVariablesErrorResponseStatusCode) SetResponse(val ListVariablesErrorResponse) {
+func (s *ListVariablesErrorResponseStatusCodeWithHeaders) SetResponse(val ListVariablesErrorResponse) {
 	s.Response = val
 }
 
-func (*ListVariablesErrorResponseStatusCode) listVariablesRes() {}
+func (*ListVariablesErrorResponseStatusCodeWithHeaders) listPlatformVariablesRes() {}
+func (*ListVariablesErrorResponseStatusCodeWithHeaders) listVariablesRes()         {}
 
 type LookupInvitationBadRequest ErrorDetails
 
@@ -68919,33 +68968,44 @@ func NewUnavailableLookupInvitationErrorResponse(v Unavailable) LookupInvitation
 	return s
 }
 
-// LookupInvitationErrorResponseStatusCode wraps LookupInvitationErrorResponse with StatusCode.
-type LookupInvitationErrorResponseStatusCode struct {
+// LookupInvitationErrorResponseStatusCodeWithHeaders wraps LookupInvitationErrorResponse with status code and response headers.
+type LookupInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   LookupInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *LookupInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *LookupInvitationErrorResponseStatusCode) GetResponse() LookupInvitationErrorResponse {
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) GetResponse() LookupInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *LookupInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *LookupInvitationErrorResponseStatusCode) SetResponse(val LookupInvitationErrorResponse) {
+func (s *LookupInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val LookupInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*LookupInvitationErrorResponseStatusCode) lookupInvitationRes() {}
+func (*LookupInvitationErrorResponseStatusCodeWithHeaders) lookupInvitationRes() {}
 
 type LookupInvitationNotFound ErrorDetails
 
@@ -69097,7 +69157,9 @@ type NotImplemented struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptNotImplementedDetails `json:"details"`
 }
 
@@ -69131,9 +69193,12 @@ func (s *NotImplemented) SetDetails(val OptNotImplementedDetails) {
 	s.Details = val
 }
 
-func (*NotImplemented) createInvitationRes() {}
+func (*NotImplemented) createInvitationRes()         {}
+func (*NotImplemented) createPlatformInvitationRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type NotImplementedDetails map[string]jx.Raw
 
 func (s *NotImplementedDetails) init() NotImplementedDetails {
@@ -69753,7 +69818,8 @@ func (s *OAuthSettingsRevisionResponse) SetOAuth(val OAuthSettings) {
 	s.OAuth = val
 }
 
-func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes() {}
+func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes()         {}
+func (*OAuthSettingsRevisionResponse) getPlatformOAuthSettingsRes() {}
 
 // Merged schema.
 // Ref: #
@@ -69762,7 +69828,9 @@ type OauthsetNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOauthsetNotFoundDetails `json:"details"`
 }
 
@@ -69796,7 +69864,9 @@ func (s *OauthsetNotFound) SetDetails(val OptOauthsetNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OauthsetNotFoundDetails map[string]jx.Raw
 
 func (s *OauthsetNotFoundDetails) init() OauthsetNotFoundDetails {
@@ -69815,7 +69885,9 @@ type OauthsetPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOauthsetPermissionDeniedDetails `json:"details"`
 }
 
@@ -69849,7 +69921,9 @@ func (s *OauthsetPermissionDenied) SetDetails(val OptOauthsetPermissionDeniedDet
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OauthsetPermissionDeniedDetails map[string]jx.Raw
 
 func (s *OauthsetPermissionDeniedDetails) init() OauthsetPermissionDeniedDetails {
@@ -71787,98 +71861,6 @@ func (o OptAuthreqCodeNotIssuedDetails) Get() (v AuthreqCodeNotIssuedDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthreqCodeNotIssuedDetails) Or(d AuthreqCodeNotIssuedDetails) AuthreqCodeNotIssuedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzGrantedEventDelegationType returns new OptAuthzGrantedEventDelegationType with value set to v.
-func NewOptAuthzGrantedEventDelegationType(v AuthzGrantedEventDelegationType) OptAuthzGrantedEventDelegationType {
-	return OptAuthzGrantedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzGrantedEventDelegationType is optional AuthzGrantedEventDelegationType.
-type OptAuthzGrantedEventDelegationType struct {
-	Value AuthzGrantedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzGrantedEventDelegationType was set.
-func (o OptAuthzGrantedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzGrantedEventDelegationType) Reset() {
-	var v AuthzGrantedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzGrantedEventDelegationType) SetTo(v AuthzGrantedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzGrantedEventDelegationType) Get() (v AuthzGrantedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzGrantedEventDelegationType) Or(d AuthzGrantedEventDelegationType) AuthzGrantedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzRevokedEventDelegationType returns new OptAuthzRevokedEventDelegationType with value set to v.
-func NewOptAuthzRevokedEventDelegationType(v AuthzRevokedEventDelegationType) OptAuthzRevokedEventDelegationType {
-	return OptAuthzRevokedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzRevokedEventDelegationType is optional AuthzRevokedEventDelegationType.
-type OptAuthzRevokedEventDelegationType struct {
-	Value AuthzRevokedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzRevokedEventDelegationType was set.
-func (o OptAuthzRevokedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzRevokedEventDelegationType) Reset() {
-	var v AuthzRevokedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzRevokedEventDelegationType) SetTo(v AuthzRevokedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzRevokedEventDelegationType) Get() (v AuthzRevokedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzRevokedEventDelegationType) Or(d AuthzRevokedEventDelegationType) AuthzRevokedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -76853,374 +76835,6 @@ func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	return d
 }
 
-// NewOptGrantAlreadyExistsDetails returns new OptGrantAlreadyExistsDetails with value set to v.
-func NewOptGrantAlreadyExistsDetails(v GrantAlreadyExistsDetails) OptGrantAlreadyExistsDetails {
-	return OptGrantAlreadyExistsDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantAlreadyExistsDetails is optional GrantAlreadyExistsDetails.
-type OptGrantAlreadyExistsDetails struct {
-	Value GrantAlreadyExistsDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantAlreadyExistsDetails was set.
-func (o OptGrantAlreadyExistsDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantAlreadyExistsDetails) Reset() {
-	var v GrantAlreadyExistsDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantAlreadyExistsDetails) SetTo(v GrantAlreadyExistsDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantAlreadyExistsDetails) Get() (v GrantAlreadyExistsDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantAlreadyExistsDetails) Or(d GrantAlreadyExistsDetails) GrantAlreadyExistsDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantInvalidDetails returns new OptGrantInvalidDetails with value set to v.
-func NewOptGrantInvalidDetails(v GrantInvalidDetails) OptGrantInvalidDetails {
-	return OptGrantInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantInvalidDetails is optional GrantInvalidDetails.
-type OptGrantInvalidDetails struct {
-	Value GrantInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantInvalidDetails was set.
-func (o OptGrantInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantInvalidDetails) Reset() {
-	var v GrantInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantInvalidDetails) SetTo(v GrantInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantInvalidDetails) Get() (v GrantInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantInvalidDetails) Or(d GrantInvalidDetails) GrantInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantNotFoundDetails returns new OptGrantNotFoundDetails with value set to v.
-func NewOptGrantNotFoundDetails(v GrantNotFoundDetails) OptGrantNotFoundDetails {
-	return OptGrantNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantNotFoundDetails is optional GrantNotFoundDetails.
-type OptGrantNotFoundDetails struct {
-	Value GrantNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantNotFoundDetails was set.
-func (o OptGrantNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantNotFoundDetails) Reset() {
-	var v GrantNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantNotFoundDetails) SetTo(v GrantNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantNotFoundDetails) Get() (v GrantNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantNotFoundDetails) Or(d GrantNotFoundDetails) GrantNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPermissionDeniedDetails returns new OptGrantPermissionDeniedDetails with value set to v.
-func NewOptGrantPermissionDeniedDetails(v GrantPermissionDeniedDetails) OptGrantPermissionDeniedDetails {
-	return OptGrantPermissionDeniedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPermissionDeniedDetails is optional GrantPermissionDeniedDetails.
-type OptGrantPermissionDeniedDetails struct {
-	Value GrantPermissionDeniedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPermissionDeniedDetails was set.
-func (o OptGrantPermissionDeniedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPermissionDeniedDetails) Reset() {
-	var v GrantPermissionDeniedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPermissionDeniedDetails) SetTo(v GrantPermissionDeniedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPermissionDeniedDetails) Get() (v GrantPermissionDeniedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPermissionDeniedDetails) Or(d GrantPermissionDeniedDetails) GrantPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPrincipalNotFoundDetails returns new OptGrantPrincipalNotFoundDetails with value set to v.
-func NewOptGrantPrincipalNotFoundDetails(v GrantPrincipalNotFoundDetails) OptGrantPrincipalNotFoundDetails {
-	return OptGrantPrincipalNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPrincipalNotFoundDetails is optional GrantPrincipalNotFoundDetails.
-type OptGrantPrincipalNotFoundDetails struct {
-	Value GrantPrincipalNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPrincipalNotFoundDetails was set.
-func (o OptGrantPrincipalNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPrincipalNotFoundDetails) Reset() {
-	var v GrantPrincipalNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPrincipalNotFoundDetails) SetTo(v GrantPrincipalNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPrincipalNotFoundDetails) Get() (v GrantPrincipalNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPrincipalNotFoundDetails) Or(d GrantPrincipalNotFoundDetails) GrantPrincipalNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantProjectUnclaimedDetails returns new OptGrantProjectUnclaimedDetails with value set to v.
-func NewOptGrantProjectUnclaimedDetails(v GrantProjectUnclaimedDetails) OptGrantProjectUnclaimedDetails {
-	return OptGrantProjectUnclaimedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantProjectUnclaimedDetails is optional GrantProjectUnclaimedDetails.
-type OptGrantProjectUnclaimedDetails struct {
-	Value GrantProjectUnclaimedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantProjectUnclaimedDetails was set.
-func (o OptGrantProjectUnclaimedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantProjectUnclaimedDetails) Reset() {
-	var v GrantProjectUnclaimedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantProjectUnclaimedDetails) SetTo(v GrantProjectUnclaimedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantProjectUnclaimedDetails) Get() (v GrantProjectUnclaimedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantProjectUnclaimedDetails) Or(d GrantProjectUnclaimedDetails) GrantProjectUnclaimedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantTeam returns new OptGrantTeam with value set to v.
-func NewOptGrantTeam(v GrantTeam) OptGrantTeam {
-	return OptGrantTeam{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantTeam is optional GrantTeam.
-type OptGrantTeam struct {
-	Value GrantTeam
-	Set   bool
-}
-
-// IsSet returns true if OptGrantTeam was set.
-func (o OptGrantTeam) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantTeam) Reset() {
-	var v GrantTeam
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantTeam) SetTo(v GrantTeam) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantTeam) Get() (v GrantTeam, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantTeam) Or(d GrantTeam) GrantTeam {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantUser returns new OptGrantUser with value set to v.
-func NewOptGrantUser(v GrantUser) OptGrantUser {
-	return OptGrantUser{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantUser is optional GrantUser.
-type OptGrantUser struct {
-	Value GrantUser
-	Set   bool
-}
-
-// IsSet returns true if OptGrantUser was set.
-func (o OptGrantUser) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantUser) Reset() {
-	var v GrantUser
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantUser) SetTo(v GrantUser) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantUser) Get() (v GrantUser, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantUser) Or(d GrantUser) GrantUser {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptIdpConnectionClaimMapping returns new OptIdpConnectionClaimMapping with value set to v.
 func NewOptIdpConnectionClaimMapping(v IdpConnectionClaimMapping) OptIdpConnectionClaimMapping {
 	return OptIdpConnectionClaimMapping{
@@ -79245,38 +78859,38 @@ func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
 	return d
 }
 
-// NewOptListProjectMembersRelation returns new OptListProjectMembersRelation with value set to v.
-func NewOptListProjectMembersRelation(v ListProjectMembersRelation) OptListProjectMembersRelation {
-	return OptListProjectMembersRelation{
+// NewOptListPlatformEventsOrder returns new OptListPlatformEventsOrder with value set to v.
+func NewOptListPlatformEventsOrder(v ListPlatformEventsOrder) OptListPlatformEventsOrder {
+	return OptListPlatformEventsOrder{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptListProjectMembersRelation is optional ListProjectMembersRelation.
-type OptListProjectMembersRelation struct {
-	Value ListProjectMembersRelation
+// OptListPlatformEventsOrder is optional ListPlatformEventsOrder.
+type OptListPlatformEventsOrder struct {
+	Value ListPlatformEventsOrder
 	Set   bool
 }
 
-// IsSet returns true if OptListProjectMembersRelation was set.
-func (o OptListProjectMembersRelation) IsSet() bool { return o.Set }
+// IsSet returns true if OptListPlatformEventsOrder was set.
+func (o OptListPlatformEventsOrder) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptListProjectMembersRelation) Reset() {
-	var v ListProjectMembersRelation
+func (o *OptListPlatformEventsOrder) Reset() {
+	var v ListPlatformEventsOrder
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptListProjectMembersRelation) SetTo(v ListProjectMembersRelation) {
+func (o *OptListPlatformEventsOrder) SetTo(v ListPlatformEventsOrder) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok bool) {
+func (o OptListPlatformEventsOrder) Get() (v ListPlatformEventsOrder, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -79284,7 +78898,329 @@ func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok b
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptListProjectMembersRelation) Or(d ListProjectMembersRelation) ListProjectMembersRelation {
+func (o OptListPlatformEventsOrder) Or(d ListPlatformEventsOrder) ListPlatformEventsOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsPurpose returns new OptListPlatformFlowDefinitionsPurpose with value set to v.
+func NewOptListPlatformFlowDefinitionsPurpose(v ListPlatformFlowDefinitionsPurpose) OptListPlatformFlowDefinitionsPurpose {
+	return OptListPlatformFlowDefinitionsPurpose{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsPurpose is optional ListPlatformFlowDefinitionsPurpose.
+type OptListPlatformFlowDefinitionsPurpose struct {
+	Value ListPlatformFlowDefinitionsPurpose
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsPurpose was set.
+func (o OptListPlatformFlowDefinitionsPurpose) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsPurpose) Reset() {
+	var v ListPlatformFlowDefinitionsPurpose
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsPurpose) SetTo(v ListPlatformFlowDefinitionsPurpose) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsPurpose) Get() (v ListPlatformFlowDefinitionsPurpose, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsPurpose) ListPlatformFlowDefinitionsPurpose {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
+func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
+	return OptListPlatformFlowDefinitionsRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
+type OptListPlatformFlowDefinitionsRevisions struct {
+	Value ListPlatformFlowDefinitionsRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
+func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
+	var v ListPlatformFlowDefinitionsRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformInvitationsType returns new OptListPlatformInvitationsType with value set to v.
+func NewOptListPlatformInvitationsType(v ListPlatformInvitationsType) OptListPlatformInvitationsType {
+	return OptListPlatformInvitationsType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformInvitationsType is optional ListPlatformInvitationsType.
+type OptListPlatformInvitationsType struct {
+	Value ListPlatformInvitationsType
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformInvitationsType was set.
+func (o OptListPlatformInvitationsType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformInvitationsType) Reset() {
+	var v ListPlatformInvitationsType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformInvitationsType) SetTo(v ListPlatformInvitationsType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformInvitationsType) Get() (v ListPlatformInvitationsType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformInvitationsType) Or(d ListPlatformInvitationsType) ListPlatformInvitationsType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformMembersRole returns new OptListPlatformMembersRole with value set to v.
+func NewOptListPlatformMembersRole(v ListPlatformMembersRole) OptListPlatformMembersRole {
+	return OptListPlatformMembersRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformMembersRole is optional ListPlatformMembersRole.
+type OptListPlatformMembersRole struct {
+	Value ListPlatformMembersRole
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformMembersRole was set.
+func (o OptListPlatformMembersRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformMembersRole) Reset() {
+	var v ListPlatformMembersRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformMembersRole) SetTo(v ListPlatformMembersRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformMembersRole) Get() (v ListPlatformMembersRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformMembersRole) Or(d ListPlatformMembersRole) ListPlatformMembersRole {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasKind returns new OptListPlatformSchemasKind with value set to v.
+func NewOptListPlatformSchemasKind(v ListPlatformSchemasKind) OptListPlatformSchemasKind {
+	return OptListPlatformSchemasKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasKind is optional ListPlatformSchemasKind.
+type OptListPlatformSchemasKind struct {
+	Value ListPlatformSchemasKind
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasKind was set.
+func (o OptListPlatformSchemasKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasKind) Reset() {
+	var v ListPlatformSchemasKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasKind) SetTo(v ListPlatformSchemasKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasKind) Get() (v ListPlatformSchemasKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasKind) Or(d ListPlatformSchemasKind) ListPlatformSchemasKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasRevisions returns new OptListPlatformSchemasRevisions with value set to v.
+func NewOptListPlatformSchemasRevisions(v ListPlatformSchemasRevisions) OptListPlatformSchemasRevisions {
+	return OptListPlatformSchemasRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasRevisions is optional ListPlatformSchemasRevisions.
+type OptListPlatformSchemasRevisions struct {
+	Value ListPlatformSchemasRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasRevisions was set.
+func (o OptListPlatformSchemasRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasRevisions) Reset() {
+	var v ListPlatformSchemasRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasRevisions) SetTo(v ListPlatformSchemasRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasRevisions) Get() (v ListPlatformSchemasRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasRevisions) Or(d ListPlatformSchemasRevisions) ListPlatformSchemasRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListProjectMembersRole returns new OptListProjectMembersRole with value set to v.
+func NewOptListProjectMembersRole(v ListProjectMembersRole) OptListProjectMembersRole {
+	return OptListProjectMembersRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListProjectMembersRole is optional ListProjectMembersRole.
+type OptListProjectMembersRole struct {
+	Value ListProjectMembersRole
+	Set   bool
+}
+
+// IsSet returns true if OptListProjectMembersRole was set.
+func (o OptListProjectMembersRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListProjectMembersRole) Reset() {
+	var v ListProjectMembersRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListProjectMembersRole) SetTo(v ListProjectMembersRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListProjectMembersRole) Get() (v ListProjectMembersRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListProjectMembersRole) Or(d ListProjectMembersRole) ListProjectMembersRole {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -80465,142 +80401,6 @@ func (o OptNilAuthTokenRevokedEventActorType) Get() (v AuthTokenRevokedEventActo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthTokenRevokedEventActorType) Or(d AuthTokenRevokedEventActorType) AuthTokenRevokedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzGrantedEventActorType returns new OptNilAuthzGrantedEventActorType with value set to v.
-func NewOptNilAuthzGrantedEventActorType(v AuthzGrantedEventActorType) OptNilAuthzGrantedEventActorType {
-	return OptNilAuthzGrantedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzGrantedEventActorType is optional nullable AuthzGrantedEventActorType.
-type OptNilAuthzGrantedEventActorType struct {
-	Value AuthzGrantedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzGrantedEventActorType was set.
-func (o OptNilAuthzGrantedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzGrantedEventActorType) Reset() {
-	var v AuthzGrantedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzGrantedEventActorType) SetTo(v AuthzGrantedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzGrantedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzGrantedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzGrantedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzGrantedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzGrantedEventActorType) Get() (v AuthzGrantedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzGrantedEventActorType) Or(d AuthzGrantedEventActorType) AuthzGrantedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzRevokedEventActorType returns new OptNilAuthzRevokedEventActorType with value set to v.
-func NewOptNilAuthzRevokedEventActorType(v AuthzRevokedEventActorType) OptNilAuthzRevokedEventActorType {
-	return OptNilAuthzRevokedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzRevokedEventActorType is optional nullable AuthzRevokedEventActorType.
-type OptNilAuthzRevokedEventActorType struct {
-	Value AuthzRevokedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzRevokedEventActorType was set.
-func (o OptNilAuthzRevokedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzRevokedEventActorType) Reset() {
-	var v AuthzRevokedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzRevokedEventActorType) SetTo(v AuthzRevokedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzRevokedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzRevokedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzRevokedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzRevokedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzRevokedEventActorType) Get() (v AuthzRevokedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzRevokedEventActorType) Or(d AuthzRevokedEventActorType) AuthzRevokedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -83599,6 +83399,142 @@ func (o OptNilRequestAPIEventActorType) Or(d RequestAPIEventActorType) RequestAP
 	return d
 }
 
+// NewOptNilRoleAssignmentCreatedEventActorType returns new OptNilRoleAssignmentCreatedEventActorType with value set to v.
+func NewOptNilRoleAssignmentCreatedEventActorType(v RoleAssignmentCreatedEventActorType) OptNilRoleAssignmentCreatedEventActorType {
+	return OptNilRoleAssignmentCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentCreatedEventActorType is optional nullable RoleAssignmentCreatedEventActorType.
+type OptNilRoleAssignmentCreatedEventActorType struct {
+	Value RoleAssignmentCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentCreatedEventActorType was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentCreatedEventActorType) Reset() {
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetTo(v RoleAssignmentCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) Get() (v RoleAssignmentCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentCreatedEventActorType) Or(d RoleAssignmentCreatedEventActorType) RoleAssignmentCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilRoleAssignmentDeletedEventActorType returns new OptNilRoleAssignmentDeletedEventActorType with value set to v.
+func NewOptNilRoleAssignmentDeletedEventActorType(v RoleAssignmentDeletedEventActorType) OptNilRoleAssignmentDeletedEventActorType {
+	return OptNilRoleAssignmentDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentDeletedEventActorType is optional nullable RoleAssignmentDeletedEventActorType.
+type OptNilRoleAssignmentDeletedEventActorType struct {
+	Value RoleAssignmentDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentDeletedEventActorType was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentDeletedEventActorType) Reset() {
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetTo(v RoleAssignmentDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) Get() (v RoleAssignmentDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentDeletedEventActorType) Or(d RoleAssignmentDeletedEventActorType) RoleAssignmentDeletedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilSchema returns new OptNilSchema with value set to v.
 func NewOptNilSchema(v Schema) OptNilSchema {
 	return OptNilSchema{
@@ -86405,38 +86341,38 @@ func (o OptPolicyEvaluateDeniedEventDelegationType) Or(d PolicyEvaluateDeniedEve
 	return d
 }
 
-// NewOptPolicyOperation returns new OptPolicyOperation with value set to v.
-func NewOptPolicyOperation(v PolicyOperation) OptPolicyOperation {
-	return OptPolicyOperation{
+// NewOptPolicyName returns new OptPolicyName with value set to v.
+func NewOptPolicyName(v PolicyName) OptPolicyName {
+	return OptPolicyName{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptPolicyOperation is optional PolicyOperation.
-type OptPolicyOperation struct {
-	Value PolicyOperation
+// OptPolicyName is optional PolicyName.
+type OptPolicyName struct {
+	Value PolicyName
 	Set   bool
 }
 
-// IsSet returns true if OptPolicyOperation was set.
-func (o OptPolicyOperation) IsSet() bool { return o.Set }
+// IsSet returns true if OptPolicyName was set.
+func (o OptPolicyName) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptPolicyOperation) Reset() {
-	var v PolicyOperation
+func (o *OptPolicyName) Reset() {
+	var v PolicyName
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptPolicyOperation) SetTo(v PolicyOperation) {
+func (o *OptPolicyName) SetTo(v PolicyName) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptPolicyOperation) Get() (v PolicyOperation, ok bool) {
+func (o OptPolicyName) Get() (v PolicyName, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -86444,7 +86380,7 @@ func (o OptPolicyOperation) Get() (v PolicyOperation, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptPolicyOperation) Or(d PolicyOperation) PolicyOperation {
+func (o OptPolicyName) Or(d PolicyName) PolicyName {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87601,52 +87537,6 @@ func (o OptQueryApplicationsRequestSorting) Or(d QueryApplicationsRequestSorting
 	return d
 }
 
-// NewOptQueryGrantsRequestSorting returns new OptQueryGrantsRequestSorting with value set to v.
-func NewOptQueryGrantsRequestSorting(v QueryGrantsRequestSorting) OptQueryGrantsRequestSorting {
-	return OptQueryGrantsRequestSorting{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptQueryGrantsRequestSorting is optional QueryGrantsRequestSorting.
-type OptQueryGrantsRequestSorting struct {
-	Value QueryGrantsRequestSorting
-	Set   bool
-}
-
-// IsSet returns true if OptQueryGrantsRequestSorting was set.
-func (o OptQueryGrantsRequestSorting) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptQueryGrantsRequestSorting) Reset() {
-	var v QueryGrantsRequestSorting
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptQueryGrantsRequestSorting) SetTo(v QueryGrantsRequestSorting) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptQueryGrantsRequestSorting) Get() (v QueryGrantsRequestSorting, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptQueryGrantsRequestSorting) Or(d QueryGrantsRequestSorting) QueryGrantsRequestSorting {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptQueryIdpsRequestSorting returns new OptQueryIdpsRequestSorting with value set to v.
 func NewOptQueryIdpsRequestSorting(v QueryIdpsRequestSorting) OptQueryIdpsRequestSorting {
 	return OptQueryIdpsRequestSorting{
@@ -87733,6 +87623,52 @@ func (o OptQueryProjectsRequestSorting) Get() (v QueryProjectsRequestSorting, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryProjectsRequestSorting) Or(d QueryProjectsRequestSorting) QueryProjectsRequestSorting {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueryRoleAssignmentsRequestSorting returns new OptQueryRoleAssignmentsRequestSorting with value set to v.
+func NewOptQueryRoleAssignmentsRequestSorting(v QueryRoleAssignmentsRequestSorting) OptQueryRoleAssignmentsRequestSorting {
+	return OptQueryRoleAssignmentsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryRoleAssignmentsRequestSorting is optional QueryRoleAssignmentsRequestSorting.
+type OptQueryRoleAssignmentsRequestSorting struct {
+	Value QueryRoleAssignmentsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryRoleAssignmentsRequestSorting was set.
+func (o OptQueryRoleAssignmentsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryRoleAssignmentsRequestSorting) Reset() {
+	var v QueryRoleAssignmentsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryRoleAssignmentsRequestSorting) SetTo(v QueryRoleAssignmentsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryRoleAssignmentsRequestSorting) Get() (v QueryRoleAssignmentsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryRoleAssignmentsRequestSorting) Or(d QueryRoleAssignmentsRequestSorting) QueryRoleAssignmentsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -88745,6 +88681,466 @@ func (o OptResidencyID) Get() (v ResidencyID, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptResidencyID) Or(d ResidencyID) ResidencyID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentAlreadyExistsDetails returns new OptRoleAssignmentAlreadyExistsDetails with value set to v.
+func NewOptRoleAssignmentAlreadyExistsDetails(v RoleAssignmentAlreadyExistsDetails) OptRoleAssignmentAlreadyExistsDetails {
+	return OptRoleAssignmentAlreadyExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentAlreadyExistsDetails is optional RoleAssignmentAlreadyExistsDetails.
+type OptRoleAssignmentAlreadyExistsDetails struct {
+	Value RoleAssignmentAlreadyExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentAlreadyExistsDetails was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentAlreadyExistsDetails) Reset() {
+	var v RoleAssignmentAlreadyExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentAlreadyExistsDetails) SetTo(v RoleAssignmentAlreadyExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) Get() (v RoleAssignmentAlreadyExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentAlreadyExistsDetails) Or(d RoleAssignmentAlreadyExistsDetails) RoleAssignmentAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentCreatedEventDelegationType returns new OptRoleAssignmentCreatedEventDelegationType with value set to v.
+func NewOptRoleAssignmentCreatedEventDelegationType(v RoleAssignmentCreatedEventDelegationType) OptRoleAssignmentCreatedEventDelegationType {
+	return OptRoleAssignmentCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentCreatedEventDelegationType is optional RoleAssignmentCreatedEventDelegationType.
+type OptRoleAssignmentCreatedEventDelegationType struct {
+	Value RoleAssignmentCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentCreatedEventDelegationType was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentCreatedEventDelegationType) Reset() {
+	var v RoleAssignmentCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentCreatedEventDelegationType) SetTo(v RoleAssignmentCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) Get() (v RoleAssignmentCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentCreatedEventDelegationType) Or(d RoleAssignmentCreatedEventDelegationType) RoleAssignmentCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentDeletedEventDelegationType returns new OptRoleAssignmentDeletedEventDelegationType with value set to v.
+func NewOptRoleAssignmentDeletedEventDelegationType(v RoleAssignmentDeletedEventDelegationType) OptRoleAssignmentDeletedEventDelegationType {
+	return OptRoleAssignmentDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentDeletedEventDelegationType is optional RoleAssignmentDeletedEventDelegationType.
+type OptRoleAssignmentDeletedEventDelegationType struct {
+	Value RoleAssignmentDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentDeletedEventDelegationType was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentDeletedEventDelegationType) Reset() {
+	var v RoleAssignmentDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentDeletedEventDelegationType) SetTo(v RoleAssignmentDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) Get() (v RoleAssignmentDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentDeletedEventDelegationType) Or(d RoleAssignmentDeletedEventDelegationType) RoleAssignmentDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentInvalidDetails returns new OptRoleAssignmentInvalidDetails with value set to v.
+func NewOptRoleAssignmentInvalidDetails(v RoleAssignmentInvalidDetails) OptRoleAssignmentInvalidDetails {
+	return OptRoleAssignmentInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentInvalidDetails is optional RoleAssignmentInvalidDetails.
+type OptRoleAssignmentInvalidDetails struct {
+	Value RoleAssignmentInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentInvalidDetails was set.
+func (o OptRoleAssignmentInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentInvalidDetails) Reset() {
+	var v RoleAssignmentInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentInvalidDetails) SetTo(v RoleAssignmentInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentInvalidDetails) Get() (v RoleAssignmentInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentInvalidDetails) Or(d RoleAssignmentInvalidDetails) RoleAssignmentInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentNotFoundDetails returns new OptRoleAssignmentNotFoundDetails with value set to v.
+func NewOptRoleAssignmentNotFoundDetails(v RoleAssignmentNotFoundDetails) OptRoleAssignmentNotFoundDetails {
+	return OptRoleAssignmentNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentNotFoundDetails is optional RoleAssignmentNotFoundDetails.
+type OptRoleAssignmentNotFoundDetails struct {
+	Value RoleAssignmentNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentNotFoundDetails was set.
+func (o OptRoleAssignmentNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentNotFoundDetails) Reset() {
+	var v RoleAssignmentNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentNotFoundDetails) SetTo(v RoleAssignmentNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentNotFoundDetails) Get() (v RoleAssignmentNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentNotFoundDetails) Or(d RoleAssignmentNotFoundDetails) RoleAssignmentNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPermissionDeniedDetails returns new OptRoleAssignmentPermissionDeniedDetails with value set to v.
+func NewOptRoleAssignmentPermissionDeniedDetails(v RoleAssignmentPermissionDeniedDetails) OptRoleAssignmentPermissionDeniedDetails {
+	return OptRoleAssignmentPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPermissionDeniedDetails is optional RoleAssignmentPermissionDeniedDetails.
+type OptRoleAssignmentPermissionDeniedDetails struct {
+	Value RoleAssignmentPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPermissionDeniedDetails was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPermissionDeniedDetails) Reset() {
+	var v RoleAssignmentPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPermissionDeniedDetails) SetTo(v RoleAssignmentPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) Get() (v RoleAssignmentPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPermissionDeniedDetails) Or(d RoleAssignmentPermissionDeniedDetails) RoleAssignmentPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPrincipalNotFoundDetails returns new OptRoleAssignmentPrincipalNotFoundDetails with value set to v.
+func NewOptRoleAssignmentPrincipalNotFoundDetails(v RoleAssignmentPrincipalNotFoundDetails) OptRoleAssignmentPrincipalNotFoundDetails {
+	return OptRoleAssignmentPrincipalNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPrincipalNotFoundDetails is optional RoleAssignmentPrincipalNotFoundDetails.
+type OptRoleAssignmentPrincipalNotFoundDetails struct {
+	Value RoleAssignmentPrincipalNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPrincipalNotFoundDetails was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) Reset() {
+	var v RoleAssignmentPrincipalNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) SetTo(v RoleAssignmentPrincipalNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Get() (v RoleAssignmentPrincipalNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Or(d RoleAssignmentPrincipalNotFoundDetails) RoleAssignmentPrincipalNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentProjectUnclaimedDetails returns new OptRoleAssignmentProjectUnclaimedDetails with value set to v.
+func NewOptRoleAssignmentProjectUnclaimedDetails(v RoleAssignmentProjectUnclaimedDetails) OptRoleAssignmentProjectUnclaimedDetails {
+	return OptRoleAssignmentProjectUnclaimedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentProjectUnclaimedDetails is optional RoleAssignmentProjectUnclaimedDetails.
+type OptRoleAssignmentProjectUnclaimedDetails struct {
+	Value RoleAssignmentProjectUnclaimedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentProjectUnclaimedDetails was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) Reset() {
+	var v RoleAssignmentProjectUnclaimedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) SetTo(v RoleAssignmentProjectUnclaimedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Get() (v RoleAssignmentProjectUnclaimedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Or(d RoleAssignmentProjectUnclaimedDetails) RoleAssignmentProjectUnclaimedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentTeam returns new OptRoleAssignmentTeam with value set to v.
+func NewOptRoleAssignmentTeam(v RoleAssignmentTeam) OptRoleAssignmentTeam {
+	return OptRoleAssignmentTeam{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentTeam is optional RoleAssignmentTeam.
+type OptRoleAssignmentTeam struct {
+	Value RoleAssignmentTeam
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentTeam was set.
+func (o OptRoleAssignmentTeam) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentTeam) Reset() {
+	var v RoleAssignmentTeam
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentTeam) SetTo(v RoleAssignmentTeam) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentTeam) Get() (v RoleAssignmentTeam, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentTeam) Or(d RoleAssignmentTeam) RoleAssignmentTeam {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentUser returns new OptRoleAssignmentUser with value set to v.
+func NewOptRoleAssignmentUser(v RoleAssignmentUser) OptRoleAssignmentUser {
+	return OptRoleAssignmentUser{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentUser is optional RoleAssignmentUser.
+type OptRoleAssignmentUser struct {
+	Value RoleAssignmentUser
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentUser was set.
+func (o OptRoleAssignmentUser) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentUser) Reset() {
+	var v RoleAssignmentUser
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentUser) SetTo(v RoleAssignmentUser) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentUser) Get() (v RoleAssignmentUser, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentUser) Or(d RoleAssignmentUser) RoleAssignmentUser {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93384,7 +93780,9 @@ type OriginInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOriginInvalidDetails `json:"details"`
 }
 
@@ -93418,7 +93816,9 @@ func (s *OriginInvalid) SetDetails(val OptOriginInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OriginInvalidDetails map[string]jx.Raw
 
 func (s *OriginInvalidDetails) init() OriginInvalidDetails {
@@ -93437,7 +93837,9 @@ type OriginKindConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOriginKindConflictDetails `json:"details"`
 }
 
@@ -93471,7 +93873,9 @@ func (s *OriginKindConflict) SetDetails(val OptOriginKindConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OriginKindConflictDetails map[string]jx.Raw
 
 func (s *OriginKindConflictDetails) init() OriginKindConflictDetails {
@@ -93490,7 +93894,9 @@ type OriginNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOriginNotFoundDetails `json:"details"`
 }
 
@@ -93524,7 +93930,9 @@ func (s *OriginNotFound) SetDetails(val OptOriginNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OriginNotFoundDetails map[string]jx.Raw
 
 func (s *OriginNotFoundDetails) init() OriginNotFoundDetails {
@@ -93611,7 +94019,9 @@ type OriginPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOriginPermissionDeniedDetails `json:"details"`
 }
 
@@ -93645,7 +94055,9 @@ func (s *OriginPermissionDenied) SetDetails(val OptOriginPermissionDeniedDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OriginPermissionDeniedDetails map[string]jx.Raw
 
 func (s *OriginPermissionDeniedDetails) init() OriginPermissionDeniedDetails {
@@ -93664,7 +94076,9 @@ type OriginPrimaryNotExact struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptOriginPrimaryNotExactDetails `json:"details"`
 }
 
@@ -93698,7 +94112,9 @@ func (s *OriginPrimaryNotExact) SetDetails(val OptOriginPrimaryNotExactDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type OriginPrimaryNotExactDetails map[string]jx.Raw
 
 func (s *OriginPrimaryNotExactDetails) init() OriginPrimaryNotExactDetails {
@@ -94901,6 +95317,42 @@ func (s *PasswordHashPolicyParamsHash) UnmarshalText(data []byte) error {
 	}
 }
 
+// The name of the password policy.
+// Ref: #
+type PasswordPolicyName string
+
+const (
+	PasswordPolicyNamePassword PasswordPolicyName = "password"
+)
+
+// AllValues returns all PasswordPolicyName values.
+func (PasswordPolicyName) AllValues() []PasswordPolicyName {
+	return []PasswordPolicyName{
+		PasswordPolicyNamePassword,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PasswordPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case PasswordPolicyNamePassword:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PasswordPolicyName) UnmarshalText(data []byte) error {
+	switch PasswordPolicyName(data) {
+	case PasswordPolicyNamePassword:
+		*s = PasswordPolicyNamePassword
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The proof for a `password` challenge.
 // Ref: #
 type PasswordProof struct {
@@ -94918,9 +95370,9 @@ func (s *PasswordProof) SetPassword(val string) {
 	s.Password = val
 }
 
-// The settings of an `auth.factor.password.set` policy. Every setting is optional; a setting left out
-// switches its rule off, and `{}` switches every rule off. There are no defaults. The bounds are
-// technical limits, not recommendations; the server's template checks the same bounds.
+// The settings of a `password` policy. Every setting is optional; a setting left out switches its rule
+// off, and `{}` switches every rule off. There are no defaults. The bounds are technical limits, not
+// recommendations; the server's template checks the same bounds.
 // Ref: #
 type PasswordSetConfig struct {
 	// The fewest Unicode code points a new password may have, counted after NFC normalization. At most
@@ -95019,16 +95471,16 @@ func (s *PasswordSetEvaluateInput) SetPassword(val string) {
 // A dry run of the password policy for one candidate password.
 // Ref: #
 type PasswordSetEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation PasswordSetEvaluateRequestOperation `json:"operation"`
-	Config    PasswordSetConfig                   `json:"config"`
-	Input     PasswordSetEvaluateInput            `json:"input"`
-	Facts     OptPasswordSetEvaluateFacts         `json:"facts"`
+	// The name of the policy.
+	Policy PasswordPolicyName          `json:"policy"`
+	Config PasswordSetConfig           `json:"config"`
+	Input  PasswordSetEvaluateInput    `json:"input"`
+	Facts  OptPasswordSetEvaluateFacts `json:"facts"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetEvaluateRequest) GetOperation() PasswordSetEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetEvaluateRequest) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95046,9 +95498,9 @@ func (s *PasswordSetEvaluateRequest) GetFacts() OptPasswordSetEvaluateFacts {
 	return s.Facts
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetEvaluateRequest) SetOperation(val PasswordSetEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetEvaluateRequest) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -95066,53 +95518,18 @@ func (s *PasswordSetEvaluateRequest) SetFacts(val OptPasswordSetEvaluateFacts) {
 	s.Facts = val
 }
 
-// The operation the policy guards.
-type PasswordSetEvaluateRequestOperation string
-
-const (
-	PasswordSetEvaluateRequestOperationAuthFactorPasswordSet PasswordSetEvaluateRequestOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetEvaluateRequestOperation values.
-func (PasswordSetEvaluateRequestOperation) AllValues() []PasswordSetEvaluateRequestOperation {
-	return []PasswordSetEvaluateRequestOperation{
-		PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetEvaluateRequestOperation(data) {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		*s = PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// One revision of a project's `auth.factor.password.set` policy. `id` is shared by every revision of
-// the operation's policy; `revision_id` names this revision.
+// One revision of a project's `password` policy. `id` is shared by every revision of the policy;
+// `revision_id` names this revision.
 // Ref: #
 type PasswordSetPolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation PasswordSetPolicyOperation `json:"operation"`
-	Config    PasswordSetConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy PasswordPolicyName `json:"policy"`
+	Config PasswordSetConfig  `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -95133,9 +95550,9 @@ func (s *PasswordSetPolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetPolicy) GetOperation() PasswordSetPolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetPolicy) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95168,9 +95585,9 @@ func (s *PasswordSetPolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetPolicy) SetOperation(val PasswordSetPolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetPolicy) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -95191,14 +95608,14 @@ func (s *PasswordSetPolicy) SetUpdatedAt(val time.Time) {
 // A publish of the password policy, checked before a password is set.
 // Ref: #
 type PasswordSetPolicyInput struct {
-	// The operation the policy guards.
-	Operation PasswordSetPolicyInputOperation `json:"operation"`
-	Config    PasswordSetConfig               `json:"config"`
+	// The name of the policy.
+	Policy PasswordPolicyName `json:"policy"`
+	Config PasswordSetConfig  `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetPolicyInput) GetOperation() PasswordSetPolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetPolicyInput) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95206,84 +95623,14 @@ func (s *PasswordSetPolicyInput) GetConfig() PasswordSetConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetPolicyInput) SetOperation(val PasswordSetPolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetPolicyInput) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *PasswordSetPolicyInput) SetConfig(val PasswordSetConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type PasswordSetPolicyInputOperation string
-
-const (
-	PasswordSetPolicyInputOperationAuthFactorPasswordSet PasswordSetPolicyInputOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetPolicyInputOperation values.
-func (PasswordSetPolicyInputOperation) AllValues() []PasswordSetPolicyInputOperation {
-	return []PasswordSetPolicyInputOperation{
-		PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetPolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetPolicyInputOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetPolicyInputOperation(data) {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyInputOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type PasswordSetPolicyOperation string
-
-const (
-	PasswordSetPolicyOperationAuthFactorPasswordSet PasswordSetPolicyOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetPolicyOperation values.
-func (PasswordSetPolicyOperation) AllValues() []PasswordSetPolicyOperation {
-	return []PasswordSetPolicyOperation{
-		PasswordSetPolicyOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetPolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetPolicyOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetPolicyOperation(data) {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // A partial update of the caller's own attributes, merged into the current state: an omitted key stays
@@ -95429,8 +95776,8 @@ type PersonalAccessToken struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
-	// themselves.
+	// The scopes it may be used with. They cap what its owner's role assignments allow and never grant
+	// anything themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -95510,7 +95857,9 @@ type PolInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptPolInvalidDetails `json:"details"`
 }
 
@@ -95544,7 +95893,9 @@ func (s *PolInvalid) SetDetails(val OptPolInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type PolInvalidDetails map[string]jx.Raw
 
 func (s *PolInvalidDetails) init() PolInvalidDetails {
@@ -95563,7 +95914,9 @@ type PolNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptPolNotFoundDetails `json:"details"`
 }
 
@@ -95597,7 +95950,9 @@ func (s *PolNotFound) SetDetails(val OptPolNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type PolNotFoundDetails map[string]jx.Raw
 
 func (s *PolNotFoundDetails) init() PolNotFoundDetails {
@@ -95616,7 +95971,9 @@ type PolPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptPolPermissionDeniedDetails `json:"details"`
 }
 
@@ -95650,7 +96007,9 @@ func (s *PolPermissionDenied) SetDetails(val OptPolPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type PolPermissionDeniedDetails map[string]jx.Raw
 
 func (s *PolPermissionDeniedDetails) init() PolPermissionDeniedDetails {
@@ -95669,7 +96028,9 @@ type PolRevisionConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptPolRevisionConflictDetails `json:"details"`
 }
 
@@ -95703,7 +96064,9 @@ func (s *PolRevisionConflict) SetDetails(val OptPolRevisionConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type PolRevisionConflictDetails map[string]jx.Raw
 
 func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
@@ -95715,8 +96078,8 @@ func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
 	return m
 }
 
-// One revision of a project's policy for an operation, typed by `operation`. `id` is shared by every
-// revision of the operation's policy; `revision_id` names this revision.
+// One revision of a policy of a project, typed by `policy`. `id` is shared by every revision of the
+// policy; `revision_id` names this revision.
 // Ref: #
 // Policy represents sum type.
 type Policy struct {
@@ -95732,9 +96095,9 @@ type PolicyType string
 
 // Possible values for PolicyType.
 const (
-	ClientAdmitPolicyPolicy PolicyType = "auth.client.admit"
-	PasswordSetPolicyPolicy PolicyType = "auth.factor.password.set"
-	UserCreatePolicyPolicy  PolicyType = "user.create"
+	ClientAdmitPolicyPolicy PolicyType = "client_admission"
+	PasswordSetPolicyPolicy PolicyType = "password"
+	UserCreatePolicyPolicy  PolicyType = "sign_up"
 )
 
 // IsClientAdmitPolicy reports whether Policy is ClientAdmitPolicy.
@@ -95809,9 +96172,12 @@ func NewUserCreatePolicyPolicy(v UserCreatePolicy) Policy {
 	return s
 }
 
-func (*Policy) getPolicyRes()         {}
-func (*Policy) getPolicyRevisionRes() {}
-func (*Policy) publishPolicyRes()     {}
+func (*Policy) getPlatformPolicyRes()         {}
+func (*Policy) getPlatformPolicyRevisionRes() {}
+func (*Policy) getPolicyRes()                 {}
+func (*Policy) getPolicyRevisionRes()         {}
+func (*Policy) publishPlatformPolicyRes()     {}
+func (*Policy) publishPolicyRes()             {}
 
 // Merged schema.
 // Ref: #
@@ -97323,33 +97689,33 @@ func (s *PolicyEvaluateDeniedEventDelegationType) UnmarshalText(data []byte) err
 
 type PolicyID string
 
-// An operation a policy can guard; the policy catalog lists them.
+// The name of a policy; the policy catalog lists them.
 // Ref: #
-type PolicyOperation string
+type PolicyName string
 
 const (
-	PolicyOperationAuthClientAdmit       PolicyOperation = "auth.client.admit"
-	PolicyOperationAuthFactorPasswordSet PolicyOperation = "auth.factor.password.set"
-	PolicyOperationUserCreate            PolicyOperation = "user.create"
+	PolicyNameClientAdmission PolicyName = "client_admission"
+	PolicyNamePassword        PolicyName = "password"
+	PolicyNameSignUp          PolicyName = "sign_up"
 )
 
-// AllValues returns all PolicyOperation values.
-func (PolicyOperation) AllValues() []PolicyOperation {
-	return []PolicyOperation{
-		PolicyOperationAuthClientAdmit,
-		PolicyOperationAuthFactorPasswordSet,
-		PolicyOperationUserCreate,
+// AllValues returns all PolicyName values.
+func (PolicyName) AllValues() []PolicyName {
+	return []PolicyName{
+		PolicyNameClientAdmission,
+		PolicyNamePassword,
+		PolicyNameSignUp,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s PolicyOperation) MarshalText() ([]byte, error) {
+func (s PolicyName) MarshalText() ([]byte, error) {
 	switch s {
-	case PolicyOperationAuthClientAdmit:
+	case PolicyNameClientAdmission:
 		return []byte(s), nil
-	case PolicyOperationAuthFactorPasswordSet:
+	case PolicyNamePassword:
 		return []byte(s), nil
-	case PolicyOperationUserCreate:
+	case PolicyNameSignUp:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -97357,38 +97723,38 @@ func (s PolicyOperation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PolicyOperation) UnmarshalText(data []byte) error {
-	switch PolicyOperation(data) {
-	case PolicyOperationAuthClientAdmit:
-		*s = PolicyOperationAuthClientAdmit
+func (s *PolicyName) UnmarshalText(data []byte) error {
+	switch PolicyName(data) {
+	case PolicyNameClientAdmission:
+		*s = PolicyNameClientAdmission
 		return nil
-	case PolicyOperationAuthFactorPasswordSet:
-		*s = PolicyOperationAuthFactorPasswordSet
+	case PolicyNamePassword:
+		*s = PolicyNamePassword
 		return nil
-	case PolicyOperationUserCreate:
-		*s = PolicyOperationUserCreate
+	case PolicyNameSignUp:
+		*s = PolicyNameSignUp
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Payload for `policy.created`, the first publish of an operation's policy, and `policy.updated`,
-// every later publish. The policy ID is the event's `entity_id`. `config` holds the published
-// settings, which are configuration values, never user data.
+// Payload for `policy.created`, the first publish of a policy, and `policy.updated`, every later
+// publish. The policy ID is the event's `entity_id`. `config` holds the published settings, which are
+// configuration values, never user data.
 // Ref: #
 type PolicyPayload struct {
-	// The operation the policy guards, for example `auth.factor.password.set`.
-	Operation string `json:"operation"`
+	// The name of the policy, for example `password`.
+	Policy string `json:"policy"`
 	// The revision the publish appended.
 	RevisionID string `json:"revision_id"`
 	// The settings as published.
 	Config PolicyPayloadConfig `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PolicyPayload) GetOperation() string {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PolicyPayload) GetPolicy() string {
+	return s.Policy
 }
 
 // GetRevisionID returns the value of RevisionID.
@@ -97401,9 +97767,9 @@ func (s *PolicyPayload) GetConfig() PolicyPayloadConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *PolicyPayload) SetOperation(val string) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PolicyPayload) SetPolicy(val string) {
+	s.Policy = val
 }
 
 // SetRevisionID sets the value of RevisionID.
@@ -98541,7 +98907,9 @@ type ProjAlreadyClaimed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjAlreadyClaimedDetails `json:"details"`
 }
 
@@ -98575,7 +98943,9 @@ func (s *ProjAlreadyClaimed) SetDetails(val OptProjAlreadyClaimedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjAlreadyClaimedDetails map[string]jx.Raw
 
 func (s *ProjAlreadyClaimedDetails) init() ProjAlreadyClaimedDetails {
@@ -98594,7 +98964,9 @@ type ProjCellForbidden struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjCellForbiddenDetails `json:"details"`
 }
 
@@ -98628,7 +99000,9 @@ func (s *ProjCellForbidden) SetDetails(val OptProjCellForbiddenDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjCellForbiddenDetails map[string]jx.Raw
 
 func (s *ProjCellForbiddenDetails) init() ProjCellForbiddenDetails {
@@ -98647,7 +99021,9 @@ type ProjClaimExpired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjClaimExpiredDetails `json:"details"`
 }
 
@@ -98681,7 +99057,9 @@ func (s *ProjClaimExpired) SetDetails(val OptProjClaimExpiredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjClaimExpiredDetails map[string]jx.Raw
 
 func (s *ProjClaimExpiredDetails) init() ProjClaimExpiredDetails {
@@ -98700,7 +99078,9 @@ type ProjClaimWindowExpired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjClaimWindowExpiredDetails `json:"details"`
 }
 
@@ -98736,7 +99116,9 @@ func (s *ProjClaimWindowExpired) SetDetails(val OptProjClaimWindowExpiredDetails
 
 func (*ProjClaimWindowExpired) createProjectClaimRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjClaimWindowExpiredDetails map[string]jx.Raw
 
 func (s *ProjClaimWindowExpiredDetails) init() ProjClaimWindowExpiredDetails {
@@ -98755,7 +99137,9 @@ type ProjLastOwner struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjLastOwnerDetails `json:"details"`
 }
 
@@ -98789,7 +99173,9 @@ func (s *ProjLastOwner) SetDetails(val OptProjLastOwnerDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjLastOwnerDetails map[string]jx.Raw
 
 func (s *ProjLastOwnerDetails) init() ProjLastOwnerDetails {
@@ -98808,7 +99194,9 @@ type ProjMismatch struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjMismatchDetails `json:"details"`
 }
 
@@ -98842,7 +99230,9 @@ func (s *ProjMismatch) SetDetails(val OptProjMismatchDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjMismatchDetails map[string]jx.Raw
 
 func (s *ProjMismatchDetails) init() ProjMismatchDetails {
@@ -98861,7 +99251,9 @@ type ProjMissingID struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjMissingIDDetails `json:"details"`
 }
 
@@ -98895,7 +99287,9 @@ func (s *ProjMissingID) SetDetails(val OptProjMissingIDDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjMissingIDDetails map[string]jx.Raw
 
 func (s *ProjMissingIDDetails) init() ProjMissingIDDetails {
@@ -98914,7 +99308,9 @@ type ProjNameInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjNameInvalidDetails `json:"details"`
 }
 
@@ -98948,7 +99344,9 @@ func (s *ProjNameInvalid) SetDetails(val OptProjNameInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjNameInvalidDetails map[string]jx.Raw
 
 func (s *ProjNameInvalidDetails) init() ProjNameInvalidDetails {
@@ -98967,7 +99365,9 @@ type ProjNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjNotFoundDetails `json:"details"`
 }
 
@@ -99003,7 +99403,9 @@ func (s *ProjNotFound) SetDetails(val OptProjNotFoundDetails) {
 
 func (*ProjNotFound) createProjectClaimRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjNotFoundDetails map[string]jx.Raw
 
 func (s *ProjNotFoundDetails) init() ProjNotFoundDetails {
@@ -99022,7 +99424,9 @@ type ProjOriginNotAllowed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjOriginNotAllowedDetails `json:"details"`
 }
 
@@ -99056,7 +99460,9 @@ func (s *ProjOriginNotAllowed) SetDetails(val OptProjOriginNotAllowedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjOriginNotAllowedDetails map[string]jx.Raw
 
 func (s *ProjOriginNotAllowedDetails) init() ProjOriginNotAllowedDetails {
@@ -99075,7 +99481,9 @@ type ProjPasswordHashInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjPasswordHashInvalidDetails `json:"details"`
 }
 
@@ -99109,7 +99517,9 @@ func (s *ProjPasswordHashInvalid) SetDetails(val OptProjPasswordHashInvalidDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjPasswordHashInvalidDetails map[string]jx.Raw
 
 func (s *ProjPasswordHashInvalidDetails) init() ProjPasswordHashInvalidDetails {
@@ -99128,7 +99538,9 @@ type ProjPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjPermissionDeniedDetails `json:"details"`
 }
 
@@ -99164,7 +99576,9 @@ func (s *ProjPermissionDenied) SetDetails(val OptProjPermissionDeniedDetails) {
 
 func (*ProjPermissionDenied) getProjectClaimStatusRes() {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjPermissionDeniedDetails map[string]jx.Raw
 
 func (s *ProjPermissionDeniedDetails) init() ProjPermissionDeniedDetails {
@@ -99183,7 +99597,9 @@ type ProjPreviewNotLive struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjPreviewNotLiveDetails `json:"details"`
 }
 
@@ -99217,7 +99633,9 @@ func (s *ProjPreviewNotLive) SetDetails(val OptProjPreviewNotLiveDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjPreviewNotLiveDetails map[string]jx.Raw
 
 func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
@@ -99236,7 +99654,9 @@ type ProjResidencyRequired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjResidencyRequiredDetails `json:"details"`
 }
 
@@ -99270,7 +99690,9 @@ func (s *ProjResidencyRequired) SetDetails(val OptProjResidencyRequiredDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjResidencyRequiredDetails map[string]jx.Raw
 
 func (s *ProjResidencyRequiredDetails) init() ProjResidencyRequiredDetails {
@@ -99289,7 +99711,9 @@ type ProjResidencyUnknown struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjResidencyUnknownDetails `json:"details"`
 }
 
@@ -99323,7 +99747,9 @@ func (s *ProjResidencyUnknown) SetDetails(val OptProjResidencyUnknownDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjResidencyUnknownDetails map[string]jx.Raw
 
 func (s *ProjResidencyUnknownDetails) init() ProjResidencyUnknownDetails {
@@ -99342,7 +99768,9 @@ type ProjResidencyUnsupported struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptProjResidencyUnsupportedDetails `json:"details"`
 }
 
@@ -99376,7 +99804,9 @@ func (s *ProjResidencyUnsupported) SetDetails(val OptProjResidencyUnsupportedDet
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ProjResidencyUnsupportedDetails map[string]jx.Raw
 
 func (s *ProjResidencyUnsupportedDetails) init() ProjResidencyUnsupportedDetails {
@@ -100379,8 +100809,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
-	// through it or through a grant.
+	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
+	// it or through a role assignment.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
@@ -100464,8 +100894,10 @@ func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
 }
 
-func (*ProjectDetailResponse) getProjectRes()    {}
-func (*ProjectDetailResponse) updateProjectRes() {}
+func (*ProjectDetailResponse) getPlatformRes()    {}
+func (*ProjectDetailResponse) getProjectRes()     {}
+func (*ProjectDetailResponse) updatePlatformRes() {}
+func (*ProjectDetailResponse) updateProjectRes()  {}
 
 type ProjectID string
 
@@ -100475,9 +100907,10 @@ type ProjectMember struct {
 	// The person. A user-ref: render `display`, falling back to `identifier`, then `user_id`.
 	User UserRef `json:"user"`
 	// The person's strongest role on the project. A stronger role includes the weaker ones.
-	Relation ProjectMemberRelation `json:"relation"`
-	// How the person holds `relation`: owning-team access first, then grants to teams, then grants to the
-	// person. Grants of a weaker role are left out; they still show in the project's grants.
+	Role ProjectMemberRole `json:"role"`
+	// How the person holds `role`: owning-team access first, then role assignments to teams, then role
+	// assignments to the person. Role assignments of a weaker role are left out; they still show in the
+	// project's role assignments.
 	Sources []ProjectMemberSource `json:"sources"`
 }
 
@@ -100486,9 +100919,9 @@ func (s *ProjectMember) GetUser() UserRef {
 	return s.User
 }
 
-// GetRelation returns the value of Relation.
-func (s *ProjectMember) GetRelation() ProjectMemberRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *ProjectMember) GetRole() ProjectMemberRole {
+	return s.Role
 }
 
 // GetSources returns the value of Sources.
@@ -100501,88 +100934,14 @@ func (s *ProjectMember) SetUser(val UserRef) {
 	s.User = val
 }
 
-// SetRelation sets the value of Relation.
-func (s *ProjectMember) SetRelation(val ProjectMemberRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *ProjectMember) SetRole(val ProjectMemberRole) {
+	s.Role = val
 }
 
 // SetSources sets the value of Sources.
 func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 	s.Sources = val
-}
-
-// A role through a grant on the project, to the person or to a team they are an active member of.
-// Ref: #
-type ProjectMemberGrantSource struct {
-	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /projects/{project_id}/grants/{id}`.
-	GrantID string `json:"grant_id"`
-	// The team the grant is to, absent for a grant to the person directly.
-	Team OptTeamRef `json:"team"`
-}
-
-// GetType returns the value of Type.
-func (s *ProjectMemberGrantSource) GetType() ProjectMemberGrantSourceType {
-	return s.Type
-}
-
-// GetGrantID returns the value of GrantID.
-func (s *ProjectMemberGrantSource) GetGrantID() string {
-	return s.GrantID
-}
-
-// GetTeam returns the value of Team.
-func (s *ProjectMemberGrantSource) GetTeam() OptTeamRef {
-	return s.Team
-}
-
-// SetType sets the value of Type.
-func (s *ProjectMemberGrantSource) SetType(val ProjectMemberGrantSourceType) {
-	s.Type = val
-}
-
-// SetGrantID sets the value of GrantID.
-func (s *ProjectMemberGrantSource) SetGrantID(val string) {
-	s.GrantID = val
-}
-
-// SetTeam sets the value of Team.
-func (s *ProjectMemberGrantSource) SetTeam(val OptTeamRef) {
-	s.Team = val
-}
-
-type ProjectMemberGrantSourceType string
-
-const (
-	ProjectMemberGrantSourceTypeGrant ProjectMemberGrantSourceType = "grant"
-)
-
-// AllValues returns all ProjectMemberGrantSourceType values.
-func (ProjectMemberGrantSourceType) AllValues() []ProjectMemberGrantSourceType {
-	return []ProjectMemberGrantSourceType{
-		ProjectMemberGrantSourceTypeGrant,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberGrantSourceType) MarshalText() ([]byte, error) {
-	switch s {
-	case ProjectMemberGrantSourceTypeGrant:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberGrantSourceType) UnmarshalText(data []byte) error {
-	switch ProjectMemberGrantSourceType(data) {
-	case ProjectMemberGrantSourceTypeGrant:
-		*s = ProjectMemberGrantSourceTypeGrant
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Admin access as an active member of the team that owns the project.
@@ -100648,31 +101007,31 @@ func (s *ProjectMemberOwningTeamSourceType) UnmarshalText(data []byte) error {
 }
 
 // The person's strongest role on the project. A stronger role includes the weaker ones.
-type ProjectMemberRelation string
+type ProjectMemberRole string
 
 const (
-	ProjectMemberRelationViewer ProjectMemberRelation = "viewer"
-	ProjectMemberRelationEditor ProjectMemberRelation = "editor"
-	ProjectMemberRelationAdmin  ProjectMemberRelation = "admin"
+	ProjectMemberRoleViewer ProjectMemberRole = "viewer"
+	ProjectMemberRoleEditor ProjectMemberRole = "editor"
+	ProjectMemberRoleAdmin  ProjectMemberRole = "admin"
 )
 
-// AllValues returns all ProjectMemberRelation values.
-func (ProjectMemberRelation) AllValues() []ProjectMemberRelation {
-	return []ProjectMemberRelation{
-		ProjectMemberRelationViewer,
-		ProjectMemberRelationEditor,
-		ProjectMemberRelationAdmin,
+// AllValues returns all ProjectMemberRole values.
+func (ProjectMemberRole) AllValues() []ProjectMemberRole {
+	return []ProjectMemberRole{
+		ProjectMemberRoleViewer,
+		ProjectMemberRoleEditor,
+		ProjectMemberRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
+func (s ProjectMemberRole) MarshalText() ([]byte, error) {
 	switch s {
-	case ProjectMemberRelationViewer:
+	case ProjectMemberRoleViewer:
 		return []byte(s), nil
-	case ProjectMemberRelationEditor:
+	case ProjectMemberRoleEditor:
 		return []byte(s), nil
-	case ProjectMemberRelationAdmin:
+	case ProjectMemberRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -100680,16 +101039,92 @@ func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
-	switch ProjectMemberRelation(data) {
-	case ProjectMemberRelationViewer:
-		*s = ProjectMemberRelationViewer
+func (s *ProjectMemberRole) UnmarshalText(data []byte) error {
+	switch ProjectMemberRole(data) {
+	case ProjectMemberRoleViewer:
+		*s = ProjectMemberRoleViewer
 		return nil
-	case ProjectMemberRelationEditor:
-		*s = ProjectMemberRelationEditor
+	case ProjectMemberRoleEditor:
+		*s = ProjectMemberRoleEditor
 		return nil
-	case ProjectMemberRelationAdmin:
-		*s = ProjectMemberRelationAdmin
+	case ProjectMemberRoleAdmin:
+		*s = ProjectMemberRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A role through a role assignment on the project, to the person or to a team they are an active
+// member of.
+// Ref: #
+type ProjectMemberRoleAssignmentSource struct {
+	Type ProjectMemberRoleAssignmentSourceType `json:"type"`
+	// The role assignment (`asgn_<opaque>`), as served by
+	// `GET /projects/{project_id}/role_assignments/{id}`.
+	RoleAssignmentID string `json:"role_assignment_id"`
+	// The team the role assignment is to, absent for a role assignment to the person directly.
+	Team OptTeamRef `json:"team"`
+}
+
+// GetType returns the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) GetType() ProjectMemberRoleAssignmentSourceType {
+	return s.Type
+}
+
+// GetRoleAssignmentID returns the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) GetRoleAssignmentID() string {
+	return s.RoleAssignmentID
+}
+
+// GetTeam returns the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) GetTeam() OptTeamRef {
+	return s.Team
+}
+
+// SetType sets the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) SetType(val ProjectMemberRoleAssignmentSourceType) {
+	s.Type = val
+}
+
+// SetRoleAssignmentID sets the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) SetRoleAssignmentID(val string) {
+	s.RoleAssignmentID = val
+}
+
+// SetTeam sets the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) SetTeam(val OptTeamRef) {
+	s.Team = val
+}
+
+type ProjectMemberRoleAssignmentSourceType string
+
+const (
+	ProjectMemberRoleAssignmentSourceTypeRoleAssignment ProjectMemberRoleAssignmentSourceType = "role_assignment"
+)
+
+// AllValues returns all ProjectMemberRoleAssignmentSourceType values.
+func (ProjectMemberRoleAssignmentSourceType) AllValues() []ProjectMemberRoleAssignmentSourceType {
+	return []ProjectMemberRoleAssignmentSourceType{
+		ProjectMemberRoleAssignmentSourceTypeRoleAssignment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectMemberRoleAssignmentSourceType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectMemberRoleAssignmentSourceType) UnmarshalText(data []byte) error {
+	switch ProjectMemberRoleAssignmentSourceType(data) {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		*s = ProjectMemberRoleAssignmentSourceTypeRoleAssignment
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -100699,17 +101134,19 @@ func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
 // One way a person holds their role on the project. Discriminate on `type`.
 //
 //   - `owning_team`: the person is an active member of the owning team named by `team`, which holds
-//     `admin`. There is no `grant_id`: this access is not a grant, so the grants API cannot revoke it.
-//   - `grant`: a grant on the project, named by `grant_id`. `team` is present when the grant is to a
-//     team the person is an active member of. It is absent when the grant is to the person directly.
+//     `admin`. There is no `role_assignment_id`: this access is not a role assignment, so the role
+//     assignments API cannot revoke it.
+//   - `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is
+//     present when the role assignment is to a team the person is an active member of. It is absent
+//     when the role assignment is to the person directly.
 //
 // Ref: #
 // ProjectMemberSource represents sum type.
 type ProjectMemberSource struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                          ProjectMemberSourceType
-	ProjectMemberOwningTeamSource ProjectMemberOwningTeamSource
-	ProjectMemberGrantSource      ProjectMemberGrantSource
+	Type                              ProjectMemberSourceType
+	ProjectMemberOwningTeamSource     ProjectMemberOwningTeamSource
+	ProjectMemberRoleAssignmentSource ProjectMemberRoleAssignmentSource
 }
 
 // ProjectMemberSourceType is oneOf type of ProjectMemberSource.
@@ -100717,8 +101154,8 @@ type ProjectMemberSourceType string
 
 // Possible values for ProjectMemberSourceType.
 const (
-	ProjectMemberOwningTeamSourceProjectMemberSource ProjectMemberSourceType = "owning_team"
-	ProjectMemberGrantSourceProjectMemberSource      ProjectMemberSourceType = "grant"
+	ProjectMemberOwningTeamSourceProjectMemberSource     ProjectMemberSourceType = "owning_team"
+	ProjectMemberRoleAssignmentSourceProjectMemberSource ProjectMemberSourceType = "role_assignment"
 )
 
 // IsProjectMemberOwningTeamSource reports whether ProjectMemberSource is ProjectMemberOwningTeamSource.
@@ -100726,9 +101163,9 @@ func (s ProjectMemberSource) IsProjectMemberOwningTeamSource() bool {
 	return s.Type == ProjectMemberOwningTeamSourceProjectMemberSource
 }
 
-// IsProjectMemberGrantSource reports whether ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) IsProjectMemberGrantSource() bool {
-	return s.Type == ProjectMemberGrantSourceProjectMemberSource
+// IsProjectMemberRoleAssignmentSource reports whether ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) IsProjectMemberRoleAssignmentSource() bool {
+	return s.Type == ProjectMemberRoleAssignmentSourceProjectMemberSource
 }
 
 // SetProjectMemberOwningTeamSource sets ProjectMemberSource to ProjectMemberOwningTeamSource.
@@ -100752,24 +101189,24 @@ func NewProjectMemberOwningTeamSourceProjectMemberSource(v ProjectMemberOwningTe
 	return s
 }
 
-// SetProjectMemberGrantSource sets ProjectMemberSource to ProjectMemberGrantSource.
-func (s *ProjectMemberSource) SetProjectMemberGrantSource(v ProjectMemberGrantSource) {
-	s.Type = ProjectMemberGrantSourceProjectMemberSource
-	s.ProjectMemberGrantSource = v
+// SetProjectMemberRoleAssignmentSource sets ProjectMemberSource to ProjectMemberRoleAssignmentSource.
+func (s *ProjectMemberSource) SetProjectMemberRoleAssignmentSource(v ProjectMemberRoleAssignmentSource) {
+	s.Type = ProjectMemberRoleAssignmentSourceProjectMemberSource
+	s.ProjectMemberRoleAssignmentSource = v
 }
 
-// GetProjectMemberGrantSource returns ProjectMemberGrantSource and true boolean if ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) GetProjectMemberGrantSource() (v ProjectMemberGrantSource, ok bool) {
-	if !s.IsProjectMemberGrantSource() {
+// GetProjectMemberRoleAssignmentSource returns ProjectMemberRoleAssignmentSource and true boolean if ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) GetProjectMemberRoleAssignmentSource() (v ProjectMemberRoleAssignmentSource, ok bool) {
+	if !s.IsProjectMemberRoleAssignmentSource() {
 		return v, false
 	}
-	return s.ProjectMemberGrantSource, true
+	return s.ProjectMemberRoleAssignmentSource, true
 }
 
-// NewProjectMemberGrantSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberGrantSource.
-func NewProjectMemberGrantSourceProjectMemberSource(v ProjectMemberGrantSource) ProjectMemberSource {
+// NewProjectMemberRoleAssignmentSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberRoleAssignmentSource.
+func NewProjectMemberRoleAssignmentSourceProjectMemberSource(v ProjectMemberRoleAssignmentSource) ProjectMemberSource {
 	var s ProjectMemberSource
-	s.SetProjectMemberGrantSource(v)
+	s.SetProjectMemberRoleAssignmentSource(v)
 	return s
 }
 
@@ -101915,33 +102352,45 @@ func NewUnavailablePublishApplicationErrorResponse(v Unavailable) PublishApplica
 	return s
 }
 
-// PublishApplicationErrorResponseStatusCode wraps PublishApplicationErrorResponse with StatusCode.
-type PublishApplicationErrorResponseStatusCode struct {
+// PublishApplicationErrorResponseStatusCodeWithHeaders wraps PublishApplicationErrorResponse with status code and response headers.
+type PublishApplicationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishApplicationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishApplicationErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishApplicationErrorResponseStatusCode) GetResponse() PublishApplicationErrorResponse {
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) GetResponse() PublishApplicationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishApplicationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishApplicationErrorResponseStatusCode) SetResponse(val PublishApplicationErrorResponse) {
+func (s *PublishApplicationErrorResponseStatusCodeWithHeaders) SetResponse(val PublishApplicationErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishApplicationErrorResponseStatusCode) publishApplicationRes() {}
+func (*PublishApplicationErrorResponseStatusCodeWithHeaders) publishApplicationRes()         {}
+func (*PublishApplicationErrorResponseStatusCodeWithHeaders) publishPlatformApplicationRes() {}
 
 type PublishApplicationForbidden ErrorDetails
 
@@ -102284,33 +102733,45 @@ func NewUnavailablePublishBrandingErrorResponse(v Unavailable) PublishBrandingEr
 	return s
 }
 
-// PublishBrandingErrorResponseStatusCode wraps PublishBrandingErrorResponse with StatusCode.
-type PublishBrandingErrorResponseStatusCode struct {
+// PublishBrandingErrorResponseStatusCodeWithHeaders wraps PublishBrandingErrorResponse with status code and response headers.
+type PublishBrandingErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishBrandingErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishBrandingErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishBrandingErrorResponseStatusCode) GetResponse() PublishBrandingErrorResponse {
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) GetResponse() PublishBrandingErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishBrandingErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishBrandingErrorResponseStatusCode) SetResponse(val PublishBrandingErrorResponse) {
+func (s *PublishBrandingErrorResponseStatusCodeWithHeaders) SetResponse(val PublishBrandingErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishBrandingErrorResponseStatusCode) publishBrandingRes() {}
+func (*PublishBrandingErrorResponseStatusCodeWithHeaders) publishBrandingRes()         {}
+func (*PublishBrandingErrorResponseStatusCodeWithHeaders) publishPlatformBrandingRes() {}
 
 // PublishFlowDefinitionErrorResponse represents sum type.
 type PublishFlowDefinitionErrorResponse struct {
@@ -102689,33 +103150,45 @@ func NewUnavailablePublishFlowDefinitionErrorResponse(v Unavailable) PublishFlow
 	return s
 }
 
-// PublishFlowDefinitionErrorResponseStatusCode wraps PublishFlowDefinitionErrorResponse with StatusCode.
-type PublishFlowDefinitionErrorResponseStatusCode struct {
+// PublishFlowDefinitionErrorResponseStatusCodeWithHeaders wraps PublishFlowDefinitionErrorResponse with status code and response headers.
+type PublishFlowDefinitionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishFlowDefinitionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishFlowDefinitionErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishFlowDefinitionErrorResponseStatusCode) GetResponse() PublishFlowDefinitionErrorResponse {
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) GetResponse() PublishFlowDefinitionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishFlowDefinitionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishFlowDefinitionErrorResponseStatusCode) SetResponse(val PublishFlowDefinitionErrorResponse) {
+func (s *PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) SetResponse(val PublishFlowDefinitionErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishFlowDefinitionErrorResponseStatusCode) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionErrorResponseStatusCodeWithHeaders) publishPlatformFlowDefinitionRes() {}
 
 type PublishIdpBadRequest ErrorDetails
 
@@ -103072,33 +103545,45 @@ func NewUnavailablePublishIdpErrorResponse(v Unavailable) PublishIdpErrorRespons
 	return s
 }
 
-// PublishIdpErrorResponseStatusCode wraps PublishIdpErrorResponse with StatusCode.
-type PublishIdpErrorResponseStatusCode struct {
+// PublishIdpErrorResponseStatusCodeWithHeaders wraps PublishIdpErrorResponse with status code and response headers.
+type PublishIdpErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishIdpErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishIdpErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishIdpErrorResponseStatusCode) GetResponse() PublishIdpErrorResponse {
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) GetResponse() PublishIdpErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishIdpErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishIdpErrorResponseStatusCode) SetResponse(val PublishIdpErrorResponse) {
+func (s *PublishIdpErrorResponseStatusCodeWithHeaders) SetResponse(val PublishIdpErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishIdpErrorResponseStatusCode) publishIdpRes() {}
+func (*PublishIdpErrorResponseStatusCodeWithHeaders) publishIdpRes()         {}
+func (*PublishIdpErrorResponseStatusCodeWithHeaders) publishPlatformIdpRes() {}
 
 type PublishIdpForbidden ErrorDetails
 
@@ -103115,6 +103600,131 @@ func (*PublishIdpOK) publishIdpRes() {}
 type PublishIdpUnauthorized ErrorDetails
 
 func (*PublishIdpUnauthorized) publishIdpRes() {}
+
+type PublishPlatformApplicationBadRequest ErrorDetails
+
+func (*PublishPlatformApplicationBadRequest) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationConflict ErrorDetails
+
+func (*PublishPlatformApplicationConflict) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationCreated CreateApplicationResponse
+
+func (*PublishPlatformApplicationCreated) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationForbidden ErrorDetails
+
+func (*PublishPlatformApplicationForbidden) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationNotFound ErrorDetails
+
+func (*PublishPlatformApplicationNotFound) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationOK CreateApplicationResponse
+
+func (*PublishPlatformApplicationOK) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationUnauthorized ErrorDetails
+
+func (*PublishPlatformApplicationUnauthorized) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationUnprocessableEntity ErrorDetails
+
+func (*PublishPlatformApplicationUnprocessableEntity) publishPlatformApplicationRes() {}
+
+type PublishPlatformIdpBadRequest ErrorDetails
+
+func (*PublishPlatformIdpBadRequest) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpCreated IdpResponse
+
+func (*PublishPlatformIdpCreated) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpForbidden ErrorDetails
+
+func (*PublishPlatformIdpForbidden) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpNotFound ErrorDetails
+
+func (*PublishPlatformIdpNotFound) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpOK IdpResponse
+
+func (*PublishPlatformIdpOK) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpUnauthorized ErrorDetails
+
+func (*PublishPlatformIdpUnauthorized) publishPlatformIdpRes() {}
+
+// PublishPlatformSchemaReq represents sum type.
+type PublishPlatformSchemaReq struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       PublishPlatformSchemaReqType
+	UserSchema UserSchema
+	SchemaURL  SchemaURL
+}
+
+// PublishPlatformSchemaReqType is oneOf type of PublishPlatformSchemaReq.
+type PublishPlatformSchemaReqType string
+
+// Possible values for PublishPlatformSchemaReqType.
+const (
+	UserSchemaPublishPlatformSchemaReq PublishPlatformSchemaReqType = "user-schema"
+	SchemaURLPublishPlatformSchemaReq  PublishPlatformSchemaReqType = "schema-url"
+)
+
+// IsUserSchema reports whether PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) IsUserSchema() bool {
+	return s.Type == UserSchemaPublishPlatformSchemaReq
+}
+
+// IsSchemaURL reports whether PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) IsSchemaURL() bool {
+	return s.Type == SchemaURLPublishPlatformSchemaReq
+}
+
+// SetUserSchema sets PublishPlatformSchemaReq to UserSchema.
+func (s *PublishPlatformSchemaReq) SetUserSchema(v UserSchema) {
+	s.Type = UserSchemaPublishPlatformSchemaReq
+	s.UserSchema = v
+}
+
+// GetUserSchema returns UserSchema and true boolean if PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) GetUserSchema() (v UserSchema, ok bool) {
+	if !s.IsUserSchema() {
+		return v, false
+	}
+	return s.UserSchema, true
+}
+
+// NewUserSchemaPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from UserSchema.
+func NewUserSchemaPublishPlatformSchemaReq(v UserSchema) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetUserSchema(v)
+	return s
+}
+
+// SetSchemaURL sets PublishPlatformSchemaReq to SchemaURL.
+func (s *PublishPlatformSchemaReq) SetSchemaURL(v SchemaURL) {
+	s.Type = SchemaURLPublishPlatformSchemaReq
+	s.SchemaURL = v
+}
+
+// GetSchemaURL returns SchemaURL and true boolean if PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) GetSchemaURL() (v SchemaURL, ok bool) {
+	if !s.IsSchemaURL() {
+		return v, false
+	}
+	return s.SchemaURL, true
+}
+
+// NewSchemaURLPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from SchemaURL.
+func NewSchemaURLPublishPlatformSchemaReq(v SchemaURL) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetSchemaURL(v)
+	return s
+}
 
 // PublishPolicyErrorResponse represents sum type.
 type PublishPolicyErrorResponse struct {
@@ -103437,37 +104047,49 @@ func NewUnavailablePublishPolicyErrorResponse(v Unavailable) PublishPolicyErrorR
 	return s
 }
 
-// PublishPolicyErrorResponseStatusCode wraps PublishPolicyErrorResponse with StatusCode.
-type PublishPolicyErrorResponseStatusCode struct {
+// PublishPolicyErrorResponseStatusCodeWithHeaders wraps PublishPolicyErrorResponse with status code and response headers.
+type PublishPolicyErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishPolicyErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishPolicyErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishPolicyErrorResponseStatusCode) GetResponse() PublishPolicyErrorResponse {
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) GetResponse() PublishPolicyErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishPolicyErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishPolicyErrorResponseStatusCode) SetResponse(val PublishPolicyErrorResponse) {
+func (s *PublishPolicyErrorResponseStatusCodeWithHeaders) SetResponse(val PublishPolicyErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes() {}
+func (*PublishPolicyErrorResponseStatusCodeWithHeaders) publishPlatformPolicyRes() {}
+func (*PublishPolicyErrorResponseStatusCodeWithHeaders) publishPolicyRes()         {}
 
-// One publish of the project's policy for an operation. `operation` selects the operation's template,
-// and `config` sets that template's settings. A setting left out is off, and `{}` switches every rule
-// off. The policy catalog lists the settings each operation accepts.
+// One publish of a policy of the project. `policy` selects the template, and `config` sets that
+// template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
+// lists the settings each policy accepts.
 // Ref: #
 // PublishPolicyRequest represents sum type.
 type PublishPolicyRequest struct {
@@ -103483,9 +104105,9 @@ type PublishPolicyRequestType string
 
 // Possible values for PublishPolicyRequestType.
 const (
-	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.client.admit"
-	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.factor.password.set"
-	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "user.create"
+	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "client_admission"
+	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "password"
+	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "sign_up"
 )
 
 // IsClientAdmitPolicyInput reports whether PublishPolicyRequest is ClientAdmitPolicyInput.
@@ -104055,33 +104677,45 @@ func NewUnavailablePublishSchemaErrorResponse(v Unavailable) PublishSchemaErrorR
 	return s
 }
 
-// PublishSchemaErrorResponseStatusCode wraps PublishSchemaErrorResponse with StatusCode.
-type PublishSchemaErrorResponseStatusCode struct {
+// PublishSchemaErrorResponseStatusCodeWithHeaders wraps PublishSchemaErrorResponse with status code and response headers.
+type PublishSchemaErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   PublishSchemaErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *PublishSchemaErrorResponseStatusCode) GetStatusCode() int {
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *PublishSchemaErrorResponseStatusCode) GetResponse() PublishSchemaErrorResponse {
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) GetResponse() PublishSchemaErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *PublishSchemaErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *PublishSchemaErrorResponseStatusCode) SetResponse(val PublishSchemaErrorResponse) {
+func (s *PublishSchemaErrorResponseStatusCodeWithHeaders) SetResponse(val PublishSchemaErrorResponse) {
 	s.Response = val
 }
 
-func (*PublishSchemaErrorResponseStatusCode) publishSchemaRes() {}
+func (*PublishSchemaErrorResponseStatusCodeWithHeaders) publishPlatformSchemaRes() {}
+func (*PublishSchemaErrorResponseStatusCodeWithHeaders) publishSchemaRes()         {}
 
 // PublishSchemaReq represents sum type.
 type PublishSchemaReq struct {
@@ -104417,33 +105051,45 @@ func NewUnavailableQueryApplicationsErrorResponse(v Unavailable) QueryApplicatio
 	return s
 }
 
-// QueryApplicationsErrorResponseStatusCode wraps QueryApplicationsErrorResponse with StatusCode.
-type QueryApplicationsErrorResponseStatusCode struct {
+// QueryApplicationsErrorResponseStatusCodeWithHeaders wraps QueryApplicationsErrorResponse with status code and response headers.
+type QueryApplicationsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QueryApplicationsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QueryApplicationsErrorResponseStatusCode) GetStatusCode() int {
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QueryApplicationsErrorResponseStatusCode) GetResponse() QueryApplicationsErrorResponse {
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) GetResponse() QueryApplicationsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QueryApplicationsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QueryApplicationsErrorResponseStatusCode) SetResponse(val QueryApplicationsErrorResponse) {
+func (s *QueryApplicationsErrorResponseStatusCodeWithHeaders) SetResponse(val QueryApplicationsErrorResponse) {
 	s.Response = val
 }
 
-func (*QueryApplicationsErrorResponseStatusCode) queryApplicationsRes() {}
+func (*QueryApplicationsErrorResponseStatusCodeWithHeaders) queryApplicationsRes()         {}
+func (*QueryApplicationsErrorResponseStatusCodeWithHeaders) queryPlatformApplicationsRes() {}
 
 type QueryApplicationsForbidden ErrorDetails
 
@@ -104601,534 +105247,12 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryApplicationsResponse) queryApplicationsRes() {}
+func (*QueryApplicationsResponse) queryApplicationsRes()         {}
+func (*QueryApplicationsResponse) queryPlatformApplicationsRes() {}
 
 type QueryApplicationsUnauthorized ErrorDetails
 
 func (*QueryApplicationsUnauthorized) queryApplicationsRes() {}
-
-type QueryGrantsBadRequest ErrorDetails
-
-func (*QueryGrantsBadRequest) queryGrantsRes() {}
-
-// QueryGrantsErrorResponse represents sum type.
-type QueryGrantsErrorResponse struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  QueryGrantsErrorResponseType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	AuthUnauthorized      AuthUnauthorized
-	GrantInvalid          GrantInvalid
-	GrantNotFound         GrantNotFound
-	GrantPermissionDenied GrantPermissionDenied
-	Internal              Internal
-	NotImplemented        NotImplemented
-	ReqInvalid            ReqInvalid
-	Unavailable           Unavailable
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// QueryGrantsErrorResponseType is oneOf type of QueryGrantsErrorResponse.
-type QueryGrantsErrorResponseType string
-
-// Possible values for QueryGrantsErrorResponseType.
-const (
-	AuthCsrfInvalidQueryGrantsErrorResponse       QueryGrantsErrorResponseType = "auth.csrf_invalid"
-	AuthScopeInsufficientQueryGrantsErrorResponse QueryGrantsErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedQueryGrantsErrorResponse      QueryGrantsErrorResponseType = "auth.unauthorized"
-	GrantInvalidQueryGrantsErrorResponse          QueryGrantsErrorResponseType = "grant.invalid"
-	GrantNotFoundQueryGrantsErrorResponse         QueryGrantsErrorResponseType = "grant.not_found"
-	GrantPermissionDeniedQueryGrantsErrorResponse QueryGrantsErrorResponseType = "grant.permission_denied"
-	InternalQueryGrantsErrorResponse              QueryGrantsErrorResponseType = "internal"
-	NotImplementedQueryGrantsErrorResponse        QueryGrantsErrorResponseType = "not_implemented"
-	ReqInvalidQueryGrantsErrorResponse            QueryGrantsErrorResponseType = "req.invalid"
-	UnavailableQueryGrantsErrorResponse           QueryGrantsErrorResponseType = "unavailable"
-	UserPermissionDeniedQueryGrantsErrorResponse  QueryGrantsErrorResponseType = "user.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether QueryGrantsErrorResponse is AuthCsrfInvalid.
-func (s QueryGrantsErrorResponse) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidQueryGrantsErrorResponse
-}
-
-// IsAuthScopeInsufficient reports whether QueryGrantsErrorResponse is AuthScopeInsufficient.
-func (s QueryGrantsErrorResponse) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientQueryGrantsErrorResponse
-}
-
-// IsAuthUnauthorized reports whether QueryGrantsErrorResponse is AuthUnauthorized.
-func (s QueryGrantsErrorResponse) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryGrantsErrorResponse
-}
-
-// IsGrantInvalid reports whether QueryGrantsErrorResponse is GrantInvalid.
-func (s QueryGrantsErrorResponse) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidQueryGrantsErrorResponse
-}
-
-// IsGrantNotFound reports whether QueryGrantsErrorResponse is GrantNotFound.
-func (s QueryGrantsErrorResponse) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundQueryGrantsErrorResponse
-}
-
-// IsGrantPermissionDenied reports whether QueryGrantsErrorResponse is GrantPermissionDenied.
-func (s QueryGrantsErrorResponse) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedQueryGrantsErrorResponse
-}
-
-// IsInternal reports whether QueryGrantsErrorResponse is Internal.
-func (s QueryGrantsErrorResponse) IsInternal() bool {
-	return s.Type == InternalQueryGrantsErrorResponse
-}
-
-// IsNotImplemented reports whether QueryGrantsErrorResponse is NotImplemented.
-func (s QueryGrantsErrorResponse) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryGrantsErrorResponse
-}
-
-// IsReqInvalid reports whether QueryGrantsErrorResponse is ReqInvalid.
-func (s QueryGrantsErrorResponse) IsReqInvalid() bool {
-	return s.Type == ReqInvalidQueryGrantsErrorResponse
-}
-
-// IsUnavailable reports whether QueryGrantsErrorResponse is Unavailable.
-func (s QueryGrantsErrorResponse) IsUnavailable() bool {
-	return s.Type == UnavailableQueryGrantsErrorResponse
-}
-
-// IsUserPermissionDenied reports whether QueryGrantsErrorResponse is UserPermissionDenied.
-func (s QueryGrantsErrorResponse) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedQueryGrantsErrorResponse
-}
-
-// SetAuthCsrfInvalid sets QueryGrantsErrorResponse to AuthCsrfInvalid.
-func (s *QueryGrantsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidQueryGrantsErrorResponse
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryGrantsErrorResponse is AuthCsrfInvalid.
-func (s QueryGrantsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from AuthCsrfInvalid.
-func NewAuthCsrfInvalidQueryGrantsErrorResponse(v AuthCsrfInvalid) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets QueryGrantsErrorResponse to AuthScopeInsufficient.
-func (s *QueryGrantsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientQueryGrantsErrorResponse
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryGrantsErrorResponse is AuthScopeInsufficient.
-func (s QueryGrantsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from AuthScopeInsufficient.
-func NewAuthScopeInsufficientQueryGrantsErrorResponse(v AuthScopeInsufficient) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetAuthUnauthorized sets QueryGrantsErrorResponse to AuthUnauthorized.
-func (s *QueryGrantsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryGrantsErrorResponse
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryGrantsErrorResponse is AuthUnauthorized.
-func (s QueryGrantsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from AuthUnauthorized.
-func NewAuthUnauthorizedQueryGrantsErrorResponse(v AuthUnauthorized) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetGrantInvalid sets QueryGrantsErrorResponse to GrantInvalid.
-func (s *QueryGrantsErrorResponse) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidQueryGrantsErrorResponse
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if QueryGrantsErrorResponse is GrantInvalid.
-func (s QueryGrantsErrorResponse) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from GrantInvalid.
-func NewGrantInvalidQueryGrantsErrorResponse(v GrantInvalid) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetGrantNotFound sets QueryGrantsErrorResponse to GrantNotFound.
-func (s *QueryGrantsErrorResponse) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundQueryGrantsErrorResponse
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if QueryGrantsErrorResponse is GrantNotFound.
-func (s QueryGrantsErrorResponse) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from GrantNotFound.
-func NewGrantNotFoundQueryGrantsErrorResponse(v GrantNotFound) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets QueryGrantsErrorResponse to GrantPermissionDenied.
-func (s *QueryGrantsErrorResponse) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedQueryGrantsErrorResponse
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if QueryGrantsErrorResponse is GrantPermissionDenied.
-func (s QueryGrantsErrorResponse) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from GrantPermissionDenied.
-func NewGrantPermissionDeniedQueryGrantsErrorResponse(v GrantPermissionDenied) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetInternal sets QueryGrantsErrorResponse to Internal.
-func (s *QueryGrantsErrorResponse) SetInternal(v Internal) {
-	s.Type = InternalQueryGrantsErrorResponse
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryGrantsErrorResponse is Internal.
-func (s QueryGrantsErrorResponse) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from Internal.
-func NewInternalQueryGrantsErrorResponse(v Internal) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetInternal(v)
-	return s
-}
-
-// SetNotImplemented sets QueryGrantsErrorResponse to NotImplemented.
-func (s *QueryGrantsErrorResponse) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryGrantsErrorResponse
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryGrantsErrorResponse is NotImplemented.
-func (s QueryGrantsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from NotImplemented.
-func NewNotImplementedQueryGrantsErrorResponse(v NotImplemented) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetNotImplemented(v)
-	return s
-}
-
-// SetReqInvalid sets QueryGrantsErrorResponse to ReqInvalid.
-func (s *QueryGrantsErrorResponse) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryGrantsErrorResponse
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryGrantsErrorResponse is ReqInvalid.
-func (s QueryGrantsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from ReqInvalid.
-func NewReqInvalidQueryGrantsErrorResponse(v ReqInvalid) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUnavailable sets QueryGrantsErrorResponse to Unavailable.
-func (s *QueryGrantsErrorResponse) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryGrantsErrorResponse
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryGrantsErrorResponse is Unavailable.
-func (s QueryGrantsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from Unavailable.
-func NewUnavailableQueryGrantsErrorResponse(v Unavailable) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetUnavailable(v)
-	return s
-}
-
-// SetUserPermissionDenied sets QueryGrantsErrorResponse to UserPermissionDenied.
-func (s *QueryGrantsErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedQueryGrantsErrorResponse
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryGrantsErrorResponse is UserPermissionDenied.
-func (s QueryGrantsErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedQueryGrantsErrorResponse returns new QueryGrantsErrorResponse from UserPermissionDenied.
-func NewUserPermissionDeniedQueryGrantsErrorResponse(v UserPermissionDenied) QueryGrantsErrorResponse {
-	var s QueryGrantsErrorResponse
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-// QueryGrantsErrorResponseStatusCode wraps QueryGrantsErrorResponse with StatusCode.
-type QueryGrantsErrorResponseStatusCode struct {
-	StatusCode int
-	Response   QueryGrantsErrorResponse
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *QueryGrantsErrorResponseStatusCode) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// GetResponse returns the value of Response.
-func (s *QueryGrantsErrorResponseStatusCode) GetResponse() QueryGrantsErrorResponse {
-	return s.Response
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *QueryGrantsErrorResponseStatusCode) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-// SetResponse sets the value of Response.
-func (s *QueryGrantsErrorResponseStatusCode) SetResponse(val QueryGrantsErrorResponse) {
-	s.Response = val
-}
-
-func (*QueryGrantsErrorResponseStatusCode) queryGrantsRes() {}
-
-type QueryGrantsForbidden ErrorDetails
-
-func (*QueryGrantsForbidden) queryGrantsRes() {}
-
-// Request to query the grants of a project.
-// Ref: #
-type QueryGrantsRequest struct {
-	Limit OptLimit `json:"limit"`
-	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
-	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
-	// matches the token.
-	PageToken OptNilPageToken `json:"page_token"`
-	// Extra principal fields to add onto each grant's `user` or `team`. Omit it and those objects stay
-	// refs. An unrecognised value is rejected.
-	Expand  []GrantExpand                `json:"expand"`
-	Sorting OptQueryGrantsRequestSorting `json:"sorting"`
-	// Filter criteria for querying grants. Combined with AND.
-	Filter []QueryGrantsRequestFilterItem `json:"filter"`
-}
-
-// GetLimit returns the value of Limit.
-func (s *QueryGrantsRequest) GetLimit() OptLimit {
-	return s.Limit
-}
-
-// GetPageToken returns the value of PageToken.
-func (s *QueryGrantsRequest) GetPageToken() OptNilPageToken {
-	return s.PageToken
-}
-
-// GetExpand returns the value of Expand.
-func (s *QueryGrantsRequest) GetExpand() []GrantExpand {
-	return s.Expand
-}
-
-// GetSorting returns the value of Sorting.
-func (s *QueryGrantsRequest) GetSorting() OptQueryGrantsRequestSorting {
-	return s.Sorting
-}
-
-// GetFilter returns the value of Filter.
-func (s *QueryGrantsRequest) GetFilter() []QueryGrantsRequestFilterItem {
-	return s.Filter
-}
-
-// SetLimit sets the value of Limit.
-func (s *QueryGrantsRequest) SetLimit(val OptLimit) {
-	s.Limit = val
-}
-
-// SetPageToken sets the value of PageToken.
-func (s *QueryGrantsRequest) SetPageToken(val OptNilPageToken) {
-	s.PageToken = val
-}
-
-// SetExpand sets the value of Expand.
-func (s *QueryGrantsRequest) SetExpand(val []GrantExpand) {
-	s.Expand = val
-}
-
-// SetSorting sets the value of Sorting.
-func (s *QueryGrantsRequest) SetSorting(val OptQueryGrantsRequestSorting) {
-	s.Sorting = val
-}
-
-// SetFilter sets the value of Filter.
-func (s *QueryGrantsRequest) SetFilter(val []QueryGrantsRequestFilterItem) {
-	s.Filter = val
-}
-
-type QueryGrantsRequestFilterItem struct {
-	// The field to filter by.
-	Field     GrantFilterField `json:"field"`
-	Value     OptFilterValue   `json:"value"`
-	Operation FilterOperation  `json:"operation"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestFilterItem) GetField() GrantFilterField {
-	return s.Field
-}
-
-// GetValue returns the value of Value.
-func (s *QueryGrantsRequestFilterItem) GetValue() OptFilterValue {
-	return s.Value
-}
-
-// GetOperation returns the value of Operation.
-func (s *QueryGrantsRequestFilterItem) GetOperation() FilterOperation {
-	return s.Operation
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestFilterItem) SetField(val GrantFilterField) {
-	s.Field = val
-}
-
-// SetValue sets the value of Value.
-func (s *QueryGrantsRequestFilterItem) SetValue(val OptFilterValue) {
-	s.Value = val
-}
-
-// SetOperation sets the value of Operation.
-func (s *QueryGrantsRequestFilterItem) SetOperation(val FilterOperation) {
-	s.Operation = val
-}
-
-type QueryGrantsRequestSorting struct {
-	// The field to sort by.
-	Field GrantSortingField `json:"field"`
-	// The direction to sort by.
-	Direction SortDirection `json:"direction"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestSorting) GetField() GrantSortingField {
-	return s.Field
-}
-
-// GetDirection returns the value of Direction.
-func (s *QueryGrantsRequestSorting) GetDirection() SortDirection {
-	return s.Direction
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestSorting) SetField(val GrantSortingField) {
-	s.Field = val
-}
-
-// SetDirection sets the value of Direction.
-func (s *QueryGrantsRequestSorting) SetDirection(val SortDirection) {
-	s.Direction = val
-}
-
-// Paginated list of grants.
-// Ref: #
-type QueryGrantsResponse struct {
-	Grants []Grant `json:"grants"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
-	// only when both pages use the default).
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetGrants returns the value of Grants.
-func (s *QueryGrantsResponse) GetGrants() []Grant {
-	return s.Grants
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *QueryGrantsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetGrants sets the value of Grants.
-func (s *QueryGrantsResponse) SetGrants(val []Grant) {
-	s.Grants = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *QueryGrantsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*QueryGrantsResponse) queryGrantsRes() {}
-
-type QueryGrantsUnauthorized ErrorDetails
-
-func (*QueryGrantsUnauthorized) queryGrantsRes() {}
 
 type QueryIdpsBadRequest ErrorDetails
 
@@ -105397,33 +105521,45 @@ func NewUnavailableQueryIdpsErrorResponse(v Unavailable) QueryIdpsErrorResponse 
 	return s
 }
 
-// QueryIdpsErrorResponseStatusCode wraps QueryIdpsErrorResponse with StatusCode.
-type QueryIdpsErrorResponseStatusCode struct {
+// QueryIdpsErrorResponseStatusCodeWithHeaders wraps QueryIdpsErrorResponse with status code and response headers.
+type QueryIdpsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QueryIdpsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QueryIdpsErrorResponseStatusCode) GetStatusCode() int {
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QueryIdpsErrorResponseStatusCode) GetResponse() QueryIdpsErrorResponse {
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) GetResponse() QueryIdpsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QueryIdpsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QueryIdpsErrorResponseStatusCode) SetResponse(val QueryIdpsErrorResponse) {
+func (s *QueryIdpsErrorResponseStatusCodeWithHeaders) SetResponse(val QueryIdpsErrorResponse) {
 	s.Response = val
 }
 
-func (*QueryIdpsErrorResponseStatusCode) queryIdpsRes() {}
+func (*QueryIdpsErrorResponseStatusCodeWithHeaders) queryIdpsRes()         {}
+func (*QueryIdpsErrorResponseStatusCodeWithHeaders) queryPlatformIdpsRes() {}
 
 type QueryIdpsForbidden ErrorDetails
 
@@ -105582,11 +105718,56 @@ func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryIdpsResponse) queryIdpsRes() {}
+func (*QueryIdpsResponse) queryIdpsRes()         {}
+func (*QueryIdpsResponse) queryPlatformIdpsRes() {}
 
 type QueryIdpsUnauthorized ErrorDetails
 
 func (*QueryIdpsUnauthorized) queryIdpsRes() {}
+
+type QueryPlatformApplicationsBadRequest ErrorDetails
+
+func (*QueryPlatformApplicationsBadRequest) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsForbidden ErrorDetails
+
+func (*QueryPlatformApplicationsForbidden) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsNotFound ErrorDetails
+
+func (*QueryPlatformApplicationsNotFound) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsUnauthorized ErrorDetails
+
+func (*QueryPlatformApplicationsUnauthorized) queryPlatformApplicationsRes() {}
+
+type QueryPlatformIdpsBadRequest ErrorDetails
+
+func (*QueryPlatformIdpsBadRequest) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsForbidden ErrorDetails
+
+func (*QueryPlatformIdpsForbidden) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsNotFound ErrorDetails
+
+func (*QueryPlatformIdpsNotFound) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsUnauthorized ErrorDetails
+
+func (*QueryPlatformIdpsUnauthorized) queryPlatformIdpsRes() {}
+
+type QueryPlatformRoleAssignmentsBadRequest ErrorDetails
+
+func (*QueryPlatformRoleAssignmentsBadRequest) queryPlatformRoleAssignmentsRes() {}
+
+type QueryPlatformRoleAssignmentsForbidden ErrorDetails
+
+func (*QueryPlatformRoleAssignmentsForbidden) queryPlatformRoleAssignmentsRes() {}
+
+type QueryPlatformRoleAssignmentsUnauthorized ErrorDetails
+
+func (*QueryPlatformRoleAssignmentsUnauthorized) queryPlatformRoleAssignmentsRes() {}
 
 type QueryPlatformSessionsBadRequest ErrorDetails
 
@@ -105873,33 +106054,44 @@ func NewUnavailableQueryProjectsErrorResponse(v Unavailable) QueryProjectsErrorR
 	return s
 }
 
-// QueryProjectsErrorResponseStatusCode wraps QueryProjectsErrorResponse with StatusCode.
-type QueryProjectsErrorResponseStatusCode struct {
+// QueryProjectsErrorResponseStatusCodeWithHeaders wraps QueryProjectsErrorResponse with status code and response headers.
+type QueryProjectsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QueryProjectsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QueryProjectsErrorResponseStatusCode) GetStatusCode() int {
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QueryProjectsErrorResponseStatusCode) GetResponse() QueryProjectsErrorResponse {
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) GetResponse() QueryProjectsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QueryProjectsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QueryProjectsErrorResponseStatusCode) SetResponse(val QueryProjectsErrorResponse) {
+func (s *QueryProjectsErrorResponseStatusCodeWithHeaders) SetResponse(val QueryProjectsErrorResponse) {
 	s.Response = val
 }
 
-func (*QueryProjectsErrorResponseStatusCode) queryProjectsRes() {}
+func (*QueryProjectsErrorResponseStatusCodeWithHeaders) queryProjectsRes() {}
 
 type QueryProjectsForbidden ErrorDetails
 
@@ -106061,6 +106253,542 @@ func (*QueryProjectsTooManyRequests) queryProjectsRes() {}
 type QueryProjectsUnauthorized ErrorDetails
 
 func (*QueryProjectsUnauthorized) queryProjectsRes() {}
+
+type QueryRoleAssignmentsBadRequest ErrorDetails
+
+func (*QueryRoleAssignmentsBadRequest) queryRoleAssignmentsRes() {}
+
+// QueryRoleAssignmentsErrorResponse represents sum type.
+type QueryRoleAssignmentsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           QueryRoleAssignmentsErrorResponseType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthScopeInsufficient          AuthScopeInsufficient
+	AuthUnauthorized               AuthUnauthorized
+	Internal                       Internal
+	NotImplemented                 NotImplemented
+	ReqInvalid                     ReqInvalid
+	RoleAssignmentInvalid          RoleAssignmentInvalid
+	RoleAssignmentNotFound         RoleAssignmentNotFound
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	Unavailable                    Unavailable
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// QueryRoleAssignmentsErrorResponseType is oneOf type of QueryRoleAssignmentsErrorResponse.
+type QueryRoleAssignmentsErrorResponseType string
+
+// Possible values for QueryRoleAssignmentsErrorResponseType.
+const (
+	AuthCsrfInvalidQueryRoleAssignmentsErrorResponse                QueryRoleAssignmentsErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientQueryRoleAssignmentsErrorResponse          QueryRoleAssignmentsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedQueryRoleAssignmentsErrorResponse               QueryRoleAssignmentsErrorResponseType = "auth.unauthorized"
+	InternalQueryRoleAssignmentsErrorResponse                       QueryRoleAssignmentsErrorResponseType = "internal"
+	NotImplementedQueryRoleAssignmentsErrorResponse                 QueryRoleAssignmentsErrorResponseType = "not_implemented"
+	ReqInvalidQueryRoleAssignmentsErrorResponse                     QueryRoleAssignmentsErrorResponseType = "req.invalid"
+	RoleAssignmentInvalidQueryRoleAssignmentsErrorResponse          QueryRoleAssignmentsErrorResponseType = "role_assignment.invalid"
+	RoleAssignmentNotFoundQueryRoleAssignmentsErrorResponse         QueryRoleAssignmentsErrorResponseType = "role_assignment.not_found"
+	RoleAssignmentPermissionDeniedQueryRoleAssignmentsErrorResponse QueryRoleAssignmentsErrorResponseType = "role_assignment.permission_denied"
+	UnavailableQueryRoleAssignmentsErrorResponse                    QueryRoleAssignmentsErrorResponseType = "unavailable"
+	UserPermissionDeniedQueryRoleAssignmentsErrorResponse           QueryRoleAssignmentsErrorResponseType = "user.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether QueryRoleAssignmentsErrorResponse is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryRoleAssignmentsErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether QueryRoleAssignmentsErrorResponse is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryRoleAssignmentsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether QueryRoleAssignmentsErrorResponse is AuthUnauthorized.
+func (s QueryRoleAssignmentsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedQueryRoleAssignmentsErrorResponse
+}
+
+// IsInternal reports whether QueryRoleAssignmentsErrorResponse is Internal.
+func (s QueryRoleAssignmentsErrorResponse) IsInternal() bool {
+	return s.Type == InternalQueryRoleAssignmentsErrorResponse
+}
+
+// IsNotImplemented reports whether QueryRoleAssignmentsErrorResponse is NotImplemented.
+func (s QueryRoleAssignmentsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedQueryRoleAssignmentsErrorResponse
+}
+
+// IsReqInvalid reports whether QueryRoleAssignmentsErrorResponse is ReqInvalid.
+func (s QueryRoleAssignmentsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryRoleAssignmentsErrorResponse
+}
+
+// IsRoleAssignmentInvalid reports whether QueryRoleAssignmentsErrorResponse is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsErrorResponse) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidQueryRoleAssignmentsErrorResponse
+}
+
+// IsRoleAssignmentNotFound reports whether QueryRoleAssignmentsErrorResponse is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsErrorResponse) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundQueryRoleAssignmentsErrorResponse
+}
+
+// IsRoleAssignmentPermissionDenied reports whether QueryRoleAssignmentsErrorResponse is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsErrorResponse) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedQueryRoleAssignmentsErrorResponse
+}
+
+// IsUnavailable reports whether QueryRoleAssignmentsErrorResponse is Unavailable.
+func (s QueryRoleAssignmentsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableQueryRoleAssignmentsErrorResponse
+}
+
+// IsUserPermissionDenied reports whether QueryRoleAssignmentsErrorResponse is UserPermissionDenied.
+func (s QueryRoleAssignmentsErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedQueryRoleAssignmentsErrorResponse
+}
+
+// SetAuthCsrfInvalid sets QueryRoleAssignmentsErrorResponse to AuthCsrfInvalid.
+func (s *QueryRoleAssignmentsErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryRoleAssignmentsErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryRoleAssignmentsErrorResponse is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryRoleAssignmentsErrorResponse(v AuthCsrfInvalid) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets QueryRoleAssignmentsErrorResponse to AuthScopeInsufficient.
+func (s *QueryRoleAssignmentsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryRoleAssignmentsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryRoleAssignmentsErrorResponse is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryRoleAssignmentsErrorResponse(v AuthScopeInsufficient) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets QueryRoleAssignmentsErrorResponse to AuthUnauthorized.
+func (s *QueryRoleAssignmentsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedQueryRoleAssignmentsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryRoleAssignmentsErrorResponse is AuthUnauthorized.
+func (s QueryRoleAssignmentsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedQueryRoleAssignmentsErrorResponse(v AuthUnauthorized) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets QueryRoleAssignmentsErrorResponse to Internal.
+func (s *QueryRoleAssignmentsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalQueryRoleAssignmentsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if QueryRoleAssignmentsErrorResponse is Internal.
+func (s QueryRoleAssignmentsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from Internal.
+func NewInternalQueryRoleAssignmentsErrorResponse(v Internal) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets QueryRoleAssignmentsErrorResponse to NotImplemented.
+func (s *QueryRoleAssignmentsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedQueryRoleAssignmentsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if QueryRoleAssignmentsErrorResponse is NotImplemented.
+func (s QueryRoleAssignmentsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from NotImplemented.
+func NewNotImplementedQueryRoleAssignmentsErrorResponse(v NotImplemented) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets QueryRoleAssignmentsErrorResponse to ReqInvalid.
+func (s *QueryRoleAssignmentsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryRoleAssignmentsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryRoleAssignmentsErrorResponse is ReqInvalid.
+func (s QueryRoleAssignmentsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from ReqInvalid.
+func NewReqInvalidQueryRoleAssignmentsErrorResponse(v ReqInvalid) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets QueryRoleAssignmentsErrorResponse to RoleAssignmentInvalid.
+func (s *QueryRoleAssignmentsErrorResponse) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidQueryRoleAssignmentsErrorResponse
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if QueryRoleAssignmentsErrorResponse is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsErrorResponse) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidQueryRoleAssignmentsErrorResponse(v RoleAssignmentInvalid) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentNotFound sets QueryRoleAssignmentsErrorResponse to RoleAssignmentNotFound.
+func (s *QueryRoleAssignmentsErrorResponse) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundQueryRoleAssignmentsErrorResponse
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if QueryRoleAssignmentsErrorResponse is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsErrorResponse) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundQueryRoleAssignmentsErrorResponse(v RoleAssignmentNotFound) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets QueryRoleAssignmentsErrorResponse to RoleAssignmentPermissionDenied.
+func (s *QueryRoleAssignmentsErrorResponse) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedQueryRoleAssignmentsErrorResponse
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if QueryRoleAssignmentsErrorResponse is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsErrorResponse) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsErrorResponse(v RoleAssignmentPermissionDenied) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUnavailable sets QueryRoleAssignmentsErrorResponse to Unavailable.
+func (s *QueryRoleAssignmentsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableQueryRoleAssignmentsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if QueryRoleAssignmentsErrorResponse is Unavailable.
+func (s QueryRoleAssignmentsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from Unavailable.
+func NewUnavailableQueryRoleAssignmentsErrorResponse(v Unavailable) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserPermissionDenied sets QueryRoleAssignmentsErrorResponse to UserPermissionDenied.
+func (s *QueryRoleAssignmentsErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedQueryRoleAssignmentsErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryRoleAssignmentsErrorResponse is UserPermissionDenied.
+func (s QueryRoleAssignmentsErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedQueryRoleAssignmentsErrorResponse returns new QueryRoleAssignmentsErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedQueryRoleAssignmentsErrorResponse(v UserPermissionDenied) QueryRoleAssignmentsErrorResponse {
+	var s QueryRoleAssignmentsErrorResponse
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders wraps QueryRoleAssignmentsErrorResponse with status code and response headers.
+type QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders struct {
+	StatusCode int
+	RetryAfter OptInt
+	Response   QueryRoleAssignmentsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) GetResponse() QueryRoleAssignmentsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) SetResponse(val QueryRoleAssignmentsErrorResponse) {
+	s.Response = val
+}
+
+func (*QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders) queryRoleAssignmentsRes()         {}
+
+type QueryRoleAssignmentsForbidden ErrorDetails
+
+func (*QueryRoleAssignmentsForbidden) queryRoleAssignmentsRes() {}
+
+// Request to query the role assignments of a project.
+// Ref: #
+type QueryRoleAssignmentsRequest struct {
+	Limit OptLimit `json:"limit"`
+	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
+	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
+	// matches the token.
+	PageToken OptNilPageToken `json:"page_token"`
+	// Extra principal fields to add onto each role assignment's `user` or `team`. Omit it and those
+	// objects stay refs. An unrecognised value is rejected.
+	Expand  []RoleAssignmentExpand                `json:"expand"`
+	Sorting OptQueryRoleAssignmentsRequestSorting `json:"sorting"`
+	// Filter criteria for querying role assignments. Combined with AND.
+	Filter []QueryRoleAssignmentsRequestFilterItem `json:"filter"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryRoleAssignmentsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// GetExpand returns the value of Expand.
+func (s *QueryRoleAssignmentsRequest) GetExpand() []RoleAssignmentExpand {
+	return s.Expand
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) GetSorting() OptQueryRoleAssignmentsRequestSorting {
+	return s.Sorting
+}
+
+// GetFilter returns the value of Filter.
+func (s *QueryRoleAssignmentsRequest) GetFilter() []QueryRoleAssignmentsRequestFilterItem {
+	return s.Filter
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryRoleAssignmentsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// SetExpand sets the value of Expand.
+func (s *QueryRoleAssignmentsRequest) SetExpand(val []RoleAssignmentExpand) {
+	s.Expand = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) SetSorting(val OptQueryRoleAssignmentsRequestSorting) {
+	s.Sorting = val
+}
+
+// SetFilter sets the value of Filter.
+func (s *QueryRoleAssignmentsRequest) SetFilter(val []QueryRoleAssignmentsRequestFilterItem) {
+	s.Filter = val
+}
+
+type QueryRoleAssignmentsRequestFilterItem struct {
+	// The field to filter by.
+	Field     RoleAssignmentFilterField `json:"field"`
+	Value     OptFilterValue            `json:"value"`
+	Operation FilterOperation           `json:"operation"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetField() RoleAssignmentFilterField {
+	return s.Field
+}
+
+// GetValue returns the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetValue() OptFilterValue {
+	return s.Value
+}
+
+// GetOperation returns the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetOperation() FilterOperation {
+	return s.Operation
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetField(val RoleAssignmentFilterField) {
+	s.Field = val
+}
+
+// SetValue sets the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetValue(val OptFilterValue) {
+	s.Value = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetOperation(val FilterOperation) {
+	s.Operation = val
+}
+
+type QueryRoleAssignmentsRequestSorting struct {
+	// The field to sort by.
+	Field RoleAssignmentSortingField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) GetField() RoleAssignmentSortingField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) SetField(val RoleAssignmentSortingField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
+// Paginated list of role assignments.
+// Ref: #
+type QueryRoleAssignmentsResponse struct {
+	RoleAssignments []RoleAssignment `json:"role_assignments"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
+	// only when both pages use the default).
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetRoleAssignments returns the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) GetRoleAssignments() []RoleAssignment {
+	return s.RoleAssignments
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetRoleAssignments sets the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) SetRoleAssignments(val []RoleAssignment) {
+	s.RoleAssignments = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryRoleAssignmentsResponse) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsResponse) queryRoleAssignmentsRes()         {}
+
+type QueryRoleAssignmentsUnauthorized ErrorDetails
+
+func (*QueryRoleAssignmentsUnauthorized) queryRoleAssignmentsRes() {}
 
 type QuerySessionsBadRequest ErrorDetails
 
@@ -106331,34 +107059,45 @@ func NewUnavailableQuerySessionsErrorResponse(v Unavailable) QuerySessionsErrorR
 	return s
 }
 
-// QuerySessionsErrorResponseStatusCode wraps QuerySessionsErrorResponse with StatusCode.
-type QuerySessionsErrorResponseStatusCode struct {
+// QuerySessionsErrorResponseStatusCodeWithHeaders wraps QuerySessionsErrorResponse with status code and response headers.
+type QuerySessionsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QuerySessionsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QuerySessionsErrorResponseStatusCode) GetStatusCode() int {
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QuerySessionsErrorResponseStatusCode) GetResponse() QuerySessionsErrorResponse {
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) GetResponse() QuerySessionsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QuerySessionsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QuerySessionsErrorResponseStatusCode) SetResponse(val QuerySessionsErrorResponse) {
+func (s *QuerySessionsErrorResponseStatusCodeWithHeaders) SetResponse(val QuerySessionsErrorResponse) {
 	s.Response = val
 }
 
-func (*QuerySessionsErrorResponseStatusCode) queryPlatformSessionsRes() {}
-func (*QuerySessionsErrorResponseStatusCode) querySessionsRes()         {}
+func (*QuerySessionsErrorResponseStatusCodeWithHeaders) queryPlatformSessionsRes() {}
+func (*QuerySessionsErrorResponseStatusCodeWithHeaders) querySessionsRes()         {}
 
 type QuerySessionsForbidden ErrorDetails
 
@@ -106839,34 +107578,45 @@ func NewUnavailableQueryTeamsErrorResponse(v Unavailable) QueryTeamsErrorRespons
 	return s
 }
 
-// QueryTeamsErrorResponseStatusCode wraps QueryTeamsErrorResponse with StatusCode.
-type QueryTeamsErrorResponseStatusCode struct {
+// QueryTeamsErrorResponseStatusCodeWithHeaders wraps QueryTeamsErrorResponse with status code and response headers.
+type QueryTeamsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QueryTeamsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QueryTeamsErrorResponseStatusCode) GetStatusCode() int {
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QueryTeamsErrorResponseStatusCode) GetResponse() QueryTeamsErrorResponse {
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) GetResponse() QueryTeamsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QueryTeamsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QueryTeamsErrorResponseStatusCode) SetResponse(val QueryTeamsErrorResponse) {
+func (s *QueryTeamsErrorResponseStatusCodeWithHeaders) SetResponse(val QueryTeamsErrorResponse) {
 	s.Response = val
 }
 
-func (*QueryTeamsErrorResponseStatusCode) queryPlatformTeamsRes() {}
-func (*QueryTeamsErrorResponseStatusCode) queryTeamsRes()         {}
+func (*QueryTeamsErrorResponseStatusCodeWithHeaders) queryPlatformTeamsRes() {}
+func (*QueryTeamsErrorResponseStatusCodeWithHeaders) queryTeamsRes()         {}
 
 type QueryTeamsForbidden ErrorDetails
 
@@ -107301,34 +108051,45 @@ func NewUserPermissionDeniedQueryUsersErrorResponse(v UserPermissionDenied) Quer
 	return s
 }
 
-// QueryUsersErrorResponseStatusCode wraps QueryUsersErrorResponse with StatusCode.
-type QueryUsersErrorResponseStatusCode struct {
+// QueryUsersErrorResponseStatusCodeWithHeaders wraps QueryUsersErrorResponse with status code and response headers.
+type QueryUsersErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   QueryUsersErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *QueryUsersErrorResponseStatusCode) GetStatusCode() int {
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *QueryUsersErrorResponseStatusCode) GetResponse() QueryUsersErrorResponse {
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) GetResponse() QueryUsersErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *QueryUsersErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *QueryUsersErrorResponseStatusCode) SetResponse(val QueryUsersErrorResponse) {
+func (s *QueryUsersErrorResponseStatusCodeWithHeaders) SetResponse(val QueryUsersErrorResponse) {
 	s.Response = val
 }
 
-func (*QueryUsersErrorResponseStatusCode) queryPlatformUsersRes() {}
-func (*QueryUsersErrorResponseStatusCode) queryUsersRes()         {}
+func (*QueryUsersErrorResponseStatusCodeWithHeaders) queryPlatformUsersRes() {}
+func (*QueryUsersErrorResponseStatusCodeWithHeaders) queryUsersRes()         {}
 
 type QueryUsersForbidden ErrorDetails
 
@@ -107829,33 +108590,44 @@ func NewUnavailableRejectInvitationErrorResponse(v Unavailable) RejectInvitation
 	return s
 }
 
-// RejectInvitationErrorResponseStatusCode wraps RejectInvitationErrorResponse with StatusCode.
-type RejectInvitationErrorResponseStatusCode struct {
+// RejectInvitationErrorResponseStatusCodeWithHeaders wraps RejectInvitationErrorResponse with status code and response headers.
+type RejectInvitationErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RejectInvitationErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RejectInvitationErrorResponseStatusCode) GetStatusCode() int {
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RejectInvitationErrorResponseStatusCode) GetResponse() RejectInvitationErrorResponse {
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) GetResponse() RejectInvitationErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RejectInvitationErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RejectInvitationErrorResponseStatusCode) SetResponse(val RejectInvitationErrorResponse) {
+func (s *RejectInvitationErrorResponseStatusCodeWithHeaders) SetResponse(val RejectInvitationErrorResponse) {
 	s.Response = val
 }
 
-func (*RejectInvitationErrorResponseStatusCode) rejectInvitationRes() {}
+func (*RejectInvitationErrorResponseStatusCodeWithHeaders) rejectInvitationRes() {}
 
 type RejectInvitationForbidden ErrorDetails
 
@@ -107876,7 +108648,9 @@ type RelInUse struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelInUseDetails `json:"details"`
 }
 
@@ -107910,7 +108684,9 @@ func (s *RelInUse) SetDetails(val OptRelInUseDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelInUseDetails map[string]jx.Raw
 
 func (s *RelInUseDetails) init() RelInUseDetails {
@@ -107929,7 +108705,9 @@ type RelInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelInvalidDetails `json:"details"`
 }
 
@@ -107963,7 +108741,9 @@ func (s *RelInvalid) SetDetails(val OptRelInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelInvalidDetails map[string]jx.Raw
 
 func (s *RelInvalidDetails) init() RelInvalidDetails {
@@ -107982,7 +108762,9 @@ type RelNoDefault struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelNoDefaultDetails `json:"details"`
 }
 
@@ -108016,7 +108798,9 @@ func (s *RelNoDefault) SetDetails(val OptRelNoDefaultDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelNoDefaultDetails map[string]jx.Raw
 
 func (s *RelNoDefaultDetails) init() RelNoDefaultDetails {
@@ -108035,7 +108819,9 @@ type RelNotDeployed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelNotDeployedDetails `json:"details"`
 }
 
@@ -108069,7 +108855,9 @@ func (s *RelNotDeployed) SetDetails(val OptRelNotDeployedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelNotDeployedDetails map[string]jx.Raw
 
 func (s *RelNotDeployedDetails) init() RelNotDeployedDetails {
@@ -108088,7 +108876,9 @@ type RelNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelNotFoundDetails `json:"details"`
 }
 
@@ -108122,7 +108912,9 @@ func (s *RelNotFound) SetDetails(val OptRelNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelNotFoundDetails map[string]jx.Raw
 
 func (s *RelNotFoundDetails) init() RelNotFoundDetails {
@@ -108141,7 +108933,9 @@ type RelPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelPermissionDeniedDetails `json:"details"`
 }
 
@@ -108175,7 +108969,9 @@ func (s *RelPermissionDenied) SetDetails(val OptRelPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelPermissionDeniedDetails map[string]jx.Raw
 
 func (s *RelPermissionDeniedDetails) init() RelPermissionDeniedDetails {
@@ -108194,7 +108990,9 @@ type RelProjectNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelProjectNotFoundDetails `json:"details"`
 }
 
@@ -108228,7 +109026,9 @@ func (s *RelProjectNotFound) SetDetails(val OptRelProjectNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelProjectNotFoundDetails map[string]jx.Raw
 
 func (s *RelProjectNotFoundDetails) init() RelProjectNotFoundDetails {
@@ -108247,7 +109047,9 @@ type RelRevisionNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelRevisionNotFoundDetails `json:"details"`
 }
 
@@ -108281,7 +109083,9 @@ func (s *RelRevisionNotFound) SetDetails(val OptRelRevisionNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelRevisionNotFoundDetails map[string]jx.Raw
 
 func (s *RelRevisionNotFoundDetails) init() RelRevisionNotFoundDetails {
@@ -108300,7 +109104,9 @@ type RelRevisionUnpinnable struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelRevisionUnpinnableDetails `json:"details"`
 }
 
@@ -108334,7 +109140,9 @@ func (s *RelRevisionUnpinnable) SetDetails(val OptRelRevisionUnpinnableDetails) 
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelRevisionUnpinnableDetails map[string]jx.Raw
 
 func (s *RelRevisionUnpinnableDetails) init() RelRevisionUnpinnableDetails {
@@ -108353,7 +109161,9 @@ type RelRevoked struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelRevokedDetails `json:"details"`
 }
 
@@ -108387,7 +109197,9 @@ func (s *RelRevoked) SetDetails(val OptRelRevokedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelRevokedDetails map[string]jx.Raw
 
 func (s *RelRevokedDetails) init() RelRevokedDetails {
@@ -108406,7 +109218,9 @@ type RelUnresolvedReference struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptRelUnresolvedReferenceDetails `json:"details"`
 }
 
@@ -108440,7 +109254,9 @@ func (s *RelUnresolvedReference) SetDetails(val OptRelUnresolvedReferenceDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type RelUnresolvedReferenceDetails map[string]jx.Raw
 
 func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
@@ -108547,8 +109363,10 @@ func (s *Release) SetPointers(val []ReleasePointer) {
 	s.Pointers = val
 }
 
-func (*Release) getReleaseRes()    {}
-func (*Release) revokeReleaseRes() {}
+func (*Release) getPlatformReleaseRes()    {}
+func (*Release) getReleaseRes()            {}
+func (*Release) revokePlatformReleaseRes() {}
+func (*Release) revokeReleaseRes()         {}
 
 type ReleaseContentHash string
 
@@ -109292,7 +110110,7 @@ type ReleasePointer struct {
 	//    `revision_id` is what varies between releases.
 	//  - `idp` — the connection's `slug`, so `google` and `github` are separate resources a release pins
 	//    separately
-	//  - `policy` — the policy's `operation`, so a project's password policy is one resource however
+	//  - `policy` — the policy's name (`policy`), so a project's password policy is one resource however
 	//    often it is revised
 	//  - `application` — the application's `slug`, so `shop` and `blog` are separate resources a release
 	//    pins separately
@@ -110019,6 +110837,33 @@ func (s *ReleaseSummary) SetRevokedAt(val NilDateTime) {
 	s.RevokedAt = val
 }
 
+// RemovePlatformOriginNoContent is response for RemovePlatformOrigin operation.
+type RemovePlatformOriginNoContent struct{}
+
+func (*RemovePlatformOriginNoContent) removePlatformOriginRes() {}
+
+type RemovePlatformOriginReq struct {
+	// The origin pattern exactly as stored on the project: the string that `createProject`
+	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`) returns.
+	Pattern string `json:"pattern"`
+}
+
+// GetPattern returns the value of Pattern.
+func (s *RemovePlatformOriginReq) GetPattern() string {
+	return s.Pattern
+}
+
+// SetPattern sets the value of Pattern.
+func (s *RemovePlatformOriginReq) SetPattern(val string) {
+	s.Pattern = val
+}
+
+// RemovePlatformPreviewNoContent is response for RemovePlatformPreview operation.
+type RemovePlatformPreviewNoContent struct{}
+
+func (*RemovePlatformPreviewNoContent) removePlatformPreviewRes() {}
+
 // The preview to remove.
 // Ref: #
 type RemovePreviewRequest struct {
@@ -110386,33 +111231,45 @@ func NewUnavailableRemoveProjectOriginErrorResponse(v Unavailable) RemoveProject
 	return s
 }
 
-// RemoveProjectOriginErrorResponseStatusCode wraps RemoveProjectOriginErrorResponse with StatusCode.
-type RemoveProjectOriginErrorResponseStatusCode struct {
+// RemoveProjectOriginErrorResponseStatusCodeWithHeaders wraps RemoveProjectOriginErrorResponse with status code and response headers.
+type RemoveProjectOriginErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RemoveProjectOriginErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RemoveProjectOriginErrorResponseStatusCode) GetStatusCode() int {
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RemoveProjectOriginErrorResponseStatusCode) GetResponse() RemoveProjectOriginErrorResponse {
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) GetResponse() RemoveProjectOriginErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RemoveProjectOriginErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RemoveProjectOriginErrorResponseStatusCode) SetResponse(val RemoveProjectOriginErrorResponse) {
+func (s *RemoveProjectOriginErrorResponseStatusCodeWithHeaders) SetResponse(val RemoveProjectOriginErrorResponse) {
 	s.Response = val
 }
 
-func (*RemoveProjectOriginErrorResponseStatusCode) removeProjectOriginRes() {}
+func (*RemoveProjectOriginErrorResponseStatusCodeWithHeaders) removePlatformOriginRes() {}
+func (*RemoveProjectOriginErrorResponseStatusCodeWithHeaders) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginNoContent is response for RemoveProjectOrigin operation.
 type RemoveProjectOriginNoContent struct{}
@@ -110729,33 +111586,45 @@ func NewUnavailableRemoveProjectPreviewErrorResponse(v Unavailable) RemoveProjec
 	return s
 }
 
-// RemoveProjectPreviewErrorResponseStatusCode wraps RemoveProjectPreviewErrorResponse with StatusCode.
-type RemoveProjectPreviewErrorResponseStatusCode struct {
+// RemoveProjectPreviewErrorResponseStatusCodeWithHeaders wraps RemoveProjectPreviewErrorResponse with status code and response headers.
+type RemoveProjectPreviewErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RemoveProjectPreviewErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RemoveProjectPreviewErrorResponseStatusCode) GetStatusCode() int {
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RemoveProjectPreviewErrorResponseStatusCode) GetResponse() RemoveProjectPreviewErrorResponse {
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) GetResponse() RemoveProjectPreviewErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RemoveProjectPreviewErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RemoveProjectPreviewErrorResponseStatusCode) SetResponse(val RemoveProjectPreviewErrorResponse) {
+func (s *RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) SetResponse(val RemoveProjectPreviewErrorResponse) {
 	s.Response = val
 }
 
-func (*RemoveProjectPreviewErrorResponseStatusCode) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewErrorResponseStatusCodeWithHeaders) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
 type RemoveProjectPreviewNoContent struct{}
@@ -110769,7 +111638,9 @@ type ReqInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptReqInvalidDetails `json:"details"`
 }
 
@@ -110803,7 +111674,9 @@ func (s *ReqInvalid) SetDetails(val OptReqInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type ReqInvalidDetails map[string]jx.Raw
 
 func (s *ReqInvalidDetails) init() ReqInvalidDetails {
@@ -111472,7 +112345,7 @@ func (*ResidenciesResponse) getResidenciesRes() {}
 // Ref: #
 type Residency struct {
 	ID ResidencyID `json:"id"`
-	// The residency's name, for a person to choose by, such as `Europe (EU + UK)`.
+	// The residency's name, for a person to choose by, such as `European Union`.
 	Name string `json:"name"`
 	// The legal area the data stays in, such as `EU` or `US`.
 	Jurisdiction string `json:"jurisdiction"`
@@ -111747,34 +112620,45 @@ func NewUnavailableRevokeMyConsentErrorResponse(v Unavailable) RevokeMyConsentEr
 	return s
 }
 
-// RevokeMyConsentErrorResponseStatusCode wraps RevokeMyConsentErrorResponse with StatusCode.
-type RevokeMyConsentErrorResponseStatusCode struct {
+// RevokeMyConsentErrorResponseStatusCodeWithHeaders wraps RevokeMyConsentErrorResponse with status code and response headers.
+type RevokeMyConsentErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeMyConsentErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeMyConsentErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeMyConsentErrorResponseStatusCode) GetResponse() RevokeMyConsentErrorResponse {
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) GetResponse() RevokeMyConsentErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeMyConsentErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeMyConsentErrorResponseStatusCode) SetResponse(val RevokeMyConsentErrorResponse) {
+func (s *RevokeMyConsentErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeMyConsentErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes()         {}
-func (*RevokeMyConsentErrorResponseStatusCode) revokeMyPlatformConsentRes() {}
+func (*RevokeMyConsentErrorResponseStatusCodeWithHeaders) revokeMyConsentRes()         {}
+func (*RevokeMyConsentErrorResponseStatusCodeWithHeaders) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
@@ -112018,34 +112902,45 @@ func NewUnavailableRevokeMyConsentsErrorResponse(v Unavailable) RevokeMyConsents
 	return s
 }
 
-// RevokeMyConsentsErrorResponseStatusCode wraps RevokeMyConsentsErrorResponse with StatusCode.
-type RevokeMyConsentsErrorResponseStatusCode struct {
+// RevokeMyConsentsErrorResponseStatusCodeWithHeaders wraps RevokeMyConsentsErrorResponse with status code and response headers.
+type RevokeMyConsentsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeMyConsentsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeMyConsentsErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeMyConsentsErrorResponseStatusCode) GetResponse() RevokeMyConsentsErrorResponse {
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) GetResponse() RevokeMyConsentsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeMyConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeMyConsentsErrorResponseStatusCode) SetResponse(val RevokeMyConsentsErrorResponse) {
+func (s *RevokeMyConsentsErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeMyConsentsErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes()         {}
-func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyPlatformConsentsRes() {}
+func (*RevokeMyConsentsErrorResponseStatusCodeWithHeaders) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsErrorResponseStatusCodeWithHeaders) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
@@ -112373,33 +113268,45 @@ func NewUnavailableRevokeMyPersonalAccessTokenErrorResponse(v Unavailable) Revok
 	return s
 }
 
-// RevokeMyPersonalAccessTokenErrorResponseStatusCode wraps RevokeMyPersonalAccessTokenErrorResponse with StatusCode.
-type RevokeMyPersonalAccessTokenErrorResponseStatusCode struct {
+// RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders wraps RevokeMyPersonalAccessTokenErrorResponse with status code and response headers.
+type RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeMyPersonalAccessTokenErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) GetResponse() RevokeMyPersonalAccessTokenErrorResponse {
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) GetResponse() RevokeMyPersonalAccessTokenErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCode) SetResponse(val RevokeMyPersonalAccessTokenErrorResponse) {
+func (s *RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeMyPersonalAccessTokenErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeMyPersonalAccessTokenErrorResponseStatusCode) revokeMyPersonalAccessTokenRes() {}
+func (*RevokeMyPersonalAccessTokenErrorResponseStatusCodeWithHeaders) revokeMyPersonalAccessTokenRes() {
+}
 
 type RevokeMyPersonalAccessTokenForbidden ErrorDetails
 
@@ -112710,34 +113617,45 @@ func NewUnavailableRevokeMySessionErrorResponse(v Unavailable) RevokeMySessionEr
 	return s
 }
 
-// RevokeMySessionErrorResponseStatusCode wraps RevokeMySessionErrorResponse with StatusCode.
-type RevokeMySessionErrorResponseStatusCode struct {
+// RevokeMySessionErrorResponseStatusCodeWithHeaders wraps RevokeMySessionErrorResponse with status code and response headers.
+type RevokeMySessionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeMySessionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeMySessionErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeMySessionErrorResponseStatusCode) GetResponse() RevokeMySessionErrorResponse {
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) GetResponse() RevokeMySessionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeMySessionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeMySessionErrorResponseStatusCode) SetResponse(val RevokeMySessionErrorResponse) {
+func (s *RevokeMySessionErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeMySessionErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeMySessionErrorResponseStatusCode) revokeMyPlatformSessionRes() {}
-func (*RevokeMySessionErrorResponseStatusCode) revokeMySessionRes()         {}
+func (*RevokeMySessionErrorResponseStatusCodeWithHeaders) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionErrorResponseStatusCodeWithHeaders) revokeMySessionRes()         {}
 
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
@@ -112829,7 +113747,8 @@ func (s *RevokeReleaseConflict) SetDetails(val RevokeReleaseConflictDetails) {
 	s.Details = val
 }
 
-func (*RevokeReleaseConflict) revokeReleaseRes() {}
+func (*RevokeReleaseConflict) revokePlatformReleaseRes() {}
+func (*RevokeReleaseConflict) revokeReleaseRes()         {}
 
 type RevokeReleaseConflictDetails struct {
 	// Every origin that still serves the release.
@@ -113234,33 +114153,45 @@ func NewUnavailableRevokeReleaseErrorResponse(v Unavailable) RevokeReleaseErrorR
 	return s
 }
 
-// RevokeReleaseErrorResponseStatusCode wraps RevokeReleaseErrorResponse with StatusCode.
-type RevokeReleaseErrorResponseStatusCode struct {
+// RevokeReleaseErrorResponseStatusCodeWithHeaders wraps RevokeReleaseErrorResponse with status code and response headers.
+type RevokeReleaseErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeReleaseErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeReleaseErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeReleaseErrorResponseStatusCode) GetResponse() RevokeReleaseErrorResponse {
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) GetResponse() RevokeReleaseErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeReleaseErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeReleaseErrorResponseStatusCode) SetResponse(val RevokeReleaseErrorResponse) {
+func (s *RevokeReleaseErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeReleaseErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeReleaseErrorResponseStatusCode) revokeReleaseRes() {}
+func (*RevokeReleaseErrorResponseStatusCodeWithHeaders) revokePlatformReleaseRes() {}
+func (*RevokeReleaseErrorResponseStatusCodeWithHeaders) revokeReleaseRes()         {}
 
 // RevokeSessionErrorResponse represents sum type.
 type RevokeSessionErrorResponse struct {
@@ -113527,34 +114458,45 @@ func NewUnavailableRevokeSessionErrorResponse(v Unavailable) RevokeSessionErrorR
 	return s
 }
 
-// RevokeSessionErrorResponseStatusCode wraps RevokeSessionErrorResponse with StatusCode.
-type RevokeSessionErrorResponseStatusCode struct {
+// RevokeSessionErrorResponseStatusCodeWithHeaders wraps RevokeSessionErrorResponse with status code and response headers.
+type RevokeSessionErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeSessionErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeSessionErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeSessionErrorResponseStatusCode) GetResponse() RevokeSessionErrorResponse {
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) GetResponse() RevokeSessionErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeSessionErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeSessionErrorResponseStatusCode) SetResponse(val RevokeSessionErrorResponse) {
+func (s *RevokeSessionErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeSessionErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeSessionErrorResponseStatusCode) revokePlatformSessionRes() {}
-func (*RevokeSessionErrorResponseStatusCode) revokeSessionRes()         {}
+func (*RevokeSessionErrorResponseStatusCodeWithHeaders) revokePlatformSessionRes() {}
+func (*RevokeSessionErrorResponseStatusCodeWithHeaders) revokeSessionRes()         {}
 
 type RevokeSessionForbidden ErrorDetails
 
@@ -113834,34 +114776,45 @@ func NewUserPermissionDeniedRevokeUserConsentsErrorResponse(v UserPermissionDeni
 	return s
 }
 
-// RevokeUserConsentsErrorResponseStatusCode wraps RevokeUserConsentsErrorResponse with StatusCode.
-type RevokeUserConsentsErrorResponseStatusCode struct {
+// RevokeUserConsentsErrorResponseStatusCodeWithHeaders wraps RevokeUserConsentsErrorResponse with status code and response headers.
+type RevokeUserConsentsErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RevokeUserConsentsErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RevokeUserConsentsErrorResponseStatusCode) GetStatusCode() int {
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RevokeUserConsentsErrorResponseStatusCode) GetResponse() RevokeUserConsentsErrorResponse {
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) GetResponse() RevokeUserConsentsErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RevokeUserConsentsErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RevokeUserConsentsErrorResponseStatusCode) SetResponse(val RevokeUserConsentsErrorResponse) {
+func (s *RevokeUserConsentsErrorResponseStatusCodeWithHeaders) SetResponse(val RevokeUserConsentsErrorResponse) {
 	s.Response = val
 }
 
-func (*RevokeUserConsentsErrorResponseStatusCode) revokePlatformUserConsentsRes() {}
-func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes()         {}
+func (*RevokeUserConsentsErrorResponseStatusCodeWithHeaders) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsErrorResponseStatusCodeWithHeaders) revokeUserConsentsRes()         {}
 
 type RevokeUserConsentsForbidden ErrorDetails
 
@@ -113883,6 +114836,1882 @@ func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
 type RevokeUserConsentsUnauthorized ErrorDetails
 
 func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
+
+// A collaboration role assignment: it gives a user or a team a role on a project. Check which of
+// `user` or `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds
+// extra fields on the same object rather than a sibling.
+// Ref: #
+type RoleAssignment struct {
+	// Managed assignment id (`asgn_<opaque>`).
+	ID string `json:"id"`
+	// The project this role assignment is scoped to.
+	ProjectID string `json:"project_id"`
+	// The type of object the role applies to. Always `project` for this API.
+	ObjectType RoleAssignmentObjectType `json:"object_type"`
+	// The role on the project.
+	Role RoleAssignmentRole `json:"role"`
+	// When the role assignment was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When the role assignment expires. Null when it does not expire. GET still returns expired unrevoked
+	// role assignments; authorization ignores them.
+	ExpiresAt OptNilDateTime `json:"expires_at"`
+	// Present on a user role assignment. Omit on a team role assignment. Always a user-ref (`user_id`);
+	// expand adds envelope fields on this same object.
+	User OptRoleAssignmentUser `json:"user"`
+	// Present on a team role assignment. Omit on a user role assignment. Always a team-ref (`team_id`);
+	// expand adds envelope fields on this same object.
+	Team OptRoleAssignmentTeam `json:"team"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignment) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignment) GetProjectID() string {
+	return s.ProjectID
+}
+
+// GetObjectType returns the value of ObjectType.
+func (s *RoleAssignment) GetObjectType() RoleAssignmentObjectType {
+	return s.ObjectType
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignment) GetRole() RoleAssignmentRole {
+	return s.Role
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignment) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *RoleAssignment) GetExpiresAt() OptNilDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *RoleAssignment) GetUser() OptRoleAssignmentUser {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *RoleAssignment) GetTeam() OptRoleAssignmentTeam {
+	return s.Team
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignment) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignment) SetProjectID(val string) {
+	s.ProjectID = val
+}
+
+// SetObjectType sets the value of ObjectType.
+func (s *RoleAssignment) SetObjectType(val RoleAssignmentObjectType) {
+	s.ObjectType = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignment) SetRole(val RoleAssignmentRole) {
+	s.Role = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignment) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *RoleAssignment) SetExpiresAt(val OptNilDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *RoleAssignment) SetUser(val OptRoleAssignmentUser) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *RoleAssignment) SetTeam(val OptRoleAssignmentTeam) {
+	s.Team = val
+}
+
+func (*RoleAssignment) createPlatformRoleAssignmentRes() {}
+func (*RoleAssignment) createRoleAssignmentRes()         {}
+func (*RoleAssignment) getPlatformRoleAssignmentRes()    {}
+func (*RoleAssignment) getRoleAssignmentRes()            {}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentAlreadyExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentAlreadyExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentAlreadyExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentAlreadyExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentAlreadyExists) GetDetails() OptRoleAssignmentAlreadyExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentAlreadyExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentAlreadyExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentAlreadyExists) SetDetails(val OptRoleAssignmentAlreadyExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentAlreadyExistsDetails map[string]jx.Raw
+
+func (s *RoleAssignmentAlreadyExistsDetails) init() RoleAssignmentAlreadyExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentCreatedEvent) GetCategory() RoleAssignmentCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) GetActorType() OptNilRoleAssignmentCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) GetDelegationType() OptRoleAssignmentCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentCreatedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentCreatedEvent) SetCategory(val RoleAssignmentCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) SetActorType(val OptNilRoleAssignmentCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) SetDelegationType(val OptRoleAssignmentCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentCreatedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentCreatedEventActorType string
+
+const (
+	RoleAssignmentCreatedEventActorTypeHuman   RoleAssignmentCreatedEventActorType = "human"
+	RoleAssignmentCreatedEventActorTypeService RoleAssignmentCreatedEventActorType = "service"
+	RoleAssignmentCreatedEventActorTypeSystem  RoleAssignmentCreatedEventActorType = "system"
+	RoleAssignmentCreatedEventActorTypeAgent   RoleAssignmentCreatedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventActorType values.
+func (RoleAssignmentCreatedEventActorType) AllValues() []RoleAssignmentCreatedEventActorType {
+	return []RoleAssignmentCreatedEventActorType{
+		RoleAssignmentCreatedEventActorTypeHuman,
+		RoleAssignmentCreatedEventActorTypeService,
+		RoleAssignmentCreatedEventActorTypeSystem,
+		RoleAssignmentCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventActorType(data) {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		*s = RoleAssignmentCreatedEventActorTypeHuman
+		return nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		*s = RoleAssignmentCreatedEventActorTypeService
+		return nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		*s = RoleAssignmentCreatedEventActorTypeSystem
+		return nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		*s = RoleAssignmentCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentCreatedEventCategory string
+
+const (
+	RoleAssignmentCreatedEventCategoryRequest RoleAssignmentCreatedEventCategory = "request"
+	RoleAssignmentCreatedEventCategoryAuth    RoleAssignmentCreatedEventCategory = "auth"
+	RoleAssignmentCreatedEventCategorySession RoleAssignmentCreatedEventCategory = "session"
+	RoleAssignmentCreatedEventCategoryAdmin   RoleAssignmentCreatedEventCategory = "admin"
+	RoleAssignmentCreatedEventCategoryEntity  RoleAssignmentCreatedEventCategory = "entity"
+	RoleAssignmentCreatedEventCategorySignal  RoleAssignmentCreatedEventCategory = "signal"
+	RoleAssignmentCreatedEventCategoryPolicy  RoleAssignmentCreatedEventCategory = "policy"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventCategory values.
+func (RoleAssignmentCreatedEventCategory) AllValues() []RoleAssignmentCreatedEventCategory {
+	return []RoleAssignmentCreatedEventCategory{
+		RoleAssignmentCreatedEventCategoryRequest,
+		RoleAssignmentCreatedEventCategoryAuth,
+		RoleAssignmentCreatedEventCategorySession,
+		RoleAssignmentCreatedEventCategoryAdmin,
+		RoleAssignmentCreatedEventCategoryEntity,
+		RoleAssignmentCreatedEventCategorySignal,
+		RoleAssignmentCreatedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventCategory(data) {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		*s = RoleAssignmentCreatedEventCategoryRequest
+		return nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		*s = RoleAssignmentCreatedEventCategoryAuth
+		return nil
+	case RoleAssignmentCreatedEventCategorySession:
+		*s = RoleAssignmentCreatedEventCategorySession
+		return nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		*s = RoleAssignmentCreatedEventCategoryAdmin
+		return nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		*s = RoleAssignmentCreatedEventCategoryEntity
+		return nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		*s = RoleAssignmentCreatedEventCategorySignal
+		return nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		*s = RoleAssignmentCreatedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentCreatedEventDelegationType string
+
+const (
+	RoleAssignmentCreatedEventDelegationTypeDirect    RoleAssignmentCreatedEventDelegationType = "direct"
+	RoleAssignmentCreatedEventDelegationTypeDelegated RoleAssignmentCreatedEventDelegationType = "delegated"
+	RoleAssignmentCreatedEventDelegationTypePatShared RoleAssignmentCreatedEventDelegationType = "pat_shared"
+	RoleAssignmentCreatedEventDelegationTypeExchanged RoleAssignmentCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventDelegationType values.
+func (RoleAssignmentCreatedEventDelegationType) AllValues() []RoleAssignmentCreatedEventDelegationType {
+	return []RoleAssignmentCreatedEventDelegationType{
+		RoleAssignmentCreatedEventDelegationTypeDirect,
+		RoleAssignmentCreatedEventDelegationTypeDelegated,
+		RoleAssignmentCreatedEventDelegationTypePatShared,
+		RoleAssignmentCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventDelegationType(data) {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		*s = RoleAssignmentCreatedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		*s = RoleAssignmentCreatedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		*s = RoleAssignmentCreatedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		*s = RoleAssignmentCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentDeletedEvent) GetCategory() RoleAssignmentDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) GetActorType() OptNilRoleAssignmentDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) GetDelegationType() OptRoleAssignmentDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentDeletedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentDeletedEvent) SetCategory(val RoleAssignmentDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) SetActorType(val OptNilRoleAssignmentDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) SetDelegationType(val OptRoleAssignmentDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentDeletedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentDeletedEventActorType string
+
+const (
+	RoleAssignmentDeletedEventActorTypeHuman   RoleAssignmentDeletedEventActorType = "human"
+	RoleAssignmentDeletedEventActorTypeService RoleAssignmentDeletedEventActorType = "service"
+	RoleAssignmentDeletedEventActorTypeSystem  RoleAssignmentDeletedEventActorType = "system"
+	RoleAssignmentDeletedEventActorTypeAgent   RoleAssignmentDeletedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventActorType values.
+func (RoleAssignmentDeletedEventActorType) AllValues() []RoleAssignmentDeletedEventActorType {
+	return []RoleAssignmentDeletedEventActorType{
+		RoleAssignmentDeletedEventActorTypeHuman,
+		RoleAssignmentDeletedEventActorTypeService,
+		RoleAssignmentDeletedEventActorTypeSystem,
+		RoleAssignmentDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventActorType(data) {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		*s = RoleAssignmentDeletedEventActorTypeHuman
+		return nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		*s = RoleAssignmentDeletedEventActorTypeService
+		return nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		*s = RoleAssignmentDeletedEventActorTypeSystem
+		return nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		*s = RoleAssignmentDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentDeletedEventCategory string
+
+const (
+	RoleAssignmentDeletedEventCategoryRequest RoleAssignmentDeletedEventCategory = "request"
+	RoleAssignmentDeletedEventCategoryAuth    RoleAssignmentDeletedEventCategory = "auth"
+	RoleAssignmentDeletedEventCategorySession RoleAssignmentDeletedEventCategory = "session"
+	RoleAssignmentDeletedEventCategoryAdmin   RoleAssignmentDeletedEventCategory = "admin"
+	RoleAssignmentDeletedEventCategoryEntity  RoleAssignmentDeletedEventCategory = "entity"
+	RoleAssignmentDeletedEventCategorySignal  RoleAssignmentDeletedEventCategory = "signal"
+	RoleAssignmentDeletedEventCategoryPolicy  RoleAssignmentDeletedEventCategory = "policy"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventCategory values.
+func (RoleAssignmentDeletedEventCategory) AllValues() []RoleAssignmentDeletedEventCategory {
+	return []RoleAssignmentDeletedEventCategory{
+		RoleAssignmentDeletedEventCategoryRequest,
+		RoleAssignmentDeletedEventCategoryAuth,
+		RoleAssignmentDeletedEventCategorySession,
+		RoleAssignmentDeletedEventCategoryAdmin,
+		RoleAssignmentDeletedEventCategoryEntity,
+		RoleAssignmentDeletedEventCategorySignal,
+		RoleAssignmentDeletedEventCategoryPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventCategory(data) {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		*s = RoleAssignmentDeletedEventCategoryRequest
+		return nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		*s = RoleAssignmentDeletedEventCategoryAuth
+		return nil
+	case RoleAssignmentDeletedEventCategorySession:
+		*s = RoleAssignmentDeletedEventCategorySession
+		return nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		*s = RoleAssignmentDeletedEventCategoryAdmin
+		return nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		*s = RoleAssignmentDeletedEventCategoryEntity
+		return nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		*s = RoleAssignmentDeletedEventCategorySignal
+		return nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		*s = RoleAssignmentDeletedEventCategoryPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentDeletedEventDelegationType string
+
+const (
+	RoleAssignmentDeletedEventDelegationTypeDirect    RoleAssignmentDeletedEventDelegationType = "direct"
+	RoleAssignmentDeletedEventDelegationTypeDelegated RoleAssignmentDeletedEventDelegationType = "delegated"
+	RoleAssignmentDeletedEventDelegationTypePatShared RoleAssignmentDeletedEventDelegationType = "pat_shared"
+	RoleAssignmentDeletedEventDelegationTypeExchanged RoleAssignmentDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventDelegationType values.
+func (RoleAssignmentDeletedEventDelegationType) AllValues() []RoleAssignmentDeletedEventDelegationType {
+	return []RoleAssignmentDeletedEventDelegationType{
+		RoleAssignmentDeletedEventDelegationTypeDirect,
+		RoleAssignmentDeletedEventDelegationTypeDelegated,
+		RoleAssignmentDeletedEventDelegationTypePatShared,
+		RoleAssignmentDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventDelegationType(data) {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		*s = RoleAssignmentDeletedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		*s = RoleAssignmentDeletedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		*s = RoleAssignmentDeletedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		*s = RoleAssignmentDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
+// there is no sibling `principal` object.
+//
+// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
+// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
+// be loaded, the object stays id-only — the same shape as not expanding.
+//
+// Expanding requires read on the whole of the principal's home project (the platform project when the
+// server has one), checked once per home project. A project secret of another project never has it,
+// and a session has it only with a role assignment that covers the whole of that project. A caller
+// without it gets 403 `user.permission_denied`; extras are never omitted silently. An access token
+// issued for a person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without
+// it. Without `expand`, every caller who may read the role assignments sees `user_id`, `identifier`
+// and `display`, or the team's `name`.
+// Ref: #
+type RoleAssignmentExpand string
+
+const (
+	RoleAssignmentExpandPrincipal RoleAssignmentExpand = "principal"
+)
+
+// AllValues returns all RoleAssignmentExpand values.
+func (RoleAssignmentExpand) AllValues() []RoleAssignmentExpand {
+	return []RoleAssignmentExpand{
+		RoleAssignmentExpandPrincipal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentExpand) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentExpandPrincipal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentExpand) UnmarshalText(data []byte) error {
+	switch RoleAssignmentExpand(data) {
+	case RoleAssignmentExpandPrincipal:
+		*s = RoleAssignmentExpandPrincipal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to filter role assignments by:
+//
+//   - `created_at`: RFC3339 timestamp
+//   - `user_id`: user principal id (`user_<opaque>`)
+//   - `team_id`: team principal id (`team_<opaque>`)
+//   - `role`: `viewer`, `editor`, or `admin`
+//   - `expires_at`: RFC3339 timestamp (null when the role assignment does not expire)
+//
+// Ref: #
+type RoleAssignmentFilterField string
+
+const (
+	RoleAssignmentFilterFieldCreatedAt RoleAssignmentFilterField = "created_at"
+	RoleAssignmentFilterFieldUserID    RoleAssignmentFilterField = "user_id"
+	RoleAssignmentFilterFieldTeamID    RoleAssignmentFilterField = "team_id"
+	RoleAssignmentFilterFieldRole      RoleAssignmentFilterField = "role"
+	RoleAssignmentFilterFieldExpiresAt RoleAssignmentFilterField = "expires_at"
+)
+
+// AllValues returns all RoleAssignmentFilterField values.
+func (RoleAssignmentFilterField) AllValues() []RoleAssignmentFilterField {
+	return []RoleAssignmentFilterField{
+		RoleAssignmentFilterFieldCreatedAt,
+		RoleAssignmentFilterFieldUserID,
+		RoleAssignmentFilterFieldTeamID,
+		RoleAssignmentFilterFieldRole,
+		RoleAssignmentFilterFieldExpiresAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentFilterField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentFilterFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldUserID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldTeamID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldRole:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentFilterField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentFilterField(data) {
+	case RoleAssignmentFilterFieldCreatedAt:
+		*s = RoleAssignmentFilterFieldCreatedAt
+		return nil
+	case RoleAssignmentFilterFieldUserID:
+		*s = RoleAssignmentFilterFieldUserID
+		return nil
+	case RoleAssignmentFilterFieldTeamID:
+		*s = RoleAssignmentFilterFieldTeamID
+		return nil
+	case RoleAssignmentFilterFieldRole:
+		*s = RoleAssignmentFilterFieldRole
+		return nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		*s = RoleAssignmentFilterFieldExpiresAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentInvalid) GetDetails() OptRoleAssignmentInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentInvalid) SetDetails(val OptRoleAssignmentInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentInvalidDetails map[string]jx.Raw
+
+func (s *RoleAssignmentInvalidDetails) init() RoleAssignmentInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentNotFound) GetDetails() OptRoleAssignmentNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentNotFound) SetDetails(val OptRoleAssignmentNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentNotFoundDetails) init() RoleAssignmentNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The type of object the role applies to. Always `project` for this API.
+type RoleAssignmentObjectType string
+
+const (
+	RoleAssignmentObjectTypeProject RoleAssignmentObjectType = "project"
+)
+
+// AllValues returns all RoleAssignmentObjectType values.
+func (RoleAssignmentObjectType) AllValues() []RoleAssignmentObjectType {
+	return []RoleAssignmentObjectType{
+		RoleAssignmentObjectTypeProject,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentObjectType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentObjectTypeProject:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentObjectType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentObjectType(data) {
+	case RoleAssignmentObjectTypeProject:
+		*s = RoleAssignmentObjectTypeProject
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `role_assignment.created` and `role_assignment.deleted` events.
+// Ref: #
+type RoleAssignmentPayload struct {
+	PrincipalType OptString `json:"principal_type"`
+	PrincipalID   OptString `json:"principal_id"`
+	Role          OptString `json:"role"`
+}
+
+// GetPrincipalType returns the value of PrincipalType.
+func (s *RoleAssignmentPayload) GetPrincipalType() OptString {
+	return s.PrincipalType
+}
+
+// GetPrincipalID returns the value of PrincipalID.
+func (s *RoleAssignmentPayload) GetPrincipalID() OptString {
+	return s.PrincipalID
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignmentPayload) GetRole() OptString {
+	return s.Role
+}
+
+// SetPrincipalType sets the value of PrincipalType.
+func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
+	s.PrincipalType = val
+}
+
+// SetPrincipalID sets the value of PrincipalID.
+func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
+	s.PrincipalID = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignmentPayload) SetRole(val OptString) {
+	s.Role = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPermissionDenied) GetDetails() OptRoleAssignmentPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPermissionDenied) SetDetails(val OptRoleAssignmentPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentPermissionDeniedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPermissionDeniedDetails) init() RoleAssignmentPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPrincipalNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentPrincipalNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) GetDetails() OptRoleAssignmentPrincipalNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) SetDetails(val OptRoleAssignmentPrincipalNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentPrincipalNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPrincipalNotFoundDetails) init() RoleAssignmentPrincipalNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentProjectUnclaimed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
+	Details OptRoleAssignmentProjectUnclaimedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) GetDetails() OptRoleAssignmentProjectUnclaimedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) SetDetails(val OptRoleAssignmentProjectUnclaimedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
+type RoleAssignmentProjectUnclaimedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentProjectUnclaimedDetails) init() RoleAssignmentProjectUnclaimedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The role on the project.
+type RoleAssignmentRole string
+
+const (
+	RoleAssignmentRoleViewer RoleAssignmentRole = "viewer"
+	RoleAssignmentRoleEditor RoleAssignmentRole = "editor"
+	RoleAssignmentRoleAdmin  RoleAssignmentRole = "admin"
+)
+
+// AllValues returns all RoleAssignmentRole values.
+func (RoleAssignmentRole) AllValues() []RoleAssignmentRole {
+	return []RoleAssignmentRole{
+		RoleAssignmentRoleViewer,
+		RoleAssignmentRoleEditor,
+		RoleAssignmentRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentRole) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentRoleViewer:
+		return []byte(s), nil
+	case RoleAssignmentRoleEditor:
+		return []byte(s), nil
+	case RoleAssignmentRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentRole) UnmarshalText(data []byte) error {
+	switch RoleAssignmentRole(data) {
+	case RoleAssignmentRoleViewer:
+		*s = RoleAssignmentRoleViewer
+		return nil
+	case RoleAssignmentRoleEditor:
+		*s = RoleAssignmentRoleEditor
+		return nil
+	case RoleAssignmentRoleAdmin:
+		*s = RoleAssignmentRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to sort role assignments by. Default is `created_at` ascending with `id` as the tiebreaker.
+// Ref: #
+type RoleAssignmentSortingField string
+
+const (
+	RoleAssignmentSortingFieldCreatedAt RoleAssignmentSortingField = "created_at"
+	RoleAssignmentSortingFieldExpiresAt RoleAssignmentSortingField = "expires_at"
+	RoleAssignmentSortingFieldID        RoleAssignmentSortingField = "id"
+)
+
+// AllValues returns all RoleAssignmentSortingField values.
+func (RoleAssignmentSortingField) AllValues() []RoleAssignmentSortingField {
+	return []RoleAssignmentSortingField{
+		RoleAssignmentSortingFieldCreatedAt,
+		RoleAssignmentSortingFieldExpiresAt,
+		RoleAssignmentSortingFieldID,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentSortingField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentSortingFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentSortingFieldExpiresAt:
+		return []byte(s), nil
+	case RoleAssignmentSortingFieldID:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentSortingField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentSortingField(data) {
+	case RoleAssignmentSortingFieldCreatedAt:
+		*s = RoleAssignmentSortingFieldCreatedAt
+		return nil
+	case RoleAssignmentSortingFieldExpiresAt:
+		*s = RoleAssignmentSortingFieldExpiresAt
+		return nil
+	case RoleAssignmentSortingFieldID:
+		*s = RoleAssignmentSortingFieldID
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentTeam struct {
+	// The referenced team's ID (`team_<opaque>`). Always present.
+	TeamID string `json:"team_id"`
+	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
+	// leaves it out for a team the caller may not see.
+	Name OptString `json:"name"`
+	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
+	// be loaded.
+	Status OptTeamStatus `json:"status"`
+	// When the team was created. Present only when expand loaded the team.
+	CreatedAt OptDateTime `json:"created_at"`
+	// When the team was last updated. Present only when expand loaded the team.
+	UpdatedAt OptDateTime `json:"updated_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentTeam) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetName returns the value of Name.
+func (s *RoleAssignmentTeam) GetName() OptString {
+	return s.Name
+}
+
+// GetStatus returns the value of Status.
+func (s *RoleAssignmentTeam) GetStatus() OptTeamStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentTeam) GetCreatedAt() OptDateTime {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *RoleAssignmentTeam) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentTeam) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetName sets the value of Name.
+func (s *RoleAssignmentTeam) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetStatus sets the value of Status.
+func (s *RoleAssignmentTeam) SetStatus(val OptTeamStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentTeam) SetCreatedAt(val OptDateTime) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *RoleAssignmentTeam) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentUser struct {
+	// The referenced user's ID. Always present.
+	UserID UserID `json:"user_id"`
+	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
+	// designates no identifier or the user carries no value for it.
+	Identifier OptString `json:"identifier"`
+	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
+	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
+	// is.
+	IdentifierProperty OptString `json:"identifier_property"`
+	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
+	// only and names no source. Absent when the schema designates no display properties or the user
+	// carries no values for them.
+	Display OptString `json:"display"`
+	// The schema that defines `attributes`. Present only when the request asked for
+	// `expand: ["principal"]` and the user could be loaded.
+	Schema OptString `json:"schema"`
+	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
+	Attributes OptUserAttributes `json:"attributes"`
+	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
+	// user could be loaded. Role assignment expand does not populate `lifecycle_owner_team`.
+	Metadata OptUserMetadata `json:"metadata"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentUser) GetUserID() UserID {
+	return s.UserID
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *RoleAssignmentUser) GetIdentifier() OptString {
+	return s.Identifier
+}
+
+// GetIdentifierProperty returns the value of IdentifierProperty.
+func (s *RoleAssignmentUser) GetIdentifierProperty() OptString {
+	return s.IdentifierProperty
+}
+
+// GetDisplay returns the value of Display.
+func (s *RoleAssignmentUser) GetDisplay() OptString {
+	return s.Display
+}
+
+// GetSchema returns the value of Schema.
+func (s *RoleAssignmentUser) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *RoleAssignmentUser) GetAttributes() OptUserAttributes {
+	return s.Attributes
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentUser) GetMetadata() OptUserMetadata {
+	return s.Metadata
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentUser) SetUserID(val UserID) {
+	s.UserID = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *RoleAssignmentUser) SetIdentifier(val OptString) {
+	s.Identifier = val
+}
+
+// SetIdentifierProperty sets the value of IdentifierProperty.
+func (s *RoleAssignmentUser) SetIdentifierProperty(val OptString) {
+	s.IdentifierProperty = val
+}
+
+// SetDisplay sets the value of Display.
+func (s *RoleAssignmentUser) SetDisplay(val OptString) {
+	s.Display = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *RoleAssignmentUser) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *RoleAssignmentUser) SetAttributes(val OptUserAttributes) {
+	s.Attributes = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentUser) SetMetadata(val OptUserMetadata) {
+	s.Metadata = val
+}
 
 type RollbackDeploymentCreated Deployment
 
@@ -114461,33 +117290,45 @@ func NewVarDocumentTooDeepRollbackDeploymentErrorResponse(v VarDocumentTooDeep) 
 	return s
 }
 
-// RollbackDeploymentErrorResponseStatusCode wraps RollbackDeploymentErrorResponse with StatusCode.
-type RollbackDeploymentErrorResponseStatusCode struct {
+// RollbackDeploymentErrorResponseStatusCodeWithHeaders wraps RollbackDeploymentErrorResponse with status code and response headers.
+type RollbackDeploymentErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RollbackDeploymentErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RollbackDeploymentErrorResponseStatusCode) GetStatusCode() int {
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RollbackDeploymentErrorResponseStatusCode) GetResponse() RollbackDeploymentErrorResponse {
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) GetResponse() RollbackDeploymentErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RollbackDeploymentErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RollbackDeploymentErrorResponseStatusCode) SetResponse(val RollbackDeploymentErrorResponse) {
+func (s *RollbackDeploymentErrorResponseStatusCodeWithHeaders) SetResponse(val RollbackDeploymentErrorResponse) {
 	s.Response = val
 }
 
-func (*RollbackDeploymentErrorResponseStatusCode) rollbackDeploymentRes() {}
+func (*RollbackDeploymentErrorResponseStatusCodeWithHeaders) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentErrorResponseStatusCodeWithHeaders) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentOK Deployment
 
@@ -114522,6 +117363,14 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RollbackPlatformDeploymentCreated Deployment
+
+func (*RollbackPlatformDeploymentCreated) rollbackPlatformDeploymentRes() {}
+
+type RollbackPlatformDeploymentOK Deployment
+
+func (*RollbackPlatformDeploymentOK) rollbackPlatformDeploymentRes() {}
 
 type RotateApplicationClientSecretBadRequest ErrorDetails
 
@@ -114880,33 +117729,47 @@ func NewUnavailableRotateApplicationClientSecretErrorResponse(v Unavailable) Rot
 	return s
 }
 
-// RotateApplicationClientSecretErrorResponseStatusCode wraps RotateApplicationClientSecretErrorResponse with StatusCode.
-type RotateApplicationClientSecretErrorResponseStatusCode struct {
+// RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders wraps RotateApplicationClientSecretErrorResponse with status code and response headers.
+type RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   RotateApplicationClientSecretErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetStatusCode() int {
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *RotateApplicationClientSecretErrorResponseStatusCode) GetResponse() RotateApplicationClientSecretErrorResponse {
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) GetResponse() RotateApplicationClientSecretErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetResponse(val RotateApplicationClientSecretErrorResponse) {
+func (s *RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) SetResponse(val RotateApplicationClientSecretErrorResponse) {
 	s.Response = val
 }
 
-func (*RotateApplicationClientSecretErrorResponseStatusCode) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) rotateApplicationClientSecretRes() {
+}
+func (*RotateApplicationClientSecretErrorResponseStatusCodeWithHeaders) rotatePlatformApplicationClientSecretRes() {
+}
 
 type RotateApplicationClientSecretForbidden ErrorDetails
 
@@ -115028,7 +117891,29 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 	s.PreviousSecretsEndAt = val
 }
 
-func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
+func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretBadRequest ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretBadRequest) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretConflict ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretConflict) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretForbidden ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretForbidden) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretNotFound ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretNotFound) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretUnauthorized ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretUnauthorized) rotatePlatformApplicationClientSecretRes() {
+}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.
@@ -115214,7 +118099,9 @@ type SchAlreadyExists struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchAlreadyExistsDetails `json:"details"`
 }
 
@@ -115248,7 +118135,9 @@ func (s *SchAlreadyExists) SetDetails(val OptSchAlreadyExistsDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchAlreadyExistsDetails map[string]jx.Raw
 
 func (s *SchAlreadyExistsDetails) init() SchAlreadyExistsDetails {
@@ -115267,7 +118156,9 @@ type SchFetchDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchFetchDeniedDetails `json:"details"`
 }
 
@@ -115301,7 +118192,9 @@ func (s *SchFetchDenied) SetDetails(val OptSchFetchDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchFetchDeniedDetails map[string]jx.Raw
 
 func (s *SchFetchDeniedDetails) init() SchFetchDeniedDetails {
@@ -115320,7 +118213,9 @@ type SchFetchDowngrade struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchFetchDowngradeDetails `json:"details"`
 }
 
@@ -115354,7 +118249,9 @@ func (s *SchFetchDowngrade) SetDetails(val OptSchFetchDowngradeDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchFetchDowngradeDetails map[string]jx.Raw
 
 func (s *SchFetchDowngradeDetails) init() SchFetchDowngradeDetails {
@@ -115373,7 +118270,9 @@ type SchFetchTimeout struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchFetchTimeoutDetails `json:"details"`
 }
 
@@ -115407,7 +118306,9 @@ func (s *SchFetchTimeout) SetDetails(val OptSchFetchTimeoutDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchFetchTimeoutDetails map[string]jx.Raw
 
 func (s *SchFetchTimeoutDetails) init() SchFetchTimeoutDetails {
@@ -115426,7 +118327,9 @@ type SchFetchTooLarge struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchFetchTooLargeDetails `json:"details"`
 }
 
@@ -115460,7 +118363,9 @@ func (s *SchFetchTooLarge) SetDetails(val OptSchFetchTooLargeDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchFetchTooLargeDetails map[string]jx.Raw
 
 func (s *SchFetchTooLargeDetails) init() SchFetchTooLargeDetails {
@@ -115479,7 +118384,9 @@ type SchFetchTooManyRedirects struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchFetchTooManyRedirectsDetails `json:"details"`
 }
 
@@ -115513,7 +118420,9 @@ func (s *SchFetchTooManyRedirects) SetDetails(val OptSchFetchTooManyRedirectsDet
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchFetchTooManyRedirectsDetails map[string]jx.Raw
 
 func (s *SchFetchTooManyRedirectsDetails) init() SchFetchTooManyRedirectsDetails {
@@ -115532,7 +118441,9 @@ type SchInvalidRequest struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchInvalidRequestDetails `json:"details"`
 }
 
@@ -115566,7 +118477,9 @@ func (s *SchInvalidRequest) SetDetails(val OptSchInvalidRequestDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchInvalidRequestDetails map[string]jx.Raw
 
 func (s *SchInvalidRequestDetails) init() SchInvalidRequestDetails {
@@ -115585,7 +118498,9 @@ type SchNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchNotFoundDetails `json:"details"`
 }
 
@@ -115619,7 +118534,9 @@ func (s *SchNotFound) SetDetails(val OptSchNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchNotFoundDetails map[string]jx.Raw
 
 func (s *SchNotFoundDetails) init() SchNotFoundDetails {
@@ -115638,7 +118555,9 @@ type SchPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchPermissionDeniedDetails `json:"details"`
 }
 
@@ -115672,7 +118591,9 @@ func (s *SchPermissionDenied) SetDetails(val OptSchPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchPermissionDeniedDetails map[string]jx.Raw
 
 func (s *SchPermissionDeniedDetails) init() SchPermissionDeniedDetails {
@@ -115691,7 +118612,9 @@ type SchRevisionConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSchRevisionConflictDetails `json:"details"`
 }
 
@@ -115725,7 +118648,9 @@ func (s *SchRevisionConflict) SetDetails(val OptSchRevisionConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SchRevisionConflictDetails map[string]jx.Raw
 
 func (s *SchRevisionConflictDetails) init() SchRevisionConflictDetails {
@@ -115782,8 +118707,10 @@ func (s *Schema) SetMetadata(val SchemaMetadata) {
 	s.Metadata = val
 }
 
-func (*Schema) getSchemaRes()     {}
-func (*Schema) publishSchemaRes() {}
+func (*Schema) getPlatformSchemaRes()     {}
+func (*Schema) getSchemaRes()             {}
+func (*Schema) publishPlatformSchemaRes() {}
+func (*Schema) publishSchemaRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -116877,33 +119804,44 @@ func NewUnavailableSearchErrorResponse(v Unavailable) SearchErrorResponse {
 	return s
 }
 
-// SearchErrorResponseStatusCode wraps SearchErrorResponse with StatusCode.
-type SearchErrorResponseStatusCode struct {
+// SearchErrorResponseStatusCodeWithHeaders wraps SearchErrorResponse with status code and response headers.
+type SearchErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   SearchErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *SearchErrorResponseStatusCode) GetStatusCode() int {
+func (s *SearchErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *SearchErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *SearchErrorResponseStatusCode) GetResponse() SearchErrorResponse {
+func (s *SearchErrorResponseStatusCodeWithHeaders) GetResponse() SearchErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *SearchErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *SearchErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *SearchErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *SearchErrorResponseStatusCode) SetResponse(val SearchErrorResponse) {
+func (s *SearchErrorResponseStatusCodeWithHeaders) SetResponse(val SearchErrorResponse) {
 	s.Response = val
 }
 
-func (*SearchErrorResponseStatusCode) searchRes() {}
+func (*SearchErrorResponseStatusCodeWithHeaders) searchRes() {}
 
 type SearchForbidden ErrorDetails
 
@@ -117243,7 +120181,9 @@ type SessExchangeConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessExchangeConflictDetails `json:"details"`
 }
 
@@ -117277,7 +120217,9 @@ func (s *SessExchangeConflict) SetDetails(val OptSessExchangeConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessExchangeConflictDetails map[string]jx.Raw
 
 func (s *SessExchangeConflictDetails) init() SessExchangeConflictDetails {
@@ -117296,7 +120238,9 @@ type SessInvalidHandoffToken struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessInvalidHandoffTokenDetails `json:"details"`
 }
 
@@ -117330,7 +120274,9 @@ func (s *SessInvalidHandoffToken) SetDetails(val OptSessInvalidHandoffTokenDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessInvalidHandoffTokenDetails map[string]jx.Raw
 
 func (s *SessInvalidHandoffTokenDetails) init() SessInvalidHandoffTokenDetails {
@@ -117349,7 +120295,9 @@ type SessInvalidTTL struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessInvalidTTLDetails `json:"details"`
 }
 
@@ -117383,7 +120331,9 @@ func (s *SessInvalidTTL) SetDetails(val OptSessInvalidTTLDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessInvalidTTLDetails map[string]jx.Raw
 
 func (s *SessInvalidTTLDetails) init() SessInvalidTTLDetails {
@@ -117402,7 +120352,9 @@ type SessNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessNotFoundDetails `json:"details"`
 }
 
@@ -117436,7 +120388,9 @@ func (s *SessNotFound) SetDetails(val OptSessNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessNotFoundDetails map[string]jx.Raw
 
 func (s *SessNotFoundDetails) init() SessNotFoundDetails {
@@ -117484,7 +120438,9 @@ type SessPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessPermissionDeniedDetails `json:"details"`
 }
 
@@ -117518,7 +120474,9 @@ func (s *SessPermissionDenied) SetDetails(val OptSessPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessPermissionDeniedDetails map[string]jx.Raw
 
 func (s *SessPermissionDeniedDetails) init() SessPermissionDeniedDetails {
@@ -117537,7 +120495,9 @@ type SessProjectMismatch struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessProjectMismatchDetails `json:"details"`
 }
 
@@ -117571,7 +120531,9 @@ func (s *SessProjectMismatch) SetDetails(val OptSessProjectMismatchDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessProjectMismatchDetails map[string]jx.Raw
 
 func (s *SessProjectMismatchDetails) init() SessProjectMismatchDetails {
@@ -117621,7 +120583,9 @@ type SessTokenCreationFailed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessTokenCreationFailedDetails `json:"details"`
 }
 
@@ -117655,7 +120619,9 @@ func (s *SessTokenCreationFailed) SetDetails(val OptSessTokenCreationFailedDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessTokenCreationFailedDetails map[string]jx.Raw
 
 func (s *SessTokenCreationFailedDetails) init() SessTokenCreationFailedDetails {
@@ -117674,7 +120640,9 @@ type SessTokenInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptSessTokenInvalidDetails `json:"details"`
 }
 
@@ -117708,7 +120676,9 @@ func (s *SessTokenInvalid) SetDetails(val OptSessTokenInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type SessTokenInvalidDetails map[string]jx.Raw
 
 func (s *SessTokenInvalidDetails) init() SessTokenInvalidDetails {
@@ -120358,34 +123328,45 @@ func NewUserPermissionDeniedSetUserPasswordErrorResponse(v UserPermissionDenied)
 	return s
 }
 
-// SetUserPasswordErrorResponseStatusCode wraps SetUserPasswordErrorResponse with StatusCode.
-type SetUserPasswordErrorResponseStatusCode struct {
+// SetUserPasswordErrorResponseStatusCodeWithHeaders wraps SetUserPasswordErrorResponse with status code and response headers.
+type SetUserPasswordErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   SetUserPasswordErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *SetUserPasswordErrorResponseStatusCode) GetStatusCode() int {
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *SetUserPasswordErrorResponseStatusCode) GetResponse() SetUserPasswordErrorResponse {
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) GetResponse() SetUserPasswordErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *SetUserPasswordErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *SetUserPasswordErrorResponseStatusCode) SetResponse(val SetUserPasswordErrorResponse) {
+func (s *SetUserPasswordErrorResponseStatusCodeWithHeaders) SetResponse(val SetUserPasswordErrorResponse) {
 	s.Response = val
 }
 
-func (*SetUserPasswordErrorResponseStatusCode) setPlatformUserPasswordRes() {}
-func (*SetUserPasswordErrorResponseStatusCode) setUserPasswordRes()         {}
+func (*SetUserPasswordErrorResponseStatusCodeWithHeaders) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordErrorResponseStatusCodeWithHeaders) setUserPasswordRes()         {}
 
 type SetUserPasswordInternalServerError ErrorDetails
 
@@ -120934,33 +123915,81 @@ func NewVarPermissionDeniedSetVariablesErrorResponse(v VarPermissionDenied) SetV
 	return s
 }
 
-// SetVariablesErrorResponseStatusCode wraps SetVariablesErrorResponse with StatusCode.
-type SetVariablesErrorResponseStatusCode struct {
+// SetVariablesErrorResponseStatusCodeWithHeaders wraps SetVariablesErrorResponse with status code and response headers.
+type SetVariablesErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   SetVariablesErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *SetVariablesErrorResponseStatusCode) GetStatusCode() int {
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *SetVariablesErrorResponseStatusCode) GetResponse() SetVariablesErrorResponse {
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) GetResponse() SetVariablesErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *SetVariablesErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *SetVariablesErrorResponseStatusCode) SetResponse(val SetVariablesErrorResponse) {
+func (s *SetVariablesErrorResponseStatusCodeWithHeaders) SetResponse(val SetVariablesErrorResponse) {
 	s.Response = val
 }
 
-func (*SetVariablesErrorResponseStatusCode) setVariablesRes() {}
+func (*SetVariablesErrorResponseStatusCodeWithHeaders) setPlatformVariablesRes() {}
+func (*SetVariablesErrorResponseStatusCodeWithHeaders) setVariablesRes()         {}
+
+// The name of the sign-up policy.
+// Ref: #
+type SignUpPolicyName string
+
+const (
+	SignUpPolicyNameSignUp SignUpPolicyName = "sign_up"
+)
+
+// AllValues returns all SignUpPolicyName values.
+func (SignUpPolicyName) AllValues() []SignUpPolicyName {
+	return []SignUpPolicyName{
+		SignUpPolicyNameSignUp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpPolicyNameSignUp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpPolicyName) UnmarshalText(data []byte) error {
+	switch SignUpPolicyName(data) {
+	case SignUpPolicyNameSignUp:
+		*s = SignUpPolicyNameSignUp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #
 type SortDirection string
@@ -122774,33 +125803,153 @@ func NewUserPasswordTooLongSubmitFlowStepErrorResponse(v UserPasswordTooLong) Su
 	return s
 }
 
-// SubmitFlowStepErrorResponseStatusCode wraps SubmitFlowStepErrorResponse with StatusCode.
-type SubmitFlowStepErrorResponseStatusCode struct {
+// SubmitFlowStepErrorResponseStatusCodeWithHeaders wraps SubmitFlowStepErrorResponse with status code and response headers.
+type SubmitFlowStepErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   SubmitFlowStepErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *SubmitFlowStepErrorResponseStatusCode) GetStatusCode() int {
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *SubmitFlowStepErrorResponseStatusCode) GetResponse() SubmitFlowStepErrorResponse {
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) GetResponse() SubmitFlowStepErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *SubmitFlowStepErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *SubmitFlowStepErrorResponseStatusCode) SetResponse(val SubmitFlowStepErrorResponse) {
+func (s *SubmitFlowStepErrorResponseStatusCodeWithHeaders) SetResponse(val SubmitFlowStepErrorResponse) {
 	s.Response = val
 }
 
-func (*SubmitFlowStepErrorResponseStatusCode) submitFlowStepRes() {}
+func (*SubmitFlowStepErrorResponseStatusCodeWithHeaders) submitFlowStepRes()         {}
+func (*SubmitFlowStepErrorResponseStatusCodeWithHeaders) submitPlatformFlowStepRes() {}
+
+// SubmitPlatformFlowStepBadRequest represents sum type.
+type SubmitPlatformFlowStepBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         SubmitPlatformFlowStepBadRequestType
+	FlowResponse FlowResponse
+	ErrorDetails ErrorDetails
+}
+
+// SubmitPlatformFlowStepBadRequestType is oneOf type of SubmitPlatformFlowStepBadRequest.
+type SubmitPlatformFlowStepBadRequestType string
+
+// Possible values for SubmitPlatformFlowStepBadRequestType.
+const (
+	FlowResponseSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "FlowResponse"
+	ErrorDetailsSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "ErrorDetails"
+)
+
+// IsFlowResponse reports whether SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) IsFlowResponse() bool {
+	return s.Type == FlowResponseSubmitPlatformFlowStepBadRequest
+}
+
+// IsErrorDetails reports whether SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) IsErrorDetails() bool {
+	return s.Type == ErrorDetailsSubmitPlatformFlowStepBadRequest
+}
+
+// SetFlowResponse sets SubmitPlatformFlowStepBadRequest to FlowResponse.
+func (s *SubmitPlatformFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
+	s.Type = FlowResponseSubmitPlatformFlowStepBadRequest
+	s.FlowResponse = v
+}
+
+// GetFlowResponse returns FlowResponse and true boolean if SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
+	if !s.IsFlowResponse() {
+		return v, false
+	}
+	return s.FlowResponse, true
+}
+
+// NewFlowResponseSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from FlowResponse.
+func NewFlowResponseSubmitPlatformFlowStepBadRequest(v FlowResponse) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetFlowResponse(v)
+	return s
+}
+
+// SetErrorDetails sets SubmitPlatformFlowStepBadRequest to ErrorDetails.
+func (s *SubmitPlatformFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
+	s.Type = ErrorDetailsSubmitPlatformFlowStepBadRequest
+	s.ErrorDetails = v
+}
+
+// GetErrorDetails returns ErrorDetails and true boolean if SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
+	if !s.IsErrorDetails() {
+		return v, false
+	}
+	return s.ErrorDetails, true
+}
+
+// NewErrorDetailsSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from ErrorDetails.
+func NewErrorDetailsSubmitPlatformFlowStepBadRequest(v ErrorDetails) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetErrorDetails(v)
+	return s
+}
+
+// SubmitPlatformFlowStepBadRequestHeaders wraps SubmitPlatformFlowStepBadRequest with response headers.
+type SubmitPlatformFlowStepBadRequestHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SubmitPlatformFlowStepBadRequest
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetResponse() SubmitPlatformFlowStepBadRequest {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatformFlowStepBadRequest) {
+	s.Response = val
+}
+
+func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -122809,7 +125958,9 @@ type TeamAlreadyExists struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamAlreadyExistsDetails `json:"details"`
 }
 
@@ -122843,7 +125994,9 @@ func (s *TeamAlreadyExists) SetDetails(val OptTeamAlreadyExistsDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamAlreadyExistsDetails map[string]jx.Raw
 
 func (s *TeamAlreadyExistsDetails) init() TeamAlreadyExistsDetails {
@@ -123878,8 +127031,8 @@ func (s *TeamFilterField) UnmarshalText(data []byte) error {
 
 type TeamID string
 
-// Names a team with exactly one of `team_id` or `name`. Sending both or neither is `grant.invalid`.
-// Unknown properties are rejected as `req.invalid`.
+// Names a team with exactly one of `team_id` or `name`. Sending both or neither is
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type TeamLocator struct {
 	// Platform-homed team id (`team_<opaque>`). The team must be active.
@@ -124610,7 +127763,9 @@ type TeamNameInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamNameInvalidDetails `json:"details"`
 }
 
@@ -124644,7 +127799,9 @@ func (s *TeamNameInvalid) SetDetails(val OptTeamNameInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamNameInvalidDetails map[string]jx.Raw
 
 func (s *TeamNameInvalidDetails) init() TeamNameInvalidDetails {
@@ -124663,7 +127820,9 @@ type TeamOwnsProject struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamOwnsProjectDetails `json:"details"`
 }
 
@@ -124697,7 +127856,9 @@ func (s *TeamOwnsProject) SetDetails(val OptTeamOwnsProjectDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamOwnsProjectDetails map[string]jx.Raw
 
 func (s *TeamOwnsProjectDetails) init() TeamOwnsProjectDetails {
@@ -124733,7 +127894,9 @@ type TeamPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamPermissionDeniedDetails `json:"details"`
 }
 
@@ -124767,7 +127930,9 @@ func (s *TeamPermissionDenied) SetDetails(val OptTeamPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamPermissionDeniedDetails map[string]jx.Raw
 
 func (s *TeamPermissionDeniedDetails) init() TeamPermissionDeniedDetails {
@@ -124786,7 +127951,9 @@ type TeamProjectNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamProjectNotFoundDetails `json:"details"`
 }
 
@@ -124820,7 +127987,9 @@ func (s *TeamProjectNotFound) SetDetails(val OptTeamProjectNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamProjectNotFoundDetails map[string]jx.Raw
 
 func (s *TeamProjectNotFoundDetails) init() TeamProjectNotFoundDetails {
@@ -124832,9 +128001,9 @@ func (s *TeamProjectNotFoundDetails) init() TeamProjectNotFoundDetails {
 	return m
 }
 
-// A resolved reference to a team. It carries the team's ID and name, so a grant list is readable
-// without embedding the full team. Reading it needs only `project.read`, because it holds just the ID
-// and the name. A missing or deleted team degrades to `team_id` only.
+// A resolved reference to a team. It carries the team's ID and name, so a role assignment list is
+// readable without embedding the full team. Reading it needs only `project.read`, because it holds
+// just the ID and the name. A missing or deleted team degrades to `team_id` only.
 // Ref: #
 type TeamRef struct {
 	// The referenced team's ID (`team_<opaque>`). Always present.
@@ -124989,7 +128158,9 @@ type TeamTeamNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamTeamNotFoundDetails `json:"details"`
 }
 
@@ -125023,7 +128194,9 @@ func (s *TeamTeamNotFound) SetDetails(val OptTeamTeamNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamTeamNotFoundDetails map[string]jx.Raw
 
 func (s *TeamTeamNotFoundDetails) init() TeamTeamNotFoundDetails {
@@ -125526,7 +128699,9 @@ type TeamUserNotActive struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTeamUserNotActiveDetails `json:"details"`
 }
 
@@ -125560,7 +128735,9 @@ func (s *TeamUserNotActive) SetDetails(val OptTeamUserNotActiveDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TeamUserNotActiveDetails map[string]jx.Raw
 
 func (s *TeamUserNotActiveDetails) init() TeamUserNotActiveDetails {
@@ -125579,7 +128756,9 @@ type TknInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknInvalidDetails `json:"details"`
 }
 
@@ -125613,7 +128792,9 @@ func (s *TknInvalid) SetDetails(val OptTknInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknInvalidDetails map[string]jx.Raw
 
 func (s *TknInvalidDetails) init() TknInvalidDetails {
@@ -125632,7 +128813,9 @@ type TknInvalidTknid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknInvalidTknidDetails `json:"details"`
 }
 
@@ -125666,7 +128849,9 @@ func (s *TknInvalidTknid) SetDetails(val OptTknInvalidTknidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknInvalidTknidDetails map[string]jx.Raw
 
 func (s *TknInvalidTknidDetails) init() TknInvalidTknidDetails {
@@ -125685,7 +128870,9 @@ type TknPatInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknPatInvalidDetails `json:"details"`
 }
 
@@ -125719,7 +128906,9 @@ func (s *TknPatInvalid) SetDetails(val OptTknPatInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknPatInvalidDetails map[string]jx.Raw
 
 func (s *TknPatInvalidDetails) init() TknPatInvalidDetails {
@@ -125738,7 +128927,9 @@ type TknPatNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknPatNotFoundDetails `json:"details"`
 }
 
@@ -125772,7 +128963,9 @@ func (s *TknPatNotFound) SetDetails(val OptTknPatNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknPatNotFoundDetails map[string]jx.Raw
 
 func (s *TknPatNotFoundDetails) init() TknPatNotFoundDetails {
@@ -125791,7 +128984,9 @@ type TknPatOwnerNotPlatform struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknPatOwnerNotPlatformDetails `json:"details"`
 }
 
@@ -125825,7 +129020,9 @@ func (s *TknPatOwnerNotPlatform) SetDetails(val OptTknPatOwnerNotPlatformDetails
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknPatOwnerNotPlatformDetails map[string]jx.Raw
 
 func (s *TknPatOwnerNotPlatformDetails) init() TknPatOwnerNotPlatformDetails {
@@ -125844,7 +129041,9 @@ type TknPatSignInRequired struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptTknPatSignInRequiredDetails `json:"details"`
 }
 
@@ -125878,7 +129077,9 @@ func (s *TknPatSignInRequired) SetDetails(val OptTknPatSignInRequiredDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type TknPatSignInRequiredDetails map[string]jx.Raw
 
 func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
@@ -125964,10 +129165,13 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 func (*TooManyRequestsHeaders) completePlatformUserPasskeyRegistrationRes() {}
 func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes()         {}
 func (*TooManyRequestsHeaders) getFlowStepRes()                             {}
+func (*TooManyRequestsHeaders) getPlatformFlowStepRes()                     {}
 func (*TooManyRequestsHeaders) setPlatformUserPasswordRes()                 {}
 func (*TooManyRequestsHeaders) setUserPasswordRes()                         {}
 func (*TooManyRequestsHeaders) submitFlowStepRes()                          {}
+func (*TooManyRequestsHeaders) submitPlatformFlowStepRes()                  {}
 func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()              {}
+func (*TooManyRequestsHeaders) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -125976,7 +129180,9 @@ type Unavailable struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUnavailableDetails `json:"details"`
 }
 
@@ -126010,7 +129216,9 @@ func (s *Unavailable) SetDetails(val OptUnavailableDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UnavailableDetails map[string]jx.Raw
 
 func (s *UnavailableDetails) init() UnavailableDetails {
@@ -126423,34 +129631,45 @@ func NewUserNotFoundUpdateMyUserErrorResponse(v UserNotFound) UpdateMyUserErrorR
 	return s
 }
 
-// UpdateMyUserErrorResponseStatusCode wraps UpdateMyUserErrorResponse with StatusCode.
-type UpdateMyUserErrorResponseStatusCode struct {
+// UpdateMyUserErrorResponseStatusCodeWithHeaders wraps UpdateMyUserErrorResponse with status code and response headers.
+type UpdateMyUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   UpdateMyUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *UpdateMyUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *UpdateMyUserErrorResponseStatusCode) GetResponse() UpdateMyUserErrorResponse {
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) GetResponse() UpdateMyUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *UpdateMyUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *UpdateMyUserErrorResponseStatusCode) SetResponse(val UpdateMyUserErrorResponse) {
+func (s *UpdateMyUserErrorResponseStatusCodeWithHeaders) SetResponse(val UpdateMyUserErrorResponse) {
 	s.Response = val
 }
 
-func (*UpdateMyUserErrorResponseStatusCode) updateMyPlatformUserRes() {}
-func (*UpdateMyUserErrorResponseStatusCode) updateMyUserRes()         {}
+func (*UpdateMyUserErrorResponseStatusCodeWithHeaders) updateMyPlatformUserRes() {}
+func (*UpdateMyUserErrorResponseStatusCodeWithHeaders) updateMyUserRes()         {}
 
 type UpdateMyUserForbidden ErrorDetails
 
@@ -126459,6 +129678,14 @@ func (*UpdateMyUserForbidden) updateMyUserRes() {}
 type UpdateMyUserUnauthorized ErrorDetails
 
 func (*UpdateMyUserUnauthorized) updateMyUserRes() {}
+
+type UpdatePlatformBadRequest ErrorDetails
+
+func (*UpdatePlatformBadRequest) updatePlatformRes() {}
+
+type UpdatePlatformNotFound ErrorDetails
+
+func (*UpdatePlatformNotFound) updatePlatformRes() {}
 
 type UpdatePlatformTeamBadRequest ErrorDetails
 
@@ -126479,6 +129706,10 @@ func (*UpdatePlatformTeamNotFound) updatePlatformTeamRes() {}
 type UpdatePlatformTeamUnauthorized ErrorDetails
 
 func (*UpdatePlatformTeamUnauthorized) updatePlatformTeamRes() {}
+
+type UpdatePlatformUnauthorized ErrorDetails
+
+func (*UpdatePlatformUnauthorized) updatePlatformRes() {}
 
 type UpdatePlatformUserBadRequest ErrorDetails
 
@@ -126514,6 +129745,7 @@ type UpdateProjectErrorResponse struct {
 	EvtInvalid              EvtInvalid
 	Internal                Internal
 	NotImplemented          NotImplemented
+	ProjCellForbidden       ProjCellForbidden
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjNotFound            ProjNotFound
@@ -126534,6 +129766,7 @@ const (
 	EvtInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "evt.invalid"
 	InternalUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "internal"
 	NotImplementedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "not_implemented"
+	ProjCellForbiddenUpdateProjectErrorResponse       UpdateProjectErrorResponseType = "proj.cell_forbidden"
 	ProjMissingIDUpdateProjectErrorResponse           UpdateProjectErrorResponseType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "proj.name_invalid"
 	ProjNotFoundUpdateProjectErrorResponse            UpdateProjectErrorResponseType = "proj.not_found"
@@ -126571,6 +129804,11 @@ func (s UpdateProjectErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether UpdateProjectErrorResponse is NotImplemented.
 func (s UpdateProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedUpdateProjectErrorResponse
+}
+
+// IsProjCellForbidden reports whether UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenUpdateProjectErrorResponse
 }
 
 // IsProjMissingID reports whether UpdateProjectErrorResponse is ProjMissingID.
@@ -126734,6 +129972,27 @@ func NewNotImplementedUpdateProjectErrorResponse(v NotImplemented) UpdateProject
 	return s
 }
 
+// SetProjCellForbidden sets UpdateProjectErrorResponse to ProjCellForbidden.
+func (s *UpdateProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenUpdateProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenUpdateProjectErrorResponse returns new UpdateProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenUpdateProjectErrorResponse(v ProjCellForbidden) UpdateProjectErrorResponse {
+	var s UpdateProjectErrorResponse
+	s.SetProjCellForbidden(v)
+	return s
+}
+
 // SetProjMissingID sets UpdateProjectErrorResponse to ProjMissingID.
 func (s *UpdateProjectErrorResponse) SetProjMissingID(v ProjMissingID) {
 	s.Type = ProjMissingIDUpdateProjectErrorResponse
@@ -126881,33 +130140,45 @@ func NewUnavailableUpdateProjectErrorResponse(v Unavailable) UpdateProjectErrorR
 	return s
 }
 
-// UpdateProjectErrorResponseStatusCode wraps UpdateProjectErrorResponse with StatusCode.
-type UpdateProjectErrorResponseStatusCode struct {
+// UpdateProjectErrorResponseStatusCodeWithHeaders wraps UpdateProjectErrorResponse with status code and response headers.
+type UpdateProjectErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   UpdateProjectErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *UpdateProjectErrorResponseStatusCode) GetStatusCode() int {
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *UpdateProjectErrorResponseStatusCode) GetResponse() UpdateProjectErrorResponse {
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) GetResponse() UpdateProjectErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *UpdateProjectErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *UpdateProjectErrorResponseStatusCode) SetResponse(val UpdateProjectErrorResponse) {
+func (s *UpdateProjectErrorResponseStatusCodeWithHeaders) SetResponse(val UpdateProjectErrorResponse) {
 	s.Response = val
 }
 
-func (*UpdateProjectErrorResponseStatusCode) updateProjectRes() {}
+func (*UpdateProjectErrorResponseStatusCodeWithHeaders) updatePlatformRes() {}
+func (*UpdateProjectErrorResponseStatusCodeWithHeaders) updateProjectRes()  {}
 
 type UpdateProjectNotFound ErrorDetails
 
@@ -127300,34 +130571,45 @@ func NewUnavailableUpdateTeamErrorResponse(v Unavailable) UpdateTeamErrorRespons
 	return s
 }
 
-// UpdateTeamErrorResponseStatusCode wraps UpdateTeamErrorResponse with StatusCode.
-type UpdateTeamErrorResponseStatusCode struct {
+// UpdateTeamErrorResponseStatusCodeWithHeaders wraps UpdateTeamErrorResponse with status code and response headers.
+type UpdateTeamErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   UpdateTeamErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *UpdateTeamErrorResponseStatusCode) GetStatusCode() int {
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *UpdateTeamErrorResponseStatusCode) GetResponse() UpdateTeamErrorResponse {
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) GetResponse() UpdateTeamErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *UpdateTeamErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *UpdateTeamErrorResponseStatusCode) SetResponse(val UpdateTeamErrorResponse) {
+func (s *UpdateTeamErrorResponseStatusCodeWithHeaders) SetResponse(val UpdateTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*UpdateTeamErrorResponseStatusCode) updatePlatformTeamRes() {}
-func (*UpdateTeamErrorResponseStatusCode) updateTeamRes()         {}
+func (*UpdateTeamErrorResponseStatusCodeWithHeaders) updatePlatformTeamRes() {}
+func (*UpdateTeamErrorResponseStatusCodeWithHeaders) updateTeamRes()         {}
 
 type UpdateTeamForbidden ErrorDetails
 
@@ -127740,34 +131022,45 @@ func NewUserPermissionDeniedUpdateUserErrorResponse(v UserPermissionDenied) Upda
 	return s
 }
 
-// UpdateUserErrorResponseStatusCode wraps UpdateUserErrorResponse with StatusCode.
-type UpdateUserErrorResponseStatusCode struct {
+// UpdateUserErrorResponseStatusCodeWithHeaders wraps UpdateUserErrorResponse with status code and response headers.
+type UpdateUserErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   UpdateUserErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *UpdateUserErrorResponseStatusCode) GetStatusCode() int {
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *UpdateUserErrorResponseStatusCode) GetResponse() UpdateUserErrorResponse {
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) GetResponse() UpdateUserErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *UpdateUserErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *UpdateUserErrorResponseStatusCode) SetResponse(val UpdateUserErrorResponse) {
+func (s *UpdateUserErrorResponseStatusCodeWithHeaders) SetResponse(val UpdateUserErrorResponse) {
 	s.Response = val
 }
 
-func (*UpdateUserErrorResponseStatusCode) updatePlatformUserRes() {}
-func (*UpdateUserErrorResponseStatusCode) updateUserRes()         {}
+func (*UpdateUserErrorResponseStatusCodeWithHeaders) updatePlatformUserRes() {}
+func (*UpdateUserErrorResponseStatusCodeWithHeaders) updateUserRes()         {}
 
 type UpdateUserForbidden ErrorDetails
 
@@ -127958,7 +131251,9 @@ type UserAlreadyExists struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserAlreadyExistsDetails `json:"details"`
 }
 
@@ -127992,7 +131287,9 @@ func (s *UserAlreadyExists) SetDetails(val OptUserAlreadyExistsDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserAlreadyExistsDetails map[string]jx.Raw
 
 func (s *UserAlreadyExistsDetails) init() UserAlreadyExistsDetails {
@@ -128025,7 +131322,9 @@ type UserConflict struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserConflictDetails `json:"details"`
 }
 
@@ -128059,7 +131358,9 @@ func (s *UserConflict) SetDetails(val OptUserConflictDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserConflictDetails map[string]jx.Raw
 
 func (s *UserConflictDetails) init() UserConflictDetails {
@@ -128071,7 +131372,7 @@ func (s *UserConflictDetails) init() UserConflictDetails {
 	return m
 }
 
-// The settings of a `user.create` policy, checked before a sign-up creates a user. Every setting is
+// The settings of a `sign_up` policy, checked before a sign-up creates a user. Every setting is
 // optional; a setting left out switches its rule off, and `{}` switches every rule off. Zitadel's own
 // sign-up protection, a proof of work on every sign-up with a password or a passkey and limits per
 // sign-up flow, applies either way: a policy chooses among challenges and never switches it off.
@@ -128187,15 +131488,15 @@ func (s *UserCreateEvaluateInputSolvedChallenge) UnmarshalText(data []byte) erro
 // A dry run of the sign-up policy for one sign-up.
 // Ref: #
 type UserCreateEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation UserCreateEvaluateRequestOperation `json:"operation"`
-	Config    UserCreateConfig                   `json:"config"`
-	Input     UserCreateEvaluateInput            `json:"input"`
+	// The name of the policy.
+	Policy SignUpPolicyName        `json:"policy"`
+	Config UserCreateConfig        `json:"config"`
+	Input  UserCreateEvaluateInput `json:"input"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreateEvaluateRequest) GetOperation() UserCreateEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreateEvaluateRequest) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128208,9 +131509,9 @@ func (s *UserCreateEvaluateRequest) GetInput() UserCreateEvaluateInput {
 	return s.Input
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreateEvaluateRequest) SetOperation(val UserCreateEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreateEvaluateRequest) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -128221,41 +131522,6 @@ func (s *UserCreateEvaluateRequest) SetConfig(val UserCreateConfig) {
 // SetInput sets the value of Input.
 func (s *UserCreateEvaluateRequest) SetInput(val UserCreateEvaluateInput) {
 	s.Input = val
-}
-
-// The operation the policy guards.
-type UserCreateEvaluateRequestOperation string
-
-const (
-	UserCreateEvaluateRequestOperationUserCreate UserCreateEvaluateRequestOperation = "user.create"
-)
-
-// AllValues returns all UserCreateEvaluateRequestOperation values.
-func (UserCreateEvaluateRequestOperation) AllValues() []UserCreateEvaluateRequestOperation {
-	return []UserCreateEvaluateRequestOperation{
-		UserCreateEvaluateRequestOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreateEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreateEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch UserCreateEvaluateRequestOperation(data) {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		*s = UserCreateEvaluateRequestOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -128759,18 +132025,18 @@ func (s *UserCreateFailedPayload) SetKeyName(val OptString) {
 	s.KeyName = val
 }
 
-// One revision of a project's `user.create` policy. `id` is shared by every revision of the
-// operation's policy; `revision_id` names this revision.
+// One revision of a project's `sign_up` policy. `id` is shared by every revision of the policy;
+// `revision_id` names this revision.
 // Ref: #
 type UserCreatePolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation UserCreatePolicyOperation `json:"operation"`
-	Config    UserCreateConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy SignUpPolicyName `json:"policy"`
+	Config UserCreateConfig `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -128791,9 +132057,9 @@ func (s *UserCreatePolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreatePolicy) GetOperation() UserCreatePolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreatePolicy) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128826,9 +132092,9 @@ func (s *UserCreatePolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreatePolicy) SetOperation(val UserCreatePolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreatePolicy) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -128849,14 +132115,14 @@ func (s *UserCreatePolicy) SetUpdatedAt(val time.Time) {
 // A publish of the sign-up policy, checked before a sign-up creates a user.
 // Ref: #
 type UserCreatePolicyInput struct {
-	// The operation the policy guards.
-	Operation UserCreatePolicyInputOperation `json:"operation"`
-	Config    UserCreateConfig               `json:"config"`
+	// The name of the policy.
+	Policy SignUpPolicyName `json:"policy"`
+	Config UserCreateConfig `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreatePolicyInput) GetOperation() UserCreatePolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreatePolicyInput) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128864,84 +132130,14 @@ func (s *UserCreatePolicyInput) GetConfig() UserCreateConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreatePolicyInput) SetOperation(val UserCreatePolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreatePolicyInput) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *UserCreatePolicyInput) SetConfig(val UserCreateConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type UserCreatePolicyInputOperation string
-
-const (
-	UserCreatePolicyInputOperationUserCreate UserCreatePolicyInputOperation = "user.create"
-)
-
-// AllValues returns all UserCreatePolicyInputOperation values.
-func (UserCreatePolicyInputOperation) AllValues() []UserCreatePolicyInputOperation {
-	return []UserCreatePolicyInputOperation{
-		UserCreatePolicyInputOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreatePolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreatePolicyInputOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreatePolicyInputOperation) UnmarshalText(data []byte) error {
-	switch UserCreatePolicyInputOperation(data) {
-	case UserCreatePolicyInputOperationUserCreate:
-		*s = UserCreatePolicyInputOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type UserCreatePolicyOperation string
-
-const (
-	UserCreatePolicyOperationUserCreate UserCreatePolicyOperation = "user.create"
-)
-
-// AllValues returns all UserCreatePolicyOperation values.
-func (UserCreatePolicyOperation) AllValues() []UserCreatePolicyOperation {
-	return []UserCreatePolicyOperation{
-		UserCreatePolicyOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreatePolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreatePolicyOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreatePolicyOperation) UnmarshalText(data []byte) error {
-	switch UserCreatePolicyOperation(data) {
-	case UserCreatePolicyOperationUserCreate:
-		*s = UserCreatePolicyOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -129985,7 +133181,7 @@ func (s *UserDeletedEventDelegationType) UnmarshalText(data []byte) error {
 //
 // The scope requirements apply to project secrets. A console session carries no scopes; it may use
 // both expansions when it may read the whole project (the `viewer` role or above). A session whose
-// grant covers only part of the project still lists users, but an expansion is refused with
+// role assignment covers only part of the project still lists users, but an expansion is refused with
 // `403 user.permission_denied`.
 // Ref: #
 type UserExpand string
@@ -130066,8 +133262,8 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //
 // Filtering on `team_id` requires `team_membership.read` in addition to `user.read`: it reads the same
 // memberships that `expand: ["teams"]` embeds. A console session, which carries no scopes, may filter
-// on it when it may read the whole project (the `viewer` role or above); with a grant covering only
-// part of the project the filter is refused with `403 user.permission_denied`.
+// on it when it may read the whole project (the `viewer` role or above); with a role assignment
+// covering only part of the project the filter is refused with `403 user.permission_denied`.
 // Ref: #
 type UserFilterField string
 
@@ -130203,7 +133399,9 @@ type UserInvalid struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserInvalidDetails `json:"details"`
 }
 
@@ -130237,7 +133435,9 @@ func (s *UserInvalid) SetDetails(val OptUserInvalidDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserInvalidDetails map[string]jx.Raw
 
 func (s *UserInvalidDetails) init() UserInvalidDetails {
@@ -130250,16 +133450,16 @@ func (s *UserInvalidDetails) init() UserInvalidDetails {
 }
 
 // Names a user with exactly one of `user_id` or `identifier`. Sending both or neither is
-// `grant.invalid`. Unknown properties are rejected as `req.invalid`.
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type UserLocator struct {
-	// Platform-homed user id (`user_<opaque>`). The user must be active. Granting the session caller's own
-	// user id is `grant.invalid`.
+	// Platform-homed user id (`user_<opaque>`). The user must be active. Assigning a role to the session
+	// caller's own user id is `role_assignment.invalid`.
 	UserID OptUserID `json:"user_id"`
 	// The user schema's designated identifier (`x-identifier`), looked up in the platform project. Create
 	// answers `202` with no body on every outcome. A hit, a duplicate, a miss and several matches are
 	// indistinguishable, and a miss or several matches write nothing. The server logs the lookup outcome.
-	// Granting the session caller's own resolved user is `grant.invalid`.
+	// Assigning a role to the session caller's own resolved user is `role_assignment.invalid`.
 	Identifier OptString `json:"identifier"`
 }
 
@@ -130423,7 +133623,9 @@ type UserNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserNotFoundDetails `json:"details"`
 }
 
@@ -130464,7 +133666,9 @@ func (*UserNotFound) getMyUserSchemaRes()         {}
 func (*UserNotFound) updateMyPlatformUserRes()    {}
 func (*UserNotFound) updateMyUserRes()            {}
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserNotFoundDetails map[string]jx.Raw
 
 func (s *UserNotFoundDetails) init() UserNotFoundDetails {
@@ -130483,7 +133687,9 @@ type UserPasswordEmpty struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserPasswordEmptyDetails `json:"details"`
 }
 
@@ -130517,7 +133723,9 @@ func (s *UserPasswordEmpty) SetDetails(val OptUserPasswordEmptyDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserPasswordEmptyDetails map[string]jx.Raw
 
 func (s *UserPasswordEmptyDetails) init() UserPasswordEmptyDetails {
@@ -130536,7 +133744,9 @@ type UserPasswordHashingBusy struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserPasswordHashingBusyDetails `json:"details"`
 }
 
@@ -130570,7 +133780,9 @@ func (s *UserPasswordHashingBusy) SetDetails(val OptUserPasswordHashingBusyDetai
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserPasswordHashingBusyDetails map[string]jx.Raw
 
 func (s *UserPasswordHashingBusyDetails) init() UserPasswordHashingBusyDetails {
@@ -130589,7 +133801,9 @@ type UserPasswordPolicyViolation struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserPasswordPolicyViolationDetails `json:"details"`
 }
 
@@ -130623,7 +133837,9 @@ func (s *UserPasswordPolicyViolation) SetDetails(val OptUserPasswordPolicyViolat
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserPasswordPolicyViolationDetails map[string]jx.Raw
 
 func (s *UserPasswordPolicyViolationDetails) init() UserPasswordPolicyViolationDetails {
@@ -130691,7 +133907,9 @@ type UserPasswordTooLong struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserPasswordTooLongDetails `json:"details"`
 }
 
@@ -130725,7 +133943,9 @@ func (s *UserPasswordTooLong) SetDetails(val OptUserPasswordTooLongDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserPasswordTooLongDetails map[string]jx.Raw
 
 func (s *UserPasswordTooLongDetails) init() UserPasswordTooLongDetails {
@@ -130744,7 +133964,9 @@ type UserPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptUserPermissionDeniedDetails `json:"details"`
 }
 
@@ -130778,7 +134000,9 @@ func (s *UserPermissionDenied) SetDetails(val OptUserPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type UserPermissionDeniedDetails map[string]jx.Raw
 
 func (s *UserPermissionDeniedDetails) init() UserPermissionDeniedDetails {
@@ -131863,7 +135087,9 @@ type VarDecryptionFailed struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarDecryptionFailedDetails `json:"details"`
 }
 
@@ -131897,7 +135123,9 @@ func (s *VarDecryptionFailed) SetDetails(val OptVarDecryptionFailedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarDecryptionFailedDetails map[string]jx.Raw
 
 func (s *VarDecryptionFailedDetails) init() VarDecryptionFailedDetails {
@@ -131916,7 +135144,9 @@ type VarDocumentTooDeep struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarDocumentTooDeepDetails `json:"details"`
 }
 
@@ -131950,7 +135180,9 @@ func (s *VarDocumentTooDeep) SetDetails(val OptVarDocumentTooDeepDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarDocumentTooDeepDetails map[string]jx.Raw
 
 func (s *VarDocumentTooDeepDetails) init() VarDocumentTooDeepDetails {
@@ -131969,7 +135201,9 @@ type VarInvalidName struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarInvalidNameDetails `json:"details"`
 }
 
@@ -132003,7 +135237,9 @@ func (s *VarInvalidName) SetDetails(val OptVarInvalidNameDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarInvalidNameDetails map[string]jx.Raw
 
 func (s *VarInvalidNameDetails) init() VarInvalidNameDetails {
@@ -132022,7 +135258,9 @@ type VarInvalidValue struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarInvalidValueDetails `json:"details"`
 }
 
@@ -132056,7 +135294,9 @@ func (s *VarInvalidValue) SetDetails(val OptVarInvalidValueDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarInvalidValueDetails map[string]jx.Raw
 
 func (s *VarInvalidValueDetails) init() VarInvalidValueDetails {
@@ -132075,7 +135315,9 @@ type VarLimitExceeded struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarLimitExceededDetails `json:"details"`
 }
 
@@ -132109,7 +135351,9 @@ func (s *VarLimitExceeded) SetDetails(val OptVarLimitExceededDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarLimitExceededDetails map[string]jx.Raw
 
 func (s *VarLimitExceededDetails) init() VarLimitExceededDetails {
@@ -132128,7 +135372,9 @@ type VarNoProjectID struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarNoProjectIDDetails `json:"details"`
 }
 
@@ -132162,7 +135408,9 @@ func (s *VarNoProjectID) SetDetails(val OptVarNoProjectIDDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarNoProjectIDDetails map[string]jx.Raw
 
 func (s *VarNoProjectIDDetails) init() VarNoProjectIDDetails {
@@ -132181,7 +135429,9 @@ type VarNotFound struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarNotFoundDetails `json:"details"`
 }
 
@@ -132215,7 +135465,9 @@ func (s *VarNotFound) SetDetails(val OptVarNotFoundDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarNotFoundDetails map[string]jx.Raw
 
 func (s *VarNotFoundDetails) init() VarNotFoundDetails {
@@ -132234,7 +135486,9 @@ type VarPermissionDenied struct {
 	Code string `json:"code"`
 	// Human-readable explanation of the error.
 	Message string `json:"message"`
-	// Additional error-specific context.
+	// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+	// service (such as a region that could not be reached). It is informational and may change: branch on
+	// `code`.
 	Details OptVarPermissionDeniedDetails `json:"details"`
 }
 
@@ -132268,7 +135522,9 @@ func (s *VarPermissionDenied) SetDetails(val OptVarPermissionDeniedDetails) {
 	s.Details = val
 }
 
-// Additional error-specific context.
+// Additional error-specific context. `reason`, where present, names the cause for whoever operates the
+// service (such as a region that could not be reached). It is informational and may change: branch on
+// `code`.
 type VarPermissionDeniedDetails map[string]jx.Raw
 
 func (s *VarPermissionDeniedDetails) init() VarPermissionDeniedDetails {
@@ -132378,7 +135634,8 @@ func (s *VariableByKind) SetPreview(val OptVariable) {
 	s.Preview = val
 }
 
-func (*VariableByKind) getVariableRes() {}
+func (*VariableByKind) getPlatformVariableRes() {}
+func (*VariableByKind) getVariableRes()         {}
 
 // One entry of an update. A bare scalar enters a non-secret value, an object states the flag
 // explicitly, and `null` removes the name.
@@ -133744,7 +137001,8 @@ func (s *Variables) init() Variables {
 	return m
 }
 
-func (*Variables) listDeploymentVariablesRes() {}
+func (*Variables) listDeploymentVariablesRes()         {}
+func (*Variables) listPlatformDeploymentVariablesRes() {}
 
 // The project's variables, keyed by name, each with its value per kind.
 //
@@ -133761,8 +137019,10 @@ func (s *VariablesByKind) init() VariablesByKind {
 	return m
 }
 
-func (*VariablesByKind) listVariablesRes() {}
-func (*VariablesByKind) setVariablesRes()  {}
+func (*VariablesByKind) listPlatformVariablesRes() {}
+func (*VariablesByKind) listVariablesRes()         {}
+func (*VariablesByKind) setPlatformVariablesRes()  {}
+func (*VariablesByKind) setVariablesRes()          {}
 
 // VerifyAuthAttemptChallengeErrorResponse represents sum type.
 type VerifyAuthAttemptChallengeErrorResponse struct {
@@ -134365,33 +137625,47 @@ func NewUserPasswordTooLongVerifyAuthAttemptChallengeErrorResponse(v UserPasswor
 	return s
 }
 
-// VerifyAuthAttemptChallengeErrorResponseStatusCode wraps VerifyAuthAttemptChallengeErrorResponse with StatusCode.
-type VerifyAuthAttemptChallengeErrorResponseStatusCode struct {
+// VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders wraps VerifyAuthAttemptChallengeErrorResponse with status code and response headers.
+type VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders struct {
 	StatusCode int
+	RetryAfter OptInt
 	Response   VerifyAuthAttemptChallengeErrorResponse
 }
 
 // GetStatusCode returns the value of StatusCode.
-func (s *VerifyAuthAttemptChallengeErrorResponseStatusCode) GetStatusCode() int {
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetStatusCode() int {
 	return s.StatusCode
 }
 
+// GetRetryAfter returns the value of RetryAfter.
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
 // GetResponse returns the value of Response.
-func (s *VerifyAuthAttemptChallengeErrorResponseStatusCode) GetResponse() VerifyAuthAttemptChallengeErrorResponse {
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) GetResponse() VerifyAuthAttemptChallengeErrorResponse {
 	return s.Response
 }
 
 // SetStatusCode sets the value of StatusCode.
-func (s *VerifyAuthAttemptChallengeErrorResponseStatusCode) SetStatusCode(val int) {
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
+// SetRetryAfter sets the value of RetryAfter.
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
 // SetResponse sets the value of Response.
-func (s *VerifyAuthAttemptChallengeErrorResponseStatusCode) SetResponse(val VerifyAuthAttemptChallengeErrorResponse) {
+func (s *VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) SetResponse(val VerifyAuthAttemptChallengeErrorResponse) {
 	s.Response = val
 }
 
-func (*VerifyAuthAttemptChallengeErrorResponseStatusCode) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) verifyAuthAttemptChallengeRes() {
+}
+func (*VerifyAuthAttemptChallengeErrorResponseStatusCodeWithHeaders) verifyPlatformAuthAttemptChallengeRes() {
+}
 
 // Proof for verifying a factor challenge.
 //
@@ -134540,8 +137814,6 @@ func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookDelivered) authTokenIssuedRes()                {}
 func (*WebhookDelivered) authTokenRevokedRes()               {}
-func (*WebhookDelivered) authzGrantedRes()                   {}
-func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
@@ -134570,6 +137842,8 @@ func (*WebhookDelivered) projectUpdatedRes()                 {}
 func (*WebhookDelivered) releaseCreatedRes()                 {}
 func (*WebhookDelivered) releaseRevokedRes()                 {}
 func (*WebhookDelivered) requestApiRes()                     {}
+func (*WebhookDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookDelivered) roleAssignmentDeletedRes()          {}
 func (*WebhookDelivered) schemaCreatedRes()                  {}
 func (*WebhookDelivered) sessionDeletedRes()                 {}
 func (*WebhookDelivered) sessionEstablishedRes()             {}
@@ -134616,8 +137890,6 @@ func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
 func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
 func (*WebhookNotDelivered) authTokenIssuedRes()                {}
 func (*WebhookNotDelivered) authTokenRevokedRes()               {}
-func (*WebhookNotDelivered) authzGrantedRes()                   {}
-func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
@@ -134646,6 +137918,8 @@ func (*WebhookNotDelivered) projectUpdatedRes()                 {}
 func (*WebhookNotDelivered) releaseCreatedRes()                 {}
 func (*WebhookNotDelivered) releaseRevokedRes()                 {}
 func (*WebhookNotDelivered) requestApiRes()                     {}
+func (*WebhookNotDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookNotDelivered) roleAssignmentDeletedRes()          {}
 func (*WebhookNotDelivered) schemaCreatedRes()                  {}
 func (*WebhookNotDelivered) sessionDeletedRes()                 {}
 func (*WebhookNotDelivered) sessionEstablishedRes()             {}

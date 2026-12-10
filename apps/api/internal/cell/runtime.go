@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 )
 
 // Runtime is the cell layer of one server: its configuration and what it
@@ -27,6 +28,10 @@ type shared struct {
 	claims   ClaimAnswerer
 	personOf PersonOf
 	local    http.Handler
+	reader   http.Handler
+	events   EventAnswerer
+	outbox   *Outbox
+	abandon  Abandoner
 }
 
 // New builds the runtime of cfg: the control plane's directory when cfg is a
@@ -34,17 +39,25 @@ type shared struct {
 // both of the control plane's databases.
 func New(cfg Config) *Runtime {
 	s := &shared{}
-	if cfg.IsControlPlane() && cfg.Directory != "" {
-		s.dir = &Directory{dsn: cfg.Directory}
+	if cfg.IsControlPlane() && cfg.OwnDSN != "" {
+		s.dir = &Directory{dsn: cfg.OwnDSN}
 	}
-	if cfg.IsCell() && !cfg.ReadsPlatform() {
+	if cfg.IsCell() && !cfg.readsPlatform() {
 		slog.Error("cell: NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; this cell cannot read platform data")
 	}
-	if cfg.ReadsPlatform() {
+	if cfg.readsPlatform() {
 		s.platform = newPlatform(cfg)
 		slog.Info("cell: reading platform data from the local copy of the control plane's database", slog.String("cell", cfg.Self))
 	}
 	cfg.s = s
+	// A cell queues, in its own database, the events of the platform reads
+	// it answers (events.go).
+	if cfg.IsCell() && cfg.OwnDSN != "" {
+		s.outbox = newOutbox(cfg)
+		if s.platform != nil {
+			s.platform.own = s.outbox.db
+		}
+	}
 	return &Runtime{cfg: cfg}
 }
 
@@ -65,98 +78,90 @@ func (rt *Runtime) Directory() *Directory { return rt.Config().directory() }
 func (rt *Runtime) Platform() *Platform { return rt.Config().platform() }
 
 // SetClaimAnswerer installs the control plane's claim service.
-func (rt *Runtime) SetClaimAnswerer(a ClaimAnswerer) {
-	rt.cfg.s.mu.Lock()
-	rt.cfg.s.claims = a
-	rt.cfg.s.mu.Unlock()
-}
+func (rt *Runtime) SetClaimAnswerer(a ClaimAnswerer) { store(rt.cfg.s, &rt.cfg.s.claims, a) }
 
 // SetPersonOf installs how the control plane finds a request's person.
-func (rt *Runtime) SetPersonOf(f PersonOf) {
-	rt.cfg.s.mu.Lock()
-	rt.cfg.s.personOf = f
-	rt.cfg.s.mu.Unlock()
-}
+func (rt *Runtime) SetPersonOf(f PersonOf) { store(rt.cfg.s, &rt.cfg.s.personOf, f) }
 
 // SetPlatformAnswerers installs the Check code a cell in the global control
 // plane mode runs: reader over the platform reader, primary over the
 // primary alone.
 func (rt *Runtime) SetPlatformAnswerers(reader, primary Answerer) {
-	pf := rt.cfg.platform()
-	rt.cfg.s.mu.Lock()
-	defer rt.cfg.s.mu.Unlock()
-	if pf == nil || reader == nil || primary == nil {
-		rt.cfg.s.remote = nil
-		return
+	var remote *PlatformRemote
+	if pf := rt.cfg.platform(); pf != nil && reader != nil && primary != nil {
+		remote = &PlatformRemote{platform: pf, reader: reader, primary: primary}
 	}
-	rt.cfg.s.remote = &PlatformRemote{platform: pf, reader: reader, primary: primary}
+	store(rt.cfg.s, &rt.cfg.s.remote, remote)
 }
 
 // PlatformRemote is the cell's PlatformRemote, nil outside the global
 // control plane mode.
 func (rt *Runtime) PlatformRemote() *PlatformRemote {
-	if rt == nil {
-		return nil
-	}
-	rt.cfg.s.mu.RLock()
-	defer rt.cfg.s.mu.RUnlock()
-	return rt.cfg.s.remote
+	return load(rt.Config(), func(s *shared) *PlatformRemote { return s.remote })
 }
 
 // SetLocalPlatform makes h, the control plane in this process, serve what
 // this cell sends the control plane: in memory, on the control plane's
 // explicit path ("/cp/..."), with the same signed markers a request through
 // the edge carries. Only the lead's cell has one.
-func (rt *Runtime) SetLocalPlatform(h http.Handler) {
-	rt.cfg.s.mu.Lock()
-	rt.cfg.s.local = h
-	rt.cfg.s.mu.Unlock()
-}
+func (rt *Runtime) SetLocalPlatform(h http.Handler) { store(rt.cfg.s, &rt.cfg.s.local, h) }
+
+// SetPlatformReader makes h, the control plane's handlers over this region's
+// copy of its database, answer what this cell would otherwise ask the lead
+// to read (see readsHere). Only a cell that does not lead has one.
+func (rt *Runtime) SetPlatformReader(h http.Handler) { store(rt.cfg.s, &rt.cfg.s.reader, h) }
 
 // Wrap routes next's requests by cell: a cell serves what is its own and
 // relays the rest, a control plane forwards what belongs to a cell.
 func (rt *Runtime) Wrap(next http.Handler) http.Handler { return wrap(rt.Config(), next) }
 
 // ForwardPersons is the control plane's forwarding alone, for requests that
-// reach the API in-process and not through Wrap (see forwardPersons).
+// reach the API in-process and not through Wrap: the MCP endpoint's tool
+// calls. A person's call about a project in a cell goes to that cell on a
+// hop that names them, as it would over HTTP; everything else, and anything
+// off the control plane, goes to next.
 func (rt *Runtime) ForwardPersons(next http.Handler) http.Handler {
-	return forwardPersons(rt.Config(), next)
+	cfg := rt.Config()
+	if !cfg.IsControlPlane() {
+		return next
+	}
+	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion(), inProcess: true}
 }
 
-// ForwardToPlatform serves a cell's function in a deployment that has not
-// set the cell up: everything goes to the control plane in the lead's
-// function.
-func (rt *Runtime) ForwardToPlatform() http.Handler { return forwardToPlatform(rt.Config()) }
-
-// CreateIn creates a project in a cell (see createIn).
-func (rt *Runtime) CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
-	return createIn(ctx, rt.Config(), cellID, request)
-}
-
-// UpdateIn sends a project update on to the project's cell (see updateIn).
-func (rt *Runtime) UpdateIn(ctx context.Context, cellID, projectID string, person Person, request any) (int, []byte, error) {
-	return updateIn(ctx, rt.Config(), cellID, projectID, person, request)
-}
-
-// AskClaim sends a claim question from this cell to the control plane (see
-// askClaim).
-func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
-	return askClaim(ctx, rt.Config(), q)
-}
+// SetAbandoner sets how a cell removes a project its control plane
+// abandoned.
+func (rt *Runtime) SetAbandoner(a Abandoner) { store(rt.cfg.s, &rt.cfg.s.abandon, a) }
 
 // Migrate creates the control plane's cell tables (see migrate).
 func (rt *Runtime) Migrate(ctx context.Context) error { return migrate(ctx, rt.Config()) }
 
-// BeforeMigrate drops what blocks the server's migrations (see beforeMigrate).
-func (rt *Runtime) BeforeMigrate(ctx context.Context) error { return beforeMigrate(ctx, rt.Config()) }
+// PlatformEpoch reads when the platform epoch was last raised, on a control
+// plane (and its read side in a region) from its own database; nil off one.
+func (rt *Runtime) PlatformEpoch() func(context.Context) (time.Time, error) {
+	if d := rt.Config().directory(); d != nil {
+		return d.EpochAt
+	}
+	return nil
+}
 
-// LogPlatformMode says at start which of the control plane's databases this
-// server reads.
-func (rt *Runtime) LogPlatformMode() { logPlatformMode(rt.Config()) }
+// store sets a field of s, which a Set method installs at start.
+func store[T any](s *shared, field *T, v T) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	*field = v
+}
 
-// StartHeartbeat makes a control plane write its heartbeat every second,
-// until ctx ends.
-func (rt *Runtime) StartHeartbeat(ctx context.Context) { startHeartbeat(ctx, rt.Config()) }
+// load reads a field of c's shared state: the zero value on a Config built
+// by hand.
+func load[T any](c Config, field func(*shared) T) T {
+	if c.s == nil {
+		var zero T
+		return zero
+	}
+	c.s.mu.RLock()
+	defer c.s.mu.RUnlock()
+	return field(c.s)
+}
 
 func (c Config) directory() *Directory {
 	if c.s == nil {
@@ -173,29 +178,18 @@ func (c Config) platform() *Platform {
 }
 
 func (c Config) claimAnswerer() ClaimAnswerer {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.claims
+	return load(c, func(s *shared) ClaimAnswerer { return s.claims })
 }
 
-func (c Config) personOf() PersonOf {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.personOf
+func (c Config) personOf() PersonOf { return load(c, func(s *shared) PersonOf { return s.personOf }) }
+
+// platformReader is the control plane's read side in this process, nil
+// without one.
+func (c Config) platformReader() http.Handler {
+	return load(c, func(s *shared) http.Handler { return s.reader })
 }
 
 // localPlatform is the control plane in this process, nil without one.
 func (c Config) localPlatform() http.Handler {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.local
+	return load(c, func(s *shared) http.Handler { return s.local })
 }

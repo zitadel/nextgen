@@ -179,7 +179,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 		cookie := platformSessionCookie(t, claimerID).Value
 		base := harness.APIBaseURL(t)
 
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/projects/"+harness.EnsurePlatformProject(t).ID+"/teams/"+claimerTeamID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/platform/teams/"+claimerTeamID, nil)
 		require.NoError(t, err)
 		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
 
@@ -226,8 +226,8 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	t.Run("cannot read its own team without a grant", func(t *testing.T) {
 		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(strangerTeamID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetTeamErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.GetTeamErrorResponseStatusCode)
+		require.IsType(t, &api.GetTeamErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.GetTeamErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, 403, denied.StatusCode)
 		assert.True(t, denied.Response.IsTeamPermissionDenied(), helpers.MustMarshal(t, resp))
 	})

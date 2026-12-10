@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { getPlatformProjectId } from "@/runtime/runtime";
+
 import { TEST_PROJECT_ID } from "./project-scope.fixture";
 
 /**
@@ -79,4 +81,40 @@ const shellHandlers = [
   http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
 ];
 
-export const server = setupServer(...shellHandlers);
+/**
+ * The /platform paths written by hand, which no project path serves (the
+ * server's `platformOwnPaths`): the rest of `/platform` is the platform
+ * project's.
+ */
+const PLATFORM_OWN_PATHS = [
+  /^\/me\/projects$/,
+  /^\/me\/personal_access_tokens(\/[^/]+)?$/,
+  /^\/residencies$/,
+  /^\/search$/,
+  /^\/invitations\/(lookup|accept|reject)$/,
+];
+
+/**
+ * The platform's paths (`/platform`, `/platform/users`, `/platform/me/...`,
+ * `/platform/branding`), which the console calls for the platform project,
+ * answered by the platform project's handlers, as the server answers them: a
+ * spec mocks a project's users or branding once, whichever project it opens
+ * under.
+ */
+const platformPaths = http.all(/\/api\/v1\/platform(\/[^?]*)?(\?.*)?$/, async ({ request }) => {
+  const url = new URL(request.url);
+  const platform = getPlatformProjectId();
+  const below = url.pathname.replace(/^.*\/api\/v1\/platform/, "");
+  if (!platform || PLATFORM_OWN_PATHS.some((own) => own.test(below))) {
+    return undefined;
+  }
+  const tail = below === "/me" || below.startsWith("/me/") ? `/users${below}` : below;
+  url.pathname = url.pathname.replace(
+    /\/api\/v1\/platform.*$/,
+    `/api/v1/projects/${platform}${tail}`,
+  );
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+  return fetch(url, { method: request.method, headers: request.headers, body });
+});
+
+export const server = setupServer(...shellHandlers, platformPaths);

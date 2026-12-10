@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestControlPlaneForwardsAnInProcessPersonCall: what the MCP endpoint
@@ -67,7 +70,7 @@ func TestControlPlaneForwardsAnInProcessPersonCall(t *testing.T) {
 // cells serves its in-process calls itself.
 func TestForwardPersonsOffTheControlPlaneIsNext(t *testing.T) {
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-	if _, ok := forwardPersons(Config{Self: "eu1"}, next).(*controlPlane); ok {
+	if _, ok := New(Config{Self: "eu1"}).ForwardPersons(next).(*controlPlane); ok {
 		t.Fatal("ForwardPersons wrapped off the control plane")
 	}
 }
@@ -79,7 +82,7 @@ func TestForwardPersonsOffTheControlPlaneIsNext(t *testing.T) {
 func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 	var gotPath, gotRelayed string
 	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotRelayed = r.URL.Path, r.Header.Get(RelayedHeader)
+		gotPath, gotRelayed = r.URL.Path, r.Header.Get(relayedHeader)
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(cellSrv.Close)
@@ -95,9 +98,9 @@ func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 		})}
 
 	// A cell project the relaying cell's copy did not have yet.
-	relayed := Config{Secret: []byte("hop-secret")}.signRelayed(ControlPlanePath, time.Now())
+	relayed := Config{Secret: []byte("hop-secret")}.signRelayed(controlPlanePath, time.Now())
 	req := httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_eu/jwks", nil)
-	req.Header.Set(RelayedHeader, relayed)
+	req.Header.Set(relayedHeader, relayed)
 	rec := httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || gotPath != "/eu1/oauth/proj_eu/jwks" || gotRelayed == "" {
@@ -106,7 +109,7 @@ func TestControlPlaneTakesWhatACellRelaysOnItsPath(t *testing.T) {
 
 	// The platform's own login is the control plane's.
 	req = httptest.NewRequest(http.MethodGet, "/cp/oauth/proj_platform/jwks", nil)
-	req.Header.Set(RelayedHeader, relayed)
+	req.Header.Set(relayedHeader, relayed)
 	rec = httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTeapot || localPath != "/oauth/proj_platform/jwks" {
@@ -140,7 +143,7 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/cp/api/v1/users/usr_1", nil)
 		req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
 		if relayed {
-			req.Header.Set(RelayedHeader, Config{Secret: []byte("hop-secret")}.signRelayed(ControlPlanePath, time.Now()))
+			req.Header.Set(relayedHeader, Config{Secret: []byte("hop-secret")}.signRelayed(controlPlanePath, time.Now()))
 		}
 		rec := httptest.NewRecorder()
 		cp.ServeHTTP(rec, req)
@@ -212,7 +215,8 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("forward: code %d", rec.Code)
 	}
-	hop, err := eu1.VerifyHop(strings.TrimPrefix(got.auth, "Bearer "))
+	bearer := strings.TrimPrefix(got.auth, "Bearer ")
+	hop, err := eu1.VerifyHop(bearer)
 	if err != nil {
 		t.Fatalf("hop: %v", err)
 	}
@@ -220,9 +224,12 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	serve := func(method, target, body string) int {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
 		rec := httptest.NewRecorder()
-		r, ok := admitHop(rec, r, hop)
+		r, ok := admitHop(rec, r, bearer, hop)
 		if !ok {
 			return rec.Code
+		}
+		if AdmittedHop(r.Context()) != bearer {
+			t.Fatal("an admitted hop is not marked for the API")
 		}
 		if b, _ := io.ReadAll(r.Body); string(b) != body {
 			t.Fatalf("the body did not survive the check: %q", b)
@@ -245,10 +252,49 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	}
 }
 
-// TestUpdateInSendsThePersonsPatchOnAHop: a person's project update on the
+// TestAHopBindsThePathAsTheAPIRoutesIt: a hop the control plane signed for
+// a path with an escaped slash is not admitted for the path with a slash,
+// which the API routes elsewhere; an escaped unreserved character, which the
+// API reads as the character, binds as that character.
+func TestAHopBindsThePathAsTheAPIRoutesIt(t *testing.T) {
+	eu1 := Config{Self: "eu1", Secret: []byte("hop-secret")}
+	var gotPath, gotAuth string
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotAuth = strings.TrimPrefix(r.URL.EscapedPath(), "/eu1"), r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(cellSrv.Close)
+	dir := &Directory{}
+	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: time.Now().Add(time.Hour)})
+	cp := &controlPlane{cfg: Config{Secret: eu1.Secret, Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
+		next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })}
+	cp.cfg = withPersonOf(cp.cfg, func(*http.Request) (Person, bool, error) {
+		return Person{User: "usr_1", Home: "proj_platform"}, true, nil
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_eu/variables/a%2Fb", nil)
+	req.Header.Set("Authorization", "Bearer person-token")
+	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "/api/v1/projects/proj_eu/variables/a%2Fb", gotPath)
+	bearer := strings.TrimPrefix(gotAuth, "Bearer ")
+	hop, err := eu1.VerifyHop(bearer)
+	require.NoError(t, err)
+
+	for target, want := range map[string]bool{
+		"/api/v1/projects/proj_eu/variables/a%2Fb":   true,
+		"/api/v1/projects/proj_eu/variables/%61%2Fb": true,
+		"/api/v1/projects/proj_eu/variables/a/b":     false,
+	} {
+		_, ok := admitHop(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil), bearer, hop)
+		assert.Equal(t, want, ok, target)
+	}
+}
+
+// TestHopInSendsThePersonsPatchOnAHop: a person's project update on the
 // control plane reaches the project's cell as a hop bound to that one PATCH,
 // so the cell's admitHop takes it and nothing else.
-func TestUpdateInSendsThePersonsPatchOnAHop(t *testing.T) {
+func TestHopInSendsThePersonsPatchOnAHop(t *testing.T) {
 	var gotPath, gotAuth, gotBody string
 	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -260,9 +306,9 @@ func TestUpdateInSendsThePersonsPatchOnAHop(t *testing.T) {
 	cfg := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}
 	person := Person{User: "usr_1", Home: "proj_platform"}
 
-	status, body, err := updateIn(t.Context(), cfg, "eu1", "proj_eu", person, map[string]string{"name": "Renamed"})
+	status, body, err := (&Runtime{cfg: cfg}).HopIn(t.Context(), "eu1", "proj_eu", person, http.MethodPatch, map[string]string{"name": "Renamed"})
 	if err != nil || status != http.StatusOK || string(body) != `{"id":"proj_eu"}` {
-		t.Fatalf("updateIn = %d %q %v", status, body, err)
+		t.Fatalf("HopIn = %d %q %v", status, body, err)
 	}
 	if gotPath != "/eu1/api/v1/projects/proj_eu" || gotBody != `{"name":"Renamed"}` {
 		t.Fatalf("cell saw %q %q", gotPath, gotBody)

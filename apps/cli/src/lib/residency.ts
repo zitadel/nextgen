@@ -1,7 +1,10 @@
-import { nearestResidency, ResidencyService, type ZitadelClient } from "@/lib/backend";
+import { ResidencyService, type ZitadelClient } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { Questions } from "@/lib/ui/questions";
+
+/** The page that says what a residency covers, and that platform data is not part of it. */
+const RESIDENCY_DOCS = "https://preview.zitadel.com/docs/concepts/data-residency";
 
 /**
  * What choosing a project's residency takes.
@@ -26,8 +29,10 @@ export type ResidencyChoice = Readonly<{
  * Zitadel Cloud asks for one (`eu`, `us`) and places the project in one of
  * its cells; a self-hosted or local server offers none and keeps the project
  * where it runs, so nothing is asked. `--residency` answers the question;
- * without it a person is asked, with the residency nearest this machine's
- * time zone preselected, and a run with nobody to ask is refused with the
+ * without it a person is asked, with nothing preselected: where a project's
+ * data is kept is a legal choice that cannot be changed later, so it is never
+ * defaulted from the machine's time zone, which says where the machine is, not
+ * where the data must live. A run with nobody to ask is refused with the
  * values to pass, never guessed.
  *
  * @param choice - The server, the flag and who to ask.
@@ -68,17 +73,16 @@ export async function chooseResidency(choice: ResidencyChoice): Promise<string |
       "E_VALIDATION",
       `${where} needs to know where to keep the project's data`,
       {
-        hint: `${retry} with --residency set to one of: ${ids.join(", ")}. It cannot be changed later.`,
+        hint: `${retry} with --residency set to one of: ${ids.join(", ")}. It cannot be changed later; ${RESIDENCY_DOCS} says what each covers.`,
         details: { residencies: ids, server },
       },
     );
   }
   return ask.select({
     name: "residency",
-    message: "Where should the project's data be kept? It cannot be changed later.",
+    message: `Where should the project's data be kept? It cannot be changed later (${RESIDENCY_DOCS}).`,
     options: offered.residencies.map((residency) => {
       return { value: residency.id, label: `${residency.name} (${residency.id})` };
     }),
-    initialValue: nearestResidency(ids),
   });
 }

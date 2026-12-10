@@ -89,7 +89,7 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 }
 
 // EnsureUserCreatePolicy is the sign-up gate the server wires: the embedded
-// policy catalog and the project's user.create instance, resolved through the
+// policy catalog and the project's sign_up instance, resolved through the
 // policy service.
 func (h *Harness) EnsureUserCreatePolicy(t testing.TB) *service.UserCreatePolicy {
 	t.Helper()

@@ -141,17 +141,3 @@ export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessToke
 export function useMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
   return bindResource("useMyTeams", "myTeams", options);
 }
-
-/**
- * Reads the projects the signed-in user can access for an app's own UI.
- *
- * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * the shared `listMyProjects` store. The first component that uses it asks the server, and every
- * component on the page shares that one read, so several components cause one request.
- *
- * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
- */
-export function useMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
-  return bindResource("useMyProjects", "myProjects", options);
-}

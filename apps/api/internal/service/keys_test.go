@@ -883,6 +883,9 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 			key.ID = id
 			keys = append(keys, key)
 		}
+		// The second was stored before D95: its public half comes from its
+		// unsealed seed, the first's from the row.
+		keys[1].PublicJWK = ""
 		// The project's keys of the purpose, every one but the removed.
 		statements.EXPECT().ListSigningKeys(gomock.Any(), database.And(
 			database.Equal(database.Col(domain.SigningKeyFieldProjectID), "proj-1"),
@@ -925,6 +928,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 			require.NoError(t, err)
 			key.ID = k.id
 			key.CreatedAt = created.Add(-k.age)
+			key.PublicJWK = "" // stored before D95: unsealed
 			keys = append(keys, key)
 		}
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return(keys, nil)
@@ -960,6 +964,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
 		require.NoError(t, err)
 		key.ID = "sig_key_active"
+		key.PublicJWK = "" // stored before D95: unsealed
 		// One read of the keys and of their KEK, for both calls.
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil).Times(1)
 		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
@@ -990,6 +995,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		require.NoError(t, err)
 		key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
 		require.NoError(t, err)
+		key.PublicJWK = "" // stored before D95: unsealed
 
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil)
 		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
@@ -997,4 +1003,58 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		_, err = svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		assert.True(t, domain.IsServerFault(err))
 	})
+
+	t.Run("a key with its public half stored is read without a master key", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, masterKey := newMockedKeyService(t)
+		kek := newActiveKEK(t, "proj-1", masterKey)
+		kekCrypter, err := kek.Crypter(masterKey)
+		require.NoError(t, err)
+		key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+		require.NoError(t, err)
+		key.ID = "sig_key_active"
+		// No GetEncryptionKey: nothing is unsealed, as on a cell (D95).
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil)
+
+		public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		require.NoError(t, err)
+		require.Len(t, public, 1)
+		signer, err := key.Signer(kekCrypter, nil)
+		require.NoError(t, err)
+		jws, err := signer.Sign([]byte("payload"))
+		require.NoError(t, err)
+		_, err = jws.Verify(public[0])
+		assert.NoError(t, err)
+	})
+}
+
+// FillPublicSigningKeys stores the public half of each key stored before
+// D95, and touches no key that has it.
+func TestKeyService_FillPublicSigningKeys(t *testing.T) {
+	t.Parallel()
+	svc, statements, masterKey := newMockedKeyService(t)
+	kek := newActiveKEK(t, "proj-1", masterKey)
+	kekCrypter, err := kek.Crypter(masterKey)
+	require.NoError(t, err)
+
+	stored, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+	require.NoError(t, err)
+	stored.ID = "sig_key_stored"
+	old, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+	require.NoError(t, err)
+	old.ID = "sig_key_old"
+	want := old.PublicJWK
+	old.PublicJWK = ""
+
+	statements.EXPECT().ListSigningKeys(gomock.Any(),
+		database.Not(database.Equal(database.Col(domain.SigningKeyFieldState), domain.KeyStateRemoved))).
+		Return([]*domain.SigningKey{stored, old}, nil)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
+	statements.EXPECT().FillSigningKeyPublicKey(gomock.Any(), "proj-1", "sig_key_old", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _, public string) error {
+			assert.JSONEq(t, want, public)
+			return nil
+		})
+
+	require.NoError(t, svc.FillPublicSigningKeys(t.Context()))
 }

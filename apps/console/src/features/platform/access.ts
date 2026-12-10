@@ -2,6 +2,7 @@ import { ApiError } from "@zitadel/api/runtime/fetch";
 import { useEffect, useState } from "react";
 
 import { api } from "@/api/zitadel";
+import { listMyProjectsWithPlatform } from "@/features/projects/my-projects";
 import { sessionCached, sessionKept } from "@/lib/session-cache";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
@@ -23,25 +24,36 @@ const lastAnswer = sessionKept((): { value: string | null | undefined } => ({ va
  * in it, is not that: the server answers it, from the person's grants, by
  * reading the project. Each screen's own reads then decide what it shows.
  *
- * Until effective permissions are exposed (ADR 0004 §5), the read is the
- * project itself, `GET /projects/{id}`: refused (403, 404) for anyone who
- * cannot act on it.
+ * Until effective permissions are exposed (ADR 0004 §5), the answer is the
+ * person's own list of projects (`GET /platform/me/projects`), which the
+ * landing reads anyway: it names the platform project exactly when they hold
+ * a role there or are an operator. Only when that list runs past one page and
+ * does not name it is the project itself read, `GET /platform`, refused (403,
+ * 404) for anyone who cannot act on it. A customer is never sent that read,
+ * which can only be refused.
  */
 export const readPlatformAccess = sessionCached(async (): Promise<string | undefined> => {
   const id = getPlatformProjectId();
   if (!id) return undefined;
+  const page = await listMyProjectsWithPlatform().catch(() => undefined);
+  if (page?.projects.some((project) => project.id === id)) return remember(id);
+  if (page && !page.next_page_token) return remember(undefined);
   try {
     await api.getProject(id);
-    lastAnswer().value = id;
-    return id;
+    return remember(id);
   } catch (cause) {
     if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) {
-      lastAnswer().value = null;
-      return undefined;
+      return remember(undefined);
     }
     throw cause;
   }
 }, 60_000);
+
+/** Keeps `id` as {@link readPlatformAccess}'s last answer and returns it. */
+function remember(id: string | undefined): string | undefined {
+  lastAnswer().value = id ?? null;
+  return id;
+}
 
 /**
  * The reserved platform project's id when the person may act on it, for the

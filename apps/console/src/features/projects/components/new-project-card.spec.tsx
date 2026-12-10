@@ -34,18 +34,19 @@ describe("NewProjectCard", () => {
     expect(screen.getByText(/setup/).textContent).not.toContain("--residency");
   });
 
-  it("names the residency the person picks where the server needs one", async () => {
-    server.use(
-      http.get("*/api/v1/platform/residencies", () =>
-        HttpResponse.json({
-          residencies: [
-            { id: "eu", name: "Europe (EU + UK)", jurisdiction: "EU" },
-            { id: "us", name: "United States", jurisdiction: "US" },
-          ],
-          required: true,
-        }),
-      ),
+  const offering = (...ids: Array<"eu" | "us">) =>
+    http.get("*/api/v1/platform/residencies", () =>
+      HttpResponse.json({
+        residencies: [
+          { id: "eu", name: "European Union", jurisdiction: "EU" },
+          { id: "us", name: "United States", jurisdiction: "US" },
+        ].filter(({ id }) => ids.includes(id as "eu" | "us")),
+        required: true,
+      }),
     );
+
+  it("names the residency the person picks where the server needs one", async () => {
+    server.use(offering("eu", "us"));
     const user = userEvent.setup();
     render(<NewProjectCard />);
 
@@ -54,5 +55,27 @@ describe("NewProjectCard", () => {
     await user.click(await screen.findByRole("option", { name: "United States" }));
 
     expect(screen.getByText(/setup/).textContent).toMatch(/ --residency us$/);
+  });
+
+  // The choice cannot be changed later, and where the browser is says little
+  // about where the project's users are: nothing is chosen for the person.
+  it("offers no command until the person has picked a residency", async () => {
+    server.use(offering("eu", "us"));
+    render(<NewProjectCard />);
+
+    await screen.findByText("Data residency");
+    expect(screen.getByText("Choose a data residency to get the command.")).toBeInTheDocument();
+    expect(screen.queryByText(/ setup /)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Copy the setup command" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("names the only residency without asking", async () => {
+    server.use(offering("eu"));
+    render(<NewProjectCard />);
+
+    await screen.findByText("Data residency");
+    expect(screen.getByText(/setup/).textContent).toMatch(/ --residency eu$/);
   });
 });

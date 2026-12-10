@@ -317,7 +317,7 @@ function hostileInvitation(id: string, metadata: { name: string } | null): Recor
     id,
     project_id: "proj_1",
     type: "project_member",
-    project_member: { relation: "viewer" },
+    project_member: { role: "viewer" },
     metadata,
     status: "pending",
     created_by: null,
@@ -467,8 +467,8 @@ export function usePlatformMock(): PlatformMock {
       const isSignupPolicy = (policy: unknown) =>
         typeof policy === "object" &&
         policy !== null &&
-        "operation" in policy &&
-        policy.operation === "user.create";
+        "policy" in policy &&
+        policy.policy === "sign_up";
       // A handler that answers nothing leaves the request to the platform's own.
       server.use(
         http.post("*/projects/:project_id/policies/evaluate", async ({ request }) => {

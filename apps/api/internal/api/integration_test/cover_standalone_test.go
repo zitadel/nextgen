@@ -56,10 +56,10 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	homeClient, outsiderClient := clientOf(home), clientOf(outsider)
 
 	userID := h.CreateUserWithTeam(t, home.ID)
-	granted, err := outsiderClient.CreateGrant(t.Context(), userIDGrant(userID, api.CreateGrantRequestRelationAdmin),
-		api.CreateGrantParams{ProjectID: api.ProjectID(outsider.ID)})
+	granted, err := outsiderClient.CreateRoleAssignment(t.Context(), userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin),
+		api.CreateRoleAssignmentParams{ProjectID: api.ProjectID(outsider.ID)})
 	require.NoError(t, err)
-	_, ok := granted.(*api.Grant)
+	_, ok := granted.(*api.RoleAssignment)
 	require.True(t, ok, "the outsider grants its own project's admin to the home project's user: %s", helpers.MustMarshal(t, granted))
 
 	patch := &api.PatchUserRequest{}
@@ -74,7 +74,7 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	set, err := homeClient.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
 		api.SetUserPasswordParams{UserID: api.UserID(userID)})
 	require.NoError(t, err)
-	if answered, ok := set.(*api.SetUserPasswordErrorResponseStatusCode); ok {
+	if answered, ok := set.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders); ok {
 		// The project has no deployment, so the password policy is not
 		// found: what this pins is that no permission check refused it.
 		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, "the home project resets its user's password: %s", helpers.MustMarshal(t, set))

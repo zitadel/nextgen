@@ -58,8 +58,9 @@ type Token struct {
 	SAMLSessionID *string
 	// Name, SecretHash and ClientID are a [TokenTypePersonalAccessToken]'s:
 	// what its owner called it, the hash of its secret (ADR 095 §4), and the
-	// client of the token that created it. They are stored with the record
-	// and never sealed into a token.
+	// client of the token that created it. A [TokenTypeSessionToken] keeps
+	// the hash of its secret too (D95). They are stored with the record and
+	// never sealed into a token.
 	Name       string `json:"-"`
 	SecretHash string `json:"-"`
 	ClientID   string `json:"-"`
@@ -150,9 +151,9 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 }
 
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
-	// A cell-issued secret carries its cell and project in plain text before
-	// the JWE; the JWE alone is the credential, and the project in
-	// front must be the one it names.
+	// A cell-issued secret carries its project in plain text before the JWE;
+	// the JWE alone is the credential, and the project in front must be the
+	// one it names.
 	cellSecret, _ := SplitCellSecret(token)
 	token = cellSecret.JWE
 	header, err := DecodeStoredKeyJWEHeader(token)

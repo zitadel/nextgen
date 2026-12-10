@@ -7,6 +7,7 @@ import { loadProjectOverview } from "@/features/overview/api";
 import { ProductionCard } from "@/features/overview/components/production-card";
 import { RecentActivityCard } from "@/features/overview/components/recent-activity-card";
 import { primaryHost } from "@/features/projects/model";
+import { useResidencyName } from "@/features/projects/residencies";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { formatDate } from "@/lib/date";
 
@@ -17,10 +18,9 @@ import { formatDate } from "@/lib/date";
  * the screen it summarizes: what the primary origins serve now (Deployments)
  * and the newest audit events (Events).
  *
- * It holds no figures. An earlier overview design was stat cards (totals and
- * their trends), and nothing can compute them: the API's lists return pages,
- * with no count or aggregate behind them (D5). Every block here is a read a
- * screen already makes, cut short.
+ * It holds no figures: the API's lists return pages, with no count or
+ * aggregate behind them (D5). Every block here is a read a screen already
+ * makes, cut short.
  *
  * `/` is where sign-in, `zitadel console`, the logo of a project and the claim
  * flow's "Open the console" land, and where choosing a project goes when no
@@ -42,6 +42,7 @@ export const Route = createFileRoute("/_authed/")({
 
 function OverviewScreen() {
   const { project, live, activity } = Route.useLoaderData();
+  const residencyName = useResidencyName();
 
   return (
     <Page>
@@ -53,6 +54,11 @@ function OverviewScreen() {
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
           { label: "Created", value: formatDate(project.created_at) },
+          // Where the project's data is kept, as its Settings header says it,
+          // on a server that offers a choice (Zitadel Cloud).
+          ...(project.residency
+            ? [{ label: "Data residency", value: residencyName(project.residency) ?? "" }]
+            : []),
         ]}
       />
 

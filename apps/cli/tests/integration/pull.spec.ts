@@ -26,13 +26,13 @@ const PINNED = [
 ];
 
 const SKIPPED = [
-  { kind: "policy", handle: "auth.factor.password.set" },
-  { kind: "policy", handle: "user.create" },
+  { kind: "policy", handle: "password" },
+  { kind: "policy", handle: "sign_up" },
 ];
 
 const SKIPPED_WARNINGS = [
-  'The release pins policy "auth.factor.password.set", which pull cannot rebuild locally yet; reconcile it by hand.',
-  'The release pins policy "user.create", which pull cannot rebuild locally yet; reconcile it by hand.',
+  'The release pins policy "password", which pull cannot rebuild locally yet; reconcile it by hand.',
+  'The release pins policy "sign_up", which pull cannot rebuild locally yet; reconcile it by hand.',
 ];
 
 describe("pull", () => {

@@ -205,11 +205,11 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 	}
 
 	for i, item := range req.Bundle.Policies {
-		operation, config, err := fromAPIPublishPolicy(item)
+		name, config, err := fromAPIPublishPolicy(item)
 		if err != nil {
 			return input, err
 		}
-		input.Policies = append(input.Policies, service.BuildPolicy{Index: i, Operation: operation, Config: config})
+		input.Policies = append(input.Policies, service.BuildPolicy{Index: i, Name: name, Config: config})
 	}
 
 	if branding, ok := req.Bundle.Branding.Get(); ok {

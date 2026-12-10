@@ -286,12 +286,12 @@ var eventsAccess = resourceAccess{
 	denied:    domain.ErrEventPermissionDenied,
 }
 
-// grantAccess gates create/get/query/revoke. Grants are not in resource_scope_index;
+// roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
 // every op takes project_id from the query (same as events).
-var grantAccess = resourceAccess{
-	readMiss:  domain.ErrGrantNotFound,
-	writeMiss: domain.ErrGrantNotFound,
-	denied:    domain.ErrGrantPermissionDenied,
+var roleAssignmentAccess = resourceAccess{
+	readMiss:  domain.ErrRoleAssignmentNotFound,
+	writeMiss: domain.ErrRoleAssignmentNotFound,
+	denied:    domain.ErrRoleAssignmentPermissionDenied,
 }
 
 // invitationAccess gates invitation admin ops. Invitations are not in
@@ -309,23 +309,19 @@ var projectAccess = resourceAccess{
 	denied:    domain.ErrProjectPermissionDenied,
 }
 
-// resourceAccessStmts is the statement surface requireResourceAccess needs.
+// resourceAccessStmts is the statement surface requireResourceAccessAmong needs.
 type resourceAccessStmts interface {
 	service.AuthzResolverStatements
 	service.ResourceScopeStatements
 }
 
-// requireResourceAccess resolves path.id via resource_scope_index (project-scoped
-// when the credential carries project_id), then runs the project-scoped Check.
-// RSI miss on read/write → resource 404; on delete → errResourceGone for
-// operators (handlers map to 204), else readMiss. Returns project_id for DAL calls.
-func (h *Handler) requireResourceAccess(ctx context.Context, resourceID string, res resourceAccess, op accessOp) (projectID string, err error) {
-	return h.requireResourceAccessInProject(ctx, "", resourceID, res, op)
-}
-
-// requireResourceAccessInProject is requireResourceAccess for ids that are unique only
-// within a project (schemas): projectHint, when set, names the project to
-// resolve the id in instead of the credential's own. A schema id under one of
+// requireResourceAccessInProject resolves path.id via resource_scope_index
+// (project-scoped when the credential carries project_id), then runs the
+// project-scoped Check. RSI miss on read/write → resource 404; on delete →
+// errResourceGone for operators (handlers map to 204), else readMiss. Returns
+// project_id for DAL calls. projectHint, when set, names the project to
+// resolve the id in instead of the credential's own (schema ids are unique
+// only within a project). A schema id under one of
 // the built-in bases is looked up under every base the namespace knows,
 // because the index holds the row's own spelling only.
 func (h *Handler) requireResourceAccessInProject(ctx context.Context, projectHint, resourceID string, res resourceAccess, op accessOp) (projectID string, err error) {
@@ -390,12 +386,8 @@ func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, project
 	return stmts.GetResourceScope(ctx, resourceID)
 }
 
-func requireResourceAccess(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess, op accessOp) (string, error) {
-	return requireResourceAccessAmong(ctx, stmts, projectHint, []string{resourceID}, res, op)
-}
-
-// requireResourceAccessAmong is requireResourceAccess for a resource that may
-// be indexed under any of several ids (a built-in schema's `$id` under each
+// requireResourceAccessAmong checks access to a resource that may be indexed
+// under any of several ids (a built-in schema's `$id` under each
 // of its bases): the first id with an index row is the resource; the first
 // id names it in a miss.
 func requireResourceAccessAmong(ctx context.Context, stmts resourceAccessStmts, projectHint string, ids []string, res resourceAccess, op accessOp) (string, error) {
@@ -768,7 +760,7 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 var expandScopes = map[string]string{
 	"deployment-expand/release":          "release.read",
 	"flow-definition-expand/user_schema": "schema.read",
-	"grant-expand/principal":             "user.read",
+	"role-assignment-expand/principal":   "user.read",
 	"invitation-expand/inviter":          "user.read",
 	"schema-expand/in_use":               "user.read",
 	"user-expand/lifecycle_owner_team":   "team.read",
@@ -950,26 +942,6 @@ func mapAuthzDecisionAfterRSI(dec resolver.Decision, res resourceAccess) error {
 	default:
 		return res.readMiss()
 	}
-}
-
-// withAuthzListFilter attaches the EXISTS list predicate using the same
-// CheckParams builder as resolver.Check (including ConstraintTeamID).
-func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, kind domain.ResourceKind, op accessOp) (context.Context, error) {
-	params, err := authzListFilterParams(ctx, r, stmts, projectID, op)
-	if err != nil {
-		return ctx, err
-	}
-	// On a cell the person's grants are the control plane's: the filter
-	// narrows by the scopes it names instead of the local grant tables.
-	scopes, err := resolver.ListFilterScopes(ctx, params)
-	if err != nil {
-		return ctx, domain.ErrInternal(err).WithMessage("authz grant scopes lookup failed")
-	}
-	return service.WithAuthzListFilter(ctx, service.AuthzListFilter{
-		AuthzCheckParams: params,
-		ResourceKind:     kind,
-		Scopes:           scopes,
-	}), nil
 }
 
 // authzListFilterParams are the check parameters a list filter narrows a

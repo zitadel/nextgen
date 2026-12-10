@@ -45,7 +45,11 @@ describe("selfReadArguments", () => {
   });
 
   it("sends a platform read's options as its query, without a project", () => {
-    expect(selfReadArguments("listMyProjects", { limit: 2 }, "proj_a")).toEqual([{ limit: 2 }]);
-    expect(selfReadArguments("listMyProjects", undefined, "proj_a")).toEqual([undefined]);
+    expect(selfReadArguments("listMyPersonalAccessTokens", { limit: 2 }, "proj_a")).toEqual([
+      { limit: 2 },
+    ]);
+    expect(selfReadArguments("listMyPersonalAccessTokens", undefined, "proj_a")).toEqual([
+      undefined,
+    ]);
   });
 });

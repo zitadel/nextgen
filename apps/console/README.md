@@ -48,7 +48,7 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Project settings** (`/project`).
 - **Projects** (`/projects`), the root's home, and beside it the platform
   project's screens for someone who can act on it (D42): the project screens
-  above, with that project selected.
+  above, with that project selected, at `/platform/...` (D93).
 - **Settings** (`/settings`): the platform project's General and Members for
   someone who can act on it, then what the hosted cloud adds (Billing,
   Support, Email).

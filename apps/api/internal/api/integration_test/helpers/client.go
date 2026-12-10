@@ -5,6 +5,7 @@ package helpers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -68,7 +69,9 @@ func NewApiClient(
 	origin string,
 ) (*ApiClient, error) {
 	securitySource := &FakeSecuritySource{}
-	c, err := api.New(origin, securitySource,
+	// NewClient, not New: New refuses a path with an empty ID before it is
+	// sent, and browserTransport fills an empty {project_id} from SetProject.
+	c, err := api.NewClient(api.BaseURL(origin), securitySource,
 		//egress:allow integration-test client talking to the server under test
 		api.WithClient(&http.Client{Transport: browserTransport{source: securitySource}}))
 	if err != nil {
@@ -118,6 +121,15 @@ func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		req.URL.Path = strings.Replace(req.URL.Path, "/projects//", "/projects/"+c.source.Project+"/", 1)
 		if req.URL.RawPath != "" {
 			req.URL.RawPath = strings.Replace(req.URL.RawPath, "/projects//", "/projects/"+c.source.Project+"/", 1)
+		}
+	}
+	// A call for the platform goes to its /platform path, as the console
+	// and the CLI send it: the platform is not a project path.
+	if use, ok := PlatformPath(req.URL.EscapedPath()); ok {
+		req = req.Clone(req.Context())
+		req.URL.Path, req.URL.RawPath = use, ""
+		if unescaped, err := url.PathUnescape(use); err == nil && unescaped != use {
+			req.URL.Path, req.URL.RawPath = unescaped, use
 		}
 	}
 	switch req.Method {

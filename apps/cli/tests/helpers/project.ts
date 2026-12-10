@@ -154,17 +154,17 @@ export interface RegisteredIdp {
 
 export interface PublishedPolicy {
   readonly id: string;
-  readonly operation: string;
+  readonly policy: string;
   readonly revision_id: string;
   readonly config: Readonly<Record<string, number | string>>;
 }
 
 /** The operation the password policy guards, and its file's name. */
-export const PASSWORD_POLICY = "auth.factor.password.set";
+export const PASSWORD_POLICY = "password";
 
 /** The sign-up policy `setup` publishes beside it: the default, the built-in proof of work. */
 export const DEFAULT_SIGNUP_POLICY = {
-  operation: "user.create",
+  policy: "sign_up",
   config: { challenge: "zitadel_pow" },
 };
 
@@ -1308,7 +1308,7 @@ export class ScaffoldedApp {
    * @returns The invitation's id.
    */
   async invite(): Promise<string> {
-    const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
+    const result = await this.cli(["invitation", "create", "--role", "viewer", "--json"]);
     expect(result, "invitation create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
@@ -2245,7 +2245,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       this.policyFile(name),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
     );
   }
 
@@ -2253,8 +2253,8 @@ export class ScaffoldedApp {
   async writeSignupPolicy(config: Record<string, string>): Promise<void> {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
-      this.policyFile(DEFAULT_SIGNUP_POLICY.operation),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: DEFAULT_SIGNUP_POLICY.operation, config }, null, 2)}\n`,
+      this.policyFile(DEFAULT_SIGNUP_POLICY.policy),
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: DEFAULT_SIGNUP_POLICY.policy, config }, null, 2)}\n`,
     );
   }
 
@@ -2263,7 +2263,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
-      `${JSON.stringify({ $schema: "../meta/policy-test.json", operation: PASSWORD_POLICY, cases }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
     );
   }
 

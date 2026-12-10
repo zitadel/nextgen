@@ -70,6 +70,42 @@ describe("SessionCsrf.fetch header", () => {
     expect(sent).toEqual([null]);
   });
 
+  // The session starts the token read and does not wait for it; a write sent
+  // meanwhile must not go out bare, be refused and be sent a second time.
+  it("holds a write until a token read under way has landed", async () => {
+    const sent = answering(API);
+    const { csrf, counted } = sessionCsrf(undefined);
+    let land: (() => void) | undefined;
+    csrf.awaiting(
+      new Promise<void>((resolve) => {
+        land = () => {
+          csrf.remember("tok");
+          resolve();
+        };
+      }),
+    );
+
+    const write = csrf.fetch(`${API}/x`, { method: "POST" });
+    const read = csrf.fetch(`${API}/x`);
+    await read;
+    expect(sent).toEqual([null]);
+    land?.();
+    await write;
+
+    expect(sent).toEqual([null, "tok"]);
+    expect(counted.rechecks).toBe(0);
+  });
+
+  it("sends a write without a token when the read under way fails", async () => {
+    const sent = answering(API);
+    const { csrf } = sessionCsrf(undefined);
+    csrf.awaiting(Promise.reject(new Error("unreachable")));
+
+    await csrf.fetch(`${API}/x`, { method: "POST" });
+
+    expect(sent).toEqual([null]);
+  });
+
   it("sends the token only to the origin that issued it", async () => {
     const other = answering(OTHER);
     const { csrf } = sessionCsrf("tok");

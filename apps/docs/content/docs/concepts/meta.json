@@ -9,6 +9,7 @@
     "flows-and-schemas",
     "policies",
     "sessions-auth-attempts",
+    "data-residency",
     "databases"
   ]
 }

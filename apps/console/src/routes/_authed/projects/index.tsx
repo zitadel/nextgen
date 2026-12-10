@@ -13,29 +13,34 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_CLAMP,
+  RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceIdCell,
+  RESOURCE_ROW_LINK,
   ResourceMenuHead,
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
-import { primaryHost, residencyLabel } from "@/features/projects/model";
+import { primaryHost } from "@/features/projects/model";
+import { useResidencyName } from "@/features/projects/residencies";
 import { useSelectProjectTarget } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import { SearchField } from "@/components/search-field";
 import { searchTerm } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
-import { listProjectsPage } from "@/features/projects/my-projects";
+import { listProjectsPage, loadProjectsPage } from "@/features/projects/my-projects";
 import { FormError } from "@/components/form-error";
 import { useSearchedLoad } from "@/hooks/use-searched-load";
 
@@ -89,14 +94,11 @@ export const Route = createFileRoute("/_authed/projects/")({
   // the field being typed in stays mounted, and the screen reads a term that
   // comes after the load itself (`useSearchedLoad`).
   // `location.search` is the URL's, which `validateSearch` has not been over.
-  loader: ({ location }) => listProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
+  loader: ({ location }) => loadProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
   component: ProjectsScreen,
 });
 
 type ProjectsSearch = { next?: string; q?: string };
-
-/** The Name cell clamps at 280px and truncates, as the Users table's User cell does. */
-const NAME_CLAMP = "max-w-70";
 
 function ProjectsScreen() {
   const fromRoute = Route.useLoaderData();
@@ -130,6 +132,7 @@ function ProjectsScreen() {
   );
   const projects = [...loaded.projects, ...paging.extra];
   const showResidency = projects.some((project) => Boolean(project.residency));
+  const residencyName = useResidencyName();
 
   // Latched for the screen's lifetime: a cleared search drops `?q=` before the
   // full list is back, and the field must not unmount in between. A person
@@ -204,11 +207,11 @@ function ProjectsScreen() {
               width. */}
           <FormError message={searchError} className="mt-3" />
           {/* The rows of the last search stand, dimmed, until the next answers. */}
-          <div
+          <ResourceScrollCard
             aria-busy={searching || undefined}
-            className={cn(RESOURCE_TABLE_WRAP, RESOURCE_TABLE_TOP, searching && "opacity-60")}
+            className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
           >
-            <Table className="text-xs">
+            <Table className={RESOURCE_TABLE}>
               <TableHeader>
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
@@ -218,7 +221,7 @@ function ProjectsScreen() {
                       no such column. */}
                   {showResidency && <ResourceHeadCell>Residency</ResourceHeadCell>}
                   <ResourceHeadCell>Created</ResourceHeadCell>
-                  <ResourceMenuHead className="w-15" />
+                  <ResourceMenuHead narrow="phone" className="w-15" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>
@@ -243,13 +246,13 @@ function ProjectsScreen() {
                         {/* The mark and the host are the project switcher's: what
                             tells two projects of one name apart (D20's pattern of
                             a second line under the name). */}
-                        <TableCell className={`${RESOURCE_CELL} ${NAME_CLAMP} text-sm`}>
+                        <TableCell className={`${RESOURCE_CELL} ${RESOURCE_CLAMP} text-sm`}>
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ProjectMark projectId={project.id} className="size-6" />
                             <span className="min-w-0">
                               <Link
                                 {...selectTarget(project.id)}
-                                className="text-foreground block truncate font-medium underline-offset-2 hover:underline"
+                                className={cn(RESOURCE_ROW_LINK, "block")}
                               >
                                 {project.name}
                               </Link>
@@ -264,22 +267,22 @@ function ProjectsScreen() {
                         <ResourceIdCell id={project.id} name={project.name} />
                         {showResidency && (
                           <TableCell className={RESOURCE_CELL_MUTED}>
-                            {residencyLabel(project.residency) ?? "—"}
+                            {residencyName(project.residency) ?? "—"}
                           </TableCell>
                         )}
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>
-                        <TableCell className={`${RESOURCE_CELL} text-right`}>
+                        <ResourceMenuCell narrow="phone">
                           <RowActions projectId={project.id} name={project.name} />
-                        </TableCell>
+                        </ResourceMenuCell>
                       </ResourceRow>
                     );
                   })
                 )}
               </TableBody>
             </Table>
-          </div>
+          </ResourceScrollCard>
           <LoadMore paging={paging} />
         </>
       )}

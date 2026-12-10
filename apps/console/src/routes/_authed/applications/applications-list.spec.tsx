@@ -5,6 +5,7 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 import { projectOf } from "@/test/project-of";
 
@@ -201,5 +202,13 @@ describe("applications screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Actions for shop" }));
     const item = await screen.findByRole("menuitem", { name: "View application" });
     expect(item).toHaveAttribute("href", scopedPath("/applications/app_1"));
+  });
+
+  it("keeps the row menu at the card's right edge while the rest scrolls under it", async () => {
+    recordQueries({ applications: [application()] });
+    await renderApplications();
+
+    const trigger = await screen.findByRole("button", { name: "Actions for shop" });
+    expectPinnedMenu(screen.getByRole("columnheader", { name: "Actions" }), trigger);
   });
 });

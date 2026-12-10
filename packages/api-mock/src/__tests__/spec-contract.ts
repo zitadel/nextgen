@@ -32,8 +32,26 @@ type OpenApiDocument = {
 const SPEC_URL = new URL("../../../../apps/api/api/openapi/bundled/openapi.json", import.meta.url);
 const doc = JSON.parse(readFileSync(SPEC_URL, "utf8")) as OpenApiDocument;
 
+/**
+ * `node` without its examples. Ajv takes every `$id` in a document it adds for
+ * a schema's own, and an example that is a JSON Schema (a user schema's)
+ * carries one: the same in an operation and in its platform twin, which Ajv
+ * refuses as one id for two schemas. An example is data, never part of the
+ * contract. A property that is named `example` stays.
+ */
+function withoutExamples(node: unknown, parent = ""): unknown {
+  if (Array.isArray(node)) return node.map((item) => withoutExamples(item));
+  if (node === null || typeof node !== "object") return node;
+  const names = parent === "properties" || parent === "patternProperties" || parent === "$defs";
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([key]) => names || (key !== "example" && key !== "examples"))
+      .map(([key, value]) => [key, withoutExamples(value, key)]),
+  );
+}
+
 const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: false });
-ajv.addSchema(doc as unknown as Schema, "openapi");
+ajv.addSchema(withoutExamples(doc) as Schema, "openapi");
 
 const METHODS = ["get", "put", "post", "patch", "delete"] as const;
 

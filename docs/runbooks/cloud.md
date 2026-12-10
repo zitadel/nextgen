@@ -230,6 +230,11 @@ branch database needs no grant.
 | `CLOUD_DATABASE_POOLER` | `none` |
 | `NEXTGEN_CELLS`, `NEXTGEN_CELL_HOP_SECRET` | `eu1,us1`; the hop secret |
 
+- **What a cell reads:** a cell's credential and access checks and the
+  control plane's read side in a region both read the copy as
+  `cell_reader`, unrestricted within the schema
+  ([ADR 098](../adrs/098-cell-platform-credential-checks.md) §2).
+
 - **Heartbeat:** pg_cron beats only in `cron.database_name`, so a branch
   database gets the control plane's own beat (`source = 'app'`), which
   stops while Vercel freezes the control plane. A cell then reads the lag as
@@ -247,6 +252,11 @@ branch database needs no grant.
 
 ### One function per region
 
+This section and the next describe what the launcher does on Vercel. To run
+cells without it (the server binary, any platform), see
+[Running cells outside Vercel](cells.md); its table of `cell.*` reasons
+applies here too.
+
 `vercel.json` has one Go function per region, `cell-eu` (`fra1`) and
 `cell-us` (`iad1`), each the launcher stamped with its cell. The edge sends
 a caller to the nearer one (North and South America to `cell-us`, everyone
@@ -261,14 +271,23 @@ names the function that also runs the control plane:
   over in memory, with the same signed host, address and relay marker an
   edge hop carries. If the control plane cannot start (its database
   unreachable), the cell keeps serving its own requests, the control plane
-  is built again with backoff, and its requests get 503 meanwhile. Its build
-  migrates and seeds the control plane's database first, then the cell's.
-- **The other functions** send what is the control plane's (platform
+  is built again with backoff, and its requests get 503 meanwhile. If the
+  cell cannot start (its database unreachable), the control plane serves,
+  the cell is built again the same way, and its own projects wait up to 10 s
+  for it, then get 503 (`cell.starting`); every other region's cell does the
+  same. Its build migrates and seeds the control plane's database first, then
+  the cell's.
+- **The other functions** answer the control plane's reads themselves
+  where they can ([Platform reads in every
+  region](#platform-reads-in-every-region)) and send the rest of what is
+  the control plane's (platform
   calls, project creates, `/cp/...`) through the edge to
   `/<lead>/cp/...`, with the caller's host and address signed with the hop
   secret. Redirects go back to the caller. A request that would cross the
-  edge toward the control plane twice gets 508 (`cell.platform_loop`), the
-  sign of a lead whose function runs no control plane.
+  edge toward the control plane twice gets 508, the sign of a lead whose
+  function runs no control plane. The caller reads the API's `unavailable`;
+  `details.reason` names what happened between the servers
+  (`cell.platform_loop` here), as it does on every such error.
 - **A deployment without cells** (no `CLOUD_<LEAD>_DATABASE_URL`, the lead
   not in `NEXTGEN_CELLS`; production today): the lead's function runs the
   control plane alone, as the single server did, and the other functions
@@ -279,6 +298,60 @@ names the function that also runs the control plane:
 To move the control plane to another region, move its database's writer
 there first, then set `NEXTGEN_PLATFORM_LEAD` and redeploy. While old and new
 deployments overlap, each sends the control plane's requests to its own lead.
+
+### Platform reads in every region
+
+A function that is not the lead's and has its region's copy of the control
+plane's database (`CLOUD_<CELL>_PLATFORM_DSN`) also runs the control plane's
+read side: the control plane's handlers, built from the same configuration
+the lead renders, with the copy as their database. Nothing that writes
+starts there (no seeding, job engine, event retention, export, heartbeat or
+key migration). The rule: **a region says yes itself and asks the lead
+before it says no.**
+
+| Request for the control plane | Answered by |
+| --- | --- |
+| `GET`/`HEAD`, or a query that takes its filter in a `POST` body (the operations the spec marks `x-zitadel-read-only`, such as `queryApplications`), with a browser's session cookie or with no credential | the region, from its copy (`X-Zitadel-Platform-Read: <cell>` on the answer). A query is no write: it sets no `zitadel_fresh` |
+| the same, when the copy answers 401, 403, 404 or 5xx, or more than 4 MiB | the lead; nothing of the copy's answer reaches the caller. A 401 for a request with no credential at all is the region's |
+| the same, for 5 s after that browser wrote something (cookie `zitadel_fresh`) | the lead, so a browser reads its own write |
+| any write, any request with an `Authorization` header, MCP and other streams | the lead, as before |
+| anything, while the copy is more than 5 s behind or unreachable | the lead, as before. A lag that is unknown (a preview's branch database, whose heartbeat stops with the control plane) is not a lag: the copy answers, as it does for the directory |
+
+- **Audit events.** The read side cannot write the request event of a read
+  it answers to a read-only copy. It queues the event in the cell's own
+  database (`zitadel_nextgen.cell_event_outbox`, created by the cell's
+  migration) and hands the queue to the lead right after the request and
+  every 15 s, signed with the hop secret
+  (`/.well-known/zitadel/cell/events`). The lead takes request events only,
+  writes each once by its id, and dates it by when the request began. A
+  queue that grows means the lead is unreachable or refuses the hand-over
+  (the cell logs `cell: queued events were not handed to the control plane`); events are kept until
+  they are taken, up to the newest 100,000: older ones are dropped (`cell:
+  the event outbox is full`). An event the lead's database refuses as data
+  is dropped on the lead (`cell: dropped a handed-over event the control
+  plane cannot store`, with its `event_id`), so it never holds the queue.
+- **The platform project.** No cell holds the control plane's own project
+  (`proj_platform`) and no directory names it, so a cell sends its requests
+  to the control plane without looking it up on either database. Other
+  projects a copy does not know yet are looked up once more on the primary,
+  at most every 10 s per instance.
+- **Programs.** A CLI, an infrastructure tool or an agent reads back what
+  it just wrote and keeps no cookie, so a request with a token is never
+  answered from a copy.
+- **Connections and memory.** The read side holds a connection pool of its
+  own on the copy (at most four connections per instance), beside the
+  cell's own on each of the control plane's databases (one connection for
+  its probes and placements, two for platform credentials and Checks), and
+  a second set of caches. An instance in another region holds at most 3
+  connections on the writer and 9 on its copy (the read side's 4 and its
+  directory's 2, and the cell's 3); the lead's at most 12 on the control
+  plane's cluster (the control plane's 4 and its directory's 2, and the
+  cell's 3 each on the copy and the writer). A connection that does not open
+  within 5 s is given up, and a full cluster (`too many connections`)
+  answers 503. A read side that is not up yet, or whose configuration could
+  not be rendered, costs nothing but the hop: the lead answers.
+- **Off switch.** `NEXTGEN_PLATFORM_READS=lead` and a redeploy send every
+  platform read to the lead again.
 
 ## One-time setup
 
@@ -491,6 +564,13 @@ project's Vercel Firewall, each counting per address in a fixed window of
 - **Migrations must be expand/contract.** The previous deployment serves on
   the new schema until the new one is live, and Instant Rollback promotes
   an older deployment without touching the schema.
+  - Until 1.0.0 a release may break this rule instead of carrying old and
+    new shapes side by side. Its pull request says so, and the cloud's
+    databases are reset when it deploys: the previous deployment fails on
+    the new schema, and Instant Rollback cannot go back past it. The cells
+    release is one: its project registry (`000072`) refuses the old code's
+    project inserts, and the role-assignment rename (`000074`) rewrites
+    events and scopes the old code reads.
 - **Startup neither migrates nor seeds:** the serving function refuses
   `--migrate` and starts the server with `--seed=false`, so starting an
   instance writes nothing. The build's `seed` step
@@ -789,7 +869,7 @@ the root admin.
     [`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). A
     client whose document lives elsewhere is refused before anything is
     fetched. Set the variable to narrow the list; the build's seeding
-    deploys it as the platform project's `auth.client.admit` policy.
+    deploys it as the platform project's `client_admission` policy.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.
@@ -894,6 +974,37 @@ the root admin.
     the same latency from the spans as `trace.*` metrics, which are not
     custom metrics. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
     list; set it empty to keep both.
+
+- **Cold starts:** the first request of a function instance waits for
+  Vercel to start the instance and for the server's own start. Its server
+  span carries `faas.coldstart: true` and, in milliseconds after the
+  process started (read from `/proc`, to the hundredth of a second), the
+  end of each step of the start that ended before the request was answered
+  (`zitadel.start.main_ms`, `listening_ms`, `warm_ms` where there are cell
+  connections to open, and `control_plane_ms` or `platform_reader_ms` once
+  the app beside the cell is ready) and the request's own start
+  (`zitadel.start.request_ms`). Every
+  server span names its instance (`zitadel.instance.id`), so grouping by it
+  shows how many requests an instance answered, and how many at once. In
+  Datadog, `service:zitadel.server @faas.coldstart:true` finds them; the
+  wait before the server span began, less `zitadel.start.request_ms`, was
+  Vercel's (starting the VM and loading the binary).
+  - Measured on the cells preview in December 2026: cold starts of 1.0 to
+    2.2 s before the first server span, against a server start of about
+    40 ms on a laptop with a local database. The first request on a fresh
+    instance also paid a new database connection (40 to 90 ms) for every
+    pool it touched, and one in another region that relays to the lead
+    could wait for the lead's own cold start.
+  - The start does no work a request can do later: the OpenAPI document
+    is compacted and compressed on its first request, the platform drift
+    check runs after the server listens, and the cell layer opens its
+    database connections (the directory, the copy of the control plane's
+    database with its first probe, the outbox) beside the rest of the
+    start ([`cell.Runtime.Warm`](../../apps/api/internal/cell/warm.go)).
+  - Vercel pre-warms production deployments only; a preview starts cold
+    after it has been idle. Nothing pings the functions to keep them
+    warm: a ping keeps one instance per region warm, not the ones a burst
+    of requests starts.
 
 - **Policy violations:** a browser's report of a Content-Security-Policy
   violation is a `WARN` line `content security policy violation` from the

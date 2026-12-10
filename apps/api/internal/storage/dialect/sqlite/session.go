@@ -282,6 +282,13 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	if session.UserID != nil {
 		tok.UserID = *session.UserID
 	}
+	// The record keeps the secret's hash; the secret goes back on the
+	// session, for the request that minted it to spell the token (D95).
+	secret, hash, err := domain.NewSessionTokenSecret()
+	if err != nil {
+		return err
+	}
+	tok.SecretHash = hash
 	tokens := newTokenStatements(ss.client)
 	if err := tokens.CreateToken(ctx, tok); err != nil {
 		return fmt.Errorf("failed to create session token: %w", err)
@@ -293,6 +300,7 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 		return fmt.Errorf("failed to set session token_id: %w", wrapError(err))
 	}
 	session.TokenID = tok.TokenID
+	session.TokenSecret = secret
 	if v2session.HasRealSessionToken(previousTokenID) {
 		if err := tokens.DeleteTokenByID(ctx, session.ProjectID, previousTokenID); err != nil {
 			return fmt.Errorf("failed to revoke previous session token: %w", err)

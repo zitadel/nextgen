@@ -10,13 +10,20 @@
  * - `GET    /sessions/me/csrf`  — `getMySessionCsrfToken`
  * - `DELETE /sessions/me`       — `revokeMySession`
  *
+ * The platform (Zitadel's console signs in to it) is not a project path: for a
+ * project handle marked `platform`, every call goes to the platform's own
+ * path, `/platform/flows/...` and `/platform/sessions/...` (`createPlatformFlow`,
+ * `submitPlatformFlowStep`, `getPlatformFlowStep`, `exchangePlatformHandoff`,
+ * `getMyPlatformSession`, `getMyPlatformSessionCsrfToken`,
+ * `revokeMyPlatformSession`).
+ *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
  * HttpOnly cookies round-trip. Centralising that here keeps every call site
  * honest.
  *
  * Each operation is imported on its own and called with the element's
- * {@link ZitadelClient}, so a bundle carries these seven and none of the rest,
+ * {@link ZitadelClient}, so a bundle carries these and none of the rest,
  * and nothing another client on the page sets reaches the element's requests.
  *
  * Types come straight from `@zitadel/api/generated/model`. Orval
@@ -27,12 +34,19 @@
  */
 import {
   createFlow,
+  createPlatformFlow,
   exchangeHandoff,
+  exchangePlatformHandoff,
   getFlowStep,
+  getMyPlatformSession,
+  getMyPlatformSessionCsrfToken,
   getMySession,
   getMySessionCsrfToken,
+  getPlatformFlowStep,
+  revokeMyPlatformSession,
   revokeMySession,
   submitFlowStep,
+  submitPlatformFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   CreateFlow201,
@@ -58,12 +72,28 @@ const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
+/**
+ * The project a session call is for, and whether it is the platform (the
+ * `ZitadelProject` handle's `platform`).
+ */
+export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
+
+/** A flow call's project: a project's id, or the handle that may say it is the platform. */
+export type FlowProject = string | SessionProject;
+
+function sessionProject(project: FlowProject): SessionProject {
+  return typeof project === "string" ? { projectId: project } : project;
+}
+
 export async function startFlow(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   input: CreateFlowBody,
 ): Promise<CreateFlow201> {
-  return createFlow(client, projectId, input, apiRequestInit);
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? createPlatformFlow(client, input, apiRequestInit)
+    : createFlow(client, projectId, input, apiRequestInit);
 }
 
 // Field validation errors come back as 400 with the step echoed and
@@ -71,12 +101,15 @@ export async function startFlow(
 // everything else bubbles.
 export async function submitStep(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   id: string,
   body: SubmitFlowStepBody,
 ): Promise<CreateFlow201> {
+  const { projectId, platform } = sessionProject(project);
   try {
-    return await submitFlowStep(client, projectId, id, body, apiRequestInit);
+    return await (platform
+      ? submitPlatformFlowStep(client, id, body, apiRequestInit)
+      : submitFlowStep(client, projectId, id, body, apiRequestInit));
   } catch (error) {
     if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
       return error.body;
@@ -91,10 +124,13 @@ function isFlowResponse(body: unknown): body is CreateFlow201 {
 
 export async function getCurrentStep(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   id: string,
 ): Promise<CreateFlow201> {
-  return getFlowStep(client, projectId, id, apiRequestInit);
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? getPlatformFlowStep(client, id, apiRequestInit)
+    : getFlowStep(client, projectId, id, apiRequestInit);
 }
 
 /**
@@ -103,10 +139,12 @@ export async function getCurrentStep(
  */
 export async function exchangeSession(
   client: ZitadelClient,
-  projectId: string,
+  project: SessionProject,
   body: ExchangeHandoffBody,
 ): Promise<ExchangeHandoff200> {
-  return exchangeHandoff(client, projectId, body, apiRequestInit);
+  return project.platform
+    ? exchangePlatformHandoff(client, body, apiRequestInit)
+    : exchangeHandoff(client, project.projectId, body, apiRequestInit);
 }
 
 /**
@@ -121,13 +159,16 @@ export async function exchangeSession(
  */
 export async function getSession(
   client: ZitadelClient,
-  projectId: string,
+  project: SessionProject,
 ): Promise<SessionIdentity | null> {
+  const { projectId } = project;
   if (!projectId) {
     return null;
   }
   try {
-    const session = await getMySession(client, projectId, apiRequestInit);
+    const session = project.platform
+      ? await getMyPlatformSession(client, apiRequestInit)
+      : await getMySession(client, projectId, apiRequestInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {
@@ -151,16 +192,19 @@ export async function getSession(
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
+export async function revokeSession(client: ZitadelClient, project: SessionProject): Promise<void> {
+  const { projectId } = project;
   if (!projectId) {
     return;
   }
   try {
-    const { csrf_token } = await getMySessionCsrfToken(client, projectId, apiRequestInit);
-    await revokeMySession(client, projectId, {
-      ...apiRequestInit,
-      headers: { [CSRF_HEADER]: csrf_token },
-    });
+    const { csrf_token } = project.platform
+      ? await getMyPlatformSessionCsrfToken(client, apiRequestInit)
+      : await getMySessionCsrfToken(client, projectId, apiRequestInit);
+    const init = { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
+    await (project.platform
+      ? revokeMyPlatformSession(client, init)
+      : revokeMySession(client, projectId, init));
   } catch (error) {
     const code = apiErrorCode(error);
     if (code === "auth.unauthorized" || code === "sess.project_mismatch") {

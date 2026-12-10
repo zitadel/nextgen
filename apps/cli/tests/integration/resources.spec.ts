@@ -43,7 +43,13 @@ const DESTRUCTIVE = [
   ["user", "delete", "user_1", "Cannot delete user user_1", "Delete user user_1"],
   ["team", "deactivate", "team_1", "Cannot deactivate team team_1", "Deactivate team team_1"],
   ["session", "revoke", "sess_1", "Cannot revoke session sess_1", "Revoke session sess_1"],
-  ["grant", "delete", "asgn_1", "Cannot delete grant asgn_1", "Delete grant asgn_1"],
+  [
+    "role-assignment",
+    "delete",
+    "asgn_1",
+    "Cannot delete role assignment asgn_1",
+    "Delete role assignment asgn_1",
+  ],
 ];
 
 const WRONG_KIND: readonly { args: string[]; list: string; message: string }[] = [
@@ -99,14 +105,14 @@ async function aUser(app: ScaffoldedApp): Promise<string> {
 }
 
 /**
- * Grant a new team the viewer role on the project.
+ * Assign a new team the viewer role on the project.
  *
  * @param app - The app to run the command in.
- * @returns The grant's id.
+ * @returns The role assignment's id.
  */
-async function aGrant(app: ScaffoldedApp): Promise<string> {
+async function aRoleAssignment(app: ScaffoldedApp): Promise<string> {
   const teamId = await aTeam(app);
-  return aCreated(app, ["grant", "create", "--relation", "viewer", "--team-team-id", teamId]);
+  return aCreated(app, ["role-assignment", "create", "--role", "viewer", "--team-team-id", teamId]);
 }
 
 /**
@@ -168,11 +174,11 @@ const READ_BACK: readonly [
     },
   ],
   [
-    "grant",
+    "role-assignment",
     "delete",
-    aGrant,
+    aRoleAssignment,
     () => {
-      return ["grant", "list"];
+      return ["role-assignment", "list"];
     },
   ],
 ];
@@ -193,7 +199,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -218,7 +224,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -243,7 +249,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -353,7 +359,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -440,9 +446,9 @@ describe("resources", () => {
             id_field: "id",
             id_arg: "policy",
             verbs: ["list", "get"],
-            columns: ["id", "operation", "revision_id", "updated_at"],
+            columns: ["id", "policy", "revision_id", "updated_at"],
             paged: true,
-            filters: [{ field: "operation", operations: ["equals"] }],
+            filters: [{ field: "policy", operations: ["equals"] }],
           },
         ]);
       });
@@ -568,14 +574,14 @@ describe("resources", () => {
           expect(await app.run(["session", "get", id, "--json"])).toFailWith("E_NOT_FOUND");
         });
 
-        it("leaves a deleted grant out of the list", async () => {
+        it("leaves a deleted role assignment out of the list", async () => {
           const app = await aSetUpApp();
-          const id = await aGrant(app);
+          const id = await aRoleAssignment(app);
 
-          await app.run(["grant", "delete", id, "--force", "--json"]);
+          await app.run(["role-assignment", "delete", id, "--force", "--json"]);
 
-          expect(await readBack(app, ["grant", "list"])).toEqual({
-            title: "No grants found",
+          expect(await readBack(app, ["role-assignment", "list"])).toEqual({
+            title: "No role assignments found",
             items: [],
             count: 0,
             truncated: false,
@@ -655,11 +661,11 @@ describe("resources", () => {
           source: MOCK_SERVER_URL,
           status: "ok",
           data: {
-            title: "Read auth.factor.password.set",
+            title: "Read password",
             id: expect.stringMatching(/^pol_/),
             revision_id: expect.stringMatching(/^polrev_/),
             project_id: expect.stringMatching(/^proj-/),
-            operation: PASSWORD_POLICY,
+            policy: PASSWORD_POLICY,
             config: { min_length: 12 },
             created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
             updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),

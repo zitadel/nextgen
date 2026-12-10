@@ -22,23 +22,23 @@ func (h *Handler) WithInvitationService(s *service.InvitationService) *Handler {
 // requireReplaceScopes holds a replace to what its parts ask of a token: it
 // deletes the original, as cancelInvitation does, and one that sends no
 // metadata answers with the original's, as getInvitation does. Without this
-// a token issued with grant.create alone would cancel and read through it
+// a token issued with role_assignment.create alone would cancel and read through it
 // (ADR 092 §8).
 func requireReplaceScopes(ctx context.Context, input service.CreateInvitationInput) error {
 	if input.ReplacesInvitationID == "" {
 		return nil
 	}
-	if !withinCeiling(ctx, "grant.delete") {
-		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope grant.delete, which replaces_invitation_id needs: a replace deletes the original.")
+	if !withinCeiling(ctx, "role_assignment.delete") {
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope role_assignment.delete, which replaces_invitation_id needs: a replace deletes the original.")
 	}
-	if input.Metadata == nil && !withinCeiling(ctx, "grant.read") {
-		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope grant.read, which a replace that sends no metadata needs: it answers with the original's.")
+	if input.Metadata == nil && !withinCeiling(ctx, "role_assignment.read") {
+		return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope role_assignment.read, which a replace that sends no metadata needs: it answers with the original's.")
 	}
 	return nil
 }
 
 func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitationRequest, params api.CreateInvitationParams) (api.CreateInvitationRes, error) {
-	// Same project.admin check as createGrant (opDelete).
+	// Same project.admin check as createRoleAssignment (opDelete).
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), invitationAccess, opDelete); err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 	input := service.CreateInvitationInput{
 		ProjectID:            string(params.ProjectID),
 		Type:                 domain.InvitationTypeProjectMember,
-		ProjectMember:        &domain.InvitationProjectMember{Relation: string(body.ProjectMember.Relation)},
+		ProjectMember:        &domain.InvitationProjectMember{Relation: string(body.ProjectMember.Role)},
 		ReplacesInvitationID: string(body.ReplacesInvitationID.Or("")),
 	}
 	if metadata, ok := body.Metadata.Get(); ok {
@@ -176,7 +176,7 @@ func invitationProjectMemberResponse(inv *service.Invitation, now time.Time) api
 		JourneyID: inv.JourneyID,
 		Type:      api.InvitationProjectMemberTypeProjectMember,
 		ProjectMember: api.InvitationProjectMemberPayload{
-			Relation: api.InvitationProjectMemberPayloadRelation(inv.ProjectMember.Relation),
+			Role: api.InvitationProjectMemberPayloadRole(inv.ProjectMember.Relation),
 		},
 	}
 	if inv.Metadata != nil {
@@ -226,7 +226,7 @@ func (h *Handler) LookupInvitation(ctx context.Context, req *api.InvitationToken
 		Status:      api.InvitationStatus(found.StatusAt(time.Now())),
 		Type:        api.InvitationLookupProjectMemberResponseTypeProjectMember,
 		ProjectMember: api.InvitationProjectMemberPayload{
-			Relation: api.InvitationProjectMemberPayloadRelation(found.ProjectMember.Relation),
+			Role: api.InvitationProjectMemberPayloadRole(found.ProjectMember.Relation),
 		},
 	}
 	if found.CreatedBy != nil {
@@ -246,7 +246,7 @@ func (h *Handler) LookupInvitation(ctx context.Context, req *api.InvitationToken
 	}
 	if found.HeldRole != "" {
 		view.Membership.SetTo(api.InvitationLookupMembership{
-			Relation: api.InvitationLookupMembershipRelation(found.HeldRole),
+			Role: api.InvitationLookupMembershipRole(found.HeldRole),
 		})
 	} else {
 		view.Membership.SetToNull()

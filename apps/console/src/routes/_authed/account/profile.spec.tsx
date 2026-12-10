@@ -71,7 +71,9 @@ async function renderAt(path: string) {
 }
 
 describe("profile", () => {
-  beforeEach(() => server.use(schema(DEFAULT_SCHEMA)));
+  beforeEach(() => {
+    server.use(schema(DEFAULT_SCHEMA));
+  });
 
   it("shows the signed-in person's email, disabled", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
@@ -364,6 +366,31 @@ describe("settings profile, generated from the schema", () => {
     // The connections are not readable here, so the id names the provider.
     expect(screen.getByText("idp_google")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "idp_google" })).not.toBeInTheDocument();
+  });
+
+  it("names a linked account by its provider when the connections can be read", async () => {
+    // The connections are read from the console's own project.
+    server.use(
+      http.get(ME_URL, () => HttpResponse.json(me())),
+      http.get(LINKS_URL, () =>
+        HttpResponse.json({
+          identity_links: [
+            { id: "link_1", connection_id: "idp_google", created_at: "2026-09-02T10:00:00Z" },
+          ],
+        }),
+      ),
+      http.post("*/api/v1/projects/:projectId/idps/query", () =>
+        HttpResponse.json({
+          idps: [{ id: "idp_google", definition: { display_name: "Google" } }],
+        }),
+      ),
+    );
+    await renderAt("/account");
+
+    expect(await screen.findByText("Google")).toBeInTheDocument();
+    expect(screen.queryByText("idp_google")).not.toBeInTheDocument();
+    // The profile is the person's own page: the provider is named, not linked.
+    expect(screen.queryByRole("link", { name: "Google" })).not.toBeInTheDocument();
   });
 
   it("says so when the person has no sign-in methods beyond their identifier", async () => {

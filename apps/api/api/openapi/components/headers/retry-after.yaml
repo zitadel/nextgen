@@ -1,7 +1,8 @@
 description: |
   Whole seconds to wait before retrying the request; at least 1. The server
-  sends it with every 429 it answers itself; a 429 from a proxy or edge in
-  front of it may come without one.
+  sends it with every 503 it answers itself, with a 502 when the region that
+  holds the project did not answer, and with the 429s that name it; a
+  response from a proxy or edge in front of it may come without one.
 required: false
 schema:
   type: integer

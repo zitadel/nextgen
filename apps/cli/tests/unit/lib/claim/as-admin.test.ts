@@ -27,26 +27,22 @@ const sessionHandlers = [
   http.get(`${SERVER}/console/runtime.json`, () =>
     HttpResponse.json({ console_project_id: "proj_platform", publishable_key: "pk_platform" }),
   ),
-  http.post(`${SERVER}/api/v1/projects/:projectId/auth_attempts`, () => {
+  http.post(`${SERVER}/api/v1/platform/auth_attempts`, () => {
     signIns.push(1);
     return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
   }),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges`,
-    async ({ request }) => {
-      const { method } = (await request.json()) as { method: string };
-      return HttpResponse.json({ challenge_id: `ch_${method}` }, { status: 201 });
-    },
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges`, async ({ request }) => {
+    const { method } = (await request.json()) as { method: string };
+    return HttpResponse.json({ challenge_id: `ch_${method}` }, { status: 201 });
+  }),
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`, () =>
+    HttpResponse.json({ attempt_id: "att_1" }),
   ),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/:challenge/verify`,
-    () => HttpResponse.json({ attempt_id: "att_1" }),
-  ),
-  http.post(`${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/handoff`, () =>
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/handoff`, () =>
     HttpResponse.json({ handoff_token: "handoff_1" }),
   ),
   http.post(
-    `${SERVER}/api/v1/projects/:projectId/sessions/exchange`,
+    `${SERVER}/api/v1/platform/sessions/exchange`,
     () =>
       new HttpResponse(null, {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
@@ -61,25 +57,22 @@ it.beforeEach(({ server }) => {
       initAuths.push(request.headers.get("authorization"));
       return HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
-    http.get(`${SERVER}/api/v1/projects/:projectId/sessions/me/csrf`, ({ request }) =>
+    http.get(`${SERVER}/api/v1/platform/sessions/me/csrf`, ({ request }) =>
       request.headers.get("cookie")?.includes("zitadel_session=admin_session")
         ? HttpResponse.json({ csrf_token: "csrf_admin" })
         : HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 }),
     ),
-    http.post(
-      `${SERVER}/api/v1/projects/${PROJECT}/claim/complete`,
-      async ({ request }) => {
-        completes.push({
-          cookie: request.headers.get("cookie"),
-          csrf: request.headers.get("x-zitadel-csrf"),
-          body: await request.json(),
-        });
-        return HttpResponse.json({
-          team_id: "team_localadmin",
-          claimed_at: "2027-01-01T00:00:00Z",
-        });
-      },
-    ),
+    http.post(`${SERVER}/api/v1/projects/${PROJECT}/claim/complete`, async ({ request }) => {
+      completes.push({
+        cookie: request.headers.get("cookie"),
+        csrf: request.headers.get("x-zitadel-csrf"),
+        body: await request.json(),
+      });
+      return HttpResponse.json({
+        team_id: "team_localadmin",
+        claimed_at: "2027-01-01T00:00:00Z",
+      });
+    }),
   );
 });
 

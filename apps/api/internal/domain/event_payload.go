@@ -291,11 +291,11 @@ type OAuthSettingsPayload struct {
 }
 
 // PolicyPayload records a published policy revision for policy.created (the
-// first publish of an operation) and policy.updated (every later one). The
+// first publish of a policy) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,
 // which are configuration values, never user data.
 type PolicyPayload struct {
-	Operation  string          `json:"operation"`
+	Name       string          `json:"policy"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
 }
@@ -415,22 +415,22 @@ type VariableRemovedPayload struct {
 	Kind string `json:"kind"`
 }
 
-type AuthzGrantedPayload struct {
+type RoleAssignmentCreatedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
-	Relation      string `json:"relation,omitempty"`
+	Role          string `json:"role,omitempty"`
 }
 
-type AuthzRevokedPayload struct {
+type RoleAssignmentDeletedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
-	Relation      string `json:"relation,omitempty"`
+	Role          string `json:"role,omitempty"`
 }
 
 // InvitationProjectMemberPayload is the project_member object of an
-// invitation event: the relation its link grants.
+// invitation event: the role its link gives.
 type InvitationProjectMemberPayload struct {
-	Relation string `json:"relation"`
+	Role string `json:"role"`
 }
 
 // InvitationTeamMemberPayload is the team_member object of an invitation

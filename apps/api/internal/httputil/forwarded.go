@@ -64,7 +64,7 @@ func SetKnownOrigins(origins []string) {
 // when it repeats Host, or when the origin is one SetKnownOrigins named.
 // Anything else is a claim: a caller that needs the origin to hold for a
 // project holds it to the project's registered origins, as the issuer and
-// a flow's passkey origin do, and one that cannot uses DirectOrigin.
+// a flow's passkey origin do.
 func RequestOrigin(r *http.Request) (origin string, vouched bool) {
 	origin = ForwardedOrigin(r)
 	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
@@ -77,16 +77,6 @@ func RequestOrigin(r *http.Request) (origin string, vouched bool) {
 		}
 	}
 	return origin, false
-}
-
-// DirectOrigin is the origin of the request's own Host, with the scheme
-// ForwardedOrigin reads: what the server can say about where it was reached
-// when the forwarded host is only a claim. "" when the request has no Host.
-func DirectOrigin(r *http.Request) string {
-	if r.Host == "" {
-		return ""
-	}
-	return forwardedProto(r) + "://" + r.Host
 }
 
 // forwardedVary names the forwarded headers a response built from

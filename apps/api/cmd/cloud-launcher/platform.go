@@ -28,8 +28,7 @@ const (
 	launcherRoleVar = "NEXTGEN_LAUNCHER_ROLE"
 	platformRole    = "platform"
 	// platformAloneRole: the lead's function of a deployment that has not
-	// set the lead's cell up runs the control plane alone, as the server
-	// did before cells.
+	// set the lead's cell up runs the control plane alone.
 	platformAloneRole = "platform-alone"
 )
 
@@ -38,12 +37,6 @@ const (
 func isPlatformProcess() bool {
 	role := strings.TrimSpace(os.Getenv(launcherRoleVar))
 	return role == platformRole || role == platformAloneRole
-}
-
-// besideCell reports whether this launcher is the control plane a lead's
-// launcher started beside its cell, sharing its function.
-func besideCell() bool {
-	return strings.TrimSpace(os.Getenv(launcherRoleVar)) == platformRole
 }
 
 // validLead is a cell id the lead can name: it becomes a path segment.
@@ -58,8 +51,8 @@ func checkLead() error {
 }
 
 // settleCell is applyCell, except that the lead's function of a deployment
-// that has not set the lead's cell up becomes the control plane alone, as
-// the server was before cells (a deployment without cells).
+// that has not set the lead's cell up becomes the control plane alone (a
+// deployment without cells).
 func settleCell() error {
 	err := applyCell()
 	if errors.Is(err, errCellNotProvisioned) && regional() && cellID() == platformLead() {
@@ -136,9 +129,35 @@ var runPlatformStep = func(base []string, args []string) error {
 	return nil
 }
 
-// platformBeside is the control plane the lead's function runs beside its
-// cell, nil in every other function.
+// platformBeside is the control plane a cell's function runs beside its
+// cell (prepareBeside): the control plane itself in the lead's function, its
+// read side in every other that has the region's copy of the control plane's
+// database, nil where there is neither.
 var platformBeside *server.Beside
+
+// platformReadsVar says where a region's platform reads are answered:
+// "lead" sends them all to the lead; anything else, or unset, answers them in the region from its copy.
+const platformReadsVar = "NEXTGEN_PLATFORM_READS"
+
+// platformCopyDSN is the region's copy of the control plane's database, as
+// the deployment names it for this cell (applyCell), or "" when it names
+// none or keeps platform reads on the lead.
+func platformCopyDSN() string {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv(platformReadsVar)), "lead") {
+		return ""
+	}
+	if v := os.Getenv("CLOUD_" + strings.ToUpper(cellID()) + "_PLATFORM_DSN"); v != "" {
+		return v
+	}
+	return os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")
+}
+
+// readsPlatform reports whether this launcher's function answers platform
+// reads itself: a cell's function that is not the lead's and has the
+// region's copy of the control plane's database.
+func readsPlatform() bool {
+	return regional() && cellID() != platformLead() && platformCopyDSN() != ""
+}
 
 // servingArgs reports whether the launcher was asked to serve, not to run a
 // build step.
@@ -149,10 +168,17 @@ func servingArgs(args []string) bool {
 // prepareBeside renders the control plane's configuration as a server of
 // its own would get it (the deployment's environment as it came, with the
 // control plane's role and data directory), then puts the environment back
-// for the cell's.
-func prepareBeside(start []string) (*server.Beside, error) {
-	defer setEnviron(start)
-	setEnviron(platformEnv(start, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(start)))
+// for the cell's. With copyDSN it is the control plane's read side in a
+// region that is not the lead's, with the region's copy as its database (a
+// preview's branch database swapped in as for every database URL), which
+// starts nothing that writes (cmd/server's Beside.Reader).
+func prepareBeside(start []string, copyDSN string) (*server.Beside, error) {
+	env := []string{"NEXTGEN_SERVER_DATA_DIR=" + platformDataDir(start)}
+	if copyDSN != "" {
+		env = append(env, databaseURLVar+"="+copyDSN)
+	}
+	defer server.SetEnviron(start)
+	server.SetEnviron(platformEnv(start, env...))
 	args, err := prepareServer(nil)
 	if err != nil {
 		return nil, err
@@ -161,18 +187,12 @@ func prepareBeside(start []string) (*server.Beside, error) {
 	if i < 0 || i+1 >= len(args) {
 		return nil, fmt.Errorf("no configuration rendered for the control plane: %v", args)
 	}
-	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
-	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ()}, nil
-}
-
-// setEnviron makes env the process's environment.
-func setEnviron(env []string) {
-	os.Clearenv()
-	for _, kv := range env {
-		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
-			_ = os.Setenv(k, v)
-		}
+	if copyDSN != "" {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s answers platform reads from its region's copy; cell %s leads\n", cellID(), platformLead())
+	} else {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
 	}
+	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ(), Reader: copyDSN != ""}, nil
 }
 
 // platformDataDir is the control plane's own data directory, beside the

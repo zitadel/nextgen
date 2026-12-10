@@ -111,8 +111,8 @@ func TestBranding(t *testing.T) {
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
+		require.IsType(t, &api.ListBrandingErrorResponseStatusCodeWithHeaders{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
+		listErr := listResp.(*api.ListBrandingErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, 404, listErr.StatusCode)
 	})
 
@@ -129,8 +129,8 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.PublishBrandingErrorResponseStatusCode{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.PublishBrandingErrorResponseStatusCode)
+		require.IsType(t, &api.PublishBrandingErrorResponseStatusCodeWithHeaders{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
+		createErr := createResp.(*api.PublishBrandingErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, 403, createErr.StatusCode)
 		assert.True(t, createErr.Response.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
 
@@ -138,8 +138,8 @@ func TestBranding(t *testing.T) {
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
+		require.IsType(t, &api.ListBrandingErrorResponseStatusCodeWithHeaders{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
+		listErr := listResp.(*api.ListBrandingErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, 403, listErr.StatusCode)
 	})
 
@@ -368,8 +368,8 @@ func TestBranding(t *testing.T) {
 				PageToken: api.NewOptPageToken("not-a-cursor"),
 			})
 			require.NoError(t, err)
-			require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
-			assert.Equal(t, 400, resp.(*api.ListBrandingErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.ListBrandingErrorResponseStatusCodeWithHeaders{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
+			assert.Equal(t, 400, resp.(*api.ListBrandingErrorResponseStatusCodeWithHeaders).StatusCode)
 		})
 	})
 

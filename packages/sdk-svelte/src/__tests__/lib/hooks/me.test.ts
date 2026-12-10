@@ -16,7 +16,6 @@ import {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "../../../lib/index.js";
 import ProfileHarness from "./ProfileHarness.svelte";
 
@@ -44,7 +43,6 @@ const HOOKS = {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 };
 
 const status = (host: HTMLElement): string => {

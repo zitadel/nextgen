@@ -12,11 +12,12 @@ import {
 } from "@/lib/backend";
 import {
   type GetRelease200,
+  type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
   ListFlowDefinitionsRevisions,
   ListSchemasRevisions,
-  QueryGrantsBodyFilterItemOperation,
+  QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
@@ -25,13 +26,13 @@ import {
   QueryUsersBodyFilterItemOperation,
 } from "@/lib/backend/model";
 import {
-  CreateGrantBody,
+  CreateRoleAssignmentBody,
   PublishIdpBody,
   CreateTeamBody,
   CreateUserBody,
   GetBrandingResponse,
   GetFlowDefinitionResponse,
-  GetGrantResponse,
+  GetRoleAssignmentResponse,
   GetApplicationResponse,
   GetIdpResponse,
   GetPolicyResponse,
@@ -53,14 +54,13 @@ import {
   UpdateProjectBody,
   UpdateUserBody,
   PublishPolicyBody,
-  QueryGrantsBody,
-  QueryGrantsResponse,
+  QueryRoleAssignmentsBody,
+  QueryRoleAssignmentsResponse,
   QueryApplicationsBody,
   QueryApplicationsResponse,
   QueryIdpsBody,
   QueryIdpsResponse,
-  QueryProjectsBody,
-  QueryProjectsResponse,
+  ListMyProjectsResponse,
   QuerySessionsBody,
   QuerySessionsResponse,
   QueryTeamsBody,
@@ -79,6 +79,7 @@ import {
   type GetSpec,
   type Json,
   type ListSpec,
+  type ResourceCommandOptions,
   type ResourceDescriptor,
   type ResourceRegistry,
   type Schema,
@@ -87,8 +88,12 @@ import {
   type WriteShape,
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
+import { OnAProject } from "@/cli/commands/on-a-project";
+import type { EnvironmentCommand } from "@/cli/core";
 import type { Tabulate } from "@/cli/core/tabulatable";
+import type { Connection } from "@/cli/core/types";
 import { ServerCommand } from "@/cli/commands/server-command";
+import { PlatformAsYou } from "@/cli/commands/signed-in";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
@@ -186,7 +191,7 @@ type FieldsOf<T> = { [K in keyof T]: unknown };
 
 /**
  * What a write must answer with: a record carrying the resource's id under
- * `Id`, or the empty answer `WriteResult` allows (`grant create` by
+ * `Id`, or the empty answer `WriteResult` allows (`role-assignment create` by
  * identifier answers 202).
  */
 type Written<Id extends string> = Readonly<Record<Id, unknown>> | Exclude<WriteResult, Json>;
@@ -386,17 +391,16 @@ const general = <O extends string>(operations: Readonly<Record<string, O>>): O[]
 const USER_OPERATIONS = general(QueryUsersBodyFilterItemOperation);
 const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
-const GRANT_OPERATIONS = general(QueryGrantsBodyFilterItemOperation);
+const ROLE_ASSIGNMENT_OPERATIONS = general(QueryRoleAssignmentsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
-const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
 type Operation =
   | QueryUsersBodyFilterItemOperation
   | QueryTeamsBodyFilterItemOperation
   | QuerySessionsBodyFilterItemOperation
-  | QueryGrantsBodyFilterItemOperation
+  | QueryRoleAssignmentsBodyFilterItemOperation
   | QueryIdpsBodyFilterItemOperation
   | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
@@ -407,7 +411,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QueryUsersBodyFilterItemOperation),
     ...Object.values(QueryTeamsBodyFilterItemOperation),
     ...Object.values(QuerySessionsBodyFilterItemOperation),
-    ...Object.values(QueryGrantsBodyFilterItemOperation),
+    ...Object.values(QueryRoleAssignmentsBodyFilterItemOperation),
     ...Object.values(QueryIdpsBodyFilterItemOperation),
     ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
@@ -428,10 +432,8 @@ export const releasePointers = async (
   return ["resources", ...table].join("\n");
 };
 
-/** The operations a policy can guard, as the generated publish body names them. */
-const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
-  (branch) => branch.shape.operation.options,
-);
+/** The policy names, as the generated publish body names them. */
+const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
@@ -465,7 +467,7 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * resource, with no grammar invented that the endpoint cannot honour. It
  * orders by `occurred_at` and takes only the direction.
  *
- * A grant names exactly one of `user` and `team`, which the required fields
+ * A role assignment names exactly one of `user` and `team`, which the required fields
  * alone cannot say, so its create example names the principal itself.
  *
  * Identity provider connections carry ADR 063's shape already: a fixed `id`
@@ -484,8 +486,8 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * this entry declares no create.
  *
  * A schema, a flow definition and a policy are addressed by a name as well as
- * by an id (object type, flow name, operation), so their argument is named for
- * the thing rather than for one of its spellings: the operation is what a
+ * by an id (object type, flow name, policy name), so their argument is named for
+ * the thing rather than for one of its spellings: the policy name is what a
  * policy's file is named after and what a developer knows it by. Editing a
  * schema mints a new revision rather than changing the old one, and publishing
  * a flow under an existing name mints a new row, so their unfiltered lists are
@@ -495,14 +497,14 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
- * project has one policy per operation, and the list shows each at its newest
+ * project has one policy per name, and the list shows each at its newest
  * revision; the revision routes are not modelled, for the reason `idp` gives.
- * A policy id names the policy; a catalogued operation resolves through the
- * list's filter, which answers with the operation's policy or nothing. Anything
+ * A policy id names the policy; a catalogued policy name resolves through the
+ * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
-export const RESOURCES = {
+const PROJECT_RESOURCES = {
   user: resource({
     group: CommandGroups.usersAndAccess,
     groupOrder: 1,
@@ -801,70 +803,70 @@ export const RESOURCES = {
     }),
   }),
 
-  grant: resource({
+  "role-assignment": resource({
     group: CommandGroups.usersAndAccess,
     groupOrder: 3,
-    singular: "grant",
-    kind: "grant",
+    singular: "role assignment",
+    kind: "role_assignment",
     idField: "id",
-    columns: ["id", "user.user_id", "team.team_id", "relation", "created_at", "expires_at"],
+    columns: ["id", "user.user_id", "team.team_id", "role", "created_at", "expires_at"],
     heading: "id",
-    detail: ["user.user_id", "team.team_id", "relation", "object_type", "created_at", "expires_at"],
+    detail: ["user.user_id", "team.team_id", "role", "object_type", "created_at", "expires_at"],
     list: list({
-      body: QueryGrantsBody,
-      item: QueryGrantsResponse.shape.grants.element,
+      body: QueryRoleAssignmentsBody,
+      item: QueryRoleAssignmentsResponse.shape.role_assignments.element,
       filters: [
         {
           field: "created_at",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "user_id",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "team_id",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
-          field: "relation",
-          operations: GRANT_OPERATIONS,
+          field: "role",
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "expires_at",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
       ],
       sorts: ["created_at", "expires_at", "id"],
       call: ({ client, projectId }, body) => {
-        return client.queryGrants(projectId, body);
+        return client.queryRoleAssignments(projectId, body);
       },
-      items: pagedFunctions.queryGrants.items,
-      next: pagedFunctions.queryGrants.next,
+      items: pagedFunctions.queryRoleAssignments.items,
+      next: pagedFunctions.queryRoleAssignments.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getGrant(projectId, id);
+        return client.getRoleAssignment(projectId, id);
       },
-      response: GetGrantResponse,
+      response: GetRoleAssignmentResponse,
     }),
     create: create(
-      CreateGrantBody,
+      CreateRoleAssignmentBody,
       ({ client, projectId }, body) => {
-        return client.createGrant(projectId, body).then((grant) => {
-          return grant ?? undefined;
+        return client.createRoleAssignment(projectId, body).then((roleAssignment) => {
+          return roleAssignment ?? undefined;
         });
       },
       {
-        example: "--relation viewer --user-identifier alice@acme.com",
+        example: "--role viewer --user-identifier alice@acme.com",
         facts: (body) => {
-          return { access_level: typeof body.relation === "string" ? body.relation : undefined };
+          return { access_level: typeof body.role === "string" ? body.role : undefined };
         },
       },
     ),
     delete: {
       call: ({ client, projectId }, id) => {
-        return client.deleteGrant(projectId, id);
+        return client.deleteRoleAssignment(projectId, id);
       },
     },
   }),
@@ -950,41 +952,6 @@ export const RESOURCES = {
         return client.getApplication(projectId, id);
       },
       response: GetApplicationResponse,
-    }),
-  }),
-
-  project: resource({
-    group: CommandGroups.projectSettings,
-    groupOrder: 1,
-    singular: "project",
-    idField: "id",
-    columns: ["id", "name", "created_at"],
-    heading: "name",
-    detail: ["id", "origins", "created_at", "updated_at"],
-    list: list({
-      body: QueryProjectsBody,
-      item: QueryProjectsResponse.shape.projects.element,
-      filters: [
-        {
-          field: "created_at",
-          operations: PROJECT_OPERATIONS,
-        },
-      ],
-      sorts: ["created_at"],
-      call: ({ client }, body) => {
-        return client.queryProjects(body);
-      },
-      items: pagedFunctions.queryProjects.items,
-      next: pagedFunctions.queryProjects.next,
-    }),
-    get: get({
-      call: ({ client }, id) => {
-        return client.getProject(id);
-      },
-      response: GetProjectResponse,
-    }),
-    update: update(UpdateProjectBody, ({ client }, id, body) => {
-      return client.updateProject(id, body);
     }),
   }),
 
@@ -1159,15 +1126,15 @@ export const RESOURCES = {
     singular: "policy",
     idField: "id",
     idArg: "policy",
-    idDescription: "policy id or operation",
-    columns: ["id", "operation", "revision_id", "updated_at"],
-    heading: "operation",
-    detail: ["id", "operation", "config", "revision_id", "project_id", "created_at", "updated_at"],
+    idDescription: "policy id or name",
+    columns: ["id", "policy", "revision_id", "updated_at"],
+    heading: "policy",
+    detail: ["id", "policy", "config", "revision_id", "project_id", "created_at", "updated_at"],
     list: list({
       item: ListPoliciesResponse.shape.policies.element,
       filters: [
         {
-          field: "operation",
+          field: "policy",
           operations: ["equals"],
         },
       ],
@@ -1191,16 +1158,16 @@ export const RESOURCES = {
         }
         const notFound = () => {
           return new ZitadelError("E_NOT_FOUND", `No policy for "${ref}"`, {
-            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its operation (${POLICY_OPERATIONS.join(", ")}).`,
+            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its name (${POLICY_NAMES.join(", ")}).`,
           });
         };
-        const operation = POLICY_OPERATIONS.find((known) => {
+        const name = POLICY_NAMES.find((known) => {
           return known === ref;
         });
-        if (operation === undefined) {
+        if (name === undefined) {
           throw notFound();
         }
-        const current = await policyService.ofOperation(operation);
+        const current = await policyService.ofName(name);
         if (!current) {
           throw notFound();
         }
@@ -1211,34 +1178,204 @@ export const RESOURCES = {
 } satisfies CheckedRegistry;
 
 /**
- * The `<resource> <verb>` commands, ready for the explicit command table. They
- * connect like every command that talks to a project (see
- * `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
+ * The project operations the platform's own accounts take, each with its twin
+ * on the platform's paths: the same request and answer, without the project.
+ */
+const PLATFORM_TWINS = {
+  queryUsers: "queryPlatformUsers",
+  getUser: "getPlatformUser",
+  createUser: "createPlatformUser",
+  updateUser: "updatePlatformUser",
+  deleteUser: "deletePlatformUser",
+  queryTeams: "queryPlatformTeams",
+  getTeam: "getPlatformTeam",
+  createTeam: "createPlatformTeam",
+  updateTeam: "updatePlatformTeam",
+  deactivateTeam: "deactivatePlatformTeam",
+  querySessions: "queryPlatformSessions",
+  getSession: "getPlatformSession",
+  revokeSession: "revokePlatformSession",
+} as const satisfies Partial<Record<OperationName, OperationName>>;
+
+/**
+ * The connection with each account operation sent to its platform twin, which
+ * takes everything the project operation takes but the project.
+ *
+ * @param platform - The connection a command opened.
+ * @returns The same connection, calling the platform's paths for accounts.
+ */
+const onThePlatform = (platform: Platform): Platform => {
+  const { client } = platform;
+  const twins = Object.fromEntries(
+    Object.entries(PLATFORM_TWINS).map(([name, twin]) => {
+      return [
+        name,
+        (_project: string, ...rest: readonly unknown[]) => {
+          const call = client[twin] as (...args: readonly unknown[]) => unknown;
+          return call.apply(client, [...rest]);
+        },
+      ];
+    }),
+  );
+  // The client is frozen, so the twins go on a copy: assigning them on an
+  // object made from it throws, because each name is read-only up the chain.
+  return { ...platform, client: Object.freeze({ ...client, ...twins }) as ZitadelClient };
+};
+
+/** A verb's spec, run on the platform's paths. */
+const platformSpec = <S extends Readonly<{ call: unknown; check?: unknown }>>(
+  spec: S | undefined,
+): S | undefined => {
+  if (spec === undefined) {
+    return undefined;
+  }
+  const lift = (fn: unknown) => {
+    return (ctx: Platform, ...rest: readonly unknown[]) => {
+      return (fn as (ctx: Platform, ...rest: readonly unknown[]) => unknown)(
+        onThePlatform(ctx),
+        ...rest,
+      );
+    };
+  };
+  return {
+    ...spec,
+    call: lift(spec.call),
+    ...(spec.check === undefined ? {} : { check: lift(spec.check) }),
+  };
+};
+
+/**
+ * A project resource's commands for the platform's own accounts: the same
+ * columns, filters and bodies, sent to the platform's paths.
+ */
+const platformResource = <D extends Checked>(
+  base: D,
+  shape: Readonly<{ singular: string; groupOrder: number }>,
+): D => {
+  return {
+    ...base,
+    ...shape,
+    group: CommandGroups.platformAccounts,
+    list: platformSpec(base.list),
+    get: platformSpec(base.get),
+    create: platformSpec(base.create),
+    update: platformSpec(base.update),
+    delete: platformSpec(base.delete),
+  };
+};
+
+/**
+ * The projects you can act on. Which projects are yours is a question about
+ * you, not about the project a folder is linked to, so these act as you
+ * wherever they run: `project list` lists every project you hold a role on,
+ * never the platform's own, and `project get` and `project update` reach any
+ * of them by id.
+ */
+const YOUR_PROJECTS = {
+  project: resource({
+    group: CommandGroups.projects,
+    groupOrder: 1,
+    singular: "project",
+    idField: "id",
+    columns: ["id", "name", "residency", "created_at"],
+    heading: "name",
+    detail: ["id", "residency", "origins", "created_at", "updated_at"],
+    list: list({
+      item: ListMyProjectsResponse.shape.projects.element,
+      sorts: ["created_at"],
+      sortParam: "order",
+      call: ({ client }: Platform, params: ListMyProjectsParams) => {
+        return client.listMyProjects({ ...params, exclude_platform: true });
+      },
+      items: pagedFunctions.listMyProjects.items,
+      next: pagedFunctions.listMyProjects.next,
+    }),
+    get: get({
+      call: ({ client }, id) => {
+        return client.getProject(id);
+      },
+      response: GetProjectResponse,
+    }),
+    update: update(UpdateProjectBody, ({ client }, id, body) => {
+      return client.updateProject(id, body);
+    }),
+  }),
+} satisfies CheckedRegistry;
+
+/**
+ * The platform's own accounts: the people who sign in to the console and the
+ * CLI, with their teams and sessions. Adding a person to the platform makes a
+ * Zitadel account, which is not adding an end user to a project, so these have
+ * their own commands (`zitadel platform user list`) and their own paths
+ * (`/api/v1/platform/users`).
+ */
+const PLATFORM_ACCOUNTS = {
+  "platform:user": platformResource(PROJECT_RESOURCES.user, {
+    singular: "platform user",
+    groupOrder: 1,
+  }),
+  "platform:team": platformResource(PROJECT_RESOURCES.team, {
+    singular: "platform team",
+    groupOrder: 2,
+  }),
+  "platform:session": platformResource(PROJECT_RESOURCES.session, {
+    singular: "platform session",
+    groupOrder: 3,
+  }),
+} satisfies CheckedRegistry;
+
+/** Every resource the CLI has commands for: a project's, then the platform's own accounts. */
+export const RESOURCES = {
+  ...PROJECT_RESOURCES,
+  ...YOUR_PROJECTS,
+  ...PLATFORM_ACCOUNTS,
+} satisfies CheckedRegistry;
+
+/** How every generated command opens the connection its verbs call through. */
+const COMMAND_OPTIONS = {
+  operations: OPERATIONS,
+  references: {
+    matches: isVariableReference,
+    example: "'${{ NAME }}'",
+  },
+  connect: async (open: () => Promise<Connection>): Promise<Platform> => {
+    const { client, projectId } = await open();
+    return {
+      client,
+      projectId,
+    };
+  },
+} satisfies ResourceCommandOptions<Platform>;
+
+/**
+ * The `<resource> <verb>` commands, ready for the explicit command table.
+ *
+ * A project's resources connect like every command that talks to a project
+ * (see `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
  * `${{ NAME }}` reference to a project variable (ADR 062) names a credential
  * without revealing it, and is the only form a connection's `client_secret`
  * takes, so it may stand on a command line.
+ *
+ * Your projects and the platform's own accounts act as you, as
+ * `personal-access-token` does:
+ * your personal access token in `ZITADEL_TOKEN`, else your sign-in. They name
+ * no project, so they never read a project secret and take no `--env` or
+ * `--env-file`.
  */
-export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
-  RESOURCES,
-  {
-    operations: OPERATIONS,
-    references: {
-      matches: isVariableReference,
-      example: "'${{ NAME }}'",
-    },
-    connect: async (open) => {
-      const { client, projectId } = await open();
-      return {
-        client,
-        projectId,
-      };
-    },
-  },
-  // Every generated command connects to a server and reports on its own run.
-  (Base) => {
-    return Telemetered(ServerCommand(Base));
-  },
-);
+export const RESOURCE_COMMANDS = {
+  ...buildResourceCommands<Platform>(PROJECT_RESOURCES, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
+  }),
+  ...buildResourceCommands<Platform>(YOUR_PROJECTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
+  }),
+  ...buildResourceCommands<Platform>(PLATFORM_ACCOUNTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
+  }),
+};
 
 /**
  * A generated resource command as a suggestion is checked against it. Its

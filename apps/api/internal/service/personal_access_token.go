@@ -388,11 +388,11 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 		return nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
-	owner, err := activeUser(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
+	active, err := userActive(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
 	if err != nil {
 		return nil, verifierFault(err, "failed to read the personal access token's owner")
 	}
-	if owner == nil {
+	if !active {
 		return nil, domain.ErrTokenRevoked()
 	}
 	return record, nil

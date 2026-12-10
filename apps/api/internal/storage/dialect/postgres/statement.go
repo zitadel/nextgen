@@ -17,6 +17,7 @@ type queryExecutor interface {
 type statements struct {
 	signupProtectionStatements
 	projectStatements
+	projectRegistryStatements
 	originStatements
 	flowDefinitionStatements
 	cryptoKeyStatements
@@ -69,6 +70,7 @@ func newStatements(client queryExecutor) statements {
 	return statements{
 		signupProtectionStatements:    newSignupProtectionStatements(client),
 		projectStatements:             newProjectStatements(client),
+		projectRegistryStatements:     newProjectRegistryStatements(client),
 		originStatements:              newOriginStatements(client),
 		flowDefinitionStatements:      newFlowDefinitionStatements(client),
 		cryptoKeyStatements:           newCryptoKeyStatements(client),

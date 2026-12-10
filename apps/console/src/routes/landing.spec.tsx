@@ -94,6 +94,84 @@ describe("landing routes", () => {
     expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
   });
 
+  // On a deployment with a platform project a landing needs the person's
+  // projects and their access to the platform, a redirect apart. Each is a
+  // round trip, so the guard starts both at once.
+  it("reads the person's projects and their platform access together", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    const asked: string[] = [];
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("http://localhost/api/v1/platform/me/projects", async () => {
+        asked.push("projects");
+        await held;
+        // An operator's list names the platform project: that is their access.
+        return HttpResponse.json({
+          projects: [
+            project("proj_1", "Acme"),
+            project("proj_2", "Globex"),
+            project("proj_platform", "Platform"),
+          ],
+        });
+      }),
+      http.get("http://localhost/api/v1/projects/proj_platform", async () => {
+        asked.push("platform");
+        await held;
+        return HttpResponse.json({
+          ...project("proj_platform", "Platform"),
+          origins: [],
+          owning_team_id: null,
+        });
+      }),
+    );
+    const router = await renderAt("/");
+
+    // One read answers the guard, the shell, the platform access and the list
+    // Projects will show: the person has fewer projects than a page holds.
+    await waitFor(() => expect(asked).toEqual(["projects"]));
+    release?.();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expect(await screen.findByRole("link", { name: "Globex" })).toBeInTheDocument();
+    // The guard, the shell and the screen share the answer: nothing is read again.
+    expect(asked).toEqual(["projects"]);
+    // The platform is the root, never a row of the list.
+    expect(screen.queryByRole("link", { name: "Platform" })).toBeNull();
+  });
+
+  it("never asks a customer's landing for the platform, which would only be refused", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    const asked: string[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/platform/me/projects", () => {
+        asked.push("projects");
+        return HttpResponse.json({
+          projects: [project("proj_1", "Acme"), project("proj_2", "Globex")],
+        });
+      }),
+      http.get("http://localhost/api/v1/projects/proj_platform", () => {
+        asked.push("platform");
+        return HttpResponse.json({ code: "perm.denied", message: "no" }, { status: 403 });
+      }),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    expect(await screen.findByRole("link", { name: "Globex" })).toBeInTheDocument();
+    expect(asked).toEqual(["projects"]);
+  });
+
   it("keeps a scoped deep link's target while the person picks a project", async () => {
     // A link shared before the selection was part of the URL: several projects
     // to choose from, so the guard asks, and choosing one ends on the link.
@@ -162,12 +240,12 @@ describe("landing routes", () => {
   });
 
   it("asks for the person's projects once for the guard and the switcher", async () => {
-    // The Projects screen pages the list itself (`limit`); the guard and the
-    // switcher share one unpaged read. System is a screen with both.
-    let unpaged = 0;
+    // The Projects screen pages the list itself (with the platform left out);
+    // the guard and the switcher share one read. System is a screen with both.
+    let shared = 0;
     server.use(
       http.get("http://localhost/api/v1/platform/me/projects", ({ request }) => {
-        if (!new URL(request.url).searchParams.has("limit")) unpaged += 1;
+        if (!new URL(request.url).searchParams.has("exclude_platform")) shared += 1;
         return HttpResponse.json({
           projects: [project("proj_1", "Acme"), project("proj_2", "Globex")],
         });
@@ -178,7 +256,7 @@ describe("landing routes", () => {
 
     const pill = await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("Select a project"));
-    expect(unpaged).toBe(1);
+    expect(shared).toBe(1);
   });
 
   it("selects the person's project, not the one the console signs into", async () => {

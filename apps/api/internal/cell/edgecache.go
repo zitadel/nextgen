@@ -9,27 +9,27 @@ import (
 // that relays it (another cell, the control plane) enforces the policy from
 // the answer itself, whatever its own copy of the placements says.
 const (
-	EdgeCacheHeader    = "X-Zitadel-Edge-Cache"
-	JurisdictionHeader = "X-Zitadel-Jurisdiction"
+	edgeCacheHeader    = "X-Zitadel-Edge-Cache"
+	jurisdictionHeader = "X-Zitadel-Jurisdiction"
 )
 
 // Edge cache policies a placement carries (Placement.EdgeCache).
 const (
-	EdgeCacheNone         = "none"
-	EdgeCacheJurisdiction = "jurisdiction"
-	EdgeCacheGlobal       = "global"
+	edgeCacheNone         = "none"
+	edgeCacheJurisdiction = "jurisdiction"
+	edgeCacheGlobal       = "global"
 )
 
-// MayCacheIn reports whether a cache in jurisdiction may keep an answer of a
+// mayCacheIn reports whether a cache in jurisdiction may keep an answer of a
 // project with the given policy and jurisdiction. An unknown policy or an
 // unknown jurisdiction on either side is "none": only the home cell keeps it.
 // Vercel's CDN caches in whatever region a request entered and cannot be
 // held to one, so it counts as outside every jurisdiction (jurisdiction "").
-func MayCacheIn(policy, projectJurisdiction, jurisdiction string) bool {
+func mayCacheIn(policy, projectJurisdiction, jurisdiction string) bool {
 	switch policy {
-	case EdgeCacheGlobal:
+	case edgeCacheGlobal:
 		return true
-	case EdgeCacheJurisdiction:
+	case edgeCacheJurisdiction:
 		return projectJurisdiction != "" && projectJurisdiction == jurisdiction
 	default:
 		return false
@@ -44,23 +44,26 @@ func credentialed(r *http.Request, h http.Header) bool {
 }
 
 // limitEdgeCaching rewrites an answer's caching headers so no shared cache
-// (Vercel's CDN, a proxy) keeps it, unless the project's policy is global
-// and the answer is nobody's own. A browser may still keep its own copy.
-// It runs before the headers are written.
+// (Vercel's CDN, which reads CDN-Cache-Control, or one that reads only
+// Cache-Control, such as CloudFront) keeps it, unless the project's policy
+// is global and the answer is nobody's own. A browser may still keep its own
+// copy of an answer that says so. It runs before the headers are written.
 func limitEdgeCaching(r *http.Request, h http.Header, policy, projectJurisdiction string) {
 	if policy != "" {
-		h.Set(EdgeCacheHeader, policy)
+		h.Set(edgeCacheHeader, policy)
 	}
 	if projectJurisdiction != "" {
-		h.Set(JurisdictionHeader, projectJurisdiction)
+		h.Set(jurisdictionHeader, projectJurisdiction)
 	}
-	if MayCacheIn(policy, projectJurisdiction, "") && !credentialed(r, h) {
+	if mayCacheIn(policy, projectJurisdiction, "") && !credentialed(r, h) {
 		return
 	}
 	h.Del("Vercel-CDN-Cache-Control")
 	h.Del("Surrogate-Control")
 	if cc := h.Get("Cache-Control"); cc != "" {
 		h.Set("Cache-Control", privateCacheControl(cc))
+	} else {
+		h.Set("Cache-Control", "private, no-store")
 	}
 	h.Set("CDN-Cache-Control", "no-store")
 }
@@ -91,47 +94,11 @@ func privateCacheControl(cc string) string {
 // answer without one (a cell of an older version, the control plane's own)
 // is "none".
 func policyFromAnswer(h http.Header) (policy, jurisdiction string) {
-	policy = h.Get(EdgeCacheHeader)
+	policy = h.Get(edgeCacheHeader)
 	switch policy {
-	case EdgeCacheNone, EdgeCacheJurisdiction, EdgeCacheGlobal:
+	case edgeCacheNone, edgeCacheJurisdiction, edgeCacheGlobal:
 	default:
-		policy = EdgeCacheNone
+		policy = edgeCacheNone
 	}
-	return policy, h.Get(JurisdictionHeader)
-}
-
-// policyWriter applies a project's edge cache policy to the answer a cell
-// gives for it, when the answer starts.
-type policyWriter struct {
-	http.ResponseWriter
-	r            *http.Request
-	policy       string
-	jurisdiction string
-	wrote        bool
-}
-
-func (w *policyWriter) WriteHeader(code int) {
-	if !w.wrote {
-		w.wrote = true
-		limitEdgeCaching(w.r, w.Header(), w.policy, w.jurisdiction)
-	}
-	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *policyWriter) Write(b []byte) (int, error) {
-	if !w.wrote {
-		w.WriteHeader(http.StatusOK)
-	}
-	return w.ResponseWriter.Write(b)
-}
-
-func (w *policyWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *policyWriter) Flush() {
-	if !w.wrote {
-		w.WriteHeader(http.StatusOK)
-	}
-	if f, ok := w.ResponseWriter.(http.Flusher); ok {
-		f.Flush()
-	}
+	return policy, h.Get(jurisdictionHeader)
 }

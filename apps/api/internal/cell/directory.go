@@ -6,15 +6,17 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Directory maps a project to the cell that holds it. It lives in the control
-// plane's own database, in a table Migrate creates (it only exists where a
-// control plane runs).
+// Directory maps a project to the cell that holds it, from the project
+// registry of the control plane's own database (D94): an active entry that
+// names a cell. The registry is the server's own table; a control plane's
+// entries for its cells' projects are written by its create.
 type Directory struct {
 	dsn   string
 	db    lazyPool
@@ -25,7 +27,11 @@ type Directory struct {
 	// cost a query. Bounded; it starts over when full.
 	missMu  sync.Mutex
 	missing map[string]time.Time
+
+	epoch atomic.Pointer[epochRead]
 }
+
+type epochRead struct{ at, readAt time.Time }
 
 const (
 	// dirMissTTL is how long an unknown project stays unknown. Ids are
@@ -44,17 +50,6 @@ type dirEntry struct {
 	until time.Time
 }
 
-// directoryDDL creates the directory: a project's cell and the policy for its
-// data. Cells read it from their copy of the control plane's database.
-const directoryDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory (
-	project_id TEXT PRIMARY KEY,
-	cell TEXT NOT NULL,
-	created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE zitadel_nextgen.cell_directory
-	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
-	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
-
 func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	return d.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
 		pool, err := openPool(ctx, d.dsn)
@@ -65,23 +60,13 @@ func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	})
 }
 
-// Put records that projectID lives in cell.
-func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
-	pool, err := d.open(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, jurisdiction) VALUES ($1, $2, $3)
-		 ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction`,
-		projectID, cell, Jurisdiction(cell)); err != nil {
-		return fmt.Errorf("cell directory: put: %w", err)
-	}
+// Remember records that projectID lives in cell, as the registry entry this
+// server just activated says, so its next request goes there without a read.
+func (d *Directory) Remember(projectID, cell string) {
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	d.missMu.Lock()
 	delete(d.missing, projectID)
 	d.missMu.Unlock()
-	return nil
 }
 
 // Get returns the cell of projectID, "" for a project the control plane
@@ -104,7 +89,7 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 		return "", err
 	}
 	var cell string
-	err = pool.QueryRow(ctx, `SELECT cell FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).Scan(&cell)
+	err = pool.QueryRow(ctx, `SELECT cell FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active'`, projectID).Scan(&cell)
 	if errors.Is(err, pgx.ErrNoRows) {
 		d.missMu.Lock()
 		if d.missing == nil || len(d.missing) >= dirMissMax {
@@ -119,6 +104,25 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	return cell, nil
+}
+
+// EpochAt is when the platform epoch was last raised (ADR 098 §4), read from
+// the server's own database (the region's copy, on the control plane's read
+// side) at most every probeFresh.
+func (d *Directory) EpochAt(ctx context.Context) (time.Time, error) {
+	if e := d.epoch.Load(); e != nil && time.Since(e.readAt) < probeFresh {
+		return e.at, nil
+	}
+	pool, err := d.open(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var at time.Time
+	if err := pool.QueryRow(ctx, `SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id`).Scan(&at); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, fmt.Errorf("cell directory: epoch: %w", err)
+	}
+	d.epoch.Store(&epochRead{at: at, readAt: time.Now()})
+	return at, nil
 }
 
 // Placement is one project's cell, with the policy every cell applies to the

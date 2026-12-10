@@ -232,8 +232,8 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 }
 
 // TestPlatformProjectReadGatesTheRoot pins the read the console lists its root
-// pages on (D42, Console ADR 0004 §5): GET /projects/{platform project}
-// answers for someone who can act on that project and for nobody else. A
+// pages on (D42, Console ADR 0004 §5): GET /platform, the platform project's
+// record, answers for someone who can act on that project and for nobody else. A
 // person homed in it, and one who owns a team in it as every hosted customer
 // does, are refused: being signed in to the platform project grants nothing
 // (ADR 053 §9).
@@ -241,7 +241,7 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	path := "/projects/" + platform.ID
+	path := "/platform"
 
 	operatorID := platformUser(t)
 	grantPlatformOperator(t, operatorID)

@@ -50,11 +50,11 @@ func TestAStampedCellNeedsItsNamedDatabases(t *testing.T) {
 // in, must not fail every deployment of the project.
 func TestACellTheDeploymentDoesNotSetUpAnswers503(t *testing.T) {
 	prev := buildCell
-	buildCell = "ap1"
+	buildCell = "eu2"
 	t.Cleanup(func() { buildCell = prev })
 	t.Setenv("NEXTGEN_CELL_ID", "")
-	t.Setenv("CLOUD_AP1_DATABASE_URL", "")
-	t.Setenv("CLOUD_AP1_MIGRATOR_DATABASE_URL", "")
+	t.Setenv("CLOUD_EU2_DATABASE_URL", "")
+	t.Setenv("CLOUD_EU2_MIGRATOR_DATABASE_URL", "")
 	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
 	if err := applyCell(); !errors.Is(err, errCellNotProvisioned) {
 		t.Fatalf("err = %v", err)
@@ -65,7 +65,7 @@ func TestACellTheDeploymentDoesNotSetUpAnswers503(t *testing.T) {
 		t.Fatalf("status %d, cache %q", w.Code, w.Header().Get("Cache-Control"))
 	}
 
-	t.Setenv("NEXTGEN_CELLS", "eu1,us1,ap1")
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1,eu2")
 	if err := applyCell(); err == nil || errors.Is(err, errCellNotProvisioned) {
 		t.Fatalf("a named cell without its database: %v", err)
 	}

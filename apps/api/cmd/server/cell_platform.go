@@ -17,16 +17,23 @@ import (
 )
 
 // platformPoolConns bounds each of a cell's pools on the control plane's
-// databases: the reads are a credential, a
-// grant question and its keys per request.
-const platformPoolConns = 8
+// databases for credentials and Checks: a few short reads per request, and
+// every instance holds its own against the cluster's max_connections
+// (docs/runbooks/cloud.md, Connections).
+const platformPoolConns = 2
 
 // cellPlatform wires a cell's platform reader (cfg.Cell's Platform): the control plane's own credential checks and Check
 // code over the cell's copy of the control plane's database (switching to
 // the primary while the copy is behind), and over the primary alone for the
 // second look at a refusal. issuer is the platform project's issuer, empty
 // without OAuth. Off a cell it returns nil and does nothing.
-func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
+//
+// It holds no master key (D95): a platform session token and a personal
+// access token are checked by the hash their record keeps, an access token
+// by the public half its signing key keeps in the clear, so nothing the cell
+// reads from the control plane's database is unsealed, and the cell can mint
+// none of the platform's credentials.
+func cellPlatform(ctx context.Context, cfg Config, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
 	rt := cfg.cellRuntime()
 	pf := rt.Platform()
 	if pf == nil {
@@ -58,7 +65,8 @@ func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys,
 		if err != nil {
 			return api.CellPlatformSide{}, nil, err
 		}
-		keys := service.NewKeyService(db, *masterKey, crypters, signing, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
+		// No master key: unsealing anything fails, by design.
+		keys := service.NewKeyService(db, domain.MasterKeys{}, crypters, signing, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
 		s := api.CellPlatformSide{Tokens: service.NewTokenService(keys, db)}
 		if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			s.PersonalAccessTokens = service.NewPersonalAccessTokenService(db, domain.PlatformProjectID, api.PersonScopes)

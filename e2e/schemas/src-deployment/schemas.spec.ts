@@ -47,17 +47,15 @@ test("a name that is no built-in schema is a 404 of the schemas service", async 
   expect(response.status()).toBe(404);
 });
 
-test("the API answers a project's /schemas and /schemas/{schema_id} under /api/v1", async ({
+test("the API answers the platform's /schemas and /schemas/{schema_id} under /api/v1", async ({
   request,
 }) => {
-  // The API lives under /api/v1 (ADR 077), a project's schemas under
-  // /projects/{project_id}. The schemas service takes what lies below
-  // /schemas/v1/ at the root only, so the API's schema id "v1" stays the
-  // server's. Signed out, it answers them with its JSON error.
-  for (const route of [
-    "/api/v1/projects/proj_platform/schemas",
-    `/api/v1/projects/proj_platform${path}`,
-  ]) {
+  // The API lives under /api/v1 (ADR 077), the platform's schemas under
+  // /platform, a project's under /projects/{project_id}. The schemas service
+  // takes what lies below /schemas/v1/ at the root only, so the API's schema
+  // id "v1" stays the server's. Signed out, it answers them with its JSON
+  // error.
+  for (const route of ["/api/v1/platform/schemas", `/api/v1/platform${path}`]) {
     const response = await request.get(route);
     expect(response.headers()["content-type"], route).toContain("application/json");
     expect(await response.json(), route).toMatchObject({ code: expect.any(String) });

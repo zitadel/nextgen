@@ -362,9 +362,9 @@ func assertFlowDefinitionResponse(t *testing.T, want, got any) {
 	// variant is the assertion: matching on Type proves the server sent the
 	// code this case expects, and the payload compare covers message and
 	// details.
-	case *api.GetFlowDefinitionErrorResponseStatusCode:
-		require.IsType(t, &api.GetFlowDefinitionErrorResponseStatusCode{}, got, helpers.MustMarshal(t, got))
-		actual := got.(*api.GetFlowDefinitionErrorResponseStatusCode)
+	case *api.GetFlowDefinitionErrorResponseStatusCodeWithHeaders:
+		require.IsType(t, &api.GetFlowDefinitionErrorResponseStatusCodeWithHeaders{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.GetFlowDefinitionErrorResponseStatusCodeWithHeaders)
 
 		assert.Equal(t, expected.StatusCode, actual.StatusCode)
 		assert.Equal(t, expected.Response.Type, actual.Response.Type)
@@ -478,7 +478,7 @@ func TestGetFlowDefinition(t *testing.T) {
 			req: api.GetFlowDefinitionParams{
 				FlowDefinitionID: "non-existing-id",
 			},
-			wantResp: &api.GetFlowDefinitionErrorResponseStatusCode{
+			wantResp: &api.GetFlowDefinitionErrorResponseStatusCodeWithHeaders{
 				StatusCode: http.StatusNotFound,
 				Response: api.NewFlowdefNotFoundGetFlowDefinitionErrorResponse(api.FlowdefNotFound{
 					Code:    "flowdef.not_found",

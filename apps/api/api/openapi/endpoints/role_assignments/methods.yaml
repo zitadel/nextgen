@@ -1,0 +1,105 @@
+post:
+  operationId: createRoleAssignment
+  x-zitadel-cli: role-assignment create
+  x-zitadel-control-plane: true
+  summary: Create a role assignment
+  description: |
+    Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.
+
+    The project is the one named by the `project_id` query parameter. Name the
+    principal with `user` (`user_id` or `identifier`) or `team` (`team_id` or
+    `name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that
+    `getRoleAssignment` (`GET /projects/{project_id}/role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not
+    created here: a claim, which attaches a project to a team, creates them.
+
+    An unrevoked role assignment with the same principal and role holds that binding
+    even after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it
+    again.
+
+    Create does not accept `expand`. The `user_id` and team locators return `201`,
+    whose `user` and `team` carry only `user_id` and `team_id`. They still answer
+    `404` or `409` when the principal is missing or the role assignment already exists.
+    Creating by `user.identifier` answers `202` with no body on every outcome.
+    Assigning a role to the session caller's own user is `role_assignment.invalid` on either user
+    locator. A `201` role assignment names its user or team by ID only: read it back
+    with `getRoleAssignment` for the identifier and display name. A `202` returns no
+    role assignment ID: find the role assignment with `queryRoleAssignments` (`POST /projects/{project_id}/role_assignments/query`), filtered by `user_id`.
+
+    Authenticate with a project secret (`oauth2`) or a console session cookie
+    (`sessionCookie`). A session caller is authorized as the signed-in person
+    against the target project, even when the session belongs to another project.
+    Cookie requests follow that scheme's CSRF rules.
+  tags:
+    - Role assignments
+  security:
+    - oauth2:
+        - role_assignment.create
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-role-assignment-request.yaml
+  responses:
+    '201':
+      description: |
+        The role assignment was created. Returned for the `user.user_id` and team
+        locators only.
+      content:
+        application/json:
+          schema:
+            $ref: role-assignment.yaml
+    '202':
+      description: |
+        Accepted. Returned only for the `user.identifier` locator, on
+        every outcome. The server does not disclose whether a role assignment was
+        written, whether one already existed, or whether the identifier
+        matched a user. Read the role assignment list to see the result.
+    '400':
+      description: The provided parameters were not acceptable.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '404':
+      description: |
+        Project not found, or an id or team-name locator could not be
+        resolved. Identifier create answers 202 instead.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '409':
+      description: |
+        An unrevoked role assignment with this principal and role already
+        exists on the project. Identifier create answers 202 instead. Revoke
+        the existing role assignment first if you need to replace it.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    '429':
+      description: |
+        Too many requests: the client sent too many in a given amount of time.
+        Wait and retry.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    default:
+      $ref: createRoleAssignment-error-response.yaml

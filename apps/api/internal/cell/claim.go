@@ -3,7 +3,6 @@ package cell
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -13,25 +12,26 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// A project's claim lives on the control plane, next to its stub: claiming
-// gives the project an owning team, and teams and grants are the control
-// plane's. The CLI starts and polls a claim with the project secret, which
+// A project's claim lives on the control plane, next to its registry
+// entry: claiming gives the project an owning team, and teams and grants are
+// the control plane's. The CLI starts and polls a claim with the project secret, which
 // only the project's cell can check (the secret's token is in the cell's
 // database). So the cell checks the secret, then asks the control plane to
 // start or read the claim for it, signed like a Check: the control plane
 // takes the cell's word for the secret, and only for its own projects.
 
-// ClaimPath is where a cell asks the control plane about a claim.
-const ClaimPath = "/.well-known/zitadel/cell/claim"
+// claimPath is where a cell asks the control plane about a claim.
+const claimPath = "/.well-known/zitadel/cell/claim"
 
 const claimPurpose = "cell-claim:"
 
@@ -42,14 +42,16 @@ const claimTimeout = 3 * time.Second
 // the hash of the project secret the cell checked; the control plane keeps it
 // so only the secret that started a claim can read it.
 //
-// Op rename is the cell's word that its project secret renamed the project:
-// the control plane's stub, which the console lists, takes the new Name.
+// Op describe is the cell's word that the project's name or origins changed
+// here: the control plane's registry entry, which the console lists, takes
+// Name and Origins (D94).
 type ClaimQuestion struct {
-	Op          string `json:"op"` // init, status, rename
-	ProjectID   string `json:"project_id"`
-	ChallengeID string `json:"challenge_id,omitempty"`
-	SecretHash  string `json:"secret_hash,omitempty"`
-	Name        string `json:"name,omitempty"`
+	Op          string          `json:"op"` // init, status, describe
+	ProjectID   string          `json:"project_id"`
+	ChallengeID string          `json:"challenge_id,omitempty"`
+	SecretHash  string          `json:"secret_hash,omitempty"`
+	Name        string          `json:"name,omitempty"`
+	Origins     []domain.Origin `json:"origins,omitempty"`
 }
 
 // valid reports whether q is a question the control plane answers.
@@ -59,7 +61,7 @@ func (q ClaimQuestion) valid() bool {
 		return q.ProjectID != "" && q.SecretHash != ""
 	case "status":
 		return q.ProjectID != "" && q.SecretHash != "" && q.ChallengeID != ""
-	case "rename":
+	case "describe":
 		return q.ProjectID != "" && q.Name != ""
 	}
 	return false
@@ -77,8 +79,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "the question could not be read")
 		return
 	}
-	bearer, _ := cutBearer(r.Header.Get("Authorization"))
-	cellID, err := c.cfg.verifyAsk(claimPurpose, bearer, time.Now(), raw)
+	cellID, err := c.cfg.verifyAsk(claimPurpose, BearerOf(r), time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.claim_unauthorized", "claim questions are for cells only")
 		return
@@ -90,7 +91,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	var q ClaimQuestion
 	if err := json.Unmarshal(raw, &q); err != nil || !q.valid() {
-		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init, status or rename for one project")
+		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init, status or describe for one project")
 		return
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "claim"),
@@ -110,13 +111,13 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// askClaim sends a claim question from this cell to the control plane and
+// AskClaim sends a claim question from this cell to the control plane and
 // returns its answer as is: the status and the API's JSON body.
-func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, error) {
+func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
+	cfg := rt.Config()
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.claim "+q.Op, trace.WithSpanKind(trace.SpanKindClient))
+	ctx, span := startSpan(ctx, "cell.claim "+q.Op, trace.SpanKindClient)
 	defer span.End()
 	body, err := json.Marshal(q)
 	if err != nil {
@@ -126,10 +127,10 @@ func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, er
 	if err != nil {
 		return 0, nil, err
 	}
-	if cfg.ControlPlaneBase() == "" {
+	if cfg.controlPlaneBase() == "" {
 		return 0, nil, fmt.Errorf("cell: no control plane base to ask about the claim")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ControlPlaneBase()+ClaimPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.controlPlaneBase()+claimPath, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -140,10 +141,10 @@ func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, er
 	}
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	var resp *http.Response
-	if local := cfg.localPlatform(); local != nil && cfg.Bases[ControlPlanePath] == "" {
+	if local := cfg.localPlatform(); local != nil && cfg.Bases[controlPlanePath] == "" {
 		// The control plane in this process: in memory, on its path.
 		rec := httptest.NewRecorder()
-		in := httptest.NewRequestWithContext(ctx, http.MethodPost, "/"+ControlPlanePath+ClaimPath, bytes.NewReader(body))
+		in := httptest.NewRequestWithContext(ctx, http.MethodPost, "/"+controlPlanePath+claimPath, bytes.NewReader(body))
 		in.Header = req.Header.Clone()
 		local.ServeHTTP(rec, in)
 		resp = rec.Result()
@@ -166,21 +167,17 @@ func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, er
 	return resp.StatusCode, out, nil
 }
 
-// askPrefix starts the bearer a cell asks the control plane with (a claim).
+// askPrefix starts the bearer a cell asks the control plane with (a claim,
+// its events).
 const askPrefix = "cellauthz."
 
-// askBearerTTL is how long an ask bearer is good for: it is signed for one
-// question (its body's hash), so a replay can only ask that again.
-const askBearerTTL = 30 * time.Second
-
-// signAsk signs a cell's question to the control plane for one purpose, so a
-// bearer for one kind of question is no bearer for another.
+// signAsk signs a cell's question to the control plane for one purpose and
+// one body, so a bearer for one question is no bearer for another.
 func (c Config) signAsk(purpose string, now time.Time, question []byte) (string, error) {
 	if !c.IsCell() || len(c.Secret) == 0 && len(c.HopKey) == 0 {
 		return "", errors.New("cell: no hop key to sign the request with")
 	}
-	body := c.Self + "." + strconv.FormatInt(now.Unix(), 10)
-	return askPrefix + body + "." + sign(c.hopKey(c.Self), purpose+body+"."+bodyHash(question)), nil
+	return askPrefix + signStamp(c.hopKey(c.Self), purpose, ".", now, bodyHash(question), c.Self), nil
 }
 
 func bodyHash(b []byte) string {
@@ -188,33 +185,15 @@ func bodyHash(b []byte) string {
 	return base64.RawURLEncoding.EncodeToString(h[:])
 }
 
+// verifyAsk is the cell that signed bearer for purpose and question.
 func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte) (string, error) {
 	rest, ok := strings.CutPrefix(bearer, askPrefix)
-	if !ok || len(c.Secret) == 0 {
-		return "", errors.New("cell: not a check bearer")
+	cellID, _, _ := strings.Cut(rest, ".")
+	if !ok || len(c.Secret) == 0 || !c.knows(cellID) {
+		return "", errors.New("cell: not a cell's bearer")
 	}
-	cellID, rest, ok := strings.Cut(rest, ".")
-	if !ok || !c.Knows(cellID) {
-		return "", errors.New("cell: check bearer names no known cell")
+	if _, ok := verifyStamp(c.hopKey(cellID), purpose, ".", now, bodyHash(question), rest, 1); !ok {
+		return "", errors.New("cell: the cell's bearer does not hold")
 	}
-	ts, sig, ok := strings.Cut(rest, ".")
-	if !ok {
-		return "", errors.New("cell: malformed check bearer")
-	}
-	unix, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return "", errors.New("cell: malformed check bearer")
-	}
-	if d := now.Sub(time.Unix(unix, 0)); d > askBearerTTL || d < -askBearerTTL {
-		return "", errors.New("cell: check bearer expired")
-	}
-	if !hmac.Equal([]byte(sig), []byte(sign(c.hopKey(cellID), purpose+cellID+"."+ts+"."+bodyHash(question)))) {
-		return "", errors.New("cell: check signature does not hold")
-	}
-	for _, known := range c.Cells {
-		if known == cellID {
-			return known, nil
-		}
-	}
-	return "", errors.New("cell: check bearer names no known cell")
+	return cellID, nil
 }

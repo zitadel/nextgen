@@ -14,7 +14,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/oidc/v3/pkg/op"
 	"go.zitadel.com/zitadel/v5/ogenx"
 )
 
@@ -62,12 +61,7 @@ func (h Handler) CreateSession(ctx context.Context, req *api.CreateSessionReques
 		return nil, err
 	}
 
-	tokenCrypter, err := h.keyService.GetProjectCrypter(ctx, scopeCtx.ProjectID, domain.EncryptionKeyPurposeToken)
-	if err != nil {
-		return nil, err
-	}
-
-	return sessionWithTokenToAPI(ctx, session, tokenCrypter)
+	return sessionWithTokenToAPI(ctx, session)
 }
 
 func (h Handler) ExchangeHandoff(ctx context.Context, req *api.ExchangeRequest, params api.ExchangeHandoffParams) (api.ExchangeHandoffRes, error) {
@@ -115,12 +109,7 @@ func (h Handler) ExchangeHandoff(ctx context.Context, req *api.ExchangeRequest, 
 		}
 	}
 
-	tokenCrypter, err := h.keyService.GetProjectCrypter(ctx, string(params.ProjectID), domain.EncryptionKeyPurposeToken)
-	if err != nil {
-		return nil, err
-	}
-
-	return sessionWithTokenToAPI(ctx, session, tokenCrypter)
+	return sessionWithTokenToAPI(ctx, session)
 }
 
 func exchangeInputFromRequest(req *api.ExchangeRequest, params api.ExchangeHandoffParams) (service.ExchangeInput, error) {
@@ -386,8 +375,8 @@ func userAgentToDomain(agent api.OptCreateSessionRequestUserAgent) *domain.UserA
 	}
 }
 
-func sessionWithTokenToAPI(ctx context.Context, session *domain.Session, encrypter op.Encrypter) (*api.SessionWithTokenResponseHeaders, error) {
-	token, err := session.Token(encrypter)
+func sessionWithTokenToAPI(ctx context.Context, session *domain.Session) (*api.SessionWithTokenResponseHeaders, error) {
+	token, err := session.Token()
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,10 @@
+title: RoleAssignmentPayload
+type: object
+description: Payload for `role_assignment.created` and `role_assignment.deleted` events.
+properties:
+  principal_type:
+    type: string
+  principal_id:
+    type: string
+  role:
+    type: string

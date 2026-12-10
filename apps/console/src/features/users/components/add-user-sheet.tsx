@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm, SHEET_SECTION } from "@/components/form-sheet";
@@ -8,6 +9,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
 import { useSchemaForm } from "@/features/schemas/use-schema-form";
 import { useSubmit } from "@/hooks/use-submit";
+import { userIdentity } from "@/features/users/model";
 import { describeError } from "@/lib/api-error";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
@@ -121,13 +123,17 @@ function AddUserForm({
     // Built from the field descriptors rather than the raw values so a
     // property's declared type survives (`attributeValue`).
     const attributes = draftValue(root, form.draft, "create") as Record<string, unknown>;
-    let user: { id: string };
+    let user: { id: string } & Record<string, unknown>;
     try {
       user = await api.createUser(projectId, { schema: selected.id, attributes });
     } catch (cause) {
       form.applyServerError(cause);
       throw cause;
     }
+    // Raised here, once per create, so every entry point (list, search palette)
+    // toasts without each caller doing it. The root-mounted toaster outlives a
+    // caller that navigates to the new user.
+    toast.success(`${userIdentity(user)} added`);
     await onCreated(user);
     onClose();
   }, "Could not create the user.");
@@ -159,7 +165,7 @@ function AddUserForm({
       <div className={SHEET_SECTION}>
         <Field>
           <div className={LABEL_ROW}>
-            <FieldLabel>User Schema</FieldLabel>
+            <FieldLabel>User schema</FieldLabel>
           </div>
           <SchemaPicker
             id="user-schema"

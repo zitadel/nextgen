@@ -24,9 +24,7 @@ import (
 // person's own browser sends for it.
 func sessionCookieOf(t *testing.T, session *domain.Session) *http.Cookie {
 	t.Helper()
-	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), session.ProjectID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }
@@ -193,7 +191,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 			platformRead := strings.HasPrefix(read.path, "/platform/")
 			path := read.path
 			if !platformRead {
-				path = "/projects/" + session.ProjectID + read.path
+				path = helpers.ProjectPath(session.ProjectID, read.path)
 			}
 			cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodGet, path, "")
 			require.Equal(t, http.StatusOK, cookieStatus, cookieBody)
@@ -231,7 +229,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 
 	t.Run("the person is the one the token was issued to, and their projects are theirs", func(t *testing.T) {
 		t.Parallel()
-		status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "user.read"), http.MethodGet, "/projects/"+session.ProjectID+"/users/me", "")
+		status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "user.read"), http.MethodGet, helpers.ProjectPath(session.ProjectID, "/users/me"), "")
 		require.Equal(t, http.StatusOK, status, body)
 		var me struct {
 			ID string `json:"id"`
@@ -261,7 +259,7 @@ func TestAccessTokenListsThePersonsOwnSessions(t *testing.T) {
 		}
 	})
 
-	status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "session.read"), http.MethodGet, "/projects/"+session.ProjectID+"/users/me/sessions?limit=100", "")
+	status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "session.read"), http.MethodGet, helpers.ProjectPath(session.ProjectID, "/users/me/sessions")+"?limit=100", "")
 	require.Equal(t, http.StatusOK, status, body)
 	var listed struct {
 		Sessions []struct {
@@ -421,7 +419,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	claimProject(t, project.ID)
 	invitations := "/projects/" + project.ID + "/invitations"
-	const viewer = `{"type":"project_member","project_member":{"relation":"viewer"}}`
+	const viewer = `{"type":"project_member","project_member":{"role":"viewer"}}`
 	token := func(scopes ...string) string {
 		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
 	}
@@ -434,7 +432,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	status, body := bearerCall(t, token("project.write", "project.read"), http.MethodPost, invitations, viewer)
 	refused(t, status, body)
 
-	status, body = bearerCall(t, token("grant.create"), http.MethodPost, invitations, viewer)
+	status, body = bearerCall(t, token("role_assignment.create"), http.MethodPost, invitations, viewer)
 	require.Equal(t, http.StatusCreated, status, body)
 	var created struct {
 		ID string `json:"id"`
@@ -445,37 +443,37 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	status, body = bearerCall(t, token("project.read"), http.MethodGet, invitations, "")
 	refused(t, status, body)
 
-	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations, "")
+	status, body = bearerCall(t, token("role_assignment.read"), http.MethodGet, invitations, "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.NotContains(t, body, `"inviter"`)
-	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
+	status, body = bearerCall(t, token("role_assignment.read"), http.MethodGet, one, "")
 	require.Equal(t, http.StatusOK, status, body)
 
-	status, body = bearerCall(t, token("grant.read"), http.MethodGet, invitations+"?expand=inviter", "")
+	status, body = bearerCall(t, token("role_assignment.read"), http.MethodGet, invitations+"?expand=inviter", "")
 	refused(t, status, body)
-	status, body = bearerCall(t, token("grant.read", "user.read"), http.MethodGet, invitations+"?expand=inviter", "")
+	status, body = bearerCall(t, token("role_assignment.read", "user.read"), http.MethodGet, invitations+"?expand=inviter", "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"inviter"`)
 
 	// A replace deletes the original, and one that sends no metadata answers
-	// with the original's: neither passes on grant.create alone.
+	// with the original's: neither passes on role_assignment.create alone.
 	replace := func(metadata string) string {
-		return `{"type":"project_member","project_member":{"relation":"viewer"},"replaces_invitation_id":"` + created.ID + `"` + metadata + `}`
+		return `{"type":"project_member","project_member":{"role":"viewer"},"replaces_invitation_id":"` + created.ID + `"` + metadata + `}`
 	}
-	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodPost, invitations, replace(""))
+	status, body = bearerCall(t, token("role_assignment.create", "role_assignment.read"), http.MethodPost, invitations, replace(""))
 	refused(t, status, body)
-	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(""))
+	status, body = bearerCall(t, token("role_assignment.create", "role_assignment.delete"), http.MethodPost, invitations, replace(""))
 	refused(t, status, body)
-	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
+	status, body = bearerCall(t, token("role_assignment.read"), http.MethodGet, one, "")
 	require.Equal(t, http.StatusOK, status, "a refused replace leaves the original: "+body)
-	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
+	status, body = bearerCall(t, token("role_assignment.create", "role_assignment.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
 	require.Equal(t, http.StatusCreated, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &created))
 	one = "/projects/" + project.ID + "/invitations/" + created.ID
 
-	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodDelete, one, "")
+	status, body = bearerCall(t, token("role_assignment.create", "role_assignment.read"), http.MethodDelete, one, "")
 	refused(t, status, body)
-	status, body = bearerCall(t, token("grant.delete"), http.MethodDelete, one, "")
+	status, body = bearerCall(t, token("role_assignment.delete"), http.MethodDelete, one, "")
 	require.Equal(t, http.StatusNoContent, status, body)
 }
 
@@ -495,14 +493,14 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 	scoped := "/projects/" + project.ID
 
 	var listed struct {
-		Grants []struct {
+		RoleAssignments []struct {
 			ID string `json:"id"`
-		} `json:"grants"`
+		} `json:"role_assignments"`
 	}
-	status, body := bearerCall(t, token("grant.read"), http.MethodPost, "/platform"+scoped+"/grants/query", `{}`)
+	status, body := bearerCall(t, token("role_assignment.read"), http.MethodPost, scoped+"/role_assignments/query", `{}`)
 	require.Equal(t, http.StatusOK, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &listed))
-	require.NotEmpty(t, listed.Grants)
+	require.NotEmpty(t, listed.RoleAssignments)
 	assert.NotContains(t, body, `"attributes"`)
 
 	for _, tt := range []struct {
@@ -510,8 +508,8 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 		own, read                string
 		shows                    string
 	}{
-		{name: "the principals of a grant list", method: http.MethodPost, path: "/platform" + scoped + "/grants/query", body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
-		{name: "the principal of a grant", method: http.MethodGet, path: "/platform" + scoped + "/grants/" + listed.Grants[0].ID + "?expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principals of a grant list", method: http.MethodPost, path: scoped + "/role_assignments/query", body: `{"expand":["principal"]}`, own: "role_assignment.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principal of a role assignment", method: http.MethodGet, path: scoped + "/role_assignments/" + listed.RoleAssignments[0].ID + "?expand=principal", own: "role_assignment.read", read: "user.read", shows: `"attributes"`},
 		{name: "whether a schema is in use", method: http.MethodGet, path: scoped + "/schemas?expand=in_use", own: "schema.read", read: "user.read"},
 		{name: "the user schema of a flow definition", method: http.MethodGet, path: scoped + "/flow_definitions?expand=user_schema", own: "flow_definition.read", read: "schema.read"},
 	} {

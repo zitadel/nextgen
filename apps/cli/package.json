@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cli",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Agent-friendly Zitadel CLI",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/apps/cli#readme",
   "bugs": {
@@ -64,14 +64,26 @@
       "session": {
         "description": "View and revoke sessions."
       },
+      "platform": {
+        "description": "Manage the people who sign in to Zitadel, their teams and sessions."
+      },
+      "platform:user": {
+        "description": "Create and manage the platform's users."
+      },
+      "platform:team": {
+        "description": "Create and manage the platform's teams."
+      },
+      "platform:session": {
+        "description": "View and revoke the platform's sessions."
+      },
       "event": {
         "description": "View events."
       },
-      "grant": {
-        "description": "Manage access grants."
+      "role-assignment": {
+        "description": "Assign roles on a project to users and teams."
       },
       "project": {
-        "description": "View and update projects."
+        "description": "List, view and choose the projects you can act on."
       },
       "schema": {
         "description": "View user schemas."

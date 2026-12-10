@@ -56,9 +56,7 @@ func reservedCookie(t *testing.T, h *helpers.Harness, userID string) *http.Cooki
 	t.Helper()
 	platform := h.EnsurePlatformProject(t)
 	session := h.CreateActiveSession(t, platform.ID, userID)
-	crypter, err := h.EnsureKeyService(t).GetProjectCrypter(t.Context(), platform.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }
@@ -126,9 +124,9 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Helper()
 		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "variable.write")
 		name := "AGENT_" + strings.ToUpper(helpers.RandString(8))
-		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/projects/"+platform.ID+"/variables", `{"`+name+`":"set"}`)
+		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/platform/variables", `{"`+name+`":"set"}`)
 		if status == http.StatusOK {
-			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/projects/"+platform.ID+"/variables/"+name, "")
+			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/platform/variables/"+name, "")
 			require.Less(t, removed, 300, answer)
 		}
 		return status, body
@@ -145,12 +143,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 
 	t.Run("the bootstrap admin, who holds no role on the platform project, writes no other user", func(t *testing.T) {
 		bootstrapAdmin := reservedCookie(t, h, reservedUser(t, h))
-		status, body := reservedCall(t, h, bootstrapAdmin, http.MethodDelete, "/projects/"+platform.ID+"/users/"+reservedUser(t, h), "")
+		status, body := reservedCall(t, h, bootstrapAdmin, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNotFound, status, "the gate answers a caller without a foothold as it answers an unknown user: %s", body)
 	})
 
 	t.Run("an admin of the platform project deletes, resets and re-identifies a user who holds nothing elsewhere", func(t *testing.T) {
-		status, body := reservedCall(t, h, admin, http.MethodPatch, "/projects/"+platform.ID+"/users/"+reservedUser(t, h),
+		status, body := reservedCall(t, h, admin, http.MethodPatch, "/platform/users/"+reservedUser(t, h),
 			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
 		assert.Equal(t, http.StatusOK, status, body)
 
@@ -166,12 +164,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		// The project has no deployment, so the password policy the write
 		// reads next is not found: that answer comes from the service, past
 		// every permission check.
-		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders)
 		require.True(t, ok, helpers.MustMarshal(t, reset))
 		assert.Equal(t, http.StatusConflict, answered.StatusCode, helpers.MustMarshal(t, reset))
 		assert.Contains(t, string(helpers.MustMarshal(t, answered.Response)), `"code":"rel.no_default"`)
 
-		status, body = reservedCall(t, h, admin, http.MethodDelete, "/projects/"+platform.ID+"/users/"+reservedUser(t, h), "")
+		status, body = reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
 
@@ -180,7 +178,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		require.NoError(t, err)
 		grantee := reservedUser(t, h)
 		h.SeedProjectViewer(t, customer.ID, grantee)
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/projects/"+platform.ID+"/users/"+grantee, "")
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+grantee, "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 	})
@@ -193,7 +191,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		require.Equal(t, http.StatusCreated, status, body)
 		pat := decodePAT(t, body)
 
-		status, body = reservedBearerCall(t, h, pat.Token, http.MethodPatch, "/projects/"+platform.ID+"/users/"+reservedUser(t, h),
+		status, body = reservedBearerCall(t, h, pat.Token, http.MethodPatch, "/platform/users/"+reservedUser(t, h),
 			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
 		assert.Equal(t, http.StatusOK, status, body)
 
@@ -205,7 +203,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 			{http.MethodPatch, `{"attributes":{"email":"taken-` + helpers.RandString(6) + `@example.com"}}`},
 			{http.MethodDelete, ""},
 		} {
-			status, body = reservedBearerCall(t, h, pat.Token, write.method, "/projects/"+platform.ID+"/users/"+grantee, write.body)
+			status, body = reservedBearerCall(t, h, pat.Token, write.method, "/platform/users/"+grantee, write.body)
 			_, reason := coverRefusal(t, status, body)
 			assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, write.method)
 		}
@@ -220,12 +218,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	})
 
 	t.Run("an admin of the platform project recovers an owning team without an active member", func(t *testing.T) {
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/projects/"+platform.ID+"/teams/"+ownerless.ID+"/memberships/"+reservedUser(t, h), "")
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/teams/"+ownerless.ID+"/memberships/"+reservedUser(t, h), "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the recovery adds a member, it removes none")
 
 		recovered := reservedUser(t, h)
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/projects/"+platform.ID+"/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
 		require.Equal(t, http.StatusCreated, status, body)
 
 		opts := events.ListOptions(platform.ID, 100)
@@ -242,7 +240,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		}
 		assert.True(t, marked, "the recovery is marked in the platform project's events")
 
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/projects/"+platform.ID+"/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "a recovered team is a healthy one: its members add the next")
 	})
@@ -277,7 +275,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
 		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
 
-		status, body := reservedCall(t, h, admin, http.MethodPost, "/projects/"+platform.ID+"/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body := reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})
@@ -293,7 +291,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		require.NoError(t, err)
 		require.Empty(t, live, "no operator's grant is live")
 
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/projects/"+platform.ID+"/users/"+reservedUser(t, h), "")
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
 
@@ -304,7 +302,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Cleanup(func() {
 			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, empty.ID)
 		})
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/projects/"+platform.ID+"/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the named operator's")
 	})
@@ -321,7 +319,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 			_ = h.EnsureServiceDB(t).Statements().RevokeAuthzAssignment(context.Background(), platform.ID, named.ID)
 		})
 
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/projects/"+platform.ID+"/users/"+reservedUser(t, h), "")
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
 
@@ -332,12 +330,12 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Cleanup(func() {
 			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, empty.ID)
 		})
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/projects/"+platform.ID+"/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the operator's")
 
 		operator := reservedCookie(t, h, operatorID)
-		status, body = reservedCall(t, h, operator, http.MethodPost, "/projects/"+platform.ID+"/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, operator, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
 
 		// The platform project's sign-in configuration is the operator's too

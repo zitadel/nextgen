@@ -452,7 +452,7 @@ describe("list nouns", () => {
 
 describe("write results", () => {
   it("carries data and no next command when the server answers without a body", async () => {
-    // `grant create` by identifier answers 202 with no body.
+    // `role-assignment create` by identifier answers 202 with no body.
     const accepted: CreateSpec<Ctx> = { schema, call: async () => undefined };
     const command = bindOperation(
       CreateOperation as OperationClass<Ctx, CreateSpec<Ctx>>,
@@ -488,7 +488,7 @@ describe("write results", () => {
   });
 
   it("says the command completed when the server answers without a body, not that it wrote {}", async () => {
-    // `grant create` by identifier answers 202 with no body, so there is no
+    // `role-assignment create` by identifier answers 202 with no body, so there is no
     // record to print and the generic rendering is the honest one.
     const accepted: CreateSpec<Ctx> = { schema, call: async () => undefined };
     const command = bindOperation(

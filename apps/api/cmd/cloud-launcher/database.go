@@ -448,7 +448,7 @@ func checkPreviewClusterBase(ctx context.Context, conn *pgx.Conn) error {
 		return fmt.Errorf("look up the %s schema: %w", migration.SchemaName, err)
 	}
 	if deployment {
-		return fmt.Errorf("%s reaches database %s, which holds the %s schema: it must name the preview cluster's base database, Vercel's Preview value, never Production's",
+		return fmt.Errorf("%s reaches database %s, which holds the %s schema: it must name the preview cluster's base database (on Vercel, the Preview value), never production's",
 			migratorDatabaseURLVar, conn.Config().Database, migration.SchemaName)
 	}
 	return nil

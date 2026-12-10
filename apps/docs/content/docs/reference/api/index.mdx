@@ -50,7 +50,7 @@ The document declares this scheme as OAuth 2.0, with authorization-code and clie
 
 The session cookie, `__Host-zitadel_session`, authenticates a signed-in user's requests from the browser. The server sets it when a session is created or a handoff is exchanged ([Sessions](/docs/reference/api/sessions)); an app sends it through the [SDK proxy](/docs/sdks/proxy) on its own origin. Over plain http to a loopback host, such as `http://localhost:8080`, the server sets it as `zitadel_session`, without the prefix and `Secure`, so that Safari keeps it, and reads that name there too. A program sends `__Host-zitadel_session` over any transport.
 
-A request the cookie authenticates that changes something must come from the same origin and carry the session's CSRF token, from `GET /sessions/me/csrf`, in the `X-Zitadel-CSRF` header. `GET` requests and the `POST …/query` reads need no token. A missing or invalid cookie answers `401` with the code `auth.unauthorized`, a failed CSRF check `403` with `auth.csrf_invalid`.
+A request the cookie authenticates that changes something must come from the same origin and carry the session's CSRF token, from `GET /projects/{project_id}/sessions/me/csrf`, in the `X-Zitadel-CSRF` header. `GET` requests and the `POST …/query` reads need no token. A missing or invalid cookie answers `401` with the code `auth.unauthorized`, a failed CSRF check `403` with `auth.csrf_invalid`.
 
 When a request to an operation that accepts both schemes carries a valid bearer token, the token is its credential and the cookie is not read.
 
@@ -92,9 +92,11 @@ curl -X POST "$ZITADEL_URL/api/v1/projects/$ZITADEL_PROJECT_ID/users/query" \
 
 A page token is opaque, and its format may change between releases: pass it back as you got it.
 
-## Rate limits
+## Rate limits and retries
 
-Some operations declare a `429 Too Many Requests` response, with the error envelope as its body; [Errors](/docs/reference/api/errors#too-many-requests) lists them. The API document defines no rate-limit headers and no `Retry-After`, so a `429` does not say how long to wait: retry after a pause, and wait longer each time it answers `429` again.
+Some operations declare a `429 Too Many Requests` response, with the error envelope as its body; [Errors](/docs/reference/api/errors#too-many-requests) lists them. A `429` whose description names `Retry-After` carries it, the whole seconds to wait. Any other `429` does not say how long to wait: retry after a pause, and wait longer each time it answers `429` again.
+
+Any operation can answer `503` with the code `unavailable` when the service could not complete the request right now: while it starts, while its database switches over, or when the region that holds the project cannot be reached. A `502` with the same code says that region did not answer. Both carry `Retry-After`: retry a read after that many seconds, and a write when repeating it is safe. `details.reason`, where present, names the cause for whoever operates the service; it is informational and may change, so branch on `code`.
 
 ## Runtime auth
 
@@ -124,9 +126,11 @@ Some operations declare a `429 Too Many Requests` response, with the error envel
 
 <Cards>
   <Card title="Projects" href="/docs/reference/api/projects" description="Create, claim and manage projects and their origin patterns." />
+  <Card title="Platform" href="/docs/reference/api/platform" description="Manage the platform itself, the project behind the console's sign-in, at its own paths." />
+  <Card title="Platform accounts" href="/docs/reference/api/platform-accounts" description="Manage the people who sign in to Zitadel, with their teams and sessions." />
   <Card title="Teams" href="/docs/reference/api/teams" description="Create and manage the teams that group a project's users." />
   <Card title="Users" href="/docs/reference/api/users" description="Create and manage users, with their passwords, passkeys, identity links and teams." />
-  <Card title="Grants" href="/docs/reference/api/grants" description="Give a user or team the viewer, editor or admin role on a project." />
+  <Card title="Role assignments" href="/docs/reference/api/role-assignments" description="Give a user or team the viewer, editor or admin role on a project." />
   <Card title="Invitations" href="/docs/reference/api/invitations" description="Create and manage 72-hour invitation links that grant a project role, and redeem them by token." />
   <Card title="Search" href="/docs/reference/api/search" description="Find the users, teams and configuration of a project that match a text, in one request." />
   <Card title="Events" href="/docs/reference/api/events" description="The project's audit events." />

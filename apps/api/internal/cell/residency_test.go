@@ -9,7 +9,7 @@ import (
 func TestResidenciesComeFromTheCells(t *testing.T) {
 	cp := Config{Cells: []string{"us1", "eu1", "eu2"}}
 	assert.Equal(t, []Residency{
-		{ID: "eu", Name: "Europe (EU + UK)", Jurisdiction: "EU"},
+		{ID: "eu", Name: "European Union", Jurisdiction: "EU"},
 		{ID: "us", Name: "United States", Jurisdiction: "US"},
 	}, cp.Residencies())
 	assert.True(t, cp.ResidencyRequired())
@@ -23,15 +23,16 @@ func TestResidenciesComeFromTheCells(t *testing.T) {
 	got, ok := cp.CellFor("us")
 	assert.True(t, ok)
 	assert.Equal(t, "us1", got)
-	_, ok = cp.CellFor("ap")
+	_, ok = cp.CellFor("xx")
 	assert.False(t, ok)
 
-	// An Asia Pacific cell offers its residency; nothing else names it.
-	withAP := Config{Cells: []string{"eu1", "us1", "ap1"}}
-	assert.Equal(t, Residency{ID: "ap", Name: "Asia Pacific", Jurisdiction: "AP"}, withAP.Residencies()[0])
-	got, ok = withAP.CellFor("ap")
+	// A cell of another residency offers it, named by its code; nothing
+	// else names it.
+	withXX := Config{Cells: []string{"eu1", "us1", "xx1"}}
+	assert.Equal(t, Residency{ID: "xx", Name: "XX", Jurisdiction: "XX"}, withXX.Residencies()[2])
+	got, ok = withXX.CellFor("xx")
 	assert.True(t, ok)
-	assert.Equal(t, "ap1", got)
+	assert.Equal(t, "xx1", got)
 
 	// A cell or a server without cells offers none and places nothing.
 	for _, c := range []Config{{}, {Self: "eu1"}} {

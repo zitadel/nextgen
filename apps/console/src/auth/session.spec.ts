@@ -54,7 +54,7 @@ function stubSessionBody(overrides: Parameters<typeof makeTestSession>[0]) {
 }
 
 /** Answers GET /sessions/me/csrf with `respond`; reports how often it was asked. */
-function stubCsrf(respond: () => Response) {
+function stubCsrf(respond: () => Response | Promise<Response>) {
   let calls = 0;
   server.use(
     http.get("*/projects/:project_id/sessions/me/csrf", () => {
@@ -66,6 +66,13 @@ function stubCsrf(respond: () => Response) {
 }
 
 const token = (value: string) => () => HttpResponse.json({ csrf_token: value });
+
+/** The session, once the token read it started has landed too. */
+async function fetchSessionSettled() {
+  const session = await fetchSession();
+  await csrf.settled();
+  return session;
+}
 const failing = () => HttpResponse.json({ code: "internal", message: "no" }, { status: 500 });
 
 /** What the console's fetch does on a 403 auth.csrf_invalid: ask for a token to retry with. */
@@ -78,8 +85,48 @@ describe("fetchSession", () => {
     stubSession("user_a");
     stubCsrf(token("tok"));
 
+    expect(await fetchSessionSettled()).toMatchObject({ state: "active" });
+    await vi.waitFor(() => expect(csrf.token).toBe("tok"));
+  });
+
+  // The token is a round trip of its own, and only a write needs it: the
+  // screen's reads must not wait behind it.
+  it("answers before the token read lands", async () => {
+    stubSession("user_a");
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    stubCsrf(async () => {
+      await held;
+      return HttpResponse.json({ csrf_token: "tok" });
+    });
+
     expect(await fetchSession()).toMatchObject({ state: "active" });
-    expect(csrf.token).toBe("tok");
+    expect(csrf.token).toBeUndefined();
+    release?.();
+    await vi.waitFor(() => expect(csrf.token).toBe("tok"));
+  });
+
+  // A read that started for one session and lands after it ended would arm
+  // the next person's writes with the last one's token.
+  it("does not keep a token that lands after the session was dropped", async () => {
+    stubSession("user_a");
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = stubCsrf(async () => {
+      await held;
+      return HttpResponse.json({ csrf_token: "tok_old" });
+    });
+
+    await fetchSession();
+    await vi.waitFor(() => expect(calls()).toBe(1));
+    invalidateSessionCache();
+    release?.();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(csrf.token).toBeUndefined();
   });
 
   // Only the session decides whether someone is signed in: an old server
@@ -89,7 +136,7 @@ describe("fetchSession", () => {
     stubSession("user_a");
     stubCsrf(failing);
 
-    expect(await fetchSession()).toMatchObject({ state: "active" });
+    expect(await fetchSessionSettled()).toMatchObject({ state: "active" });
     expect(csrf.token).toBeUndefined();
   });
 
@@ -99,7 +146,7 @@ describe("fetchSession", () => {
     stubSession(null);
     const calls = stubCsrf(failing);
 
-    expect(await fetchSession()).toBeNull();
+    expect(await fetchSessionSettled()).toBeNull();
     expect(calls()).toBe(0);
   });
 
@@ -110,11 +157,11 @@ describe("fetchSession", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
     const calls = stubCsrf(token("tok"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     vi.setSystemTime(Date.now() + 60_000);
     stubCsrf(failing);
-    await fetchSession();
+    await fetchSessionSettled();
 
     expect(calls()).toBe(1);
     expect(csrf.token).toBe("tok");
@@ -126,7 +173,7 @@ describe("fetchSession", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     vi.setSystemTime(Date.now() + 60_000);
     stubSession("user_b");
@@ -156,11 +203,11 @@ describe("fetchSession", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       stubSession("user_a");
       stubCsrf(token("tok_a"));
-      await fetchSession();
+      await fetchSessionSettled();
 
       vi.setSystemTime(Date.now() + 60_000);
       loseSession();
-      expect(await fetchSession()).toBeNull();
+      expect(await fetchSessionSettled()).toBeNull();
       // The token belonged to the lost session.
       expect(csrf.token).toBeUndefined();
     }
@@ -170,8 +217,8 @@ describe("fetchSession", () => {
       stubSession("user_a");
       stubCsrf(token("tok_a2"));
 
-      expect(await fetchSession()).toMatchObject({ user_id: "user_a" });
-      expect(csrf.token).toBe("tok_a2");
+      expect(await fetchSessionSettled()).toMatchObject({ user_id: "user_a" });
+      await vi.waitFor(() => expect(csrf.token).toBe("tok_a2"));
       expect(sessionPage.reload).not.toHaveBeenCalled();
     });
 
@@ -192,7 +239,7 @@ describe("fetchSession", () => {
   it("starts over after a cache drop when someone else is signed in", async () => {
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     invalidateSessionCache();
     stubSession("user_b");
@@ -202,15 +249,54 @@ describe("fetchSession", () => {
     expect(csrf.token).toBeUndefined();
   });
 
+  it("waits out a short Retry-After and reads the session once more", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/projects/:project_id/sessions/me", () => {
+        calls++;
+        return calls === 1
+          ? HttpResponse.json(
+              { code: "unavailable", message: "The service is starting. Try again shortly." },
+              { status: 503, headers: { "retry-after": "0" } },
+            )
+          : HttpResponse.json(makeTestSession({ user_id: "user_a" }));
+      }),
+    );
+    stubCsrf(token("tok_a"));
+
+    expect(await fetchSessionSettled()).toMatchObject({ user_id: "user_a" });
+    expect(calls).toBe(2);
+  });
+
+  it("reads a region's refusal as an error, not as signed out", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    stubSession("user_a");
+    stubCsrf(token("tok_a"));
+    await fetchSessionSettled();
+
+    vi.setSystemTime(Date.now() + 60_000);
+    server.use(
+      http.get("*/projects/:project_id/sessions/me", () =>
+        HttpResponse.json(
+          { code: "auth.csrf_invalid", message: "origin", details: { reason: "cell.origin" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    await expect(fetchSessionSettled()).rejects.toMatchObject({ status: 403 });
+    expect(csrf.token).toBe("tok_a");
+  });
+
   it("keeps the person when the session cannot be read", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     vi.setSystemTime(Date.now() + 60_000);
     stubSession("unreachable");
-    expect(await fetchSession()).toBeNull();
+    // An outage is not a sign-out: the read rejects rather than answering null.
+    await expect(fetchSessionSettled()).rejects.toMatchObject({ status: 502 });
     expect(csrf.token).toBe("tok_a");
 
     stubSession("user_b");
@@ -236,7 +322,7 @@ describe("fetchSession, held to the console's project", () => {
     );
     stubCsrf(token("tok"));
 
-    expect(await fetchSession()).toMatchObject({ project_id: "proj_platform" });
+    expect(await fetchSessionSettled()).toMatchObject({ project_id: "proj_platform" });
     expect(projectOf(urls[0] ?? "")).toBe("proj_platform");
   });
 
@@ -257,7 +343,7 @@ describe("fetchSession, held to the console's project", () => {
     server.use(http.get("*/projects/:project_id/sessions/me", respond));
     const calls = stubCsrf(failing);
 
-    expect(await fetchSession()).toBeNull();
+    expect(await fetchSessionSettled()).toBeNull();
     expect(calls()).toBe(0);
   });
 
@@ -271,9 +357,9 @@ describe("fetchSession, held to the console's project", () => {
       }),
     );
 
-    await fetchSession();
+    await fetchSessionSettled();
+    await vi.waitFor(() => expect(csrf.token).toBe("tok"));
     expect(projectOf(urls[0] ?? "")).toBe("proj_platform");
-    expect(csrf.token).toBe("tok");
   });
 
   // The server refuses to revoke an app's session the cookie holds, so signing
@@ -299,7 +385,7 @@ describe("CSRF rejection", () => {
   it("hands back a fresh token when the same person is still signed in", async () => {
     stubSession("user_a");
     stubCsrf(failing);
-    await fetchSession();
+    await fetchSessionSettled();
     expect(csrf.token).toBeUndefined();
 
     stubCsrf(token("tok"));
@@ -316,7 +402,7 @@ describe("CSRF rejection", () => {
   it("starts over when someone else is signed in now", async () => {
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     stubSession("user_b");
     stubCsrf(token("tok_b"));
@@ -330,7 +416,7 @@ describe("CSRF rejection", () => {
   it("starts over when nobody is signed in any more", async () => {
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     stubSession(null);
     expect(await rejectWrite()).toBeUndefined();
@@ -344,7 +430,7 @@ describe("CSRF rejection", () => {
   it("keeps the page when the session cannot be read", async () => {
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     stubSession("unreachable");
     expect(await rejectWrite()).toBeUndefined();
@@ -360,7 +446,7 @@ describe("CSRF rejection", () => {
     _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     server.use(
       http.get("*/projects/:project_id/sessions/me", () =>
@@ -390,7 +476,7 @@ describe("CSRF rejection", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
     stubCsrf(token("tok_a"));
-    await fetchSession();
+    await fetchSessionSettled();
 
     vi.setSystemTime(Date.now() + 60_000);
     let answer!: () => void;
@@ -435,7 +521,7 @@ describe("signOut", () => {
   it("sends the session's CSRF token and drops the cached session after", async () => {
     stubSession("user_a");
     stubCsrf(token("tok"));
-    await fetchSession();
+    await fetchSessionSettled();
     const sent = stubRevoke("tok");
 
     await signOut();
@@ -443,7 +529,7 @@ describe("signOut", () => {
     expect(sent).toEqual(["tok"]);
     expect(csrf.token).toBeUndefined();
     stubSession(null);
-    expect(await fetchSession()).toBeNull();
+    expect(await fetchSessionSettled()).toBeNull();
   });
 
   // No token yet (its read failed at load): the revoke is refused, the
@@ -453,7 +539,7 @@ describe("signOut", () => {
   it("drops the session the refused token's re-check cached", async () => {
     stubSession("user_a");
     stubCsrf(failing);
-    await fetchSession();
+    await fetchSessionSettled();
     expect(csrf.token).toBeUndefined();
     stubCsrf(token("tok"));
     const sent = stubRevoke("tok");
@@ -462,7 +548,7 @@ describe("signOut", () => {
 
     expect(sent).toEqual([null, "tok"]);
     stubSession(null);
-    expect(await fetchSession()).toBeNull();
+    expect(await fetchSessionSettled()).toBeNull();
     expect(sessionPage.reload).not.toHaveBeenCalled();
   });
 });

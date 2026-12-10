@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -14,6 +15,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -163,6 +165,20 @@ func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 	assert.Equal(t, "jwe_proj", got.ProjectSecret)
 }
 
+// TestACellCreatesAProjectOnlyForTheControlPlane: a cell's API creates a
+// project only on the control plane's signed create, also for a call that no
+// router stands in front of (an MCP tool call with a project secret, which
+// the security handler takes as no credential).
+func TestACellCreatesAProjectOnlyForTheControlPlane(t *testing.T) {
+	rt := cell.New(cell.Config{Self: "eu1", Secret: []byte("hop-secret")})
+	_, err := NewSecurityHandler(nil).WithCell(rt).HandleOAuth2(t.Context(), api.CreateProjectOperation, api.OAuth2{Token: "zsk_proj_mine.a.b.c.d.e"})
+	require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity)
+
+	h := Handler{projectService: stubProjectService{created: &domain.Project{ID: "proj_ghost", Name: "ghost"}}, cell: rt}
+	_, err = h.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "ghost"})
+	assert.ErrorIs(t, err, domain.ErrProjectCellForbidden())
+}
+
 // TestProjectDetailResponseCarriesProjectResponse keeps the two project bodies
 // in step: every field projectResponse sets must reach projectDetailResponse
 // with the same value, so a field added to one cannot be left out of the
@@ -180,7 +196,7 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 			Params:    map[string]any{"cost": float64(10)},
 		},
 	}
-	h := &Handler{residencyOf: func(context.Context, string) api.OptResidencyID { return api.NewOptResidencyID("eu") }}
+	h := &Handler{cell: cell.New(cell.Config{Self: "eu1"})}
 	base := reflect.ValueOf(*h.projectResponse(context.Background(), project))
 	project.OwningTeamID = "team_owner"
 	detail := reflect.ValueOf(*h.projectDetailResponse(context.Background(), project))

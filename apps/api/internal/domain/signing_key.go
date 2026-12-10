@@ -25,10 +25,17 @@ const (
 )
 
 type SigningKey struct {
-	ID          string
-	ProjectID   string
-	Purpose     SigningKeyPurpose
-	Key         string
+	ID        string
+	ProjectID string
+	Purpose   SigningKeyPurpose
+	Key       string
+	// PublicJWK is the key's public half as a JSON Web Key without its id,
+	// stored in the clear beside the sealed seed (D95): whatever reads the
+	// row verifies a signature without a key to unseal the seed with, so a
+	// cell checks the platform's access tokens in its copy of the control
+	// plane's database. Empty on a key stored before D95 until the server
+	// fills it in (KeyService.FillPublicSigningKeys).
+	PublicJWK   string
 	Algorithm   jose.SignatureAlgorithm
 	State       KeyState
 	CreatedAt   time.Time
@@ -52,14 +59,62 @@ func NewSigningKey(
 	if err != nil {
 		return nil, ErrInternal(err).WithMessage("failed to encrypt signing key")
 	}
+	public, err := publicJWK(ed25519.NewKeyFromSeed(seed), algorithm)
+	if err != nil {
+		return nil, err
+	}
 
 	return &SigningKey{
 		ProjectID: projectID,
 		Key:       encryptedKey,
+		PublicJWK: public,
 		Algorithm: algorithm,
 		State:     KeyStateNotActiveYet,
 		Purpose:   purpose,
 	}, nil
+}
+
+// publicJWK spells private's public half as PublicJWK keeps it.
+func publicJWK(private ed25519.PrivateKey, algorithm jose.SignatureAlgorithm) (string, error) {
+	raw, err := (&jose.JSONWebKey{Key: private.Public(), Algorithm: string(algorithm), Use: "sig"}).MarshalJSON()
+	if err != nil {
+		return "", ErrInternal(err).WithMessage("failed to encode the public half of a signing key")
+	}
+	return string(raw), nil
+}
+
+// FillPublicJWK sets PublicJWK from the seed kek unseals, for a key stored
+// before D95.
+func (k *SigningKey) FillPublicJWK(kek crypto.Crypter) error {
+	private, err := k.privateKey(kek)
+	if err != nil {
+		return err
+	}
+	public, err := publicJWK(private, k.Algorithm)
+	if err != nil {
+		return err
+	}
+	k.PublicJWK = public
+	return nil
+}
+
+// StoredPublicKey is the key's public half read from PublicJWK, with no key
+// to unseal anything; ok is false on a key whose PublicJWK is not filled in.
+func (k *SigningKey) StoredPublicKey() (_ jose.JSONWebKey, ok bool, err error) {
+	if k.PublicJWK == "" {
+		return jose.JSONWebKey{}, false, nil
+	}
+	var jwk jose.JSONWebKey
+	if err := jwk.UnmarshalJSON([]byte(k.PublicJWK)); err != nil {
+		return jose.JSONWebKey{}, false, ErrInternal(err).WithMessage("failed to read the public half of a signing key")
+	}
+	if !jwk.IsPublic() {
+		return jose.JSONWebKey{}, false, ErrInternal(nil).WithMessage("a signing key's stored public half is not public")
+	}
+	jwk.KeyID = k.ID
+	jwk.Algorithm = string(k.Algorithm)
+	jwk.Use = "sig"
+	return jwk, true, nil
 }
 
 func (k *SigningKey) Activate(currentKey *SigningKey) {

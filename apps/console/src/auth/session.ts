@@ -74,9 +74,16 @@ export function refreshSession(): void {
  */
 export function invalidateSessionCache(): void {
   cachedSession = null;
+  dropped += 1;
   csrf.forget();
   clearSessionCaches();
 }
+
+/**
+ * How many times the session was dropped. A token read that started before a
+ * drop belongs to the session that ended, and is not kept when it lands.
+ */
+let dropped = 0;
 
 /**
  * Reloads the page, once. Returns a promise that never settles, for callers to
@@ -122,15 +129,17 @@ async function readSession(): Promise<ConsoleSession | null> {
 }
 
 /**
- * Reads the current session (`GET /sessions/me`).
+ * Reads the current session (`GET /platform/sessions/me`).
  *
  * Returns `null` when there is no usable session — missing/expired cookie
  * (401), a session of another project, a non-`active` state, or an anonymous
- * session without a user. Any
- * failure (including network errors) also resolves to `null`: the guard
- * fails closed to the login screen, where a backend outage surfaces as a
- * widget error instead of a half-rendered console. A session that now belongs
- * to someone else never resolves: the page reloads instead.
+ * session without a user. A read the server could not answer (a `503` while
+ * it starts, a `5xx`, no response at all) rejects instead: it says nothing
+ * about the session, and an outage must not sign anyone out of the console
+ * (ADR 098), so the caller's error boundary shows it with a way to try again,
+ * rather than the login screen. The client has already waited out a short
+ * `Retry-After` and read once more. A session that now belongs to someone
+ * else never resolves: the page reloads instead.
  */
 export async function fetchSession(): Promise<ConsoleSession | null> {
   if (reloading) return startOver();
@@ -141,9 +150,23 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   try {
     session = await readSession();
   } catch (cause) {
-    // The session is gone, and with it the token and the reads cached for it.
-    // A transport failure says nothing about the session and keeps them.
-    if (cause instanceof ApiError && cause.status === 401) invalidateSessionCache();
+    // A server that could not answer, or a region that refused the request on
+    // its way (a `cell.` reason other than a 401's, such as an edge that does
+    // not keep the origin), says nothing about the session and keeps
+    // everything cached for it.
+    const body = cause instanceof ApiError ? cause.body : undefined;
+    const reason = (body as { details?: { reason?: unknown } } | undefined)?.details?.reason;
+    if (
+      !(cause instanceof ApiError) ||
+      cause.status >= 500 ||
+      cause.status === 429 ||
+      (cause.status !== 401 && typeof reason === "string" && reason.startsWith("cell."))
+    ) {
+      throw cause;
+    }
+    // Any other refusal is an answer about this session: there is none to
+    // use. A 401 says it is gone, with the token and the reads cached for it.
+    if (cause.status === 401) invalidateSessionCache();
     return null;
   }
   if (reloading) return startOver();
@@ -163,8 +186,10 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   // a cookie, so it is read only when there is none yet, and only once the
   // session is known to be active: a signed-out check never asks for one. Only
   // the session decides whether someone is signed in, and a failed token read
-  // never replaces a token that works.
-  if (!csrf.token) await loadCsrfToken();
+  // never replaces a token that works. Nothing waits for the read but a write
+  // (`SessionCsrf.awaiting`): the screen's own reads go out beside it rather
+  // than a round trip later.
+  if (!csrf.token) csrf.awaiting(loadCsrfToken());
   return session;
 }
 
@@ -181,8 +206,9 @@ function readCsrfToken(): Promise<string | undefined> {
  * read failed. Returns the token it stored, if any.
  */
 async function loadCsrfToken(pending?: Promise<string | undefined>): Promise<string | undefined> {
+  const before = dropped;
   const token = await (pending ?? readCsrfToken());
-  if (!token) return undefined;
+  if (!token || before !== dropped) return undefined;
   // The console's client adds it to every unsafe request to the API from here on.
   csrf.remember(token);
   return token;

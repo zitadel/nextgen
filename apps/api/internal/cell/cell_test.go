@@ -1,7 +1,10 @@
 package cell
 
 import (
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,40 +57,33 @@ func TestMintSecretPrefixesOnlyOnACell(t *testing.T) {
 
 func TestSecretOf(t *testing.T) {
 	r := httptest.NewRequest("GET", "/api/v1/users", nil)
-	_, _, ok := secretOf(r)
+	_, ok := secretOf(r)
 	assert.False(t, ok)
 	// A secret names its project; its cell is the placements'.
 	r.Header.Set("Authorization", "Bearer zsk_proj_1.a.b.c.d.e")
-	cell, project, ok := secretOf(r)
+	project, ok := secretOf(r)
 	assert.True(t, ok)
-	assert.Equal(t, "", cell)
 	assert.Equal(t, "proj_1", project)
-	// Older secrets named their cell.
-	r.Header.Set("Authorization", "Bearer zsk_us1_a.b.c.d.e")
-	cell, _, ok = secretOf(r)
-	assert.True(t, ok)
-	assert.Equal(t, "us1", cell)
-	r.Header.Set("Authorization", "Bearer zsk_eu1_proj_1.a.b.c.d.e")
-	cell, project, ok = secretOf(r)
-	assert.True(t, ok)
-	assert.Equal(t, "eu1", cell)
-	assert.Equal(t, "proj_1", project)
-	r.Header.Set("Authorization", "Bearer a.b.c.d.e")
-	_, _, ok = secretOf(r)
-	assert.False(t, ok)
+	for _, bearer := range []string{"zsk_us1_a.b.c.d.e", "zsk_eu1_proj_1.a.b.c.d.e", "a.b.c.d.e"} {
+		r.Header.Set("Authorization", "Bearer "+bearer)
+		_, ok = secretOf(r)
+		assert.False(t, ok, bearer)
+	}
 }
 
-func TestRequestProject(t *testing.T) {
+func TestCellProject(t *testing.T) {
 	for path, want := range map[string]string{
-		"/oauth/proj_01ABC/.well-known/openid-configuration": "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/users/me":               "proj_01ABC",
-		"/api/v1/projects/proj_01ABC":                        "",
-		"/api/v1/projects/proj_01ABC/members":                "proj_01ABC",
-		"/oauth/not-a-project/x":                             "",
-		"/livez":                                             "",
+		"/api/v1/projects/proj_01ABC/origins":  "proj_01ABC",
+		"/api/v1/projects/proj_01ABC/users/me": "proj_01ABC",
+		"/api/v1/projects/proj_01ABC":          "",
+		"/api/v1/projects/proj_01ABC/members":  "proj_01ABC",
+		"/api/v1/projects/proj_01ABC//":        "",
+		"/api/v1/projects/not-a-project/users": "",
+		"/api/v1/platform/me/projects":         "",
+		"/oauth/proj_01ABC/x":                  "",
+		"/livez":                               "",
 	} {
-		got, ok := requestProject(path)
+		got, ok := cellProject(path)
 		assert.Equal(t, want != "", ok, path)
 		assert.Equal(t, want, got, path)
 	}
@@ -95,23 +91,71 @@ func TestRequestProject(t *testing.T) {
 
 func TestBasesAddressServersDirectly(t *testing.T) {
 	edge := Config{Base: "https://edge.example"}
-	if got := edge.CellBase("us1"); got != "https://edge.example/us1" {
+	if got := edge.cellBase("us1"); got != "https://edge.example/us1" {
 		t.Fatalf("edge cell base = %q", got)
 	}
-	if got := edge.ControlPlaneBase(); got != "https://edge.example" {
+	if got := edge.controlPlaneBase(); got != "https://edge.example" {
 		t.Fatalf("edge control plane base = %q", got)
 	}
-	direct := Config{Base: "https://edge.example", Bases: map[string]string{"us1": "https://us1.run.app", ControlPlanePath: "https://cp.run.app"}}
-	if got := direct.CellBase("us1"); got != "https://us1.run.app" {
+	direct := Config{Base: "https://edge.example", Bases: map[string]string{"us1": "https://us1.run.app", controlPlanePath: "https://cp.run.app"}}
+	if got := direct.cellBase("us1"); got != "https://us1.run.app" {
 		t.Fatalf("direct cell base = %q", got)
 	}
-	if got := direct.CellBase("eu1"); got != "https://edge.example/eu1" {
+	if got := direct.cellBase("eu1"); got != "https://edge.example/eu1" {
 		t.Fatalf("a cell without a direct base = %q", got)
 	}
-	if got := direct.CellBase(ControlPlanePath); got != "https://cp.run.app" {
+	if got := direct.cellBase(controlPlanePath); got != "https://cp.run.app" {
 		t.Fatalf("control plane relay base = %q", got)
 	}
-	if got := direct.ControlPlaneBase(); got != "https://cp.run.app" {
+	if got := direct.controlPlaneBase(); got != "https://cp.run.app" {
 		t.Fatalf("direct control plane base = %q", got)
 	}
+}
+
+// TestACellAnswersItsHealthChecksItself: a load balancer that checks a cell
+// keeps it while the control plane is down.
+func TestACellAnswersItsHealthChecksItself(t *testing.T) {
+	h := wrap(Config{Self: "eu1", Secret: []byte("hop-secret"), Base: "http://127.0.0.1:1"},
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	for _, path := range []string{"/livez", "/readyz", "/api/v1/livez"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
+// TestAServerWithNowhereToRelayToSaysSo: a cell or control plane with no
+// base fails every relay, so it logs an error at start.
+func TestAServerWithNowhereToRelayToSaysSo(t *testing.T) {
+	var logged atomic.Int32
+	previous := slog.Default()
+	slog.SetDefault(slog.New(countingHandler{msg: "cell: no NEXTGEN_CELL_BASE or NEXTGEN_CELL_BASES: every relay to another server fails", n: &logged}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	for _, c := range []struct {
+		cfg  Config
+		logs int32
+	}{
+		{Config{Self: "eu1"}, 1},
+		{Config{Cells: []string{"eu1"}}, 1},
+		{Config{Self: "eu1", Base: "https://auth.example.test"}, 0},
+		{Config{Cells: []string{"eu1"}, Bases: map[string]string{"eu1": "http://eu1.internal"}}, 0},
+		{Config{}, 0},
+	} {
+		logged.Store(0)
+		wrap(c.cfg, http.NotFoundHandler())
+		assert.Equal(t, c.logs, logged.Load(), "%+v", c.cfg)
+	}
+}
+
+// TestTheRegionFallsBackToAWS: on ECS only AWS_REGION names the region; on
+// Vercel, whose functions have it too, VERCEL_REGION wins.
+func TestTheRegionFallsBackToAWS(t *testing.T) {
+	t.Setenv("NEXTGEN_REGION", "")
+	t.Setenv("VERCEL_REGION", "")
+	t.Setenv("AWS_REGION", "eu-central-1")
+	assert.Equal(t, "eu-central-1", servingRegion())
+	t.Setenv("VERCEL_REGION", "fra1")
+	assert.Equal(t, "fra1", servingRegion())
+	t.Setenv("NEXTGEN_REGION", "eu")
+	assert.Equal(t, "eu", servingRegion())
 }

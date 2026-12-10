@@ -92,12 +92,12 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 	require.NoError(t, err)
 	password, err := fixture.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a-long-enough-password"}, api.SetUserPasswordParams{UserID: api.UserID(user.ID)})
 	require.NoError(t, err)
-	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCode{}, password, helpers.MustMarshal(t, password))
-	assert.Equal(t, http.StatusConflict, password.(*api.SetUserPasswordErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCodeWithHeaders{}, password, helpers.MustMarshal(t, password))
+	assert.Equal(t, http.StatusConflict, password.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders).StatusCode)
 	attempt, err := fixture.client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: api.ProjectID(fixture.project)})
 	require.NoError(t, err)
-	require.IsType(t, &api.CreateAuthAttemptErrorResponseStatusCode{}, attempt, helpers.MustMarshal(t, attempt))
-	assert.Equal(t, http.StatusConflict, attempt.(*api.CreateAuthAttemptErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.CreateAuthAttemptErrorResponseStatusCodeWithHeaders{}, attempt, helpers.MustMarshal(t, attempt))
+	assert.Equal(t, http.StatusConflict, attempt.(*api.CreateAuthAttemptErrorResponseStatusCodeWithHeaders).StatusCode)
 
 	listResp, err := fixture.client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
 		ProjectID: api.ProjectID(fixture.project),

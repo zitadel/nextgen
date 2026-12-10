@@ -1,6 +1,6 @@
 import { expect, test } from "@zitadel/testing/playwright";
 
-import { grantProjectAdmin, withErrorBody } from "../support/api";
+import { assignProjectAdmin, withErrorBody } from "../support/api";
 import { ERROR_BOUNDARY_TITLE } from "../support/copy";
 import { expectNoErrorBoundary, openAddTeam, uniqueName } from "../support/screens";
 import { completeLogin, signIn } from "../support/sign-in";
@@ -16,7 +16,7 @@ test("shows the bootstrapped project in the list and detail views", async ({
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   // The list is the projects this person can act on (`GET /users/me/projects`),
-  // so the operator needs a grant on the project before it shows up — being
+  // so the operator needs a role assignment on the project before it shows up — being
   // able to sign in to it is not access to it.
   const operator = await seed.user();
   await signIn(page, zitadel, operator);
@@ -161,33 +161,33 @@ test("shows the status the API stamped on a seeded user", async ({ page, zitadel
   await expect(row.getByText("Active", { exact: true })).toBeVisible();
 });
 
-test("lists a colleague's admin grant, lets them in, and takes it away", async ({
+test("lists a colleague's admin role, lets them in, and takes it away", async ({
   browser,
   baseURL,
   page,
   zitadel,
   seed,
 }) => {
-  // A colleague's grant against a live backend: it shows up in the list with
+  // A colleague's role assignment against a live backend: it shows up in the list with
   // their resolved identity, opens the project to them, and is revoked again
   // from their row. Asserted here rather than only over stubs because the
   // revoke and the read that resolves the person are server behaviour, and the
   // unit specs prove only what the console does with them.
   //
-  // The list alone would pass with a grant that opens nothing, so the
-  // colleague's own session is what decides: refused before the grant, able to
+  // The list alone would pass with a role assignment that opens nothing, so the
+  // colleague's own session is what decides: refused before the role assignment, able to
   // change the project with it, refused again once it is revoked. The console
   // gives access by invitation (ADR 086), which needs a platform project; this
-  // lane runs without one, so the grant is written through the API, and the
+  // lane runs without one, so the role assignment is written through the API, and the
   // journey's claim suite proves the invitation itself.
   //
   // Members live in the project's Settings (#1238). The operator needs access to the
-  // project to open it — a seeded user can sign in but holds no grant.
+  // project to open it — a seeded user can sign in but holds no role assignment.
   const operator = await seed.user();
   const colleague = await seed.user();
   const teamsUrl = `/teams?project=${zitadel.handle.projectId}`;
 
-  // The colleague signs in without the grant `signIn` writes, in a context of
+  // The colleague signs in without the role assignment `signIn` writes, in a context of
   // their own: one cookie jar holds one session.
   const colleagueContext = await browser.newContext({ baseURL });
   try {
@@ -204,21 +204,21 @@ test("lists a colleague's admin grant, lets them in, and takes it away", async (
       .click();
     await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
 
-    // The operator's own grant (the one `signIn` wrote) comes back as their
+    // The operator's own role assignment (the one `signIn` wrote) comes back as their
     // row, marked as theirs.
     const own = page.getByRole("row").filter({ hasText: operator.email });
     await expect(own.getByText("You", { exact: true })).toBeVisible();
     await expect(own.getByText("Admin", { exact: true })).toBeVisible();
 
-    await grantProjectAdmin(zitadel, colleague.id);
+    await assignProjectAdmin(zitadel, colleague.id);
     await page.reload();
 
-    // The grant comes back from the list read as the colleague's own row.
+    // The role assignment comes back from the list read as the colleague's own row.
     const row = page.getByRole("row").filter({ hasText: colleague.email });
     await expect(row).toBeVisible();
     await expect(row.getByText("Admin", { exact: true })).toBeVisible();
 
-    // With the grant the colleague's session can write to the project, not only
+    // With the role assignment the colleague's session can write to the project, not only
     // read it: the team comes back from the list read after `POST /teams`.
     await colleaguePage.reload();
     await expect(colleaguePage.getByRole("heading", { name: "Teams", exact: true })).toBeVisible();
@@ -239,7 +239,7 @@ test("lists a colleague's admin grant, lets them in, and takes it away", async (
     await expect(page.getByRole("row").filter({ hasText: colleague.email })).toHaveCount(0);
     await expectNoErrorBoundary(page);
 
-    // And the colleague loses the project with the grant: the screen they just
+    // And the colleague loses the project with the role assignment: the screen they just
     // wrote from is refused on its next load.
     await colleaguePage.reload();
     await expect(colleaguePage.getByText(ERROR_BOUNDARY_TITLE)).toBeVisible();
@@ -248,27 +248,28 @@ test("lists a colleague's admin grant, lets them in, and takes it away", async (
   }
 });
 
-test("lists a team's grant as the team's own row, and revokes it from there", async ({
+test("lists a team's role assignment as the team's own row, and revokes it from there", async ({
   page,
   zitadel,
   seed,
 }) => {
-  // A grant to a team is a row of its own, the team's (#2857). Asserted
+  // A role assignment to a team is a row of its own, the team's (#2857). Asserted
   // against a real instance because which read carries the team, and that
-  // `DELETE /grants/{grant_id}` takes the team's grant without touching the
+  // `DELETE /role_assignments/{role_assignment_id}` takes the team's role assignment without touching the
   // operator's own, are server behaviour.
   const operator = await seed.user();
   const projectId = zitadel.handle.projectId;
   const team = await withErrorBody(
     zitadel.api.createTeam(projectId, { name: uniqueName("granted-team") }),
   );
-  let grantId: string | undefined;
+  let assignmentId: string | undefined;
   try {
-    const grant = await withErrorBody(
-      zitadel.api.createGrant(projectId, { team: { team_id: team.id }, relation: "admin" }),
+    const assignment = await withErrorBody(
+      zitadel.api.createRoleAssignment(projectId, { team: { team_id: team.id }, role: "admin" }),
     );
-    // The create answers 201 with the grant; its id is what the teardown revokes.
-    if (grant && typeof grant === "object" && "id" in grant) grantId = grant.id;
+    // The create answers 201 with the role assignment; its id is what the teardown revokes.
+    if (assignment && typeof assignment === "object" && "id" in assignment)
+      assignmentId = assignment.id;
 
     await signIn(page, zitadel, operator);
     await page.goto(`/projects/${projectId}`);
@@ -288,16 +289,17 @@ test("lists a team's grant as the team's own row, and revokes it from there", as
     await confirm.getByRole("button", { name: "Remove access", exact: true }).click();
 
     await expect(page.getByRole("row").filter({ hasText: team.name })).toHaveCount(0);
-    // The operator's own grant is untouched.
+    // The operator's own role assignment is untouched.
     await expect(
       page.getByRole("row").filter({ hasText: operator.email }).getByText("You", { exact: true }),
     ).toBeVisible();
     await expectNoErrorBoundary(page);
   } finally {
     // Leaves the instance as found: the Teams screens read the same project,
-    // and `DELETE /teams/{id}` leaves the team's grants behind, which would
+    // and `DELETE /teams/{id}` leaves the team's role assignments behind, which would
     // come back as an id-only team row on later runs.
-    if (grantId) await zitadel.api.deleteGrant(projectId, grantId).catch(() => undefined);
+    if (assignmentId)
+      await zitadel.api.deleteRoleAssignment(projectId, assignmentId).catch(() => undefined);
     await zitadel.api.deactivateTeam(zitadel.handle.projectId, team.id).catch(() => undefined);
   }
 });

@@ -42,7 +42,8 @@ export const Route = createFileRoute("/login")({
     // that only the flow gives it, and the server does not answer a request
     // from a live session yet.
     if (search.auth_request) return;
-    const session = await fetchSession();
+    // A check the server could not answer shows the widget, which says so.
+    const session = await fetchSession().catch(() => null);
     if (session) {
       // Already signed in — skip the widget. `next` is router-relative by
       // construction; the cast widens the typed `to` union for the dynamic

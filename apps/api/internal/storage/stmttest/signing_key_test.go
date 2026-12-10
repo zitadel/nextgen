@@ -59,3 +59,44 @@ func TestSigningKeyStatements_List(t *testing.T) {
 		assert.Empty(t, none)
 	})
 }
+
+// A key keeps the public half it is created with, and one stored without it
+// gets it filled in once: a second fill changes nothing (D95).
+func TestSigningKeyStatements_PublicKey(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := uniqueProjectID(t)
+		require.NoError(t, d.stmts.CreateProject(t.Context(), newTestProject(projectID)))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), projectID) })
+
+		create := func(public string) *domain.SigningKey {
+			t.Helper()
+			key := &domain.SigningKey{
+				ProjectID: projectID,
+				Purpose:   domain.SigningKeyPurposeToken,
+				Key:       "encrypted-seed",
+				PublicJWK: public,
+				Algorithm: jose.EdDSA,
+				State:     domain.KeyStateNotActiveYet,
+			}
+			require.NoError(t, d.stmts.CreateSigningKey(t.Context(), key))
+			return key
+		}
+		withHalf := create(`{"kty":"OKP","crv":"Ed25519","x":"stored"}`)
+		without := create("")
+
+		require.NoError(t, d.stmts.FillSigningKeyPublicKey(t.Context(), projectID, without.ID, `{"kty":"OKP","crv":"Ed25519","x":"filled"}`))
+		require.NoError(t, d.stmts.FillSigningKeyPublicKey(t.Context(), projectID, without.ID, `{"kty":"OKP","crv":"Ed25519","x":"again"}`))
+		require.NoError(t, d.stmts.FillSigningKeyPublicKey(t.Context(), projectID, withHalf.ID, `{"kty":"OKP","crv":"Ed25519","x":"over"}`))
+
+		keys, err := d.stmts.ListSigningKeys(t.Context(), database.Equal(database.Col(domain.SigningKeyFieldProjectID), projectID))
+		require.NoError(t, err)
+		got := map[string]string{}
+		for _, key := range keys {
+			got[key.ID] = key.PublicJWK
+		}
+		assert.Equal(t, map[string]string{
+			withHalf.ID: `{"kty":"OKP","crv":"Ed25519","x":"stored"}`,
+			without.ID:  `{"kty":"OKP","crv":"Ed25519","x":"filled"}`,
+		}, got)
+	})
+}

@@ -139,6 +139,35 @@ describe("branding screen", () => {
     expect(await screen.findByText("1 issue")).toBeInTheDocument();
   });
 
+  it("shows only the light palette, and only its issues, in light mode", async () => {
+    // The failing pair is on the dark side, which a light-only theme never renders.
+    serveRevision({ ...PUBLISHED, theme: { ...PUBLISHED.theme, mode: "light" } });
+    await renderAt("/branding");
+
+    expect(await screen.findByText("Colors light mode")).toBeInTheDocument();
+    expect(screen.queryByText("Colors dark mode")).not.toBeInTheDocument();
+    expect(screen.queryByText(/issue/)).not.toBeInTheDocument();
+    // The sole palette starts open.
+    expect(screen.getByText("Primary", { selector: "dt" })).toBeVisible();
+  });
+
+  it("shows only the dark palette, and its issues, in dark mode", async () => {
+    serveRevision({ ...PUBLISHED, theme: { ...PUBLISHED.theme, mode: "dark" } });
+    await renderAt("/branding");
+
+    expect(await screen.findByText("Colors dark mode")).toBeInTheDocument();
+    expect(screen.queryByText("Colors light mode")).not.toBeInTheDocument();
+    expect(screen.getByText("1 issue")).toBeInTheDocument();
+  });
+
+  it("shows both palettes in auto mode", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    expect(await screen.findByText("Colors dark mode")).toBeInTheDocument();
+    expect(screen.getByText("Colors light mode")).toBeInTheDocument();
+  });
+
   it("names the failing pair and the rule it misses", async () => {
     serveRevision();
     await renderAt("/branding");
@@ -220,6 +249,27 @@ describe("branding screen", () => {
     // `default-login` is a slug on the wire; the selector is where it becomes
     // a label, as the flow list does.
     expect(await screen.findByLabelText("Previewed flow")).toHaveTextContent("Default login");
+  });
+
+  it("lists the flows from every page of the project's flows", async () => {
+    const second = {
+      id: "flow_2",
+      flow_definition: { name: "second-login", purposes: { login: "identifier" }, steps: [] },
+    };
+    serveRevision();
+    server.use(
+      http.get(FLOWS_URL, ({ request }) =>
+        new URL(request.url).searchParams.get("page_token")
+          ? HttpResponse.json({ flow_definitions: [second] })
+          : HttpResponse.json({ flow_definitions: [FLOW], next_page_token: "tok_2" }),
+      ),
+    );
+    await renderAt("/branding");
+
+    await userEvent.click(await screen.findByLabelText("Previewed flow"));
+    const menu = await screen.findByRole("listbox");
+    expect(within(menu).getByText("Flow: Default login")).toBeInTheDocument();
+    expect(within(menu).getByText("Flow: Second login")).toBeInTheDocument();
   });
 
   it("previews the new project's flow after switching projects", async () => {

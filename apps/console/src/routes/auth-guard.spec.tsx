@@ -103,6 +103,41 @@ afterEach(() => {
 });
 
 describe("authentication guard", () => {
+  // ADR 098: an outage does not sign anyone out of the console.
+  it("shows an outage, not the login screen, when the session cannot be read", async () => {
+    const { ApiError } = await import("@zitadel/api/runtime/fetch");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      fetchSession.mockRejectedValue(
+        new ApiError(
+          503,
+          "/api/v1/platform/sessions/me",
+          { code: "unavailable", message: "The service is starting. Try again shortly." },
+          "GET returned 503",
+          "req_01OUTAGE",
+          5000,
+        ),
+      );
+      const router = await renderAt("/users");
+
+      expect(await screen.findByText("Service unavailable")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(screen.queryByTestId("zitadel-login")).toBeNull();
+      expect(router.state.location.pathname).toBe("/users");
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("still shows the login screen when the session check fails on /login", async () => {
+    fetchSession.mockRejectedValue(new Error("unreachable"));
+    await renderAt("/login");
+
+    expect(await screen.findByTestId("zitadel-login")).toBeInTheDocument();
+  });
+
   it("redirects an unauthenticated deep link to /login with the path in ?next=", async () => {
     fetchSession.mockResolvedValue(null);
     const router = await renderAt("/users");

@@ -24,13 +24,13 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-const passwordSetOperation = "auth.factor.password.set"
+const passwordPolicyName = "password"
 
 func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
 	t.Helper()
 	resp, err := client.PublishPolicy(t.Context(), api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	}), api.PublishPolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -79,13 +79,13 @@ func TestPolicies(t *testing.T) {
 	rev1 := passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	assert.True(t, strings.HasPrefix(string(rev1.ID), "pol_"))
 	assert.True(t, strings.HasPrefix(string(rev1.RevisionID), "polrev_"))
-	assert.Equal(t, api.PasswordSetPolicyOperationAuthFactorPasswordSet, rev1.Operation)
+	assert.Equal(t, api.PasswordPolicyNamePassword, rev1.Policy)
 	assert.Equal(t, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}, rev1.Config)
 	assert.True(t, rev1.CreatedAt.Equal(rev1.UpdatedAt))
 
 	rev2 := passwordSetPolicy(t, publishPolicy(t, client, project.ID,
 		api.PasswordSetConfig{MinLength: api.NewOptInt(15), HistoryDepth: api.NewOptInt(4)}))
-	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy per operation")
+	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy of each name")
 	assert.NotEqual(t, rev1.RevisionID, rev2.RevisionID)
 	assert.True(t, rev2.CreatedAt.Equal(rev1.CreatedAt))
 	assert.False(t, rev2.UpdatedAt.Before(rev1.UpdatedAt))
@@ -111,24 +111,24 @@ func TestPolicies(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				status, code := publishRawPolicy(t, client.Token(), project.ID,
-					`{"operation": "auth.factor.password.set", "config": `+config+`}`)
+					`{"policy": "password", "config": `+config+`}`)
 				assert.Equal(t, http.StatusBadRequest, status)
 				assert.Equal(t, api.ErrorCode("req.invalid"), code)
 			})
 		}
 	})
 
-	t.Run("an unknown operation is malformed", func(t *testing.T) {
+	t.Run("an unknown policy is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"operation": "auth.factor.passkey.enroll", "config": {}}`)
+			`{"policy": "passkey", "config": {}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})
 
 	t.Run("contradicting settings fail the template", func(t *testing.T) {
 		resp := publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20), MaxLength: api.NewOptInt(10)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.PublishPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.PublishPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 		details, ok := denied.Response.PolInvalid.Details.Get()
@@ -157,11 +157,11 @@ func TestPolicies(t *testing.T) {
 
 		resp, err = client.ListPolicies(t.Context(), api.ListPoliciesParams{
 			ProjectID: api.ProjectID(project.ID),
-			Operation: api.NewOptPolicyOperation(api.PolicyOperation(passwordSetOperation)),
+			Policy:    api.NewOptPolicyName(api.PolicyName(passwordPolicyName)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, resp, helpers.MustMarshal(t, resp))
-		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the operation filter keeps the operation's policy")
+		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the policy filter keeps the policy of that name")
 	})
 
 	t.Run("a project without a policy lists none", func(t *testing.T) {
@@ -206,13 +206,13 @@ func TestPolicies(t *testing.T) {
 	t.Run("an unknown policy is not found", func(t *testing.T) {
 		resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: "pol_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, http.StatusNotFound, resp.(*api.GetPolicyErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, http.StatusNotFound, resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders).StatusCode)
 
 		revisions, err := client.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(project.ID), PolicyID: "pol_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-		notFound := revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode)
+		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+		notFound := revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound(), "not an empty page")
 	})
@@ -229,8 +229,8 @@ func TestPolicies(t *testing.T) {
 		// land. To B, project A does not exist, so the write is refused the way
 		// schemas, flows, users and branding refuse it.
 		resp := publishPolicy(t, otherClient, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(1)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.PublishPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.PublishPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode, helpers.MustMarshal(t, resp))
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 		assert.Contains(t, denied.Response.PolInvalid.Message, "project does not exist")
@@ -254,8 +254,8 @@ func TestPolicies(t *testing.T) {
 			RevisionID: rev1.RevisionID,
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyRevisionErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		notFound := resp.(*api.GetPolicyRevisionErrorResponseStatusCode)
+		require.IsType(t, &api.GetPolicyRevisionErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		notFound := resp.(*api.GetPolicyRevisionErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound())
 	})
@@ -269,15 +269,15 @@ func TestPolicies(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-				notFound := resp.(*api.GetPolicyErrorResponseStatusCode)
+				require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+				notFound := resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders)
 				assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 				assert.True(t, notFound.Response.IsPolNotFound())
 
 				revisions, err := client.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-				assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode).StatusCode)
+				require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+				assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders).StatusCode)
 			})
 		}
 	})
@@ -292,15 +292,15 @@ func TestPolicies(t *testing.T) {
 
 		resp, err := otherClient.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(other.ID), PolicyID: rev1.ID})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		notFound := resp.(*api.GetPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		notFound := resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound())
 
 		revisions, err := otherClient.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(other.ID), PolicyID: rev1.ID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-		assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+		assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders).StatusCode)
 
 		list, err := otherClient.ListPolicies(t.Context(), api.ListPoliciesParams{ProjectID: api.ProjectID(other.ID)})
 		require.NoError(t, err)
@@ -556,7 +556,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	assert.Equal(t, user.ID, *denials[0].UserID)
 	var decision domain.PolicyDecisionPayload
 	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
-	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.Equal(t, domain.OperationPasswordSet, decision.Operation)
 	assert.NotEmpty(t, decision.RevisionID)
 	assert.EqualValues(t, 12, decision.Violations["min_length"])
 
@@ -564,8 +564,8 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 		assert.IsType(t, &api.SetUserPasswordNoContent{}, setFrom(origin), "Origin %q", origin)
 	}
 	unlisted := setFrom("https://elsewhere.acme.test")
-	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCode{}, unlisted, helpers.MustMarshal(t, unlisted))
-	assert.Equal(t, http.StatusForbidden, unlisted.(*api.SetUserPasswordErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCodeWithHeaders{}, unlisted, helpers.MustMarshal(t, unlisted))
+	assert.Equal(t, http.StatusForbidden, unlisted.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders).StatusCode)
 }
 
 // deployPolicies builds a release of the register flow and policies and deploys
@@ -610,10 +610,10 @@ func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, po
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {
 	t.Helper()
 	resp, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(api.PasswordSetEvaluateRequest{
-		Operation: api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-		Config:    config,
-		Input:     api.PasswordSetEvaluateInput{Password: password},
-		Facts:     facts,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
+		Input:  api.PasswordSetEvaluateInput{Password: password},
+		Facts:  facts,
 	}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -670,8 +670,8 @@ func TestEvaluatePolicy(t *testing.T) {
 	t.Run("an invalid config is refused as a publish refuses it", func(t *testing.T) {
 		resp := evaluatePasswordPolicy(t, client, project.ID,
 			api.PasswordSetConfig{MinLength: api.NewOptInt(20), MaxLength: api.NewOptInt(10)}, "x", api.OptPasswordSetEvaluateFacts{})
-		require.IsType(t, &api.EvaluatePolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.EvaluatePolicyErrorResponseStatusCode)
+		require.IsType(t, &api.EvaluatePolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.EvaluatePolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 	})
@@ -685,7 +685,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				req.Operation = api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
+				req.Policy = api.PasswordPolicyNamePassword
 				req.Config = config
 				_, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(req), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 				// The generated client validates its own request, so the bound

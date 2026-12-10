@@ -83,20 +83,18 @@ export function useSessionUser(): SessionUser | null | undefined {
 }
 
 /**
- * The platform's own project, where a reader signed in to the console has
- * their session (the docs share the cloud's origin).
+ * The session cookie's user now: null when nobody is signed in. A reader
+ * signed in to the console has a platform session (the docs share the
+ * cloud's origin).
  */
-const platformProject = "proj_platform";
-
-/** The session cookie's user now: null when nobody is signed in. */
 async function readSessionUser(signal?: AbortSignal | null): Promise<SessionUser | null> {
-  const response = await fetch(`${server}projects/${platformProject}/sessions/me`, {
+  const response = await fetch(`${server}platform/sessions/me`, {
     cache: "no-store",
     signal,
   });
   if (response.status === 401) return null;
   if (!response.ok) {
-    throw new Error(`GET /projects/${platformProject}/sessions/me answered ${response.status}`);
+    throw new Error(`GET /platform/sessions/me answered ${response.status}`);
   }
   const { user } = (await response.json()) as { user?: SessionUser };
   return user ?? null;

@@ -8,10 +8,9 @@ import {
   type ListEventsParams,
   type ListSchemas200,
   type ListSchemasParams,
-  QueryGrantsBodyFilterItemOperation,
+  QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
-  QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
   type QueryUsers200,
@@ -60,6 +59,9 @@ import {
 } from "@/cli/core/crud";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { projectOf } from "@tests/helpers/api-answers";
+import { aSignIn } from "@tests/helpers/sign-in";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 const SERVER = "https://preview.zitadel.com";
 const OPERATIONS = ["equals", "greater_than"] as const;
@@ -132,8 +134,8 @@ describe("resource registry", () => {
     ["team:create", { action: "create", resource_type: "team" }],
     ["team:update", { action: "update", resource_type: "team" }],
     ["team:deactivate", { action: "deactivate", resource_type: "team" }],
-    ["grant:create", { action: "create", resource_type: "grant" }],
-    ["grant:delete", { action: "delete", resource_type: "grant" }],
+    ["role-assignment:create", { action: "create", resource_type: "role_assignment" }],
+    ["role-assignment:delete", { action: "delete", resource_type: "role_assignment" }],
     ["user:list", {}],
     ["user:get", {}],
     ["session:revoke", {}],
@@ -152,9 +154,15 @@ describe("resource registry", () => {
     });
   });
 
-  it("gives every generated command --env and --env-file, and no --environment flag", () => {
+  it("gives every generated project command --env and --env-file, and no --environment flag", () => {
+    // Your projects and the platform's own accounts act as you and name no
+    // project's environment; "the platform's own accounts act as you" covers
+    // them.
     const generated = Object.entries(COMMANDS).filter(
-      ([, command]) => definitionOf(command) !== undefined,
+      ([id, command]) =>
+        definitionOf(command) !== undefined &&
+        !id.startsWith("platform:") &&
+        !id.startsWith("project:"),
     );
     expect(generated.length).toBeGreaterThan(0);
     for (const [id, command] of generated) {
@@ -263,7 +271,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(7);
+    expect(checked.length).toBe(9);
   });
 });
 
@@ -606,7 +614,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: { min_length: 12 },
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -643,7 +651,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: {},
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -674,7 +682,7 @@ describe("policy", () => {
     id: "pol_1",
     revision_id: "polrev_1",
     project_id: "proj_test",
-    operation: "auth.factor.password.set",
+    policy: "password",
     config: { min_length: 15 },
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
@@ -705,10 +713,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { id: string } }).data.id).toBe("pol_1");
   });
 
@@ -723,7 +731,7 @@ describe("policy", () => {
       ),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -734,7 +742,7 @@ describe("policy", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["policy", "get", "password"]);
+    const res = await run(cwd, ["policy", "get", "passwords"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -750,15 +758,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "policy",
-      "list",
-      "--filter",
-      "operation=auth.factor.password.set",
-    ]);
+    const res = await run(cwd, ["policy", "list", "--filter", "policy=password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { count: number } }).data.count).toBe(1);
   });
 });
@@ -1035,11 +1038,14 @@ const CANARY = "s3cr3t-canary-7f3a";
 
 /** What an id may look like, tried in turn until the resource's own check takes one. */
 const SAMPLE_IDS = (topic: string): string[] => [
-  `${topic}_1`,
-  `${topic.slice(0, 3)}_1`,
+  `${noun(topic)}_1`,
+  `${noun(topic).slice(0, 3)}_1`,
   "01JTESTAAAAAAAAAAAAAAAAAAA",
   "given_1",
 ];
+
+/** A topic's noun, without the scope it lives in: `user` for `platform:user`. */
+const noun = (topic: string): string => topic.split(":").at(-1) ?? topic;
 
 /** An id the resource accepts, so a write reaches its body instead of refusing the id. */
 const idFor = (topic: string, resource: ResourceDescriptor<Platform>): string => {
@@ -1096,12 +1102,14 @@ describe("--file - on every write, at a terminal", () => {
     async ({ topic, verb, given }, { dir: cwd, terminal: _terminal }) => {
       await makeProject(cwd);
 
-      const res = await run(cwd, [topic, verb, ...given, "--file", "-"]);
+      const res = await run(cwd, [...topic.split(":"), verb, ...given, "--file", "-"]);
 
       expect(res.exitCode).toBe(3);
       expect(parseJson(res.stdout)).toMatchObject({
         next_commands: [
-          expect.stringContaining([topic, verb, ...given, "--file '<path>'"].join(" ")),
+          expect.stringContaining(
+            [...topic.split(":"), verb, ...given, "--file '<path>'"].join(" "),
+          ),
         ],
       });
     },
@@ -1136,7 +1144,7 @@ describe("a secret typed twice to a repeatable flag of a write", () => {
       await makeProject(cwd);
 
       const res = await run(cwd, [
-        topic,
+        ...topic.split(":"),
         verb,
         ...given,
         "--file",
@@ -1524,9 +1532,9 @@ describe("body field flags", () => {
   it("rejects a value outside a field's allowed set before any request", async ({ dir: cwd }) => {
     await makeProject(cwd);
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
-      "--relation",
+      "--role",
       "robot",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1540,9 +1548,9 @@ describe("body field flags", () => {
   it("names the required flags that are missing", async ({ dir: cwd }) => {
     await makeProject(cwd);
     // The locator (`user`/`team`) is a nested object, so it rides in --data;
-    // `relation` is the only required scalar flag the framework knows about.
+    // `role` is the only required scalar flag the framework knows about.
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1555,9 +1563,9 @@ describe("body field flags", () => {
       details: { missing: string[] };
     };
     expect(json.code).toBe("E_VALIDATION");
-    expect(json.message).toBe("grant create is missing required field: --relation");
-    expect(json.hint).toContain("--relation");
-    expect(json.details.missing).toEqual(["relation"]);
+    expect(json.message).toBe("role-assignment create is missing required field: --role");
+    expect(json.hint).toContain("--role");
+    expect(json.details.missing).toEqual(["role"]);
   });
 
   it("accepts a required field supplied through --data instead of its flag", async ({
@@ -1567,20 +1575,20 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/grants`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/role_assignments`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "asgn_1" }, { status: 201 });
       }),
     );
 
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
-      JSON.stringify({ user: { user_id: "user_1" }, relation: "viewer" }),
+      JSON.stringify({ user: { user_id: "user_1" }, role: "viewer" }),
     ]);
     expect(res.exitCode).toBe(0);
-    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, relation: "viewer" });
+    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, role: "viewer" });
   });
 
   it("reports a single missing field in the singular", async ({ dir: cwd }) => {
@@ -1829,7 +1837,6 @@ describe("nested bodies", () => {
   });
 
   it("sets a project's hashing method through its nested fields", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
       http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
@@ -1838,15 +1845,25 @@ describe("nested bodies", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "project",
-      "update",
-      "prj_1",
-      "--password-hash-algorithm",
-      "bcrypt",
-      "--password-hash-params-cost",
-      "12",
-    ]);
+    // A project is updated as you, as every project command of yours is.
+    const res = await runCliForTest(
+      [
+        "project",
+        "update",
+        "prj_1",
+        "--password-hash-algorithm",
+        "bcrypt",
+        "--password-hash-params-cost",
+        "12",
+        "--cwd",
+        cwd,
+        "--server",
+        SERVER,
+        "--json",
+        "--non-interactive",
+      ],
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "zpat_test" },
+    );
 
     expect(res.exitCode).toBe(0);
     expect(bodies.at(-1)).toEqual({ password_hash: { algorithm: "bcrypt", params: { cost: 12 } } });
@@ -2487,10 +2504,9 @@ describe("the query resources' filters", () => {
     ["user", QueryUsersBodyFilterItemOperation],
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
-    ["grant", QueryGrantsBodyFilterItemOperation],
+    ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
-    ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
       (RESOURCES[topic].list?.filters ?? []).flatMap((filter) => filter.operations),
@@ -2511,7 +2527,7 @@ describe("the query resources' filters", () => {
         .map((filter) => `${topic}.${filter.field}`),
     );
 
-    expect(fields).toEqual(["user.identifier"]);
+    expect(fields).toEqual(["user.identifier", "platform:user.identifier"]);
   });
 });
 
@@ -2934,10 +2950,10 @@ describe("the paged resources' lists", () => {
     ["team", pagedFunctions.queryTeams],
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
-    ["grant", pagedFunctions.queryGrants],
+    ["role-assignment", pagedFunctions.queryRoleAssignments],
     ["idp", pagedFunctions.queryIdps],
     ["application", pagedFunctions.queryApplications],
-    ["project", pagedFunctions.queryProjects],
+    ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {
     const list = RESOURCES[topic].list;
@@ -3189,5 +3205,163 @@ describe("an update that removes fields", () => {
     const res = await run(cwd, ["user", "update", "user_1", "--set", "attributes.givenName=Ada"]);
 
     expect(res.exitCode).toBe(0);
+  });
+});
+
+describe("the platform's own accounts act as you", () => {
+  /** A personal access token, as `ZITADEL_TOKEN` carries one. */
+  const TOKEN = "zpat_test";
+
+  /**
+   * Runs a command with a config home of the test's own, so no sign-in kept on
+   * the machine running the tests is read.
+   *
+   * @param cwd - The project directory.
+   * @param argv - The command line.
+   * @param env - The variables the run sees.
+   * @returns The run's result.
+   */
+  async function runAsYou(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
+    return runCliForTest(
+      [...argv, "--cwd", cwd, "--server", SERVER, "--json", "--non-interactive"],
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "", ...env },
+    );
+  }
+
+  /**
+   * Keeps a sign-in for the test's server, as `zitadel login` leaves one.
+   *
+   * @param cwd - The project directory, whose config home the run reads.
+   * @param accessToken - The sign-in's access token.
+   * @returns Once it is written.
+   */
+  async function signInAt(cwd: string, accessToken: string): Promise<void> {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+    await new SignInStore(signInsPath(configDir)).write(
+      SERVER,
+      aSignIn({ access_token: accessToken }),
+    );
+  }
+
+  /**
+   * Answers the platform's user query, keeping each request's credential.
+   *
+   * @param server - The test's mock server.
+   * @returns The credentials the requests carried, in order.
+   */
+  function platformUsers(server: SetupServer): (string | null)[] {
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.post(`${SERVER}/api/v1/platform/users/query`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return HttpResponse.json({ users: [user("user_1")], next_page_token: null });
+      }),
+    );
+    return credentials;
+  }
+
+  it("sends ZITADEL_TOKEN, never the project's secret", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("needs no project to run in", async ({ server, dir: cwd }) => {
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("sends the sign-in when no ZITADEL_TOKEN is set", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+  });
+
+  it("sends ZITADEL_TOKEN ahead of the sign-in", async ({ server, dir: cwd }) => {
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("refuses a run with neither, naming both ways to act as you", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: "  " });
+
+    expect(res.exitCode).toBe(3);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: "You are not signed in to https://preview.zitadel.com",
+      hint: expect.stringMatching(/login.*ZITADEL_TOKEN/),
+    });
+  });
+
+  it.for(["--env", "--env-file"])(
+    "refuses %s, which names a project's environment",
+    async (flag, { dir: cwd }) => {
+      const res = await runAsYou(cwd, ["platform", "user", "list", flag, "prod"], {
+        ZITADEL_TOKEN: TOKEN,
+      });
+
+      expect(res.exitCode).toBe(3);
+      expect((parseJson(res.stdout) as { message: string }).message).toContain("Nonexistent flag");
+    },
+  );
+
+  it.for(["platform:user", "platform:team", "platform:session"])(
+    "gives %s --server but not --env or --env-file",
+    (topic) => {
+      const { baseFlags } = COMMANDS[`${topic}:list`] as unknown as {
+        baseFlags: Record<string, unknown>;
+      };
+
+      expect(Object.keys(baseFlags)).toContain("server");
+      expect(Object.keys(baseFlags)).not.toContain("env");
+      expect(Object.keys(baseFlags)).not.toContain("env-file");
+    },
+  );
+
+  it("leaves a project's resources their --env and --env-file", () => {
+    const { baseFlags } = COMMANDS["user:list"] as unknown as {
+      baseFlags: Record<string, unknown>;
+    };
+
+    expect(Object.keys(baseFlags)).toEqual(expect.arrayContaining(["env", "env-file", "server"]));
+  });
+
+  it("deletes on the platform's path as you", async ({ server, dir: cwd }) => {
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.delete(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const res = await runAsYou(cwd, ["platform", "user", "delete", "user_1", "--force"], {
+      ZITADEL_TOKEN: TOKEN,
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
   });
 });

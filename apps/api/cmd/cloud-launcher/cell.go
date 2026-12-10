@@ -122,7 +122,7 @@ var errCellNotProvisioned = errors.New("cell not provisioned")
 // configured and the deployment's cell list (NEXTGEN_CELLS, which the
 // control plane places projects by) does not name it: nothing can be in it,
 // so its build skips migrate and seed and it answers 503. A cell the list
-// names still fails without its databases, as before.
+// names still fails without its databases.
 func notProvisioned(id string) bool {
 	if strings.TrimSpace(buildCell) == "" {
 		return false
@@ -154,8 +154,8 @@ func serveNotProvisioned(id string) error {
 		fmt.Fprintf(os.Stderr, "launcher: sending everything to the control plane in %s's function\n", platformLead())
 		return http.ListenAndServe(":"+port, cell.New(cell.FromEnv()).ForwardToPlatform())
 	}
-	body := fmt.Sprintf(`{"code":"cell.not_provisioned","message":"cell %s is not set up in this deployment"}`, id)
-	return http.ListenAndServe(":"+port, notProvisionedHandler(body))
+	body := cell.PublicErrorJSON("cell.not_provisioned", fmt.Sprintf("cell %s is not set up in this deployment", id))
+	return http.ListenAndServe(":"+port, notProvisionedHandler(string(body)))
 }
 
 func notProvisionedHandler(body string) http.Handler {

@@ -20,15 +20,15 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 /**
  * The project's Members page (#2857). The rows come from the members list and
- * the grants of the route's project, never the console's own (platform)
+ * the role assignments of the route's project, never the console's own (platform)
  * project; the grouping rules themselves are `members.spec.ts`'s. This spec
  * covers what the page does with them: the cells, a team's disclosure, and
  * the row menus and their confirmations.
  */
 const PROJECT_ID = "proj_1";
 const PROJECTS_URL = "http://localhost/api/v1/projects";
-const GRANTS_URL = `http://localhost/api/v1/projects/:projectId/grants`;
-const GRANTS_QUERY_URL = `${GRANTS_URL}/query`;
+const ROLE_ASSIGNMENTS_URL = `http://localhost/api/v1/projects/:projectId/role_assignments`;
+const ROLE_ASSIGNMENTS_QUERY_URL = `${ROLE_ASSIGNMENTS_URL}/query`;
 /** The signed-in address, read from the fixture rather than restated here. */
 const SELF = makeTestSession().user?.identifier ?? "";
 
@@ -54,12 +54,12 @@ const OPS = { team_id: "team_ops", name: "Ops" };
 const MAYA = { user_id: "user_maya", display: "Maya Patel", identifier: "maya@acme.com" };
 const ADA = { user_id: "user_ada", display: "Ada Lovelace", identifier: "ada@acme.com" };
 
-function grant(overrides: Record<string, unknown> = {}) {
+function roleAssignment(overrides: Record<string, unknown> = {}) {
   return {
     id: "asgn_1",
     project_id: PROJECT_ID,
     object_type: "project",
-    relation: "admin",
+    role: "admin",
     created_at: "2026-09-01T10:00:00Z",
     user: MAYA,
     ...overrides,
@@ -67,27 +67,23 @@ function grant(overrides: Record<string, unknown> = {}) {
 }
 
 /** One person on the members list, with the sources they hold. */
-function member(
-  user: Record<string, unknown>,
-  relation: string,
-  sources: Record<string, unknown>[],
-) {
-  return { user, relation, sources };
+function member(user: Record<string, unknown>, role: string, sources: Record<string, unknown>[]) {
+  return { user, role, sources };
 }
 
 /**
- * The project, its members and its grants. Records the project each members
- * read and each `POST /grants/query` was scoped to.
+ * The project, its members and its role assignments. Records the project each members
+ * read and each `POST /role_assignments/query` was scoped to.
  */
 function stubProject(
   {
     members = [],
-    grants = [],
-  }: { members?: Record<string, unknown>[]; grants?: Record<string, unknown>[] } = {},
+    roleAssignments = [],
+  }: { members?: Record<string, unknown>[]; roleAssignments?: Record<string, unknown>[] } = {},
   record = project(),
 ) {
   const memberReads: string[] = [];
-  const grantReads: (string | null)[] = [];
+  const roleAssignmentReads: (string | null)[] = [];
   const limits: (string | null)[] = [];
   server.use(
     http.get(`${PROJECTS_URL}/:id`, () => HttpResponse.json(record)),
@@ -100,25 +96,25 @@ function stubProject(
       limits.push(new URL(request.url).searchParams.get("limit"));
       return HttpResponse.json({ members });
     }),
-    http.post(GRANTS_QUERY_URL, async ({ request }) => {
-      grantReads.push(projectOf(request.url));
+    http.post(ROLE_ASSIGNMENTS_QUERY_URL, async ({ request }) => {
+      roleAssignmentReads.push(projectOf(request.url));
       const body = (await request.json()) as { limit?: number };
       limits.push(String(body.limit));
-      return HttpResponse.json({ grants });
+      return HttpResponse.json({ role_assignments: roleAssignments });
     }),
     // The Invitations tab is read with the page; its own spec covers it.
     http.get(`http://localhost/api/v1/projects/:projectId/invitations`, () =>
       HttpResponse.json({ invitations: [], next_page_token: null }),
     ),
   );
-  return { memberReads, grantReads, limits };
+  return { memberReads, roleAssignmentReads, limits };
 }
 
-/** Every `DELETE /grants/{grant_id}` the console sends, with the project it named. */
-function stubDeleteGrant() {
+/** Every `DELETE /role_assignments/{role_assignment_id}` the console sends, with the project it named. */
+function stubDeleteRoleAssignment() {
   const deleted: { id: string; projectId: string | null }[] = [];
   server.use(
-    http.delete(`${GRANTS_URL}/:id`, ({ params, request }) => {
+    http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, ({ params, request }) => {
       deleted.push({
         id: params.id as string,
         projectId: projectOf(request.url),
@@ -154,16 +150,16 @@ async function openRemove(name: string, item = "Remove access") {
 }
 
 describe("project members", () => {
-  it("reads the members and the grants of the route's project", async () => {
-    const { memberReads, grantReads, limits } = stubProject({
-      members: [member(MAYA, "admin", [{ type: "grant", grant_id: "asgn_1" }])],
-      grants: [grant()],
+  it("reads the members and the role assignments of the route's project", async () => {
+    const { memberReads, roleAssignmentReads, limits } = stubProject({
+      members: [member(MAYA, "admin", [{ type: "role_assignment", role_assignment_id: "asgn_1" }])],
+      roleAssignments: [roleAssignment()],
     });
     await renderProject();
 
     const section = await openMembers();
     expect(memberReads).toEqual([PROJECT_ID]);
-    expect(grantReads).toEqual([PROJECT_ID]);
+    expect(roleAssignmentReads).toEqual([PROJECT_ID]);
     // Both are read to the end, so at the server's largest page.
     expect(limits).toEqual(["100", "100"]);
     const maya = row("Maya Patel");
@@ -181,7 +177,9 @@ describe("project members", () => {
 
   it("marks the viewer's own row, and says why it has no action", async () => {
     // Leaving a project has no endpoint yet (#2863).
-    stubProject({ grants: [grant({ user: { user_id: "user_test", identifier: SELF } })] });
+    stubProject({
+      roleAssignments: [roleAssignment({ user: { user_id: "user_test", identifier: SELF } })],
+    });
     await renderProject();
 
     await openMembers();
@@ -202,11 +200,11 @@ describe("project members", () => {
     expect(team.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
   });
 
-  it("shows when a grant ends, and when it has", async () => {
+  it("shows when a role assignment ends, and when it has", async () => {
     stubProject({
-      grants: [
-        grant({ expires_at: "2099-12-31T00:00:00Z" }),
-        grant({ id: "asgn_2", user: ADA, expires_at: "2020-01-01T00:00:00Z" }),
+      roleAssignments: [
+        roleAssignment({ expires_at: "2099-12-31T00:00:00Z" }),
+        roleAssignment({ id: "asgn_2", user: ADA, expires_at: "2020-01-01T00:00:00Z" }),
       ],
     });
     await renderProject();
@@ -218,8 +216,14 @@ describe("project members", () => {
 
   it("opens a team to the people who hold the project through it", async () => {
     stubProject({
-      members: [member(ADA, "editor", [{ type: "grant", grant_id: "asgn_ops", team: OPS }])],
-      grants: [grant({ id: "asgn_ops", relation: "editor", user: undefined, team: OPS })],
+      members: [
+        member(ADA, "editor", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
+      ],
+      roleAssignments: [
+        roleAssignment({ id: "asgn_ops", role: "editor", user: undefined, team: OPS }),
+      ],
     });
     await renderProject();
 
@@ -240,8 +244,14 @@ describe("project members", () => {
   it("marks the viewer among a team's people", async () => {
     const self = { user_id: "user_test", identifier: SELF };
     stubProject({
-      members: [member(self, "editor", [{ type: "grant", grant_id: "asgn_ops", team: OPS }])],
-      grants: [grant({ id: "asgn_ops", relation: "editor", user: undefined, team: OPS })],
+      members: [
+        member(self, "editor", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
+      ],
+      roleAssignments: [
+        roleAssignment({ id: "asgn_ops", role: "editor", user: undefined, team: OPS }),
+      ],
     });
     await renderProject();
 
@@ -252,7 +262,9 @@ describe("project members", () => {
 
   it("leaves a team nobody is listed in closed, with nothing to toggle", async () => {
     stubProject({
-      grants: [grant({ id: "asgn_ops", relation: "editor", user: undefined, team: OPS })],
+      roleAssignments: [
+        roleAssignment({ id: "asgn_ops", role: "editor", user: undefined, team: OPS }),
+      ],
     });
     await renderProject();
 
@@ -267,8 +279,14 @@ describe("project members", () => {
 
   it("opens and closes a team on a click anywhere in its row, but not from its menu", async () => {
     stubProject({
-      members: [member(ADA, "editor", [{ type: "grant", grant_id: "asgn_ops", team: OPS }])],
-      grants: [grant({ id: "asgn_ops", relation: "editor", user: undefined, team: OPS })],
+      members: [
+        member(ADA, "editor", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
+      ],
+      roleAssignments: [
+        roleAssignment({ id: "asgn_ops", role: "editor", user: undefined, team: OPS }),
+      ],
     });
     await renderProject();
 
@@ -289,8 +307,8 @@ describe("project members", () => {
   });
 
   it("removes a person's access from the route's project after confirming", async () => {
-    stubProject({ grants: [grant()] });
-    const deleted = stubDeleteGrant();
+    stubProject({ roleAssignments: [roleAssignment()] });
+    const deleted = stubDeleteRoleAssignment();
     await renderProject();
 
     const dialog = await openRemove("Maya Patel");
@@ -307,7 +325,7 @@ describe("project members", () => {
   });
 
   it("says access has already expired when clearing an expired row", async () => {
-    stubProject({ grants: [grant({ expires_at: "2026-01-01T00:00:00Z" })] });
+    stubProject({ roleAssignments: [roleAssignment({ expires_at: "2026-01-01T00:00:00Z" })] });
     await renderProject();
 
     const dialog = await openRemove("Maya Patel");
@@ -320,8 +338,15 @@ describe("project members", () => {
 
   it("says a person keeps the project through their team", async () => {
     stubProject({
-      members: [member(MAYA, "admin", [{ type: "grant", grant_id: "asgn_ops", team: OPS }])],
-      grants: [grant(), grant({ id: "asgn_ops", user: undefined, team: OPS })],
+      members: [
+        member(MAYA, "admin", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
+      ],
+      roleAssignments: [
+        roleAssignment(),
+        roleAssignment({ id: "asgn_ops", user: undefined, team: OPS }),
+      ],
     });
     await renderProject();
 
@@ -334,12 +359,18 @@ describe("project members", () => {
   it("removes a team's access, naming how many people it takes it from", async () => {
     stubProject({
       members: [
-        member(ADA, "editor", [{ type: "grant", grant_id: "asgn_ops", team: OPS }]),
-        member(MAYA, "editor", [{ type: "grant", grant_id: "asgn_ops", team: OPS }]),
+        member(ADA, "editor", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
+        member(MAYA, "editor", [
+          { type: "role_assignment", role_assignment_id: "asgn_ops", team: OPS },
+        ]),
       ],
-      grants: [grant({ id: "asgn_ops", relation: "editor", user: undefined, team: OPS })],
+      roleAssignments: [
+        roleAssignment({ id: "asgn_ops", role: "editor", user: undefined, team: OPS }),
+      ],
     });
-    const deleted = stubDeleteGrant();
+    const deleted = stubDeleteRoleAssignment();
     await renderProject();
 
     const dialog = await openRemove("Ops");
@@ -354,9 +385,9 @@ describe("project members", () => {
 
   it("removes the weaker of two roles, keeping the stronger", async () => {
     stubProject({
-      grants: [grant(), grant({ id: "asgn_2", relation: "editor" })],
+      roleAssignments: [roleAssignment(), roleAssignment({ id: "asgn_2", role: "editor" })],
     });
-    const deleted = stubDeleteGrant();
+    const deleted = stubDeleteRoleAssignment();
     await renderProject();
 
     await openMembers();
@@ -372,9 +403,9 @@ describe("project members", () => {
 
   it("says when the kept role ends", async () => {
     stubProject({
-      grants: [
-        grant({ expires_at: "2099-03-01T00:00:00Z" }),
-        grant({ id: "asgn_2", relation: "viewer" }),
+      roleAssignments: [
+        roleAssignment({ expires_at: "2099-03-01T00:00:00Z" }),
+        roleAssignment({ id: "asgn_2", role: "viewer" }),
       ],
     });
     await renderProject();
@@ -390,11 +421,11 @@ describe("project members", () => {
   it("does not carry a failed removal into the next opening", async () => {
     // The dialog content is mounted per opening, so the error from one attempt
     // is not sitting there when the operator opens it again.
-    stubProject({ grants: [grant()] });
+    stubProject({ roleAssignments: [roleAssignment()] });
     server.use(
-      http.delete(`${GRANTS_URL}/:id`, () =>
+      http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, () =>
         HttpResponse.json(
-          { code: "grant.permission_denied", message: "not allowed" },
+          { code: "role_assignment.permission_denied", message: "not allowed" },
           { status: 403 },
         ),
       ),
@@ -410,19 +441,19 @@ describe("project members", () => {
     expect(screen.queryByText("Not allowed")).not.toBeInTheDocument();
   });
 
-  it("reloads what is left when one of a row's grants fails to go", async () => {
+  it("reloads what is left when one of a row's role assignments fails to go", async () => {
     const { memberReads } = stubProject({
-      // A live role and one that expired: removing access clears both grants.
-      grants: [
-        grant(),
-        grant({ id: "asgn_2", relation: "editor", expires_at: "2026-01-01T00:00:00Z" }),
+      // A live role and one that expired: removing access clears both role assignments.
+      roleAssignments: [
+        roleAssignment(),
+        roleAssignment({ id: "asgn_2", role: "editor", expires_at: "2026-01-01T00:00:00Z" }),
       ],
     });
     server.use(
-      http.delete(`${GRANTS_URL}/:id`, ({ params }) =>
+      http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, ({ params }) =>
         params.id === "asgn_2"
           ? HttpResponse.json(
-              { code: "grant.permission_denied", message: "not allowed" },
+              { code: "role_assignment.permission_denied", message: "not allowed" },
               { status: 403 },
             )
           : new HttpResponse(null, { status: 204 }),
@@ -440,18 +471,18 @@ describe("project members", () => {
     expect(screen.getByText("Not allowed")).toBeInTheDocument();
   });
 
-  it("takes a grant someone else revoked first as removed", async () => {
+  it("takes a role assignment someone else revoked first as removed", async () => {
     stubProject({
-      grants: [
-        grant(),
-        grant({ id: "asgn_2", relation: "editor", expires_at: "2026-01-01T00:00:00Z" }),
+      roleAssignments: [
+        roleAssignment(),
+        roleAssignment({ id: "asgn_2", role: "editor", expires_at: "2026-01-01T00:00:00Z" }),
       ],
     });
     server.use(
-      http.delete(`${GRANTS_URL}/:id`, ({ params }) =>
+      http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, ({ params }) =>
         params.id === "asgn_2"
           ? HttpResponse.json(
-              { code: "grant.not_found", message: "no such grant" },
+              { code: "role_assignment.not_found", message: "no such role assignment" },
               { status: 404 },
             )
           : new HttpResponse(null, { status: 204 }),
@@ -462,16 +493,19 @@ describe("project members", () => {
     const dialog = await openRemove("Maya Patel");
     await userEvent.click(dialog.getByRole("button", { name: "Remove access" }));
     expect(await screen.findByText("Access removed")).toBeInTheDocument();
-    expect(screen.queryByText("No such grant")).not.toBeInTheDocument();
+    expect(screen.queryByText("No such role assignment")).not.toBeInTheDocument();
   });
 
   it("claims nothing when no delete went through, and reloads", async () => {
-    // The server answers `grant.not_found` to a viewer who lost the project
+    // The server answers `role_assignment.not_found` to a viewer who lost the project
     // too, so the reload, not a toast, says what happened.
-    const { memberReads } = stubProject({ grants: [grant()] });
+    const { memberReads } = stubProject({ roleAssignments: [roleAssignment()] });
     server.use(
-      http.delete(`${GRANTS_URL}/:id`, () =>
-        HttpResponse.json({ code: "grant.not_found", message: "no such grant" }, { status: 404 }),
+      http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, () =>
+        HttpResponse.json(
+          { code: "role_assignment.not_found", message: "no such role assignment" },
+          { status: 404 },
+        ),
       ),
     );
     await renderProject();
@@ -482,12 +516,12 @@ describe("project members", () => {
     await waitFor(() => expect(memberReads.length).toBeGreaterThan(reads));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.queryByText("Access removed")).not.toBeInTheDocument();
-    expect(screen.queryByText("No such grant")).not.toBeInTheDocument();
+    expect(screen.queryByText("No such role assignment")).not.toBeInTheDocument();
   });
 
   it("keeps the row when the removal is cancelled", async () => {
-    stubProject({ grants: [grant()] });
-    const deleted = stubDeleteGrant();
+    stubProject({ roleAssignments: [roleAssignment()] });
+    const deleted = stubDeleteRoleAssignment();
     await renderProject();
 
     const dialog = await openRemove("Maya Patel");

@@ -1,54 +1,6 @@
-// Package cell runs the cloud's project cells: a control plane that owns the
-// platform project (console people, teams, sessions, grants) and a directory
-// of which cell holds each project, and cells that hold the projects' data.
-// Data residency picks the cell: a person creates a project in a residency
-// (eu, us), never in a cell.
-//
-// The control plane's database is replicated to every region (an Aurora
-// Global Database: the writer next to the control plane, a read-only copy
-// next to each cell). A cell reads platform data from its region's copy
-// (Platform): it authenticates console sessions, personal access tokens and
-// access tokens, answers platform people's Checks (PlatformRemote) and finds
-// a project's cell (Platform.Placement) without asking the control plane.
-// Platform writes stay on the control plane. See platform.go for the lag,
-// the staleness fuse and how a cell fails closed.
-//
-// Routing is done by this package, in the server, on every request:
-//
-//   - A cell serves what its placements say it holds. A request for a project
-//     another cell holds (it entered at the nearest cell) is relayed there
-//     once, as it came, and that cell authenticates it. What no cell holds
-//     goes to the control plane on its explicit path (/cp/...).
-//   - The control plane forwards a person's call about a cell project to the
-//     project's cell once, with a signed hop that names the person (MCP tool
-//     calls, a console call that reached it).
-//   - A project secret a cell issues starts with zsk_<project>. (see
-//     domain.CellSecretPrefix), so any server finds its cell by its project.
-//
-// Configuration, from the environment only:
-//
-//   - NEXTGEN_CELL_ID names the cell this server is (set by the launcher of a
-//     cell build).
-//   - NEXTGEN_CELLS lists the cells a control plane may place projects in
-//     ("eu1,us1"). With it set, the server is the control plane.
-//   - NEXTGEN_CELL_HOP_SECRET is the control plane's hop secret. Each cell's
-//     hops, creates and claims are signed with a key derived from it for
-//     that cell. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own derived
-//     key) when set, else derives it from the secret too.
-//   - NEXTGEN_CELL_PLATFORM_DSN is a cell's region copy of the control
-//     plane's database, NEXTGEN_CELL_PLATFORM_PRIMARY_DSN its writer; both
-//     with a read-only role.
-//   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
-//     the directory, heartbeat and epoch tables live.
-//   - NEXTGEN_CELL_BASE is the origin servers reach each other at (default
-//     https://$VERCEL_URL, the same deployment); NEXTGEN_CELL_BASES names a
-//     server's direct origin; NEXTGEN_CELL_BYPASS is the Vercel
-//     deployment-protection bypass a relay needs on a protected preview
-//     (default VERCEL_AUTOMATION_BYPASS_SECRET).
-//
-// Known gaps: a cell's public base carries no /<id> (issuers and links it
-// builds name the bare origin), and the directory has no move story beyond a
-// short cache.
+// Package cell runs the cloud's project cells (ADR 097, 098): the control
+// plane, which owns the platform project and the directory of which cell
+// holds each project, and the cells, which hold the projects' data.
 package cell
 
 import (
@@ -62,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,40 +24,51 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-const hopTTL = 30 * time.Second
+// signedFor is how long anything one of our servers signs for another holds
+// (a hop, a create, a relay's markers): long enough for a request across
+// regions and a clock off by some seconds.
+const signedFor = 30 * time.Second
 
 // Config is the environment's cell configuration.
 type Config struct {
-	Self   string
-	Cells  []string
+	// Self is the cell this server is (NEXTGEN_CELL_ID); empty off a cell.
+	Self string
+	// Cells are the cells a control plane places projects in
+	// (NEXTGEN_CELLS="eu1,us1"); set, the server is the control plane.
+	Cells []string
+	// Secret is the control plane's hop secret (NEXTGEN_CELL_HOP_SECRET),
+	// HopKey a cell's own key derived from it (NEXTGEN_CELL_HOP_KEY).
 	Secret []byte
 	HopKey []byte
+	// Bypass is the Vercel deployment-protection bypass a relay needs on a
+	// protected preview (NEXTGEN_CELL_BYPASS).
 	Bypass string
-	Base   string
+	// Base is the origin servers reach each other at (NEXTGEN_CELL_BASE,
+	// default https://$VERCEL_URL).
+	Base string
 	// Bases addresses a server directly, by cell id ("cp" for the control
 	// plane): NEXTGEN_CELL_BASES="cp=https://...,eu1=https://...". A server
 	// without an entry is Base + "/" + id, which an edge's path routing
 	// (vercel.json, a load balancer's URL map) sends on to it.
-	Bases     map[string]string
-	Directory string
+	Bases map[string]string
+	// OwnDSN is this server's own database for the cell tables: the
+	// control plane's directory and heartbeat, a cell's event outbox
+	// (NEXTGEN_CELL_DIRECTORY_DSN).
+	OwnDSN string
 	// PlatformDSN is a cell's read-only copy of the control plane's database
-	// in its own region, where it reads platform data (people, sessions,
-	// tokens, grants, the directory); PlatformPrimaryDSN is the control
-	// plane's writer, where it confirms what the copy does not have.
+	// in its own region (NEXTGEN_CELL_PLATFORM_DSN); PlatformPrimaryDSN is
+	// the writer, where it confirms what the copy does not have
+	// (NEXTGEN_CELL_PLATFORM_PRIMARY_DSN).
 	PlatformDSN        string
 	PlatformPrimaryDSN string
 	// PlatformFailClosedAfter is how far behind the copy may be, with the
 	// primary unreachable, before a request a platform credential
-	// authenticates fails closed (503): NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER,
-	// a Go duration, DefaultPlatformFailClosedAfter when unset. A global
-	// database's switchover leaves the copies it does not involve without new
-	// data for a minute or more.
+	// authenticates fails closed (NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER).
 	PlatformFailClosedAfter time.Duration
 	// Lead is the cell whose function also runs the control plane
-	// (NEXTGEN_PLATFORM_LEAD): one function per region serves its cell and,
-	// in the lead's region, the platform beside it. Every other cell sends
-	// what is the control plane's to the lead, by its cell path. Empty where
-	// the control plane is a server of its own (Base + "/cp").
+	// (NEXTGEN_PLATFORM_LEAD). Every other cell sends what is the control
+	// plane's to the lead, by its cell path. Empty where the control plane
+	// is a server of its own (Base + "/cp").
 	Lead string
 
 	// s is what New gave this configuration's runtime: shared by every copy
@@ -113,58 +77,58 @@ type Config struct {
 	s *shared
 }
 
-// DefaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
+// defaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
 // the 47 to 93 s a planned Aurora Global Database switchover left the other
 // copies stale in our test.
-const DefaultPlatformFailClosedAfter = 120 * time.Second
+const defaultPlatformFailClosedAfter = 120 * time.Second
 
 // platformFailClosedAfter reads NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER: a
 // positive Go duration, else the default.
 func platformFailClosedAfter(v string) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return DefaultPlatformFailClosedAfter
+		return defaultPlatformFailClosedAfter
 	}
 	d, err := time.ParseDuration(v)
 	if err != nil || d <= 0 {
 		slog.Error("cell: NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER is not a positive duration; using the default",
-			slog.String("value", v), slog.Duration("default", DefaultPlatformFailClosedAfter))
-		return DefaultPlatformFailClosedAfter
+			slog.String("value", v), slog.Duration("default", defaultPlatformFailClosedAfter))
+		return defaultPlatformFailClosedAfter
 	}
 	return d
 }
 
-// CellBase is where a request for the cell (or ControlPlanePath) goes.
-func (c Config) CellBase(id string) string {
+// cellBase is where a request for the cell (or controlPlanePath) goes.
+func (c Config) cellBase(id string) string {
 	if b := c.Bases[id]; b != "" {
 		return b
 	}
-	if id == ControlPlanePath {
+	if id == controlPlanePath {
 		// The control plane in this process is handed requests in memory
 		// (localPlatform); its address is still the lead's path.
 		if c.localPlatform() != nil {
-			return c.CellBase(c.Self) + "/" + ControlPlanePath
+			return c.cellBase(c.Self) + "/" + controlPlanePath
 		}
 		// The lead's function runs the control plane: its cell path,
 		// which passes "/cp" on to it (wrap).
 		if c.Lead != "" && c.Lead != c.Self {
-			return c.CellBase(c.Lead) + "/" + ControlPlanePath
+			return c.cellBase(c.Lead) + "/" + controlPlanePath
 		}
 	}
 	return c.Base + "/" + id
 }
 
-// ControlPlaneBase is where a cell asks the control plane (claims): its
+// controlPlaneBase is where a cell asks the control plane (claims): its
 // direct base when one is set, else Base, whose
 // edge routes those well-known paths to the control plane.
-func (c Config) ControlPlaneBase() string {
-	if b := c.Bases[ControlPlanePath]; b != "" {
+func (c Config) controlPlaneBase() string {
+	if b := c.Bases[controlPlanePath]; b != "" {
 		return b
 	}
 	// A control plane that runs beside a cell is reached on its explicit
 	// path, which it strips.
 	if c.localPlatform() != nil || c.Lead != "" && c.Lead != c.Self {
-		return c.CellBase(ControlPlanePath)
+		return c.cellBase(controlPlanePath)
 	}
 	return c.Base
 }
@@ -176,12 +140,12 @@ func FromEnv() Config {
 
 func fromEnv(getenv func(string) string) Config {
 	loaded := Config{
-		Self:      strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
-		Secret:    []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
-		HopKey:    []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
-		Bypass:    strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
-		Base:      strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
-		Directory: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		Self:   strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
+		Secret: []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
+		HopKey: []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
+		Bypass: strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
+		Base:   strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
+		OwnDSN: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
 
 		PlatformDSN:        strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 		PlatformPrimaryDSN: strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
@@ -217,15 +181,9 @@ func fromEnv(getenv func(string) string) Config {
 	return loaded
 }
 
-// Regional reports whether the control plane runs in a cell's function (the
-// lead's) rather than as a server of its own.
-func (c Config) Regional() bool {
-	return c.IsCell() && (c.Lead != "" || c.localPlatform() != nil)
-}
-
-// ReadsPlatform reports whether this cell can read platform data: both of
+// readsPlatform reports whether this cell can read platform data: both of
 // the control plane's databases are named.
-func (c Config) ReadsPlatform() bool {
+func (c Config) readsPlatform() bool {
 	return c.IsCell() && c.PlatformDSN != "" && c.PlatformPrimaryDSN != ""
 }
 
@@ -235,8 +193,8 @@ func (c Config) IsCell() bool { return c.Self != "" }
 // IsControlPlane reports whether this server places projects in cells.
 func (c Config) IsControlPlane() bool { return !c.IsCell() && len(c.Cells) > 0 }
 
-// Knows reports whether id is a cell this control plane may use.
-func (c Config) Knows(id string) bool { return slices.Contains(c.Cells, id) }
+// knows reports whether id is a cell this control plane may use.
+func (c Config) knows(id string) bool { return slices.Contains(c.Cells, id) }
 
 type hopClaims struct {
 	Project string `json:"p"`
@@ -274,8 +232,8 @@ type Hop struct {
 	Request string
 }
 
-// RequestBinding names one request: its method, path (decoded, without a
-// cell prefix), raw query and body. The control plane signs it into a hop and
+// RequestBinding names one request: its method, path (escaped, see
+// boundPath, without a cell prefix), raw query and body. The control plane signs it into a hop and
 // the cell compares it with the request it got.
 func RequestBinding(method, path, rawQuery string, body []byte) string {
 	h := sha256.Sum256([]byte("cell-request:" + method + "\n" + path + "\n" + rawQuery + "\n" + bodyHash(body)))
@@ -298,7 +256,7 @@ func (c Config) SignHop(projectID, cellID string, person Person, request string)
 	if request == "" {
 		return "", errors.New("cell: a hop names the request it is for")
 	}
-	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix(),
+	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(signedFor).Unix(),
 		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited, Request: request})
 	if err != nil {
 		return "", err
@@ -383,6 +341,43 @@ func sign(key []byte, body string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
+// signStamp is fields, the time and their signature under key, joined by
+// sep. The signature covers purpose, then the fields, the time and bound
+// (what the value is for without carrying it, such as a body's hash),
+// joined by dots.
+func signStamp(key []byte, purpose, sep string, now time.Time, bound string, fields ...string) string {
+	parts := append(slices.Clone(fields), strconv.FormatInt(now.Unix(), 10))
+	return strings.Join(append(parts, sign(key, stampMessage(purpose, parts, bound))), sep)
+}
+
+// verifyStamp is the n fields of v when v is a signStamp value under key,
+// signed within signedFor of now.
+func verifyStamp(key []byte, purpose, sep string, now time.Time, bound, v string, n int) ([]string, bool) {
+	parts := strings.Split(v, sep)
+	if len(key) == 0 || len(parts) != n+2 {
+		return nil, false
+	}
+	unix, err := strconv.ParseInt(parts[n], 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > signedFor || d < -signedFor {
+		return nil, false
+	}
+	if !hmac.Equal([]byte(parts[n+1]), []byte(sign(key, stampMessage(purpose, parts[:n+1], bound)))) {
+		return nil, false
+	}
+	return parts[:n], true
+}
+
+func stampMessage(purpose string, parts []string, bound string) string {
+	m := purpose + strings.Join(parts, ".")
+	if bound != "" {
+		m += "." + bound
+	}
+	return m
+}
+
 type requestedCellKey struct{}
 
 // WithRequestedCell records the cell a request asks its project to be
@@ -399,13 +394,13 @@ func RequestedCell(ctx context.Context) string {
 
 type creatorKey struct{}
 
-// WithCreator records the person a console session signs in, for a create
+// withCreator records the person a console session signs in, for a create
 // the control plane places in a cell.
-func WithCreator(ctx context.Context, userID string) context.Context {
+func withCreator(ctx context.Context, userID string) context.Context {
 	return context.WithValue(ctx, creatorKey{}, userID)
 }
 
-// Creator is the person WithCreator recorded, if any.
+// Creator is the person withCreator recorded, if any.
 func Creator(ctx context.Context) string {
 	id, _ := ctx.Value(creatorKey{}).(string)
 	return id

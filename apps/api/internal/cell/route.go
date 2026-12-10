@@ -48,11 +48,8 @@ func publicRoute(r *http.Request) string {
 	// A project path that a browser or an SDK proxy calls as it is (its end
 	// user's session, flows and own account): relayed as it came, never on a
 	// hop, so the home cell sees the end user's own cookie.
-	if tail, ok := strings.CutPrefix(path, apiPrefix+"/projects/"); ok {
-		id, sub, _ := strings.Cut(tail, "/")
-		if endUserPath(sub) {
-			return validProject(id)
-		}
+	if id, below, ok := projectPath(path); ok && endUserPath(below) {
+		return id
 	}
 	return ""
 }

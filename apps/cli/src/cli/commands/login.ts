@@ -25,7 +25,7 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
 export default class Login extends Telemetered(PersonChangeCommand) {
   static override description =
     "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as personal-access-token create, use it.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 10;
 
   static override examples = [

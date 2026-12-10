@@ -2,11 +2,11 @@ package cell
 
 import (
 	"context"
-	"os"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -53,7 +53,9 @@ func TestPlatformLagComesFromTheDatabaseBeat(t *testing.T) {
 	st = platformState{}
 	st.fold(heartbeatRead{dbBeat: true, ageMs: 130_000}, old)
 	assert.False(t, st.primaryOK, "a primary probe from before a freeze says nothing")
-	assert.True(t, platformAt(st).Source(context.Background()).FailClosed)
+	src = platformAt(st).Source(context.Background())
+	assert.True(t, src.Primary, "a copy behind is not trusted before the primary's state is known")
+	assert.False(t, src.FailClosed)
 
 	st = platformState{}
 	st.fold(heartbeatRead{err: assert.AnError}, up)
@@ -74,15 +76,16 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 		st                  platformState
 		primary, failClosed bool
 	}{
-		"copy keeps up":             {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
-		"copy behind":               {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
-		"copy down":                 {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
-		"primary down, copy recent": {st: platformState{replicaOK: true, staleMs: 10_000}},
-		"primary moving, copy 93 s": {st: platformState{replicaOK: true, staleMs: 93_000}},
-		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 121_000}, failClosed: true},
-		"both down":                 {st: platformState{staleMs: -1}, failClosed: true},
-		"lag unknown, primary blip": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
-		"lag unknown, primary gone": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
+		"copy keeps up":              {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
+		"copy behind":                {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
+		"copy down":                  {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
+		"primary down, copy recent":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 10_000}},
+		"primary moving, copy 93 s":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 93_000}},
+		"primary down, copy old":     {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 121_000}, failClosed: true},
+		"both down":                  {st: platformState{primaryKnown: true, staleMs: -1}, failClosed: true},
+		"copy down, primary unknown": {st: platformState{staleMs: -1}, primary: true},
+		"lag unknown, primary blip":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
+		"lag unknown, primary gone":  {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -93,18 +96,89 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 	}
 }
 
+// TestPlatformReadsThePrimaryWhileItsStateIsUnknown: a cold instance (no
+// primary probe yet) or a thawed one (its last probe from before the
+// freeze) does not take a copy a minute behind on trust until the
+// background probe lands, nor fail closed on a copy it cannot read: the
+// primary decides, as the 5 s switch says.
+func TestPlatformReadsThePrimaryWhileItsStateIsUnknown(t *testing.T) {
+	now := time.Now()
+	for name, primary := range map[string]*primaryProbe{
+		"cold":   nil,
+		"thawed": {probedAt: now.Add(-3 * time.Minute), heartbeatRead: heartbeatRead{at: now.Add(-3 * time.Minute), dbBeat: true}},
+	} {
+		var st platformState
+		st.fold(heartbeatRead{dbBeat: true, ageMs: 60_000}, primary)
+		src := platformAt(st).Source(context.Background())
+		assert.True(t, src.Primary, name)
+		assert.False(t, src.FailClosed, name)
+
+		st = platformState{}
+		st.fold(heartbeatRead{dbBeat: true, ageMs: 300}, primary)
+		assert.False(t, platformAt(st).Source(context.Background()).Primary, name+": a copy that keeps up is read")
+
+		// A copy that cannot be read sends reads to the primary as well,
+		// rather than failing closed until the primary's probe lands.
+		st = platformState{}
+		st.fold(heartbeatRead{err: assert.AnError}, primary)
+		src = platformAt(st).Source(context.Background())
+		assert.True(t, src.Primary, name+": copy down")
+		assert.False(t, src.FailClosed, name+": copy down")
+	}
+}
+
 // TestPlatformFailClosedAfterIsConfigurable: the bound comes from
 // NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER, and a value that is no positive
 // duration keeps the default.
 func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter(""))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter(""))
 	assert.Equal(t, 3*time.Minute, platformFailClosedAfter(" 3m "))
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
 
-	st := platformState{replicaOK: true, staleMs: 61_000}
+	st := platformState{replicaOK: true, primaryKnown: true, staleMs: 61_000}
 	assert.True(t, st.source(time.Minute).FailClosed)
 	assert.False(t, st.source(2*time.Minute).FailClosed)
+}
+
+// TestPlatformKeepsTheHighestEpochItRead: an epoch is only raised, so a
+// lower one read later (a copy behind) or none (both databases unreachable)
+// does not lower it; with none read at all there is no epoch, and the
+// credential is answered 503.
+func TestPlatformKeepsTheHighestEpochItRead(t *testing.T) {
+	p := platformAt(platformState{})
+	_, err := p.EpochAt(t.Context())
+	assert.ErrorIs(t, err, ErrPlatformUnavailable(), "no epoch read yet, and the primary cannot be read")
+
+	raised := time.Now().Add(-time.Minute)
+	p.seeEpoch(raised)
+	p.seeEpoch(time.Unix(0, 0))
+	got, err := p.EpochAt(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, raised, got)
+}
+
+// TestOneClientCannotSpendTheOthersConfirmations: a client that sends many
+// made-up credentials, each refused by the copy, spends its own looks at the
+// primary and then gets 503, while a credential another client was given a
+// moment ago, which the copy does not have yet, is still confirmed.
+func TestOneClientCannotSpendTheOthersConfirmations(t *testing.T) {
+	ctx := t.Context()
+	p := platformAt(platformState{replicaOK: true, primaryOK: true, primaryKnown: true})
+	check := func(client, credential string, primaryHasIt bool) error {
+		_, err := ReadConfirmed(ctx, p, ConfirmCredential, client, credential,
+			func(_ context.Context, primary bool) (bool, error) { return primary && primaryHasIt, nil },
+			func(found bool, err error) bool { return err == nil && !found })
+		return err
+	}
+	unavailable := 0
+	for i := range 200 {
+		if errors.Is(check("203.0.113.7", fmt.Sprintf("made-up-%d", i), false), domain.ErrUnavailable()) {
+			unavailable++
+		}
+	}
+	assert.Equal(t, 200-int(confirmClientBurst), unavailable, "past its own budget the flooding client gets 503")
+	assert.NoError(t, check("198.51.100.4", "fresh", true), "another client's fresh credential is confirmed")
 }
 
 // TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused
@@ -194,130 +268,69 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	assert.True(t, allowed)
 	assert.Equal(t, 1, asked)
 
-	pr.platform = platformAt(platformState{staleMs: 1 << 40})
+	// A primary the probe found down is not asked, and a copy that cannot be
+	// read spends the same budget of second looks as a denial.
+	asked = 0
+	restarting.platform = platformAt(platformState{replicaOK: true, primaryKnown: true})
+	_, err = restarting.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+	pr.platform = platformAt(platformState{replicaOK: true, primaryKnown: true})
+	params.PrincipalID = "usr_4"
+	_, _, err = pr.CheckAuthz(ctx, params)
+	assert.ErrorIs(t, err, domain.ErrUnavailable(), "a denial the primary cannot be asked about is 503, not 403")
+	restarting.platform = platformAt(platformState{replicaOK: true, primaryOK: true})
+	for range int(confirmBurst) + 1 {
+		_, err = restarting.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	}
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+	assert.Equal(t, int(confirmBurst), asked, "past the budget the primary is not asked")
+
+	pr.platform = platformAt(platformState{primaryKnown: true, staleMs: 1 << 40})
 	_, _, err = pr.CheckAuthz(ctx, params)
 	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")
 }
 
-// TestCellProjectIsThePathPrefix: the project a path names is
-// /projects/{id}/...; the platform's own surface names none. Which of a
-// project's operations the control plane serves is the method's and the
-// spec's (controlPlaneServes), not the path's alone.
-func TestCellProjectIsThePathPrefix(t *testing.T) {
-	for rest, want := range map[string]string{
-		"/projects/proj_1/applications":  "proj_1",
-		"/projects/proj_1/deployments/x": "proj_1",
-		"/projects/proj_1/users/me":      "proj_1",
-		"/projects/proj_1":               "",
-		"/projects/proj_1/members":       "proj_1",
-		"/projects/proj_1/grants/query":  "proj_1",
-		"/platform/me/projects":          "",
-		"/projects/not-a-project/users":  "",
-	} {
-		got, ok := cellProjectOf(rest)
-		assert.Equal(t, want != "", ok, rest)
-		assert.Equal(t, want, got, rest)
-	}
+func TestIsPlatformPath(t *testing.T) {
 	assert.True(t, isPlatformPath("/api/v1/platform/me"))
 	assert.False(t, isPlatformPath("/api/v1/projects"))
 	assert.False(t, isPlatformPath("/api/v1/platformx"))
 	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/users"))
 }
 
-// TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres
-// (ZITADEL_TEST_POSTGRES_URL): one database stands in for the control
-// plane's primary and its copy. The control plane's migrate makes the
-// heartbeat, epoch and read views; a probe sees both up and the copy level;
-// a miss is confirmed on the primary and its no remembered briefly.
-func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
-	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
-	if dsn == "" {
-		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
-	}
-	ctx := context.Background()
-	admin, err := pgxpool.New(ctx, dsn)
-	require.NoError(t, err)
-	// Closed after the cleanup below (cleanups run last first): the views
-	// would block the other tests' drops.
-	t.Cleanup(admin.Close)
-	drop := `DROP SCHEMA IF EXISTS cp_read_v1 CASCADE;
-		DROP TABLE IF EXISTS zitadel_nextgen.cell_directory, zitadel_nextgen.cell_directory_head,
-		zitadel_nextgen.cell_platform_heartbeat, zitadel_nextgen.cell_platform_epoch;
-		DROP SEQUENCE IF EXISTS zitadel_nextgen.cell_directory_seq`
-	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen; `+drop)
-	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
-
-	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
-	require.NoError(t, migrate(ctx, cp))
-	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
-	var views int
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'cell_directory'`).Scan(&views))
-	assert.Equal(t, 1, views, "the read contract covers the directory")
-	require.NoError(t, beforeMigrate(ctx, cp))
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
-	assert.Zero(t, views, "no view holds a column a migration changes")
-	require.NoError(t, migrate(ctx, cp))
-
-	dir := &Directory{dsn: dsn}
-	require.NoError(t, dir.beat(ctx))
-
-	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
-	p.probeLoop.Do(func() {})
-	st := p.probe(ctx)
-	assert.True(t, st.replicaOK)
-	assert.True(t, st.primaryOK)
-	assert.Zero(t, st.staleMs)
-	assert.False(t, p.Source(ctx).Primary)
-
-	_, found, err := p.Placement(ctx, "proj_unknown")
-	require.NoError(t, err)
-	assert.False(t, found)
-	assert.False(t, p.confirm.allow("placement:proj_unknown", time.Now()), "the primary's no is remembered briefly")
-
-	require.NoError(t, dir.Put(ctx, "proj_new", "us1"))
-	// A project no cell held is remembered briefly; a fresh reader finds it.
-	p.plMu.Lock()
-	delete(p.pl, "proj_new")
-	p.plMu.Unlock()
-	pl, found, err := p.Placement(ctx, "proj_new")
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, "us1", pl.Cell)
-	assert.Equal(t, "US", pl.Jurisdiction)
-
-	// Without pg_cron the control plane beats; a row the database beats is
-	// left to it, and the copy's age of that row is the lag.
-	var source string
-	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
-	assert.Equal(t, "app", source)
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '3 seconds'`)
-	require.NoError(t, err)
-	require.NoError(t, dir.beat(ctx))
-	st = p.probeReplica(ctx)
-	assert.True(t, st.dbBeat)
-	assert.InDelta(t, 3000, st.staleMs, 1500, "the app writer leaves a running database beat alone")
-	// A database beat that stopped is kept fresh by the control plane.
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '8 seconds'`)
-	require.NoError(t, err)
-	require.NoError(t, dir.beat(ctx))
-	st = p.probeReplica(ctx)
-	assert.True(t, st.dbBeat)
-	assert.Less(t, st.staleMs, int64(1500), "the app writer takes over a stopped database beat")
-	require.NoError(t, migrate(ctx, cp))
-	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
-	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")
-
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
-	require.NoError(t, err)
-	st = p.probe(ctx)
-	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
-}
-
-// The start log names the platform databases by host, never with their
-// credentials.
 func TestDSNHostKeepsCredentialsOut(t *testing.T) {
 	assert.Equal(t, "db.example:5432", dsnHost("postgres://cell_reader:s3cret@db.example:5432/postgres?sslmode=require"))
 	assert.Equal(t, "", dsnHost(""))
 	assert.NotContains(t, dsnHost("host=db.example user=u password=s3cret"), "s3cret")
+}
+
+// TestThePlatformProjectIsPlacedWithoutAskingADatabase: the control plane's
+// own project is in no cell and no directory, so its placement is no read on
+// either database, and above all no second look at a primary in another
+// region.
+func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
+	p := newPlatform(Config{Self: "us1", PlatformDSN: "postgres://nowhere.invalid/cp", PlatformPrimaryDSN: "postgres://nowhere.invalid/cp"})
+	p.probeLoop.Do(func() {})
+	p.primaryState.Store(&primaryProbe{probedAt: time.Now().Add(time.Hour)})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, probedAt: time.Now().Add(time.Hour)})
+	pl, found, err := p.placement(context.Background(), domain.PlatformProjectID)
+	require.NoError(t, err)
+	assert.False(t, found)
+	assert.Equal(t, Placement{}, pl)
+	assert.True(t, p.confirm.allow("placement:"+domain.PlatformProjectID, time.Now()), "no second look was spent")
+}
+
+// TestAReadOnTheWriterHasTheConfirmationsDeadline: with the copy behind or
+// unreachable, a read on a writer that hangs waits platformReadTimeout, as a
+// confirmation does, not until the probe marks the writer down.
+func TestAReadOnTheWriterHasTheConfirmationsDeadline(t *testing.T) {
+	p := platformAt(platformState{primaryOK: true, primaryKnown: true})
+	require.True(t, p.Source(t.Context()).Primary)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := ReadConfirmed(ctx, p, confirmCheck, "", "k",
+		func(ctx context.Context, _ bool) (bool, error) { <-ctx.Done(); return false, ctx.Err() },
+		func(found bool, err error) bool { return err == nil && !found })
+	assert.Error(t, err)
+	assert.Less(t, time.Since(start), platformReadTimeout+500*time.Millisecond)
 }

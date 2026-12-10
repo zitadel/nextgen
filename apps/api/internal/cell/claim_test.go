@@ -32,7 +32,7 @@ func TestControlPlaneAnswersClaimsOnlyForACellsOwnProjects(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, ClaimPath, bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, claimPath, bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+bearer)
 		rec := httptest.NewRecorder()
 		cp.ServeHTTP(rec, req)

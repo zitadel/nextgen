@@ -11,13 +11,13 @@ const INVITATION = "inv_1";
 
 /** A project invitation as the API answers one, with only what a test varies. */
 function projectInvitation(
-  relation: "viewer" | "editor" | "admin" = "viewer",
+  role: "viewer" | "editor" | "admin" = "viewer",
 ): Extract<GetInvitation200, { type: "project_member" }> {
   return {
     id: INVITATION,
     project_id: PROJECT,
     type: "project_member",
-    project_member: { relation },
+    project_member: { role },
     status: "pending",
     created_at: "2026-11-10T10:00:00Z",
     expires_at: "2026-11-13T10:00:00Z",
@@ -34,24 +34,24 @@ describe("InvitationService.create", () => {
   it.for([
     {
       what: "a role alone",
-      input: { relation: "editor" as const },
-      expected: { type: "project_member", project_member: { relation: "editor" } },
+      input: { role: "editor" as const },
+      expected: { type: "project_member", project_member: { role: "editor" } },
     },
     {
       what: "who it is for",
-      input: { relation: "viewer" as const, name: "John Doe" },
+      input: { role: "viewer" as const, name: "John Doe" },
       expected: {
         type: "project_member",
-        project_member: { relation: "viewer" },
+        project_member: { role: "viewer" },
         metadata: { name: "John Doe" },
       },
     },
     {
       what: "the invitation it replaces",
-      input: { relation: "admin" as const, replaces: "inv_0" },
+      input: { role: "admin" as const, replaces: "inv_0" },
       expected: {
         type: "project_member",
-        project_member: { relation: "admin" },
+        project_member: { role: "admin" },
         replaces_invitation_id: "inv_0",
       },
     },
@@ -69,7 +69,7 @@ describe("InvitationService.create", () => {
   it("answers the link the create returned", async ({ server, client }) => {
     answering(server, "createInvitation", created());
 
-    const invitation = await new InvitationService(client, PROJECT).create({ relation: "viewer" });
+    const invitation = await new InvitationService(client, PROJECT).create({ role: "viewer" });
 
     expect(invitation.link).toBe("https://console.example.com/invitations#token=t");
   });
@@ -118,7 +118,7 @@ describe("InvitationService.cancel", () => {
 
 describe("invitationRole", () => {
   it.each([
-    ["a project invitation's relation", projectInvitation("editor"), "editor"],
+    ["a project invitation's role", projectInvitation("editor"), "editor"],
     [
       "a team invitation's role",
       {

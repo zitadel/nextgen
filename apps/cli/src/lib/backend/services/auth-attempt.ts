@@ -25,6 +25,13 @@ export type AttemptProofResult = Readonly<
 >;
 
 /**
+ * Where an attempt is made: in a project, or on the platform, whose attempts
+ * are at its own paths (`/platform/auth_attempts`), since the platform is not
+ * a project path.
+ */
+export type AttemptTarget = Readonly<{ projectId: string } | { platform: true }>;
+
+/**
  * Signing in without a browser: opening an auth attempt, proving its factors,
  * and taking the one-time token it ends with.
  *
@@ -36,20 +43,20 @@ export type AttemptProofResult = Readonly<
  */
 export class AuthAttemptService extends ApiService {
   private readonly origin: string;
-  private readonly projectId: string;
+  private readonly target: AttemptTarget;
 
   /**
-   * Bind the service to a client, the origin every request names and the
-   * project the person signs in to.
+   * Bind the service to a client, the origin every request names and where
+   * the person signs in.
    *
    * @param client - The client every call goes through.
    * @param origin - The origin the attempt is made from: the server's own.
-   * @param projectId - The project the person is signing in to.
+   * @param target - The project the person is signing in to, or the platform.
    */
-  constructor(client: ZitadelClient, origin: string, projectId: string) {
+  constructor(client: ZitadelClient, origin: string, target: AttemptTarget) {
     super(client);
     this.origin = origin;
-    this.projectId = projectId;
+    this.target = target;
   }
 
   /**
@@ -58,7 +65,10 @@ export class AuthAttemptService extends ApiService {
    * @returns The attempt's id.
    */
   async open(): Promise<string> {
-    const attempt = await this.client.createAuthAttempt(this.projectId, {}, this.request());
+    const attempt =
+      "platform" in this.target
+        ? await this.client.createPlatformAuthAttempt({}, this.request())
+        : await this.client.createAuthAttempt(this.target.projectId, {}, this.request());
     return attempt.attempt_id;
   }
 
@@ -78,22 +88,33 @@ export class AuthAttemptService extends ApiService {
     factor: AttemptFactor,
     proof: AttemptProof,
   ): Promise<AttemptProofResult> {
-    const challenge = await this.client.createAuthAttemptChallenge(
-      this.projectId,
-      attemptId,
-      {
-        method: factor,
-      },
-      this.request(),
-    );
+    const body = {
+      method: factor,
+    };
+    const challenge =
+      "platform" in this.target
+        ? await this.client.createPlatformAuthAttemptChallenge(attemptId, body, this.request())
+        : await this.client.createAuthAttemptChallenge(
+            this.target.projectId,
+            attemptId,
+            body,
+            this.request(),
+          );
     try {
-      await this.client.verifyAuthAttemptChallenge(
-        this.projectId,
-        attemptId,
-        challenge.challenge_id,
-        proof,
-        this.request(),
-      );
+      await ("platform" in this.target
+        ? this.client.verifyPlatformAuthAttemptChallenge(
+            attemptId,
+            challenge.challenge_id,
+            proof,
+            this.request(),
+          )
+        : this.client.verifyAuthAttemptChallenge(
+            this.target.projectId,
+            attemptId,
+            challenge.challenge_id,
+            proof,
+            this.request(),
+          ));
       return {
         outcome: "proved",
       };
@@ -115,11 +136,14 @@ export class AuthAttemptService extends ApiService {
    * @returns The handoff token, which becomes a console link or a session.
    */
   async handoff(attemptId: string): Promise<string> {
-    const handoff = await this.client.createAuthAttemptHandoff(
-      this.projectId,
-      attemptId,
-      this.request(),
-    );
+    const handoff =
+      "platform" in this.target
+        ? await this.client.createPlatformAuthAttemptHandoff(attemptId, this.request())
+        : await this.client.createAuthAttemptHandoff(
+            this.target.projectId,
+            attemptId,
+            this.request(),
+          );
     return handoff.handoff_token;
   }
 

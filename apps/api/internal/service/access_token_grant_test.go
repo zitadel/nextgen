@@ -129,7 +129,7 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 					database.Equal(database.Col(domain.UserFieldProjectID), accessTokenProject),
 					database.Equal(database.Col(domain.UserFieldID), user),
 					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-				), service.UserQueryOptions{}).Return(&domain.User{ID: user}, tt.userErr)
+				), service.UserQueryOptions{OmitAttributes: true}).Return(&domain.User{ID: user}, tt.userErr)
 			}
 			if tt.readsSession {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), accessTokenProject, "session_1").Return(tt.session, tt.sessionErr)

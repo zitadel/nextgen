@@ -20,7 +20,8 @@ func SeedProjectsTiedAt(ctx context.Context, pool database.Pool, ids []string, c
 	}
 	for _, id := range ids {
 		_, err := p.pool.Exec(ctx,
-			`INSERT INTO zitadel_nextgen.projects (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)`,
+			`WITH entry AS (INSERT INTO zitadel_nextgen.project_registry (project_id, name, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING project_id)
+			INSERT INTO zitadel_nextgen.projects (id, name, created_at, updated_at) SELECT project_id, $2, $3, $3 FROM entry`,
 			id, "project-"+id, createdAt,
 		)
 		if err != nil {

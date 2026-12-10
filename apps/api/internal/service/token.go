@@ -161,6 +161,9 @@ func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *do
 		metrics.RecordCredentialValidation(ctx, credentialResult(err), time.Since(start))
 	}()
 
+	if domain.IsSessionTokenString(token) {
+		return s.introspectSessionToken(ctx, token)
+	}
 	payload, err := domain.ParseAndValidateToken(ctx, token,
 		func(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (op.Decrypter, error) {
 			return s.keys.GetCrypter(ctx, keyID, algorithm)
@@ -168,6 +171,12 @@ func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *do
 	)
 	if err != nil {
 		return nil, err
+	}
+	// A session token is a secret checked by its record (D95); a JWE that
+	// says it is one was minted before that, or by someone holding the key
+	// who wanted a session no record vouches for. Neither is honored.
+	if payload.Type == domain.TokenTypeSessionToken {
+		return nil, domain.ErrInvalidToken()
 	}
 	if !payload.IsRevocable() {
 		return payload, nil
@@ -203,4 +212,42 @@ func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *do
 	revocation = metrics.RevocationActive
 
 	return payload, nil
+}
+
+// introspectSessionToken checks a session token by its record (D95): the
+// record named in the token must be a session token's, with this very
+// secret's hash, and still active. It needs no key, so whatever can read the
+// record can check the token, and nothing that reads it can mint one.
+func (s *tokenService) introspectSessionToken(ctx context.Context, token string) (*domain.Token, error) {
+	projectID, tokenID, secret, err := domain.ParseSessionToken(token)
+	if err != nil {
+		return nil, err
+	}
+	record, err := s.v2Pool.Statements().GetTokenByID(ctx, projectID, tokenID)
+	revocation := metrics.RevocationError
+	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			revocation = metrics.RevocationRevoked
+			return nil, domain.ErrTokenRevoked()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, mapped
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to read token record")
+	}
+	// The hashes are compared in constant time; a record of another kind, or
+	// one without a session, answers like a wrong secret.
+	if record.Type != domain.TokenTypeSessionToken || record.SessionID == nil ||
+		!domain.SessionTokenSecretMatches(record, secret) {
+		revocation = metrics.RevocationActive
+		return nil, domain.ErrInvalidToken()
+	}
+	if !record.Active(time.Now()) {
+		revocation = metrics.RevocationRevoked
+		return nil, domain.ErrTokenRevoked()
+	}
+	revocation = metrics.RevocationActive
+	record.SecretHash = ""
+	return record, nil
 }

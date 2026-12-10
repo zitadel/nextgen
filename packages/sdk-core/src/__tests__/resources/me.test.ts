@@ -202,7 +202,7 @@ describe("self-scoped stores on a page", () => {
   });
 
   onPage("read again once configured after failing for want of a project", async () => {
-    const store = selfStores.listMyProjects();
+    const store = selfStores.listMyPersonalAccessTokens();
     const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("error");

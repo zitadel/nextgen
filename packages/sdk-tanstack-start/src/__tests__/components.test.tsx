@@ -157,7 +157,6 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -215,6 +214,5 @@ describe("wrapper config parity", () => {
     expect(tanstackReact.useMyPasswordState).toBe(sdkReact.useMyPasswordState);
     expect(tanstackReact.useMyAccessTokens).toBe(sdkReact.useMyAccessTokens);
     expect(tanstackReact.useMyTeams).toBe(sdkReact.useMyTeams);
-    expect(tanstackReact.useMyProjects).toBe(sdkReact.useMyProjects);
   });
 });

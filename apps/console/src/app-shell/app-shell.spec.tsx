@@ -107,13 +107,25 @@ const USERS_QUERY = `*/api/v1/projects/:projectId/users/query`;
 const TEAMS_QUERY = `*/api/v1/projects/:projectId/teams/query`;
 // `/settings` lands on the profile, which reads the signed-in person's own record.
 const MY_USER = `*/api/v1/projects/:projectId/users/me`;
-// The reserved platform project (D42): the console signs in to it. Whether its
-// read answers says whether the person may act on it.
+// The reserved platform project (D42): the console signs in to it. Whether the
+// person's own list names it says whether they may act on it.
 const PLATFORM = "*/api/v1/projects/proj_platform";
 
 /** Makes the signed-in person someone who may act on the platform project. */
 function actsOnPlatform() {
   server.use(
+    // Their own list names the platform project where a read leaves it in, as
+    // the server lists it for an operator or anyone with a role there.
+    http.get(MY_PROJECTS, ({ request }) =>
+      HttpResponse.json({
+        projects: [
+          { id: "proj_1", name: "console-dev" },
+          ...(new URL(request.url).searchParams.has("exclude_platform")
+            ? []
+            : [{ id: "proj_platform", name: "Platform" }]),
+        ],
+      }),
+    ),
     http.get(PLATFORM, () =>
       HttpResponse.json({
         id: "proj_platform",
@@ -393,6 +405,16 @@ describe("app shell navigation", () => {
     );
   });
 
+  it("goes on in their own project from the platform's URL", async () => {
+    const router = renderShell("/platform/users");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
+    expect(router.history.location.pathname).toBe("/users");
+  });
+
   it("goes home to Projects from the logo", async () => {
     const router = renderShell();
     await screen.findByRole("link", { name: /^Users/ });
@@ -443,22 +465,23 @@ describe("platform root", () => {
       ),
     );
     // A project's own screens, under a project's names, for the platform project.
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute(
-      "href",
-      scopedPath("/users", "proj_platform"),
-    );
+    // Their URLs are the platform's own, `/platform/...`, never the
+    // platform project's id (D42, amended 2026-12-08).
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/platform/users");
     expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute(
       "href",
-      scopedPath("/deployments", "proj_platform"),
+      "/platform/deployments",
     );
     // The root's own screens hold the platform too (D44): Projects is opened
     // with it selected, not the one project, and so are its rows.
     await waitFor(() =>
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
     );
+    expect(router.history.location.pathname).toBe("/platform/projects");
+    expect(router.history.location.search).toBe("");
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
       "href",
-      scopedPath("/projects", "proj_platform"),
+      "/platform/projects",
     );
     // The bar names the root, the platform, whose screen this is (D44).
     const pill = screen.getByRole("button", { name: /^Switch project/ });
@@ -591,11 +614,11 @@ describe("platform root", () => {
     );
     expect(nav.getByRole("link", { name: "General" })).toHaveAttribute(
       "href",
-      scopedPath("/project/general", "proj_platform"),
+      "/platform/project/general",
     );
     expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute(
       "href",
-      scopedPath("/project/members", "proj_platform"),
+      "/platform/project/members",
     );
     expect(nav.getByRole("link", { name: "Settings: back to Projects" })).toBeInTheDocument();
   });
@@ -605,17 +628,15 @@ describe("platform root", () => {
       http.get("*/api/v1/projects/:project_id/variables", () =>
         HttpResponse.json({ variables: [] }),
       ),
-      http.get("*/api/v1/projects/proj_platform/members", () =>
-        HttpResponse.json({ members: [] }),
-      ),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
-    renderShell("/project/members?project=proj_platform");
+    renderShell("/platform/project/members");
 
     // Not the project's Settings list, whose heading leads back to a project.
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
@@ -630,13 +651,42 @@ describe("platform root", () => {
   });
 
   it("opens the platform project's Events under a heading that leads back to Projects", async () => {
-    renderShell("/events?project=proj_platform");
+    renderShell("/platform/events");
     const nav = within(await screen.findByRole("navigation", { name: "Events" }));
     expect(nav.getByRole("link", { name: "Events: back to Projects" })).toHaveAttribute(
       "href",
-      scopedPath("/projects", "proj_platform"),
+      "/platform/projects",
     );
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
+  });
+
+  it("searches every project from the platform project's Events, and says so when nothing matches", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.post(SEARCH, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
+    );
+    renderShell("/events?project=proj_platform");
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const palette = await screen.findByRole("dialog", { name: "Go to" });
+    // The dialog's corners are 8px (D18).
+    expect(palette).toHaveClass("rounded-md");
+    expect(palette).not.toHaveClass("rounded-lg");
+    const dialog = within(palette);
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "ada",
+    );
+
+    expect(await dialog.findByText("Nothing matches “ada”")).toBeInTheDocument();
+    expect(
+      dialog.getByText("Searched users, teams and configuration in every project you can act on."),
+    ).toBeInTheDocument();
+    expect(dialog.queryByText(/selected project only/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((projectId) => projectId === null)).toBe(true);
   });
 
   it("finds the root's screens in search as above every project, never in a project named Platform", async () => {
@@ -951,8 +1001,8 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),

@@ -42,7 +42,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 	body, err := json.Marshal(map[string]string{"handoff_token": handoffToken})
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/projects/"+projectID+"/sessions/exchange", bytes.NewReader(body))
+		harness.APIBaseURL(t)+helpers.ProjectPath(projectID, "/sessions/exchange"), bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectSecret)
@@ -91,9 +91,7 @@ func sessionCookieIn(t *testing.T, project *domain.Project, userID string) *http
 	t.Helper()
 
 	session := harness.CreateActiveSession(t, project.ID, userID)
-	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }
@@ -248,7 +246,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	var granted bool
 	for _, ev := range inChain.Items {
-		granted = granted || ev.EventType == domain.EventTypeAuthzGranted
+		granted = granted || ev.EventType == domain.EventTypeRoleAssignmentCreated
 	}
 	assert.True(t, granted, "the claim's grant is not in the claim's chain: %d events", len(inChain.Items))
 }

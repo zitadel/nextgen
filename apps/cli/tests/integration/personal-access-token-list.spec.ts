@@ -72,6 +72,14 @@ describe("personal-access-token list", () => {
 
         expect(result).toFailWith("E_CREDENTIAL_MISSING");
       });
+
+      it("acts as the token in ZITADEL_TOKEN when nobody signed in", async () => {
+        const app = await anApp();
+
+        const result = await app.run([...LIST, "--json"], { ZITADEL_TOKEN: "zpat_from_ci" });
+
+        expect(result).toSucceed();
+      });
     });
 
     describe("rendered for a terminal", () => {

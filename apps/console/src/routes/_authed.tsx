@@ -10,12 +10,14 @@ import { fetchSession, signOut } from "@/auth/session";
 import { AppShell } from "@/app-shell/app-shell";
 import { clearInvitationToken } from "@/features/invitations/token";
 import { routerRelativeHref, withoutTrailingSlash } from "@/lib/base-path";
+import { searchTerm } from "@/lib/search-params";
 import { readPlatformAccess } from "@/features/platform/access";
 import {
   PROJECT_SCOPE_PARAM,
   isRootPath,
   resolveDefaultProjectScope,
   selectsPlatformProject,
+  startLandingReads,
   validateProjectScopeSearch,
 } from "@/features/projects/project-scope";
 
@@ -55,6 +57,13 @@ export const Route = createFileRoute("/_authed")({
       throw redirect({ to: "/login", search: { next: routerRelativeHref(location.href) } });
     }
     const leaf = matches[matches.length - 1];
+    // What the checks below, the shell and Projects read next, together
+    // rather than a round trip apart.
+    const path = leaf ? withoutTrailingSlash(leaf.fullPath) : undefined;
+    startLandingReads(
+      !searchTerm((location.search as { q?: unknown }).q) &&
+        (path === "/projects" || (path === "/" && !search.project)),
+    );
     // The root's screens hold the root, never a project (D44): the platform
     // project for someone who may act on it (D42), none for anyone else. So
     // they take no default either.

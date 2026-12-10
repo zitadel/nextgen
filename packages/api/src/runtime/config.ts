@@ -47,6 +47,13 @@ export interface ZitadelProject {
 
   /** The project's publishable key (ADR 036), sent as the bearer when set. */
   readonly publishableKey?: string;
+
+  /**
+   * The project is the platform, whose flows and sessions are at
+   * `/platform/flows` and `/platform/sessions`: the platform is not a
+   * project path. Only Zitadel's own console signs in to it.
+   */
+  readonly platform?: boolean;
 }
 
 export type { ZitadelApi };

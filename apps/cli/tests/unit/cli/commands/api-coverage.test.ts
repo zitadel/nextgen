@@ -46,7 +46,7 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
-  me: "the signed-in person's own projects and tokens, read by `zitadel project list` and `zitadel personal-access-token`",
+  me: "the signed-in person's own projects and tokens, read by `zitadel project list`, `zitadel project use` and `zitadel personal-access-token`",
   readyz: "readiness probe, not a resource",
   residencies:
     "where a new project's data is kept, a choice `zitadel setup` and `zitadel env add` ask for",
@@ -76,6 +76,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // Bootstrap and the claim flow belong to their own commands.
   createProject:
     "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
+  queryProjects:
+    "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
   getResidencies: "read by `zitadel setup` and `zitadel env add` before they create a project",
@@ -120,7 +122,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:
     "the session's CSRF token (ADR 053 §5), read on the session's own credential; only the local-admin claim helper, not a command, uses it",
-  listMyProjects: "the projects the signed-in user can act on, read on their own credential",
   revokeMySession: "the end user's own session, on their own credential",
   // A person's own OAuth consents (ADR 082, amendment of 2026-12-02): listed
   // on their own credential, revoked on their session only.
@@ -201,7 +202,8 @@ const collectionOf = (path: string): string => {
     return segments[2] ?? "";
   }
   if (segments[0] === "platform") {
-    return segments[1] ?? "";
+    // `/platform` itself is the platform project's record.
+    return segments[1] ?? "projects";
   }
   return segments[0] ?? "";
 };
@@ -265,6 +267,10 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/list",
     "personal-access-token/revoke",
   ],
+  // Choosing the project commands act on outside a linked folder is a
+  // setting of the person's, kept on their machine; it reads the server only
+  // to offer their projects and to check the one named is theirs.
+  projects: ["project/use"],
 };
 
 /**
@@ -342,6 +348,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
+    projects: ["services/project.ts"],
   };
   return new Map(
     await Promise.all(
@@ -393,7 +400,11 @@ const verbOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>
         await spec.call(context, ref as never).catch(() => undefined);
       }
       // A delete may be named after what it does instead (`deactivate`).
-      operations.set(`${topic} ${verb === "delete" ? (spec.verb ?? verb) : verb}`, called);
+      // A scoped topic is typed in words: `platform user list`.
+      operations.set(
+        `${topic.replaceAll(":", " ")} ${verb === "delete" ? (spec.verb ?? verb) : verb}`,
+        called,
+      );
     }
   }
   return operations;
@@ -473,12 +484,13 @@ const specCommands = async (): Promise<ReadonlyMap<string, string>> => {
 };
 
 /**
- * The platform's own account operations (`createPlatformUser` and the like,
- * api/cmd/gen_platform_paths): the same operations as a project's users,
- * teams and sessions, for the platform. Their `zitadel platform` commands are
- * not built yet.
+ * The platform's own operations (`createPlatformUser`, `getPlatformBranding`,
+ * `getPlatform` and the like, api/cmd/gen_platform_paths): the same operations
+ * as a project's, for the platform. Its account commands act as the person
+ * (`zitadel platform user list`); the rest configure the platform, which has no
+ * folder to deploy from, so the CLI has no command for them.
  */
-const PLATFORM_ACCOUNT_OPERATION = /^[a-z]+(?:My)?Platform[A-Z]/;
+const PLATFORM_OPERATION = /^[a-z]+(?:My)?Platform(?:[A-Z]|$)/;
 
 describe("the CLI covers the API client", () => {
   it("calls, or explains, every operation the client offers", async () => {
@@ -489,7 +501,7 @@ describe("the CLI covers the API client", () => {
         if (called.has(operation) || standalone.has(operation) || operation in NOT_CALLED) {
           return false;
         }
-        if (PLATFORM_ACCOUNT_OPERATION.test(operation)) {
+        if (PLATFORM_OPERATION.test(operation)) {
           return false;
         }
         return !(collection in NOT_RESOURCES);
@@ -612,6 +624,10 @@ const SHARES_OPERATION: Readonly<Record<string, string>> = {
   // Reads the project to report its origin patterns; `project get` is the
   // command the reference shows for `GET /projects/{id}`.
   "origin list": "project get",
+  // Offers your projects to pick from, as `project list` lists them, and
+  // reads the one named; it keeps the choice on this machine, which no
+  // operation does.
+  "project use": "project list",
 };
 
 describe("the spec names the command behind each operation", () => {

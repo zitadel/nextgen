@@ -5,6 +5,7 @@ package helpers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -92,6 +93,15 @@ func (v *SpecValidator) record(r *http.Request, status int, header http.Header, 
 	}
 }
 
+// routerNotFound reports whether body is the router's own not-found answer,
+// req.not_found, which no operation gives.
+func routerNotFound(body []byte) bool {
+	var answer struct {
+		Code string `json:"code"`
+	}
+	return json.Unmarshal(body, &answer) == nil && answer.Code == "req.not_found"
+}
+
 // errNoOperation: no operation matches, and the server said so.
 var errNoOperation = errors.New("no operation matches")
 
@@ -108,6 +118,13 @@ func (v *SpecValidator) check(r *http.Request, status int, header http.Header, b
 			return "", errNoOperation
 		}
 		return "", fmt.Errorf("%s %s names no operation in the spec, yet the server answered %d", r.Method, r.URL.Path, status)
+	}
+	if status == http.StatusNotFound && routerNotFound(body) {
+		// The server's router answered before any operation: a path the
+		// spec's template matches that no operation serves, such as the
+		// platform project's path of a platform account (/platform/me is
+		// its only path).
+		return "", errNoOperation
 	}
 	operation := route.Operation.OperationID
 	responses := route.Operation.Responses

@@ -16,17 +16,15 @@ import (
 type Residency struct {
 	// ID is what a create names ("eu").
 	ID string
-	// Name is what a person reads ("Europe (EU + UK)").
+	// Name is what a person reads ("European Union").
 	Name string
 	// Jurisdiction is the legal area, as placements carry it ("EU").
 	Jurisdiction string
 }
 
 var residencyNames = map[string]string{
-	"eu": "Europe (EU + UK)",
+	"eu": "European Union",
 	"us": "United States",
-	"ap": "Asia Pacific",
-	"ch": "Switzerland",
 }
 
 // ResidencyOf is the residency a cell keeps its projects in ("eu1" -> "eu"),

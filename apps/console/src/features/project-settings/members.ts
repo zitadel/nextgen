@@ -1,8 +1,10 @@
 import type { api } from "@/api/zitadel";
 
 export type Member = Awaited<ReturnType<typeof api.listProjectMembers>>["members"][number];
-export type Grant = Awaited<ReturnType<typeof api.queryGrants>>["grants"][number];
-type Relation = Grant["relation"];
+export type RoleAssignment = Awaited<
+  ReturnType<typeof api.queryRoleAssignments>
+>["role_assignments"][number];
+type Relation = RoleAssignment["role"];
 
 /** A stronger role includes the weaker ones (`GET /projects/{id}/members`). */
 const STRENGTH: Record<Relation, number> = { viewer: 0, editor: 1, admin: 2 };
@@ -10,12 +12,12 @@ const STRENGTH: Record<Relation, number> = { viewer: 0, editor: 1, admin: 2 };
 /** When a row's access ends: never, on a date, or already. */
 export type Expiry = { kind: "never" } | { kind: "on"; at: string } | { kind: "expired" };
 
-/** What a row's menu offers, from the grants it can revoke. */
+/** What a row's menu offers, from the role assignments it can revoke. */
 export type RowAction =
-  | { kind: "remove-access"; grantIds: string[] }
+  | { kind: "remove-access"; roleAssignmentIds: string[] }
   | {
       kind: "remove-role";
-      grantIds: string[];
+      roleAssignmentIds: string[];
       role: Relation;
       keeps: Relation;
       /** When the kept role ends, where it does. */
@@ -34,7 +36,7 @@ interface PersonRow extends Person {
   kind: "user";
   key: string;
   self: boolean;
-  /** Their own grants' roles, strongest first. */
+  /** Their own role assignments' roles, strongest first. */
   roles: Relation[];
   expiry: Expiry;
   /** The teams they also hold the project through. */
@@ -58,13 +60,13 @@ interface TeamRow {
 export type MemberRow = PersonRow | TeamRow;
 
 /**
- * The table's rows: one per person with grants of their own, then one per
+ * The table's rows: one per person with role assignments of their own, then one per
  * team, each team holding the people the members list names it for.
  *
- * The grants say what a row holds and when it ends, since the members list
- * leaves out expired grants and grants weaker than a person's strongest role.
+ * The role assignments say what a row holds and when it ends, since the members list
+ * leaves out expired role assignments and role assignments weaker than a person's strongest role.
  * The members list says who holds the project through a team and which team
- * owns it, which no grant records. It names a person for a team only where the
+ * owns it, which no role assignment records. It names a person for a team only where the
  * team gives them their strongest role, so a team's people can be more than
  * it lists.
  *
@@ -73,19 +75,19 @@ export type MemberRow = PersonRow | TeamRow;
  */
 export function toMemberRows(
   members: Member[],
-  grants: Grant[],
+  roleAssignments: RoleAssignment[],
   viewerUserId: string | undefined,
   now: number = Date.now(),
 ): MemberRow[] {
-  const people = new Map<string, { person: Person; grants: Grant[] }>();
+  const people = new Map<string, { person: Person; roleAssignments: RoleAssignment[] }>();
   const teams = new Map<
     string,
-    { name: string; grants: Grant[]; owning: boolean; members: Person[] }
+    { name: string; roleAssignments: RoleAssignment[]; owning: boolean; members: Person[] }
   >();
   const teamOf = (teamId: string, name?: string) => {
     let team = teams.get(teamId);
     if (!team) {
-      team = { name: name ?? teamId, grants: [], owning: false, members: [] };
+      team = { name: name ?? teamId, roleAssignments: [], owning: false, members: [] };
       teams.set(teamId, team);
     } else if (name && team.name === teamId) {
       team.name = name;
@@ -93,13 +95,18 @@ export function toMemberRows(
     return team;
   };
 
-  for (const grant of grants) {
-    if (grant.team) {
-      teamOf(grant.team.team_id, grant.team.name).grants.push(grant);
-    } else if (grant.user) {
-      const entry = people.get(grant.user.user_id) ?? { person: toPerson(grant.user), grants: [] };
-      entry.grants.push(grant);
-      people.set(grant.user.user_id, entry);
+  for (const roleAssignment of roleAssignments) {
+    if (roleAssignment.team) {
+      teamOf(roleAssignment.team.team_id, roleAssignment.team.name).roleAssignments.push(
+        roleAssignment,
+      );
+    } else if (roleAssignment.user) {
+      const entry = people.get(roleAssignment.user.user_id) ?? {
+        person: toPerson(roleAssignment.user),
+        roleAssignments: [],
+      };
+      entry.roleAssignments.push(roleAssignment);
+      people.set(roleAssignment.user.user_id, entry);
     }
   }
 
@@ -120,7 +127,7 @@ export function toMemberRows(
     }
   }
 
-  const personRows: PersonRow[] = [...people.values()].map(({ person, grants: own }) => {
+  const personRows: PersonRow[] = [...people.values()].map(({ person, roleAssignments: own }) => {
     const { roles, action } = holding(own, now);
     const self = person.userId === viewerUserId;
     return {
@@ -140,14 +147,14 @@ export function toMemberRows(
   });
 
   const teamRows: TeamRow[] = [...teams.entries()].map(([teamId, team]) => {
-    const { roles, action } = holding(team.grants, now, team.owning);
+    const { roles, action } = holding(team.roleAssignments, now, team.owning);
     return {
       kind: "team",
       key: `team:${teamId}`,
       name: team.name,
       roles,
       // Owning the project ends only when the team leaves it, never by date.
-      expiry: team.owning ? { kind: "never" } : expiryOf(team.grants, now),
+      expiry: team.owning ? { kind: "never" } : expiryOf(team.roleAssignments, now),
       members: [...team.members].sort((a, b) => byName(a.name, b.name)),
       owning: team.owning,
       action,
@@ -174,56 +181,65 @@ function toPerson(user: { user_id: string; display?: string; identifier?: string
 }
 
 /**
- * What a row holds and what its menu offers. The roles are its live grants';
+ * What a row holds and what its menu offers. The roles are its live role assignments';
  * with none live, the ones that expired, which removing access clears.
  *
- * One role: removing access revokes every grant, expired ones included. More
+ * One role: removing access revokes every role assignment, expired ones included. More
  * than one: removing a role revokes the weakest, and the row keeps the
  * strongest for as long as that one lasts.
  *
- * The team that owns the project holds admin without a grant, so any grant it
+ * The team that owns the project holds admin without a role assignment, so any role assignment it
  * also has is a role to remove, never its access.
  */
 function holding(
-  grants: Grant[],
+  roleAssignments: RoleAssignment[],
   now: number,
   owning = false,
 ): { roles: Relation[]; action?: RowAction } {
-  const live = grants.filter((grant) => isLive(grant, now));
+  const live = roleAssignments.filter((roleAssignment) => isLive(roleAssignment, now));
   if (owning) {
-    const granted = sortRoles((live.length > 0 ? live : grants).map((grant) => grant.relation));
+    const granted = sortRoles(
+      (live.length > 0 ? live : roleAssignments).map((roleAssignment) => roleAssignment.role),
+    );
     const weakest = granted.at(-1);
     return {
-      roles: sortRoles(["admin", ...live.map((grant) => grant.relation)]),
+      roles: sortRoles(["admin", ...live.map((roleAssignment) => roleAssignment.role)]),
       action: weakest && {
         kind: "remove-role",
-        grantIds: grants.filter((grant) => grant.relation === weakest).map((grant) => grant.id),
+        roleAssignmentIds: roleAssignments
+          .filter((roleAssignment) => roleAssignment.role === weakest)
+          .map((roleAssignment) => roleAssignment.id),
         role: weakest,
         keeps: "admin",
       },
     };
   }
-  if (grants.length === 0) return { roles: [] };
+  if (roleAssignments.length === 0) return { roles: [] };
   const removeAccess: RowAction = {
     kind: "remove-access",
-    grantIds: grants.map((grant) => grant.id),
+    roleAssignmentIds: roleAssignments.map((roleAssignment) => roleAssignment.id),
   };
   if (live.length === 0) {
-    return { roles: sortRoles(grants.map((grant) => grant.relation)), action: removeAccess };
+    return {
+      roles: sortRoles(roleAssignments.map((roleAssignment) => roleAssignment.role)),
+      action: removeAccess,
+    };
   }
-  const roles = sortRoles(live.map((grant) => grant.relation));
+  const roles = sortRoles(live.map((roleAssignment) => roleAssignment.role));
   const [strongest] = roles;
   const weakest = roles.at(-1);
   if (roles.length === 1 || !strongest || !weakest) return { roles, action: removeAccess };
   const kept = expiryOf(
-    live.filter((grant) => grant.relation === strongest),
+    live.filter((roleAssignment) => roleAssignment.role === strongest),
     now,
   );
   return {
     roles,
     action: {
       kind: "remove-role",
-      grantIds: live.filter((grant) => grant.relation === weakest).map((grant) => grant.id),
+      roleAssignmentIds: live
+        .filter((roleAssignment) => roleAssignment.role === weakest)
+        .map((roleAssignment) => roleAssignment.id),
       role: weakest,
       keeps: strongest,
       keepsUntil: kept.kind === "on" ? kept.at : undefined,
@@ -236,8 +252,8 @@ function rank(row: PersonRow): number {
   return row.expiry.kind === "expired" ? -1 : STRENGTH[row.roles[0] ?? "viewer"];
 }
 
-function isLive(grant: Grant, now: number): boolean {
-  return !grant.expires_at || Date.parse(grant.expires_at) > now;
+function isLive(roleAssignment: RoleAssignment, now: number): boolean {
+  return !roleAssignment.expires_at || Date.parse(roleAssignment.expires_at) > now;
 }
 
 /** Each role once, strongest first. */
@@ -246,13 +262,14 @@ function sortRoles(relations: Relation[]): Relation[] {
 }
 
 /**
- * The row's access ends when its last live grant does: never if one has no
- * end, else on the latest end. With no live grant left it has expired.
+ * The row's access ends when its last live role assignment does: never if one has no
+ * end, else on the latest end. With no live role assignment left it has expired.
  */
-function expiryOf(grants: Grant[], now: number): Expiry {
-  const live = grants.filter((grant) => isLive(grant, now));
-  if (live.length === 0) return grants.length === 0 ? { kind: "never" } : { kind: "expired" };
-  const ends = live.map((grant) => grant.expires_at);
+function expiryOf(roleAssignments: RoleAssignment[], now: number): Expiry {
+  const live = roleAssignments.filter((roleAssignment) => isLive(roleAssignment, now));
+  if (live.length === 0)
+    return roleAssignments.length === 0 ? { kind: "never" } : { kind: "expired" };
+  const ends = live.map((roleAssignment) => roleAssignment.expires_at);
   if (ends.some((end) => !end)) return { kind: "never" };
   const latest = ends.reduce((a, b) => (Date.parse(b as string) > Date.parse(a as string) ? b : a));
   return { kind: "on", at: latest as string };

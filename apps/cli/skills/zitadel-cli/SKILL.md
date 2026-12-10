@@ -160,11 +160,13 @@ nothing; `data.skills` and `data.directories` say what it added where.
 - **Server and project.** `--server` is a flag of each command that takes a server,
   not a global one. A command that talks to a project reads
   `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, each from the
-  first source that has it: `--server` (the URL only), `--env-file <path>`, the
-  process environment, `.env.<env>.local`, `.env.local`, `.env.<env>`, `.env`,
-  then `.zitadel/secret`. Only the default `development` environment reads
-  `.env.local` and `.zitadel/secret` (setup's project); `--env-file` reads that
-  file and the process environment only.
+  first source that has it: `--server` (the URL only), `--project <id>` (the
+  project only), `--env-file <path>`, the process environment,
+  `.env.<env>.local`, `.env.local`, `.env.<env>`, `.env`, then
+  `.zitadel/secret`, then the project `zitadel project use` chose (with its
+  server, and only where nothing else names a project). Only the default
+  `development` environment reads `.env.local` and `.zitadel/secret` (setup's
+  project); `--env-file` reads that file and the process environment only.
   `<env>` is `--env`, else `ZITADEL_ENV`, else a hosting platform's own signal
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
@@ -182,6 +184,28 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
+- **Project commands and platform commands.** The root help is split in two.
+  A *project command* (`user`, `team`, `variable`, `deploy`, `api`, …) acts on
+  one project: the one the folder is linked to, or the one `--project <id>`
+  names. It sends the folder's `ZITADEL_PROJECT_SECRET` only to the project the
+  secret is for (a secret `zsk_<project>.…` names it); any other project it
+  acts on as the person, with `ZITADEL_TOKEN` (a personal access token) or the
+  sign-in `zitadel login` keeps, and fails with `E_CREDENTIAL_MISSING` when
+  there is neither; a secret for another project is never sent. `ZITADEL_TOKEN`
+  is sent only to a server named by `--server`, the process environment or
+  `zitadel project use`, never to one only a file in the folder (`.env`, …)
+  names: pass `--server` to send it there. With `--project` and no server
+  named, the run goes to the server of the `project use` default, else to the
+  cloud. A *platform command* (`login`, `personal-access-token`,
+  `project`, `platform user|team|session`) always acts as the person and takes
+  no `--env` or `--env-file`. `zitadel project list` lists the projects the
+  person can act on; `zitadel project use <id>` sets the default for a person's
+  own terminal, and you must not rely on it: a project command an agent runs
+  on that default alone is refused, so pass `--project <id>` every time you act
+  on a project the folder is not linked to. `proj_platform` is the platform,
+  not a project: `--project proj_platform` and `project use proj_platform` are
+  refused, and so is a default that names it; use `zitadel platform user list`
+  and its siblings for its accounts.
 - **Data residency.** A command that creates a project (`setup`, `env add`
   without `--project`) asks Zitadel Cloud where to keep its data: pass
   `--residency` (`eu`, `us`). Your runs are never asked; without the flag they
@@ -250,10 +274,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
   exists refuses (`E_VALIDATION`). The plural alias `applications create` works
   the same way.
-- **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
+- **Invitations.** `zitadel invitation create --role viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--relation`.
+  `create` asks nothing and needs `--role`.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
@@ -267,7 +291,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
-    (`zitadel claim`). Existing members are read with `grant list`.
+    (`zitadel claim`). Existing role assignments are read with `role-assignment list`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
@@ -439,7 +463,7 @@ admitted operations too (`policy.evaluate.allowed`) on a server whose operator
 set `events.policy.decisions` to `all`; one set to `none` records neither.
 The list holds both policies' decisions, and `payload.operation` tells them
 apart (`auth.factor.password.set`, `user.create`); the client admission policy
-(`auth.client.admit`) records none. For one policy alone, take its `id` from
+(`client_admission`) records none. For one policy alone, take its `id` from
 `policy list --json` and add `--filter entity_id=<policy-id>` to the type
 filter.
 
@@ -968,11 +992,11 @@ In an existing Nuxt app, `setup` replaces `app/app.vue` (or the root `app.vue`) 
 or still Nuxt's unchanged starter, which renders `<NuxtWelcome />` and nothing else, so the pages it writes
 render. Any other `app.vue` is left as it is.
 `setup` also writes the password policy, which its first deploy publishes
-(`.zitadel/policies/auth.factor.password.set.json`), with a minimum length of
+(`.zitadel/policies/password.json`), with a minimum length of
 15, NIST's minimum for password-only sign-in and the wizard's default. Pass
 `--password-min-length <n>` only when the user asks for another value (`0` sets
 none), and give test users passwords at least that long. It writes the
-sign-up policy (`.zitadel/policies/user.create.json`) too, which that deploy
+sign-up policy (`.zitadel/policies/sign_up.json`) too, which that deploy
 publishes: the default, the built-in proof of work every password or passkey
 sign-up solves with or without the file; sign-in provider sign-ups are not
 challenged. A server too old to take it gets a warning and no file; a file
@@ -1299,8 +1323,8 @@ files in `.zitadel/` hold the same handle (`E_CONFLICT`), or when two pinned
 handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
-(naming one operation limits that to its own files).
-A third operation has a policy `setup` does not write: `auth.client.admit`,
+(naming one policy limits that to its own files).
+A third policy is one `setup` does not write: `client_admission`,
 whose `document_hosts` lists the hosts an authorization server admits OAuth
 clients from by their client ID metadata document. A case of its test file
 names a `client_id` (`{"input": {"client_id": "https://client.example.com/oauth/client-metadata.json"}}`)
@@ -1420,9 +1444,14 @@ owner alone; no token is ever printed. The consent page ticks only reads: the
 person ticks each change, and `personal_access_token.create` to let the CLI
 create tokens.
 
-The `pat` commands act as the signed-in person, take no project, and refuse
-with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
-signed in at `--server`, or `E_AUTH` when the sign-in ended:
+The `pat` commands and the platform's own accounts (`platform user`,
+`platform team`, `platform session`) act as the person, take no project and no
+`--env` or `--env-file`, and never read a project secret. They send the
+personal access token in `ZITADEL_TOKEN` when the process environment sets one
+(never read from a `.env` file), else the sign-in `login` kept for `--server`.
+They refuse with `E_CREDENTIAL_MISSING` and `next_commands` naming `login`
+when there is neither, or `E_AUTH` when the token or the sign-in ended. An
+agent or a CI job with no person to sign in sets `ZITADEL_TOKEN`:
 
 - `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
   creates a personal access token for a CI job or an agent with no person at
@@ -1445,7 +1474,7 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
 the grant yet, so `data.revoked` is `false` and the refresh token lives until
 it expires. Personal access tokens are untouched: revoke them with
 `personal-access-token revoke`. An agent with no person to sign in uses a token the person
-created for it.
+created for it, in `ZITADEL_TOKEN`.
 
 ## Reference files
 

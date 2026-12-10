@@ -147,13 +147,19 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 // as that person's would: every Check reads the control plane's grants from
 // the cell's copy (resolver.WithRemote over cell.PlatformRemote), and a
 // token's scopes stay its ceiling, held to the operation here as the control
-// plane would have.
+// plane would have. Only a hop the cell's router held to this request's
+// method, path, query and body is taken.
 func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	if cell.AdmittedHop(ctx) != t.Token {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
 	hop, err := s.cell.Config().VerifyHop(t.Token)
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	if pathProject, ok := PathProject(ctx); ok && pathProject != hop.Project {
+	// A hop serves one project's own paths; a path that names none (the
+	// platform's, a search) is not one the control plane signs a hop for.
+	if pathProject, ok := PathProject(ctx); !ok || pathProject != hop.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
 	}
 	if err := admitCellPerson(operationName, t.Scopes, hop.Person); err != nil {
@@ -624,32 +630,32 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:         true,
-	api.GetGrantOperation:            true,
-	api.DeleteGrantOperation:         true,
-	api.QueryGrantsOperation:         true,
-	api.QueryUsersOperation:          true,
-	api.QueryTeamsOperation:          true,
-	api.SearchOperation:              true,
-	api.GetTeamOperation:             true,
-	api.GetMyUserOperation:           true,
-	api.UpdateMyUserOperation:        true,
-	api.ListMyProjectsOperation:      true,
-	api.GetMyUserSchemaOperation:     true,
-	api.ListMyTeamsOperation:         true,
-	api.ListMyPasskeysOperation:      true,
-	api.ListMyIdentityLinksOperation: true,
-	api.GetMyPasswordStateOperation:  true,
-	api.ListMySessionsOperation:      true,
-	api.ListMyConsentsOperation:      true,
-	api.RevokeMyConsentOperation:     true,
-	api.RevokeMyConsentsOperation:    true,
-	api.GetProjectOperation:          true,
-	api.UpdateProjectOperation:       true,
-	api.ListProjectMembersOperation:  true,
-	api.LookupInvitationOperation:    true,
-	api.AcceptInvitationOperation:    true,
-	api.RejectInvitationOperation:    true,
+	api.CreateRoleAssignmentOperation: true,
+	api.GetRoleAssignmentOperation:    true,
+	api.DeleteRoleAssignmentOperation: true,
+	api.QueryRoleAssignmentsOperation: true,
+	api.QueryUsersOperation:           true,
+	api.QueryTeamsOperation:           true,
+	api.SearchOperation:               true,
+	api.GetTeamOperation:              true,
+	api.GetMyUserOperation:            true,
+	api.UpdateMyUserOperation:         true,
+	api.ListMyProjectsOperation:       true,
+	api.GetMyUserSchemaOperation:      true,
+	api.ListMyTeamsOperation:          true,
+	api.ListMyPasskeysOperation:       true,
+	api.ListMyIdentityLinksOperation:  true,
+	api.GetMyPasswordStateOperation:   true,
+	api.ListMySessionsOperation:       true,
+	api.ListMyConsentsOperation:       true,
+	api.RevokeMyConsentOperation:      true,
+	api.RevokeMyConsentsOperation:     true,
+	api.GetProjectOperation:           true,
+	api.UpdateProjectOperation:        true,
+	api.ListProjectMembersOperation:   true,
+	api.LookupInvitationOperation:     true,
+	api.AcceptInvitationOperation:     true,
+	api.RejectInvitationOperation:     true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
 	api.CreateUserOperation:            true,

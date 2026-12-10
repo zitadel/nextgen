@@ -17,7 +17,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 const PROJECT_ID = "proj_1";
 
-// The project, its grants and its variables, which the page reads beside the policy. The
+// The project, its role assignments and its variables, which the page reads beside the policy. The
 // person can act on the project, so the switcher names it from their list.
 beforeEach(() =>
   server.use(
@@ -30,8 +30,8 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
-      HttpResponse.json({ grants: [] }),
+    http.post(`http://localhost/api/v1/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
     ),
     http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
@@ -77,7 +77,7 @@ function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
                   : [
                       {
                         kind: "policy",
-                        handle: "auth.factor.password.set",
+                        handle: "password",
                         revision_id: "polrev_1",
                       },
                     ],
@@ -93,7 +93,7 @@ function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
         id: "pol_1",
         revision_id: "polrev_1",
         project_id: PROJECT_ID,
-        operation: "auth.factor.password.set",
+        policy: "password",
         config,
         created_at: "2026-10-20T09:00:00Z",
         updated_at: "2026-10-20T10:30:00Z",
@@ -133,7 +133,7 @@ describe("project policies", () => {
               id: "pol_1",
               revision_id: "polrev_2",
               project_id: PROJECT_ID,
-              operation: "auth.factor.password.set",
+              policy: "password",
               config: { min_length: 8 },
               created_at: "2026-10-20T09:00:00Z",
               updated_at: "2026-10-21T09:00:00Z",

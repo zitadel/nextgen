@@ -20,35 +20,35 @@ func TestPlaceProjectByResidency(t *testing.T) {
 	cp := cell.Config{Cells: []string{"eu1", "us1"}}
 	self := cell.Config{}
 	inCell := cell.Config{Self: "us1"}
-	h := &Handler{}
+	in := func(cfg cell.Config) *Handler { return &Handler{cell: cell.New(cfg)} }
 	ctx := context.Background()
 	eu, us, ch := api.NewOptResidencyID("eu"), api.NewOptResidencyID("us"), api.NewOptResidencyID("ch")
 
-	got, err := h.placeProjectIn(ctx, cp, eu)
+	got, err := in(cp).placeProject(ctx, eu)
 	require.NoError(t, err)
 	assert.Equal(t, "eu1", got)
-	got, err = h.placeProjectIn(ctx, cp, us)
+	got, err = in(cp).placeProject(ctx, us)
 	require.NoError(t, err)
 	assert.Equal(t, "us1", got)
 
-	_, err = h.placeProjectIn(ctx, cp, api.OptResidencyID{})
+	_, err = in(cp).placeProject(ctx, api.OptResidencyID{})
 	assert.True(t, errors.Is(err, domain.ErrProjectResidencyRequired(nil)), "a cloud create must name a residency: %v", err)
-	_, err = h.placeProjectIn(ctx, cp, ch)
+	_, err = in(cp).placeProject(ctx, ch)
 	assert.True(t, errors.Is(err, domain.ErrProjectResidencyUnknown(nil)), "%v", err)
 
-	got, err = h.placeProjectIn(ctx, self, api.OptResidencyID{})
+	got, err = in(self).placeProject(ctx, api.OptResidencyID{})
 	require.NoError(t, err)
 	assert.Empty(t, got, "a self-hosted server keeps the project where it runs")
-	_, err = h.placeProjectIn(ctx, self, eu)
+	_, err = in(self).placeProject(ctx, eu)
 	assert.True(t, errors.Is(err, domain.ErrProjectResidencyUnsupported()), "%v", err)
 
-	got, err = h.placeProjectIn(ctx, inCell, us)
+	got, err = in(inCell).placeProject(ctx, us)
 	require.NoError(t, err)
 	assert.Empty(t, got, "the control plane placed it here already")
-	_, err = h.placeProjectIn(ctx, inCell, eu)
+	_, err = in(inCell).placeProject(ctx, eu)
 	assert.True(t, errors.Is(err, domain.ErrProjectResidencyUnknown(nil)), "%v", err)
 
-	_, err = h.placeProjectIn(cell.WithRequestedCell(ctx, "eu1"), cp, api.OptResidencyID{})
+	_, err = in(cp).placeProject(cell.WithRequestedCell(ctx, "eu1"), api.OptResidencyID{})
 	assert.True(t, errors.Is(err, domain.ErrProjectCellForbidden()), "only an operator names a cell: %v", err)
 }
 

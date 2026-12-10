@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,7 +55,7 @@ func TestTokenServiceIntrospectTokenStoreFailure(t *testing.T) {
 			_, err := rand.Read(raw[:])
 			require.NoError(t, err)
 			crypter := op.NewAES256GCMCrypto(raw, "enc_key_token")
-			jwe, err := (&domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeSessionToken}).JWE(crypter)
+			jwe, err := (&domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeProjectToken}).JWE(crypter)
 			require.NoError(t, err)
 
 			keys.EXPECT().GetCrypter(gomock.Any(), "enc_key_token", jose.A256GCM).Return(crypter, nil)
@@ -125,5 +126,86 @@ func TestTokenServiceGetActivePreviewToken(t *testing.T) {
 
 		_, err := svc.GetActivePreviewToken(t.Context(), "proj_1")
 		assert.ErrorIs(t, err, domain.TokenNotFound())
+	})
+}
+
+// A session token is checked by its record alone (D95): the service reads
+// no key for it, and refuses a session JWE whoever sealed it.
+func TestTokenServiceIntrospectSessionToken(t *testing.T) {
+	t.Parallel()
+
+	secret, hash, err := domain.NewSessionTokenSecret()
+	require.NoError(t, err)
+	token := domain.SessionTokenString("proj_1", "tkn_1", secret)
+	tampered := token[:len(token)-1] + "x"
+	if tampered == token {
+		tampered = token[:len(token)-1] + "y"
+	}
+	session := "sess_1"
+	future := time.Now().Add(time.Hour)
+	past := time.Now().Add(-time.Minute)
+	record := func(mutate func(*domain.Token)) *domain.Token {
+		r := &domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", UserID: "user_1", Type: domain.TokenTypeSessionToken,
+			SessionID: &session, SecretHash: hash, ExpiresAt: &future}
+		if mutate != nil {
+			mutate(r)
+		}
+		return r
+	}
+
+	for _, tc := range []struct {
+		name     string
+		token    string
+		record   *domain.Token
+		storeErr error
+		wantErr  error
+	}{
+		{name: "active", token: token, record: record(nil)},
+		{name: "another secret", token: domain.SessionTokenString("proj_1", "tkn_1", strings.Repeat("a", len(secret))),
+			record: record(nil), wantErr: domain.ErrInvalidToken()},
+		{name: "a PAT's record", token: token, record: record(func(r *domain.Token) { r.Type = domain.TokenTypePersonalAccessToken }),
+			wantErr: domain.ErrInvalidToken()},
+		{name: "a record without a hash", token: token, record: record(func(r *domain.Token) { r.SecretHash = "" }),
+			wantErr: domain.ErrInvalidToken()},
+		{name: "expired", token: token, record: record(func(r *domain.Token) { r.ExpiresAt = &past }), wantErr: domain.ErrTokenRevoked()},
+		{name: "revoked", token: token, storeErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked()},
+		{name: "store unavailable", token: token, storeErr: database.NewUnavailableError(errors.New("down")), wantErr: domain.ErrUnavailable()},
+		{name: "a wrong checksum", token: tampered, wantErr: domain.ErrInvalidToken()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			svc, statements, _ := newMockedTokenService(t)
+			if tc.record != nil || tc.storeErr != nil {
+				statements.EXPECT().GetTokenByID(gomock.Any(), "proj_1", "tkn_1").Return(tc.record, tc.storeErr)
+			}
+			got, err := svc.IntrospectToken(t.Context(), tc.token)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "user_1", got.UserID)
+			assert.Equal(t, &session, got.SessionID)
+			assert.Empty(t, got.SecretHash, "the hash stays with the record")
+		})
+	}
+
+	t.Run("a session JWE", func(t *testing.T) {
+		t.Parallel()
+		svc, _, keys := newMockedTokenService(t)
+		var raw [32]byte
+		_, err := rand.Read(raw[:])
+		require.NoError(t, err)
+		crypter := op.NewAES256GCMCrypto(raw, "enc_key_token")
+		for name, payload := range map[string]*domain.Token{
+			"with a record id":    {ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeSessionToken, SessionID: &session},
+			"without a record id": {ProjectID: "proj_1", Type: domain.TokenTypeSessionToken, SessionID: &session},
+		} {
+			jwe, err := payload.JWE(crypter)
+			require.NoError(t, err)
+			keys.EXPECT().GetCrypter(gomock.Any(), "enc_key_token", jose.A256GCM).Return(crypter, nil)
+			_, err = svc.IntrospectToken(t.Context(), jwe)
+			require.ErrorIs(t, err, domain.ErrInvalidToken(), name)
+		}
 	})
 }

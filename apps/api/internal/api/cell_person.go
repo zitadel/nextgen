@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/ogen-go/ogen/ogenerrors"
 
@@ -21,22 +20,16 @@ import (
 // a failure to decide is an error, never a "no".
 func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) {
 	ctx := r.Context()
-	if authz := r.Header.Get("Authorization"); authz != "" {
+	if len(r.Header.Values("Authorization")) > 0 {
 		// A request with any Authorization is judged by it alone, never by a
 		// cookie beside it: the control plane let it skip the origin test.
-		bearer, ok := strings.CutPrefix(authz, "Bearer ")
-		if !ok {
+		bearer := cell.BearerOf(r)
+		if bearer == "" {
 			return cell.Person{}, false, nil
 		}
-		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: strings.TrimSpace(bearer)})
+		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
 		if err != nil {
-			if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) || errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
-				return cell.Person{}, false, nil
-			}
-			if e, ok := errors.AsType[domain.Error](err); ok && !domain.IsServerFault(e) {
-				return cell.Person{}, false, nil
-			}
-			return cell.Person{}, false, err
+			return cell.Person{}, false, cellPersonBearerFailure(err)
 		}
 		sc, ok := GetScopeContext(authed)
 		if !ok || sc.PrincipalType != domain.AuthzPrincipalTypeUser || sc.PrincipalID == "" || sc.ProjectID == "" {
@@ -67,4 +60,29 @@ func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) 
 		return cell.Person{}, false, nil
 	}
 	return cell.Person{User: token.UserID, Home: token.ProjectID}, true, nil
+}
+
+// cellPersonBearerFailure is what a bearer the API refused means for a
+// request the control plane would forward, by the rule the API answers the
+// same refusal with (errorHandler): a good credential refused for what it
+// may do (a missing scope, a failed CSRF check) is no person to forward, so
+// 403; a bearer that is not one the API takes here is the same; every other
+// refusal is a missing, expired or revoked credential, so the caller signs in
+// again (401) instead of being told it is forbidden. A server fault is the
+// server's (5xx).
+func cellPersonBearerFailure(err error) error {
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil
+	}
+	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+		return cell.ErrUnauthenticated
+	}
+	e, ok := errors.AsType[domain.Error](err)
+	if !ok || domain.IsServerFault(e) {
+		return err
+	}
+	if e.Code == scopeInsufficientCode || e.Code == csrfInvalidCode {
+		return nil
+	}
+	return cell.ErrUnauthenticated
 }

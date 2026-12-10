@@ -13,6 +13,7 @@ import (
 
 	slogctx "github.com/veqryn/slog-context"
 	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 )
 
 // Beside is the control plane a cell's server runs beside it, in the same
@@ -25,6 +26,11 @@ type Beside struct {
 	// Env is the environment the control plane's configuration is read
 	// under: the deployment's, before the launcher pointed it at the cell.
 	Env []string
+	// Reader makes it the control plane's read side: its configuration
+	// names the region's copy of the control plane's database, and the
+	// cell answers platform reads from it (cell/platform_read.go). The
+	// lead's function runs the control plane itself, not a reader.
+	Reader bool
 }
 
 // Option configures the server command.
@@ -45,8 +51,8 @@ func WithPlatformBeside(b Beside) Option {
 // before anything else of the server does.
 func loadBeside(b Beside, overrides ...configOverride) (Config, error) {
 	saved := os.Environ()
-	defer setEnviron(saved)
-	setEnviron(b.Env)
+	defer SetEnviron(saved)
+	SetEnviron(b.Env)
 	cfg, err := loadConfig(b.ConfigPath, overrides...)
 	if err != nil {
 		return Config{}, err
@@ -58,7 +64,8 @@ func loadBeside(b Beside, overrides ...configOverride) (Config, error) {
 	return cfg, nil
 }
 
-func setEnviron(env []string) {
+// SetEnviron makes env the process's environment.
+func SetEnviron(env []string) {
 	os.Clearenv()
 	for _, kv := range env {
 		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
@@ -67,17 +74,20 @@ func setEnviron(env []string) {
 	}
 }
 
-// besideWait is how long a request for the control plane waits for it to
+// besideWait is how long a request waits for the app that serves it to
 // start before it is answered 503.
 var besideWait = 10 * time.Second
 
-// beside is the control plane's app in the lead's process. It is built in
-// the background and built again, waiting longer each time, while it
-// fails (its database unreachable): the cell serves its own requests
-// meanwhile, and answers the control plane's 503 until it is up.
+// beside is an app built in the background and built again, waiting longer
+// each time, while it fails (its database unreachable): the control plane
+// in the lead's process, the cell answering its own requests meanwhile and
+// the control plane's 503 until it is up; and a cell itself, whose router
+// sends what is another's on meanwhile.
 type beside struct {
 	ready   chan struct{}
 	handler http.Handler
+	// reader: the control plane's read side (Beside.Reader).
+	reader bool
 
 	mu     sync.Mutex
 	app    *app
@@ -85,33 +95,52 @@ type beside struct {
 	done   chan struct{}
 }
 
-func startBeside(ctx context.Context, proc *process, cfg Config) *beside {
+func startBeside(ctx context.Context, proc *process, cfg Config, do phases) *beside {
 	ctx, cancel := context.WithCancel(ctx)
-	b := &beside{ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
-	go b.build(ctx, proc, cfg)
+	b := &beside{ready: make(chan struct{}), reader: do.queue != nil, cancel: cancel, done: make(chan struct{})}
+	go b.build(ctx, proc, cfg, do)
 	return b
 }
 
-func (b *beside) build(ctx context.Context, proc *process, cfg Config) {
+func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases) {
 	defer close(b.done)
+	what := "this cell"
+	switch {
+	case do.queue != nil:
+		what = "the control plane's read side beside this cell"
+	case do.beside:
+		what = "the control plane beside this cell"
+	}
 	backoff := time.Second
 	for {
-		a, err := buildApp(ctx, proc, cfg, nil, phases{serve: true, beside: true})
+		a, err := buildApp(ctx, proc, cfg, nil, do)
 		if err == nil {
 			b.mu.Lock()
 			b.app = a
 			b.mu.Unlock()
 			b.handler = a.handler
+			if do.beside {
+				b.handler = serving(cfg, proc, cfg.Cell.Wrap(a.handler))
+			}
+			// Marked before the requests waiting for it go on, so the first
+			// of them can carry it.
+			switch {
+			case do.queue != nil:
+				instance.Mark(instance.StepPlatformReader)
+			case do.beside:
+				instance.Mark(instance.StepControlPlane)
+			}
 			close(b.ready)
-			slog.Info("the control plane runs beside this cell")
-			go func() {
-				if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
-					slog.Error("control plane: error during master key migration", slogctx.Err(err))
-				}
-			}()
+			slog.Info(what + " runs")
+			// A copy takes no key migration either: the lead's does it.
+			// Cells verify the platform's access tokens with the public
+			// halves it stores.
+			if do.queue == nil {
+				go migrateKeys(ctx, a.keys)
+			}
 			return
 		}
-		slog.Error("the control plane beside this cell did not start; trying again", slogctx.Err(err), slog.Duration("in", backoff))
+		slog.Error(what+" did not start; trying again", slogctx.Err(err), slog.Duration("in", backoff))
 		select {
 		case <-ctx.Done():
 			return
@@ -136,20 +165,68 @@ func (b *beside) close() {
 // between the two apps: the control plane sees the request's cancellation
 // and trace, and none of what the cell's middleware stored in its context.
 func (b *beside) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	select {
-	case <-b.ready:
-	case <-r.Context().Done():
-		return
-	case <-time.After(besideWait):
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Retry-After", "5")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"code":"cell.platform_unavailable","message":"the control plane is starting"}`))
+	wait := besideWait
+	if b.reader {
+		// A read side that is not up yet is not waited for: the lead
+		// answers meanwhile (cell/platform_read.go).
+		wait = 0
+	}
+	if !b.await(r, wait) {
+		starting(w, "cell.platform_unavailable", "the control plane is starting")
 		return
 	}
 	ctx, done := crossApp(r.Context())
 	defer done()
 	b.handler.ServeHTTP(w, r.WithContext(ctx))
+}
+
+// serveCell serves what the cell's router keeps here with the cell's own
+// app, once it runs.
+func (b *beside) serveCell(w http.ResponseWriter, r *http.Request) {
+	wait := besideWait
+	switch strings.TrimPrefix(r.URL.Path, "/api/v1") {
+	case "/livez":
+		// The process runs: a liveness probe that waited on the start
+		// would restart it (ADR 079 §5).
+		if !b.await(r, 0) {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("ok"))
+			return
+		}
+	case "/readyz":
+		wait = 0
+	}
+	if !b.await(r, wait) {
+		starting(w, "cell.starting", "this cell is starting")
+		return
+	}
+	b.handler.ServeHTTP(w, r)
+}
+
+// await waits up to wait for the app to run; false when it does not, or the
+// request ends first.
+func (b *beside) await(r *http.Request, wait time.Duration) bool {
+	select {
+	case <-b.ready:
+		return true
+	default:
+	}
+	select {
+	case <-b.ready:
+		return true
+	case <-r.Context().Done():
+		return false
+	case <-time.After(wait):
+		return false
+	}
+}
+
+// starting answers a request whose app is not up yet.
+func starting(w http.ResponseWriter, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", "5")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write(cell.PublicErrorJSON(code, message))
 }
 
 // crossApp is the context a request carries into the other app: the

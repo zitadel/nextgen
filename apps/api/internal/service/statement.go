@@ -29,6 +29,7 @@ type AllStatements interface {
 	ManagedIDGenerator
 	SignupProtectionStatements
 	ProjectStatements
+	ProjectRegistryStatements
 	OriginStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
@@ -115,6 +116,40 @@ type ProjectStatements interface {
 	LockProject(ctx context.Context, id string) error
 }
 
+// ProjectRegistryStatements keep the project registry (D94): every project a
+// database knows, whether it holds the project's data or not. CreateProject,
+// UpdateProject and DeleteProjectByID keep the entry of a project the
+// database holds; these keep a control plane's entries for the projects its
+// cells hold, from the create's reservation to the entry the console lists.
+type ProjectRegistryStatements interface {
+	// ReserveProject writes entry as a reservation, minting its id when
+	// empty: nothing routes to it, lists it or grants on it until it is
+	// active.
+	ReserveProject(ctx context.Context, entry *domain.ProjectEntry) error
+	// ActivateProject makes a reservation active, with the name and origins
+	// the project's cell created it with. Returns a
+	// [database.NoRowFoundError] when no reservation carries the id (a
+	// sweeper abandoned it).
+	ActivateProject(ctx context.Context, id, name string, origins []domain.Origin) (*domain.ProjectEntry, error)
+	// AbandonProjectReservation marks a reservation abandoning, so it can no
+	// longer become active. changed is false when no reservation carries the id.
+	AbandonProjectReservation(ctx context.Context, id string) (changed bool, err error)
+	// DropProjectReservation removes an entry that is not active. changed is
+	// false when none carries the id.
+	DropProjectReservation(ctx context.Context, id string) (changed bool, err error)
+	// UnsettledProjectEntries lists at most limit entries that are not active
+	// and were reserved before before, ordered by created_at and project_id,
+	// starting after the entry after or at the oldest where after is nil.
+	UnsettledProjectEntries(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error)
+	// GetProjectEntry reads one entry in any state, or returns a
+	// [database.NoRowFoundError].
+	GetProjectEntry(ctx context.Context, id string) (*domain.ProjectEntry, error)
+	// DescribeProjectEntry writes the name and origins of the active entry of
+	// a project a cell holds, as its cell reports them. Returns a
+	// [database.NoRowFoundError] when there is no such entry.
+	DescribeProjectEntry(ctx context.Context, id, name string, origins []domain.Origin) error
+}
+
 // OriginStatements persists project origin patterns under the natural key
 // (project_id, pattern). There is no minted origin id.
 type OriginStatements interface {
@@ -167,6 +202,9 @@ type CryptoKeyStatements interface {
 	// so the list is not paged.
 	ListSigningKeys(ctx context.Context, filter database.Filter[domain.SigningKeyField]) ([]*domain.SigningKey, error)
 	CreateSigningKey(ctx context.Context, key *domain.SigningKey) error
+	// FillSigningKeyPublicKey stores the public half of a key stored before
+	// D95, and leaves one that has it as it is.
+	FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -226,13 +264,13 @@ type ReleaseStatements interface {
 }
 
 // PolicyStatements persists operation policies and their revisions (ADR 066,
-// ADR 063): a policy per operation per project, and an immutable revision per
+// ADR 063): a policy per name per project, and an immutable revision per
 // publish.
 type PolicyStatements interface {
 	Statements
 	// CreatePolicy writes the policy, its first revision and the
 	// resource-scope row in one transaction, and sets the ids and timestamps
-	// on entity. An operation that already has a policy in the project
+	// on entity. A name that already has a policy in the project
 	// returns *database.UniqueError.
 	CreatePolicy(ctx context.Context, entity *domain.Policy) error
 	// RevisePolicy appends a revision holding entity.Config and sets
@@ -246,7 +284,7 @@ type PolicyStatements interface {
 	// *database.NoRowFoundError.
 	LockPolicy(ctx context.Context, projectID, id string) error
 	// GetPolicy returns the one policy filter selects at its newest revision
-	// (policystore.ByOperation, policystore.ByID), or
+	// (policystore.ByName, policystore.ByID), or
 	// *database.NoRowFoundError.
 	GetPolicy(ctx context.Context, filter database.Filter[domain.PolicyField]) (*domain.Policy, error)
 	// GetPolicyRevision returns the policy at the given revision, newest or
@@ -612,6 +650,11 @@ type UniqueAttributeClaim struct {
 type UserQueryOptions struct {
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
+	// OmitAttributes reads no attributes at all: the user's row alone, which
+	// is all a credential check needs (whether the person is active). A
+	// cell's checks of a platform credential read the control plane's
+	// database this way, since its role there may not read a profile (D95).
+	OmitAttributes bool
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
 	Attributes []domain.Attribute
 	// UniqueAttributesOnly restricts Attributes matching to values stored

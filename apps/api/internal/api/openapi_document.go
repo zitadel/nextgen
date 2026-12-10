@@ -10,24 +10,24 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 )
 
-// Compacted embed + strong ETag, computed once so ServeContent can answer 304
-// and polling clients do not re-download the full document after max-age.
-// The gzip twin is about a seventh of the size; the server compresses no other
-// response, so this one carries its own. Each encoding is its own
-// representation and so gets its own strong ETag.
-var (
-	openAPIDocumentBytes    []byte
-	openAPIDocumentETag     string
-	openAPIDocumentGzip     []byte
-	openAPIDocumentGzipETag string
-)
-
-func init() {
+// openAPIDocument is the embedded document compacted, with a strong ETag,
+// computed once so ServeContent can answer 304 and polling clients do not
+// re-download the full document after max-age. The gzip twin is about a
+// seventh of the size; the server compresses no other response, so this one
+// carries its own. Each encoding is its own representation and so gets its
+// own strong ETag.
+//
+// Built on the first request for it, not when the process starts: on a
+// function platform every cold start would otherwise compact and compress
+// the whole document (tens of milliseconds of CPU) before the server
+// listens, for a document few of its requests ask for.
+var openAPIDocument = sync.OnceValue(func() openAPIRepresentations {
 	raw, err := io.ReadAll(openapibundled.Reader())
 	if err != nil {
 		panic("openapi document: read embed: " + err.Error())
@@ -36,23 +36,29 @@ func init() {
 	if err := json.Compact(&compact, raw); err != nil {
 		panic("openapi document: compact: " + err.Error())
 	}
-	openAPIDocumentBytes = compact.Bytes()
-	sum := sha256.Sum256(openAPIDocumentBytes)
-	openAPIDocumentETag = `"sha256-` + hex.EncodeToString(sum[:]) + `"`
+	doc := openAPIRepresentations{plain: compact.Bytes()}
+	sum := sha256.Sum256(doc.plain)
+	doc.plainETag = `"sha256-` + hex.EncodeToString(sum[:]) + `"`
 
 	var gz bytes.Buffer
 	zw, err := gzip.NewWriterLevel(&gz, gzip.BestCompression)
 	if err != nil {
 		panic("openapi document: gzip: " + err.Error())
 	}
-	if _, err := zw.Write(openAPIDocumentBytes); err != nil {
+	if _, err := zw.Write(doc.plain); err != nil {
 		panic("openapi document: gzip: " + err.Error())
 	}
 	if err := zw.Close(); err != nil {
 		panic("openapi document: gzip: " + err.Error())
 	}
-	openAPIDocumentGzip = gz.Bytes()
-	openAPIDocumentGzipETag = `"sha256-` + hex.EncodeToString(sum[:]) + `-gzip"`
+	doc.gzip = gz.Bytes()
+	doc.gzipETag = `"sha256-` + hex.EncodeToString(sum[:]) + `-gzip"`
+	return doc
+})
+
+type openAPIRepresentations struct {
+	plain, gzip         []byte
+	plainETag, gzipETag string
 }
 
 // acceptsGzip reports whether an Accept-Encoding header admits gzip: listed
@@ -92,9 +98,10 @@ func openAPIDocumentHandler() http.Handler {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "public, max-age=300")
 			w.Header().Set("Vary", "Accept-Encoding")
-			body, etag := openAPIDocumentBytes, openAPIDocumentETag
+			doc := openAPIDocument()
+			body, etag := doc.plain, doc.plainETag
 			if acceptsGzip(r.Header.Get("Accept-Encoding")) {
-				body, etag = openAPIDocumentGzip, openAPIDocumentGzipETag
+				body, etag = doc.gzip, doc.gzipETag
 				w.Header().Set("Content-Encoding", "gzip")
 			}
 			w.Header().Set("ETag", etag)

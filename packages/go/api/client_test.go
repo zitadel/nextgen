@@ -87,7 +87,7 @@ func TestListMyConsentsReadsAnInsufficientScope(t *testing.T) {
 
 	c, err := api.New(srv.URL, bearer("a person's token"), api.WithClient(srv.Client()))
 	require.NoError(t, err)
-	res, err := c.ListMyConsents(t.Context(), api.ListMyConsentsParams{})
+	res, err := c.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: "proj_1"})
 	require.NoError(t, err)
 	forbidden, ok := res.(*api.ListMyConsentsForbidden)
 	require.True(t, ok, "a 403, read as such: %T", res)
@@ -103,4 +103,76 @@ func (b bearer) OAuth2(context.Context, api.OperationName) (api.OAuth2, error) {
 
 func (bearer) SessionCookie(context.Context, api.OperationName) (api.SessionCookie, error) {
 	return api.SessionCookie{}, nil
+}
+
+// A params struct whose required ID is left out (ProjectID, added to most
+// operations by the platform/projects path split) must fail with an error,
+// never be sent as /projects//... and come back as a typed NotFound.
+func TestNewRefusesAnEmptyPathParam(t *testing.T) {
+	t.Parallel()
+	var sent int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"code":"req.not_found","message":"not found"}`))
+	}))
+	t.Cleanup(srv.Close)
+	client, err := api.New(srv.URL, bearer("zps_test"), api.WithClient(srv.Client()))
+	require.NoError(t, err)
+
+	res, err := client.GetUser(context.Background(), api.GetUserParams{UserID: "usr_1"})
+	require.ErrorIs(t, err, api.ErrEmptyPathParam)
+	assert.Nil(t, res)
+	assert.ErrorContains(t, err, "/api/v1/projects//users/usr_1")
+
+	_, err = client.GetProject(context.Background(), api.GetProjectParams{})
+	require.ErrorIs(t, err, api.ErrEmptyPathParam)
+	assert.Equal(t, 0, sent)
+
+	// A full set of IDs goes through, whatever the server answers.
+	res, err = client.GetUser(context.Background(), api.GetUserParams{ProjectID: "proj_1", UserID: "usr_1"})
+	require.NoError(t, err)
+	assert.IsType(t, &api.GetUserNotFound{}, res)
+	assert.Equal(t, 1, sent)
+}
+
+// A 503 the server answers while it cannot complete a request comes back as
+// the operation's error response, not as an error, with the seconds its
+// Retry-After asks the caller to wait. What a region refuses decodes too: its
+// codes are the API's own, with the region's in details.reason.
+func TestAnUnavailableAnswerSaysWhenToRetry(t *testing.T) {
+	t.Parallel()
+	answers := map[string]struct {
+		status     int
+		retryAfter string
+		body       string
+	}{
+		"proj_down":   {http.StatusServiceUnavailable, "5", `{"code":"unavailable","message":"Try again shortly.","details":{"reason":"cell.directory_unavailable"}}`},
+		"proj_twice":  {http.StatusBadRequest, "", `{"code":"req.invalid","message":"A request carries one Authorization header at most.","details":{"reason":"cell.authorization"}}`},
+		"proj_origin": {http.StatusForbidden, "", `{"code":"auth.scope_insufficient","message":"The credential does not cover this request.","details":{"reason":"cell.not_forwarded"}}`},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a := answers[filepath.Base(r.URL.Path)]
+		if a.retryAfter != "" {
+			w.Header().Set("Retry-After", a.retryAfter)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(a.status)
+		_, _ = w.Write([]byte(a.body))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := api.New(srv.URL, bearer("zps_test"), api.WithClient(srv.Client()))
+	require.NoError(t, err)
+
+	for id, a := range answers {
+		res, err := c.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(id)})
+		require.NoError(t, err, id)
+		e, ok := res.(*api.GetProjectErrorResponseStatusCodeWithHeaders)
+		require.True(t, ok, "%s: %T", id, res)
+		assert.Equal(t, a.status, e.StatusCode, id)
+		if a.retryAfter != "" {
+			assert.Equal(t, api.NewOptInt(5), e.RetryAfter, id)
+		}
+	}
 }

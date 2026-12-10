@@ -316,7 +316,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// the grantor columns are reserved for delegations by a schema CHECK.
 		actorType := domain.EventActorTypeHuman
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeAuthzGranted,
+			Type:       domain.EventTypeRoleAssignmentCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  asgn.ProjectID,
 			EntityType: "authz_assignment",
@@ -324,10 +324,10 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			UserID:     asgn.PrincipalUserID(),
 			ActorID:    &userID,
 			ActorType:  &actorType,
-			Payload: domain.AuthzGrantedPayload{
+			Payload: domain.RoleAssignmentCreatedPayload{
 				PrincipalType: asgn.PrincipalType.String(),
 				PrincipalID:   asgn.PrincipalID,
-				Relation:      asgn.Relation,
+				Role:          asgn.Relation,
 			},
 		}); err != nil {
 			return err

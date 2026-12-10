@@ -7,7 +7,6 @@ import { it } from "@tests/fixtures";
 import type { LocalAdmin } from "@/lib/server";
 import { EXIT_CODES, toZitadelError, type ZitadelError } from "@/lib/errors";
 import { adminSessionCookie, consoleSignInUrl } from "@/lib/server/local/sign-in";
-import { projectOf } from "@tests/helpers/api-answers";
 
 const signal = new AbortController().signal;
 
@@ -46,35 +45,29 @@ const signInHandlers = [
   http.get(`${SERVER}/console/runtime.json`, () =>
     HttpResponse.json({ console_project_id: "proj_platform", publishable_key: "pk_platform" }),
   ),
-  http.post(`${SERVER}/api/v1/projects/:projectId/auth_attempts`, async ({ request }) => {
+  http.post(`${SERVER}/api/v1/platform/auth_attempts`, async ({ request }) => {
     await record(request);
     return HttpResponse.json({ attempt_id: "att_1", state: "in_progress" }, { status: 201 });
   }),
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges`, async ({ request }) => {
+    await record(request);
+    const { method } = (await request.json()) as { method: string };
+    return HttpResponse.json({ challenge_id: `ch_${method}`, method }, { status: 201 });
+  }),
   http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges`,
-    async ({ request }) => {
-      await record(request);
-      const { method } = (await request.json()) as { method: string };
-      return HttpResponse.json({ challenge_id: `ch_${method}`, method }, { status: 201 });
-    },
-  ),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/:challenge/verify`,
+    `${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`,
     async ({ request }) => {
       await record(request);
       return HttpResponse.json({ attempt_id: "att_1", state: "in_progress" });
     },
   ),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/handoff`,
-    async ({ request }) => {
-      await record(request);
-      return HttpResponse.json({
-        handoff_token: "handoff/one+time",
-        expires_at: "2027-01-01T00:00:00Z",
-      });
-    },
-  ),
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/handoff`, async ({ request }) => {
+    await record(request);
+    return HttpResponse.json({
+      handoff_token: "handoff/one+time",
+      expires_at: "2027-01-01T00:00:00Z",
+    });
+  }),
 ];
 
 it.beforeEach(({ server }) => {
@@ -95,12 +88,12 @@ describe("local admin sign-in", () => {
     );
 
     expect(calls.map((call) => call.path)).toEqual([
-      `/api/v1/projects/proj_platform/auth_attempts`,
-      `/api/v1/projects/proj_platform/auth_attempts/att_1/challenges`,
-      `/api/v1/projects/proj_platform/auth_attempts/att_1/challenges/ch_identifier/verify`,
-      `/api/v1/projects/proj_platform/auth_attempts/att_1/challenges`,
-      `/api/v1/projects/proj_platform/auth_attempts/att_1/challenges/ch_password/verify`,
-      `/api/v1/projects/proj_platform/auth_attempts/att_1/handoff`,
+      `/api/v1/platform/auth_attempts`,
+      `/api/v1/platform/auth_attempts/att_1/challenges`,
+      `/api/v1/platform/auth_attempts/att_1/challenges/ch_identifier/verify`,
+      `/api/v1/platform/auth_attempts/att_1/challenges`,
+      `/api/v1/platform/auth_attempts/att_1/challenges/ch_password/verify`,
+      `/api/v1/platform/auth_attempts/att_1/handoff`,
     ]);
     expect(calls[0]?.body).toEqual({});
     expect(calls[1]?.body).toEqual({ method: "identifier" });
@@ -121,9 +114,9 @@ describe("local admin sign-in", () => {
   it("exchanges the handoff token for the session cookie", async ({ server }) => {
     const exchanges: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, async ({ request }) => {
         exchanges.push({
-          project: projectOf(request.url),
+          path: new URL(request.url).pathname,
           body: await request.json(),
         });
         return new HttpResponse(null, {
@@ -136,7 +129,7 @@ describe("local admin sign-in", () => {
 
     expect(cookie).toBe("zitadel_session=sess_cookie_value");
     expect(exchanges[0]).toEqual({
-      project: "proj_platform",
+      path: "/api/v1/platform/sessions/exchange",
       body: { handoff_token: "handoff/one+time" },
     });
   });
@@ -166,7 +159,7 @@ describe("local admin sign-in", () => {
 
   it("reports an exchange it cannot connect to as a network failure", async ({ server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, () => {
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, () => {
         return HttpResponse.error();
       }),
     );
@@ -184,7 +177,7 @@ describe("local admin sign-in", () => {
   }) => {
     server.use(
       http.post(
-        `${SERVER}/api/v1/projects/:projectId/sessions/exchange`,
+        `${SERVER}/api/v1/platform/sessions/exchange`,
         () =>
           new HttpResponse(null, {
             headers: {
@@ -207,7 +200,7 @@ describe("local admin sign-in", () => {
     ],
   ])("fails when the exchange %s", async ([_label, headers], { server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, () =>
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, () =>
         HttpResponse.json({}, { status: 200, headers }),
       ),
     );
@@ -240,7 +233,7 @@ describe("local admin sign-in", () => {
   it("names a rejected identifier as a missing admin", async ({ server }) => {
     server.use(
       http.post(
-        `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/:challenge/verify`,
+        `${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`,
         () =>
           HttpResponse.json(
             { code: "att.proof_rejected", message: "The proof was rejected." },
@@ -261,7 +254,7 @@ describe("local admin sign-in", () => {
   it("reports a rejected password with the server's own message", async ({ server }) => {
     server.use(
       http.post(
-        `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/ch_password/verify`,
+        `${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges/ch_password/verify`,
         () =>
           HttpResponse.json(
             { code: "att.proof_rejected", message: "The proof was rejected." },

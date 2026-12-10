@@ -175,6 +175,9 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 			generated.WithTracerProvider(api.NewOgenTracerProvider(otel.GetTracerProvider())),
 		)
 		require.NoError(t, err)
+		// As the server does: the platform's own account paths are served
+		// by the platform project, and refused at its project paths.
+		servers.PlatformProjectID = h.platformProjectID(t)
 		h.apiServers.value = &servers
 	}
 	return *h.apiServers.value
@@ -216,7 +219,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
 			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
-			h.EnsureGrantService(t),
+			h.EnsureRoleAssignmentService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
 			platformID,

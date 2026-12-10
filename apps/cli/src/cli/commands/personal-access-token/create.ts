@@ -86,7 +86,7 @@ const SHOWN_ONCE =
 export default class PatCreate extends Telemetered(Promptable(PersonChangeCommand)) {
   static override description =
     "Create a personal access token for a CI job or an agent, acting as you.\n\nThe token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 11;
 
   static override examples = [
@@ -135,7 +135,9 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
    * @returns The run's envelope, with the token.
    */
   protected async apply({ flags }: Admitted<typeof PatCreate>): Promise<CommandResult> {
-    const signedIn = await this.signIn().stored();
+    // A token in `ZITADEL_TOKEN` is not the sign-in, so the sign-in's scopes
+    // say nothing of it: the server alone checks it.
+    const signedIn = this.givenToken() === undefined ? await this.signIn().stored() : undefined;
     const service = await this.asYou(PersonalAccessTokenService);
     // A sign-in whose token answer named no scopes is checked by the server
     // alone.

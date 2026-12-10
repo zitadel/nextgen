@@ -81,7 +81,8 @@ describe("application detail", () => {
     await renderAt("/applications/app_1");
 
     const web = await screen.findByRole("region", { name: "web" });
-    expect(within(web).getByText("client_web_2d7f0a91")).toBeInTheDocument();
+    // Shown whole and wrapping, in the ID type.
+    expect(within(web).getByText("client_web_2d7f0a91")).toHaveClass("font-mono", "text-xs");
     // A client's settings are the dense rows: 8px either side of each rule.
     const rows = within(web).getByText("Client ID").closest(".\\@container\\/detail-rows");
     expect(rows).toHaveClass("gap-2");

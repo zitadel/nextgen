@@ -25,7 +25,7 @@ const invitationMetadataMaxLen = 200
 type InvitationService struct {
 	db     *DB
 	keys   KeyService
-	grants *GrantService
+	grants *RoleAssignmentService
 	refs   UserRefResolver
 	// projectRole is the authz check redeeming asks of the creator and the
 	// redeemer.
@@ -35,7 +35,7 @@ type InvitationService struct {
 	platformProjectID string
 }
 
-func NewInvitationService(db *DB, keys KeyService, grants *GrantService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string) *InvitationService {
+func NewInvitationService(db *DB, keys KeyService, grants *RoleAssignmentService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string) *InvitationService {
 	return &InvitationService{
 		db:                db,
 		keys:              keys,
@@ -122,7 +122,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}
 	var encryptedMetadata *string
 	if input.Metadata != nil {
-		encryptedMetadata, err = s.encryptMetadata(ctx, input.ProjectID, input.Metadata)
+		encryptedMetadata, err = s.encryptMetadata(ctx, input.Metadata)
 		if err != nil {
 			return nil, err
 		}
@@ -470,11 +470,11 @@ func (s *InvitationService) grantInvited(ctx context.Context, stmts AllStatement
 		}
 		err := s.grants.WriteUserGrant(ctx, stmts, entity.ProjectID, userID, entity.ProjectMember.Relation)
 		// Create validated the relation, so a refusal here is a stored fault.
-		if errors.Is(err, domain.ErrGrantInvalid()) {
+		if errors.Is(err, domain.ErrRoleAssignmentInvalid()) {
 			return domain.ErrInternal(err).WithMessage("invitation holds an invalid relation")
 		}
 		// The user was deactivated since the redeem check.
-		if errors.Is(err, domain.ErrGrantPrincipalNotFound()) {
+		if errors.Is(err, domain.ErrRoleAssignmentPrincipalNotFound()) {
 			return domain.ErrAuthUnauthorized(err)
 		}
 		return err
@@ -607,8 +607,8 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	if input.ProjectMember == nil {
 		return domain.ErrInvitationInvalid().WithDetails("project_member is required")
 	}
-	if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
-		return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
+	if _, ok := allowedRoleAssignmentRelations[input.ProjectMember.Relation]; !ok {
+		return domain.ErrInvitationInvalid().WithDetails("role must be viewer, editor or admin")
 	}
 	input.ReplacesInvitationID = strings.TrimSpace(input.ReplacesInvitationID)
 	if input.Metadata != nil {
@@ -620,12 +620,15 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	return nil
 }
 
-func (s *InvitationService) encryptMetadata(ctx context.Context, projectID string, metadata *domain.InvitationMetadata) (*string, error) {
+// encryptMetadata encrypts an invitation's metadata with the platform
+// project's key: invitations are the platform's (who may act on a project),
+// and a control plane holds no keys of the projects its cells hold (D94).
+func (s *InvitationService) encryptMetadata(ctx context.Context, metadata *domain.InvitationMetadata) (*string, error) {
 	plain, err := json.Marshal(metadata)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode invitation metadata")
 	}
-	crypter, err := s.keys.GetProjectCrypter(ctx, projectID, domain.EncryptionKeyPurposeSecret)
+	crypter, err := s.keys.GetProjectCrypter(ctx, s.platformProjectID, domain.EncryptionKeyPurposeSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -678,7 +681,7 @@ func emitInvitationCreated(ctx context.Context, stmts EventStatements, entity *d
 		ExpiresAt:            entity.ExpiresAt,
 	}
 	if entity.ProjectMember != nil {
-		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
+		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Role: entity.ProjectMember.Relation}
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeInvitationCreated,
@@ -697,7 +700,7 @@ func emitInvitationAccepted(ctx context.Context, stmts EventStatements, entity *
 		UserID:    userID,
 	}
 	if entity.ProjectMember != nil {
-		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
+		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Role: entity.ProjectMember.Relation}
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeInvitationAccepted,
