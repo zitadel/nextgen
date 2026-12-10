@@ -112,9 +112,10 @@ export class ClaimOwnership extends WizardStep<
           isLocal,
         };
       }
-      const session = new AdminSession(answers.server, admin, this.deps.signal);
+      const recordedServer = LocalRuntime.urlOf(Number(new URL(answers.server).port) || 80);
+      const session = new AdminSession(recordedServer, admin, this.deps.signal);
       const owner = await new AdminClaim(
-        answers.server,
+        recordedServer,
         this.deps.signal,
         () => {
           return session.cookie();

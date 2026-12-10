@@ -109,7 +109,7 @@ RETURNING ` + jobColumns
 type jobStatements struct{ statement }
 
 func newJobStatements(client queryExecutor) jobStatements {
-	return jobStatements{statement: statement{client: client}}
+	return jobStatements{client: client}
 }
 
 // Enqueue implements [service.JobStatements].
@@ -187,7 +187,7 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 	var out []domain.TakeResult
 	var dbNow time.Time
 	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		js := jobStatements{statement: statement{client: tx}}
+		js := jobStatements{client: tx}
 		now := nowUnixNano()
 		dbNow = time.Unix(0, now).UTC()
 		expired, err := js.expireJobs(ctx, now, limit)

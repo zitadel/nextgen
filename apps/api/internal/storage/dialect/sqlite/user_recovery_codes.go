@@ -24,7 +24,7 @@ FROM user_recovery_codes`
 type userRecoveryCodesStatements struct{ statement }
 
 func newUserRecoveryCodesStatements(client queryExecutor) userRecoveryCodesStatements {
-	return userRecoveryCodesStatements{statement: statement{client: client}}
+	return userRecoveryCodesStatements{client: client}
 }
 
 // CreateUserRecoveryCodes implements [service.UserRecoveryCodesStatements].

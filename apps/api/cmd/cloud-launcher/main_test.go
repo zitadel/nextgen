@@ -816,7 +816,7 @@ func TestBuildScriptLeavesTheConsoleOut(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "cloud", "build-launcher.sh"))
 	require.NoError(t, err)
 	var builds []string
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		if strings.Contains(line, "go build") && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			builds = append(builds, line)
 		}
@@ -956,7 +956,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
-		for _, name := range strings.Split(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
+		for name := range strings.SplitSeq(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
 			assert.Contains(t, zotel.DroppableInstruments(), name, "an unknown name would stop every cold start")
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))

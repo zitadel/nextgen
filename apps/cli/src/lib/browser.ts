@@ -12,8 +12,11 @@ import open from "open";
  * - `disabled` — `BROWSER=none`, the convention honoured by webbrowser(3) and
  *   most dev servers for "never open anything".
  * - `spawn-failed` — the opener could not be started.
+ * - `refused` — the target is not an absolute `http:` or `https:` URL. The opener hands
+ *   whatever it is given to the desktop, which would run a local program or open a file, and
+ *   a target can come from a server.
  */
-type OpenFailure = "headless" | "disabled" | "spawn-failed";
+type OpenFailure = "headless" | "disabled" | "spawn-failed" | "refused";
 
 /** Outcome of {@link openInBrowser}. `opened` is best effort: see the note there. */
 export type OpenResult = { opened: boolean; reason?: OpenFailure };
@@ -41,11 +44,21 @@ export type BrowserDeps = {
  * Callers must print the URL regardless and treat the launch as a convenience
  * on top of it, which is what makes headless machines, bare containers, and
  * SSH sessions work without a special case.
+ *
+ * Only an absolute `http:` or `https:` URL is opened; anything else is refused.
+ *
+ * @param url - The page to open.
+ * @param overrides - Stand-ins for the machine's probes and opener.
+ * @returns Whether an opener was started, and why not when it was not.
  */
 export async function openInBrowser(
   url: string,
   overrides: Partial<BrowserDeps> = {},
 ): Promise<OpenResult> {
+  const protocol = URL.parse(url)?.protocol;
+  if (protocol !== "http:" && protocol !== "https:") {
+    return { opened: false, reason: "refused" };
+  }
   const deps: BrowserDeps = {
     platform: process.platform,
     env: process.env,

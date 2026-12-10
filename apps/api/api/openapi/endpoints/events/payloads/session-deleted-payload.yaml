@@ -4,3 +4,9 @@ description: Payload for `session.deleted` events.
 properties:
   reason:
     type: string
+    enum:
+      - revoked
+      - user_deleted
+    description: |
+      Why the session ended. `revoked`: someone revoked it through the API.
+      `user_deleted`: its user was deleted.

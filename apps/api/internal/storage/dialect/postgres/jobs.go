@@ -179,7 +179,7 @@ RETURNING ` + jobScheduleColumnsS
 type jobStatements struct{ statement }
 
 func newJobStatements(client queryExecutor) jobStatements {
-	return jobStatements{statement: statement{client: client}}
+	return jobStatements{client: client}
 }
 
 // Enqueue implements [service.JobStatements].
@@ -267,7 +267,7 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 		if err := tx.QueryRow(ctx, `SELECT NOW()`).Scan(&dbNow); err != nil {
 			return wrapError(err)
 		}
-		js := jobStatements{statement: statement{client: tx}}
+		js := jobStatements{client: tx}
 		expired, err := js.expireJobs(ctx, limit)
 		if err != nil {
 			return err

@@ -18,7 +18,7 @@ This is the list of questions the CLI's events answer, and how to build each one
 | Person or agent | `is_agent`, `host_agent` | every CLI event, and the profile |
 | Framework | `framework` | `step_completed`, `flow_completed`, `flow_failed`, and `setup`'s command events |
 | Local or remote server | `server_type` (`local`, `remote`), `server_kind` (`local`, `cloud`, `self_hosted`, `none`) | `server_type` on onboarding flow events, `server_kind` on every event |
-| Sign-in preset | `preset` (`password-first`, `passkey-first`) | onboarding flow and step events |
+| Sign-in preset | `preset` (`password-first`, `passkey-first`, `password-passkey`) | onboarding flow and step events |
 | Identity provider | `provider_type`, `provider_types` | provider flow events; onboarding's chosen providers |
 | CLI version | `cli_version` | every event |
 | Operating system | `os` | every event |

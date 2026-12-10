@@ -1240,7 +1240,7 @@ func parseAllServiceFiles(servicePath string) map[string]serviceMethod {
 				for _, comment := range method.Doc.List {
 					if matches := errorPattern.FindStringSubmatch(comment.Text); len(matches) > 1 {
 						var errs []string
-						for _, e := range strings.Split(matches[1], ",") {
+						for e := range strings.SplitSeq(matches[1], ",") {
 							errs = append(errs, strings.TrimSpace(e))
 						}
 

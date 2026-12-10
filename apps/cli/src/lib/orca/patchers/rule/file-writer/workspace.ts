@@ -1,10 +1,9 @@
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join, relative, sep } from "node:path";
 
-import { isErrno } from "@/lib/errno";
-import { readIfExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
+import { Project } from "@/lib/project";
 import { SecretFile } from "@/lib/project/secret-file";
 
 /**
@@ -50,6 +49,9 @@ export class Workspace {
   readonly dryRun: boolean;
   readonly force: boolean;
 
+  /** The folder every read and write goes through, so a link that leaves the project is refused. */
+  private readonly files: Folder;
+
   /**
    * @param options - Where and how plans are applied.
    */
@@ -57,6 +59,7 @@ export class Workspace {
     this.cwd = options.cwd;
     this.dryRun = options.dryRun;
     this.force = options.force;
+    this.files = Folder.of(options.cwd);
 
     Object.freeze(this);
   }
@@ -96,7 +99,7 @@ export class Workspace {
    * @returns What the file holds, or `undefined` when there is none.
    */
   async read(path: string): Promise<string | undefined> {
-    return await readIfExists(path);
+    return await this.files.readIfExists(relative(this.cwd, path));
   }
 
   /**
@@ -104,21 +107,7 @@ export class Workspace {
    * @returns What is there, or `undefined` when nothing is.
    */
   async inspect(path: string): Promise<Entry | undefined> {
-    try {
-      const stats = await stat(path);
-
-      return {
-        isDirectory: stats.isDirectory(),
-        isFile: stats.isFile(),
-        mode: stats.mode & 0o777,
-      };
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        return undefined;
-      }
-
-      throw error;
-    }
+    return await this.files.stat(relative(this.cwd, path));
   }
 
   /**
@@ -166,10 +155,7 @@ export class Workspace {
     const action = Workspace.directoryAction(isExisting, isDrifted);
 
     if (!this.dryRun) {
-      await mkdir(path, {
-        recursive: true,
-        mode,
-      });
+      await this.files.mkdir(relative(this.cwd, path), { private: mode === 0o700 });
     }
     if (!this.dryRun && mode) {
       await SecretFile.enforceMode(path, mode);
@@ -190,7 +176,7 @@ export class Workspace {
     const reported = isUnchanged ? undefined : dependency;
 
     if (isHealing && !this.dryRun) {
-      await SecretFile.enforceMode(path, mode);
+      await SecretFile.enforceMode(path, mode, { credential: this.isSecret(path) });
     }
     if (!isUnchanged && !this.dryRun) {
       await this.store(change);
@@ -209,19 +195,20 @@ export class Workspace {
    */
   private async store(change: FileChange): Promise<void> {
     const { path, next, mode, atomic = false } = change;
-    const target = atomic ? `${path}.tmp-${process.pid}-${Date.now()}` : path;
-
-    await mkdir(dirname(path), {
-      recursive: true,
-    });
-    await writeFile(target, next, {
-      mode,
-    });
+    const credential = this.isSecret(path);
+    await this.files.writeText(relative(this.cwd, path), next, { mode, atomic, credential });
     if (mode !== undefined) {
-      await SecretFile.enforceMode(target, mode);
+      await SecretFile.enforceMode(path, mode, { credential });
     }
-    if (atomic) {
-      await rename(target, path);
-    }
+  }
+
+  /**
+   * Whether a file holds a secret, which is never written or given a mode through a link.
+   *
+   * @param path - The file's absolute path.
+   * @returns True when the project counts the file as a secret.
+   */
+  private isSecret(path: string): boolean {
+    return Project.isSecret(relative(this.cwd, path).split(sep).join("/"));
   }
 }

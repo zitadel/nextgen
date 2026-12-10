@@ -98,6 +98,9 @@ const (
 	EventTypeUserCreateFailed EventType = "user.create.failed"
 	EventTypeUserUpdated      EventType = "user.updated"
 	EventTypeUserDeleted      EventType = "user.deleted"
+	// A cascade deactivated the user: the team that owns their lifecycle was
+	// deactivated (ADR 024).
+	EventTypeUserDeactivated EventType = "user.deactivated"
 
 	EventTypeTeamCreated           EventType = "team.created"
 	EventTypeTeamUpdated           EventType = "team.updated"
@@ -121,6 +124,13 @@ const (
 	// A check refused a code that was redeemed, which consumed it. An unknown
 	// code consumes nothing and writes no event.
 	EventTypeAuthRequestExchangeFailed EventType = "auth.request.exchange.failed"
+	// The login flow answered an authorization request with an error instead
+	// of a code: the person declined, or the request could not be answered
+	// (`prompt=none` with no session, for example).
+	EventTypeAuthRequestRefused EventType = "auth.request.refused"
+	// A person consented to a third-party client in the login flow, and the
+	// answer is remembered for the next request (ADR 082 §8).
+	EventTypeAuthConsentGranted EventType = "auth.consent.granted"
 
 	// The SSO callback's outcome, separate from auth.check.*: a succeeded
 	// exchange is not a sign-in, since the identity may still match no account.
@@ -184,6 +194,13 @@ const (
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
 
+	// A project's claim started: a challenge the person claiming it answers
+	// in the console (ADR 046).
+	EventTypeClaimChallengeCreated EventType = "claim.challenge_created"
+	// A project's claim finished: the challenge completed and the owning team
+	// grant was written (ADR 046).
+	EventTypeClaimCompleted EventType = "claim.completed"
+
 	EventTypeWebhookCreated       EventType = "webhook.created"
 	EventTypeWebhookUpdated       EventType = "webhook.updated"
 	EventTypeWebhookDeleted       EventType = "webhook.deleted"
@@ -199,7 +216,7 @@ func WrittenEventTypes() []EventType {
 	return []EventType{
 		EventTypeRequestAPI,
 		EventTypeProjectCreated, EventTypeProjectUpdated, EventTypeProjectDeleted,
-		EventTypeUserCreated, EventTypeUserCreateFailed, EventTypeUserUpdated, EventTypeUserDeleted,
+		EventTypeUserCreated, EventTypeUserCreateFailed, EventTypeUserUpdated, EventTypeUserDeleted, EventTypeUserDeactivated,
 		EventTypeTeamCreated, EventTypeTeamUpdated, EventTypeTeamDeactivated, EventTypeTeamMembershipUpdated,
 		EventTypeAuthTokenIssued, EventTypeAuthTokenRevoked,
 		EventTypeSessionEstablished, EventTypeSessionDeleted, EventTypeSessionExpired,
@@ -222,8 +239,10 @@ func WrittenEventTypes() []EventType {
 		EventTypeAuthzGranted, EventTypeAuthzRevoked,
 		EventTypeAuthFactorPasswordSet, EventTypeAuthFactorPasskeyEnrolled,
 		EventTypeApplicationCreated, EventTypeApplicationUpdated, EventTypeApplicationClientSecretRotated,
-		EventTypeAuthRequestCreated, EventTypeAuthRequestExchangeFailed, EventTypeOAuthSettingsCreated,
+		EventTypeAuthRequestCreated, EventTypeAuthRequestExchangeFailed, EventTypeAuthRequestRefused,
+		EventTypeAuthConsentGranted, EventTypeOAuthSettingsCreated,
 		EventTypeInvitationCreated, EventTypeInvitationAccepted, EventTypeInvitationRejected, EventTypeInvitationCancelled,
+		EventTypeClaimChallengeCreated, EventTypeClaimCompleted,
 		EventTypeWebhookCreated, EventTypeWebhookUpdated, EventTypeWebhookDeleted, EventTypeWebhookSecretRotated,
 	}
 }

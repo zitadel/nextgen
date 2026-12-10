@@ -1,4 +1,5 @@
 import { createZitadelClient } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
@@ -190,7 +191,8 @@ export abstract class EnvironmentCommand extends BaseCommand {
       interactive: !this.nonInteractive && !this.meta.dryRun && options.prompt !== false,
       ask: this.ui.questions(),
     };
-    const server = await environment.requireInteractive("ZITADEL_URL", ask);
+    const named = await environment.requireInteractive("ZITADEL_URL", ask);
+    const server = await LocalRuntime.addressFor(this.cwd, named);
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
     this.ui.ranAgainst(projectId, server);

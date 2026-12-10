@@ -192,10 +192,7 @@ func (b *RequestBuffer) takeReadyLocked() []bufferedEvent {
 	if !b.shouldFlushLocked() {
 		return nil
 	}
-	take := len(b.buf)
-	if take > b.cfg.BatchSize {
-		take = b.cfg.BatchSize
-	}
+	take := min(len(b.buf), b.cfg.BatchSize)
 	batch := append([]bufferedEvent(nil), b.buf[:take]...)
 	b.buf = append([]bufferedEvent(nil), b.buf[take:]...)
 	return batch

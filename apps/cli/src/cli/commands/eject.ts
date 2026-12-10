@@ -1,12 +1,10 @@
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { LocalRuntime } from "@/lib/server";
 import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { CANCELLED } from "@/lib/errors";
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { createOrca, Orca } from "@/lib/orca";
@@ -81,6 +79,10 @@ type Ejection = {
  * but the scaffold-created header (or whitespace) would remain, that is, when
  * eject created it and nobody added anything since.
  *
+ * A path eject may not look at, because it is unreadable or behind a link out of the project,
+ * counts as absent, and a file it may not read as one the user owns, so an ejection never stops
+ * halfway through its removals.
+ *
  * @param cwd - The project directory.
  * @param permit - `"plan"` to only report, or the consent to remove.
  * @returns What was removed, preserved and backed up.
@@ -91,42 +93,43 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
     Consent.assert(permit);
   }
   const [actions, packageManager] = await Promise.all([resolveEjectActions(cwd), PM.detect(cwd)]);
+  const folder = Folder.of(cwd);
+  const present = async (rel: string) => {
+    return folder.stat(rel).catch(() => {
+      return undefined;
+    });
+  };
   const removed: string[] = [];
   const preserved: string[] = [];
   const backedUp: string[] = [];
 
   for (const rel of actions.markedFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = await readFile(abs, "utf8").catch(() => {
-      return "";
-    });
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     if (!Orca.isManaged(contents)) {
       preserved.push(rel);
       continue;
     }
     if (!dryRun) {
-      await rm(abs, { force: true });
+      await folder.remove(rel, { force: true });
     }
     removed.push(rel);
   }
 
   for (const rel of actions.rootConfigFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
-      await rm(abs, { force: true });
+      await folder.remove(rel, { force: true });
     }
     removed.push(rel);
   }
 
   for (const rel of actions.envBackups) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (dryRun) {
@@ -134,18 +137,17 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
       continue;
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const backup = Project.ejectedBackup(abs, stamp);
-    await rename(abs, backup);
-    backedUp.push(`${rel} -> ${backup.slice(cwd.length + 1)}`);
+    const backup = Project.ejectedBackup(rel, stamp);
+    await folder.move(rel, backup);
+    backedUp.push(`${rel} -> ${backup}`);
   }
 
   for (const rel of actions.directories) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
-      await rm(abs, {
+      await folder.remove(rel, {
         recursive: true,
         force: true,
       });
@@ -154,13 +156,10 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.guidanceFiles) {
-    const abs = join(cwd, rel);
-    if (!(await pathExists(abs))) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
-    const contents = await readFile(abs, "utf8").catch(() => {
-      return "";
-    });
+    const contents = (await folder.readIfReadable(rel)) ?? "";
     const stripped = removeGuidanceSection(contents);
     if (stripped === contents) {
       continue;
@@ -168,9 +167,9 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
     const husk = stripped.trim() === "" || stripped.trim() === AGENTS_HEADER.trim();
     if (!dryRun) {
       if (husk) {
-        await rm(abs, { force: true });
+        await folder.remove(rel, { force: true });
       } else {
-        await writeFile(abs, stripped);
+        await folder.writeText(rel, stripped);
       }
     }
     removed.push(husk ? rel : `${rel} (managed section)`);
