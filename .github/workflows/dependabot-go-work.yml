@@ -1,0 +1,72 @@
+name: dependabot-go-work
+
+# Dependabot bumps each go.mod in go.work on its own and cannot run a script,
+# so its Go pull requests fail `check-go-work`. This job runs
+# `node scripts/check-go-work.mjs --fix` on the pull request's branch and
+# pushes what it changes.
+#
+# The push uses the release GitHub App's token, so `full-pr` runs on the new
+# commit: a push with GITHUB_TOKEN starts no run. A run Dependabot triggers
+# reads Dependabot secrets only, so RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY
+# must also be set there (Settings → Secrets → Dependabot).
+#
+# After a push from someone else, Dependabot stops rebasing the pull request
+# itself. `@dependabot recreate` drops the fix commit; this job adds it again.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-go-work-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fix:
+    # The pull request's author, not github.actor: this job's own push and a
+    # maintainer's rerun keep the author, so the job still runs, finds nothing
+    # to fix, and stops.
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/go_modules/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Generate release app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
+
+      # The script imports Node built-ins only, so the job installs nothing.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: node scripts/check-go-work.mjs --fix
+
+      - name: Push the fix
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Every go.mod already selects the workspace's versions."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build(deps): raise each go.mod to the workspace's versions" \
+            -m "Ran \`node scripts/check-go-work.mjs --fix\`."
+          git push
