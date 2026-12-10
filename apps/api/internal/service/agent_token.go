@@ -107,7 +107,7 @@ func (s *agentTokenService) ClientCredentials(ctx context.Context, input ClientC
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, input.ProjectID, tokenID, nil, nil, issued.Scopes, input.ClientID)
+		return emitAuthTokenIssued(ctx, stmts, input.ProjectID, tokenID, nil, nil, issued.Scopes, input.ClientID, nil)
 	})
 	if err != nil {
 		return IssuedTokens{}, agentTokenError(err, "failed to issue the client's token")

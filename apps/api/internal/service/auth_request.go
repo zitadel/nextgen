@@ -242,21 +242,28 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		if err != nil {
 			return err
 		}
+		// A client the person consented to acts under the consent's
+		// delegation; its token names it.
+		delegation, err := consentDelegation(ctx, stmts, request.ProjectID, request.UserID, request.ClientID, request.Resource, now)
+		if err != nil {
+			return err
+		}
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
-			Issuer:    request.Issuer,
-			UserID:    request.UserID,
-			SessionID: request.SessionID,
-			GrantID:   grantID,
-			ClientID:  request.ClientID,
-			Resource:  request.Resource,
-			Scopes:    scopes,
-			Lifetime:  lifetime,
+			Issuer:       request.Issuer,
+			UserID:       request.UserID,
+			SessionID:    request.SessionID,
+			GrantID:      grantID,
+			ClientID:     request.ClientID,
+			Resource:     request.Resource,
+			Scopes:       scopes,
+			Lifetime:     lifetime,
+			DelegationID: delegationIDOf(delegation),
 		}, session, now)
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID)
+		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID, delegation)
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
 			return IssuedTokens{}, domain.ErrUnavailable().WithParent(err)

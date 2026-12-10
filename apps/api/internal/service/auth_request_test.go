@@ -432,6 +432,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 

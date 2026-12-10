@@ -269,20 +269,25 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
+		delegation, err := consentDelegation(ctx, stmts, token.ProjectID, token.UserID, token.ClientID, token.Resource, now)
+		if err != nil {
+			return IssuedTokens{}, nil, err
+		}
 		accessToken, tokenID, expiresIn, err := signAccessToken(stmts, signer, accessTokenGrant{
-			Issuer:    token.Issuer,
-			UserID:    token.UserID,
-			SessionID: token.SessionID,
-			GrantID:   token.GrantID,
-			ClientID:  token.ClientID,
-			Resource:  token.Resource,
-			Scopes:    domain.APIScopes(answered),
-			Lifetime:  input.Lifetime,
+			Issuer:       token.Issuer,
+			UserID:       token.UserID,
+			SessionID:    token.SessionID,
+			GrantID:      token.GrantID,
+			ClientID:     token.ClientID,
+			Resource:     token.Resource,
+			Scopes:       domain.APIScopes(answered),
+			Lifetime:     input.Lifetime,
+			DelegationID: delegationIDOf(delegation),
 		}, nil, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		if err := emitAuthTokenIssued(ctx, stmts, token.ProjectID, tokenID, &token.SessionID, &token.UserID, domain.APIScopes(answered), token.ClientID); err != nil {
+		if err := emitAuthTokenIssued(ctx, stmts, token.ProjectID, tokenID, &token.SessionID, &token.UserID, domain.APIScopes(answered), token.ClientID, delegation); err != nil {
 			return IssuedTokens{}, nil, err
 		}
 		return IssuedTokens{AccessToken: accessToken, ExpiresIn: expiresIn, RefreshToken: refreshToken, Scopes: answered}, nil, nil
