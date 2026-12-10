@@ -11,6 +11,12 @@ import (
 
 // SecuritySource is provider of security values (tokens, passwords, etc.).
 type SecuritySource interface {
+	// ClientBasic provides clientBasic security value.
+	// HTTP Basic authentication as one of an API's clients: the client's `client_id` as the user name and
+	// its client secret as the password, as at the token endpoint. The client must be listed in the API's
+	// `clients` in the application document. A wrong or unknown client answers `401` with code
+	// `dec.client_unauthorized`.
+	ClientBasic(ctx context.Context, operationName OperationName) (ClientBasic, error)
 	// OAuth2 provides oauth2 security value.
 	OAuth2(ctx context.Context, operationName OperationName) (OAuth2, error)
 	// SessionCookie provides sessionCookie security value.
@@ -31,6 +37,34 @@ type SecuritySource interface {
 	// exceptions are the `POST …/query` reads and `POST /invitations/lookup`, which need no token. Safe
 	// methods (`GET`) are not checked. A request a project secret authenticates is not affected.
 	SessionCookie(ctx context.Context, operationName OperationName) (SessionCookie, error)
+}
+
+// operationRolesClientBasic is a private map storing roles per operation.
+var operationRolesClientBasic = map[string][]string{
+	GetDecisionOperation:     []string{},
+	ReportOutcomeOperation:   []string{},
+	RequestDecisionOperation: []string{},
+}
+
+// GetRolesForClientBasic returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForClientBasic(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForClientBasic(operation string) []string {
+	roles, ok := operationRolesClientBasic[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
 }
 
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
@@ -448,6 +482,14 @@ func GetRolesForSessionCookie(operation string) []string {
 	return result
 }
 
+func (s *Client) securityClientBasic(ctx context.Context, operationName OperationName, req *http.Request) error {
+	t, err := s.sec.ClientBasic(ctx, operationName)
+	if err != nil {
+		return errors.Wrap(err, "security source \"ClientBasic\"")
+	}
+	req.SetBasicAuth(t.Username, t.Password)
+	return nil
+}
 func (s *Client) securityOAuth2(ctx context.Context, operationName OperationName, req *http.Request) error {
 	t, err := s.sec.OAuth2(ctx, operationName)
 	if err != nil {

@@ -1,0 +1,8 @@
+type: http
+scheme: basic
+description: |
+  HTTP Basic authentication as one of an API's clients: the client's
+  `client_id` as the user name and its client secret as the password, as at
+  the token endpoint. The client must be listed in the API's `clients` in the
+  application document. A wrong or unknown client answers `401` with code
+  `dec.client_unauthorized`.

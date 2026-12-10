@@ -1,0 +1,18 @@
+title: AuthzOutcomeReportedPayload
+type: object
+description: |
+  Payload for `authz.outcome.reported`: what the API says happened to an
+  allowed action. The decision ID is the event's `entity_id` and
+  `correlation_id`.
+required:
+  - outcome
+properties:
+  outcome:
+    type: string
+    enum:
+      - succeeded
+      - failed
+  detail:
+    type: object
+    additionalProperties: true
+    description: What the API sent along with the outcome, at most 2 KiB.

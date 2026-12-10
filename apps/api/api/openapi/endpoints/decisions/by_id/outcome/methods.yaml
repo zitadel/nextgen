@@ -1,0 +1,35 @@
+post:
+  operationId: reportOutcome
+  x-zitadel-surface: runtime
+  summary: Report how an allowed action ended
+  description: |
+    Records whether an action that a decision allowed succeeded or failed.
+
+    Call it with HTTP Basic authentication as one of the API's `clients`,
+    after running the action that `requestDecision` (`POST /decisions`)
+    allowed. It is accepted once, while the decision's `status` is `allowed`
+    and before its `expires_at`, and answers `409` with code `dec.conflict`
+    otherwise. It writes an `authz.outcome.reported` event. An allowed
+    decision without an outcome when it expires becomes `unknown`, with an
+    `authz.outcome.unknown` event: a gap shows up, it is not silence.
+  tags:
+    - Decisions
+  security:
+    - clientBasic: []
+  parameters:
+    - $ref: ../../../../components/parameters/decision-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../report-outcome-request.yaml
+  responses:
+    '200':
+      description: The decision, with the outcome as its status.
+      content:
+        application/json:
+          schema:
+            $ref: ../../decision.yaml
+    default:
+      $ref: reportOutcome-error-response.yaml

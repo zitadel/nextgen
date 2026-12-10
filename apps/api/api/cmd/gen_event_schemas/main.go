@@ -126,6 +126,13 @@ var payloadByEventType = map[string]string{
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
+
+	"authz.decision.allowed": "authz-decision-payload.yaml",
+	"authz.decision.denied":  "authz-decision-payload.yaml",
+	"authz.decision.asked":   "authz-decision-payload.yaml",
+	"authz.approval.closed":  "authz-approval-closed-payload.yaml",
+	"authz.outcome.reported": "authz-outcome-reported-payload.yaml",
+	"authz.outcome.unknown":  "authz-outcome-unknown-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -309,6 +316,21 @@ var webhookByEventType = map[string]webhookDoc{
 		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
 		"The grant itself is recorded as `authz.granted`."},
 
+	"authz.decision.allowed": {description: "An API asked whether an action may run, and the rules of its " +
+		"application revision allowed it. The `entity_id` is the decision; `correlation_id` carries it too, so " +
+		"the outcome joins the decision. The API reports the outcome before the decision expires, else " +
+		"`authz.outcome.unknown` follows."},
+	"authz.decision.denied": {description: "An API asked whether an action may run and it may not: a rule " +
+		"denied it, no rule matched, the token lacks the action's scope, or the delegation behind the token " +
+		"ended. The payload's `reason` says which."},
+	"authz.decision.asked": {description: "An API asked whether an action may run and a rule wants people to " +
+		"approve it first. The payload names the approval and how many approvals it needs."},
+	"authz.approval.closed": {description: "An approval ended: granted once enough people approved, declined, " +
+		"or expired unanswered."},
+	"authz.outcome.reported": {description: "The API reported what happened to an allowed action: it " +
+		"succeeded or failed."},
+	"authz.outcome.unknown": {description: "An allowed decision expired and the API reported no outcome, so " +
+		"nobody knows whether the action ran. The server writes it."},
 	"authz.delegation.created": {description: "A client may now act for a user: the user consented to it, or it " +
 		"exchanged a token of theirs (`type`). `user_id` names the user, `client_id` who acts, `delegation_id` the " +
 		"delegation every token issued under it names, and `grantor` who allowed it."},

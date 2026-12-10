@@ -1,0 +1,44 @@
+type: object
+description: |
+  What the API asks: the caller's token as the API received it, the action
+  and its context.
+required:
+  - token
+  - api
+  - action
+properties:
+  token:
+    type: string
+    minLength: 1
+    maxLength: 8192
+    description: |
+      The access token the API received from its caller. Zitadel verifies it
+      itself, so the caller in the decision is Zitadel's word, not the API's.
+  api:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: The API's `identifier`. It must equal the token's `aud`.
+    example: https://shop.example/mcp
+  action:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: The name of one of the API's `actions`.
+    example: refund.create
+  context:
+    type: object
+    description: |
+      The values the action declares in its `context`, each a string, number
+      or boolean as declared. An undeclared key or a value of the wrong type
+      answers `400` with code `dec.invalid`.
+    additionalProperties: true
+    example:
+      amount: 600
+      currency: USD
+      order_id: ord_42
+  resource:
+    type: string
+    maxLength: 512
+    description: Optional and opaque, such as `order:ord_42`; recorded with the decision.
+    example: order:ord_42

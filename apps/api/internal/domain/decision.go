@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"encoding/json"
+	"time"
+)
+
 // DecisionAction is one action an API wants Zitadel to decide, declared in
 // the API's `actions` in the application document (contracts
 // docs/design/api/agent-authority.md §3). The API passes Context with each
@@ -49,4 +54,178 @@ func (r DecisionRule) RequiredApprovals() int {
 		return 1
 	}
 	return *r.Approvals
+}
+
+const (
+	// PrefixDecision prefixes the id of a decision (ADR 047), and the
+	// public error codes of the decision operations (dec.not_found).
+	PrefixDecision ResourcePrefix = "dec"
+	// PrefixApproval prefixes the id of a decision's approval, and the
+	// public error codes of the approval operations (apv.not_found).
+	PrefixApproval ResourcePrefix = "apv"
+)
+
+const (
+	// DecisionAllowTTL is how long an allowed decision may be acted on,
+	// once: the API runs the action and reports its outcome before then.
+	DecisionAllowTTL = 5 * time.Minute
+	// DecisionAskTTL is how long an approval stays open.
+	DecisionAskTTL = 24 * time.Hour
+	// MaxDecisionOutcomeDetail caps the detail of a reported outcome.
+	MaxDecisionOutcomeDetail = 2 << 10
+	// MaxDecisionResource caps the opaque resource a decision records.
+	MaxDecisionResource = 512
+)
+
+// DecisionStatus is where a decision stands.
+type DecisionStatus string
+
+const (
+	DecisionStatusPending   DecisionStatus = "pending"
+	DecisionStatusAllowed   DecisionStatus = "allowed"
+	DecisionStatusDenied    DecisionStatus = "denied"
+	DecisionStatusDeclined  DecisionStatus = "declined"
+	DecisionStatusExpired   DecisionStatus = "expired"
+	DecisionStatusSucceeded DecisionStatus = "succeeded"
+	DecisionStatusFailed    DecisionStatus = "failed"
+	DecisionStatusUnknown   DecisionStatus = "unknown"
+)
+
+// DecisionReason says why a decision was given.
+type DecisionReason string
+
+const (
+	// DecisionReasonRule: a rule matched.
+	DecisionReasonRule DecisionReason = "rule"
+	// DecisionReasonScope: the caller's token lacks the action's scope.
+	DecisionReasonScope DecisionReason = "scope"
+	// DecisionReasonDelegation: the delegation the caller acts under is
+	// revoked or expired.
+	DecisionReasonDelegation DecisionReason = "delegation"
+	// DecisionReasonNoRule: no rule matched.
+	DecisionReasonNoRule DecisionReason = "no_rule"
+)
+
+// ApprovalStatus is where a decision's approval stands.
+type ApprovalStatus string
+
+const (
+	ApprovalStatusPending  ApprovalStatus = "pending"
+	ApprovalStatusGranted  ApprovalStatus = "granted"
+	ApprovalStatusDeclined ApprovalStatus = "declined"
+	ApprovalStatusExpired  ApprovalStatus = "expired"
+)
+
+// The answers an approver gives, and how they signed in to give it.
+const (
+	ApprovalAnswerApprove = "approve"
+	ApprovalAnswerDecline = "decline"
+
+	ApprovalMethodPasskey = "passkey"
+	ApprovalMethodSSO     = "sso"
+)
+
+// DecisionCallerChain is who a decision was asked for, as Zitadel verified
+// it from the token.
+type DecisionCallerChain struct {
+	// UserID is the user acted for; for an agent acting as itself, empty.
+	UserID string `json:"user_id,omitempty"`
+	// ClientID is who acts.
+	ClientID string `json:"client_id"`
+	// Act is the token's act claim, nested as issued; nil when nobody acts
+	// for the user.
+	Act          json.RawMessage `json:"act,omitempty"`
+	DelegationID string          `json:"delegation_id,omitempty"`
+	// Grantor is the user who let the delegation happen.
+	Grantor string   `json:"-"`
+	Scopes  []string `json:"-"`
+}
+
+// Delegated reports whether someone acts for the user.
+func (c DecisionCallerChain) Delegated() bool {
+	return c.DelegationID != "" || len(c.Act) > 0
+}
+
+// Decision is one answer to requestDecision and what became of it. Its
+// approval, when the rule asked, shares the row: an approval belongs to one
+// decision and is bound to what it asked.
+type Decision struct {
+	ProjectID string
+	ID        string
+	// ApplicationID and ApplicationRevisionID name the document whose rules
+	// decided.
+	ApplicationID         string
+	ApplicationRevisionID string
+	// API is the API's identifier.
+	API string
+	// AskedBy is the API client that asked.
+	AskedBy  string
+	Action   string
+	Rule     string
+	Decision string
+	Reason   DecisionReason
+	Status   DecisionStatus
+	// Context holds only the keys the action declares.
+	Context  map[string]any
+	Resource string
+	Caller   DecisionCallerChain
+	// ApprovalID is set when the rule asked.
+	ApprovalID        string
+	ApprovalStatus    ApprovalStatus
+	ApprovalsRequired int
+	ApprovalsGiven    int
+	// Outcome is succeeded or failed once reported, with its detail.
+	OutcomeDetail json.RawMessage
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	// ExpiresAt is when an allowed decision may no longer be acted on, or
+	// when a pending approval ends.
+	ExpiresAt time.Time
+}
+
+// ApprovalAnswer is one person's answer to an approval.
+type ApprovalAnswer struct {
+	ProjectID  string
+	ApprovalID string
+	DecisionID string
+	ApproverID string
+	Answer     string
+	Method     string
+	CreatedAt  time.Time
+}
+
+// ErrDecisionNotFound answers a decision id the caller may not read, or
+// that does not exist.
+func ErrDecisionNotFound() Error {
+	return newError(PrefixDecision.ErrorCodePrefix("not_found"), "decision: not found", nil, nil)
+}
+
+// ErrDecisionInvalid refuses a decision request that does not fit the API or
+// the action: an unknown API or action, a token issued for another API, a
+// context that does not match what the action declares.
+func ErrDecisionInvalid(message string) Error {
+	return newError(PrefixDecision.ErrorCodePrefix("invalid"), "decision: "+message, nil, nil)
+}
+
+// ErrDecisionClientUnauthorized refuses a caller that is no client of the
+// API, or whose secret is wrong.
+func ErrDecisionClientUnauthorized() Error {
+	return newError(PrefixDecision.ErrorCodePrefix("client_unauthorized"), "decision: authenticate as one of the API's clients with HTTP Basic", nil, nil)
+}
+
+// ErrDecisionTokenInvalid refuses a token Zitadel did not issue, that
+// expired, or whose session or grant ended.
+func ErrDecisionTokenInvalid() Error {
+	return newError(PrefixDecision.ErrorCodePrefix("token_invalid"), "decision: the token is not valid", nil, nil)
+}
+
+// ErrDecisionConflict refuses an outcome for a decision that is not allowed,
+// or that already has one.
+func ErrDecisionConflict(status DecisionStatus) Error {
+	return newError(PrefixDecision.ErrorCodePrefix("conflict"), "decision: an outcome is accepted once, for an allowed decision; this one is "+string(status), nil, nil)
+}
+
+// ErrApprovalNotFound answers an approval the caller may not read.
+func ErrApprovalNotFound() Error {
+	return newError(PrefixApproval.ErrorCodePrefix("not_found"), "approval: not found", nil, nil)
 }

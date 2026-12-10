@@ -1,0 +1,19 @@
+---
+title: Decisions
+description: Ask whether an agent's action may run, read the answer, and report how it went.
+---
+
+An API that acts for users asks Zitadel before a risky action runs. Its
+backend calls `POST /decisions` with HTTP Basic as one of the API's clients,
+sending the access token it received, the action and its context. Zitadel
+verifies the token, applies the action's rules in order, and answers `allow`,
+`deny` or `ask`.
+
+An allowed action runs once before the decision expires; the backend then
+reports whether it succeeded or failed with
+`POST /decisions/{decision_id}/outcome`. An allowed decision with no outcome
+is recorded as `unknown`. An `ask` waits for approvers; the backend reads the
+decision with `GET /decisions/{decision_id}` until it is allowed, declined or
+expired. Every decision and outcome is an event in the `authz` category.
+
+<Operations />

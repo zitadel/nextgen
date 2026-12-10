@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/url"
 	"sync/atomic"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -39,7 +40,12 @@ type Handler struct {
 	grantService       *service.GrantService
 	invitationService  *service.InvitationService
 	consentService     service.ConsentService
-	variableService    service.VariableService
+	// decisionService serves the decision operations (see
+	// WithDecisionService); nil answers them not implemented.
+	decisionService *service.DecisionService
+	// approvalBase is the server's public base, where approval pages are.
+	approvalBase    *url.URL
+	variableService service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
 	// a server without a platform project.

@@ -88,6 +88,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 | event sink | `sink` |
 | job row | `job` |
 | job schedule row | `sched` |
+| decision (`decisions`) | `dec` |
+| approval of a decision (`decisions.approval_id`) | `apv` |
 
 > Amended by [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md): the `sch` row no longer depends on whether a `$id` is declared; a schema's resource `id` is always dialect-minted.
 >
@@ -98,6 +100,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 > Amended by [ADR 037](037-token-lifecycle.md) (2026-12-01): registers the `refresh` prefix for refresh grant rows (not an HTTP resource).
 >
 > Amended by [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent) (2026-12-02): registers the `consent` prefix for a person's consents, which the me operations name.
+>
+> Amended by [agent authority](../design/api/agent-authority.md) (2026-12-09): registers the `dec` prefix for decisions and the `apv` prefix for their approvals. Both are unique across projects, because `GET /decisions/{decision_id}` and the approval page take the id alone.
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.
