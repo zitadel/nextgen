@@ -161,8 +161,10 @@ vouching on is part of `applyLoginConfig`, as a client secret is.
 ```jsonc
 "vouch": {
   "clients": ["web"],           // this application's confidential clients that may vouch
-  "create": "auto",             // "auto": create an unknown user; "link_only": only existing links
-  "schema": "customer"          // optional: the user schema a created user follows; default the flow's user schema
+  "create": "auto"              // "auto": create an unknown user; "link_only": only existing links
+  // "schema": optional, the id of a user schema the login config pins (listSchemas);
+  // absent means the flow's user schema. A schema the config does not pin is
+  // refused when the config is applied (400), never at vouch time.
 }
 ```
 
@@ -284,7 +286,7 @@ vouching `client_id`, as the other check types are recorded; `user.created` with
   "users": [                              // 1 to 500
     {
       "id": "u_8812",                     // the source's id; the import is idempotent by it
-      "schema": "default",
+      // "schema": optional, a schema id from listSchemas; absent means the login config's user schema
       "attributes": { "email": "ana@example.com", "name": "Ana Lima" },
       "email_verified": true,
       "password": { "encoded_hash": "$2a$10$..." },   // optional
