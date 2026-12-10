@@ -5,13 +5,13 @@ import { promisify } from "node:util";
 
 import { describe, expect } from "vitest";
 
+import { mcpClientOps } from "@/lib/orca/patchers/rule/mcp-client";
 import {
   MCP_HEADERS_HELPER,
-  mcpClientOps,
   mcpEndpointOf,
   mcpServerEntry,
   upsertMcpServer,
-} from "@/lib/orca/patchers/rule/mcp-client";
+} from "@/lib/project/mcp-client";
 import { it } from "@tests/fixtures";
 
 const execAsync = promisify(exec);

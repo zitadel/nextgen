@@ -62,7 +62,7 @@ Sign-in
   application            Create and view applications
 
 Project settings
-  project                View and update projects
+  project                Create, view and update projects
   env                    Show and bind environments
   origin                 Manage the project's allowed origins
   variable               Manage project variables
