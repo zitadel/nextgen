@@ -43,6 +43,26 @@ func (s *applicationService) ServedAPI(ctx context.Context, projectID, deploymen
 	return releaseAPI(ctx, stmts, projectID, release, identifier)
 }
 
+// ServedAPIs lists the APIs the release of deploymentID serves, or, with
+// deploymentID empty, the project's live login config: none for a revoked
+// release or none at all.
+func (s *applicationService) ServedAPIs(ctx context.Context, projectID, deploymentID string) (_ []*ServedAPI, err error) {
+	ctx, end := startSpan(ctx, "ApplicationService.ServedAPIs")
+	defer end(&err)
+
+	stmts := s.v2Pool.Statements()
+	release, err := servingRelease(ctx, stmts, projectID, deploymentID)
+	if err != nil || release == nil {
+		return nil, err
+	}
+	var served []*ServedAPI
+	err = eachReleaseAPI(ctx, stmts, projectID, release, func(application *domain.Application, api domain.ApplicationAPIDocument) bool {
+		served = append(served, &ServedAPI{Application: application, API: api})
+		return false
+	})
+	return served, err
+}
+
 // HasThirdPartyAPI reports whether the project's live login config serves
 // an API open to third-party clients.
 func (s *applicationService) HasThirdPartyAPI(ctx context.Context, projectID string) (_ bool, err error) {

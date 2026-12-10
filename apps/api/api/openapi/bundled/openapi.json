@@ -5656,6 +5656,186 @@
         }
       }
     },
+    "/teams/{team_id}/trusted_issuer": {
+      "get": {
+        "operationId": "getTeamTrustedIssuer",
+        "x-zitadel-cli": "team trusted-issuer get",
+        "x-zitadel-read-only": true,
+        "summary": "Get a team's trusted issuer",
+        "description": "Returns the issuer of identity assertions the team trusts.\n\nA team without one answers `404 team.trusted_issuer_not_found`.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The team's trusted issuer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-trusted-issuer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown, or trusts no issuer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getTeamTrustedIssuer-error-response"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setTeamTrustedIssuer",
+        "x-zitadel-cli": "team trusted-issuer set",
+        "x-zitadel-agent-note": "Lets a business customer's agent platform (Claude's Claude-issued Enterprise Managed Auth) reach the project's APIs for the team's members, with no sign-in connection. Give the answer's tenant_id to the customer's admin. Read skill://zitadel-team-sso/SKILL.md first.",
+        "summary": "Set a team's trusted issuer",
+        "description": "Trusts an issuer of identity assertions for the team, such as a Claude\norganization's `https://identity.anthropic.com/issuers/<id>`. An agent\nof that issuer, a client the API admits as third party, then gets\ntokens for the team's members by the JWT bearer grant (ID-JAG) at the\nproject's token endpoint, with no consent screen and no refresh token.\nThe member is the one active member of the team whose `email`, a\nunique claim, equals the assertion's `email`, case ignored; nobody is\never created.\n\nOne per team. An issuer is trusted once in a project: one another\nteam trusts, or a team connection's issuer, answers\n`409 team.trusted_issuer_taken`. Turning it off, or replacing it,\nrevokes the active delegations granted on its assertions (reason\n`issuer_disabled`).\n\nIt lets people in, so the caller needs to write identity providers on\nthe team's project (`idp.write`).\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-team-trusted-issuer-request"
+              },
+              "examples": {
+                "claude": {
+                  "summary": "A customer's Claude organization",
+                  "value": {
+                    "issuer": "https://identity.anthropic.com/issuers/3f2a9c"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The team's trusted issuer, as it is now live.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-trusted-issuer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The issuer is no https URL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown or deactivated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The project already trusts the issuer, as another team's or a team connection's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/setTeamTrustedIssuer-error-response"
+          }
+        }
+      }
+    },
     "/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
@@ -11836,6 +12016,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/team-connection-updated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "team.trusted_issuer.updated": {
+      "post": {
+        "operationId": "teamTrustedIssuerUpdated",
+        "summary": "team.trusted_issuer.updated",
+        "description": "A team's trusted issuer of identity assertions was set: trusted,\nreplaced, or turned on or off. Turning one off revokes the delegations\ngranted on its assertions, each with its own `authz.delegation.revoked`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/team-trusted_issuer-updated-event"
               }
             }
           }
@@ -20195,6 +20404,126 @@
           }
         ]
       },
+      "team-trusted_issuer_not_found": {
+        "description": "The team has no trusted issuer\n\nError code: team.trusted_issuer_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-trusted-issuer": {
+        "type": "object",
+        "description": "An issuer of identity assertions the team trusts, such as a Claude organization's.",
+        "required": [
+          "team_id",
+          "tenant_id",
+          "issuer",
+          "enabled",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "The team whose members the issuer's assertions reach the project's APIs for."
+          },
+          "tenant_id": {
+            "type": "string",
+            "description": "The team's ID again, as the issuer's admin pastes it as the tenant\n(Claude's tenant field). An assertion that names a tenant in\n`aud_tenant` must name this one.\n"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The assertions' `iss`, matched as an exact string."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the issuer's assertions are accepted."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "set-team-trusted-issuer-request": {
+        "type": "object",
+        "description": "The issuer a team trusts.",
+        "additionalProperties": false,
+        "required": [
+          "issuer"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^https://[^\\s?#]+$",
+            "x-zitadel-pattern-message": "must be an https URL without query or fragment",
+            "description": "The `iss` of the assertions, an `https` URL matched as an exact\nstring, such as `https://identity.anthropic.com/issuers/<id>` from\nClaude's admin settings. Its keys are read from\n`<issuer>/.well-known/openid-configuration`.\n"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether its assertions are accepted. Turning it off refuses new ones\nat once and revokes the delegations granted on them (reason\n`issuer_disabled`).\n"
+          }
+        }
+      },
+      "team-trusted_issuer_invalid": {
+        "description": "The trusted issuer is invalid\n\nError code: team.trusted_issuer_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-trusted_issuer_taken": {
+        "description": "The project already trusts this issuer\n\nError code: team.trusted_issuer_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.trusted_issuer_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-team-membership-request": {
         "type": "object",
         "required": [
@@ -24550,15 +24879,16 @@
       },
       "delegation-type": {
         "type": "string",
-        "description": "How the delegation came about:\n- `consent`: the user consented to the client.\n- `exchange`: a client of the subject token's application exchanged the\n  user's token for its own (RFC 8693 token exchange).\n",
+        "description": "How the delegation came about:\n- `consent`: the user consented to the client.\n- `exchange`: a client of the subject token's application exchanged the\n  user's token for its own (RFC 8693 token exchange).\n- `id_jag`: the client traded an identity assertion (ID-JAG) of an issuer\n  the project trusts for a token for the user (jwt-bearer grant).\n",
         "enum": [
           "consent",
-          "exchange"
+          "exchange",
+          "id_jag"
         ]
       },
       "delegation": {
         "title": "Delegation",
-        "description": "One client's authority to act for one user: a consent the user gave the\nclient, or a token exchange in which a client of the same application\nexchanged the user's token for one of its own. Every token issued under it\ncarries its `id` as `delegation_id`, and stops working when it is revoked.\n",
+        "description": "One client's authority to act for one user: a consent the user gave the\nclient, a token exchange in which a client of the same application\nexchanged the user's token for one of its own, or an identity assertion\nof an issuer the project trusts that the client traded for a token. Every token issued under it\ncarries its `id` as `delegation_id`, and stops working when it is revoked.\n",
         "type": "object",
         "required": [
           "id",
@@ -24593,7 +24923,7 @@
           },
           "grantor": {
             "type": "string",
-            "description": "The user who allowed it: the user who consented, or for an exchange\nthe user of the subject token.\n"
+            "description": "The user who allowed it: the user who consented, for an exchange the\nuser of the subject token, and for an identity assertion the user it\nnames.\n"
           },
           "parent_id": {
             "description": "The delegation of an exchange's subject token. Revoking the parent\nrevokes this delegation too. Null for a consent, and for an exchange\nof a token that was issued under none.\n",
@@ -24626,6 +24956,17 @@
           },
           "session_id": {
             "description": "The session the delegation was given in: the one the consent was last\nanswered in, or the exchange's subject token's. Null when there was\nnone.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issuer": {
+            "description": "For an `id_jag` delegation, the issuer of the identity assertion it\nwas given on: a team connection's provider or a team's trusted\nissuer. Turning that issuer off revokes the delegation. Null for the\nother types.\n",
             "oneOf": [
               {
                 "type": "string"
@@ -25943,9 +26284,10 @@
               "apps_disconnected",
               "password_set",
               "user_deleted",
-              "config_undone"
+              "config_undone",
+              "issuer_disabled"
             ],
-            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted. `config_undone` when the login config\nversion it was given under was undone (`undoLoginConfig`).\n"
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted. `config_undone` when the login config\nversion it was given under was undone (`undoLoginConfig`).\n`issuer_disabled` when the trusted issuer or team connection whose\nassertion it was granted on was turned off or replaced.\n"
           },
           "revoked_children": {
             "type": "integer",
@@ -27901,6 +28243,49 @@
           }
         ]
       },
+      "team-trusted-issuer-updated-payload": {
+        "title": "TeamTrustedIssuerUpdatedPayload",
+        "type": "object",
+        "description": "Payload for `team.trusted_issuer.updated` events.",
+        "required": [
+          "issuer",
+          "enabled"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "description": "The issuer the team trusts after the write."
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "team-trusted_issuer-updated-event": {
+        "title": "TeamTrustedIssuerUpdatedEvent",
+        "description": "An event of type team.trusted_issuer.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "team.trusted_issuer.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/team-trusted-issuer-updated-payload"
+              }
+            }
+          }
+        ]
+      },
       "team-updated-event": {
         "title": "TeamUpdatedEvent",
         "description": "An event of type team.updated, with the shared event fields and its own payload.\n",
@@ -28410,6 +28795,9 @@
             "$ref": "#/components/schemas/team-membership-updated-event"
           },
           {
+            "$ref": "#/components/schemas/team-trusted_issuer-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/team-updated-event"
           },
           {
@@ -28505,6 +28893,7 @@
             "team.created": "#/components/schemas/team-created-event",
             "team.deactivated": "#/components/schemas/team-deactivated-event",
             "team.membership.updated": "#/components/schemas/team-membership-updated-event",
+            "team.trusted_issuer.updated": "#/components/schemas/team-trusted_issuer-updated-event",
             "team.updated": "#/components/schemas/team-updated-event",
             "user.create.failed": "#/components/schemas/user-create-failed-event",
             "user.created": "#/components/schemas/user-created-event",
@@ -29827,6 +30216,27 @@
         "value": {
           "code": "team.connection_secret_required",
           "message": "a new team connection needs its client_secret"
+        }
+      },
+      "team-trusted_issuer_not_found": {
+        "summary": "team.trusted_issuer_not_found",
+        "value": {
+          "code": "team.trusted_issuer_not_found",
+          "message": "the team has no trusted issuer"
+        }
+      },
+      "team-trusted_issuer_invalid": {
+        "summary": "team.trusted_issuer_invalid",
+        "value": {
+          "code": "team.trusted_issuer_invalid",
+          "message": "the trusted issuer is invalid"
+        }
+      },
+      "team-trusted_issuer_taken": {
+        "summary": "team.trusted_issuer_taken",
+        "value": {
+          "code": "team.trusted_issuer_taken",
+          "message": "the project already trusts this issuer"
         }
       },
       "team-user_not_active": {
@@ -37515,6 +37925,224 @@
               },
               "team.project_not_found": {
                 "$ref": "#/components/examples/team-project_not_found"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getTeamTrustedIssuer-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "team.trusted_issuer_not_found": "#/components/schemas/team-trusted_issuer_not_found",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "team.trusted_issuer_not_found": {
+                "$ref": "#/components/examples/team-trusted_issuer_not_found"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "setTeamTrustedIssuer-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-trusted_issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "team.project_not_found": "#/components/schemas/team-project_not_found",
+                  "team.trusted_issuer_invalid": "#/components/schemas/team-trusted_issuer_invalid",
+                  "team.trusted_issuer_taken": "#/components/schemas/team-trusted_issuer_taken",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "team.project_not_found": {
+                "$ref": "#/components/examples/team-project_not_found"
+              },
+              "team.trusted_issuer_invalid": {
+                "$ref": "#/components/examples/team-trusted_issuer_invalid"
+              },
+              "team.trusted_issuer_taken": {
+                "$ref": "#/components/examples/team-trusted_issuer_taken"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

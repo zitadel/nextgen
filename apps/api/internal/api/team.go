@@ -188,15 +188,15 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	// current state is what refuses.
 	case domain.ErrTeamOwnsProject().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrTeamConnectionNotFound().Code:
+	case domain.ErrTeamConnectionNotFound().Code, domain.ErrTeamTrustedIssuerNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrTeamConnectionDomainTaken(nil).Code, domain.ErrTeamConnectionIssuerTaken().Code:
+	case domain.ErrTeamConnectionDomainTaken(nil).Code, domain.ErrTeamConnectionIssuerTaken().Code, domain.ErrTeamTrustedIssuerTaken().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// The provider's word does not let this person in: a refusal of the
 	// assertion, not of the caller.
 	case domain.ErrTeamConnectionCreationRefused().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrTeamConnectionSecretRequired().Code, domain.ErrTeamConnectionInvalid(nil).Code:
+	case domain.ErrTeamConnectionSecretRequired().Code, domain.ErrTeamConnectionInvalid(nil).Code, domain.ErrTeamTrustedIssuerInvalid(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	default:
 		return internalErrorResponse(err)

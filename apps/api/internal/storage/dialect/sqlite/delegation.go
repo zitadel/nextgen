@@ -31,6 +31,9 @@ const (
 		` RETURNING ` + delegationColumns
 	listDelegationsByVersionStmt = `SELECT ` + delegationColumns + ` FROM delegations` +
 		` WHERE project_id = ? AND login_config_version = ? AND revoked_at IS NULL ORDER BY id`
+	revokeIssuerDelegationsStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
+		` WHERE project_id = ?1 AND issuer = ?2 AND type = 'id_jag' AND revoked_at IS NULL` +
+		` RETURNING ` + delegationColumns
 	revokeUserDelegationsStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
 		` WHERE project_id = ?1 AND user_id = ?2 AND revoked_at IS NULL` +
 		` RETURNING ` + delegationColumns
@@ -186,6 +189,19 @@ func (s delegationStatements) RevokeUserDelegations(ctx context.Context, project
 		return nil, wrapError(err)
 	}
 	return revoked, nil
+}
+
+// RevokeIssuerDelegations implements [service.DelegationStatements].
+func (s delegationStatements) RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, revokeIssuerDelegationsStmt, projectID, issuer, now.UnixNano(), reason)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	delegations, err := collectRows(rows, scanDelegation)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return delegations, nil
 }
 
 // ListDelegationsByLoginConfigVersion implements [service.DelegationStatements].

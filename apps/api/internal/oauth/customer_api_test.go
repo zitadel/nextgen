@@ -2,8 +2,10 @@ package oauth
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,6 +32,14 @@ func (c customerAPIs) API(_ context.Context, _, _, identifier string) (*service.
 
 func (c customerAPIs) ApplicationOf(_ context.Context, _, _, clientID string) (string, error) {
 	return c.applications[clientID], nil
+}
+
+func (c customerAPIs) APIs(context.Context, string, string) ([]*service.ServedAPI, error) {
+	served := make([]*service.ServedAPI, 0, len(c.apis))
+	for _, identifier := range slices.Sorted(maps.Keys(c.apis)) {
+		served = append(served, c.apis[identifier])
+	}
+	return served, nil
 }
 
 const (

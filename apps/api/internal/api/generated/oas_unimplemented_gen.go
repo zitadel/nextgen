@@ -1237,6 +1237,17 @@ func (UnimplementedHandler) GetTeamConnection(ctx context.Context, params GetTea
 	return r, ht.ErrNotImplemented
 }
 
+// GetTeamTrustedIssuer implements getTeamTrustedIssuer operation.
+//
+// Returns the issuer of identity assertions the team trusts.
+//
+// A team without one answers `404 team.trusted_issuer_not_found`.
+//
+// GET /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (r GetTeamTrustedIssuerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetUser implements getUser operation.
 //
 // Returns a user by ID, with the attributes its schema defines.
@@ -2101,6 +2112,27 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 //
 // PUT /teams/{team_id}/connection
 func (UnimplementedHandler) SetTeamConnection(ctx context.Context, req *SetTeamConnectionRequest, params SetTeamConnectionParams) (r SetTeamConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
+//
+// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`. An agent of that issuer, a client the API admits as
+// third party, then gets tokens for the team's members by the JWT bearer grant (ID-JAG) at the
+// project's token endpoint, with no consent screen and no refresh token. The member is the one active
+// member of the team whose `email`, a unique claim, equals the assertion's `email`, case ignored;
+// nobody is ever created.
+//
+// One per team. An issuer is trusted once in a project: one another team trusts, or a team
+// connection's issuer, answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it,
+// revokes the active delegations granted on its assertions (reason `issuer_disabled`).
+//
+// It lets people in, so the caller needs to write identity providers on the team's project
+// (`idp.write`).
+//
+// PUT /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (r SetTeamTrustedIssuerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -55,7 +55,7 @@ func deployAgentShop(t *testing.T, projectID string) {
 			},
 			map[string]any{
 				"slug": "agent", "client_id": agentShopAgent, "type": "confidential", "first_party": true,
-				"grant_types": agentGrants, "secret": "${{ SHOP_AGENT_SECRET }}",
+				"grant_types": append(agentGrants, "urn:ietf:params:oauth:grant-type:jwt-bearer"), "secret": "${{ SHOP_AGENT_SECRET }}",
 			},
 		},
 		"apis": []any{

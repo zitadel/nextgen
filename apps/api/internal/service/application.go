@@ -102,6 +102,9 @@ type ApplicationService interface {
 	// ServedAPI finds the API a resource names in the login config the
 	// deployment serves, or the live one when deploymentID is empty.
 	ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error)
+	// ServedAPIs lists every API the release of deploymentID serves, the
+	// live login config's when deploymentID is empty.
+	ServedAPIs(ctx context.Context, projectID, deploymentID string) ([]*ServedAPI, error)
 	// HasThirdPartyAPI reports whether the live login config serves an API
 	// with third_party: true.
 	HasThirdPartyAPI(ctx context.Context, projectID string) (bool, error)
