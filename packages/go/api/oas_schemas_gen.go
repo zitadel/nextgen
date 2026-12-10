@@ -1700,8 +1700,15 @@ type ApplicationClient struct {
 	// declared in a release must set it.
 	ClientID OptString `json:"client_id"`
 	// A `confidential` client runs where a secret can be kept, such as a web app's backend, and
-	// authenticates with one at the token endpoint. Public clients, which hold no secret, are not
-	// available yet.
+	// authenticates with one at the token endpoint.
+	//
+	// A `public` client runs where a secret cannot be kept, such as a single-page app in the browser or a
+	// native app on the user's device. It holds no secret: it sends a PKCE challenge (`S256`) with every
+	// authorization request, and at the token endpoint it sends its `client_id` alone (`none`). Its
+	// refresh tokens rotate on every use.
+	//
+	// A revision may not change the type of a client registered through `POST /applications`; add a client
+	// with a new slug instead.
 	Type ApplicationClientType `json:"type"`
 	// The grant types the client may use, named as in RFC 7591. `authorization_code` signs a user in and
 	// needs `redirect_uris`. `refresh_token` lets the client renew its access tokens without a new
@@ -1722,6 +1729,8 @@ type ApplicationClient struct {
 	//
 	// A client registered through `POST /applications` leaves it out: the server generates that client's
 	// secret and returns it once.
+	//
+	// A public client holds no secret, so it never sets this.
 	Secret OptString `json:"secret"`
 	// A first-party client belongs to the project's own product and skips consent unless the request asks
 	// for it. A client declared in a release is first-party, and one registered through the API
@@ -2377,18 +2386,27 @@ func (s *ApplicationClientSecretRotatedEventDelegationType) UnmarshalText(data [
 }
 
 // A `confidential` client runs where a secret can be kept, such as a web app's backend, and
-// authenticates with one at the token endpoint. Public clients, which hold no secret, are not
-// available yet.
+// authenticates with one at the token endpoint.
+//
+// A `public` client runs where a secret cannot be kept, such as a single-page app in the browser or a
+// native app on the user's device. It holds no secret: it sends a PKCE challenge (`S256`) with every
+// authorization request, and at the token endpoint it sends its `client_id` alone (`none`). Its
+// refresh tokens rotate on every use.
+//
+// A revision may not change the type of a client registered through `POST /applications`; add a client
+// with a new slug instead.
 type ApplicationClientType string
 
 const (
 	ApplicationClientTypeConfidential ApplicationClientType = "confidential"
+	ApplicationClientTypePublic       ApplicationClientType = "public"
 )
 
 // AllValues returns all ApplicationClientType values.
 func (ApplicationClientType) AllValues() []ApplicationClientType {
 	return []ApplicationClientType{
 		ApplicationClientTypeConfidential,
+		ApplicationClientTypePublic,
 	}
 }
 
@@ -2396,6 +2414,8 @@ func (ApplicationClientType) AllValues() []ApplicationClientType {
 func (s ApplicationClientType) MarshalText() ([]byte, error) {
 	switch s {
 	case ApplicationClientTypeConfidential:
+		return []byte(s), nil
+	case ApplicationClientTypePublic:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2407,6 +2427,9 @@ func (s *ApplicationClientType) UnmarshalText(data []byte) error {
 	switch ApplicationClientType(data) {
 	case ApplicationClientTypeConfidential:
 		*s = ApplicationClientTypeConfidential
+		return nil
+	case ApplicationClientTypePublic:
+		*s = ApplicationClientTypePublic
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -20695,8 +20718,9 @@ type CreateApplicationResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The stored application document, with each client's `client_id`.
 	Definition Application `json:"definition"`
-	// The secrets this write generated, one for each client it created, each with the client's
-	// `client_id`. Absent when the write created no client. Each secret is shown only once.
+	// The secrets this write generated, one for each confidential client it created, each with the
+	// client's `client_id`. A public client holds no secret. Absent when the write created no confidential
+	// client. Each secret is shown only once.
 	ClientSecrets []ApplicationClientSecret `json:"client_secrets"`
 }
 

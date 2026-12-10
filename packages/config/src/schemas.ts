@@ -120,11 +120,11 @@ export type DeclaredApplicationIssue = { path: string; message: string };
 
 /**
  * What a release refuses of an application document that
- * {@link applicationConfigSchema} takes: a client without its `client_id`, and
- * a confidential client that does not name its `secret`. Read from the body as
- * written, so each is reported beside whatever the schema refuses of the same
- * client, rather than only once the client's shape is sound. A client with no
- * `type` is held as confidential, the only type there is.
+ * {@link applicationConfigSchema} takes: a client without its `client_id`, a
+ * confidential client that does not name its `secret`, and a public client
+ * that names one. Read from the body as written, so each is reported beside
+ * whatever the schema refuses of the same client, rather than only once the
+ * client's shape is sound. A client with no `type` is held as confidential.
  */
 export function declaredApplicationIssues(document: unknown): DeclaredApplicationIssue[] {
   const clients = (document as { clients?: unknown } | null)?.clients;
@@ -148,6 +148,12 @@ export function declaredApplicationIssues(document: unknown): DeclaredApplicatio
         path: `clients.${index}.secret`,
         message:
           "is required: a confidential client declared in a release names its secret as a ${{ NAME }} variable",
+      });
+    }
+    if (type === "public" && secret !== undefined) {
+      issues.push({
+        path: `clients.${index}.secret`,
+        message: "is not allowed: a public client holds no secret",
       });
     }
     return issues;

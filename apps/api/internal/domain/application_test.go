@@ -154,6 +154,11 @@ func TestValidateDeclaredApplication(t *testing.T) {
 	}
 	withoutRedirect := declared(new("shop-web"), new("${{ SHOP_WEB_SECRET }}"))
 	withoutRedirect.RedirectURIs = nil
+	public := func(secret *string) domain.ApplicationClientDocument {
+		client := declared(new("shop-spa"), secret)
+		client.Type = "public"
+		return client
+	}
 	tests := []struct {
 		name   string
 		client domain.ApplicationClientDocument
@@ -170,6 +175,15 @@ func TestValidateDeclaredApplication(t *testing.T) {
 				"/clients/0/client_id": "a client declared in a release sets its client_id",
 				"/clients/0/secret":    "a confidential client declared in a release names the variable holding its secret",
 			},
+		},
+		{
+			name:   "a public client passes without a secret variable",
+			client: public(nil),
+		},
+		{
+			name:   "a public client that names a secret variable",
+			client: public(new("${{ SHOP_SPA_SECRET }}")),
+			want:   map[string]string{"/clients/0/secret": "a public client holds no secret; only a confidential client names one"},
 		},
 		{
 			name:   "the rules both writers share still hold",
@@ -233,6 +247,15 @@ func TestReviseRegisteredApplication(t *testing.T) {
 			wantDetails: map[string][]string{"fields": {"/clients/0/client_id"}},
 		},
 		{
+			name: "a changed type",
+			current: domain.ApplicationDocument{Clients: []domain.ApplicationClientDocument{
+				{Slug: "web", ClientID: new("client_01KWH3B"), Type: "confidential"},
+			}},
+			document:    []domain.ApplicationClientDocument{{Slug: "web", Type: "public"}},
+			wantErr:     domain.ErrApplicationFieldImmutable(nil),
+			wantDetails: map[string][]string{"fields": {"/clients/0/type"}},
+		},
+		{
 			name:        "an omitted client",
 			current:     current,
 			document:    []domain.ApplicationClientDocument{{Slug: "api"}},
@@ -284,6 +307,23 @@ func TestReviseRegisteredApplication(t *testing.T) {
 			assert.Equal(t, tt.wantDetails, de.Details)
 		})
 	}
+}
+
+func TestNewRegisteredApplicationGivesOnlyAConfidentialClientASecret(t *testing.T) {
+	t.Parallel()
+
+	confidential := webClient("https://shop.example.com/cb")
+	confidential.Type = "confidential"
+	public := webClient("https://shop.example.com/spa")
+	public.Slug, public.Type = "spa", "public"
+	doc := domain.ApplicationDocument{Slug: "shop", Name: "Shop", Clients: []domain.ApplicationClientDocument{confidential, public}}
+
+	_, clients, plainSecrets, err := domain.NewRegisteredApplication("prj", doc, []byte("{}"), secrets.NewRandomSecretGenerator())
+	require.NoError(t, err)
+	require.Len(t, clients, 2)
+	require.Len(t, plainSecrets, 2)
+	assert.NotEmpty(t, plainSecrets[0], "the confidential client gets its first secret")
+	assert.Empty(t, plainSecrets[1], "the public client holds none")
 }
 
 // A release checks clients against every client the application ever

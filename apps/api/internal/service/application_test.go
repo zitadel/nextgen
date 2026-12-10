@@ -26,6 +26,7 @@ const (
 	shopWeb      = `{"slug":"web","type":"confidential","grant_types":["authorization_code"],"redirect_uris":["https://shop.example.com/callback"]}`
 	shopWebFixed = `{"slug":"web","client_id":"shop-web","type":"confidential","grant_types":["authorization_code"],"redirect_uris":["https://shop.example.com/callback"]}`
 	shopAdmin    = `{"slug":"admin","client_id":"shop-admin","type":"confidential","grant_types":["authorization_code"],"redirect_uris":["https://admin.shop.example.com/callback"]}`
+	shopSPA      = `{"slug":"spa","client_id":"shop-spa","type":"public","grant_types":["authorization_code","refresh_token"],"redirect_uris":["https://shop.example.com/spa/callback"]}`
 )
 
 func TestApplicationService_CreateOrRevise(t *testing.T) {
@@ -71,6 +72,27 @@ func TestApplicationService_CreateOrRevise(t *testing.T) {
 		assert.JSONEq(t,
 			`{"slug":"shop","name":"Shop","client_ids":["client_1","shop-admin"],"revision_id":"apprev_1"}`,
 			string(ev.Payload), "the payload is the allowlist only: no document, no secret")
+	})
+
+	t.Run("a public client gets no secret", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		f.pool.EXPECT().GetApplication(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+		f.tx.EXPECT().CreateApplication(gomock.Any(), gomock.Any(), gomock.Len(2)).DoAndReturn(
+			func(_ context.Context, app *domain.Application, clients []*domain.ApplicationClient) error {
+				app.ID, app.RevisionID = "app_1", "apprev_1"
+				clients[0].ID, clients[1].ID = "client_1", "client_2"
+				return nil
+			},
+		)
+		secrets := f.expectSecrets(1)
+
+		got, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, shopDocument(shopSPA, shopAdmin), "")
+		require.NoError(t, err)
+		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "admin", ClientID: "shop-admin", Secret: "sk_client_1"}}, got.Secrets)
+		assert.Equal(t, []*domain.ApplicationClientSecret{
+			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashSecret("sk_client_1")},
+		}, *secrets, "only the confidential client stores a secret")
 	})
 
 	t.Run("an existing slug revises and only the new client gets a secret", func(t *testing.T) {
@@ -316,6 +338,31 @@ func TestApplicationService_IdempotencyKey(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, got.Created)
 		require.Len(t, got.Secrets, 1)
+	})
+
+	t.Run("a public client is not recorded, so a retry gives it no secret", func(t *testing.T) {
+		t.Parallel()
+		f := newApplicationFixture(t)
+		document := shopDocument(shopSPA, shopAdmin)
+		expectRecord(f, nil)
+		f.pool.EXPECT().GetApplication(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+		f.tx.EXPECT().CreateApplication(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, app *domain.Application, clients []*domain.ApplicationClient) error {
+				app.ID, app.RevisionID = "app_1", "apprev_1"
+				clients[0].ID, clients[1].ID = "client_1", "client_2"
+				return nil
+			},
+		)
+		f.expectSecrets(1)
+		f.tx.EXPECT().CreateApplicationIdempotencyKey(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, got *domain.ApplicationIdempotencyKey) error {
+				assert.Equal(t, []string{"client_2"}, got.ClientIDs)
+				return nil
+			},
+		)
+
+		_, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, document, key)
+		require.NoError(t, err)
 	})
 
 	t.Run("the same key and body rotates the secrets and writes no revision", func(t *testing.T) {
@@ -602,8 +649,7 @@ func TestApplicationService_AuthenticateRegisteredClient(t *testing.T) {
 		{name: "wrong_secret", secret: "wrong", wantErr: domain.ErrApplicationClientSecretInvalid()},
 		{name: "empty_secret", wantErr: domain.ErrApplicationClientSecretInvalid()},
 		{
-			// application.json allows no public client yet; one holds no secret
-			// to check.
+			// A public client holds no secret to check.
 			name:     "public_client",
 			secret:   "newer",
 			document: shopDocument(`{"slug":"web","client_id":"shop-web","type":"public","grant_types":["authorization_code"],"redirect_uris":["https://shop.example.com/callback"]}`),
@@ -847,8 +893,7 @@ func TestApplicationService_RotateClientSecret(t *testing.T) {
 		t.Parallel()
 		declared := storedShop()
 		declared.IsDeclared = true
-		// application.json allows no public client yet; one holds no secret
-		// to replace.
+		// A public client holds no secret to replace.
 		public := storedShop()
 		public.Document = shopDocument(`{"slug":"web","client_id":"shop-web","type":"public","grant_types":["authorization_code"],"redirect_uris":["https://shop.example.com/callback"]}`)
 		tests := []struct {

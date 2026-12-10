@@ -142,8 +142,9 @@ type ApplicationIdempotencyKey struct {
 	ApplicationID string
 	// Created is true when the first request answered 201.
 	Created bool
-	// ClientIDs are the row ids ([ApplicationClient.ID]) of the clients the
-	// first request created, in document order.
+	// ClientIDs are the row ids ([ApplicationClient.ID]) of the confidential
+	// clients the first request created, in document order: the ones a retry
+	// gives a new secret.
 	ClientIDs []string
 	CreatedAt time.Time
 	ExpiresAt time.Time
@@ -210,7 +211,7 @@ func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs [
 	clients = make([]*ApplicationClient, len(doc.Clients))
 	plainSecrets = make([]string, len(doc.Clients))
 	for i, client := range doc.Clients {
-		client, secret, err := NewApplicationClient(projectID, client.ClientID, client.Slug, secretGen)
+		client, secret, err := NewApplicationClient(projectID, client, secretGen)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -228,16 +229,23 @@ func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs [
 	return app, clients, plainSecrets, nil
 }
 
-func NewApplicationClient(projectID string, clientID *string, slug string, secretGen secrets.Generator) (client *ApplicationClient, plainSecret string, err error) {
+// NewApplicationClient is the stored row of a registered client and, for a
+// confidential one, its first secret. A public client holds no secret, so
+// its plainSecret is empty.
+func NewApplicationClient(projectID string, doc ApplicationClientDocument, secretGen secrets.Generator) (client *ApplicationClient, plainSecret string, err error) {
+	client = &ApplicationClient{
+		ProjectID: projectID,
+		Slug:      doc.Slug,
+		ClientID:  gu.Value(doc.ClientID),
+	}
+	if !doc.IsConfidential() {
+		return client, "", nil
+	}
 	secret, err := NewApplicationClientSecret(secretGen)
 	if err != nil {
 		return nil, "", err
 	}
-	return &ApplicationClient{
-		ProjectID: projectID,
-		Slug:      slug,
-		ClientID:  gu.Value(clientID),
-	}, secret, nil
+	return client, secret, nil
 }
 
 // NewApplicationClientSecret generates a registered client's secret, sk_client_….
@@ -261,10 +269,14 @@ func ReviseRegisteredApplication(oldApp *Application, newDoc ApplicationDocument
 	if err != nil {
 		return nil, nil, nil, ErrInternal(err).WithMessage("failed to parse stored application")
 	}
+	// A registered client's type decides whether it holds a stored secret,
+	// so it stays what the client was created as.
 	immutable := linq.FromSlice(removedClientIndexes(oldDoc.Clients, newDoc.Clients)).
 		Select(func(i int) string { return "/clients/" + oldDoc.Clients[i].Slug }).
 		Concat(linq.FromSlice(changedClientIDIndexes(oldDoc.Clients, newDoc.Clients)).
 			Select(func(i int) string { return fmt.Sprintf("/clients/%d/client_id", i) })).
+		Concat(linq.FromSlice(changedClientTypeIndexes(oldDoc.Clients, newDoc.Clients)).
+			Select(func(i int) string { return fmt.Sprintf("/clients/%d/type", i) })).
 		ToSlice()
 	if len(immutable) > 0 {
 		return nil, nil, nil, ErrApplicationFieldImmutable(immutable)
@@ -282,7 +294,7 @@ func ReviseRegisteredApplication(oldApp *Application, newDoc ApplicationDocument
 	clientsToAdd = make([]*ApplicationClient, len(toAdd))
 	plainSecrets = make([]string, len(toAdd))
 	for i, client := range toAdd {
-		client, secret, err := NewApplicationClient(oldApp.ProjectID, client.ClientID, client.Slug, secretGen)
+		client, secret, err := NewApplicationClient(oldApp.ProjectID, client, secretGen)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -368,14 +380,14 @@ func (app *Application) ReviseDeclaredApplication(stored []*ApplicationClient, n
 }
 
 // ErrApplicationFieldImmutable rejects a revision that changes a client's
-// client_id or omits a stored client. fields lists the location of each: the
-// client's index in the new document, or its slug for an omitted client, which
-// has no index there.
+// client_id, a registered client's type, or omits a stored client. fields
+// lists the location of each: the client's index in the new document, or its
+// slug for an omitted client, which has no index there.
 // todo (@grvijayan) : denying removal of a client is temporary until the deletion semantics are defined.
 func ErrApplicationFieldImmutable(fields []string) Error {
 	return newError(
 		PrefixApplication.ErrorCodePrefix("field_immutable"),
-		"application: a revision may not change a client's client_id or remove a client",
+		"application: a revision may not change a client's client_id or type, or remove a client",
 		map[string][]string{"fields": fields},
 		nil)
 }
@@ -518,6 +530,9 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 		if slices.Contains(client.GrantTypes, grantTypeRefreshToken) && !slices.ContainsFunc(client.GrantTypes, isRefreshTokenIssuingGrant) {
 			failures[at+"/grant_types"] = "refresh_token requires a grant that issues refresh tokens"
 		}
+		if client.IsPublic() && client.Secret != nil {
+			failures[at+"/secret"] = "a public client holds no secret; only a confidential client names one"
+		}
 		if slices.Contains(client.GrantTypes, grantTypeAuthorizationCode) && len(client.RedirectURIs) == 0 {
 			failures[at+"/redirect_uris"] = "authorization_code requires at least one redirect URI"
 		}
@@ -534,6 +549,19 @@ func removedClientIndexes(oldClients, newClients []ApplicationClientDocument) []
 	var indexes []int
 	for i, oldClient := range oldClients {
 		if !slices.ContainsFunc(newClients, func(c ApplicationClientDocument) bool { return c.Slug == oldClient.Slug }) {
+			indexes = append(indexes, i)
+		}
+	}
+	return indexes
+}
+
+// changedClientTypeIndexes are the indexes in newClients of the clients whose
+// type differs from the stored client with the same slug.
+func changedClientTypeIndexes(oldClients, newClients []ApplicationClientDocument) []int {
+	var indexes []int
+	for i, newClient := range newClients {
+		oldClient, ok := slice_util.FindFunc(oldClients, func(c ApplicationClientDocument) bool { return c.Slug == newClient.Slug })
+		if ok && oldClient.Type != newClient.Type {
 			indexes = append(indexes, i)
 		}
 	}

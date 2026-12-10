@@ -264,14 +264,18 @@ func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *d
 }
 
 // storeIdempotencyKey stores key, when the request has one, for the clients
-// the write added to app.
-func storeIdempotencyKey(ctx context.Context, stmts AllStatements, key *domain.ApplicationIdempotencyKey, app *domain.Application, clients []*domain.ApplicationClient, created bool) error {
+// the write added to app that got a secret: plain[i] is the secret of
+// clients[i], empty for a public client, whose secret a retry cannot replace.
+func storeIdempotencyKey(ctx context.Context, stmts AllStatements, key *domain.ApplicationIdempotencyKey, app *domain.Application, clients []*domain.ApplicationClient, plain []string, created bool) error {
 	if key == nil {
 		return nil
 	}
 	record := *key
 	record.ApplicationID, record.Created, record.ClientIDs = app.ID, created, nil
-	for _, client := range clients {
+	for i, client := range clients {
+		if plain[i] == "" {
+			continue
+		}
 		record.ClientIDs = append(record.ClientIDs, client.ID)
 	}
 	return stmts.CreateApplicationIdempotencyKey(ctx, &record)
@@ -370,7 +374,7 @@ func (s *applicationService) createRegistered(ctx context.Context, projectID str
 		if _, err := storeClientSecrets(ctx, stmts, clients, plainSecrets); err != nil {
 			return err
 		}
-		if err := storeIdempotencyKey(ctx, stmts, key, app, clients, true); err != nil {
+		if err := storeIdempotencyKey(ctx, stmts, key, app, clients, plainSecrets, true); err != nil {
 			return err
 		}
 		return emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationCreated, app, domain.ApplicationPayloadSnapshot(app, next, clients))
@@ -444,7 +448,7 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 		if _, err := storeClientSecrets(ctx, stmts, addedClients, plainSecrets); err != nil {
 			return err
 		}
-		if err := storeIdempotencyKey(ctx, stmts, key, revisedApp, addedClients, false); err != nil {
+		if err := storeIdempotencyKey(ctx, stmts, key, revisedApp, addedClients, plainSecrets, false); err != nil {
 			return err
 		}
 		return emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationUpdated, revisedApp, domain.ApplicationPayloadDelta(oldDoc, newDoc, revisedApp, addedClients))
@@ -470,20 +474,25 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 }
 
 // storeClientSecrets stores the hash of plain[i] as the secret of clients[i]
-// and returns the rows it stored, with the created_at storage set. It runs
-// after the write that gave the clients their ids, in the same transaction.
+// and returns the rows it stored, with the created_at storage set. An empty
+// plain[i] is a public client's, which holds no secret, and stores nothing.
+// It runs after the write that gave the clients their ids, in the same
+// transaction.
 //
 // It is the one writer of client secrets (TestClientSecretWriters), so a
 // client holds one secret plus those rotations kept, the rows
 // [domain.LiveApplicationClientSecrets] reads.
 func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*domain.ApplicationClient, plain []string) ([]*domain.ApplicationClientSecret, error) {
-	stored := make([]*domain.ApplicationClientSecret, len(clients))
+	stored := make([]*domain.ApplicationClientSecret, 0, len(clients))
 	for i, client := range clients {
+		if plain[i] == "" {
+			continue
+		}
 		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(plain[i])}
 		if err := stmts.CreateApplicationClientSecret(ctx, secret); err != nil {
 			return nil, err
 		}
-		stored[i] = secret
+		stored = append(stored, secret)
 	}
 	return stored, nil
 }
@@ -568,9 +577,13 @@ func applicationField(field string) (domain.ApplicationField, error) {
 }
 
 func clientSecrets(clients []*domain.ApplicationClient, plain []string) []ApplicationClientSecret {
-	out := make([]ApplicationClientSecret, len(clients))
+	var out []ApplicationClientSecret
 	for i, client := range clients {
-		out[i] = ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: plain[i]}
+		// A public client holds no secret.
+		if plain[i] == "" {
+			continue
+		}
+		out = append(out, ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: plain[i]})
 	}
 	return out
 }
