@@ -187,7 +187,10 @@ an ID-JAG. It reuses the assertion checks of draft PR 3657.
   `aud`); `client_id` equal to the requesting client; `iat` not in the
   future, `nbf` passed, `exp` not passed and at most 5 minutes after `iat`,
   with at most 60 seconds of clock skew; `jti` present and used once per
-  issuer, kept until `exp` plus 60 seconds and claimed atomically.
+  issuer, kept until `exp` plus 60 seconds and claimed atomically. The
+  draft lets a client present the same assertion again until `exp`; we do
+  not, because a public client makes the assertion a bearer credential, so
+  a client that lost an answer asks its issuer for a new one.
 - The client may be public, a client ID metadata document with
   `token_endpoint_auth_method` `none`, as Claude is: the signed
   assertion binds it. It may ask only for an API with `third_party: true`.
@@ -219,8 +222,13 @@ an ID-JAG. It reuses the assertion checks of draft PR 3657.
   user, the assertion's `issuer`, and the connection's `idp_id` when it
   came through one.
 - Metadata advertises the grant type in `grant_types_supported`,
+  `authorization_grant_profiles_supported` with
+  `urn:ietf:params:oauth:grant-profile:id-jag`,
   `client_id_metadata_document_supported`, and `none` among the token
   endpoint's auth methods.
+- The `id_jag` delegation records the login config version that was live
+  when it was issued, as every delegation does (section 7), so undoing the
+  version that declared its API or client ends it.
 
 ## 3. Decisions at use
 
@@ -431,7 +439,8 @@ API ends the sessions, refresh grants and delegations issued under that
 version: `session.deleted` and `auth.token.revoked` with reason
 `config_undone`, and `authz.delegation.revoked` with the same reason. A
 client-credentials token has no record; it ends with its lifetime (at most
-1h), and a decision for it is refused once its client is gone. Revoking a
+1h), and a decision for it is refused once its client is gone. A delegation
+with no session (`id_jag`) records the version live when it was issued. Revoking a
 grant or a delegation ends the tokens issued under it.
 
 ## 8. The TypeScript server SDK
