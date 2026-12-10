@@ -29,8 +29,8 @@ every missing emitter, so check every change against the catalog.
   `apps/api/cmd/server/server.go`. A new mount outside `chain` wraps
   `audit.WithRequestEventMiddleware`, or has a comment saying why no caller's
   trail needs it, as the retention trigger has.
-- Removed writes: the type leaves the live Path B table, and moves to Retired
-  if rows were ever stored under it.
+- Removed writes: only when a type loses its last live producer does it leave
+  the live Path B table. Move it to Retired if rows were ever stored under it.
 - Tests: a test of the write asserts the emitted type, entity and payload
   (pattern: `apps/api/internal/service/event_payload_emit_test.go`).
 - Severity: a write or endpoint without its event is Important, because it
