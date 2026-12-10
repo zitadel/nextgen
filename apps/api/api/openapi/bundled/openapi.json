@@ -7713,7 +7713,7 @@
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for one operation, such as setting a password.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -7848,7 +7848,7 @@
       "get": {
         "operationId": "getPolicy",
         "summary": "Get a policy by ID",
-        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. Pass the `id` that `listPolicies` (`GET /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. Pass the `id` that `listPolicies` (`GET /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -23282,7 +23282,9 @@
         "type": "string",
         "description": "The name of a policy; the policy catalog lists them.",
         "enum": [
+          "authentication",
           "client_admission",
+          "factor_enrollment",
           "password",
           "sign_up"
         ]
@@ -23340,6 +23342,76 @@
         "pattern": "^polrev_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
+      },
+      "authentication-policy-name": {
+        "title": "AuthenticationPolicyName",
+        "type": "string",
+        "description": "The name of the authentication policy.",
+        "enum": [
+          "authentication"
+        ]
+      },
+      "authentication-config": {
+        "title": "AuthenticationPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "mfa_enabled": {
+            "type": "boolean",
+            "description": "Whether a session has to prove at least two different factor types.\n"
+          }
+        }
+      },
+      "authentication-policy": {
+        "title": "AuthenticationPolicy",
+        "type": "object",
+        "description": "One revision of a project's `authentication` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/authentication-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
       },
       "client-admission-policy-name": {
         "title": "ClientAdmissionPolicyName",
@@ -23405,6 +23477,85 @@
           "config": {
             "readOnly": true,
             "$ref": "#/components/schemas/client-admit-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
+      },
+      "factor-enrollment-policy-name": {
+        "title": "FactorEnrollmentPolicyName",
+        "type": "string",
+        "description": "The name of the factor enrollment policy.",
+        "enum": [
+          "factor_enrollment"
+        ]
+      },
+      "factor-enrollment-config": {
+        "title": "FactorEnrollmentPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of a `factor_enrollment` policy: how a user enrolls an\nauthentication method. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "first_enrollment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ],
+            "description": "Whether a user needs an administrator to enroll the first method of a\nfactor type. `none`: the user needs no administrator.\n"
+          },
+          "factor_enrollment_link_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many seconds an enrollment link is valid after an administrator\nissues it.\n"
+          }
+        }
+      },
+      "factor-enrollment-policy": {
+        "title": "FactorEnrollmentPolicy",
+        "type": "object",
+        "description": "One revision of a project's `factor_enrollment` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/factor-enrollment-config"
           },
           "created_at": {
             "type": "string",
@@ -23582,7 +23733,13 @@
         "description": "One revision of a policy of a project, typed by `policy`.\n`id` is shared by every revision of the policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy"
           },
           {
             "$ref": "#/components/schemas/password-set-policy"
@@ -23594,7 +23751,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy",
             "client_admission": "#/components/schemas/client-admit-policy",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy",
             "password": "#/components/schemas/password-set-policy",
             "sign_up": "#/components/schemas/user-create-policy"
           }
@@ -23980,6 +24139,24 @@
           }
         }
       },
+      "authentication-policy-input": {
+        "title": "AuthenticationPolicyInput",
+        "type": "object",
+        "description": "A publish of the authentication policy, which sets what a session has to\nprove.\n",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/authentication-config"
+          }
+        }
+      },
       "client-admit-policy-input": {
         "title": "ClientAdmitPolicyInput",
         "type": "object",
@@ -23995,6 +24172,24 @@
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
+          }
+        }
+      },
+      "factor-enrollment-policy-input": {
+        "title": "FactorEnrollmentPolicyInput",
+        "type": "object",
+        "description": "A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/factor-enrollment-config"
           }
         }
       },
@@ -24039,7 +24234,13 @@
         "description": "One publish of a policy of the project. `policy` selects\nthe template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each policy accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy-input"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy-input"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy-input"
           },
           {
             "$ref": "#/components/schemas/password-set-policy-input"
@@ -24051,7 +24252,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy-input",
             "client_admission": "#/components/schemas/client-admit-policy-input",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy-input",
             "password": "#/components/schemas/password-set-policy-input",
             "sign_up": "#/components/schemas/user-create-policy-input"
           }

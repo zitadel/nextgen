@@ -1,0 +1,14 @@
+title: AuthenticationPolicyInput
+type: object
+description: |
+  A publish of the authentication policy, which sets what a session has to
+  prove.
+required:
+  - policy
+  - config
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../components/schemas/authentication-policy-name.yaml
+  config:
+    $ref: authentication-config.yaml
