@@ -12,6 +12,7 @@ import { ZitadelError } from "@/lib/errors";
 import { Ui } from "@/lib/ui";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * What a cancelled prompt answers.
@@ -34,6 +35,7 @@ function detectIn(cwd: string) {
   return new DetectFramework({
     ask: Ui.asker(AUDIENCE),
     cwd,
+    folder: Folder.of(cwd),
     env: {},
     force: false,
     nonInteractive: false,

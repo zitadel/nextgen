@@ -32,8 +32,7 @@ func wrapError(err error) error {
 		return database.NewMultipleRowsFoundError(err)
 	}
 
-	var sqliteErr *libsqlite.Error
-	if errors.As(err, &sqliteErr) {
+	if sqliteErr, ok := errors.AsType[*libsqlite.Error](err); ok {
 		switch sqliteErr.Code() {
 		case sqliteConstraintUnique, sqliteConstraintPrimaryKey:
 			return database.NewUniqueError("", "", err)

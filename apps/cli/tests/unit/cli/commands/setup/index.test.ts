@@ -71,6 +71,7 @@ import { aNextApp, suggestedCommands } from "@tests/helpers/setup";
 import { aSuggest } from "@tests/helpers/suggestions";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { rejectionOf, thrownBy } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /** The CLI's commands, which a run reads to render what it suggests. */
 const config = await Config.load(cliPackageRoot);
@@ -103,7 +104,7 @@ const BUNDLED_VERSION = String(LocalRuntime.bundledVersion());
  * A server URL nothing answers on, for a runtime record of a server that is
  * not running.
  */
-const DOWN_SERVER_URL = "http://localhost:9";
+const DOWN_SERVER_URL = "http://127.0.0.1:9";
 
 /**
  * A Google client id of the shape Google issues.
@@ -194,6 +195,8 @@ const CLOUD = "https://preview.zitadel.com";
  * A local server the mock answers for, as `zitadel start` would run one.
  */
 const LOCAL_SERVER = "http://localhost:9941";
+/** The address the CLI records for {@link LOCAL_SERVER} and sends the admin session to. */
+const LOCAL_SERVER_IPV4 = "http://127.0.0.1:9941";
 
 /**
  * A preview of setting up a Next.js app, which contacts no platform.
@@ -669,7 +672,7 @@ async function aHeldPort(serve: Serve): Promise<number> {
  * @returns Once the record is written.
  */
 async function recordStartedServer(cwd: string, serverUrl: string, pid: number): Promise<void> {
-  await LocalRuntime.write(cwd, aRuntime(cwd, serverUrl, pid));
+  await LocalRuntime.write(Folder.of(cwd), aRuntime(cwd, serverUrl, pid));
 }
 
 /**
@@ -823,7 +826,7 @@ async function readJsonAt(cwd: string, path: string): Promise<unknown> {
  * @returns The client and the project's id.
  */
 async function aClientOf(cwd: string) {
-  const secret = await Project.at(cwd).secret();
+  const secret = await Project.at(Folder.of(cwd)).secret();
   const client = createZitadelClient({
     signal: new AbortController().signal,
     baseUrl: CLOUD,
@@ -961,7 +964,7 @@ describe("setup", () => {
   describe("in a directory holding only what start left", () => {
     it("refuses, hinting at --framework rather than --force", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -977,7 +980,7 @@ describe("setup", () => {
       serve,
     }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -989,7 +992,7 @@ describe("setup", () => {
     describe("when nobody is at a terminal to choose a framework", () => {
       it("exits 3", async ({ dir, serve, daemon }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1004,7 +1007,7 @@ describe("setup", () => {
         expectedPublicCliCommand("setup --framework next --server local"),
       ])("says %s", async (said, { dir, serve, daemon }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1019,7 +1022,7 @@ describe("setup", () => {
         daemon,
       }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1038,7 +1041,7 @@ describe("setup", () => {
     }) => {
       const serverUrl = await aHealthyServer(serve);
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, serverUrl, (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
 
@@ -1062,7 +1065,7 @@ describe("setup", () => {
       serve,
     }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
       const cwd = join(dir, "my-app");
@@ -1077,7 +1080,7 @@ describe("setup", () => {
 
     it("writes nothing beside what start left", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
 
@@ -1090,7 +1093,7 @@ describe("setup", () => {
   describe("with a local server of this CLI's own version", () => {
     it("gets past the version check to ask for --framework", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -1106,7 +1109,7 @@ describe("setup", () => {
     });
 
     it("refuses, keeping the framework in the setup it suggests after start", async ({ dir }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, ...SCRIPTED));
 
@@ -1121,7 +1124,7 @@ describe("setup", () => {
     });
 
     it("reports what it found about the local server in the refusal's details", async ({ dir }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, ...SCRIPTED));
 
@@ -1130,7 +1133,7 @@ describe("setup", () => {
 
     it("points every recovery command at the project directory", async ({ dir }) => {
       await aNextApp(dir);
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, "--json"));
 
@@ -1145,7 +1148,7 @@ describe("setup", () => {
     it("starts the server where it was started when its record is in a parent folder", async ({
       dir,
     }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
       const app = join(dir, "app");
       await mkdir(app);
 
@@ -1166,7 +1169,7 @@ describe("setup", () => {
 
       it("keeps the provider in the setup it suggests", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1179,7 +1182,7 @@ describe("setup", () => {
         dir,
       }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1192,7 +1195,7 @@ describe("setup", () => {
         "hints %s, so the scripted path stays reachable",
         async (hinted, { dir }) => {
           await aNextApp(dir);
-          await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+          await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
           const res = await runCliForTest(
             setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1210,7 +1213,7 @@ describe("setup", () => {
         dir,
       }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(setupIn(dir, ...flags, "--json"));
 
@@ -1219,7 +1222,7 @@ describe("setup", () => {
 
       it("hints at --sso-client-id, which a scripted rerun cannot do without", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(setupIn(dir, ...flags, "--json"));
 
@@ -1234,7 +1237,7 @@ describe("setup", () => {
         "suggests no command holding %s",
         async (held, { dir }) => {
           await aNextApp(dir);
-          await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+          await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
           const res = await runCliForTest(
             setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),
@@ -1246,7 +1249,7 @@ describe("setup", () => {
 
       it("keeps the client id out of the hint", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),
@@ -1257,7 +1260,7 @@ describe("setup", () => {
 
       it("still keeps the provider in the setup it suggests", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),
@@ -1966,11 +1969,17 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
-        expect((await Project.at(cwd).secret()).data).toMatchObject({ team_id: "team_localadmin" });
+        expect((await Project.at(Folder.of(cwd)).secret()).data).toMatchObject({
+          team_id: "team_localadmin",
+        });
       });
 
       it.for([
@@ -1991,7 +2000,11 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2006,7 +2019,11 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2030,7 +2047,11 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2041,18 +2062,26 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
-        expect((await Project.at(dir).secret()).data).not.toHaveProperty("team_id");
+        expect((await Project.at(Folder.of(dir)).secret()).data).not.toHaveProperty("team_id");
       });
 
       it("ends its suggestions with claim", async ({ dir, daemon }) => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -3438,6 +3467,7 @@ const CREATED_PROJECT = { ...aPatchContext("next").project, name: "demo" };
 async function readingCredentialFiles(dir: string) {
   const step = new PatchApp({
     cwd: dir,
+    folder: Folder.of(dir),
     dryRun: false,
     force: false,
     ui: new Ui({ interactive: false, force: false }),
@@ -3933,6 +3963,7 @@ describe("ClaimOwnership", () => {
 
       const owned = await new ClaimOwnership({
         cwd: join(dir, "zitadel-no-local-admin"),
+        folder: Folder.of(join(dir, "zitadel-no-local-admin")),
         dryRun: false,
         signal: new AbortController().signal,
         suggest: aSuggest(),

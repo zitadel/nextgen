@@ -107,6 +107,7 @@ describe("isNonShippingFile", () => {
   it.each([
     ".github/workflows/ci.yml",
     ".changeset/some-slug.md",
+    ".claude/skills/ponytail-review/SKILL.md",
     "docs/adrs/030-errreport.md",
     "scripts/check-pr-title.mjs",
     "AGENTS.md",

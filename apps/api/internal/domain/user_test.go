@@ -85,6 +85,50 @@ func TestNewCreateUser(t *testing.T) {
 	}
 }
 
+// A user created under a team's lifecycle (ADR 024) is created a member of
+// that team: the owner's roster holds the users it owns.
+func TestNewCreateUser_LifecycleOwner(t *testing.T) {
+	owner, other := "team_owner", "team_other"
+	create := func(teamID, ownerTeamID *string) (*domain.CreateUser, error) {
+		return domain.NewCreateUser(domain.CreateUserParams{
+			ProjectID:            "proj_1",
+			TeamID:               teamID,
+			LifecycleOwnerTeamID: ownerTeamID,
+			SchemaURL:            "https://example.test/schema.json",
+			Schema:               []byte(minimalUserSchema),
+			Attributes:           map[string]any{"email": "alice@example.com"},
+		})
+	}
+
+	t.Run("the owner is also the membership", func(t *testing.T) {
+		got, err := create(nil, &owner)
+		require.NoError(t, err)
+		require.NotNil(t, got.LifecycleOwnerTeamID)
+		assert.Equal(t, owner, *got.LifecycleOwnerTeamID)
+		require.NotNil(t, got.InitialMembershipTeamID)
+		assert.Equal(t, owner, *got.InitialMembershipTeamID)
+		assert.Equal(t, owner, got.AttributeTeamScope())
+	})
+
+	t.Run("the same team in both is accepted", func(t *testing.T) {
+		got, err := create(&owner, &owner)
+		require.NoError(t, err)
+		assert.Equal(t, owner, *got.InitialMembershipTeamID)
+	})
+
+	t.Run("a membership alone stays self-owned", func(t *testing.T) {
+		got, err := create(&other, nil)
+		require.NoError(t, err)
+		assert.Nil(t, got.LifecycleOwnerTeamID)
+		assert.Equal(t, other, *got.InitialMembershipTeamID)
+	})
+
+	t.Run("two different teams are refused", func(t *testing.T) {
+		_, err := create(&other, &owner)
+		require.ErrorIs(t, err, domain.ErrUserInvalid())
+	})
+}
+
 // A schema is free to name a property `id` or `metadata`: those names belong to
 // the response envelope, which is not part of the validated document.
 func TestNewCreateUser_EnvelopeNamesAreUsable(t *testing.T) {

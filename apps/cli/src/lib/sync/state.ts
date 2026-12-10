@@ -1,6 +1,6 @@
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
 import type { ScaffoldManifest, StoredState } from "./types.js";
@@ -20,13 +20,13 @@ const STATE_PATH = ".zitadel/state.json";
  * the root is checked here: each section is narrowed by the code that reads
  * it, so a section this CLI does not know survives a rewrite.
  *
- * @param cwd - The project root.
+ * @param folder - The project folder.
  * @returns The file's sections, unchecked.
  * @throws {@link Error} When the file is missing, is not JSON, or does not
  *   hold an object.
  */
-export async function readState(cwd: string): Promise<StoredState> {
-  const raw = await Folder.of(cwd).readIfExists(STATE_PATH);
+export async function readState(folder: Folder): Promise<StoredState> {
+  const raw = await folder.readIfExists(STATE_PATH);
   if (raw === undefined) {
     throw Object.assign(new Error(`ENOENT: no such file or directory, open '${STATE_PATH}'`), {
       code: "ENOENT",
@@ -48,15 +48,15 @@ export async function readState(cwd: string): Promise<StoredState> {
  * re-writes it after restoring files. Kept here so state.json retains a single
  * writer module.
  *
- * @param cwd - The project root.
+ * @param folder - The project folder.
  * @param scaffold - The manifest to record.
  * @returns Nothing, once the file is written.
  * @throws {@link Error} When the file cannot be read or written.
  */
-export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): Promise<void> {
-  const current = await readState(cwd);
+export async function updateScaffold(folder: Folder, scaffold: ScaffoldManifest): Promise<void> {
+  const current = await readState(folder);
   const updated: StoredState = { ...current, scaffold };
-  await Folder.of(cwd).writeText(STATE_PATH, JSON.stringify(updated, null, 2));
+  await folder.writeText(STATE_PATH, JSON.stringify(updated, null, 2));
 }
 
 /**
@@ -73,18 +73,18 @@ export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): P
  * which could pick one bound to another schema. Saying so beats editing the
  * wrong flow quietly.
  *
- * @param cwd - The project root.
+ * @param folder - The project folder.
  * @param paths - The project-relative paths of the files to look up.
  * @returns The ids, by path; a path with none is left out.
  * @throws {@link ZitadelError} With `E_VALIDATION` when the state file cannot
  *   be read or parsed, or an entry it holds for one of the paths is malformed.
  */
 export async function publishedIds(
-  cwd: string,
+  folder: Folder,
   paths: readonly string[],
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   try {
-    const state = await readState(cwd);
+    const state = await readState(folder);
     const resources = state.resources;
     if (resources === undefined) {
       return new Map();

@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -17,8 +18,8 @@ export class QwikDetector implements Detector {
   readonly versionPackage = "@qwik.dev/core";
   readonly versionFloor = "2.0.0-beta.45";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (
@@ -30,9 +31,9 @@ export class QwikDetector implements Detector {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "qwik", appDir: "src", devPort, url: issuerFromPort(devPort) };
   }
 }

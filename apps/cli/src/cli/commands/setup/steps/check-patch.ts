@@ -10,7 +10,7 @@ type Needs = Fact<"patcher" | "patchContext" | "framework" | "issuer">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "force">;
+type Deps = Pick<SetupServices, "folder" | "dryRun" | "force">;
 
 /**
  * Patches as a dry run first, against a placeholder project: a file setup would
@@ -69,7 +69,7 @@ export class CheckPatch extends WizardStep<"patchCheck", object, Needs> {
           created_at: "2026-04-21T14:03:11.000Z",
         }),
         {
-          cwd: this.deps.cwd,
+          folder: this.deps.folder,
           dryRun: true,
           force: this.deps.force,
         },

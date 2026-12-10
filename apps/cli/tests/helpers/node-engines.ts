@@ -165,7 +165,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
     it(`asks npm for the engine range of the ${c.spec} it runs`, async ({ dir }) => {
       npmPublishes(c.fallback);
 
-      await c.make(SUPPORTED_NODE).scaffold(await projectIn(dir, c.files), c.framework);
+      await c.make(SUPPORTED_NODE).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
       expect(mockSpawn.mock.calls[0]?.slice(0, 2)).toEqual([
         "npm",
@@ -176,7 +176,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
     it("bounds the npm lookup with a timeout", async ({ dir }) => {
       npmPublishes(c.fallback);
 
-      await c.make(SUPPORTED_NODE).scaffold(await projectIn(dir, c.files), c.framework);
+      await c.make(SUPPORTED_NODE).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
       expect(mockSpawn.mock.calls[0]?.[2]).toMatchObject({ timeout: NODE_ENGINES_TIMEOUT_MS });
     });
@@ -190,7 +190,9 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       async ([platform, shell], { dir }) => {
         npmPublishes(c.fallback);
 
-        await c.make(SUPPORTED_NODE, platform).scaffold(await projectIn(dir, c.files), c.framework);
+        await c
+          .make(SUPPORTED_NODE, platform)
+          .scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
         expect(mockSpawn.mock.calls[0]?.[0]).toBe("npm");
         expect(mockSpawn.mock.calls[0]?.[2]).toMatchObject({ shell });
@@ -202,7 +204,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       async (node, { dir }) => {
         npmPublishes(c.fallback);
 
-        await c.make(node).scaffold(await projectIn(dir, c.files), c.framework);
+        await c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
         expect(scaffoldingCalls()).toHaveLength(1);
       },
@@ -213,7 +215,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       async (node, { dir }) => {
         npmPublishes(c.fallback);
 
-        await c.make(node).scaffold(await projectIn(dir, c.files), c.framework);
+        await c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
         expect(warnings.take()).toEqual([]);
       },
@@ -224,7 +226,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       async (node, { dir }) => {
         npmPublishes(c.fallback);
 
-        await c.make(node).scaffold(await projectIn(dir, c.files), c.framework);
+        await c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
         expect(scaffoldingCalls()).toHaveLength(1);
       },
@@ -233,7 +235,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
     it.for(c.warned)("warns on Node %s, which it only warns about", async (node, { dir }) => {
       npmPublishes(c.fallback);
 
-      await c.make(node).scaffold(await projectIn(dir, c.files), c.framework);
+      await c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
       const odd =
         c.enforcement === "refuse" ? ", as odd-numbered Node versions never reach LTS" : "";
@@ -249,7 +251,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
           npmPublishes(c.fallback);
 
           await expect(
-            c.make(node).scaffold(await projectIn(dir, c.files), c.framework),
+            c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework),
           ).rejects.toMatchObject({
             code: "E_VALIDATION",
           });
@@ -263,7 +265,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
           npmPublishes(c.fallback);
 
           await expect(
-            c.make(node).scaffold(await projectIn(dir, c.files), c.framework),
+            c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework),
           ).rejects.toThrow(`${c.label} needs Node ${c.fallback}; this is Node v${node}`);
         },
       );
@@ -274,12 +276,12 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
           npmPublishes(c.fallback);
 
           await expect(
-            c.make(node).scaffold(await projectIn(dir, c.files), c.framework),
+            c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework),
           ).rejects.toMatchObject({
             hint: expect.stringContaining(`Switch to Node ${describeAcceptedNode(c.fallback)} and`),
           });
           await expect(
-            c.make(node).scaffold(await projectIn(dir, c.files), c.framework),
+            c.make(node).scaffold(Folder.of(await projectIn(dir, c.files)), c.framework),
           ).rejects.toMatchObject({
             hint: expect.not.stringContaining(c.fallback),
           });
@@ -289,7 +291,7 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       it("refuses no Node, however far outside the range", async ({ dir }) => {
         npmPublishes(c.fallback);
 
-        await c.make("99.0.0").scaffold(await projectIn(dir, c.files), c.framework);
+        await c.make("99.0.0").scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
         expect(scaffoldingCalls()).toHaveLength(1);
       });
@@ -298,7 +300,9 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
     it("applies the range npm publishes over the built-in one", async ({ dir }) => {
       npmPublishes(">=98.0.0");
 
-      const run = c.make(SUPPORTED_NODE).scaffold(await projectIn(dir, c.files), c.framework);
+      const run = c
+        .make(SUPPORTED_NODE)
+        .scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
       if (c.enforcement === "refuse") {
         await expect(run).rejects.toThrow(`needs Node >=98.0.0`);
@@ -319,7 +323,9 @@ export function describeNodeEngines(c: NodeEnginesCase): void {
       lookupAnswers(answer);
       const node = c.enforcement === "refuse" ? c.refused[0] : c.warned[0];
 
-      const run = c.make(node ?? "0.0.0").scaffold(await projectIn(dir, c.files), c.framework);
+      const run = c
+        .make(node ?? "0.0.0")
+        .scaffold(Folder.of(await projectIn(dir, c.files)), c.framework);
 
       if (c.enforcement === "refuse") {
         await expect(run).rejects.toThrow(`needs Node ${c.fallback}`);

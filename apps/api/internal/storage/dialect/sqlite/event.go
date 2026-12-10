@@ -90,7 +90,7 @@ ON CONFLICT(sink_id, project_id) DO UPDATE SET
 type eventStatements struct{ statement }
 
 func newEventStatements(client queryExecutor) eventStatements {
-	return eventStatements{statement: statement{client: client}}
+	return eventStatements{client: client}
 }
 
 // InsertEvent implements [service.EventStatements].
@@ -107,10 +107,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	payload := events.NormalizeJSON(event.Payload)
 	metadata := events.NormalizeJSON(event.Metadata)
 	createdNano := nowUnixNano()
-	waitNs := event.OccurredAtWait.Nanoseconds()
-	if waitNs < 0 {
-		waitNs = 0
-	}
+	waitNs := max(event.OccurredAtWait.Nanoseconds(), 0)
 	occurredNano := createdNano - waitNs
 
 	var occurredOut, createdOut int64

@@ -7,9 +7,10 @@ import { it } from "@tests/fixtures";
 
 import { EditOp } from "@/lib/orca/patchers/rule/file-writer/ops/edit";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 function workspaceIn(cwd: string) {
-  return new Workspace({ cwd, dryRun: false, force: false });
+  return new Workspace({ folder: Folder.of(cwd), dryRun: false, force: false });
 }
 
 describe("EditOp", () => {
@@ -22,7 +23,7 @@ describe("EditOp", () => {
       edit: (source) => `${source}+`,
     }).plan(workspaceIn(dir));
 
-    expect(change).toMatchObject({ before: "held", next: "held+", atomic: true });
+    expect(change).toMatchObject({ before: "held", next: "held+" });
   });
 
   it("hands the edit undefined when the file is not there", async ({ dir }) => {

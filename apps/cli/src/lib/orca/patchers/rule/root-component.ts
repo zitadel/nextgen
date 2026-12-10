@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { parseModule } from "magicast";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { tryCatch } from "@/lib/try-catch";
 import { PREFLIGHT_FORCE_NOTE } from "./base";
@@ -70,21 +70,21 @@ const TYPESCRIPT_FOR_JAVASCRIPT: Readonly<Record<string, ReadonlyArray<string>>>
  * from a package) all let setup go ahead as before.
  */
 export async function assertMountsRootComponent(
-  cwd: string,
+  folder: Folder,
   entry: string | undefined,
   root: RootMount,
 ): Promise<void> {
   if (entry === undefined) {
     return;
   }
-  const source = await Folder.of(cwd).readIfReadable(entry);
+  const source = await folder.readIfReadable(entry);
   if (source === undefined) {
     return;
   }
   const mounted = mountedSpecifiers(source, root);
   const foreign: string[] = [];
   for (const specifier of mounted) {
-    const file = await resolveLocalModule(cwd, entry, specifier, root.path);
+    const file = await resolveLocalModule(folder, entry, specifier, root.path);
     if (file === root.path) {
       return;
     }
@@ -121,8 +121,8 @@ export async function assertMountsRootComponent(
  * root: the entry that mounts the root component. `undefined` when there is
  * no `index.html` or it loads no local module.
  */
-export async function viteEntry(cwd: string): Promise<string | undefined> {
-  const html = await Folder.of(cwd).readIfReadable("index.html");
+export async function viteEntry(folder: Folder): Promise<string | undefined> {
+  const html = await folder.readIfReadable("index.html");
   if (html === undefined) {
     return undefined;
   }
@@ -175,9 +175,9 @@ function withoutComments(html: string): string {
  * root. Falls back to the Angular CLI's `src/main.ts` when the workspace does
  * not say, including when it holds several projects and names no default.
  */
-export async function angularEntry(cwd: string): Promise<string> {
+export async function angularEntry(folder: Folder): Promise<string> {
   const fallback = "src/main.ts";
-  const text = await Folder.of(cwd).readIfReadable("angular.json");
+  const text = await folder.readIfReadable("angular.json");
   if (text === undefined) {
     return fallback;
   }
@@ -344,7 +344,7 @@ function calleeName(callee: AstNode | undefined): string | undefined {
  * configure; any other alias stays unresolved.
  */
 async function resolveLocalModule(
-  cwd: string,
+  folder: Folder,
   importer: string,
   specifier: string,
   managed: string,
@@ -380,11 +380,9 @@ async function resolveLocalModule(
     }),
   ];
   for (const candidate of candidates) {
-    const found = await Folder.of(cwd)
-      .stat(candidate)
-      .catch(() => {
-        return undefined;
-      });
+    const found = await folder.stat(candidate).catch(() => {
+      return undefined;
+    });
     if (candidate === managed || found?.isFile === true) {
       return candidate;
     }

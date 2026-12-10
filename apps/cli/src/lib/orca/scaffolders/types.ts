@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 /**
  * Creates a brand-new project of a given framework in an (empty) directory.
  * The Orca orchestrator picks the first scaffolder whose {@link canScaffold}
@@ -11,8 +12,8 @@ export interface Scaffolder {
   readonly supportedFrameworks: ReadonlyArray<string>;
   /** Whether this scaffolder can produce the requested framework. */
   canScaffold(framework: string): boolean;
-  /** Create the project in `cwd`; the directory must already exist. */
-  scaffold(cwd: string, framework: string): Promise<void>;
+  /** Create the project in a folder; the directory must already exist. */
+  scaffold(folder: Folder, framework: string): Promise<void>;
   /**
    * A `package.json` script of the app this creates that writes files the
    * framework derives from its source, such as a route tree. Setup runs it once

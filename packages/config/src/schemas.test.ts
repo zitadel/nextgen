@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 import { getDefaultLoginFlow } from "./defaults.js";
 import {
   applicationConfigSchema,
+  authenticationPolicyFileSchema,
   brandingConfigSchema,
   declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
+  factorEnrollmentPolicyFileSchema,
   flowConfigSchema,
   oauthConfigSchema,
   policyConfigSchema,
@@ -559,10 +561,25 @@ describe("policyConfigSchema", () => {
     // No host named admits none, and no list admits any.
     expect(parses({ policy: "client_admission", config: { document_hosts: [] } })).toBe(true);
     expect(parses({ policy: "client_admission", config: {} })).toBe(true);
+    expect(parses({ policy: "authentication", config: { mfa_enabled: true } })).toBe(true);
+    expect(
+      parses({
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      }),
+    ).toBe(true);
   });
 
   it.each([
     ["another policy's setting", { policy: "sign_up", config: { min_length: 15 } }],
+    [
+      "an authentication setting the template lacks",
+      { policy: "authentication", config: { phishing_resistance_enabled: true } },
+    ],
+    [
+      "a first enrollment the template lacks",
+      { policy: "factor_enrollment", config: { first_enrollment: "admin" } },
+    ],
     [
       "a challenge the server cannot issue",
       { policy: "sign_up", config: { challenge: "turnstile" } },
@@ -599,6 +616,12 @@ describe("policyConfigSchema", () => {
     expect(policyConfigSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
       PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options),
     );
+  });
+
+  // The file schemas take their branch of the publish body by position.
+  it("exports each file schema under its own policy", () => {
+    expect(authenticationPolicyFileSchema.shape.policy.options).toEqual(["authentication"]);
+    expect(factorEnrollmentPolicyFileSchema.shape.policy.options).toEqual(["factor_enrollment"]);
   });
 
   it("ships the default sign-up policy as a valid file", () => {

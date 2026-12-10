@@ -35,7 +35,7 @@ describe("SvelteKitScaffolder", () => {
     });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new SvelteKitScaffolder(SUPPORTED_NODE).scaffold(cwd, "sveltekit");
+    await new SvelteKitScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "sveltekit");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");

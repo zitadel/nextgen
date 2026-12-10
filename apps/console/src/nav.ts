@@ -27,8 +27,11 @@ export type NavIcon = ComponentType<{
  * `events` is the list Events opens, in place of the project's (D30). No route
  * belongs to it: its rows are the views and filters of one screen, which the
  * events feature draws (`EventViewPicker`, `EventFilters`).
+ *
+ * `team` is the pages an open team lists (Overview, Users; Console ADR 0005
+ * §2). Their paths carry the team's id, which a row keeps from the URL.
  */
-export type NavView = "portal" | "account" | "settings" | "project-settings" | "events";
+export type NavView = "portal" | "account" | "settings" | "project-settings" | "events" | "team";
 
 export interface NavMeta {
   /** Sidebar label. */

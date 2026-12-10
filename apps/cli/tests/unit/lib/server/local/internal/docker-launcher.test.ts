@@ -68,7 +68,7 @@ describe("DockerLauncher", () => {
       "--env",
       `NEXTGEN_SERVER_DATA_DIR=${CONTAINER_DATA_DIR}`,
       "--env",
-      "NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8090",
+      "NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:8090",
       "--volume",
       "/tmp/app/.zitadel/local/container-passwd:/etc/passwd:ro",
       "--volume",
@@ -128,7 +128,7 @@ describe("DockerLauncher", () => {
       "GITHUB_CLIENT_SECRET",
       "NEXTGEN_SERVER_ADDRESS=:8080",
       `NEXTGEN_SERVER_DATA_DIR=${CONTAINER_DATA_DIR}`,
-      "NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8090",
+      "NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:8090",
     ]);
   });
 

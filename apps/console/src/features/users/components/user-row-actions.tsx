@@ -20,10 +20,16 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 export function UserRowActions({
   userId,
   name,
+  onAddToTeam,
   onDeleted,
 }: {
   userId: string;
   name: string;
+  /**
+   * Opens the screen's Add to team dialog for this user. The dialog is the
+   * teams feature's, which imports this one, so the screen owns it.
+   */
+  onAddToTeam: () => void;
   onDeleted: () => void | Promise<void>;
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -36,6 +42,7 @@ export function UserRowActions({
             View user
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onAddToTeam}>Add to team</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
           Delete user

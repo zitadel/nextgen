@@ -56,7 +56,7 @@ async function scaffolded(dir: string): Promise<string> {
     "src/app.tsx": "starter",
     "src/app.css": "starter",
   });
-  await new QwikScaffolder(SUPPORTED_NODE).scaffold(cwd, "qwik");
+  await new QwikScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "qwik");
   return cwd;
 }
 

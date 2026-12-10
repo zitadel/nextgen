@@ -1,8 +1,10 @@
+import { resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { Command, Flags, type Interfaces, ux } from "@oclif/core";
 import type { ReadonlyDeep } from "type-fest";
 
+import { Folder } from "@/lib/folder";
 import { byName, type ByName } from "@/lib/names";
 import { nonBlankString } from "./flags";
 import { inputFlag } from "./input";
@@ -182,6 +184,22 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
   /** The project directory this run is about: `--cwd`, else where it was run. */
   protected get cwd(): string {
     return this.meta.cwd;
+  }
+
+  /** The folder {@link cwd} names, made once and handed down so a path stays confined to it. */
+  private projectFolder: Folder | undefined;
+
+  /**
+   * The project folder this run is about, as a {@link Folder} every file access is confined to.
+   * It is built once per run from {@link cwd}.
+   *
+   * @returns The folder `--cwd` names, else where the command was run.
+   */
+  protected get folder(): Folder {
+    if (this.projectFolder === undefined || this.projectFolder.rootDir !== resolve(this.cwd)) {
+      this.projectFolder = Folder.of(this.cwd);
+    }
+    return this.projectFolder;
   }
 
   /** The process environment, read through the run so a test can stand it in. */

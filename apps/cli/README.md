@@ -3579,7 +3579,7 @@ USAGE
   $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--dry-run] [-f] [--telemetry] [--framework
     next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first] [--use-case
+    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first|password-passkey] [--use-case
     minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
     [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
 
@@ -3611,7 +3611,7 @@ FLAGS
                                      none. Without it, setup sets 15, the NIST minimum for password-only sign-in; change
                                      it in .zitadel/policies/ later.
       --preset=<option>              Sign-in preset for the scaffolded schema and login flow (default: password-first).
-                                     <options: password-first|passkey-first>
+                                     <options: password-first|passkey-first|password-passkey>
       --renderer=<option>            Renderer (default: react). Not yet available: web-component.
                                      <options: react>
       --skip-install                 Do not install dependencies after setup updates package.json.

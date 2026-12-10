@@ -57,6 +57,11 @@ func revokedReasons(t *testing.T, f signInFixture) []string {
 		}
 		var payload domain.AuthTokenRevokedPayload
 		require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+		// Session-token rotation on exchange writes an empty-reason revoke;
+		// these cases assert the grant-level reasons only.
+		if payload.Reason == "" {
+			continue
+		}
 		reasons = append(reasons, payload.Reason)
 	}
 	return reasons

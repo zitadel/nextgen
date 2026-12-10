@@ -63,6 +63,44 @@ a sign-in provider are not challenged: each needs an account at the provider.
 Users your backend creates through the API are never challenged: its
 credentials already name the caller.
 
+## The authentication and factor enrollment policies
+
+Two more policies set what a session has to prove and how a user enrolls an
+authentication method. You add the files yourself; `zitadel setup` writes
+neither. Zitadel accepts and deploys both, but does not evaluate them yet, so
+their settings change no sign-in and no enrollment.
+
+`authentication.json` is the authentication policy:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "policy": "authentication",
+  "config": { "mfa_enabled": true }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `mfa_enabled` | A session has to prove at least two different factor types. | `true` or `false` |
+
+`factor_enrollment.json` is the factor enrollment policy:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "policy": "factor_enrollment",
+  "config": { "first_enrollment": "none", "factor_enrollment_link_seconds": 86400 }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
+| `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
+
+`zitadel policy test` takes no test file for either policy yet.
+
 ## Publishing
 
 Edit the file, then run `zitadel deploy --dry-run` to see the change and
