@@ -46,7 +46,7 @@
 ### D93 · Home is a project; every project is a dialog away — 2026-12-10
 Amends D24, D42 and D44. Most self-hosted and hosted customers have one project, and for them the logo led to Projects, a list of one row, and the bar read `All projects / name` over every screen. Review also found the root's own sidebar, a single Projects row on Projects and on the profile, read as a second navigation.
 
-- The logo leads to the selected project's Overview. Arriving without a selection opens the only project, else the one opened last on this browser, else the first listed. Projects remains only for a person with no project, and as the step before a linked screen that needs one (D22).
+- The logo leads to the selected project's Overview. Arriving without a selection opens the only project; with several or none, the platform for someone who may act on it, since an operator acts on every customer's project and none is theirs to arrive in; else the one opened last on this browser, else the first listed. Projects remains only for a person with no project, and as the step before a linked screen that needs one (D22).
 - The bar is the project's pill alone. The root crumb before it is gone.
 - `All projects` in the pill's list opens a dialog over the screen: search, every project, Load more and New project.
 - Projects, the profile and Settings keep the selected project, and no sidebar has a Projects row.

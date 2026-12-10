@@ -268,8 +268,9 @@ the sidebar.
 
 > **Amendment (2026-12-10, design decision D93):** home, the logo, is the
 > selected project's Overview. `/` opened without a selection gets the only
-> project, else the one opened last on this browser, else the first listed
-> (`resolveLandingProjectScope`); only a person with none lands on Projects.
+> project; else the platform project for someone who may act on it
+> (`readPlatformAccess`); else the one opened last on this browser, else the
+> first listed (`resolveLandingProjectScope`); only a person with none lands on Projects.
 > The root's screens no longer hold the root: Projects, `/account` and
 > `/settings` keep the selection, so the `_authed` guard sets nothing on
 > them, and Projects keeps the list it was opened from. The bar has no root crumb. The pill's

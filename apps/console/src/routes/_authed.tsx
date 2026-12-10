@@ -37,7 +37,8 @@ import {
  * — several projects to choose from — an unscoped screen renders as it is, and
  * one declaring `staticData.scope: "project"` goes to Projects, carrying the
  * requested location in `?next=` so choosing a project ends there. The landing,
- * `/`, asks nothing: it opens in the project the person was in last.
+ * `/`, asks nothing: it opens in the project the person was in last, or on
+ * the platform for someone who may act on it.
  *
  * The layout also renders the `AppShell` (moved here from `__root` so the
  * login screen stays shell-less) and feeds it the signed-in identity from the
@@ -85,11 +86,13 @@ export const Route = createFileRoute("/_authed")({
         // the person was in last, or their first (D93). Projects is left for
         // the person who has none to open.
         if (withoutTrailingSlash(leaf.fullPath) === "/") {
-          // Someone with no project of their own who may act on the platform
-          // lands on the root's.
+          // Someone who may act on the platform and has several projects, or
+          // none, lands on the root's: an operator acts on every customer's
+          // project, and none of those is theirs to arrive in. With one
+          // project they got it above, as a self-hoster expects.
           const landing =
-            (await resolveLandingProjectScope(session.user_id ?? undefined)) ??
-            (await readPlatformAccess().catch(() => undefined));
+            (await readPlatformAccess().catch(() => undefined)) ??
+            (await resolveLandingProjectScope(session.user_id ?? undefined));
           throw redirect(
             landing
               ? { to: "/", search: { project: landing }, replace: true }

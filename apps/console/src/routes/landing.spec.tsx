@@ -90,6 +90,47 @@ describe("landing routes", () => {
     expect(router.state.resolvedLocation?.pathname).toBe("/");
   });
 
+  it("lands on the platform for someone who may act on it and has several projects", async () => {
+    // An operator acts on every customer's project; the root is theirs (D93).
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    server.use(
+      http.get("http://localhost/api/v1/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
+      ),
+      ...overviewReads([]),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
+    expect(await screen.findByRole("navigation", { name: "Account" })).toBeInTheDocument();
+  });
+
+  it("lands in the only project even for someone who may act on the platform", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    server.use(
+      http.get("http://localhost/api/v1/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
+      ),
+      ...overviewReads([]),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+  });
+
   it("lands in the project the person opened last", async () => {
     localStorage.setItem(
       "zitadel.console.recent-projects:user_test",
