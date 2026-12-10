@@ -142,7 +142,8 @@ type accessTokenClaims struct {
 	Scope     string           `json:"scope"`
 	SessionID string           `json:"sid"`
 	GrantID   string           `json:"grant_id"`
-	// DelegationID and Actor are set on a token a token exchange issued.
+	// DelegationID is set on a token issued under a delegation: a token
+	// exchange (with Actor), an identity assertion grant or a consent.
 	DelegationID string        `json:"delegation_id"`
 	Actor        *domain.Actor `json:"act"`
 }
