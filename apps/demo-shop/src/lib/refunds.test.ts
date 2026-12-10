@@ -45,18 +45,18 @@ describe("store", () => {
 
   it("refunds once", () => {
     listOrders("user_1");
-    expect(refund("user_1", "ord_1", "me").amount).toBe(120);
+    expect(refund("user_1", "ord_1", "me", "receipt").amount).toBe(120);
     expect(getOrder("user_1", "ord_1")?.status).toBe("refunded");
-    expect(() => refund("user_1", "ord_1", "me")).toThrow(RefundError);
-    expect(() => refund("user_1", "ord_9", "me")).toThrow(RefundError);
+    expect(() => refund("user_1", "ord_1", "me", "receipt")).toThrow(RefundError);
+    expect(() => refund("user_1", "ord_9", "me", "receipt")).toThrow(RefundError);
   });
 
   it("gives refunds ids that a fresh process does not repeat", () => {
     listOrders("user_1");
-    const first = refund("user_1", "ord_1", "me").id;
+    const first = refund("user_1", "ord_1", "me", "receipt").id;
     resetStore();
     listOrders("user_1");
-    const second = refund("user_1", "ord_2", "me").id;
+    const second = refund("user_1", "ord_2", "me", "receipt").id;
     expect(first).toMatch(/^re_[0-9a-f]{16}$/);
     expect(second).not.toBe(first);
   });
@@ -70,7 +70,12 @@ describe("refundOrder", () => {
       receipt: "receipt.dec_1",
     });
     const done = await refundOrder(zitadel, delegated, "ord_1");
-    expect(done).toMatchObject({ orderId: "ord_1", amount: 120, by: "client_agent for user_1" });
+    expect(done).toMatchObject({
+      orderId: "ord_1",
+      amount: 120,
+      by: "client_agent for user_1",
+      receipt: "receipt.dec_1",
+    });
     expect(JSON.parse(calls()[0]?.body ?? "")).toMatchObject({
       api: RESOURCE,
       action: "refund.create",
