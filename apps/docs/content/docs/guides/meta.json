@@ -4,6 +4,7 @@
     "---Build with an agent---",
     "connect-an-agent",
     "login-config",
+    "protect-an-api",
     "investigate-with-events",
     "destinations-and-undo",
     "---Your app---",
