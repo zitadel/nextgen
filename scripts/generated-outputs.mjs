@@ -43,6 +43,7 @@ export const GENERATED_GLOBS = [
   "packages/go/login/locales/*.json",
   "packages/go/login/assets/tokens.css",
   "packages/go/login/assets/passkey-standalone.mjs",
+  "packages/go/login/assets/signup-pow-standalone.mjs",
 ];
 
 /**

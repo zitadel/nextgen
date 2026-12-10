@@ -1,6 +1,7 @@
 package view
 
 import (
+	"encoding/json"
 	"strings"
 
 	"go.zitadel.com/zitadel/v5/api"
@@ -57,6 +58,9 @@ templ Step(step api.FlowStep, t Texts, action string) {
 		if c, ok := step.Challenge.Get(); ok {
 			@passkey(c, t)
 		}
+		if name, c, ok := signupGate(step); ok {
+			@signupPow(name, c)
+		}
 	</form>
 	// A step's sign-in providers are deliberately not rendered. The redirect
 	// to the provider works, but the provider sends the browser back to a
@@ -109,5 +113,50 @@ templ passkey(c api.FlowStepChallenge, t Texts) {
 // options attribute takes; templ escapes it like any attribute value.
 func challengeOptions(c api.FlowStepChallenge) string {
 	raw, _ := c.Options.Value.MarshalJSON()
+	return string(raw)
+}
+
+// signupPow hands the sign-up gate's puzzle to the browser, which answers it
+// into the hidden field the driver routes to `gate_proofs`. The cost belongs
+// to whoever is signing up, which is the whole point of the gate: a login
+// that answered it on the server would spend its own CPU per attempt.
+templ signupPow(gate string, c api.PowChallenge) {
+	<div
+		data-signup-pow={ powChallenge(c) }
+		data-signup-pow-field={ gateProofField + gate }
+		hidden
+	></div>
+	<input type="hidden" name={ gateProofField + gate }/>
+	<script type="module" src="signup-pow.js"></script>
+}
+
+// gateProofField prefixes the form value carrying a gate's proof. It repeats
+// login.GateProofField, which the view package cannot import: the login
+// package imports this one.
+const gateProofField = "gate_proof."
+
+// signupGate is the step's proof-of-work gate and the name it answers to, if
+// it carries a puzzle. A gate the step only announces has none: the puzzle
+// comes with a step read.
+func signupGate(step api.FlowStep) (string, api.PowChallenge, bool) {
+	for name, gate := range step.Gates {
+		if c, ok := gate.Challenge.Get(); ok {
+			return name, c, true
+		}
+	}
+	return "", api.PowChallenge{}, false
+}
+
+// powChallenge is the puzzle as the JSON the browser solver takes; templ
+// escapes it like any attribute value.
+func powChallenge(c api.PowChallenge) string {
+	raw, _ := json.Marshal(map[string]any{
+		"protocol":     c.Protocol,
+		"challenge_id": c.ChallengeID,
+		"profile_id":   c.ProfileID,
+		"salt":         c.Salt,
+		"nonce":        c.Nonce,
+		"key_prefix":   c.KeyPrefix,
+	})
 	return string(raw)
 }

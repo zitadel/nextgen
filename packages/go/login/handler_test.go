@@ -409,3 +409,48 @@ func TestHandlerPasskey(t *testing.T) {
 	assert.Equal(t, want, api.submits[1]["challenge_response"])
 	assert.Equal(t, map[string]any{}, api.submits[1]["fields"], "the proof is not a field")
 }
+
+func TestHandlerSignupPowScript(t *testing.T) {
+	api := newFakeAPI(t)
+	app := newApp(t, testConfig(api.URL))
+
+	// The bundle comes first: the glue calls the solver it leaves on the
+	// window, the reverse of passkey.js, where the glue has to listen first.
+	res, js := app.get("/login/signup-pow.js")
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Equal(t, "text/javascript; charset=utf-8", res.Header.Get("Content-Type"))
+	assert.Equal(t, "no-cache", res.Header.Get("Cache-Control"))
+	assert.Less(t, strings.Index(js, "zitadelSolveSignupPow ="), strings.Index(js, "data-signup-pow"),
+		"the solver is defined before the glue calls it")
+	assert.NotContains(t, js, "liquidjs", "the solver alone, not the widget")
+	assert.NotContains(t, js, "customElements.define", "and no atoms")
+
+	// Its own ETag, not the passkey script's.
+	_, passkeyJS := app.get("/login/passkey.js")
+	assert.NotEqual(t, passkeyJS, js)
+	req, err := http.NewRequest(http.MethodGet, app.URL+"/login/signup-pow.js", nil)
+	require.NoError(t, err)
+	req.Header.Set("If-None-Match", res.Header.Get("ETag"))
+	res, err = app.client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+	assert.Equal(t, http.StatusNotModified, res.StatusCode)
+}
+
+func TestHandlerForwardsGateProof(t *testing.T) {
+	api := newFakeAPI(t)
+	app := newApp(t, testConfig(api.URL))
+	app.get("/login/")
+
+	app.post("/login/?flow=flow_1", url.Values{
+		"action":                {"submit"},
+		"email":                 {"a@example.com"},
+		"gate_proof.signup_pow": {`{"protocol":"zitadel_pow_poc_v1"}`},
+	})
+
+	body := api.submits[len(api.submits)-1]
+	assert.Equal(t, map[string]any{"signup_pow": `{"protocol":"zitadel_pow_poc_v1"}`}, body["gate_proofs"],
+		"the browser's answer reaches the API as a gate proof")
+	fields, _ := body["fields"].(map[string]any)
+	assert.NotContains(t, fields, "gate_proof.signup_pow", "and not as a field as well")
+}

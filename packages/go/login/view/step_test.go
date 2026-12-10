@@ -188,3 +188,42 @@ func TestStepChallenge(t *testing.T) {
 	html = render(t, challenge(api.FlowStepChallengeMethodPasskey, `{"user":{"id":"u_1"}}`))
 	assert.Contains(t, html, `<zl-passkey ceremony="register" method="passkey_register" challenge-id="ch_1" options="{&#34;user&#34;:{&#34;id&#34;:&#34;u_1&#34;}}"`)
 }
+
+func TestStepSignupGate(t *testing.T) {
+	challenge := api.PowChallenge{
+		Protocol: "zitadel_pow_poc_v1", ChallengeID: "chl_1",
+		ProfileID: "pbkdf2_sha256_5000_l1", Salt: "0011", Nonce: "aabb", KeyPrefix: "ffee",
+	}
+
+	t.Run("a gate carrying a puzzle gives the browser what it needs", func(t *testing.T) {
+		html := render(t, api.FlowStep{
+			Name: "register-password",
+			Gates: api.FlowStepGates{"signup_pow": {
+				Kind: "captcha", Provider: "zitadel_pow",
+				Challenge: api.NewOptPowChallenge(challenge),
+			}},
+		})
+		assert.Contains(t, html, `data-signup-pow-field="gate_proof.signup_pow"`)
+		assert.Contains(t, html, `name="gate_proof.signup_pow"`, "the field the driver routes to gate_proofs")
+		assert.Contains(t, html, `src="signup-pow.js"`)
+		// The puzzle is an attribute value, so templ escapes it.
+		assert.Contains(t, html, "&#34;challenge_id&#34;:&#34;chl_1&#34;")
+		assert.NotContains(t, html, `"challenge_id":"chl_1"`, "unescaped JSON would break out of the attribute")
+	})
+
+	t.Run("a gate that only announces itself asks the browser for nothing", func(t *testing.T) {
+		html := render(t, api.FlowStep{
+			Name:  "register-password",
+			Gates: api.FlowStepGates{"signup_pow": {Kind: "captcha", Provider: "zitadel_pow"}},
+		})
+		assert.NotContains(t, html, "data-signup-pow", "no puzzle until a step read issues one")
+		assert.NotContains(t, html, "signup-pow.js")
+		assert.NotContains(t, html, "gate_proof.")
+	})
+
+	t.Run("no gate, nothing", func(t *testing.T) {
+		html := render(t, api.FlowStep{Name: "password"})
+		assert.NotContains(t, html, "signup-pow")
+		assert.NotContains(t, html, "gate_proof.")
+	})
+}
