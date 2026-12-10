@@ -20,12 +20,14 @@
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The drift tests also read the events catalog and the configuration
-    // guide's metrics table, and the proof-of-work tests its vectors.
+    // The drift tests also read the events catalog, the configuration
+    // guide's metrics table and the SDKs' skills, and the proof-of-work tests
+    // its vectors.
     "go-tests": {
       "inputs": [
         "$TURBO_ROOT$/apps/api/**/*_test.go",
         "$TURBO_ROOT$/apps/api/**/testdata/**",
+        "$TURBO_ROOT$/packages/sdk-*/skills/**",
         "$TURBO_ROOT$/docs/design/api/events-catalog.md",
         "$TURBO_ROOT$/docs/quick-start/configuration.md",
         "$TURBO_ROOT$/docs/design/flowengine/testdata/pow-v1-vectors.json",

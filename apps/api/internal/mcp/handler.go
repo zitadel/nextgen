@@ -646,6 +646,7 @@ const instructions = "Each tool is one operation of the Zitadel API, called with
 	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
 	"Signed in as a person, start with getMyUser, which says who they are, then listMyProjects, the projects they can act on, to learn where their work is. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
+	"To add sign-in to an app, read the skill for its framework, skill://zitadel-sdk-<framework>/SKILL.md, such as skill://zitadel-sdk-next/SKILL.md. " +
 	"You are shown the tools this credential's scopes allow. " +
 	"Confirm with the user before calling a tool that creates, changes or deletes. A tool that deletes, revokes, rolls back, deploys or replaces a password asks the user itself where its description says so, and is then refused when it cannot; one that creates a credential asks where it can. " +
 	"A tool that returns a resource, or a page of them, and no credential, takes fields: dot-paths such as [\"occurred_at\", \"payload.operation_id\"] that each resource is cut to, nested as it was; a page keeps what it says beside its list, such as next_page_token. Name them to keep a large result small. " +
