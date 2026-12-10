@@ -307,7 +307,6 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     if (failed.length > 0) {
       throw new Error(`importUsers failed for ${failed.length} users: ${JSON.stringify(failed)}`);
     }
-
   },
 
   /** One of Shop's users signs in to Shop through Zitadel with the password they had in Shop. */
