@@ -253,19 +253,22 @@ export const de: Locale = {
   "error.passkey_invalid":
     "Dieser Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.",
 
-  // --- Steps of the email flows the login config skill teaches ---
+  // --- Email verification and password recovery (default login flow) ---
   "verify.title": "Bestätige deine E-Mail-Adresse",
   "verify.description": "Wir haben dir einen Code an deine E-Mail-Adresse geschickt.",
   "verify.action.verify": "Bestätigen",
   "forgot.title": "Passwort zurücksetzen",
   "forgot.description":
     "Gib deine E-Mail-Adresse ein. Gehört sie zu einem Konto, schicken wir dir einen Code.",
+  "forgot.field.email": "E-Mail",
   "forgot.action.send": "Code senden",
+  "forgot.action.sign_in.link": "Zurück zur Anmeldung",
   "totp.title": "Code aus der Authenticator-App",
   "totp.description": "Öffne deine Authenticator-App und gib den angezeigten Code ein.",
   "totp.action.check": "Bestätigen",
   "new_password.title": "Neues Passwort wählen",
   "new_password.description": "Sobald es gespeichert ist, bist du angemeldet.",
+  "new_password.field.password": "Neues Passwort",
   "new_password.action.submit": "Passwort speichern",
 
   // --- One-time codes (email_code, totp) ---

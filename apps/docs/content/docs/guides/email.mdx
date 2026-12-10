@@ -3,7 +3,7 @@ title: Send email to your users
 description: Mail verification codes, password reset codes and invitation links through Resend or SMTP, and read them in the dev inbox while you build.
 ---
 
-Zitadel sends three kinds of email: a code that verifies an address at sign-up, a code that resets a forgotten password, and the link of an invitation. Until your project has its own email provider, nothing leaves Zitadel. Every message lands in the project's dev inbox instead, so you can test each flow without a mailbox.
+Zitadel sends three kinds of email: a code that verifies an address at sign-up, a code that resets a forgotten password, and the link of an invitation. A new project's login does the first two out of the box. Until your project has its own email provider, nothing leaves Zitadel. Every message lands in the project's dev inbox instead, so you can test each flow without a mailbox.
 
 ## Before you start
 
@@ -71,7 +71,7 @@ The change is live when the call returns. From then on, every message writes an 
 
 ## Verify an address at sign-up
 
-Add a step after the sign-up step, with one action of kind `email_code`, and route the sign-up step to it. Ask the agent to "verify the email after sign-up"; it changes the flow with `applyLoginConfig`:
+A new project's login verifies the address after the sign-up's password, with this `verify` step. To add it to a flow of your own, add a step after the sign-up step, with one action of kind `email_code`, and route the sign-up step to it. Ask the agent to "verify the email after sign-up"; it changes the flow with `applyLoginConfig`:
 
 ```json
 {
@@ -92,6 +92,8 @@ The code is mailed as the flow enters the step. It has 6 digits, lasts 10 minute
 ## Let users reset a forgotten password
 
 A flow with the `recovery` purpose resets a password. The user proves they hold the mailbox of their verified email. If they have an authenticator app, they also enter its code. Then they choose a new password and are signed in.
+
+A new project's login has these steps already: "Forgot password?" on the password step switches to them, and "Back to sign in" returns. The rest of this section is for a flow of your own.
 
 ```mermaid
 flowchart TD
@@ -141,7 +143,7 @@ Ask the agent to "add a forgot-password flow". It applies a flow like this one w
 }
 ```
 
-Link to it from your sign-in page as "Forgot password?", starting the flow with `purpose: "recovery"`.
+Link to it from your sign-in page as "Forgot password?", starting the flow with `purpose: "recovery"`. Or, as the default login does, put the recovery steps in the sign-in flow and give the password step an action named `recover` of kind `navigate`, with the transition `"recover": { "purpose": "recovery" }`. The login component shows an action named `recover` as the "Forgot password?" link on the password field.
 
 The login component ships titles, descriptions and buttons in English, German and Italian for the step names on this page: `verify`, `forgot`, `totp` and `new_password`, with their actions. A step with another name shows its raw keys, such as `forgot-password.title`, until you [label it](/docs/guides/customize-copy#label-a-step-you-add). On a code step, the button of the action that sent the code reads "Verify", and Enter in the code box presses it.
 

@@ -9,7 +9,13 @@ test("a fresh identity registers through the real flow", async ({ page, seed, zi
   const who = seed.identity();
 
   await page.goto("/login");
-  await registerWithPassword(page, { email: who.email, password: who.password });
+  // The default flow verifies the address; the seeded project sends no
+  // mail, so the code is in its dev inbox.
+  await registerWithPassword(page, {
+    email: who.email,
+    password: who.password,
+    verificationCode: () => zitadel.devInboxCode(who.email, { template: "email_verification" }),
+  });
 
   await page.waitForURL(/\/admin(?:[/?#]|$)/, { timeout: 30_000 });
 

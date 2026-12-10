@@ -80,7 +80,7 @@ export const landing: SignupAttribution | undefined =
 
 /**
  * The platform flow's steps whose submit creates the user: those
- * `packages/config/defaults/default-login.json` gives `on_success:
+ * `packages/config/defaults/platform-login.json` gives `on_success:
  * create_user`, which `attribution.spec.ts` checks. The add-on cannot read the
  * file itself, since `@zitadel/config/defaults` reads it with `node:fs`.
  */

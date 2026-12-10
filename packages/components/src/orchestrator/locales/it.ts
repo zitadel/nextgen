@@ -248,18 +248,21 @@ export const it: Locale = {
   "error.passkey_failed": "Qualcosa è andato storto. Riprova.",
   "error.passkey_invalid": "Non è stato possibile verificare questa passkey. Riprova.",
 
-  // --- Steps of the email flows the login config skill teaches ---
+  // --- Email verification and password recovery (default login flow) ---
   "verify.title": "Verifica la tua email",
   "verify.description": "Abbiamo inviato un codice al tuo indirizzo email.",
   "verify.action.verify": "Verifica",
   "forgot.title": "Reimposta la password",
   "forgot.description": "Inserisci la tua email. Se appartiene a un account, ti inviamo un codice.",
+  "forgot.field.email": "Email",
   "forgot.action.send": "Invia codice",
+  "forgot.action.sign_in.link": "Torna all'accesso",
   "totp.title": "Codice dell'app di autenticazione",
   "totp.description": "Apri la tua app di autenticazione e inserisci il codice che mostra.",
   "totp.action.check": "Verifica",
   "new_password.title": "Scegli una nuova password",
   "new_password.description": "Una volta salvata, hai effettuato l'accesso.",
+  "new_password.field.password": "Nuova password",
   "new_password.action.submit": "Salva password",
 
   // --- One-time codes (email_code, totp) ---

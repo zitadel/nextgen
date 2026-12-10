@@ -55,7 +55,11 @@ Ask for a field at sign-up: add the property to the schema, and its name to `fie
 
 Sign in with a passkey first: enable `passkey` in the schema's `x-auth-methods`, give the login step a `passkey` action, and the register step a `passkey_register` action.
 
-No sign-up: drop `register` from the flow's `purposes`, and the register action and steps. The project's users are then only those you create with `createUser`.
+No sign-up: drop `register` from the flow's `purposes`, and the register action and steps (`register`, `register-password` and the `verify` step after it). The project's users are then only those you create with `createUser`.
+
+No password reset: drop `recovery` from the flow's `purposes`, the password step's `recover` action and transition, and the steps `forgot`, `totp` and `new_password`.
+
+A new project's flow verifies a new user's email after sign-up and lets a user reset a forgotten password. Both send a code, which lands in the dev inbox until the project has an email provider. See [Send email to your users](/docs/guides/email).
 
 Sign in with Google or a company's identity provider: register a web app with the provider whose redirect URI is `<app origin>/__nextgen/idp/<slug>/callback`, store its client ID and secret with `setVariables`, then in one apply add the connection under `idps`, enable `sso` with the provider in the schema, and offer it on the flow's sign-in steps.
 

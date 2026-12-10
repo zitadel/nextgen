@@ -18,6 +18,17 @@ func DefaultLoginFlowDefinitions(serverURL string, projectID string) ([]*domain.
 	return []*domain.FlowDefinition{definition}, nil
 }
 
+// PlatformLoginFlowDefinitions is the platform project's login flow: the
+// default one without email verification and password recovery, which the
+// platform project, having no mail provider, could not deliver.
+func PlatformLoginFlowDefinitions(serverURL string, projectID string) ([]*domain.FlowDefinition, error) {
+	definition, err := fromDocument(configdefaults.PlatformLoginFlowDefinition(), serverURL, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return []*domain.FlowDefinition{definition}, nil
+}
+
 // fromDocument decodes a flow definition file as the login config carries
 // it, then maps it to the domain as the API handler does.
 func fromDocument(document []byte, serverURL string, projectID string) (*domain.FlowDefinition, error) {

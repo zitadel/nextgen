@@ -58,6 +58,14 @@ export interface RegistrationDetails {
 
 export interface PasswordRegistrationDetails extends RegistrationDetails {
   password: string;
+  /**
+   * The flow verifies the address after the password, as the default flow
+   * does: called once the code box shows, it answers the code that was
+   * mailed. An unclaimed project, or one without an email provider, keeps
+   * the mail in its dev inbox, where `listDevMessages` reads it. Leave it
+   * out for a flow without that step.
+   */
+  verificationCode?: () => Promise<string>;
 }
 
 /**
@@ -204,11 +212,12 @@ export async function loginWithPasskey(
  * submit the password. Ends when the final submit is clicked — assert your
  * app's signed-in surface afterwards. Flows that route through steps the
  * default flow does not (e.g. a passkey upsell) need caller-side handling
- * after this returns.
+ * after this returns; the default flow's email verification is handled when
+ * `verificationCode` is given.
  */
 export async function registerWithPassword(
   page: Page,
-  { email, password, profile }: PasswordRegistrationDetails,
+  { email, password, profile, verificationCode }: PasswordRegistrationDetails,
 ): Promise<void> {
   await advanceToRegistration(page, email, profile);
   // Continue with password unless this flow renders the password field on
@@ -219,6 +228,27 @@ export async function registerWithPassword(
   }
   await password_.fill(password);
   await flowAction(page, "submit").click();
+  if (verificationCode) {
+    // The code is mailed as the flow enters the step, so ask for it only
+    // once the box shows.
+    await codeInput(page).waitFor();
+    await enterCode(page, await verificationCode());
+  }
+}
+
+/**
+ * Answer a one-time code step (`email_code` or `totp`): type the code into
+ * the widget's code box and submit it with the action it belongs to, which
+ * the box names.
+ */
+export async function enterCode(page: Page, code: string): Promise<void> {
+  const input = codeInput(page);
+  await input.fill(code);
+  await input.press("Enter");
+}
+
+function codeInput(page: Page): Locator {
+  return page.getByTestId("zitadel-code-code");
 }
 
 /**

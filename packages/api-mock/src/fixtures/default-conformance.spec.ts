@@ -24,10 +24,14 @@ import defaultLogin from "@zitadel/config/defaults/default-login.json";
 import { describe, expect, it } from "vitest";
 
 import {
+  forgotStep,
   identifierStep,
+  newPasswordStep,
   passwordStep,
   registerPasswordStep,
   registerStep,
+  totpStep,
+  verifyStep,
   type StepFixtureInput,
 } from "./login.js";
 
@@ -48,6 +52,10 @@ const FIXTURES = {
   password: passwordStep,
   register: registerStep,
   "register-password": registerPasswordStep,
+  verify: verifyStep,
+  forgot: forgotStep,
+  totp: totpStep,
+  new_password: newPasswordStep,
 } as const;
 
 /** ADR 022: the engine injects `back` on steps with a predecessor. */
@@ -55,13 +63,10 @@ const ENGINE_INJECTED = new Set(["back"]);
 
 /**
  * Intentional mock-only extras, by step. Keep this list small and
- * documented:
- * - `identifier.recover`: the default flow defines no recovery step yet;
- *   the mock keeps the screen reachable for Storybook and tests.
+ * documented. None today: every fixture serves exactly the default's
+ * actions.
  */
-const MOCK_ONLY: Record<string, readonly string[]> = {
-  identifier: ["recover"],
-};
+const MOCK_ONLY: Record<string, readonly string[]> = {};
 
 const defaultFlow = defaultLogin as unknown as { steps: FlowStepShape[] };
 
@@ -96,5 +101,12 @@ describe("fixture action surface vs default-login.json", () => {
         ).not.toContain(extra);
       }
     }
+  });
+});
+
+describe("fixture coverage of default-login.json", () => {
+  it("has a fixture for every step the default flow renders", () => {
+    const rendered = defaultFlow.steps.map((s) => s.name).filter((name) => name !== "done");
+    expect(Object.keys(FIXTURES).sort()).toEqual([...rendered].sort());
   });
 });

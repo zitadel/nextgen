@@ -146,6 +146,21 @@ export interface ConnectedZitadel {
    * `sessionToken` directly. Password flows only.
    */
   seedSession(input?: SeedSessionInput): Promise<MintedSession>;
+  /**
+   * The newest one-time code the project's dev inbox holds for `to`: the
+   * code a sign-up's verification or a password reset mailed. The project
+   * this kit bootstraps sends no real mail, so its codes land there. Waits up
+   * to `timeoutMs` (default 10 s) for the message to arrive.
+   */
+  devInboxCode(to: string, options?: DevInboxCodeOptions): Promise<string>;
+}
+
+export interface DevInboxCodeOptions {
+  /** Only a message of this template; any template with a code otherwise. */
+  template?: "email_verification" | "password_reset";
+  /** Messages created before this are ignored, e.g. one a test already used. */
+  after?: Date;
+  timeoutMs?: number;
 }
 
 export interface LocalZitadelRuntime {

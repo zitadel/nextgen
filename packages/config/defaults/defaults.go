@@ -19,6 +19,9 @@ var defaultHumanUserSchema []byte
 //go:embed default-login.json
 var defaultLoginFlowDefinition []byte
 
+//go:embed platform-login.json
+var platformLoginFlowDefinition []byte
+
 //go:embed default-password-policy.json
 var defaultPasswordPolicy []byte
 
@@ -33,6 +36,15 @@ func DefaultHumanUserSchema() []byte {
 // DefaultLoginFlowDefinition returns a copy of the default login flow template.
 func DefaultLoginFlowDefinition() []byte {
 	return append([]byte(nil), defaultLoginFlowDefinition...)
+}
+
+// PlatformLoginFlowDefinition returns a copy of the platform project's login
+// flow: the default sign-in and sign-up without email verification or
+// password recovery. The platform project has no mail provider, so a code
+// would land in the dev inbox, where nobody signing up to the cloud can read
+// it.
+func PlatformLoginFlowDefinition() []byte {
+	return append([]byte(nil), platformLoginFlowDefinition...)
 }
 
 // DefaultPasswordPolicy returns a copy of the recommended password policy:

@@ -18,20 +18,31 @@
  *   idle --START(login)----> identifier (email only)
  *                                       --SUBMIT(submit)--> password
  *                                       --SUBMIT(submit, user_not_found)--> register
- *                                       --SUBMIT(recover)--> recover --SUBMIT--> identifier
  *                                       --SUBMIT(register)--> register
  *                                       --SUBMIT(passkey)--> passkey-login
  *                                       --SUBMIT(sso)-----> sso-redirect
  *                            password   --SUBMIT(submit)--> done
+ *                                       --SUBMIT(recover)--> forgot (purpose recovery)
  *                                       --SUBMIT(back)----> the step that handed off to it
  *                                       --SUBMIT(passkey)--> passkey-login
  *                                       --SUBMIT(sso)-----> sso-redirect
- *      \--START(register)--> register --SUBMIT--> register-password --SUBMIT--> done
+ *      \--START(register)--> register --SUBMIT--> register-password --SUBMIT--> verify
+ *                            verify  --SUBMIT(verify, with code)--> done
+ *                                    --SUBMIT(verify, no code)----> verify (a new code)
  *                                     --SUBMIT(submit | passkey_register, user_already_exists)--> password
  *                                     --SUBMIT(sign_in)--> identifier
  *                                     --SUBMIT(sso)-----> sso-redirect
  *                                     --SUBMIT(passkey_register)--> register, carrying
  *                                         the ceremony --SUBMIT(attested)--> done
+ *
+ *   START(recovery) or password.recover --> forgot
+ *                            forgot  --SUBMIT(send, no code)--> forgot, carrying the code
+ *                                    --SUBMIT(send, with code)--> new_password
+ *                                    --SUBMIT(send, with code, totp_required)--> totp
+ *                                    --SUBMIT(sign_in)--> identifier
+ *                                    --SUBMIT(back)--> password
+ *                            totp    --SUBMIT(check, with code)--> new_password
+ *                      new_password  --SUBMIT(submit)--> done
  *
  *   The `user_*` outcomes are the email lookup the handlers make when
  *   `setupMockHandlers({ accounts })` opts in; without it no submit carries one.
@@ -62,7 +73,10 @@ export type FlowStepName =
   | "register"
   | "register-password"
   | "password"
-  | "recover"
+  | "verify"
+  | "forgot"
+  | "totp"
+  | "new_password"
   | "passkey-upsell"
   | "passkey-setup"
   | "passkey-login"
@@ -113,6 +127,8 @@ export type FlowMachineContext = {
    * attestation that answers it creates the user.
    */
   passkeyRegistration: boolean;
+  /** `forgot` has mailed its code: the step comes back carrying the challenge. */
+  codeSent: boolean;
   /**
    * Where the flow stands with the consent step the engine puts before its
    * answer to an OAuth client that is not the project's own: `pending` until
@@ -134,7 +150,7 @@ export type FlowMachineEvent =
       action: string;
       fields: Record<string, string>;
       sso_provider_id?: string | null;
-      outcome?: "user_not_found" | "user_already_exists";
+      outcome?: "user_not_found" | "user_already_exists" | "totp_required";
       /** The submit answers the step's ceremony (`challenge_response`). */
       attested?: boolean;
     }
@@ -157,6 +173,7 @@ const initialContext = {
   ssoOrigin: null,
   passwordFrom: "identifier",
   passkeyRegistration: false,
+  codeSent: false,
   consent: "none",
 } satisfies FlowMachineContext;
 
@@ -277,6 +294,11 @@ export const flowMachine = createMachine({
             actions: [setPurpose, rotateToken],
           },
           {
+            guard: ({ event }) => event.purpose === "recovery",
+            target: "forgot",
+            actions: [setPurpose, rotateToken],
+          },
+          {
             target: "identifier",
             actions: [setPurpose, rotateToken],
           },
@@ -298,11 +320,6 @@ export const flowMachine = createMachine({
           {
             guard: ({ event }) => event.action === "passkey",
             target: "passkey-login",
-            actions: [captureFields, rotateToken],
-          },
-          {
-            guard: ({ event }) => event.action === "recover",
-            target: "recover",
             actions: [captureFields, rotateToken],
           },
           {
@@ -367,13 +384,88 @@ export const flowMachine = createMachine({
             target: "register",
             actions: [rotateToken],
           },
-          { target: "done", actions: [captureFields, rotateToken] },
+          // The submit creates the user, then the address is verified.
+          { target: "verify", actions: [captureFields, rotateToken] },
         ],
       },
     },
-    recover: {
+    verify: {
       on: {
-        SUBMIT: { target: "identifier", actions: [rotateToken] },
+        SUBMIT: [
+          {
+            guard: ({ event }) => event.action === "verify" && event.attested === true,
+            target: "done",
+            actions: [rotateToken],
+          },
+          // Without a code the action asks for a new one.
+          { actions: [rotateToken] },
+        ],
+      },
+    },
+    forgot: {
+      // Leaving the step drops the code it mailed, as the engine drops a pending one.
+      exit: assign({ codeSent: false }),
+      on: {
+        SUBMIT: [
+          {
+            guard: ({ event }) => event.action === "sign_in",
+            target: "identifier",
+            actions: [changePurpose("login"), rotateToken],
+          },
+          {
+            guard: ({ event }) => event.action === "back",
+            target: "password",
+            actions: [changePurpose("login"), rotateToken],
+          },
+          {
+            guard: ({ event, context }) =>
+              event.action === "send" &&
+              event.attested === true &&
+              context.codeSent &&
+              event.outcome === "totp_required",
+            target: "totp",
+            actions: [rotateToken],
+          },
+          {
+            guard: ({ event, context }) =>
+              event.action === "send" && event.attested === true && context.codeSent,
+            target: "new_password",
+            actions: [rotateToken],
+          },
+          {
+            // The address, or a resend: mails a code and stays.
+            guard: ({ event }) => event.action === "send",
+            actions: [captureFields, assign({ codeSent: true }), rotateToken],
+          },
+        ],
+      },
+    },
+    totp: {
+      on: {
+        SUBMIT: [
+          {
+            guard: ({ event }) => event.action === "back",
+            target: "forgot",
+            actions: [rotateToken],
+          },
+          {
+            guard: ({ event }) => event.action === "check" && event.attested === true,
+            target: "new_password",
+            actions: [rotateToken],
+          },
+        ],
+      },
+    },
+    new_password: {
+      on: {
+        SUBMIT: [
+          {
+            guard: ({ event }) => event.action === "back",
+            target: "forgot",
+            actions: [rotateToken],
+          },
+          { target: "done", actions: [captureFields, rotateToken] },
+        ],
       },
     },
     password: {
@@ -398,6 +490,12 @@ export const flowMachine = createMachine({
             guard: ({ event }) => event.action === "passkey",
             target: "passkey-login",
             actions: [captureFields, rotateToken],
+          },
+          {
+            // "Forgot password?": the default flow's switch to recovery.
+            guard: ({ event }) => event.action === "recover",
+            target: "forgot",
+            actions: [changePurpose("recovery"), rotateToken],
           },
           {
             target: "done",

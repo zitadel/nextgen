@@ -23,8 +23,10 @@ user for the key; never invent one. Every message writes `email.sent` or
 
 ## Verify the email at sign-up
 
-Add a step after the step whose `on_success` is `create_user`, with one
-action of kind `email_code`, and route the sign-up step to it:
+A new project's flow has this step already, after `register-password`. For
+another flow, add a step after the step whose `on_success` is
+`create_user`, with one action of kind `email_code`, and route the sign-up
+step to it:
 
 ```json
 {"name": "verify", "actions": [{"name": "verify", "kind": "email_code"}],
@@ -45,6 +47,12 @@ A flow with the `recovery` purpose. A user whose password is forgotten
 proves the mailbox of their verified email, and the code of their
 authenticator app if they have one (ADR 097 §4.4); then `set_password` sets
 the new password and signs them in.
+
+A new project's flow has these steps in its sign-in flow: the password step's
+`recover` action (kind `navigate`, transition `{"purpose": "recovery"}`)
+switches to `forgot`, whose `sign_in` action returns. The login component
+shows an action named `recover` as "Forgot password?" on the password field.
+The flow below is the same steps on their own, for a flow of your own.
 
 ```mermaid
 flowchart TD

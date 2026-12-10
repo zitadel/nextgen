@@ -24,11 +24,14 @@ import {
   passkeyLoginStep,
   passkeySetupStep,
   passkeyUpsellStep,
+  forgotStep,
+  newPasswordStep,
   passwordStep,
-  recoverStep,
   registerPasswordStep,
   registerStep,
   ssoRedirectStep,
+  totpStep,
+  verifyStep,
 } from "./login.js";
 
 const input: StepFixtureInput = {
@@ -43,7 +46,11 @@ const syncBuilders = {
   registerStep,
   registerPasswordStep,
   passwordStep,
-  recoverStep,
+  verifyStep,
+  forgotStep,
+  forgotStepWithCode: (i: StepFixtureInput) => forgotStep(i, true),
+  totpStep,
+  newPasswordStep,
   passkeyUpsellStep,
   passkeySetupStep,
   passkeyLoginStep,
