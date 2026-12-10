@@ -251,7 +251,8 @@ sequenceDiagram
    not have is refused with `400 release.unresolved_reference`). Only an
    application of the login config vouches.
 2. In the app's server, give the SDK's sign-in proxy a `vouch` callback
-   that returns the app's signed-in user, `{ id, email?, name? }`, or
+   that returns the app's signed-in user, `{ id, email?, emailVerified?,
+   name? }`, or
    `null`, and the vouching client's credentials, `clientId` and
    `clientSecret` (defaults `ZITADEL_CLIENT_ID` and
    `ZITADEL_CLIENT_SECRET`; keep the secret in the server's environment):
@@ -265,6 +266,9 @@ sequenceDiagram
      },
    }
    ```
+
+   `emailVerified: true` records the email as the user's verified email
+   when it is the user's email attribute in Zitadel.
 
    The proxy then vouches on the widget's own `POST /flows` from the app's
    pages; for `null`, an unknown user under `link_only`, a taken email or

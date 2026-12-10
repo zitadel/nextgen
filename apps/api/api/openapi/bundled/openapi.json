@@ -13822,7 +13822,7 @@
           "email_verified": {
             "type": "boolean",
             "default": false,
-            "description": "Whether the source verified the user's email."
+            "description": "Whether the source verified the user's email. When set, the `email`\nattribute is recorded as the address the user proved, and stays\nverified while the attribute holds it. Left out or false, the import\nrecords none and keeps one the user proved before.\n"
           },
           "password": {
             "$ref": "#/components/schemas/import-user-password"
@@ -17927,7 +17927,7 @@
               },
               "email_verified": {
                 "type": "boolean",
-                "description": "Whether the application verified the email. Accepted and not stored yet."
+                "description": "Whether the application verified the email. When true and `email`\nis the user's email attribute, whether the vouch created the user\nor found them by their link, Zitadel records it as the user's\nverified email. An email the user does not hold is not recorded.\n"
               },
               "name": {
                 "type": "string",

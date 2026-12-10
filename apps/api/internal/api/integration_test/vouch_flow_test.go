@@ -21,6 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 const vouchShopAPI = "https://vouch-shop.example/mcp"
@@ -173,6 +174,28 @@ func appLink(t *testing.T, projectID, subject string) *domain.IDPIdentityLink {
 	return link
 }
 
+// vouchChecks counts the user's auth.check.succeeded events of check type
+// Vouch.
+func vouchChecks(t *testing.T, projectID, userID string) int {
+	t.Helper()
+	opts := events.ListOptions(projectID, 100)
+	opts.Filter = database.And(opts.Filter,
+		database.Equal(database.Col(domain.EventFieldUserID), userID),
+		database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeAuthCheckSucceeded)),
+	)
+	page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	n := 0
+	for _, ev := range page.Items {
+		var payload domain.AuthCheckPayload
+		require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+		if payload.CheckType == domain.AuthCheckTypeVouch.String() {
+			n++
+		}
+	}
+	return n
+}
+
 // vouchedCustomer is a customer Shop has not vouched for yet.
 func vouchedCustomer() map[string]any {
 	return map[string]any{"id": "cus_" + helpers.RandString(8), "email": helpers.RandString(8) + "@example.com"}
@@ -200,12 +223,45 @@ func TestVouchFlow(t *testing.T) {
 		link := appLink(t, shop.f.project.ID, subject)
 		require.NotNil(t, link)
 		assert.Equal(t, first.Vouch.UserID, link.UserID)
+		assert.Equal(t, 1, vouchChecks(t, shop.f.project.ID, first.Vouch.UserID), "the vouch's check names the user it bound")
 		shop.f.exchange(t, signedIn{flowAnswer: first.flowAnswer})
 
 		flow, cookie = shop.startFlow(t, nil)
 		again, _ := shop.vouchOK(t, flow.ID, cookie, map[string]any{"id": subject})
 		assert.False(t, again.Vouch.Created)
 		assert.Equal(t, first.Vouch.UserID, again.Vouch.UserID)
+	})
+
+	t.Run("records the email Shop verified as the user's verified email", func(t *testing.T) {
+		t.Parallel()
+		verifiedEmail := func(userID string) string {
+			t.Helper()
+			email, err := harness.EnsureServiceDB(t).Statements().GetUserVerifiedEmail(t.Context(), shop.f.project.ID, userID)
+			require.NoError(t, err)
+			return email
+		}
+		vouch := func(user map[string]any) vouchAnswer {
+			t.Helper()
+			flow, cookie := shop.startFlow(t, nil)
+			answer, _ := shop.vouchOK(t, flow.ID, cookie, user)
+			return answer
+		}
+
+		email := helpers.RandString(8) + "@example.com"
+		created := vouch(map[string]any{"id": "cus_" + helpers.RandString(8), "email": email, "email_verified": true})
+		require.True(t, created.Vouch.Created)
+		assert.Equal(t, email, verifiedEmail(created.Vouch.UserID), "a created user's verified email")
+
+		subject := "cus_" + helpers.RandString(8)
+		email = helpers.RandString(8) + "@example.com"
+		unverified := vouch(map[string]any{"id": subject, "email": email})
+		assert.Empty(t, verifiedEmail(unverified.Vouch.UserID), "an email Shop did not verify")
+
+		vouch(map[string]any{"id": subject, "email": helpers.RandString(8) + "@example.com", "email_verified": true})
+		assert.Empty(t, verifiedEmail(unverified.Vouch.UserID), "an address the user does not hold here is not recorded")
+
+		vouch(map[string]any{"id": subject, "email": email, "email_verified": true})
+		assert.Equal(t, email, verifiedEmail(unverified.Vouch.UserID), "a linked user's own email, verified later")
 	})
 
 	t.Run("never links an existing account by its email", func(t *testing.T) {
