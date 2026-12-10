@@ -532,7 +532,9 @@ resource, and operator sinks stay for the platform.
   shape `getEvent` answers, in order, at least once, with
   `Zitadel-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<body>">`.
   Retries back off; a destination that has failed for 24 hours is paused
-  and says so in `getDestination`.
+  and says so in `getDestination`. An event can come more than once, so a
+  receiver does an event's work once per `id`; `verifyEvents` (section 8)
+  checks the signature and reads the events.
 - OTLP delivery: one log record per event over OTLP/HTTP, the envelope as
   attributes and the payload as the body.
 
@@ -591,6 +593,12 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
   (`run(receipt)`), and `ZitadelDenied` carries it. `verifyReceipt(receipt,
   { context })` checks the signature against the JWKS `verify` uses, `typ`,
   `iss`, `aud` and, given the context, its hash; it returns the claims.
+- `verifyEvents(request, { secret })` checks a webhook destination's
+  delivery (section 6): the `Zitadel-Signature` HMAC with the destination's
+  `signing_secret`, and a timestamp at most five minutes off
+  (`toleranceMs`). It returns the events, or throws
+  `ZitadelInvalidSignature`. This is how a customer's server hears that an
+  approval closed (`authz.approval.closed`, section 4) without polling.
 - `./mcp` exports `zitadelMcp(zitadel)`: the auth glue for the
   TypeScript MCP SDK, which serves the metadata, answers `401` with the
   right header, and turns `ZitadelApprovalPending` into a tool result that
