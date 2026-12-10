@@ -262,10 +262,12 @@ sequenceDiagram
 
 Answers to expect: `409 vouch.email_taken` when another user holds the email
 (vouching never merges accounts: let the person sign in as usual), `404
-flow.not_found` for a flow that is finished, started off the project's
-origins, or called without its cookie, `403 vouch.not_allowed` for a client
+flow.not_found` for a flow that is finished, is not a sign-in or sign-up,
+started off the project's origins, or was called without its cookie, `403 vouch.not_allowed` for a client
 `vouch.clients` does not name, `401 vouch.client_unauthorized` for a wrong
 secret. A vouch signs in and nothing more: an approval still needs a fresh
-passkey or SSO sign-in, and a vouch never counts as a second factor. The
+passkey or SSO sign-in, and a vouch stands for one credential only: a
+login config that asks for a second one answers with the step that asks
+for it. The
 user's identity links (`listUserIdentityLinks`) show the link with `source`
 `app:<application slug>`.

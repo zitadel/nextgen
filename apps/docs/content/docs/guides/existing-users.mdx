@@ -172,8 +172,8 @@ const customer = caller.appUserId ? await db.customers.find(caller.appUserId) : 
 A vouch signs the user in and nothing more:
 
 - It never links an existing account by email. When another user of the project holds the email, Zitadel answers `409 vouch.email_taken` and creates nothing. Let the person sign in as usual instead.
-- It is not a passkey or a second factor. An approval still asks for a fresh passkey or SSO sign-in.
-- A flow ID alone gets nothing. Without the flow's cookie, for a finished flow, or for a flow that started off your project's origins, Zitadel answers `404 flow.not_found`.
+- It is not a passkey or a second factor. A vouch stands for one credential: when your login config asks for a second one, the person still gives it, on the step the vouch answers with. An approval still asks for a fresh passkey or SSO sign-in.
+- It only signs in or signs up. A flow ID alone gets nothing: without the flow's cookie, for a finished flow, a re-authentication or recovery flow, or a flow that started off your project's origins, Zitadel answers `404 flow.not_found`.
 
 ### Fix a refused vouch
 

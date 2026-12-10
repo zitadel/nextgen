@@ -51,16 +51,22 @@ type VouchOutcome struct {
 	Created bool
 }
 
-// Vouch signs the flow in as the user an application vouches for and
-// completes it, as a sign-in that reaches its terminal step does: the handoff,
-// the consent step for a third-party client, the answer to the flow's
-// authorization request. Only an open flow takes a vouch: one whose attempt
-// is usable and that has not reached its terminal or consent step;
-// otherwise it is [domain.ErrFlowNotFound], so a finished flow reveals no
-// more than a missing one.
+// Vouch signs the flow in as the user an application vouches for and moves
+// it on as a typed sign-in with one credential would: to its terminal step,
+// which completes it (the handoff, the consent step for a third-party
+// client, the answer to the flow's authorization request), or, when the
+// definition asks for a second credential, to the step that asks for it, so
+// a vouch never stands in for more than one factor. Only an open sign-in or
+// sign-up takes a vouch: a flow of another purpose (a re-authentication, a
+// recovery), or one whose attempt is not usable or that reached its terminal
+// or consent step, is [domain.ErrFlowNotFound], so it reveals no more than a
+// missing one.
 func (r *Runtime) Vouch(ctx context.Context, defs Definitions, state *State, in VouchInput) (StepResult, VouchOutcome, error) {
 	if r.vouches == nil || r.authAttempts == nil {
 		return StepResult{}, VouchOutcome{}, fmt.Errorf("%w: vouching is not wired", domain.ErrFlowIntegrity())
+	}
+	if !vouchablePurpose(state.Purpose) || !vouchablePurpose(state.CurrentPurpose) {
+		return StepResult{}, VouchOutcome{}, domain.ErrFlowNotFound()
 	}
 	def, err := ActiveDefinition(ctx, defs, state)
 	if err != nil {
@@ -80,9 +86,9 @@ func (r *Runtime) Vouch(ctx context.Context, defs Definitions, state *State, in 
 	if !usable {
 		return StepResult{}, VouchOutcome{}, domain.ErrFlowNotFound()
 	}
-	terminal, ok := vouchTerminal(def, currentStep)
+	landing, ok := vouchLanding(def, currentStep)
 	if !ok {
-		return StepResult{}, VouchOutcome{}, fmt.Errorf("%w: definition %q has no terminal step to complete a vouch on", domain.ErrFlowIntegrity(), def.ID)
+		return StepResult{}, VouchOutcome{}, fmt.Errorf("%w: definition %q has no step a vouch moves to", domain.ErrFlowIntegrity(), def.ID)
 	}
 
 	in.ProjectID = state.ProjectID
@@ -94,10 +100,20 @@ func (r *Runtime) Vouch(ctx context.Context, defs Definitions, state *State, in 
 
 	recordResolvedUser(state, outcome.UserID)
 	state.ClearPendingChallenge()
-	state.CurrentStep = terminal.Name
+	// The vouch settled who signs in: there is no way back to type another
+	// identifier.
+	state.ClearBackStack()
+	state.CurrentStep = landing.Name
 	state.IssuedAt = r.now()
-	pc := &processCtx{ctx: ctx, def: def, state: state, currentStep: terminal}
-	result, err := r.completeFlow(pc, *terminal.Complete)
+	if landing.Complete == nil {
+		step, err := r.renderStep(ctx, def, state)
+		if err != nil {
+			return StepResult{}, VouchOutcome{}, err
+		}
+		return StepResult{State: state, Step: step}, outcome, nil
+	}
+	pc := &processCtx{ctx: ctx, def: def, state: state, currentStep: landing}
+	result, err := r.completeFlow(pc, *landing.Complete)
 	if errors.Is(err, domain.ErrAuthAttemptAlreadyHandedOff()) {
 		// A concurrent request finished the flow first.
 		return StepResult{}, VouchOutcome{}, domain.ErrFlowNotFound().WithParent(err)
@@ -108,40 +124,94 @@ func (r *Runtime) Vouch(ctx context.Context, defs Definitions, state *State, in 
 	return result, outcome, nil
 }
 
-// vouchTerminal is the terminal step a vouched flow completes on: the
-// nearest one the current step reaches through transitions within the flow,
-// as a typed sign-in would, else the definition's first terminal step.
-func vouchTerminal(def *domain.FlowDefinition, from *domain.FlowDefinitionStep) (*domain.FlowDefinitionStep, bool) {
-	seen := map[string]bool{from.Name: true}
-	queue := []*domain.FlowDefinitionStep{from}
+// vouchablePurpose is whether a flow of this purpose takes a vouch: a sign-in
+// or a sign-up, never a re-authentication, a recovery, a profile change or
+// the linking of an account, which a vouch must not answer.
+func vouchablePurpose(p domain.FlowDefinitionPurpose) bool {
+	return p == domain.FlowDefinitionPurposeLogin || p == domain.FlowDefinitionPurposeRegister
+}
+
+// vouchLanding is the step a vouched flow moves to. The vouch stands for one
+// credential: of the steps the current step reaches through transitions
+// within the flow, it is the nearest terminal step that a typed sign-in
+// reaches with exactly one credential, else the nearest step reached after
+// one credential, which asks for the next. A transition gives a credential
+// when it is a passkey action, a sign-in with a provider, or the submit of a
+// step that collects an authentication method such as the password.
+func vouchLanding(def *domain.FlowDefinition, from *domain.FlowDefinitionStep) (*domain.FlowDefinitionStep, bool) {
+	type node struct {
+		step        *domain.FlowDefinitionStep
+		credentials int
+	}
+	seen := map[string]bool{vouchKey(from.Name, 0): true}
+	queue := []node{{step: from}}
+	var stepUp *domain.FlowDefinitionStep
 	for len(queue) > 0 {
-		step := queue[0]
+		n := queue[0]
 		queue = queue[1:]
-		if step.Complete != nil {
-			return step, true
+		if n.credentials == 1 {
+			if n.step.Complete != nil {
+				return n.step, true
+			}
+			if stepUp == nil {
+				stepUp = n.step
+			}
+		}
+		if n.step.Complete != nil {
+			continue
 		}
 		// Map order is random: visit the transitions in name order, so the
-		// same definition always completes on the same step.
-		names := make([]string, 0, len(step.Transitions))
-		for name := range step.Transitions {
+		// same definition always lands on the same step.
+		names := make([]string, 0, len(n.step.Transitions))
+		for name := range n.step.Transitions {
 			names = append(names, name)
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			t := step.Transitions[name]
-			if t.Action != nil || t.Purpose != nil || t.Target == "" || seen[t.Target] {
+			t := n.step.Transitions[name]
+			if t.Action != nil || t.Purpose != nil || t.Target == "" {
 				continue
 			}
-			seen[t.Target] = true
+			credentials := n.credentials
+			if givesCredential(n.step, name) {
+				credentials++
+			}
+			if credentials > 1 || seen[vouchKey(t.Target, credentials)] {
+				continue
+			}
+			seen[vouchKey(t.Target, credentials)] = true
 			if next, ok := def.FindStep(t.Target); ok {
-				queue = append(queue, next)
+				queue = append(queue, node{step: next, credentials: credentials})
 			}
 		}
 	}
-	for i := range def.Steps {
-		if def.Steps[i].Complete != nil {
-			return &def.Steps[i], true
+	return stepUp, stepUp != nil
+}
+
+func vouchKey(step string, credentials int) string {
+	return fmt.Sprintf("%d:%s", credentials, step)
+}
+
+// givesCredential is whether the transition name of step proves a factor
+// when a person takes it.
+func givesCredential(step *domain.FlowDefinitionStep, name string) bool {
+	if name == domain.FlowImplicitOutcomeSSOAuthenticated || name == domain.FlowImplicitOutcomeSSOUserNotFound {
+		return true
+	}
+	for _, action := range step.Actions {
+		if action.Name != name {
+			continue
+		}
+		switch action.Kind {
+		case domain.FlowActionKindPasskey, domain.FlowActionKindPasskeyRegister:
+			return true
+		case domain.FlowActionKindSubmit:
+			for _, field := range step.Fields {
+				if field.IsAuthMethod() {
+					return true
+				}
+			}
 		}
 	}
-	return nil, false
+	return false
 }
