@@ -538,6 +538,13 @@ type GetTeamParams struct {
 	TeamID TeamID
 }
 
+// GetTeamConnectionParams is parameters of getTeamConnection operation.
+type GetTeamConnectionParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // GetUserParams is parameters of getUser operation.
 type GetUserParams struct {
 	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
@@ -1291,6 +1298,13 @@ type SearchParams struct {
 	// search the credential's own project with a project secret, or the projects the person can act on
 	// with a session.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// SetTeamConnectionParams is parameters of setTeamConnection operation.
+type SetTeamConnectionParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
 }
 
 // SetUserPasswordParams is parameters of setUserPassword operation.

@@ -29,14 +29,17 @@ type Handler struct {
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
 	idpConnectionService  service.IDPConnectionService
-	applicationService    service.ApplicationService
-	eventService          *service.EventService
-	tokenService          service.TokenService
-	keyService            service.KeyService
-	claimService          service.ClaimService
-	grantService          *service.GrantService
-	invitationService     *service.InvitationService
-	consentService        service.ConsentService
+	// teamConnections serves the teams' own connections (see
+	// WithTeamConnections); nil answers them not implemented.
+	teamConnections    *service.TeamConnectionService
+	applicationService service.ApplicationService
+	eventService       *service.EventService
+	tokenService       service.TokenService
+	keyService         service.KeyService
+	claimService       service.ClaimService
+	grantService       *service.GrantService
+	invitationService  *service.InvitationService
+	consentService     service.ConsentService
 	// decisionService serves the decision operations (see
 	// WithDecisionService); nil answers them not implemented.
 	decisionService *service.DecisionService

@@ -1,0 +1,29 @@
+title: TeamConnectionUpdatedPayload
+type: object
+description: Payload for `team.connection.updated` events. It never holds the client secret.
+required:
+  - team_id
+  - idp_id
+  - revision_id
+  - enabled
+  - domains
+  - client_secret_changed
+properties:
+  team_id:
+    type: string
+  idp_id:
+    type: string
+    description: The identity provider connection the team's people sign in through.
+  revision_id:
+    type: string
+    description: The connection's newest revision after the write.
+  enabled:
+    type: boolean
+  domains:
+    type: array
+    items:
+      type: string
+    description: The email domains whose people this connection signs in and may create.
+  client_secret_changed:
+    type: boolean
+    description: True when the write replaced the client secret.

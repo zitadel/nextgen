@@ -201,6 +201,7 @@ type FlowStep = {
   actions: { name: string; kind: string }[];
   gateCount: number;
   ssoProviderCount: number;
+  teamConnections: boolean;
   transitions: Map<string, FlowTransition>;
   onSuccess: string | undefined;
   terminal: boolean;
@@ -270,6 +271,7 @@ function readFlow(flow: object): FlowDef {
           : [],
         gateCount: isPlainObject(value.gates) ? Object.keys(value.gates).length : 0,
         ssoProviderCount: Array.isArray(value.sso_providers) ? value.sso_providers.length : 0,
+        teamConnections: value.team_connections === true,
         transitions,
         onSuccess: typeof value.on_success === "string" ? value.on_success : undefined,
         terminal: value.complete !== undefined && value.complete !== null,
@@ -309,12 +311,13 @@ function validateStep(step: FlowStep): FlowValidationIssue[] {
       step.actions.length > 0 ||
       step.transitions.size > 0 ||
       step.gateCount > 0 ||
-      step.ssoProviderCount > 0
+      step.ssoProviderCount > 0 ||
+      step.teamConnections
     ) {
       issues.push(
         error(
           "steps",
-          `step ${q(name)} is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers`,
+          `step ${q(name)} is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or team_connections`,
           name,
         ),
       );
@@ -393,6 +396,16 @@ function validateStep(step: FlowStep): FlowValidationIssue[] {
       error(
         "steps",
         `step ${q(name)}: has sso_providers but is missing transitions.sso_authenticated`,
+        name,
+      ),
+    );
+  }
+
+  if (step.teamConnections && !hasSsoAuthenticated) {
+    issues.push(
+      error(
+        "steps",
+        `step ${q(name)}: has team_connections but is missing transitions.sso_authenticated`,
         name,
       ),
     );

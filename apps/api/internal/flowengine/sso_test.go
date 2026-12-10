@@ -597,7 +597,7 @@ func withSSOOutcomeSteps(def *domain.FlowDefinition) *domain.FlowDefinition {
 // expectOwner answers one read-only collision lookup; "" is no owner.
 func (w *flowTestWorld) expectOwner(attribute, value, userID string) *flowenginemock.MockSSOIdentityServiceFindUniqueOwnerCall {
 	return w.ssoIdentities.EXPECT().
-		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, attribute, value).
+		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, gomock.Any(), attribute, value).
 		Return(userID, nil)
 }
 
@@ -669,7 +669,7 @@ func TestFlowStateMachine_Render_SSOCollisionOwnerOfAnotherSchemaRestarts(t *tes
 	def = withSSOOutcomeSteps(def)
 	w.expectParked(unlinkedParked(map[string]any{"email": "alice@example.com"}, nil), nil)
 	w.ssoIdentities.EXPECT().
-		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, "email", "alice@example.com").
+		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, gomock.Any(), "email", "alice@example.com").
 		Return("", domain.ErrSSOOwnerOtherSchema)
 	w.ssoIdentities.EXPECT().BindCollision(gomock.Any(), gomock.Any()).Times(0)
 	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Times(0)
@@ -755,7 +755,7 @@ func TestFlowStateMachine_Render_SSOInvalidClaim(t *testing.T) {
 			claims, verified := completeClaims()
 			tc.edit(claims, verified)
 			w.expectParked(unlinkedParked(claims, verified), nil)
-			w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(tc.probes)
+			w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(tc.probes)
 			if tc.create {
 				w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Return("", domain.ErrUserInvalid())
 			}
@@ -815,7 +815,7 @@ func TestFlowStateMachine_Render_SSOAutoCreateClearsBackStack(t *testing.T) {
 	def.Steps = append(def.Steps, domain.FlowDefinitionStep{Name: "enroll", Fields: []domain.Field{"email"}})
 	claims, verified := completeClaims()
 	w.expectParked(unlinkedParked(claims, verified), nil)
-	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
 	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Return("user-new", nil)
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
@@ -886,7 +886,7 @@ func TestFlowStateMachine_Render_SSOCreateUniqueRaceWithoutOwnerRoutesUserNotFou
 	def = withSSOOutcomeSteps(def)
 	claims, verified := completeClaims()
 	w.expectParked(unlinkedParked(claims, verified), nil)
-	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(6)
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(6)
 	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Return("", domain.ErrUserAlreadyExists())
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
@@ -1172,7 +1172,7 @@ func TestFlowStateMachine_Render_SSOStaleParkedRowProvisioningRendersStep(t *tes
 		"create": func(w *flowTestWorld) {
 			claims, verified := completeClaims()
 			w.expectParked(unlinkedParked(claims, verified), nil)
-			w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
+			w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
 			w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Return("", domain.ErrSSOStateInvalid())
 			w.expectParked(nil, nil)
 		},
@@ -1519,7 +1519,7 @@ func TestFlowStateMachine_Render_SSOUnknownClaimIsNotPersisted(t *testing.T) {
 	withUnknown["nickname"] = "ali"
 	withUnknown["address.city"] = "Oxford"
 	w.expectParked(unlinkedParked(withUnknown, verified), nil)
-	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
 	w.ssoIdentities.EXPECT().
 		CreateLinked(gomock.Any(), gomock.Cond(func(in flowengine.SSOCreateInput) bool {
 			return assert.ObjectsAreEqual(claims, in.Attributes)
@@ -1634,7 +1634,7 @@ func TestFlowStateMachine_Render_SSOUnverifiedRequiredUniqueArrayFallsBackToColl
 	), nil)
 	w.expectOwner("email", "alice@example.com", "")
 	w.ssoIdentities.EXPECT().
-		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, "aliases", []any{"ali"}).
+		FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, gomock.Any(), "aliases", []any{"ali"}).
 		Return("", nil)
 	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Times(0)
 
@@ -2292,7 +2292,7 @@ func TestFlowStateMachine_Process_SSOCollectionCreatesUser(t *testing.T) {
 			w.expectOwner("email", tc.wantAttributes["email"].(string), "")
 			w.expectOwner("username", "alice", "")
 			for attribute, value := range tc.wantProbes {
-				w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, attribute, value).Return("", nil)
+				w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), testProjectID, defaultSchemaURL, gomock.Any(), attribute, value).Return("", nil)
 			}
 			w.expectCreateLinked(tc.wantAttributes, tc.wantPassword, "user-1", nil)
 
