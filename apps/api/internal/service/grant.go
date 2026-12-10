@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/url"
 	"strings"
 	"time"
 
@@ -21,26 +22,50 @@ var allowedGrantRelations = map[string]struct{}{
 }
 
 // isManagedGrant is the class this HTTP API may Get or Revoke: the system
-// catalog, project scope, principal type user or team, object_type project,
-// and relation in {viewer, editor, admin}. Create already writes that tuple.
+// catalog, principal type user or team, and either a role on the project
+// (object_type project, project scope, relation in {viewer, editor, admin})
+// or approver on one of its APIs (object_type api, resource scope naming the
+// API's identifier). Create already writes those tuples.
 // Other authz_assignments rows (project-secret setup, owning-team / claim,
 // app-group catalog bindings, and team/resource-scoped system rows) live in
 // the same table and must 404 here so a project secret cannot self-lockout,
 // transfer ownership, or revoke an assignment this API would mislabel as project.
 func isManagedGrant(a *domain.AuthzAssignment) bool {
-	if a.CatalogID != domain.SystemCatalogID || a.ScopeKind != domain.AuthzScopeKindProject {
+	if a.CatalogID != domain.SystemCatalogID {
 		return false
 	}
 	switch a.PrincipalType {
 	case domain.AuthzPrincipalTypeUser, domain.AuthzPrincipalTypeTeam:
-		if a.ObjectType != "project" {
-			return false
-		}
-		_, ok := allowedGrantRelations[a.Relation]
-		return ok
 	default:
 		return false
 	}
+	if isApproverGrant(a) {
+		return true
+	}
+	if a.ScopeKind != domain.AuthzScopeKindProject || a.ObjectType != "project" {
+		return false
+	}
+	_, ok := allowedGrantRelations[a.Relation]
+	return ok
+}
+
+// isApproverGrant is approver on one of the project's APIs. Its principals
+// live in the project itself, not in the platform project: they are the
+// people who sign in to the project's own applications.
+func isApproverGrant(a *domain.AuthzAssignment) bool {
+	return a.ObjectType == domain.AuthzObjectTypeAPI &&
+		a.Relation == domain.AuthzRelationAPIApprover &&
+		a.ScopeKind == domain.AuthzScopeKindResource &&
+		a.ScopeResourceID != nil && *a.ScopeResourceID != ""
+}
+
+// GrantAPI is the API identifier an approver grant names, empty for a role
+// on the project.
+func GrantAPI(a *domain.AuthzAssignment) string {
+	if !isApproverGrant(a) {
+		return ""
+	}
+	return *a.ScopeResourceID
 }
 
 type GrantService struct {
@@ -58,8 +83,11 @@ func NewGrantService(v2Pool *DB, refs UserRefResolver, platformProjectID string)
 }
 
 type CreateGrantInput struct {
-	ProjectID    string
-	Relation     string
+	ProjectID string
+	Relation  string
+	// API is the identifier of the API an approver grant names. It is set
+	// exactly when Relation is approver.
+	API          string
 	ExpiresAt    *time.Time
 	UserID       string
 	Identifier   string
@@ -76,6 +104,7 @@ func (s *GrantService) Create(ctx context.Context, input CreateGrantInput) (_ *G
 	input.Identifier = strings.TrimSpace(input.Identifier)
 	input.TeamID = strings.TrimSpace(input.TeamID)
 	input.TeamName = strings.TrimSpace(input.TeamName)
+	input.API = strings.TrimSpace(input.API)
 	input.CallerUserID = strings.TrimSpace(input.CallerUserID)
 	if err := validateCreateGrant(input); err != nil {
 		return nil, err
@@ -99,7 +128,7 @@ func (s *GrantService) Create(ctx context.Context, input CreateGrantInput) (_ *G
 // handler turns that into a bodiless 202, so a hit, a duplicate, a miss and an
 // ambiguous lookup are one response.
 func (s *GrantService) createByIdentifier(ctx context.Context, input CreateGrantInput) (*Grant, error) {
-	userID, err := s.resolveUserByIdentifier(ctx, s.v2Pool.Statements(), s.locatorHome(input.ProjectID), input.Identifier)
+	userID, err := s.resolveUserByIdentifier(ctx, s.v2Pool.Statements(), s.principalHome(input), input.Identifier)
 	if err != nil {
 		// Swallowed rather than returned as grant.principal_not_found: the
 		// identifier path answers 202 with no body on every outcome, so neither
@@ -172,6 +201,10 @@ func (s *GrantService) writeGrant(ctx context.Context, stmts AllStatements, inpu
 		ExpiresAt:     input.ExpiresAt,
 	}
 	asgn.ApplyScope(domain.NewProjectAssignmentScope())
+	if input.Relation == domain.AuthzRelationAPIApprover {
+		asgn.ObjectType = domain.AuthzObjectTypeAPI
+		asgn.ApplyScope(domain.NewResourceAssignmentScope(input.API))
+	}
 	if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 		return nil, err
 	}
@@ -179,6 +212,7 @@ func (s *GrantService) writeGrant(ctx context.Context, stmts AllStatements, inpu
 		PrincipalType: asgn.PrincipalType.String(),
 		PrincipalID:   asgn.PrincipalID,
 		Relation:      asgn.Relation,
+		API:           GrantAPI(asgn),
 	}); err != nil {
 		return nil, err
 	}
@@ -198,7 +232,7 @@ func (s *GrantService) WriteUserGrant(ctx context.Context, stmts AllStatements, 
 		return domain.ErrGrantInvalid().WithDetails("relation must be viewer, editor, or admin")
 	}
 	// The same active, platform-homed principal check as Create.
-	home, err := s.resolvePrincipalHome(ctx, stmts, domain.AuthzPrincipalTypeUser, userID)
+	home, err := s.resolvePrincipalHome(ctx, stmts, s.platformProjectID, domain.AuthzPrincipalTypeUser, userID)
 	if err != nil {
 		return err
 	}
@@ -288,6 +322,7 @@ func (s *GrantService) Revoke(ctx context.Context, projectID, id string) (err er
 			PrincipalType: asgn.PrincipalType.String(),
 			PrincipalID:   asgn.PrincipalID,
 			Relation:      asgn.Relation,
+			API:           GrantAPI(asgn),
 		})
 	})
 	if err != nil {
@@ -322,13 +357,54 @@ func validateCreateGrant(input CreateGrantInput) error {
 	if input.TeamID != "" && !domain.PrefixTeam.Matches(input.TeamID) {
 		return domain.ErrGrantInvalid().WithDetails("team_id must use the team_ prefix")
 	}
-	if _, ok := allowedGrantRelations[input.Relation]; !ok {
-		return domain.ErrGrantInvalid().WithDetails("relation must be viewer, editor, or admin")
+	if input.Relation == domain.AuthzRelationAPIApprover {
+		if err := validateGrantAPI(input.API); err != nil {
+			return err
+		}
+	} else {
+		if _, ok := allowedGrantRelations[input.Relation]; !ok {
+			return domain.ErrGrantInvalid().WithDetails("relation must be viewer, editor, admin, or approver")
+		}
+		if input.API != "" {
+			return domain.ErrGrantInvalid().WithDetails("api is only allowed with relation approver")
+		}
 	}
 	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now()) {
 		return domain.ErrGrantInvalid().WithDetails("expires_at must be in the future")
 	}
 	return nil
+}
+
+// maxGrantAPILength bounds an approver grant's API identifier, the same bound
+// as an OAuth resource indicator Zitadel keeps.
+const maxGrantAPILength = 2048
+
+// validateGrantAPI checks the shape of an approver grant's API identifier: an
+// absolute URI (RFC 8707 resource indicator) without a fragment. Whether an
+// application of the project declares it is not checked: a grant may name an
+// API before the application that serves it exists, and holds nothing until
+// a decision names that API.
+func validateGrantAPI(identifier string) error {
+	if identifier == "" {
+		return domain.ErrGrantInvalid().WithDetails("api is required with relation approver")
+	}
+	if len(identifier) > maxGrantAPILength {
+		return domain.ErrGrantInvalid().WithDetails("api is too long")
+	}
+	u, err := url.Parse(identifier)
+	if err != nil || !u.IsAbs() || u.Fragment != "" || strings.ContainsAny(identifier, " \t\r\n") {
+		return domain.ErrGrantInvalid().WithDetails("api must be an absolute URI without a fragment")
+	}
+	return nil
+}
+
+// principalHome is where a grant's principal lives: the project itself for
+// an approver grant, else the platform project when one is pinned.
+func (s *GrantService) principalHome(input CreateGrantInput) string {
+	if input.Relation == domain.AuthzRelationAPIApprover {
+		return input.ProjectID
+	}
+	return s.locatorHome(input.ProjectID)
 }
 
 func (s *GrantService) locatorHome(grantProjectID string) string {
@@ -339,19 +415,26 @@ func (s *GrantService) locatorHome(grantProjectID string) string {
 }
 
 func (s *GrantService) resolveLocator(ctx context.Context, stmts AllStatements, input CreateGrantInput) (domain.AuthzPrincipalType, string, error) {
+	home := s.principalHome(input)
+	// An id may name a principal of any project when no platform project is
+	// pinned; an approver must still live in the project itself.
+	idHome := s.platformProjectID
+	if input.Relation == domain.AuthzRelationAPIApprover {
+		idHome = input.ProjectID
+	}
 	switch {
 	case input.UserID != "":
-		return s.resolveByID(ctx, stmts, domain.AuthzPrincipalTypeUser, input.UserID)
+		return s.resolveByID(ctx, stmts, idHome, domain.AuthzPrincipalTypeUser, input.UserID)
 	case input.Identifier != "":
-		id, err := s.resolveUserByIdentifier(ctx, stmts, s.locatorHome(input.ProjectID), input.Identifier)
+		id, err := s.resolveUserByIdentifier(ctx, stmts, home, input.Identifier)
 		if err != nil {
 			return "", "", err
 		}
 		return domain.AuthzPrincipalTypeUser, id, nil
 	case input.TeamID != "":
-		return s.resolveByID(ctx, stmts, domain.AuthzPrincipalTypeTeam, input.TeamID)
+		return s.resolveByID(ctx, stmts, idHome, domain.AuthzPrincipalTypeTeam, input.TeamID)
 	case input.TeamName != "":
-		id, err := s.resolveTeamByName(ctx, stmts, s.locatorHome(input.ProjectID), input.TeamName)
+		id, err := s.resolveTeamByName(ctx, stmts, home, input.TeamName)
 		if err != nil {
 			return "", "", err
 		}
@@ -361,8 +444,8 @@ func (s *GrantService) resolveLocator(ctx context.Context, stmts AllStatements, 
 	}
 }
 
-func (s *GrantService) resolveByID(ctx context.Context, stmts AllStatements, principalType domain.AuthzPrincipalType, id string) (domain.AuthzPrincipalType, string, error) {
-	home, err := s.resolvePrincipalHome(ctx, stmts, principalType, id)
+func (s *GrantService) resolveByID(ctx context.Context, stmts AllStatements, wantHome string, principalType domain.AuthzPrincipalType, id string) (domain.AuthzPrincipalType, string, error) {
+	home, err := s.resolvePrincipalHome(ctx, stmts, wantHome, principalType, id)
 	if err != nil {
 		return "", "", err
 	}
@@ -403,7 +486,9 @@ func (s *GrantService) resolveTeamByName(ctx context.Context, stmts AllStatement
 	return team.ID, nil
 }
 
-func (s *GrantService) resolvePrincipalHome(ctx context.Context, stmts AllStatements, principalType domain.AuthzPrincipalType, principalID string) (string, error) {
+// resolvePrincipalHome returns the project a principal lives in, refusing
+// one outside wantHome. An empty wantHome accepts any project.
+func (s *GrantService) resolvePrincipalHome(ctx context.Context, stmts AllStatements, wantHome string, principalType domain.AuthzPrincipalType, principalID string) (string, error) {
 	scope, err := stmts.GetResourceScope(ctx, principalID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -419,9 +504,9 @@ func (s *GrantService) resolvePrincipalHome(ctx context.Context, stmts AllStatem
 		return "", domain.ErrGrantPrincipalNotFound()
 	}
 	// When no platform project is pinned (bootstrap / single-project), any
-	// homed principal may be bound; this matches claim. When pinned, home
-	// must be that project.
-	if s.platformProjectID != "" && scope.ProjectID != s.platformProjectID {
+	// homed principal may hold a role; this matches claim. When pinned, home
+	// must be that project. An approver lives in the grant's own project.
+	if wantHome != "" && scope.ProjectID != wantHome {
 		return "", domain.ErrGrantPrincipalNotFound()
 	}
 	return scope.ProjectID, nil
@@ -469,6 +554,7 @@ func revokeManagedGrant(ctx context.Context, stmts AllStatements, projectID stri
 		PrincipalType: asgn.PrincipalType.String(),
 		PrincipalID:   asgn.PrincipalID,
 		Relation:      asgn.Relation,
+		API:           GrantAPI(asgn),
 	})
 }
 
@@ -713,7 +799,17 @@ func (s *GrantService) hydrate(ctx context.Context, includePrincipal bool, princ
 
 func (s *GrantService) grantsByPrincipalHome(ctx context.Context, grants []*Grant) (map[string][]*Grant, error) {
 	if s.platformProjectID != "" {
-		return map[string][]*Grant{s.platformProjectID: grants}, nil
+		// Roles are held by platform principals, approvers by the project's
+		// own users and teams.
+		grouped := map[string][]*Grant{s.platformProjectID: nil}
+		for _, g := range grants {
+			home := s.platformProjectID
+			if isApproverGrant(g.Assignment) {
+				home = g.Assignment.ProjectID
+			}
+			grouped[home] = append(grouped[home], g)
+		}
+		return grouped, nil
 	}
 	stmts := s.v2Pool.Statements()
 	homeByPrincipal := make(map[string]string, len(grants))
@@ -864,7 +960,7 @@ func grantFilter(f Filter) (database.Filter[domain.AuthzAssignmentField], error)
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := allowedGrantRelations[value]; !ok {
+		if _, ok := allowedGrantRelations[value]; !ok && value != domain.AuthzRelationAPIApprover {
 			return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown relation %q", value))
 		}
 		return stringEqualsFilter(f.Operation, database.Col(domain.AuthzAssignmentFieldRelation), value)

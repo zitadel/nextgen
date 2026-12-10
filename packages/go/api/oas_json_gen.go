@@ -29511,12 +29511,19 @@ func (s *AuthzGrantedPayload) encodeFields(e *jx.Encoder) {
 			s.Relation.Encode(e)
 		}
 	}
+	{
+		if s.API.Set {
+			e.FieldStart("api")
+			s.API.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfAuthzGrantedPayload = [3]string{
+var jsonFieldsNameOfAuthzGrantedPayload = [4]string{
 	0: "principal_type",
 	1: "principal_id",
 	2: "relation",
+	3: "api",
 }
 
 // Decode decodes AuthzGrantedPayload from json.
@@ -29556,6 +29563,16 @@ func (s *AuthzGrantedPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"relation\"")
+			}
+		case "api":
+			if err := func() error {
+				s.API.Reset()
+				if err := s.API.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"api\"")
 			}
 		default:
 			return d.Skip()
@@ -45207,6 +45224,12 @@ func (s *CreateGrantRequest) encodeFields(e *jx.Encoder) {
 		s.Relation.Encode(e)
 	}
 	{
+		if s.API.Set {
+			e.FieldStart("api")
+			s.API.Encode(e)
+		}
+	}
+	{
 		if s.ExpiresAt.Set {
 			e.FieldStart("expires_at")
 			s.ExpiresAt.Encode(e, json.EncodeDateTime)
@@ -45226,11 +45249,12 @@ func (s *CreateGrantRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateGrantRequest = [4]string{
+var jsonFieldsNameOfCreateGrantRequest = [5]string{
 	0: "relation",
-	1: "expires_at",
-	2: "user",
-	3: "team",
+	1: "api",
+	2: "expires_at",
+	3: "user",
+	4: "team",
 }
 
 // Decode decodes CreateGrantRequest from json.
@@ -45251,6 +45275,16 @@ func (s *CreateGrantRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"relation\"")
+			}
+		case "api":
+			if err := func() error {
+				s.API.Reset()
+				if err := s.API.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"api\"")
 			}
 		case "expires_at":
 			if err := func() error {
@@ -45360,6 +45394,8 @@ func (s *CreateGrantRequestRelation) Decode(d *jx.Decoder) error {
 		*s = CreateGrantRequestRelationEditor
 	case CreateGrantRequestRelationAdmin:
 		*s = CreateGrantRequestRelationAdmin
+	case CreateGrantRequestRelationApprover:
+		*s = CreateGrantRequestRelationApprover
 	default:
 		*s = CreateGrantRequestRelation(v)
 	}
@@ -96651,6 +96687,12 @@ func (s *Grant) encodeFields(e *jx.Encoder) {
 		s.Relation.Encode(e)
 	}
 	{
+		if s.API.Set {
+			e.FieldStart("api")
+			s.API.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -96674,15 +96716,16 @@ func (s *Grant) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfGrant = [8]string{
+var jsonFieldsNameOfGrant = [9]string{
 	0: "id",
 	1: "project_id",
 	2: "object_type",
 	3: "relation",
-	4: "created_at",
-	5: "expires_at",
-	6: "user",
-	7: "team",
+	4: "api",
+	5: "created_at",
+	6: "expires_at",
+	7: "user",
+	8: "team",
 }
 
 // Decode decodes Grant from json.
@@ -96690,7 +96733,7 @@ func (s *Grant) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Grant to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -96738,8 +96781,18 @@ func (s *Grant) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"relation\"")
 			}
+		case "api":
+			if err := func() error {
+				s.API.Reset()
+				if err := s.API.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"api\"")
+			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -96789,8 +96842,9 @@ func (s *Grant) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00011111,
+	for i, mask := range [2]uint8{
+		0b00101111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -97502,6 +97556,8 @@ func (s *GrantObjectType) Decode(d *jx.Decoder) error {
 	switch GrantObjectType(v) {
 	case GrantObjectTypeProject:
 		*s = GrantObjectTypeProject
+	case GrantObjectTypeAPI:
+		*s = GrantObjectTypeAPI
 	default:
 		*s = GrantObjectType(v)
 	}
@@ -98108,6 +98164,8 @@ func (s *GrantRelation) Decode(d *jx.Decoder) error {
 		*s = GrantRelationEditor
 	case GrantRelationAdmin:
 		*s = GrantRelationAdmin
+	case GrantRelationApprover:
+		*s = GrantRelationApprover
 	default:
 		*s = GrantRelation(v)
 	}

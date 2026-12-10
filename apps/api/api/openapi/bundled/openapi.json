@@ -7973,7 +7973,7 @@
         "x-zitadel-cli": "grant list",
         "x-zitadel-read-only": true,
         "summary": "Query grants",
-        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role, or make them an approver for an API. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
         ],
@@ -22337,7 +22337,7 @@
       },
       "create-grant-request": {
         "title": "CreateGrantRequest",
-        "description": "Gives a user or a team a role on the project. Send exactly one of `user` or\n`team`. Shared fields are `relation` and optional `expires_at`. Sending both\nlocators or neither is `grant.invalid`.\n",
+        "description": "Gives a user or a team a role on the project, or makes them an approver for\none of the project's APIs. Send exactly one of `user` or `team`. Shared\nfields are `relation` and optional `expires_at`; `api` is required with\n`approver` and refused otherwise. Sending both locators or neither is\n`grant.invalid`.\n",
         "type": "object",
         "required": [
           "relation"
@@ -22348,9 +22348,15 @@
             "enum": [
               "viewer",
               "editor",
-              "admin"
+              "admin",
+              "approver"
             ],
-            "description": "The role on the project (`object_type` `project`). `team` (owning-team) is not allowed."
+            "description": "`viewer`, `editor` and `admin` are roles on the project (`object_type`\n`project`). `approver` answers approvals for the API named in `api`\n(`object_type` `api`). `team` (owning-team) is not allowed.\n"
+          },
+          "api": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The identifier of the API, an absolute URI, for relation `approver`.\nThe approver is one of the project's own users or teams, not a platform\nprincipal.\n"
           },
           "expires_at": {
             "type": "string",
@@ -22358,11 +22364,11 @@
             "description": "Optional expiry. Must be in the future when set. Expiry stops\nauthorization but does not free the binding: delete the grant\nbefore creating the same principal and relation again.\n"
           },
           "user": {
-            "description": "The user to give the role. Send exactly one of `user_id` or `identifier`.\nThe user must exist in the platform project when a platform project is\nconfigured. Mutually exclusive with `team`.\n",
+            "description": "The user to give the role. Send exactly one of `user_id` or `identifier`.\nThe user must exist in the platform project when a platform project is\nconfigured, and in the project itself for `approver`. Mutually\nexclusive with `team`.\n",
             "$ref": "#/components/schemas/user-locator"
           },
           "team": {
-            "description": "The team to give the role. Send exactly one of `team_id` or `name`.\nThe team must exist in the platform project when a platform project is\nconfigured. Mutually exclusive with `user`.\n",
+            "description": "The team to give the role. Send exactly one of `team_id` or `name`.\nThe team must exist in the platform project when a platform project is\nconfigured, and in the project itself for `approver`. Mutually\nexclusive with `user`.\n",
             "$ref": "#/components/schemas/team-locator"
           }
         }
@@ -22543,7 +22549,7 @@
       },
       "grant": {
         "title": "Grant",
-        "description": "A collaboration grant: it gives a user or a team a role on a project.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
+        "description": "A collaboration grant: it gives a user or a team a role on a project, or\nmakes them an approver for one of the project's APIs.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
         "type": "object",
         "required": [
           "id",
@@ -22564,18 +22570,24 @@
           "object_type": {
             "type": "string",
             "enum": [
-              "project"
+              "project",
+              "api"
             ],
-            "description": "The type of object the role applies to. Always `project` for this API."
+            "description": "The type of object the grant applies to: `project` for a role on the\nproject, `api` for an approver.\n"
           },
           "relation": {
             "type": "string",
             "enum": [
               "viewer",
               "editor",
-              "admin"
+              "admin",
+              "approver"
             ],
-            "description": "The role on the project."
+            "description": "The role on the project, or `approver` on the API in `api`."
+          },
+          "api": {
+            "type": "string",
+            "description": "The identifier of the API an approver grant names. Present only on one."
           },
           "created_at": {
             "type": "string",
@@ -22622,7 +22634,7 @@
       },
       "grant-filter-field": {
         "type": "string",
-        "description": "Field to filter grants by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `relation`: `viewer`, `editor`, or `admin`\n- `expires_at`: RFC3339 timestamp (null when the grant does not expire)\n",
+        "description": "Field to filter grants by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `relation`: `viewer`, `editor`, `admin`, or `approver`\n- `expires_at`: RFC3339 timestamp (null when the grant does not expire)\n",
         "enum": [
           "created_at",
           "user_id",
@@ -25381,6 +25393,10 @@
           },
           "relation": {
             "type": "string"
+          },
+          "api": {
+            "type": "string",
+            "description": "The identifier of the API an approver grant names. Present only when\n`relation` is `approver`.\n"
           }
         }
       },

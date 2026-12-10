@@ -127,13 +127,13 @@ var payloadByEventType = map[string]string{
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
 
-	"authz.decision.allowed": "authz-decision-payload.yaml",
-	"authz.decision.denied":  "authz-decision-payload.yaml",
-	"authz.decision.asked":   "authz-decision-payload.yaml",
+	"authz.decision.allowed":  "authz-decision-payload.yaml",
+	"authz.decision.denied":   "authz-decision-payload.yaml",
+	"authz.decision.asked":    "authz-decision-payload.yaml",
 	"authz.approval.answered": "authz-approval-answered-payload.yaml",
-	"authz.approval.closed":  "authz-approval-closed-payload.yaml",
-	"authz.outcome.reported": "authz-outcome-reported-payload.yaml",
-	"authz.outcome.unknown":  "authz-outcome-unknown-payload.yaml",
+	"authz.approval.closed":   "authz-approval-closed-payload.yaml",
+	"authz.outcome.reported":  "authz-outcome-reported-payload.yaml",
+	"authz.outcome.unknown":   "authz-outcome-unknown-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.

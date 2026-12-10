@@ -1,8 +1,10 @@
 title: CreateGrantRequest
 description: |
-  Gives a user or a team a role on the project. Send exactly one of `user` or
-  `team`. Shared fields are `relation` and optional `expires_at`. Sending both
-  locators or neither is `grant.invalid`.
+  Gives a user or a team a role on the project, or makes them an approver for
+  one of the project's APIs. Send exactly one of `user` or `team`. Shared
+  fields are `relation` and optional `expires_at`; `api` is required with
+  `approver` and refused otherwise. Sending both locators or neither is
+  `grant.invalid`.
 type: object
 required:
   - relation
@@ -13,7 +15,18 @@ properties:
       - viewer
       - editor
       - admin
-    description: The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+      - approver
+    description: |
+      `viewer`, `editor` and `admin` are roles on the project (`object_type`
+      `project`). `approver` answers approvals for the API named in `api`
+      (`object_type` `api`). `team` (owning-team) is not allowed.
+  api:
+    type: string
+    maxLength: 2048
+    description: |
+      The identifier of the API, an absolute URI, for relation `approver`.
+      The approver is one of the project's own users or teams, not a platform
+      principal.
   expires_at:
     type: string
     format: date-time
@@ -25,11 +38,13 @@ properties:
     description: |
       The user to give the role. Send exactly one of `user_id` or `identifier`.
       The user must exist in the platform project when a platform project is
-      configured. Mutually exclusive with `team`.
+      configured, and in the project itself for `approver`. Mutually
+      exclusive with `team`.
     $ref: user-locator.yaml
   team:
     description: |
       The team to give the role. Send exactly one of `team_id` or `name`.
       The team must exist in the platform project when a platform project is
-      configured. Mutually exclusive with `user`.
+      configured, and in the project itself for `approver`. Mutually
+      exclusive with `user`.
     $ref: team-locator.yaml

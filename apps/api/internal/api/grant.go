@@ -142,6 +142,7 @@ func createGrantInput(projectID string, req *api.CreateGrantRequest) (service.Cr
 	input := service.CreateGrantInput{
 		ProjectID: projectID,
 		Relation:  string(req.Relation),
+		API:       req.API.Or(""),
 	}
 	if v, ok := req.ExpiresAt.Get(); ok {
 		input.ExpiresAt = &v
@@ -188,6 +189,10 @@ func grantResponse(g *service.Grant) (*api.Grant, error) {
 		ObjectType: api.GrantObjectTypeProject,
 		Relation:   api.GrantRelation(asgn.Relation),
 		CreatedAt:  asgn.CreatedAt,
+	}
+	if identifier := service.GrantAPI(asgn); identifier != "" {
+		resp.ObjectType = api.GrantObjectTypeAPI
+		resp.API = api.NewOptString(identifier)
 	}
 	if asgn.ExpiresAt != nil {
 		resp.ExpiresAt = api.NewOptNilDateTime(*asgn.ExpiresAt)

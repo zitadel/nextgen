@@ -19962,6 +19962,8 @@ type AuthzGrantedPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Relation      OptString `json:"relation"`
+	// The identifier of the API an approver grant names. Present only when `relation` is `approver`.
+	API OptString `json:"api"`
 }
 
 // GetPrincipalType returns the value of PrincipalType.
@@ -19979,6 +19981,11 @@ func (s *AuthzGrantedPayload) GetRelation() OptString {
 	return s.Relation
 }
 
+// GetAPI returns the value of API.
+func (s *AuthzGrantedPayload) GetAPI() OptString {
+	return s.API
+}
+
 // SetPrincipalType sets the value of PrincipalType.
 func (s *AuthzGrantedPayload) SetPrincipalType(val OptString) {
 	s.PrincipalType = val
@@ -19992,6 +19999,11 @@ func (s *AuthzGrantedPayload) SetPrincipalID(val OptString) {
 // SetRelation sets the value of Relation.
 func (s *AuthzGrantedPayload) SetRelation(val OptString) {
 	s.Relation = val
+}
+
+// SetAPI sets the value of API.
+func (s *AuthzGrantedPayload) SetAPI(val OptString) {
+	s.API = val
 }
 
 // Merged schema.
@@ -30453,26 +30465,40 @@ type CreateGrantNotFound ErrorDetails
 
 func (*CreateGrantNotFound) createGrantRes() {}
 
-// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
-// are `relation` and optional `expires_at`. Sending both locators or neither is `grant.invalid`.
+// Gives a user or a team a role on the project, or makes them an approver for one of the project's
+// APIs. Send exactly one of `user` or `team`. Shared fields are `relation` and optional `expires_at`;
+// `api` is required with `approver` and refused otherwise. Sending both locators or neither is
+// `grant.invalid`.
 // Ref: #
 type CreateGrantRequest struct {
-	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+	// `viewer`, `editor` and `admin` are roles on the project (`object_type` `project`). `approver`
+	// answers approvals for the API named in `api` (`object_type` `api`). `team` (owning-team) is not
+	// allowed.
 	Relation CreateGrantRequestRelation `json:"relation"`
+	// The identifier of the API, an absolute URI, for relation `approver`. The approver is one of the
+	// project's own users or teams, not a platform principal.
+	API OptString `json:"api"`
 	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
 	// binding: delete the grant before creating the same principal and relation again.
 	ExpiresAt OptDateTime `json:"expires_at"`
 	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `team`.
+	// platform project when a platform project is configured, and in the project itself for `approver`.
+	// Mutually exclusive with `team`.
 	User OptUserLocator `json:"user"`
 	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `user`.
+	// platform project when a platform project is configured, and in the project itself for `approver`.
+	// Mutually exclusive with `user`.
 	Team OptTeamLocator `json:"team"`
 }
 
 // GetRelation returns the value of Relation.
 func (s *CreateGrantRequest) GetRelation() CreateGrantRequestRelation {
 	return s.Relation
+}
+
+// GetAPI returns the value of API.
+func (s *CreateGrantRequest) GetAPI() OptString {
+	return s.API
 }
 
 // GetExpiresAt returns the value of ExpiresAt.
@@ -30495,6 +30521,11 @@ func (s *CreateGrantRequest) SetRelation(val CreateGrantRequestRelation) {
 	s.Relation = val
 }
 
+// SetAPI sets the value of API.
+func (s *CreateGrantRequest) SetAPI(val OptString) {
+	s.API = val
+}
+
 // SetExpiresAt sets the value of ExpiresAt.
 func (s *CreateGrantRequest) SetExpiresAt(val OptDateTime) {
 	s.ExpiresAt = val
@@ -30510,13 +30541,16 @@ func (s *CreateGrantRequest) SetTeam(val OptTeamLocator) {
 	s.Team = val
 }
 
-// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+// `viewer`, `editor` and `admin` are roles on the project (`object_type` `project`). `approver`
+// answers approvals for the API named in `api` (`object_type` `api`). `team` (owning-team) is not
+// allowed.
 type CreateGrantRequestRelation string
 
 const (
-	CreateGrantRequestRelationViewer CreateGrantRequestRelation = "viewer"
-	CreateGrantRequestRelationEditor CreateGrantRequestRelation = "editor"
-	CreateGrantRequestRelationAdmin  CreateGrantRequestRelation = "admin"
+	CreateGrantRequestRelationViewer   CreateGrantRequestRelation = "viewer"
+	CreateGrantRequestRelationEditor   CreateGrantRequestRelation = "editor"
+	CreateGrantRequestRelationAdmin    CreateGrantRequestRelation = "admin"
+	CreateGrantRequestRelationApprover CreateGrantRequestRelation = "approver"
 )
 
 // AllValues returns all CreateGrantRequestRelation values.
@@ -30525,6 +30559,7 @@ func (CreateGrantRequestRelation) AllValues() []CreateGrantRequestRelation {
 		CreateGrantRequestRelationViewer,
 		CreateGrantRequestRelationEditor,
 		CreateGrantRequestRelationAdmin,
+		CreateGrantRequestRelationApprover,
 	}
 }
 
@@ -30536,6 +30571,8 @@ func (s CreateGrantRequestRelation) MarshalText() ([]byte, error) {
 	case CreateGrantRequestRelationEditor:
 		return []byte(s), nil
 	case CreateGrantRequestRelationAdmin:
+		return []byte(s), nil
+	case CreateGrantRequestRelationApprover:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -30553,6 +30590,9 @@ func (s *CreateGrantRequestRelation) UnmarshalText(data []byte) error {
 		return nil
 	case CreateGrantRequestRelationAdmin:
 		*s = CreateGrantRequestRelationAdmin
+		return nil
+	case CreateGrantRequestRelationApprover:
+		*s = CreateGrantRequestRelationApprover
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61080,19 +61120,21 @@ func (s *GetVariableErrorResponseStatusCode) SetResponse(val GetVariableErrorRes
 
 func (*GetVariableErrorResponseStatusCode) getVariableRes() {}
 
-// A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
-// `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
-// on the same object rather than a sibling.
+// A collaboration grant: it gives a user or a team a role on a project, or makes them an approver for
+// one of the project's APIs. Check which of `user` or `team` is present. Those objects are always refs
+// (`user_id` / `team_id`); expand adds extra fields on the same object rather than a sibling.
 // Ref: #
 type Grant struct {
 	// Managed assignment id (`asgn_<opaque>`).
 	ID string `json:"id"`
 	// The project this grant is scoped to.
 	ProjectID string `json:"project_id"`
-	// The type of object the role applies to. Always `project` for this API.
+	// The type of object the grant applies to: `project` for a role on the project, `api` for an approver.
 	ObjectType GrantObjectType `json:"object_type"`
-	// The role on the project.
+	// The role on the project, or `approver` on the API in `api`.
 	Relation GrantRelation `json:"relation"`
+	// The identifier of the API an approver grant names. Present only on one.
+	API OptString `json:"api"`
 	// When the grant was created.
 	CreatedAt time.Time `json:"created_at"`
 	// When the grant expires. Null when it does not expire. GET still returns expired unrevoked grants;
@@ -61124,6 +61166,11 @@ func (s *Grant) GetObjectType() GrantObjectType {
 // GetRelation returns the value of Relation.
 func (s *Grant) GetRelation() GrantRelation {
 	return s.Relation
+}
+
+// GetAPI returns the value of API.
+func (s *Grant) GetAPI() OptString {
+	return s.API
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -61164,6 +61211,11 @@ func (s *Grant) SetObjectType(val GrantObjectType) {
 // SetRelation sets the value of Relation.
 func (s *Grant) SetRelation(val GrantRelation) {
 	s.Relation = val
+}
+
+// SetAPI sets the value of API.
+func (s *Grant) SetAPI(val OptString) {
+	s.API = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -61296,7 +61348,7 @@ func (s *GrantExpand) UnmarshalText(data []byte) error {
 //   - `created_at`: RFC3339 timestamp
 //   - `user_id`: user principal id (`user_<opaque>`)
 //   - `team_id`: team principal id (`team_<opaque>`)
-//   - `relation`: `viewer`, `editor`, or `admin`
+//   - `relation`: `viewer`, `editor`, `admin`, or `approver`
 //   - `expires_at`: RFC3339 timestamp (null when the grant does not expire)
 //
 // Ref: #
@@ -61468,17 +61520,19 @@ func (s *GrantNotFoundDetails) init() GrantNotFoundDetails {
 	return m
 }
 
-// The type of object the role applies to. Always `project` for this API.
+// The type of object the grant applies to: `project` for a role on the project, `api` for an approver.
 type GrantObjectType string
 
 const (
 	GrantObjectTypeProject GrantObjectType = "project"
+	GrantObjectTypeAPI     GrantObjectType = "api"
 )
 
 // AllValues returns all GrantObjectType values.
 func (GrantObjectType) AllValues() []GrantObjectType {
 	return []GrantObjectType{
 		GrantObjectTypeProject,
+		GrantObjectTypeAPI,
 	}
 }
 
@@ -61486,6 +61540,8 @@ func (GrantObjectType) AllValues() []GrantObjectType {
 func (s GrantObjectType) MarshalText() ([]byte, error) {
 	switch s {
 	case GrantObjectTypeProject:
+		return []byte(s), nil
+	case GrantObjectTypeAPI:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -61497,6 +61553,9 @@ func (s *GrantObjectType) UnmarshalText(data []byte) error {
 	switch GrantObjectType(data) {
 	case GrantObjectTypeProject:
 		*s = GrantObjectTypeProject
+		return nil
+	case GrantObjectTypeAPI:
+		*s = GrantObjectTypeAPI
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61662,13 +61721,14 @@ func (s *GrantProjectUnclaimedDetails) init() GrantProjectUnclaimedDetails {
 	return m
 }
 
-// The role on the project.
+// The role on the project, or `approver` on the API in `api`.
 type GrantRelation string
 
 const (
-	GrantRelationViewer GrantRelation = "viewer"
-	GrantRelationEditor GrantRelation = "editor"
-	GrantRelationAdmin  GrantRelation = "admin"
+	GrantRelationViewer   GrantRelation = "viewer"
+	GrantRelationEditor   GrantRelation = "editor"
+	GrantRelationAdmin    GrantRelation = "admin"
+	GrantRelationApprover GrantRelation = "approver"
 )
 
 // AllValues returns all GrantRelation values.
@@ -61677,6 +61737,7 @@ func (GrantRelation) AllValues() []GrantRelation {
 		GrantRelationViewer,
 		GrantRelationEditor,
 		GrantRelationAdmin,
+		GrantRelationApprover,
 	}
 }
 
@@ -61688,6 +61749,8 @@ func (s GrantRelation) MarshalText() ([]byte, error) {
 	case GrantRelationEditor:
 		return []byte(s), nil
 	case GrantRelationAdmin:
+		return []byte(s), nil
+	case GrantRelationApprover:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -61705,6 +61768,9 @@ func (s *GrantRelation) UnmarshalText(data []byte) error {
 		return nil
 	case GrantRelationAdmin:
 		*s = GrantRelationAdmin
+		return nil
+	case GrantRelationApprover:
+		*s = GrantRelationApprover
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

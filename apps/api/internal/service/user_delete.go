@@ -78,6 +78,7 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 			PrincipalType: asgn.PrincipalType.String(),
 			PrincipalID:   asgn.PrincipalID,
 			Relation:      asgn.Relation,
+			API:           GrantAPI(asgn),
 		}); err != nil {
 			return err
 		}

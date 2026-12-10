@@ -8753,6 +8753,36 @@ func (s *CreateGrantRequest) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.API.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     2048,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "api",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.User.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -8801,6 +8831,8 @@ func (s CreateGrantRequestRelation) Validate() error {
 	case "editor":
 		return nil
 	case "admin":
+		return nil
+	case "approver":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -12769,6 +12801,8 @@ func (s GrantObjectType) Validate() error {
 	switch s {
 	case "project":
 		return nil
+	case "api":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -12781,6 +12815,8 @@ func (s GrantRelation) Validate() error {
 	case "editor":
 		return nil
 	case "admin":
+		return nil
+	case "approver":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
