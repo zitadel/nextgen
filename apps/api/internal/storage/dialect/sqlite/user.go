@@ -752,7 +752,7 @@ func (us userStatements) searchUsers(ctx context.Context, readFilter database.Fi
 		return nil, fmt.Errorf("user search cannot be combined with an attribute match")
 	}
 	search := opts.Search
-	lower, upper, bounded := v2user.SearchBounds(search.Prefix)
+	lower, upper, bounded, inclusive := v2user.SearchRange(search.Prefix, search.Exact)
 	lower, err := v2user.SearchLower(lower, page)
 	if err != nil {
 		return nil, err
@@ -768,7 +768,11 @@ func (us userStatements) searchUsers(ctx context.Context, readFilter database.Fi
 		compiler.WriteString(" AND search_text >= ")
 		compiler.WriteArg(lower)
 		if bounded {
-			compiler.WriteString(" AND search_text < ")
+			if inclusive {
+				compiler.WriteString(" AND search_text <= ")
+			} else {
+				compiler.WriteString(" AND search_text < ")
+			}
 			compiler.WriteArg(upper)
 		}
 		compiler.WriteString(userSearchJoin)
