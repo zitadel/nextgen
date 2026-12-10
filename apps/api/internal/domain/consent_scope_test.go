@@ -12,14 +12,14 @@ import (
 func TestScopeAccessOf(t *testing.T) {
 	t.Parallel()
 	for scope, want := range map[string]domain.ScopeAccess{
-		"user.read":              domain.ScopeAccessRead,
-		"team_membership.read":   domain.ScopeAccessRead,
-		"user.write":             domain.ScopeAccessChange,
-		"grant.create":           domain.ScopeAccessChange,
-		"user.set_password":      domain.ScopeAccessChange,
-		"user.delete":            domain.ScopeAccessDelete,
-		"offline_access":         domain.ScopeAccessOffline,
-		"reader":                 domain.ScopeAccessChange,
+		"user.read":                domain.ScopeAccessRead,
+		"team_membership.read":     domain.ScopeAccessRead,
+		"user.write":               domain.ScopeAccessChange,
+		"grant.create":             domain.ScopeAccessChange,
+		"user.set_password":        domain.ScopeAccessChange,
+		"user.delete":              domain.ScopeAccessDelete,
+		"offline_access":           domain.ScopeAccessOffline,
+		"reader":                   domain.ScopeAccessChange,
 		"login_config.read.extras": domain.ScopeAccessChange,
 	} {
 		assert.Equal(t, want, domain.ScopeAccessOf(scope), scope)
