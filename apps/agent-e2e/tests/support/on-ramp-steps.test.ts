@@ -49,7 +49,7 @@ describe("the on-ramp's host steps", () => {
       },
     });
     expect(claimUrlOf(nested)).toBe(link);
-    expect(claimUrlOf(`refused: ${nested.replace("&", "\\u0026")}`)).toBe(link);
+    expect(claimUrlOf(`refused: ${nested.replaceAll("&", "\\u0026")}`)).toBe(link);
     expect(claimUrlOf("forbidden")).toBeUndefined();
   });
 
