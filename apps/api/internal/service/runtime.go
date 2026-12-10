@@ -120,6 +120,11 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
+	// A stopped project serves nothing, on any origin or none
+	// (docs/design/api/on-ramp.md §1).
+	if err := project.CheckRunning(r.now()); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return r.resolutionForDefault(ctx, project, "")

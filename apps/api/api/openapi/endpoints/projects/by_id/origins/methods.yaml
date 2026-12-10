@@ -14,6 +14,12 @@ post:
     as soon as the call returns; a `preview` origin serves nothing until
     something is deployed to it.
 
+    A project nobody claimed yet takes loopback patterns only. Any other
+    pattern, sent with the project secret, answers `403` with
+    `claim.required`, whose details carry the `claim_url` a person opens to
+    claim the project, its `challenge_id` and `expires_at`. Hand the link to
+    the person, and send the same request again once they claimed it.
+
     Adding a pattern that already exists with the same kind is idempotent and
     answers `201` with the stored origin. If the pattern exists with the other
     kind, the request is refused with `origin.kind_conflict`: remove it with

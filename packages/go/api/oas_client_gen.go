@@ -57,6 +57,11 @@ type Invoker interface {
 	// project's login config as soon as the call returns; a `preview` origin serves nothing until
 	// something is deployed to it.
 	//
+	// A project nobody claimed yet takes loopback patterns only. Any other pattern, sent with the project
+	// secret, answers `403` with `claim.required`, whose details carry the `claim_url` a person opens to
+	// claim the project, its `challenge_id` and `expires_at`. Hand the link to the person, and send the
+	// same request again once they claimed it.
+	//
 	// Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 	// stored origin. If the pattern exists with the other kind, the request is refused with
 	// `origin.kind_conflict`: remove it with `removeProjectOrigin`
@@ -386,7 +391,11 @@ type Invoker interface {
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-	// credential here: a secret names no person whose team could own the project.
+	// credential here: a secret names no person whose team could own the project. Such a project takes
+	// loopback origins only (`http://localhost:3000`, `http://*.localhost:5173`); any other origin is
+	// refused with `claim.origin_needs_claim`, and goes live once a person claimed the project. Its
+	// `claim` in `getProject` says when it stops: 14 days after creation, unless claimed, it answers
+	// `claim.project_stopped`, and 7 days after that it is deleted.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. Set it to `false` to start empty and set the
@@ -400,9 +409,10 @@ type Invoker interface {
 	// `claim_url` to open in a browser.
 	//
 	// A claim [attaches a project to a team] so that the team's members administer it. This operation
-	// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
-	// signs in and completes the claim in the browser; see `completeProjectClaim`
-	// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+	// returns the project's open challenge, minting it on the first call: one challenge per project, valid
+	// until the claim window ends, so every call answers the same `claim_url` until a person completes it.
+	// The developer opens `claim_url`, signs in and completes the claim in the browser; see
+	// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
 	// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
 	// response's `expires_at` carries the exact expiry.
 	//
@@ -2302,6 +2312,11 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 // pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
 // project's login config as soon as the call returns; a `preview` origin serves nothing until
 // something is deployed to it.
+//
+// A project nobody claimed yet takes loopback patterns only. Any other pattern, sent with the project
+// secret, answers `403` with `claim.required`, whose details carry the `claim_url` a person opens to
+// claim the project, its `challenge_id` and `expires_at`. Hand the link to the person, and send the
+// same request again once they claimed it.
 //
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
@@ -4602,7 +4617,11 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// credential here: a secret names no person whose team could own the project. Such a project takes
+// loopback origins only (`http://localhost:3000`, `http://*.localhost:5173`); any other origin is
+// refused with `claim.origin_needs_claim`, and goes live once a person claimed the project. Its
+// `claim` in `getProject` says when it stops: 14 days after creation, unless claimed, it answers
+// `claim.project_stopped`, and 7 days after that it is deleted.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. Set it to `false` to start empty and set the
@@ -4736,9 +4755,10 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 // `claim_url` to open in a browser.
 //
 // A claim [attaches a project to a team] so that the team's members administer it. This operation
-// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
-// signs in and completes the claim in the browser; see `completeProjectClaim`
-// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+// returns the project's open challenge, minting it on the first call: one challenge per project, valid
+// until the claim window ends, so every call answers the same `claim_url` until a person completes it.
+// The developer opens `claim_url`, signs in and completes the claim in the browser; see
+// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
 // (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
 // response's `expires_at` carries the exact expiry.
 //
