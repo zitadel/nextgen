@@ -220,7 +220,7 @@ func ruleField(key string) (field, rule string, ok bool) {
 // have sent for a step with fields: a catalog key, or a validation rule on
 // one of those fields. It keeps a URL-borne error from carrying free text.
 func (t Texts) knownErrors(raw string, fields []string) bool {
-	for _, key := range strings.Split(raw, "; ") {
+	for key := range strings.SplitSeq(raw, "; ") {
 		if !strings.HasPrefix(key, "error.") {
 			return false
 		}
