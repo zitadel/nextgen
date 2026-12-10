@@ -61,11 +61,11 @@ describe("an add-on's screens", () => {
     await renderAt("/settings/invoices");
     const nav = await screen.findByRole("navigation", { name: "Settings" });
     const links = within(nav).getAllByRole("link");
-    // Under the row that leads back and the person's profile, which heads the
+    // Under the list's heading and the person's profile, which heads the
     // account's list (D93). No platform project here, so the add-on's page is
     // the only other one (D42).
     expect(links.map((link) => link.textContent).slice(1)).toEqual(["Profile", "Invoices"]);
-    expect(links[0]).toHaveAccessibleName(/^Back to /);
+    expect(links[0]).toHaveTextContent("Account settings");
   });
 });
 

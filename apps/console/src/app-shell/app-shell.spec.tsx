@@ -78,12 +78,12 @@ const PLATFORM_ROOT_ORDER = [
   "Events",
   "Settings",
 ];
-// The account's list (D93): the row that leads back and names the project,
-// the person's profile, then what the add-on adds.
-const SETTINGS_ORDER = ["Back to console-dev", "Profile", "Invoices"];
+// The account's list (D93): the heading that leads back, the person's
+// profile, then what the add-on adds.
+const SETTINGS_ORDER = ["Account settings", "Profile", "Invoices"];
 // For someone who may act on the platform project, its own Settings pages
 // come before the add-on's: that project is the root (D42).
-const PLATFORM_SETTINGS_ORDER = ["Back to Platform", "Profile", "General", "Members", "Invoices"];
+const PLATFORM_SETTINGS_ORDER = ["Account settings", "Profile", "General", "Members", "Invoices"];
 // The project's Settings list (D40): the heading that leads back, then its pages.
 const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
@@ -551,7 +551,9 @@ describe("platform root", () => {
       "href",
       scopedPath("/project/members", "proj_platform"),
     );
-    expect(nav.getByRole("link", { name: "Back to Platform" })).toBeInTheDocument();
+    expect(
+      nav.getByRole("link", { name: "Account settings: back to Platform" }),
+    ).toBeInTheDocument();
   });
 
   it("draws the platform project's Settings pages under the root's Settings list", async () => {
@@ -773,7 +775,9 @@ describe("settings view", () => {
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
     // A row of the left nav (D13), named for where it leads: home, the
     // project the person is in (D93).
-    const heading = await nav.findByRole("link", { name: "Back to console-dev" });
+    const heading = await nav.findByRole("link", {
+      name: "Account settings: back to console-dev",
+    });
     await waitFor(() => expect(heading).toHaveAttribute("href", scopedPath("/", "proj_1")));
 
     await userEvent.click(heading);
@@ -789,7 +793,8 @@ describe("settings view", () => {
     expect(document.querySelector('[data-sidebar="trigger"]')).toBeInTheDocument();
     // Settings is above every project: the bar says so and offers none to
     // switch, while the URL keeps the one the way back leads to (D93).
-    expect(screen.getByText("Account settings")).toBeInTheDocument();
+    // Once in the bar, once heading the list.
+    expect(screen.getAllByText("Account settings")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /^Switch project/ })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),

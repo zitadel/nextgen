@@ -277,8 +277,8 @@ function NavList({ view }: { view: NavView }) {
   const atPlatform = usePlatformSelected();
   // What a heading row's way back is called.
   const home = atPlatform ? PLATFORM : "the project";
-  // The account's list says which project the way back leads to, by name
-  // once it is read.
+  // The account's list says which project its way back leads to, by name
+  // once it is read: the bar names none there.
   const selected = useSelectedProject();
   const backTo = atPlatform ? PLATFORM : (selected?.name ?? "project");
 
@@ -288,8 +288,8 @@ function NavList({ view }: { view: NavView }) {
       <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="pt-2 pb-0">
         <SidebarMenu className="gap-px">
           {/* Home is the selection's Overview, the root's too (D93). */}
-          {/* The bar names no project here, so the row does (D93). */}
-          {view === "settings" && <ListHeading to="/" back={backTo} />}
+          {/* Named as the bar names it; the way back names the project (D93). */}
+          {view === "settings" && <ListHeading name={ACCOUNT_SETTINGS} to="/" back={backTo} />}
           {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
           {/* `/` is where a project lands, whichever screen that is. */}
           {view === "events" && <ListHeading name="Events" to="/" back={home} />}
@@ -414,8 +414,7 @@ function ListHeading({
   to,
   back,
 }: {
-  /** The list's name. Left out, the row reads as the way back alone. */
-  name?: string;
+  name: string;
   to: "/" | "/teams";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
@@ -424,9 +423,9 @@ function ListHeading({
     <SidebarMenuItem>
       <SidebarMenuButton asChild tooltip={`Back to ${back}`} className="font-medium">
         {/* The name keeps the visible label and says where the row leads. */}
-        <Link to={to} aria-label={name ? `${name}: back to ${back}` : undefined}>
+        <Link to={to} aria-label={`${name}: back to ${back}`}>
           <ChevronLeft aria-hidden />
-          <span className="truncate">{name ?? `Back to ${back}`}</span>
+          <span className="truncate">{name}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -463,7 +462,7 @@ function ContextBar({ userId }: { userId?: string }) {
   );
 }
 
-/** What the bar says on the profile and the account's Settings pages. */
+/** What the bar and the list's heading say on the profile and the account's Settings pages. */
 const ACCOUNT_SETTINGS = "Account settings";
 
 /** 56px, ruled underneath, level with the sidebar's brand header. */

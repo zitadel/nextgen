@@ -126,9 +126,11 @@ describe("profile", () => {
       "data-active",
       "true",
     );
-    expect(await within(nav).findByRole("link", { name: /^Back to / })).toBeInTheDocument();
+    expect(
+      await within(nav).findByRole("link", { name: /^Account settings: back to / }),
+    ).toBeInTheDocument();
     // The bar names the account, and offers no project to switch.
-    expect(screen.getByText("Account settings")).toBeInTheDocument();
+    expect(screen.getAllByText("Account settings")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /^Switch project/ })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
