@@ -304,7 +304,7 @@ describe("steps", () => {
     const def = flow();
     step(def, "identifier").transitions.jump = { target: "done" };
     expect(messages(validateFlowDefinition(def))).toContain(
-      'step "identifier": transition key "jump" is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated)',
+      'step "identifier": transition key "jump" is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated, totp_required)',
     );
   });
 
@@ -553,11 +553,11 @@ describe("graph / cycles / switch", () => {
 
   it("warns, without rejecting, about a reserved purpose", () => {
     const def = flow();
-    def.purposes.recovery = "identifier";
+    def.purposes.reauth = "identifier";
     const issues = validateFlowDefinition(def, schema);
     expect(errors(issues)).toEqual([]);
     expect(messages(warnings(issues))).toContain(
-      'purpose "recovery" is reserved: the engine does not run its journey yet',
+      'purpose "reauth" is reserved: the engine does not run its journey yet',
     );
   });
 });
@@ -1281,7 +1281,16 @@ describe("drift audit (Go validator)", () => {
     ].map(([, name]) => snake(name ?? ""));
     // unset and back are rejected by the steps rule; the rest is
     // DECLARABLE_ACTION_KINDS in validate.ts — keep the two in sync.
-    expect(goKinds).toEqual(["unset", "submit", "passkey", "passkey_register", "navigate", "back"]);
+    expect(goKinds).toEqual([
+      "unset",
+      "submit",
+      "passkey",
+      "passkey_register",
+      "navigate",
+      "back",
+      "email_code",
+      "totp",
+    ]);
   });
 
   const onSuccessSource = join(goModule, "internal/domain/flow_on_success.go");
@@ -1295,7 +1304,7 @@ describe("drift audit (Go validator)", () => {
     // Mirrors ON_SUCCESS_MANIFESTS in validate.ts (keys and kinds): an
     // on_success gaining a manifest in Go without a port here skips its
     // collected-upstream check at plan time.
-    expect(cases).toEqual(["create_user"]);
+    expect(cases).toEqual(["create_user", "set_password"]);
     expect(body).toContain("FlowFieldChallengeIdentifier, FlowFieldChallengePassword");
   });
 });
