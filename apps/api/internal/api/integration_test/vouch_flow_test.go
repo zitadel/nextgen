@@ -21,6 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 const vouchShopAPI = "https://vouch-shop.example/mcp"
@@ -173,6 +174,28 @@ func appLink(t *testing.T, projectID, subject string) *domain.IDPIdentityLink {
 	return link
 }
 
+// vouchChecks counts the user's auth.check.succeeded events of check type
+// Vouch.
+func vouchChecks(t *testing.T, projectID, userID string) int {
+	t.Helper()
+	opts := events.ListOptions(projectID, 100)
+	opts.Filter = database.And(opts.Filter,
+		database.Equal(database.Col(domain.EventFieldUserID), userID),
+		database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeAuthCheckSucceeded)),
+	)
+	page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+	require.NoError(t, err)
+	n := 0
+	for _, ev := range page.Items {
+		var payload domain.AuthCheckPayload
+		require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+		if payload.CheckType == domain.AuthCheckTypeVouch.String() {
+			n++
+		}
+	}
+	return n
+}
+
 // vouchedCustomer is a customer Shop has not vouched for yet.
 func vouchedCustomer() map[string]any {
 	return map[string]any{"id": "cus_" + helpers.RandString(8), "email": helpers.RandString(8) + "@example.com"}
@@ -200,6 +223,7 @@ func TestVouchFlow(t *testing.T) {
 		link := appLink(t, shop.f.project.ID, subject)
 		require.NotNil(t, link)
 		assert.Equal(t, first.Vouch.UserID, link.UserID)
+		assert.Equal(t, 1, vouchChecks(t, shop.f.project.ID, first.Vouch.UserID), "the vouch's check names the user it bound")
 		shop.f.exchange(t, signedIn{flowAnswer: first.flowAnswer})
 
 		flow, cookie = shop.startFlow(t, nil)

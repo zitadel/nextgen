@@ -223,6 +223,11 @@ func bindVouch(ctx context.Context, stmts AllStatements, in flowengine.VouchInpu
 		} else if err := emitDirectAuthFactor(ctx, stmts, attempt, userFactor, checkID); err != nil {
 			return fmt.Errorf("vouch: %w", err)
 		}
+		// The vouch's own check event names the user the attempt now
+		// resolves to, so read the attempt with the user just bound.
+		if attempt, err = stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID); err != nil {
+			return fmt.Errorf("vouch: read attempt: %w", err)
+		}
 	}
 	vouch := &domain.AuthFactorVouch{ClientID: in.ClientID, LinkID: linkID}
 	if _, err := recordDirectAuthFactor(ctx, stmts, attempt, vouch); err != nil {
