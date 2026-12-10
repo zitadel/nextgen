@@ -883,9 +883,15 @@ func prepareServer(extra []string) ([]string, error) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
-				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
-					return nil, err
-				}
+			}
+			// Each region runs its own instances, so a slow or failing
+			// region shows on its own: VERCEL_REGION is the function's
+			// region (iad1, fra1, ...) on every signal, metrics included.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+				return nil, err
 			}
 		}
 	}
