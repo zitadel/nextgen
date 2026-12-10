@@ -19415,6 +19415,48 @@ func (s *AuthenticationEvaluateFacts) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes AuthenticationEvaluateOperation as json.
+func (s AuthenticationEvaluateOperation) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthenticationEvaluateOperation from json.
+func (s *AuthenticationEvaluateOperation) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthenticationEvaluateOperation to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthenticationEvaluateOperation(v) {
+	case AuthenticationEvaluateOperationAuthAttemptHandOff:
+		*s = AuthenticationEvaluateOperationAuthAttemptHandOff
+	case AuthenticationEvaluateOperationTokenRefresh:
+		*s = AuthenticationEvaluateOperationTokenRefresh
+	case AuthenticationEvaluateOperationSessionRead:
+		*s = AuthenticationEvaluateOperationSessionRead
+	default:
+		*s = AuthenticationEvaluateOperation(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthenticationEvaluateOperation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthenticationEvaluateOperation) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *AuthenticationEvaluateRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -19552,48 +19594,6 @@ func (s *AuthenticationEvaluateRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AuthenticationEvaluateRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AuthenticationEvaluateRequestOperation as json.
-func (s AuthenticationEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AuthenticationEvaluateRequestOperation from json.
-func (s *AuthenticationEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AuthenticationEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AuthenticationEvaluateRequestOperation(v) {
-	case AuthenticationEvaluateRequestOperationAuthAttemptHandOff:
-		*s = AuthenticationEvaluateRequestOperationAuthAttemptHandOff
-	case AuthenticationEvaluateRequestOperationTokenRefresh:
-		*s = AuthenticationEvaluateRequestOperationTokenRefresh
-	case AuthenticationEvaluateRequestOperationSessionRead:
-		*s = AuthenticationEvaluateRequestOperationSessionRead
-	default:
-		*s = AuthenticationEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AuthenticationEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthenticationEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

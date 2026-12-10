@@ -729,7 +729,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
 				Policy:    api.AuthenticationPolicyNameAuthentication,
 				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
-				Operation: api.AuthenticationEvaluateRequestOperationAuthAttemptHandOff,
+				Operation: api.AuthenticationEvaluateOperationAuthAttemptHandOff,
 				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
 			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 			require.NoError(t, err)

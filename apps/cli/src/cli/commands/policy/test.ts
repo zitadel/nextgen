@@ -9,6 +9,7 @@ import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import {
+  AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
   CONFIG_DIRECTORIES,
   DiskStore,
@@ -125,7 +126,7 @@ const EVALUATE_CONCURRENCY = 8;
 export default class PolicyTestCommand extends Telemetered(ProjectCommand) {
   static override description = `Run the test cases in .zitadel/policies/ against the policies.
 
-A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
+A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
 The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.`;
   static override group = CommandGroups.signIn;
@@ -320,7 +321,7 @@ The server evaluates every case, so the command needs a connection to it. By def
 
   /**
    * The evaluate request of every case of a test file, in its operation's own
-   * shape: the input, the facts where the operation has any, and the rules.
+   * shape: the input and the facts where the operation has any, and the rules.
    *
    * @remarks
    * A case without facts sends none: the key is dropped on the wire. The case
@@ -339,6 +340,29 @@ The server evaluates every case, so the command needs a connection to it. By def
   private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
     const value = test.value;
     switch (value.policy) {
+      case AUTHENTICATION_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as EvaluationOf<typeof name>["config"];
+        return value.cases.map((testCase): CaseRun => {
+          const facts = testCase.facts;
+          return {
+            suite,
+            testCase,
+            request: {
+              policy: name,
+              config: settings,
+              operation: testCase.operation,
+              facts:
+                facts === undefined
+                  ? undefined
+                  : {
+                      ...facts,
+                      completed_factors: facts.completed_factors?.slice(),
+                    },
+            },
+          };
+        });
+      }
       case CLIENT_ADMISSION_POLICY_NAME: {
         const name = value.policy;
         const settings = config as Readonly<EvaluationOf<typeof name>["config"]>;

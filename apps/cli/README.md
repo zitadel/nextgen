@@ -2686,8 +2686,9 @@ DESCRIPTION
   Run the test cases in .zitadel/policies/ against the policies.
 
   A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a
-  password, and the decision you expect. Inputs go in that file, not on the command line.
-  https://preview.zitadel.com/docs/guides/test-policies walks through an example.
+  password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks
+  instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks
+  through an example.
 
   The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy
   files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and

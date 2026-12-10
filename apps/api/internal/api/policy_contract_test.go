@@ -163,8 +163,10 @@ func TestPolicySpec_AuthenticationOperationsMatchTheTemplate(t *testing.T) {
 	template, err := engine.Template("authentication")
 	require.NoError(t, err)
 
-	request := readPolicySpec[policyConfig](t, "evaluate/authentication-evaluate-request.yaml")
-	assert.ElementsMatch(t, slices.Collect(maps.Keys(template.Operations)), request.Properties["operation"].Enum)
+	operation := readPolicySpec[struct {
+		Enum []string `yaml:"enum"`
+	}](t, "evaluate/authentication-evaluate-operation.yaml")
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(template.Operations)), operation.Enum)
 }
 
 func TestFromAPICompletedFactors(t *testing.T) {

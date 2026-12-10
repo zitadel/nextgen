@@ -15,11 +15,6 @@ properties:
   config:
     $ref: ../authentication-config.yaml
   operation:
-    type: string
-    enum:
-      - auth.attempt.hand_off
-      - token.refresh
-      - session.read
-    description: The operation to evaluate the policy for.
+    $ref: authentication-evaluate-operation.yaml
   facts:
     $ref: authentication-evaluate-facts.yaml

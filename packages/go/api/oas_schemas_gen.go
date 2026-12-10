@@ -12367,16 +12367,65 @@ func (s *AuthenticationEvaluateFacts) SetCompletedFactors(val []CompletedFactor)
 	s.CompletedFactors = val
 }
 
+// The operation to evaluate the policy for.
+// Ref: #
+type AuthenticationEvaluateOperation string
+
+const (
+	AuthenticationEvaluateOperationAuthAttemptHandOff AuthenticationEvaluateOperation = "auth.attempt.hand_off"
+	AuthenticationEvaluateOperationTokenRefresh       AuthenticationEvaluateOperation = "token.refresh"
+	AuthenticationEvaluateOperationSessionRead        AuthenticationEvaluateOperation = "session.read"
+)
+
+// AllValues returns all AuthenticationEvaluateOperation values.
+func (AuthenticationEvaluateOperation) AllValues() []AuthenticationEvaluateOperation {
+	return []AuthenticationEvaluateOperation{
+		AuthenticationEvaluateOperationAuthAttemptHandOff,
+		AuthenticationEvaluateOperationTokenRefresh,
+		AuthenticationEvaluateOperationSessionRead,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthenticationEvaluateOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthenticationEvaluateOperationAuthAttemptHandOff:
+		return []byte(s), nil
+	case AuthenticationEvaluateOperationTokenRefresh:
+		return []byte(s), nil
+	case AuthenticationEvaluateOperationSessionRead:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthenticationEvaluateOperation) UnmarshalText(data []byte) error {
+	switch AuthenticationEvaluateOperation(data) {
+	case AuthenticationEvaluateOperationAuthAttemptHandOff:
+		*s = AuthenticationEvaluateOperationAuthAttemptHandOff
+		return nil
+	case AuthenticationEvaluateOperationTokenRefresh:
+		*s = AuthenticationEvaluateOperationTokenRefresh
+		return nil
+	case AuthenticationEvaluateOperationSessionRead:
+		*s = AuthenticationEvaluateOperationSessionRead
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // A dry run of the authentication policy for the checks of one sign-in. The policy has no `input`: its
 // operations carry nothing the rules read.
 // Ref: #
 type AuthenticationEvaluateRequest struct {
 	// The name of the policy.
-	Policy AuthenticationPolicyName `json:"policy"`
-	Config AuthenticationConfig     `json:"config"`
-	// The operation to evaluate the policy for.
-	Operation AuthenticationEvaluateRequestOperation `json:"operation"`
-	Facts     OptAuthenticationEvaluateFacts         `json:"facts"`
+	Policy    AuthenticationPolicyName        `json:"policy"`
+	Config    AuthenticationConfig            `json:"config"`
+	Operation AuthenticationEvaluateOperation `json:"operation"`
+	Facts     OptAuthenticationEvaluateFacts  `json:"facts"`
 }
 
 // GetPolicy returns the value of Policy.
@@ -12390,7 +12439,7 @@ func (s *AuthenticationEvaluateRequest) GetConfig() AuthenticationConfig {
 }
 
 // GetOperation returns the value of Operation.
-func (s *AuthenticationEvaluateRequest) GetOperation() AuthenticationEvaluateRequestOperation {
+func (s *AuthenticationEvaluateRequest) GetOperation() AuthenticationEvaluateOperation {
 	return s.Operation
 }
 
@@ -12410,62 +12459,13 @@ func (s *AuthenticationEvaluateRequest) SetConfig(val AuthenticationConfig) {
 }
 
 // SetOperation sets the value of Operation.
-func (s *AuthenticationEvaluateRequest) SetOperation(val AuthenticationEvaluateRequestOperation) {
+func (s *AuthenticationEvaluateRequest) SetOperation(val AuthenticationEvaluateOperation) {
 	s.Operation = val
 }
 
 // SetFacts sets the value of Facts.
 func (s *AuthenticationEvaluateRequest) SetFacts(val OptAuthenticationEvaluateFacts) {
 	s.Facts = val
-}
-
-// The operation to evaluate the policy for.
-type AuthenticationEvaluateRequestOperation string
-
-const (
-	AuthenticationEvaluateRequestOperationAuthAttemptHandOff AuthenticationEvaluateRequestOperation = "auth.attempt.hand_off"
-	AuthenticationEvaluateRequestOperationTokenRefresh       AuthenticationEvaluateRequestOperation = "token.refresh"
-	AuthenticationEvaluateRequestOperationSessionRead        AuthenticationEvaluateRequestOperation = "session.read"
-)
-
-// AllValues returns all AuthenticationEvaluateRequestOperation values.
-func (AuthenticationEvaluateRequestOperation) AllValues() []AuthenticationEvaluateRequestOperation {
-	return []AuthenticationEvaluateRequestOperation{
-		AuthenticationEvaluateRequestOperationAuthAttemptHandOff,
-		AuthenticationEvaluateRequestOperationTokenRefresh,
-		AuthenticationEvaluateRequestOperationSessionRead,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthenticationEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthenticationEvaluateRequestOperationAuthAttemptHandOff:
-		return []byte(s), nil
-	case AuthenticationEvaluateRequestOperationTokenRefresh:
-		return []byte(s), nil
-	case AuthenticationEvaluateRequestOperationSessionRead:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthenticationEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch AuthenticationEvaluateRequestOperation(data) {
-	case AuthenticationEvaluateRequestOperationAuthAttemptHandOff:
-		*s = AuthenticationEvaluateRequestOperationAuthAttemptHandOff
-		return nil
-	case AuthenticationEvaluateRequestOperationTokenRefresh:
-		*s = AuthenticationEvaluateRequestOperationTokenRefresh
-		return nil
-	case AuthenticationEvaluateRequestOperationSessionRead:
-		*s = AuthenticationEvaluateRequestOperationSessionRead
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // One revision of a project's `authentication` policy. `id` is shared by every revision of the policy;

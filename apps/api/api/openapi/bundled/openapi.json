@@ -24123,6 +24123,16 @@
           }
         }
       },
+      "authentication-evaluate-operation": {
+        "title": "AuthenticationEvaluateOperation",
+        "type": "string",
+        "enum": [
+          "auth.attempt.hand_off",
+          "token.refresh",
+          "session.read"
+        ],
+        "description": "The operation to evaluate the policy for."
+      },
       "authentication-evaluate-facts": {
         "title": "AuthenticationEvaluateFacts",
         "type": "object",
@@ -24159,13 +24169,7 @@
             "$ref": "#/components/schemas/authentication-config"
           },
           "operation": {
-            "type": "string",
-            "enum": [
-              "auth.attempt.hand_off",
-              "token.refresh",
-              "session.read"
-            ],
-            "description": "The operation to evaluate the policy for."
+            "$ref": "#/components/schemas/authentication-evaluate-operation"
           },
           "facts": {
             "$ref": "#/components/schemas/authentication-evaluate-facts"

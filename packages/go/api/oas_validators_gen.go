@@ -3521,6 +3521,19 @@ func (s *AuthenticationEvaluateFacts) Validate() error {
 	return nil
 }
 
+func (s AuthenticationEvaluateOperation) Validate() error {
+	switch s {
+	case "auth.attempt.hand_off":
+		return nil
+	case "token.refresh":
+		return nil
+	case "session.read":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *AuthenticationEvaluateRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -3571,19 +3584,6 @@ func (s *AuthenticationEvaluateRequest) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s AuthenticationEvaluateRequestOperation) Validate() error {
-	switch s {
-	case "auth.attempt.hand_off":
-		return nil
-	case "token.refresh":
-		return nil
-	case "session.read":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *AuthenticationPolicy) Validate() error {

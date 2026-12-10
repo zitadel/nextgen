@@ -10,7 +10,13 @@ import PolicyTestCommand, {
   type PolicyUnderTest,
 } from "@/cli/commands/policy/test";
 import { PolicyService, type ZitadelClient } from "@/lib/backend";
-import { CLIENT_ADMISSION_POLICY_NAME, Policy, PolicyTest, SignupPolicy } from "@/lib/zitadel";
+import {
+  AUTHENTICATION_POLICY_NAME,
+  CLIENT_ADMISSION_POLICY_NAME,
+  Policy,
+  PolicyTest,
+  SignupPolicy,
+} from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
 import { answering } from "@tests/helpers/api-answers";
 import { it } from "@tests/fixtures";
@@ -130,7 +136,7 @@ function answeringBackwards(
 ): PolicyService {
   const waiting: { readonly length: number; readonly answer: () => void }[] = [];
   answering(server, "evaluatePolicy", ({ body }) => {
-    const length = "password" in body.input ? body.input.password.length : 0;
+    const length = "input" in body && "password" in body.input ? body.input.password.length : 0;
     return new Promise((resolve) => {
       waiting.push({
         length,
@@ -263,6 +269,52 @@ describe("PolicyTestCommand.runPolicyTests", () => {
     });
   });
 
+  describe("with an authentication test file", () => {
+    it("sends each case with its operation and facts, and no input", async ({ server, client }) => {
+      const evaluated = answering(server, "evaluatePolicy", {
+        allowed: false,
+        violations: { mfa: true },
+      });
+      const service = new PolicyService(client, PROJECT_ID);
+      const completed_factors = [{ method: "password", verified_at: "2026-04-28T15:32:00Z" }];
+      const test = PolicyTest.of({
+        path: PolicyTest.fileName(AUTHENTICATION_POLICY_NAME),
+        body: {
+          policy: AUTHENTICATION_POLICY_NAME,
+          cases: [
+            {
+              name: "password only",
+              operation: "auth.attempt.hand_off",
+              facts: { completed_factors },
+              expect: { allowed: false, violations: ["mfa"] },
+            },
+          ],
+        },
+      });
+      const policies = new Map<string, PolicyUnderTest>([
+        [
+          AUTHENTICATION_POLICY_NAME,
+          {
+            config: { mfa_enabled: true },
+            source: { file: ".zitadel/policies/authentication.json" },
+          },
+        ],
+      ]);
+
+      const results = await aCommand().runCases(service, [test], policies);
+
+      expect(evaluated.map(({ body }) => body)).toEqual([
+        {
+          policy: AUTHENTICATION_POLICY_NAME,
+          config: { mfa_enabled: true },
+          operation: "auth.attempt.hand_off",
+          facts: { completed_factors },
+        },
+      ]);
+      expect(results[0]?.cases[0]?.passed).toBe(true);
+    });
+  });
+
   describe("with a sign-up test file", () => {
     it("sends each case in the operation's own shape, with its policy and no facts", async ({
       server,
@@ -309,7 +361,10 @@ describe("PolicyTestCommand.runPolicyTests", () => {
   describe("with a client admission test file", () => {
     it("sends each case with the hosts its policy names", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", ({ body }) => {
-        const admitted = "client_id" in body.input && body.input.client_id.includes("//client.");
+        const admitted =
+          "input" in body &&
+          "client_id" in body.input &&
+          body.input.client_id.includes("//client.");
         return admitted ? { allowed: true } : { allowed: false, code: "clientdoc.not_admitted" };
       });
       const service = new PolicyService(client, PROJECT_ID);
