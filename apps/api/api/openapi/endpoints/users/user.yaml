@@ -20,6 +20,15 @@ properties:
   id:
     readOnly: true
     $ref: ../../components/schemas/user-id.yaml
+  project_id:
+    readOnly: true
+    type: string
+    description: |
+      The project the user belongs to. `getUser` (`GET /users/{user_id}`)
+      finds a user by ID in whichever project holds it, so this names the
+      project to ask about them next: `listDelegations`, `querySessions` and
+      `listEvents` take it as `project_id`.
+    example: proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0W
   schema:
     type: string
     description: |

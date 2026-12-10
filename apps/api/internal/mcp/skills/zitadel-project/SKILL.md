@@ -60,6 +60,11 @@ Other skills of this server:
   leave `fields` out, since a view reads what it needs itself. A view only
   reads: anything it offers to change comes back to you as the person's
   message, and you confirm it as any other write.
+- **A user says which project holds them.** `getUser` finds a user by ID
+  wherever they are and answers their `project_id`; pass that `project_id` to
+  the project's own reads about them, such as `listDelegations`,
+  `querySessions` and `listEvents`. Left out, those read the credential's own
+  project.
 
   ```mermaid
   sequenceDiagram

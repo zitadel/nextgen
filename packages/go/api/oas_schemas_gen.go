@@ -147177,6 +147177,10 @@ func (s *UpdateVariablesRequest) init() UpdateVariablesRequest {
 // Ref: #
 type User struct {
 	ID UserID `json:"id"`
+	// The project the user belongs to. `getUser` (`GET /users/{user_id}`) finds a user by ID in whichever
+	// project holds it, so this names the project to ask about them next: `listDelegations`,
+	// `querySessions` and `listEvents` take it as `project_id`.
+	ProjectID OptString `json:"project_id"`
 	// The ID of the schema that defines the content of `attributes`. `getSchema`
 	// (`GET /schemas/{schema_id}`) returns it, and `applyLoginConfig` (`PUT /login_config`) sets one.
 	Schema     string         `json:"schema"`
@@ -147209,6 +147213,11 @@ type User struct {
 // GetID returns the value of ID.
 func (s *User) GetID() UserID {
 	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *User) GetProjectID() OptString {
+	return s.ProjectID
 }
 
 // GetSchema returns the value of Schema.
@@ -147254,6 +147263,11 @@ func (s *User) GetTeamsTruncated() OptBool {
 // SetID sets the value of ID.
 func (s *User) SetID(val UserID) {
 	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *User) SetProjectID(val OptString) {
+	s.ProjectID = val
 }
 
 // SetSchema sets the value of Schema.

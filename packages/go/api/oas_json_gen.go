@@ -213051,6 +213051,12 @@ func (s *User) encodeFields(e *jx.Encoder) {
 		s.ID.Encode(e)
 	}
 	{
+		if s.ProjectID.Set {
+			e.FieldStart("project_id")
+			s.ProjectID.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("schema")
 		e.Str(s.Schema)
 	}
@@ -213098,16 +213104,17 @@ func (s *User) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUser = [9]string{
+var jsonFieldsNameOfUser = [10]string{
 	0: "id",
-	1: "schema",
-	2: "attributes",
-	3: "metadata",
-	4: "identifier",
-	5: "identifier_property",
-	6: "display",
-	7: "teams",
-	8: "teams_truncated",
+	1: "project_id",
+	2: "schema",
+	3: "attributes",
+	4: "metadata",
+	5: "identifier",
+	6: "identifier_property",
+	7: "display",
+	8: "teams",
+	9: "teams_truncated",
 }
 
 // Decode decodes User from json.
@@ -213129,8 +213136,18 @@ func (s *User) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
+		case "project_id":
+			if err := func() error {
+				s.ProjectID.Reset()
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
 		case "schema":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Schema = string(v)
@@ -213142,7 +213159,7 @@ func (s *User) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schema\"")
 			}
 		case "attributes":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Attributes.Decode(d); err != nil {
 					return err
@@ -213152,7 +213169,7 @@ func (s *User) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"attributes\"")
 			}
 		case "metadata":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Metadata.Decode(d); err != nil {
 					return err
@@ -213228,7 +213245,7 @@ func (s *User) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00001111,
+		0b00011101,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

@@ -85,12 +85,20 @@ async function load(args) {
     return;
   }
   started = userId;
-  const scope = args.project_id ? { project_id: args.project_id } : {};
+  // getUser and the user's own lists find the user by ID wherever they are;
+  // sessions and delegations are a project's lists, so they are asked in the
+  // project the user belongs to. A call that names none would ask the
+  // credential's own project, a person's home, which holds their account and
+  // not the user's.
   const byUser = { filter: [{ field: "user_id", operation: "equals", value: userId }] };
-  const [user, teams, passkeys, sessions, delegations] = await Promise.all([
-    settle(zitadel.call("getUser", { ...scope, user_id: userId })),
-    settle(zitadel.call("listUserTeams", { ...scope, user_id: userId }).then((page) => page.teams)),
-    settle(zitadel.call("listUserPasskeys", { ...scope, user_id: userId }).then((page) => page.passkeys)),
+  const [user, teams, passkeys] = await Promise.all([
+    settle(zitadel.call("getUser", { user_id: userId })),
+    settle(zitadel.call("listUserTeams", { user_id: userId }).then((page) => page.teams)),
+    settle(zitadel.call("listUserPasskeys", { user_id: userId }).then((page) => page.passkeys)),
+  ]);
+  const projectId = user.value?.project_id || args.project_id;
+  const scope = projectId ? { project_id: projectId } : {};
+  const [sessions, delegations] = await Promise.all([
     settle(
       zitadel
         .call("querySessions", { ...scope, body: { ...byUser, sorting: { field: "created_at", direction: "desc" }, limit: 5 } })
@@ -111,7 +119,7 @@ async function load(args) {
     list(
       "Agents acting for them",
       delegations,
-      (d) => delegation(d, args.project_id),
+      (d) => delegation(d, projectId),
       "No agent acts for this user.",
       "Only the project's admins see the agents acting for a user.",
     ),

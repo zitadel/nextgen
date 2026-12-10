@@ -599,6 +599,9 @@ func domainUserToApiUser(user *domain.User) (*api.User, error) {
 		Attributes: *attributes,
 		Metadata:   userMetadataToAPI(user),
 	}
+	if user.ProjectID != "" {
+		out.ProjectID = api.NewOptString(user.ProjectID)
+	}
 
 	// The derived identity of ADR 058 §3a: identifier and identifier_property
 	// travel together, display independently; empty means absent on the wire

@@ -70,7 +70,7 @@ async function loadUser(args) {
   const [subject, actor, user] = await Promise.all([
     settle(page("user_id")),
     settle(page("actor_id")),
-    settle(zitadel.call("getUser", { ...(args.project_id ? { project_id: args.project_id } : {}), user_id: userId })),
+    settle(zitadel.call("getUser", { user_id: userId })),
   ]);
   if (subject.error && actor.error) {
     show(h("h1", null, "Recent events"), failed(subject.error));
