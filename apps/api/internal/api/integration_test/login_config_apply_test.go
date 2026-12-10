@@ -107,6 +107,31 @@ func TestApplyLoginConfigRefusals(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses mfa_enabled that the live login config cannot meet", func(t *testing.T) {
+		mfa := api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+		})
+		body := refused(t, api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{mfa}})
+		assert.Empty(t, body.Details.Value.Resources)
+		assert.Equal(t, "policy factor_enrollment: invalid", body.Message)
+		assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "first_enrollment")
+
+		// The default login flow, live on a new project, offers no passkey.
+		body = refused(t, api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{
+			mfa,
+			api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+				Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+				Config: api.FactorEnrollmentConfig{
+					FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+				},
+			}),
+		}})
+		assert.Empty(t, body.Details.Value.Resources)
+		assert.Equal(t, "flow_definition default-login: invalid", body.Message)
+		assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "passkey")
+	})
+
 	t.Run("a flow set alone pins the project's schema it names", func(t *testing.T) {
 		config := helpers.ApplyLoginConfig(t, client, api.ProjectID(project.ID), api.ConfigurationBundle{
 			FlowDefinitions: []api.FlowDefinition{newFlowDefinitionFixture("apply-login", "human-user")},
