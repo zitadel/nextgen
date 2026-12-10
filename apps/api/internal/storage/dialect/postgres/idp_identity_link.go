@@ -14,9 +14,9 @@ import (
 
 const (
 	createIDPIdentityLinkStmt = `INSERT INTO zitadel_nextgen.idp_identity_links ` +
-		`(project_id, id, connection_id, subject, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING created_at`
+		`(project_id, id, connection_id, source, subject, user_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`
 
-	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
+	idpIdentityLinkQuery = `SELECT project_id, id, COALESCE(connection_id, ''), COALESCE(source, ''), subject, user_id, created_at
 FROM zitadel_nextgen.idp_identity_links`
 )
 
@@ -34,7 +34,8 @@ func (s idpIdentityLinkStatements) CreateIDPIdentityLink(ctx context.Context, li
 	if err := s.client.QueryRow(ctx, createIDPIdentityLinkStmt,
 		link.ProjectID,
 		link.ID,
-		link.ConnectionID,
+		nullIfEmpty(link.ConnectionID),
+		nullIfEmpty(link.Source),
 		link.Subject,
 		link.UserID,
 	).Scan(&link.CreatedAt); err != nil {
@@ -93,6 +94,7 @@ func scanIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error
 		&link.ProjectID,
 		&link.ID,
 		&link.ConnectionID,
+		&link.Source,
 		&link.Subject,
 		&link.UserID,
 		&link.CreatedAt,
