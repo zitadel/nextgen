@@ -79111,7 +79111,9 @@ type ImportUser struct {
 	// The user's schema-defined content, validated against `schema`. On an update they replace the user's
 	// attributes.
 	Attributes ImportUserAttributes `json:"attributes"`
-	// Whether the source verified the user's email.
+	// Whether the source verified the user's email. When set, the `email` attribute is recorded as the
+	// address the user proved, and stays verified while the attribute holds it. Left out or false, the
+	// import records none and keeps one the user proved before.
 	EmailVerified OptBool               `json:"email_verified"`
 	Password      OptImportUserPassword `json:"password"`
 	// Identity provider accounts to link the user to.
@@ -86055,6 +86057,7 @@ type ListDevMessagesErrorResponse struct {
 	Type                   ListDevMessagesErrorResponseType
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	ClaimProjectStopped    ClaimProjectStopped
 	DevmsgNotFound         DevmsgNotFound
 	DevmsgPermissionDenied DevmsgPermissionDenied
 	Internal               Internal
@@ -86070,6 +86073,7 @@ type ListDevMessagesErrorResponseType string
 const (
 	AuthScopeInsufficientListDevMessagesErrorResponse  ListDevMessagesErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedListDevMessagesErrorResponse       ListDevMessagesErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedListDevMessagesErrorResponse    ListDevMessagesErrorResponseType = "claim.project_stopped"
 	DevmsgNotFoundListDevMessagesErrorResponse         ListDevMessagesErrorResponseType = "devmsg.not_found"
 	DevmsgPermissionDeniedListDevMessagesErrorResponse ListDevMessagesErrorResponseType = "devmsg.permission_denied"
 	InternalListDevMessagesErrorResponse               ListDevMessagesErrorResponseType = "internal"
@@ -86086,6 +86090,11 @@ func (s ListDevMessagesErrorResponse) IsAuthScopeInsufficient() bool {
 // IsAuthUnauthorized reports whether ListDevMessagesErrorResponse is AuthUnauthorized.
 func (s ListDevMessagesErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedListDevMessagesErrorResponse
+}
+
+// IsClaimProjectStopped reports whether ListDevMessagesErrorResponse is ClaimProjectStopped.
+func (s ListDevMessagesErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedListDevMessagesErrorResponse
 }
 
 // IsDevmsgNotFound reports whether ListDevMessagesErrorResponse is DevmsgNotFound.
@@ -86157,6 +86166,27 @@ func (s ListDevMessagesErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized,
 func NewAuthUnauthorizedListDevMessagesErrorResponse(v AuthUnauthorized) ListDevMessagesErrorResponse {
 	var s ListDevMessagesErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets ListDevMessagesErrorResponse to ClaimProjectStopped.
+func (s *ListDevMessagesErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedListDevMessagesErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if ListDevMessagesErrorResponse is ClaimProjectStopped.
+func (s ListDevMessagesErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedListDevMessagesErrorResponse returns new ListDevMessagesErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedListDevMessagesErrorResponse(v ClaimProjectStopped) ListDevMessagesErrorResponse {
+	var s ListDevMessagesErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 

@@ -44,6 +44,9 @@ project's secret.
   user schema (`schema`; left out, the one the project's sign-up uses). Read it with
   `getLoginConfig` or `getSchema` and map the export's columns onto it.
   An email already used by another user fails that user.
+- **Pass on what the source verified.** `email_verified: true` records the
+  `email` attribute as proved, which mail such as a password reset needs.
+  Set it only where the export says the email was verified.
 - **Signed in as an agent, each call waits for a person.** `importUsers`
   gives people a way in, so called with your OAuth token it answers `403
   auth.approval_required` with an `approval_url`. Give the user that link;

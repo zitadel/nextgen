@@ -137004,6 +137004,22 @@ func (s ListDevMessagesErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListDevMessagesErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DevmsgNotFoundListDevMessagesErrorResponse:
 		e.FieldStart("code")
 		e.Str("devmsg.not_found")
@@ -137132,6 +137148,9 @@ func (s *ListDevMessagesErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListDevMessagesErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListDevMessagesErrorResponse
+					found = true
 				case "devmsg.not_found":
 					s.Type = DevmsgNotFoundListDevMessagesErrorResponse
 					found = true
@@ -137170,6 +137189,10 @@ func (s *ListDevMessagesErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListDevMessagesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListDevMessagesErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DevmsgNotFoundListDevMessagesErrorResponse:
