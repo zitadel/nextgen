@@ -9,7 +9,7 @@
   // Through `go-sources`, every task here is keyed on the Go toolchain and
   // target (`go version` and the effective `go env`), so the checks and the
   // service-free tests are cached. `build` is not: the binary stamps the Git
-  // HEAD and branch. Nor are the database lanes or generation (below).
+  // HEAD and branch. Nor are the postgres lane or generation (below).
   "tasks": {
     // No Go task reads the npm launcher (bin/) or its knip config: they are
     // lint:js's inputs, and this task and the Go checks and tests that keep

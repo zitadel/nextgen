@@ -8,7 +8,7 @@
 // job's OIDC token: the repository is public, so there is no upload token) and
 // RUNNER_TEMP. Imports only Node built-ins.
 import { createHash } from "node:crypto";
-import { access, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, glob, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -76,12 +76,7 @@ export function goRepoPaths(profile) {
 export async function uploadCoverage({ root, tmp, cli, warn }) {
   const uploads = await findReports(root);
   // Each server lane's profile (unit, sqlite, postgres) is the flag `server-<lane>`.
-  let profiles = [];
-  try {
-    profiles = (await readdir(join(root, GO_PROFILES))).filter((name) => name.endsWith(".out"));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  const profiles = await Array.fromAsync(glob("*.out", { cwd: join(root, GO_PROFILES) }));
   for (const name of profiles.sort()) {
     const flag = `server-${name.slice(0, -".out".length)}`;
     const file = join(tmp, `${flag}.out`);
