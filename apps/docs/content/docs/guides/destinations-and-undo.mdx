@@ -1,0 +1,128 @@
+---
+title: Send events to your systems and undo a change
+description: Send a project's events to your SIEM or log pipeline, trace an agent's action to the person who allowed it, and undo a login change with what it let in.
+---
+
+Every sign-in, token, decision and configuration change in a project is an event. This guide sends those events to the systems you already watch: a SIEM, a log pipeline or your own service. It then uses them to answer the question that matters at 2 a.m.: an agent did something, so who allowed it? And it shows what `undoLoginConfig` ends when you take a change back.
+
+The examples follow the Shop: its support agent issues refunds for customers through the Shop's MCP server, and the customer's employees sign in with Okta or Claude. Ask your agent in plain words; it calls the MCP server's tools. The calls below are the tools' arguments, so you can check its work.
+
+## Before you start
+
+- **A project** and a credential with the project's `admin` role. Sending events out of the project lets its data leave, so only an admin can create a destination.
+- **A receiver** reachable over `https`: a webhook endpoint you run, or an OpenTelemetry collector's OTLP/HTTP logs URL. `http` works only on `localhost`.
+
+## How events reach your systems
+
+```mermaid
+flowchart LR
+  A[Shop support agent<br/>refunds an order] --> Z[Zitadel project<br/>records the event]
+  Z -->|signed webhook| W[Your receiver]
+  Z -->|OTLP/HTTP logs| C[OpenTelemetry collector]
+  W --> S[Your SIEM]
+  C --> S
+```
+
+A destination sends every event of the project from the moment you create it, in order, within seconds. Delivery is at least once: a receiver may see an event twice and drops an `id` it has already taken.
+
+## Create a destination
+
+Call `createDestination` with a name, a type and a URL:
+
+```json
+{"body": {"name": "siem", "type": "webhook", "url": "https://siem.shop.example/zitadel"}}
+```
+
+The answer holds `signing_secret`. Zitadel shows it only in this answer: put it in your receiver's secret store. A project holds at most 10 destinations, each name once.
+
+### Webhook
+
+Each delivery is a `POST` of `{"events": [ ... ]}`, each event in the shape `getEvent` answers. Its `Zitadel-Signature` header reads `t=<unix seconds>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `<t>.<raw body>` keyed with the signing secret. Your receiver:
+
+1. Recomputes the HMAC over the raw body and compares it in constant time.
+2. Refuses a `t` older than 5 minutes.
+3. Answers `2xx` to take the batch. Any other answer, or none, is a failure, and the same batch comes again.
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verify(header: string, body: string, secret: string): boolean {
+  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2)));
+  const t = Number(parts.t);
+  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const want = createHmac("sha256", secret).update(`${parts.t}.${body}`).digest();
+  const got = Buffer.from(parts.v1 ?? "", "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+```
+
+### OTLP
+
+With `type: "otlp"` and the collector's logs URL, such as `https://collector.shop.example/v1/logs`, each event becomes one OTLP/HTTP log record, sent as JSON. The event's envelope fields are the record's attributes, named `zitadel.event.<field>`. The payload is the record's body.
+
+## Watch delivery
+
+`getDestination` answers where delivery stands, under `delivery`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `delivering`, `failing` or `paused`. |
+| `last_event_id`, `last_delivered_at` | The newest event your receiver took, and when. |
+| `last_error`, `next_attempt_at` | Why the last try failed, and when the next one runs. |
+
+A failing receiver is retried from the same event, waiting from 5 seconds up to 10 minutes between tries. After 24 hours of failures the destination is `paused` and sends nothing more. Fix the receiver, then `deleteDestination` and `createDestination` again. The new destination starts from the time it is created; read the gap with `listEvents`.
+
+## The events an agent leaves
+
+The `authz` category records what agents were allowed to do. These events carry `delegation_id`, which leads back to the person who allowed the action:
+
+| Event | When |
+| --- | --- |
+| `authz.delegation.created` | A person consented to an agent, or a client exchanged their token. |
+| `authz.delegation.revoked` | A delegation ended, with a `reason`: `admin_revoked`, `parent_revoked`, `config_undone` and others. |
+| `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked` | Your API asked Zitadel whether a call may go ahead, and the answer. |
+| `auth.token.issued` | A token was issued; for an agent acting for a person, under a delegation. |
+
+Filter a destination's stream on `category` `authz` in your SIEM to alert on denied decisions or on refunds above a limit.
+
+## Trace who allowed an agent's action
+
+At 2 a.m. your SIEM shows the support agent refunding an order it should not have. Every token the agent got to act for a person was issued under a delegation, and its ID travels into every event and decision made with that token.
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Z as Zitadel
+  You->>Z: getEvent(event_id)
+  Z-->>You: authz.decision.allowed, delegation_id, grantor
+  You->>Z: getDelegation(delegation_id)
+  Z-->>You: type exchange, parent_id
+  You->>Z: getDelegation(parent_id)
+  Z-->>You: type consent, grantor dana, created at sign-in with Okta
+  You->>Z: revokeDelegation(root id)
+  Z-->>You: chain revoked, the agent's tokens stop working
+```
+
+1. **Find the action.** `getEvent` with the event's ID, or `listEvents` with `category: ["authz"]` and the `authz.decision.*` types, narrowed by `user_id`, `client_id` or a time window. Read `delegation_id`, `grantor` (who allowed it), `user_id` (for whom) and `client_id` (the agent). An event without `delegation_id` was not made under a delegation: the caller acted as itself, with a person's session, a project secret or its own `client_credentials` token, and there is nothing to revoke.
+2. **Follow the chain.** `getDelegation` answers its `type` (`consent`, `exchange` or `id_jag`), `resource`, `scopes`, `active` and `parent_id`. Follow `parent_id` until it is empty. The last one is the root: the consent the person gave. `listEvents` with `entity_id` set to the root's ID and `event_type: ["authz.delegation.created"]` gives its `correlation_id`, and that `correlation_id` lists the sign-in that created it.
+3. **Revoke.** `revokeDelegation` on the delegation the action ran under ends it and everything exchanged from it. On the root it ends the whole chain, with the agent's refresh tokens for that person, so the agent has to ask again. An access token under a revoked delegation is refused from its next call.
+4. **Verify.** `getDelegation` answers `active: false`, and `authz.delegation.revoked` shows `reason` `admin_revoked`, with one `parent_revoked` event for each delegation below it.
+
+`listDelegations` with `user_id`, `client_id` and `active` set to `true` lists everything else the same agent may still do for the same person.
+
+## Undo a change, and what it ends
+
+`undoLoginConfig` goes back one change of the login config. The previous version is live on every origin when the call returns.
+
+Sessions, refresh grants and delegations record the login config version they were issued under. When the version you undo let more in than the one you go back to, the undo also ends what came in through it. Letting more in means adding an identity provider, a sign-in method, a client, an API, or a scope, grant type or redirect URI of one. The undo then ends:
+
+- each session issued under that version: `session.deleted`, and `auth.token.revoked` with `reason` `config_undone`;
+- each refresh grant: `auth.token.revoked` with `reason` `config_undone`;
+- each delegation, with those exchanged from it: `authz.delegation.revoked` with `reason` `config_undone`.
+
+So if a change added Okta to the Shop and someone signed in through it before you noticed, undoing that change signs them out and takes back what they allowed the support agent. An undo that only takes back copy or design ends nothing. A `client_credentials` token has no version; it ends with its lifetime of at most an hour, and a decision for it is refused once its client is gone.
+
+## Next steps
+
+- [Find out what happened with events](/docs/guides/investigate-with-events) reads the same events with `listEvents`.
+- [Change how users sign in](/docs/guides/login-config) explains login config versions.

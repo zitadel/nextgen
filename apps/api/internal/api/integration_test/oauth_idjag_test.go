@@ -17,6 +17,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -109,6 +110,18 @@ func TestOAuthIDJAG(t *testing.T) {
 	require.NoError(t, err)
 	live := service.NewLiveConfigService(harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t), helpers.BuiltinSchemaBaseURL, service.NewUndoneVersionEnder(harness.DB))
 	assert.Equal(t, liveNow(t, live, f.project.ID).Release.ID, stored.LoginConfigVersion, "undoing the version it was granted under ends it")
+
+	t.Run("through the app's proxy, where Claude finds the token endpoint", func(t *testing.T) {
+		proxied := signInIssuerOrigin + httputil.ProxyPrefix + "/oauth/" + f.project.ID
+		through := forwarded(t, signInIssuerOrigin, httputil.ProxyPrefix)
+		resp, body := agentToken(t, f, agentShopAgent, grant(idp.Sign(t, "oauth-id-jag+jwt", claims(map[string]any{"aud": proxied})), nil), through)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		assert.Equal(t, proxied, claimsOf(t, body["access_token"].(string)).Issuer, "the issuer the request came through")
+
+		resp, body = agentToken(t, f, agentShopAgent, grant(idp.Sign(t, "oauth-id-jag+jwt", claims(nil)), nil), through)
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+		assert.Equal(t, "invalid_grant", body["error"], "an assertion for another issuer of the project")
+	})
 
 	t.Run("an assertion is used once", func(t *testing.T) {
 		resp, body := agentToken(t, f, agentShopAgent, grant(assertion, nil))

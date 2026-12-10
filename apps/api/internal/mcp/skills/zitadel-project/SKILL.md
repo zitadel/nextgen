@@ -180,6 +180,15 @@ created, to a URL the customer runs: a SIEM, a log pipeline, their own
 service. Creating one lets data out of the project, so it needs the
 project's `admin` role; confirm with the user first.
 
+```mermaid
+flowchart LR
+  A[Shop support agent<br/>refunds an order] --> Z[Zitadel project<br/>records the event]
+  Z -->|signed webhook| W[Customer's receiver]
+  Z -->|OTLP/HTTP logs| C[OpenTelemetry collector]
+  W --> S[Customer's SIEM]
+  C --> S
+```
+
 1. `createDestination` with `name`, `type` and `url`:
    - `webhook`: a signed `POST` of `{ "events": [ ... ] }`, each event in
      the shape `getEvent` answers. The answer's `signing_secret` is shown

@@ -245,6 +245,38 @@ an ID-JAG. It reuses the assertion checks of draft PR 3657.
   when it was issued, as every delegation does (section 7), so undoing the
   version that declared its API or client ends it.
 
+**ID-JAG on the platform issuer** (Florian, 10 Dec 2026) lets a company's
+Claude organization reach Zitadel's own MCP server for its people, so Claude
+manages Zitadel itself through Enterprise Managed Auth. It follows the rules
+above, with these differences:
+
+- Trusted issuers: the enabled trusted issuer of a team in the platform
+  project (`setTeamTrustedIssuer` on that team, the same let-in operation).
+  No team connection of the platform is trusted.
+- `aud`: the platform issuer, which the request derives on the server's own
+  origin. `resource`: Zitadel's own MCP endpoint, the identifier its
+  protected-resource metadata names; nothing else. Any client ID metadata
+  document client may ask for it, as in the code flow.
+- The user: the one active platform user with an active membership in that
+  team whose `email` equals the assertion's, as above. Never created.
+- Zitadel's own API takes the token without a `sid` while its `id_jag`
+  delegation is live and the user active, checked on every call. Its
+  scopes are those the request or assertion asks for (the MCP server's
+  default when neither does), a ceiling over the person's own grants by the
+  rule personal access tokens follow
+  ([ADR 095](../../adrs/095-personal-access-tokens.md)), so the token never
+  holds more than the person.
+- Every operation that lets someone in or locks someone out still answers
+  with a decision (section 4), approved on the approval page with a fresh
+  passkey or company sign-in on the platform issuer. An assertion alone
+  makes no admin, no personal access token and no project secret. Until
+  those operations answer with decisions, Zitadel's API refuses them to a
+  token without a session with `403` `auth.approval_required`; so it does
+  `applyLoginConfig`, `undoLoginConfig` and the origin operations on the
+  platform project, checked where the project is known.
+- It lands after the Shop's run with Claude passes, as one pull request of
+  the Delegation lane.
+
 ## 3. Decisions at use
 
 An API declares the actions it wants decided, with their rules, in its
@@ -322,7 +354,7 @@ project: the back-channel issuer or one on an admitted origin. Answer `200`:
   "reason": "rule",                           // "rule" | "scope" | "delegation" | "no_rule"
   "expires_at": "2026-12-09T23:05:00Z",
   "caller": { "user_id": "user_...", "client_id": "client_...", "act": { "sub": "client_..." }, "delegation_id": "dlg_..." },
-  "approval": { "approval_id": "apv_01KX...", "url": "https://<zitadel>/approvals/apv_01KX...", "required": 1, "given": 0 }
+  "approval": { "approval_id": "apv_01KX...", "url": "https://<zitadel>/console/approvals/apv_01KX...", "required": 1, "given": 0 }
 }
 ```
 
@@ -373,18 +405,41 @@ that and nothing else, once.
   acts for nor a person whose client acts may approve it. One decline ends
   the approval.
 
-**The approval page** is served by Zitadel at `/approvals/{approval_id}` on
-the server's origin. It signs the approver in through the project's own
-issuer as a built-in first-party client with `max_age=0`, shows what is
-asked in plain words, and approves or declines. Approval inside the
-customer's product, through components, comes later.
+**The approval page** is a console route on the server's origin,
+`<public base>/console/approvals/{approval_id}`, and that is the decision's
+`approval.url`. It signs the approver in on the issuer of whoever may
+approve: for an API's decision the derived issuer of the project's newest
+primary deployment (a customer project's issuer is served only on its own
+origins), for one of Zitadel's own operations the platform issuer. It
+learns which from `getApprovalSignIn` `GET /approvals/{approval_id}/sign_in`,
+which takes no credential and returns `{issuer, client_id}`. It is keyed by
+the unguessable approval id and never takes an issuer from the URL, so it is
+no open redirect; it answers `404` for an approval that is unknown or no
+longer pending, and says nothing else about the project.
+
+The client is built into every issuer, as the CLI's is: `client_id`
+`<public base>/console/approvals/client.json`, public, PKCE, redirect
+`<public base>/console/approvals/callback`, first-party (no consent),
+answered from memory and never fetched. An issuer refuses an authorization
+request for it without `prompt=login` or `max_age=0`, so every approval is
+a fresh sign-in. Its tokens are good for `getApproval`, `approve` and
+`decline` only: never the subject of a token exchange, never issued for an
+API `resource`, refused by every other operation. The browser exchanges the
+code at the issuer's token endpoint as a CORS simple request (form-encoded,
+no custom header), so the app proxy answers no preflight. The page shows
+the action, context, caller chain, rule and `given`/`required` in plain
+words, approves or declines, and signs in again on `step_up_required`.
+Approval inside the customer's product, through components, comes later.
 
 **Zitadel's own operations use the same machinery.** An operation that lets
 someone in or locks someone out (granting or revoking project admin,
-changing a sign-in method or identity provider of the platform project,
-revoking a delegation, creating a personal access token or project secret,
-setting or turning off a team's connection (section 10), making someone an
-approver of an API (section 3), deleting a project) answers an agent's MCP call with a decision. Out of the
+changing a sign-in method, identity provider or origin of the platform
+project, revoking a delegation, creating a personal access token, project
+secret or client secret, setting a password or registering a passkey for
+another user, adding someone to a team that has a connection or trusted
+issuer, setting or turning off a team's connection or trusted issuer
+(section 10), making someone an approver of an API (section 3), deleting a
+project) answers an agent's MCP call with a decision. Out of the
 box that decision is `ask` with one approval by a project admin, and the
 person the agent acts for may give it: that is their passkey on their own
 agent's act. The exclusion above (neither the user acted for nor the actor
@@ -509,11 +564,12 @@ branch's pull request into `main`.
 | --- | --- | --- | --- |
 | Strip | Releases, deployments, previews and per-kind publishes out of the HTTP API, tests on `applyLoginConfig`, console down to sign-in, claim, consent, approval; docs and skills without the CLI | `endpoints/releases`, `endpoints/deployments`, previews, `apps/console`, `apps/docs` | nothing |
 | Attach | Section 1, and the `verify` and metadata half of section 8 | `endpoints/schemas/application*`, `internal/oauth` resource and scope checks, `packages/sdk-resource` | nothing |
-| Delegation | Section 2, and the trusted issuer of section 10 | `internal/oauth` grants, `endpoints/delegations`, team trusted issuers | Attach's `identifier` check |
+| Delegation | Section 2 (with ID-JAG on the platform issuer), and the trusted issuer of section 10 | `internal/oauth` grants, `endpoints/delegations`, team trusted issuers | Attach's `identifier` check |
 | Decisions | Sections 3, 4 and 5, and `decided` in section 8 | `endpoints/decisions`, `endpoints/approvals`, `internal/authz` catalog, decision rules in `internal/policy` | Attach's `apis` schema |
 | Enterprise | Section 10: a runtime OIDC connection on a team, written by an agent (epic 3354) | `endpoints/idps`, team connections | nothing |
 | Operate | Sections 6 and 7 | `endpoints/destinations`, `internal/audit`, undo | nothing |
 | Shop and harness | The sample product (web app, MCP server, support agent) and the agent eval that runs the story, restored from `apps/cli-skill-e2e` and pointed at MCP | `apps/demo-shop`, `apps/agent-e2e` | everything, against this page from day one |
+| Views | Section 11: read-only MCP Apps views on Zitadel's own MCP server, and the approval view in `@zitadel/sdk-resource/mcp` | the views and their `ui://` resources in `apps/api/internal/mcp`, the approval view in `packages/sdk-resource` | Decisions' approval page for the approval view; nothing for the others |
 
 Generated code (the bundled spec, the Go server and client, the TypeScript
 client, the MCP tool list) is never merged by hand: a lane regenerates it
@@ -569,10 +625,70 @@ in the MVP; section 2 has how the grant uses it.
 - Event `team.trusted_issuer.updated` (category `admin`, entity `team`;
   payload `issuer`, `enabled`).
 
+## 11. Views (MCP Apps)
+
+Zitadel's own MCP server and `@zitadel/sdk-resource/mcp` show a few
+read-only views inline in hosts that support MCP Apps (the extension of
+SEP-1865; Claude does), so a person sees who an agent is, what it did and
+what it asks for without opening the console. A host without the extension
+gets the same tool results as text.
+
+- A view is an HTML resource `ui://zitadel/<name>` with MIME type
+  `text/html;profile=mcp-app`: one self-contained file, no outside domain
+  in its `_meta.ui.csp`, linked from a tool through `_meta.ui.resourceUri`.
+  It reads its data through the host (`tools/call`) with the connection's
+  own credential, so it shows nothing the token cannot read, and no view
+  holds a credential of its own.
+- Views only read. A view may call only the tools whose
+  `_meta.ui.visibility` includes `app`, and those are read tools: every tool
+  that creates, changes or deletes is `["model"]`, so a view cannot act,
+  even one that renders hostile text from a project. Project text is always
+  rendered as text, never as HTML.
+- A passkey never runs inside a view (a host grants a view no WebAuthn). A
+  view that leads to an approval opens the approval page (section 4) in the
+  browser with `ui/open-link`.
+
+On Zitadel's own MCP server:
+
+- `user`, linked from `getUser`: the user card. Attributes, status, teams,
+  passkeys and sessions, and the user's active delegations (which agents
+  act for them, since when, through which grant).
+- `events`, linked from `listEvents`: the page of events the call returned,
+  newest first, with actor, subject and decision. Filtered by a user, it
+  is that user's recent events as actor or as subject. A host shows it
+  beside every `listEvents` result, so it renders any page, not only a
+  user's.
+- `who-allowed`, linked from `getDelegation`: the chain behind an agent's
+  act. The client, the user it acts for, the delegation and how it was
+  granted (consent, exchange, or `id_jag` with its issuer), the decisions
+  under it with their rules, and the approvals with who approved. It names
+  `revokeDelegation` for the agent to call; it does not call it.
+
+In `@zitadel/sdk-resource/mcp`:
+
+- `approval`: MCP Apps links a view from the tool definition, not from a
+  result, so a tool whose calls may wait for an approval opts in with
+  `_meta: mcp.approvalView` (`ui://zitadel/approval`). The result
+  `zitadelMcp` makes from `ZitadelApprovalPending` keeps its text for the
+  agent and adds `structuredContent.approval` (`decision_id`, `url`,
+  `status`, `action`, `context`, `rule`, `required`, `given`,
+  `expires_at`). The view shows the action and context in plain words, the
+  rule and `given`/`required`, and an Approve button that opens the
+  approval URL. It follows the status through the app-only tool
+  `zitadel_approval_status` the SDK registers, which reads the decision
+  with `readDecision` and runs nothing, and when the approval is granted it
+  tells the host (`ui/message`) so the agent retries.
+- `readDecision(caller, decision_id)` answers only for the caller the
+  decision was asked for: the decision's user must equal the caller's user,
+  and a decision without a user matches only a caller without one. Any
+  other decision reads as `denied`, so a view cannot learn another
+  caller's decisions by guessing ids.
+
 ## Not in the MVP
 
 SCIM inbound, SAML, proof (point-in-time authority, signed history),
 stream shaping, approval inside the customer's product, cross-application
 token exchange, exchanging a session token of the SDK's sign-in widget,
 Python SDK, entitlement checks, Terraform and CI, Claude's express setup
-of a trusted issuer.
+of a trusted issuer, team connections trusted as ID-JAG issuers on the
+platform, views that change anything.

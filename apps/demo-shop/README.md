@@ -21,8 +21,7 @@ against it.
 | `/api/orders`, `/api/refunds` | The same, over HTTP, for a user's token or a client acting for the user. |
 | `/api/support/users/{id}/orders` | Any user's orders, for the support agent acting as itself. |
 | [`src/lib/support-agent.ts`](src/lib/support-agent.ts) | The scripted support agent: client credentials to look the order up, token exchange to refund for the user, resume by `decision_id` after an approval. |
-| [`src/lib/zitadel.ts`](src/lib/zitadel.ts) | Shop's API as [`@zitadel/sdk-resource`](../../packages/sdk-resource) protects it: token verification, the 401 and the metadata, and the MCP glue of `@zitadel/sdk-resource/mcp`. |
-| [`src/lib/decisions.ts`](src/lib/decisions.ts) | Asks Zitadel's decision API ([§3](../../docs/design/api/agent-authority.md#3-decisions-at-use)) and throws the package's errors. It stands in for the package's `decided` until the Decisions lane fills that in. |
+| [`src/lib/zitadel.ts`](src/lib/zitadel.ts) | Shop's API as [`@zitadel/sdk-resource`](../../packages/sdk-resource) protects it: token verification, the 401 and the metadata, the decision call of `decided` ([§3](../../docs/design/api/agent-authority.md#3-decisions-at-use)), and the MCP glue of `@zitadel/sdk-resource/mcp`. |
 
 Orders live in memory; every user starts with three: $120, $600 and $6,000,
 one for each refund rule.

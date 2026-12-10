@@ -2,12 +2,12 @@ import { createZitadelResource } from "@zitadel/sdk-resource";
 import { zitadelMcp } from "@zitadel/sdk-resource/mcp";
 
 import { config } from "../config";
-import { createDecisions } from "./decisions";
 import { READ_SCOPE, REFUND_SCOPE } from "./scopes";
 
 /**
  * Shop's API as Zitadel protects it. Verification also accepts the project's
  * back-channel issuer, which a client credentials token names (contracts, section 2).
+ * Its client asks Zitadel's decisions (`decided`) as one of the API's clients.
  */
 export const zitadel = createZitadelResource({
   issuer: config.issuer,
@@ -19,11 +19,3 @@ export const zitadel = createZitadelResource({
 });
 
 export const mcp = zitadelMcp(zitadel);
-
-/** Decisions, asked as Shop's API client. */
-export const decisions = createDecisions({
-  apiUrl: config.zitadelApiUrl,
-  clientId: config.api.clientId,
-  clientSecret: config.api.clientSecret,
-  resource: config.resource,
-});
