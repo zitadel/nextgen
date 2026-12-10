@@ -83,7 +83,7 @@ variable "tags" {
 }
 
 variable "log_retention_days" {
-  description = "How long CloudWatch keeps the Postgres log; Datadog holds the searchable copy."
+  description = "How long CloudWatch keeps the Postgres log."
   type        = number
   default     = 30
 }
