@@ -56,6 +56,8 @@ const decision = (status: string, extra: Record<string, unknown> = {}) => ({
   reason: "rule",
   rule: "small",
   caller: { user_id: "user_1", client_id: "cli_agent" },
+  // An answered decision carries its receipt; an open ask has none.
+  ...(status === "pending" ? {} : { receipt: `receipt.${status}` }),
   ...extra,
 });
 
@@ -68,7 +70,7 @@ describe("decided", () => {
       "re_9",
     );
 
-    expect(run).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledExactlyOnceWith("receipt.allowed");
     expect(calls).toEqual([
       {
         method: "POST",
@@ -119,8 +121,20 @@ describe("decided", () => {
       decisionId: "dec_1",
       rule: "large",
       reason: "rule",
+      receipt: "receipt.denied",
     });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("does not run an allowed decision that carries no receipt", async () => {
+    const { zitadel, caller, calls } = setup(decision("allowed", { receipt: undefined }));
+    const run = vi.fn(async () => 1);
+
+    await expect(zitadel.decided(caller, "refund.create", { amount: 500 }, run)).rejects.toThrow(
+      /carries no receipt/,
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
   });
 
   it("throws ZitadelApprovalPending on ask, then resumes once approved", async () => {

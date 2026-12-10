@@ -73,4 +73,18 @@ describe("the JWT entry in the edge runtime", () => {
     });
     expect(await verifyJwt(token, options)).toBeNull();
   });
+
+  it("rejects a token without exp unless expiry is not required", async () => {
+    const token = await signedToken({ iss: ISSUER, sub: "u1" });
+    expect(await verifyJwt(token, options)).toBeNull();
+    expect(await verifyJwt(token, { ...options, requireExpiry: false })).toMatchObject({
+      sub: "u1",
+    });
+  });
+
+  it("checks a present exp even when expiry is not required", async () => {
+    const exp = Math.floor(Date.now() / 1000) - 60;
+    const token = await signedToken({ iss: ISSUER, sub: "u1", exp });
+    expect(await verifyJwt(token, { ...options, requireExpiry: false })).toBeNull();
+  });
 });
