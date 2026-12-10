@@ -33,6 +33,14 @@ export type ProjectSecretData = {
   claimed_at?: string;
   /** The team that owns the project; on its own it marks the project as claimed. */
   team_id?: string;
+  /**
+   * The project's page in the Console, as the platform named it when the
+   * claim completed or was refused as already done. The platform knows where
+   * its Console is served (the cloud's `/console/`, a self-hosted server's
+   * `/ui/console/`), the CLI can only guess from the host, so an already
+   * claimed project answered from this record links here.
+   */
+  dashboard_url?: string;
 };
 
 /** Where the secret lives, relative to the project's directory. */
@@ -124,7 +132,8 @@ export class ProjectSecret {
 
   /**
    * Writes `.zitadel/secret` back after a command changed it (today only
-   * `zitadel claim`, which records `claimed_at` and `team_id`).
+   * `zitadel claim`, which records `claimed_at`, `team_id` and
+   * `dashboard_url`).
    *
    * Atomic by construction: the bytes land in a sibling temp file that is
    * locked down and then renamed over the target, so a crash mid-write can

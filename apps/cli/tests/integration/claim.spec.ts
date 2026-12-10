@@ -321,7 +321,12 @@ describe("claim", () => {
             project_id: expect.stringMatching(/^proj-[0-9a-f]{12}$/),
             team_id: expect.stringMatching(/^team-[0-9a-f]{12}$/),
             claimed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
-            console_url: `${MOCK_SERVER_URL}/ui/console/`,
+            // The platform's own link, recorded when the claim completed: the
+            // CLI cannot tell from the host where a server serves its console.
+            dashboard_url: expect.stringMatching(
+              /^https:\/\/dashboard\.example\.com\/teams\/team-/,
+            ),
+            console_url: expect.stringMatching(/^https:\/\/dashboard\.example\.com\/teams\/team-/),
           },
         });
         expect(data.team_id).toMatch(/^team-/);
@@ -460,11 +465,14 @@ describe("claim", () => {
       it("prints the console link of a project already claimed", async () => {
         const app = await aSetUpApp();
         platform.completesTheNextClaim();
-        await app.run(WAITING_FOR_A_BROWSER);
+        const claimed = await app.run(WAITING_FOR_A_BROWSER);
+        const { data } = app.envelopeOf<{ dashboard_url: string }>(claimed);
 
         const result = await shown(() => app.run(["claim", "--no-open"]));
 
-        expect(result).toPrintRow("Console", `${MOCK_SERVER_URL}/ui/console/`);
+        // The link the platform named when the claim completed, not a guess
+        // at where this server serves its console.
+        expect(result).toPrintRow("Console", data.dashboard_url);
       }, 30000);
 
       it("prints the link to open and the command that waits for it", async () => {
