@@ -1470,6 +1470,11 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
   sign-in is refused until you run the `deploy` in `data.next_commands`, then
   `claim` to keep the project.
+- On a local server that `zitadel start` started in this directory or a
+  parent, the project is attached to the local admin's team, as setup does:
+  `data.team_id` names the team and no `claim` is suggested. Without that
+  admin, or when attaching fails, the project is still created, a warning
+  says why, and `claim` stays the way to own it.
 - It refuses with `E_CONFLICT` a directory that already holds a project
   (`zitadel.json` or `.zitadel/secret`), and a configuration file it would
   replace, before it creates anything. `--dry-run` sends nothing and writes

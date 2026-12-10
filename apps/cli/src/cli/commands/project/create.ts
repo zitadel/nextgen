@@ -11,6 +11,8 @@ import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 import { z } from "zod";
 
 import { type CreatedProject, createZitadelClient, Origins, ProjectService } from "@/lib/backend";
+import { AdminClaim } from "@/lib/claim";
+import { isCancellation, toZitadelError } from "@/lib/errors";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { Project } from "@/lib/project";
 import { Runtime } from "@/lib/runtime";
@@ -199,6 +201,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     );
     const meta = await MetaSchemas.of(this.cliVersion).write(this.folder, { dryRun: false });
     const mcp = await project.connectMcpClient(server);
+    const ownership = await this.attachToLocalAdmin(project, created, server);
 
     const files = [
       ...(ignored.length > 0 ? [".gitignore"] : []),
@@ -214,20 +217,22 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     ];
     const title = `Created project ${escapeControlCharacters(created.id)}`;
 
+    const warnings = [
+      ...(signupPolicy
+        ? []
+        : ["The server does not take a sign-up policy yet, so the default configuration has none"]),
+      ...(ownership.warning === undefined ? [] : [ownership.warning]),
+    ];
+
     return {
       status: "ok",
-      ...(signupPolicy
-        ? {}
-        : {
-            warnings: [
-              "The server does not take a sign-up policy yet, so the default configuration has none",
-            ],
-          }),
+      ...(warnings.length === 0 ? {} : { warnings }),
       data: {
         title,
         project_id: created.id,
         server,
         origins: Origins.wrap(created.origins).primary,
+        ...(ownership.teamId === undefined ? {} : { team_id: ownership.teamId }),
         files,
       },
       summary: {
@@ -242,7 +247,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       next: {
         commands: [
           this.suggest({ id: "deploy", flags: { message: "Default configuration" } }),
-          this.suggest({ id: "claim" }),
+          ...(ownership.teamId === undefined ? [this.suggest({ id: "claim" })] : []),
         ],
       },
     };
@@ -328,6 +333,51 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       ...values,
       ZITADEL_ENVIRONMENT: "development",
     });
+  }
+
+  /**
+   * On a local server that hosts the platform, attaches the project to the
+   * local admin's team, as setup does, so the local console lists it and no
+   * claim is left to do. It is best-effort: the project and its files are
+   * already there, so a failure is a warning and the claim stays the way to
+   * own it.
+   *
+   * @param project - The folder's project.
+   * @param created - The project the server made.
+   * @param server - The server it is on.
+   * @returns The team it now belongs to, or the warning that says why none.
+   */
+  private async attachToLocalAdmin(
+    project: Project,
+    created: CreatedProject,
+    server: string,
+  ): Promise<{ teamId?: string; warning?: string }> {
+    try {
+      const ownership = await AdminClaim.attachOnLocalServer({
+        cwd: this.folder.rootDir,
+        server,
+        project: created,
+        signal: this.signal,
+      });
+      if (ownership.kind === "no-admin") {
+        return {
+          warning: `No local admin for ${server} in ${this.folder.rootDir} or its parents, so the project is not attached to a team and the local console will not list it. If ${this.suggest({ id: "start" })} started this server, run the command from the directory it ran in, or one inside it.`,
+        };
+      }
+      if (ownership.kind === "not-local") {
+        return {};
+      }
+      const secret = await project.secret();
+      await secret.with({ team_id: ownership.team_id, claimed_at: ownership.claimed_at }).write();
+      return { teamId: ownership.team_id };
+    } catch (error) {
+      if (isCancellation(error) || this.signal.aborted) {
+        throw error;
+      }
+      return {
+        warning: `Could not attach the project to the local admin: ${toZitadelError(error).message}`,
+      };
+    }
   }
 
   /**

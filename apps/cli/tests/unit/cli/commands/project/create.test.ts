@@ -10,8 +10,14 @@ import { describe, expect } from "vitest";
 
 import ProjectCreate from "@/cli/commands/project/create";
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
+import { Project } from "@/lib/project";
+import { LocalRuntime } from "@/lib/server";
 import { mcpServerEntry } from "@/lib/project/mcp-client";
 import { it } from "@tests/fixtures";
+import { write } from "@tests/helpers/git-repo";
+import { aServerOf } from "@tests/helpers/local-server";
+import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { parseFlag } from "@tests/helpers/inputs";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
@@ -26,7 +32,7 @@ const PREVIEW_SECRET = "sk_proj_created_preview";
 type Created = Array<Record<string, unknown>>;
 
 /**
- * Answers project creation on the test server, and the sign-up policy probe
+ * Answers project creation on any server, and the sign-up policy probe
  * as a server that takes the policy, or with `refusesSignupPolicy` as one
  * that does not know it yet.
  *
@@ -40,7 +46,7 @@ function aServerCreatingProjects(
 ): Created {
   const created: Created = [];
   server.use(
-    http.post(`${SERVER}/api/v1/projects`, async ({ request }) => {
+    http.post("*/api/v1/projects", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       created.push(body);
       return HttpResponse.json(
@@ -55,7 +61,7 @@ function aServerCreatingProjects(
         { status: 201 },
       );
     }),
-    http.post(`${SERVER}/api/v1/policies/evaluate`, () => {
+    http.post("*/api/v1/policies/evaluate", () => {
       return refusesSignupPolicy
         ? HttpResponse.json(
             { code: "req.invalid", message: "the request is invalid" },
@@ -75,24 +81,45 @@ function aServerCreatingProjects(
  * @returns The run and its envelope.
  */
 async function create(cwd: string, ...extra: string[]) {
-  const result = await runCliForTest([
-    "project",
-    "create",
-    "--cwd",
-    cwd,
-    "--server",
-    SERVER,
-    "--origin",
-    "http://localhost:3000",
-    "--json",
-    ...extra,
-  ]);
+  return createOn(SERVER, cwd, extra);
+}
+
+/**
+ * Runs `project create` in a folder against `serverUrl`.
+ *
+ * @param serverUrl - The server.
+ * @param cwd - The folder.
+ * @param extra - The flags after the defaults.
+ * @param env - The environment to run with.
+ * @returns The run and its envelope.
+ */
+async function createOn(
+  serverUrl: string,
+  cwd: string,
+  extra: string[] = [],
+  env: NodeJS.ProcessEnv = {},
+) {
+  const result = await runCliForTest(
+    [
+      "project",
+      "create",
+      "--cwd",
+      cwd,
+      "--server",
+      serverUrl,
+      "--origin",
+      "http://localhost:3000",
+      "--json",
+      ...extra,
+    ],
+    env,
+  );
   return {
     result,
     envelope: parseJson(result.stdout) as {
       status: string;
       code?: string;
-      data: { project_id: string; files: string[]; next_commands: string[] };
+      data: { project_id: string; team_id?: string; files: string[]; next_commands: string[] };
       warnings?: string[];
     },
   };
@@ -109,6 +136,123 @@ const PROJECT_ENV = {
   ZITADEL_PUBLISHABLE_KEY: PREVIEW_SECRET,
   ZITADEL_ISSUER: "http://localhost:3000",
 };
+
+/**
+ * A local server the mock answers for, as `zitadel start` would run one, and
+ * the address the CLI records for it and sends the admin session to.
+ */
+const LOCAL_SERVER = "http://localhost:9941";
+const LOCAL_SERVER_IPV4 = "http://127.0.0.1:9941";
+
+/**
+ * The environment that ends the search for local state at `cwd`, which keeps
+ * the developer's own `~/.zitadel/local` out of the test.
+ *
+ * @param cwd - The directory to treat as home.
+ * @returns The environment to run with.
+ */
+function homeAt(cwd: string): NodeJS.ProcessEnv {
+  return { HOME: cwd, USERPROFILE: cwd };
+}
+
+/**
+ * Writes into `cwd` the local admin `zitadel start` creates, and the record
+ * of the server it started there.
+ *
+ * @param cwd - The directory `start` ran in.
+ * @param pid - The server's process, one that runs.
+ * @returns Once both are written.
+ */
+async function aLocalAdminOf(cwd: string, pid: number): Promise<void> {
+  await write(cwd, {
+    ".zitadel/local/admin.json": JSON.stringify({
+      email: "admin@zitadel.localhost",
+      password: "local-admin-password",
+      user_id: "user_localadmin",
+      team_id: "team_localadmin",
+    }),
+  });
+  await LocalRuntime.write(
+    Folder.of(cwd),
+    aBinaryRecord({
+      pid,
+      command: process.execPath,
+      log_path: LocalRuntime.paths(cwd).logFile,
+      server_version: String(LocalRuntime.bundledVersion()),
+      port: Number(new URL(LOCAL_SERVER).port),
+      server_url: LOCAL_SERVER,
+      data_dir: LocalRuntime.paths(cwd).dataDir,
+      cli_version: String(LocalRuntime.bundledVersion()),
+    }),
+  );
+}
+
+/**
+ * Answers the local server's runtime document as one hosting its own platform
+ * project does, at both of its addresses.
+ *
+ * @param server - The test's msw server.
+ */
+function hostingThePlatform(server: SetupServer): void {
+  for (const base of [LOCAL_SERVER, LOCAL_SERVER_IPV4]) {
+    server.use(
+      http.get(`${base}/console/runtime.json`, () => {
+        return HttpResponse.json({
+          mode: "standalone",
+          console_project_id: "proj_platform",
+          publishable_key: "pk_platform",
+        });
+      }),
+    );
+  }
+}
+
+/**
+ * Answers the local admin's sign-in and the claim it makes, or with
+ * `failing` refuses the claim before it starts.
+ *
+ * @param server - The test's msw server.
+ * @param options - Whether the claim fails.
+ */
+function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void {
+  const base = LOCAL_SERVER_IPV4;
+  server.use(
+    http.post(`${base}/api/v1/auth_attempts`, () => {
+      return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
+    }),
+    http.post(`${base}/api/v1/auth_attempts/:attempt/challenges`, () => {
+      return HttpResponse.json({ challenge_id: "ch_1" }, { status: 201 });
+    }),
+    http.post(`${base}/api/v1/auth_attempts/:attempt/challenges/:challenge/verify`, () => {
+      return HttpResponse.json({ attempt_id: "att_1" });
+    }),
+    http.post(`${base}/api/v1/auth_attempts/:attempt/handoff`, () => {
+      return HttpResponse.json({ handoff_token: "handoff_1" });
+    }),
+    http.post(`${base}/api/v1/sessions/exchange`, () => {
+      return new HttpResponse(null, {
+        headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
+      });
+    }),
+    http.post(`${base}/api/v1/projects/:projectId/claim/init`, () => {
+      return failing
+        ? HttpResponse.json({ code: "internal", message: "claim unavailable" }, { status: 500 })
+        : HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
+    }),
+    http.get(`${base}/api/v1/sessions/me/csrf`, () => {
+      return HttpResponse.json({ csrf_token: "csrf_admin" });
+    }),
+    http.post(`${base}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {
+      if (request.headers.get("x-zitadel-csrf") === "csrf_admin") {
+        return HttpResponse.json({
+          team_id: "team_localadmin",
+          claimed_at: "2027-01-01T00:00:00Z",
+        });
+      }
+      return HttpResponse.json({ code: "auth.csrf_invalid", message: "no" }, { status: 403 });
+    }),
+  );
+}
 
 describe("project create", () => {
   describe("--origin", () => {
@@ -367,5 +511,97 @@ describe("project create", () => {
     await create(dir, "--dry-run");
 
     expect(await readdir(dir)).toEqual([]);
+  });
+  describe("on a local server hosting the platform", () => {
+    describe("with the local admin that started it in a parent directory", () => {
+      it("answers the team it attached the project to", async ({ dir, server, daemon }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+        signingInTheAdmin(server);
+        await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+        const cwd = join(dir, "my-app");
+        await mkdir(cwd);
+
+        const { envelope } = await createOn(LOCAL_SERVER, cwd, [], homeAt(dir));
+
+        expect(envelope.data.team_id).toBe("team_localadmin");
+      });
+
+      it("records the team in the secret file", async ({ dir, server, daemon }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+        signingInTheAdmin(server);
+        await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+        const cwd = join(dir, "my-app");
+        await mkdir(cwd);
+
+        await createOn(LOCAL_SERVER, cwd, [], homeAt(dir));
+
+        expect((await Project.at(Folder.of(cwd)).secret()).data).toMatchObject({
+          team_id: "team_localadmin",
+          claimed_at: "2027-01-01T00:00:00Z",
+        });
+      });
+
+      it("suggests only the deploy, with no claim left", async ({ dir, server, daemon }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+        signingInTheAdmin(server);
+        await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+        const cwd = join(dir, "my-app");
+        await mkdir(cwd);
+
+        const { envelope } = await createOn(LOCAL_SERVER, cwd, [], homeAt(dir));
+
+        expect(envelope.data.next_commands).toEqual([
+          expectedPublicCliCommand(
+            `deploy --message 'Default configuration' --server ${LOCAL_SERVER} --cwd ${cwd}`,
+          ),
+        ]);
+      });
+
+      it("warns, and still succeeds, when the claim fails", async ({ dir, server, daemon }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+        signingInTheAdmin(server, { failing: true });
+        await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+        const cwd = join(dir, "my-app");
+        await mkdir(cwd);
+
+        const { envelope } = await createOn(LOCAL_SERVER, cwd, [], homeAt(dir));
+
+        expect(envelope).toMatchObject({
+          status: "ok",
+          warnings: [expect.stringMatching(/^Could not attach the project to the local admin: /)],
+        });
+      });
+    });
+
+    describe("with no local admin here or above", () => {
+      it("warns that the project has no team", async ({ dir, server }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+
+        const { envelope } = await createOn(LOCAL_SERVER, dir, [], homeAt(dir));
+
+        expect(envelope).toMatchObject({
+          status: "ok",
+          warnings: [
+            expect.stringContaining(`No local admin for ${LOCAL_SERVER} in ${dir} or its parents`),
+          ],
+        });
+      });
+
+      it("still suggests the claim", async ({ dir, server }) => {
+        aServerCreatingProjects(server);
+        hostingThePlatform(server);
+
+        const { envelope } = await createOn(LOCAL_SERVER, dir, [], homeAt(dir));
+
+        expect(envelope.data.next_commands).toContainEqual(
+          expectedPublicCliCommand(`claim --server ${LOCAL_SERVER} --cwd ${dir}`),
+        );
+      });
+    });
   });
 });
