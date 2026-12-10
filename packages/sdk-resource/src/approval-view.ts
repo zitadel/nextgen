@@ -12,16 +12,24 @@
  * The script avoids template literals, so the page can sit in this one.
  */
 
-/** The view's resource URI. */
+/**
+ * The view's resource URI.
+ */
 export const approvalViewUri = "ui://zitadel/approval";
 
-/** The status tool the view reads the decision through; only a view may call it. */
+/**
+ * The status tool the view reads the decision through; only a view may call it.
+ */
 export const approvalStatusTool = "zitadel_approval_status";
 
-/** The media type of an MCP Apps view. */
+/**
+ * The media type of an MCP Apps view.
+ */
 export const viewMimeType = "text/html;profile=mcp-app";
 
-/** The page. */
+/**
+ * The page.
+ */
 export const approvalViewHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>

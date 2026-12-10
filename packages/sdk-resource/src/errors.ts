@@ -180,16 +180,28 @@ export class ZitadelApprovalPending extends Error {
  * ```
  */
 export interface ZitadelApprovalDetails {
-  /** The action that waits. */
+  /**
+   * The action that waits.
+   */
   readonly action?: string;
-  /** The facts the rules read, which the approver sees. */
+  /**
+   * The facts the rules read, which the approver sees.
+   */
   readonly context?: Readonly<Record<string, string | number | boolean>>;
-  /** The rule that asked. */
+  /**
+   * The rule that asked.
+   */
   readonly rule?: string;
-  /** How many people must approve. */
+  /**
+   * How many people must approve.
+   */
   readonly required?: number;
-  /** How many have approved so far. */
+  /**
+   * How many have approved so far.
+   */
   readonly given?: number;
-  /** When the approval runs out, as an RFC 3339 time. */
+  /**
+   * When the approval runs out, as an RFC 3339 time.
+   */
   readonly expiresAt?: string;
 }

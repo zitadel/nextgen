@@ -154,7 +154,17 @@ export interface ZitadelMcp {
    * );
    * ```
    */
-  readonly approvalView: { readonly ui: { readonly resourceUri: string } };
+  readonly approvalView: {
+    /**
+     * The MCP Apps (`io.modelcontextprotocol/ui`) part of a tool's `_meta`.
+     */
+    readonly ui: {
+      /**
+       * The view the host shows beside the tool's results: `ui://zitadel/approval`.
+       */
+      readonly resourceUri: string;
+    };
+  };
 
   /**
    * The caller of a tool call, read from its context. Use it in a tool registered on a server

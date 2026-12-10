@@ -328,7 +328,9 @@ export interface ZitadelResource {
  * ```
  */
 export interface ZitadelDecisionState extends ZitadelApprovalDetails {
-  /** The decision. */
+  /**
+   * The decision.
+   */
   readonly decisionId: string;
   /**
    * `pending` while an approval is open; `allowed` once it was granted and the action may run
@@ -336,7 +338,9 @@ export interface ZitadelDecisionState extends ZitadelApprovalDetails {
    * once the one run it allowed is spent.
    */
   readonly status: string;
-  /** The approval page, while one is open. */
+  /**
+   * The approval page, while one is open.
+   */
   readonly url?: string;
 }
 
