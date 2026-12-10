@@ -652,3 +652,21 @@ type DestinationPayload struct {
 	Type string `json:"type"`
 	URL  string `json:"url"`
 }
+
+// AuthzDelegationCreatedPayload is the authz.delegation.created payload. The
+// envelope names the user acted for (`user_id`), who acts (`client_id`),
+// the delegation (`delegation_id`, also the entity) and its grantor.
+type AuthzDelegationCreatedPayload struct {
+	Type      DelegationType `json:"type"`
+	Resource  string         `json:"resource,omitempty"`
+	Scopes    []string       `json:"scopes"`
+	ParentID  string         `json:"parent_id,omitempty"`
+	ExpiresAt time.Time      `json:"expires_at"`
+}
+
+// AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:
+// why the delegation ended, and how many delegations below it ended with it.
+type AuthzDelegationRevokedPayload struct {
+	Reason          string `json:"reason"`
+	RevokedChildren int    `json:"revoked_children"`
+}

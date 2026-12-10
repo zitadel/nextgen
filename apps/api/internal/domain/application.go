@@ -31,6 +31,15 @@ const (
 	grantTypeAuthorizationCode = "authorization_code"
 	grantTypeRefreshToken      = "refresh_token"
 
+	// GrantTypeClientCredentials gets a client a token in its own name.
+	GrantTypeClientCredentials = "client_credentials"
+	// GrantTypeTokenExchange trades a user's access token for one that acts
+	// for the user (RFC 8693).
+	GrantTypeTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
+	// GrantTypeJWTBearer takes an identity assertion of a trusted identity
+	// provider (RFC 7523, ID-JAG).
+	GrantTypeJWTBearer = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+
 	clientTypeConfidential = "confidential"
 	clientTypePublic       = "public"
 )
@@ -47,6 +56,10 @@ const (
 	ApplicationFieldUpdatedAt
 	ApplicationFieldDocument
 )
+
+// confidentialOnlyGrants are the grants only a client that keeps a secret may
+// use: each authenticates the client at the token endpoint.
+var confidentialOnlyGrants = []string{GrantTypeClientCredentials, GrantTypeTokenExchange, GrantTypeJWTBearer}
 
 // refreshTokenIssuingGrants are the grants that issue a refresh token, which
 // a refresh_token grant then renews.
@@ -527,6 +540,14 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 		}
 		if slices.Contains(client.GrantTypes, grantTypeAuthorizationCode) && len(client.RedirectURIs) == 0 {
 			failures[at+"/redirect_uris"] = "authorization_code requires at least one redirect URI"
+		}
+		if !client.IsConfidential() {
+			for _, grant := range confidentialOnlyGrants {
+				if slices.Contains(client.GrantTypes, grant) {
+					failures[at+"/grant_types"] = grant + " requires a confidential client"
+					break
+				}
+			}
 		}
 		for j, uri := range client.RedirectURIs {
 			if err := validateRedirectURI(uri); err != nil {

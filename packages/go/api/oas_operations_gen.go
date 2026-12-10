@@ -153,6 +153,8 @@ const (
 	AuthSsoExchangeSucceededOperation        OperationName = "AuthSsoExchangeSucceeded"
 	AuthTokenIssuedOperation                 OperationName = "AuthTokenIssued"
 	AuthTokenRevokedOperation                OperationName = "AuthTokenRevoked"
+	AuthzDelegationCreatedOperation          OperationName = "AuthzDelegationCreated"
+	AuthzDelegationRevokedOperation          OperationName = "AuthzDelegationRevoked"
 	AuthzGrantedOperation                    OperationName = "AuthzGranted"
 	AuthzRevokedOperation                    OperationName = "AuthzRevoked"
 	BrandingCreatedOperation                 OperationName = "BrandingCreated"

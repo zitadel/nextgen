@@ -49,6 +49,20 @@ func TestValidateRegisteredApplication(t *testing.T) {
 			want:    map[string]string{"/clients/0/grant_types": "refresh_token requires a grant that issues refresh tokens"},
 		},
 		{
+			name: "a confidential agent with client_credentials and token exchange needs no redirect URIs",
+			clients: []domain.ApplicationClientDocument{
+				{Slug: "agent", Type: "confidential", GrantTypes: []string{"client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange", "urn:ietf:params:oauth:grant-type:jwt-bearer"}},
+			},
+		},
+		{
+			name: "token exchange on a public client",
+			clients: []domain.ApplicationClientDocument{
+				{Slug: "spa", Type: "public", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:token-exchange"}},
+			},
+			wantErr: domain.ErrApplicationInvalid(nil, nil),
+			want:    map[string]string{"/clients/0/grant_types": "urn:ietf:params:oauth:grant-type:token-exchange requires a confidential client"},
+		},
+		{
 			name:    "authorization_code without redirect URIs",
 			clients: []domain.ApplicationClientDocument{webClient()},
 			wantErr: domain.ErrApplicationInvalid(nil, nil),

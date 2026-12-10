@@ -10,15 +10,15 @@ import (
 )
 
 const (
-	consentColumns = `project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, created_at, updated_at, expires_at`
+	consentColumns = `project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, delegation_id, created_at, updated_at, expires_at`
 	getConsentStmt = `SELECT ` + consentColumns + ` FROM consents` +
 		` WHERE project_id = ? AND user_id = ? AND client_id = ? AND resource = ?`
 	// putConsentStmt keeps the id and created_at of the consent there is.
 	putConsentStmt = `INSERT INTO consents` +
-		` (project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, created_at, updated_at, expires_at)` +
-		` VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)` +
+		` (project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, delegation_id, created_at, updated_at, expires_at)` +
+		` VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?12, ?10, ?10, ?11)` +
 		` ON CONFLICT (project_id, user_id, client_id, resource) DO UPDATE SET` +
-		` scopes = excluded.scopes, declined_scopes = excluded.declined_scopes, client_digest = excluded.client_digest, session_id = excluded.session_id,` +
+		` scopes = excluded.scopes, declined_scopes = excluded.declined_scopes, client_digest = excluded.client_digest, session_id = excluded.session_id, delegation_id = excluded.delegation_id,` +
 		` updated_at = excluded.updated_at, expires_at = excluded.expires_at` +
 		` RETURNING id, created_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM consents` +
@@ -81,6 +81,7 @@ func (s consentStatements) PutConsent(ctx context.Context, consent *domain.Conse
 		consent.SessionID,
 		consent.UpdatedAt.UnixNano(),
 		consent.ExpiresAt.UnixNano(),
+		consent.DelegationID,
 	).Scan(&consent.ID, &createdNano); err != nil {
 		return wrapError(err)
 	}
@@ -169,6 +170,7 @@ func scanConsent(rows *sql.Rows) (*domain.Consent, error) {
 		&declined,
 		&consent.ClientDigest,
 		&consent.SessionID,
+		&consent.DelegationID,
 		&createdNano,
 		&updatedNano,
 		&expireNano,

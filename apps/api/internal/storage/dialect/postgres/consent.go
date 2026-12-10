@@ -10,15 +10,15 @@ import (
 )
 
 const (
-	consentColumns = `project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, created_at, updated_at, expires_at`
+	consentColumns = `project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, delegation_id, created_at, updated_at, expires_at`
 	getConsentStmt = `SELECT ` + consentColumns + ` FROM zitadel_nextgen.consents` +
 		` WHERE project_id = $1 AND user_id = $2 AND client_id = $3 AND resource = $4`
 	// putConsentStmt keeps the id and created_at of the consent there is.
 	putConsentStmt = `INSERT INTO zitadel_nextgen.consents` +
-		` (project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, created_at, updated_at, expires_at)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)` +
+		` (project_id, id, user_id, client_id, resource, scopes, declined_scopes, client_digest, session_id, delegation_id, created_at, updated_at, expires_at)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12, $10, $10, $11)` +
 		` ON CONFLICT (project_id, user_id, client_id, resource) DO UPDATE SET` +
-		` scopes = EXCLUDED.scopes, declined_scopes = EXCLUDED.declined_scopes, client_digest = EXCLUDED.client_digest, session_id = EXCLUDED.session_id,` +
+		` scopes = EXCLUDED.scopes, declined_scopes = EXCLUDED.declined_scopes, client_digest = EXCLUDED.client_digest, session_id = EXCLUDED.session_id, delegation_id = EXCLUDED.delegation_id,` +
 		` updated_at = EXCLUDED.updated_at, expires_at = EXCLUDED.expires_at` +
 		` RETURNING id, created_at, updated_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM zitadel_nextgen.consents` +
@@ -74,6 +74,7 @@ func (s consentStatements) PutConsent(ctx context.Context, consent *domain.Conse
 		consent.SessionID,
 		consent.UpdatedAt,
 		consent.ExpiresAt,
+		consent.DelegationID,
 	).Scan(&consent.ID, &consent.CreatedAt, &consent.UpdatedAt); err != nil {
 		return wrapError(err)
 	}
@@ -160,6 +161,7 @@ func scanConsent(row pgx.CollectableRow) (*domain.Consent, error) {
 		&consent.Declined,
 		&consent.ClientDigest,
 		&consent.SessionID,
+		&consent.DelegationID,
 		&consent.CreatedAt,
 		&consent.UpdatedAt,
 		&consent.ExpiresAt,
