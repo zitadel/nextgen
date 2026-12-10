@@ -21446,6 +21446,8 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthTokenRevokedPayloadReasonClientRevoked
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+	case AuthTokenRevokedPayloadReasonConfigUndone:
+		*s = AuthTokenRevokedPayloadReasonConfigUndone
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}
@@ -179920,6 +179922,8 @@ func (s *SessionDeletedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = SessionDeletedPayloadReasonRevoked
 	case SessionDeletedPayloadReasonUserDeleted:
 		*s = SessionDeletedPayloadReasonUserDeleted
+	case SessionDeletedPayloadReasonConfigUndone:
+		*s = SessionDeletedPayloadReasonConfigUndone
 	default:
 		*s = SessionDeletedPayloadReason(v)
 	}

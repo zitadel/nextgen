@@ -17,8 +17,8 @@ import (
 
 const (
 	insertUserAgentStmt = `INSERT INTO zitadel_nextgen.user_agents (project_id, id, info) VALUES ($1, $2, $3)`
-	insertSessionStmt   = `INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
-VALUES ($1, $2, $3, $4::INTERVAL, $5) RETURNING created_at, updated_at, expires_at`
+	insertSessionStmt   = `INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id, login_config_version)
+VALUES ($1, $2, $3, $4::INTERVAL, $5, $6) RETURNING created_at, updated_at, expires_at`
 	updateSessionTokenIDStmt = `UPDATE zitadel_nextgen.sessions SET token_id = $3 WHERE project_id = $1 AND id = $2`
 	deleteSessionByIDStmt    = `DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2`
 	// The inner subquery filters, orders and limits the sessions; user agents
@@ -283,7 +283,7 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 		}
 		userAgentID = &uaID
 	}
-	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil).
+	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil, nullIfEmpty(session.LoginConfigVersion)).
 		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
@@ -325,7 +325,7 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	return deleted, nil
 }
 
-func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error {
+func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration, loginConfigVersion string) error {
 	var c statementCompiler
 	c.WriteString(`UPDATE zitadel_nextgen.sessions SET updated_at = NOW()`)
 	if userID != nil {
@@ -336,6 +336,10 @@ func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, proj
 		c.WriteString(", time_to_live = ")
 		c.WriteArg(ttl)
 		c.WriteString("::INTERVAL")
+	}
+	if loginConfigVersion != "" {
+		c.WriteString(", login_config_version = ")
+		c.WriteArg(loginConfigVersion)
 	}
 	c.WriteString(" WHERE project_id = ")
 	c.WriteArg(projectID)

@@ -29,12 +29,15 @@ type LiveConfigService struct {
 	// builtinBase is the base the default schema and flows name their
 	// built-in documents under (schema.builtin_public_base).
 	builtinBase string
+	// undone ends what an undone version let in; nil ends nothing.
+	undone *UndoneVersionEnder
 }
 
 // NewLiveConfigService builds the service over the release and deployment
-// services it drives.
-func NewLiveConfigService(releases ReleaseService, deployments *DeploymentService, builtinBase string) *LiveConfigService {
-	return &LiveConfigService{releases: releases, deployments: deployments, builtinBase: builtinBase}
+// services it drives. undone, when not nil, makes an undo end what the
+// version it takes back let in (agent-authority.md §7).
+func NewLiveConfigService(releases ReleaseService, deployments *DeploymentService, builtinBase string, undone *UndoneVersionEnder) *LiveConfigService {
+	return &LiveConfigService{releases: releases, deployments: deployments, builtinBase: builtinBase, undone: undone}
 }
 
 // LiveConfig is what serves a project now: the release the newest primary
@@ -267,7 +270,29 @@ func (s *LiveConfigService) Undo(ctx context.Context, projectID string, expected
 	if err != nil {
 		return LiveConfig{}, err
 	}
+	if err := s.endUndone(ctx, live.Release, release); err != nil {
+		return LiveConfig{}, err
+	}
 	return LiveConfig{Release: release, Deployment: out.Deployment}, nil
+}
+
+// endUndone ends the sessions and grants undone issued, when it let more in
+// than target, the version the undo went back to. It runs after the old
+// config is live again, so no sign-in can start under undone any more; an
+// error leaves the undo done and says so, and the caller can undo nothing
+// twice without expected_version naming the version now live.
+func (s *LiveConfigService) endUndone(ctx context.Context, undone, target *domain.Release) error {
+	if s.undone == nil || undone.ID == target.ID {
+		return nil
+	}
+	letIn, err := s.undone.LetIn(ctx, undone, target)
+	if err != nil {
+		return err
+	}
+	if !letIn {
+		return nil
+	}
+	return s.undone.End(ctx, undone.ProjectID, undone.ID)
 }
 
 // undoHistory is how many deployments back an undo looks.

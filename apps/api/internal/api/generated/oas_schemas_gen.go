@@ -14107,7 +14107,8 @@ type AuthTokenRevokedPayload struct {
 	// an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
 	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
 	// `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-	// tokens. Absent for a token that ended otherwise.
+	// tokens. `config_undone`: an undo (`undoLoginConfig`) took back the login config version they were
+	// issued under, which had let more in. Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -14151,7 +14152,8 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
 // client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
 // `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-// tokens. Absent for a token that ended otherwise.
+// tokens. `config_undone`: an undo (`undoLoginConfig`) took back the login config version they were
+// issued under, which had let more in. Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
@@ -14161,6 +14163,7 @@ const (
 	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
 	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonConfigUndone     AuthTokenRevokedPayloadReason = "config_undone"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -14172,6 +14175,7 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonAdminRevoked,
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
+		AuthTokenRevokedPayloadReasonConfigUndone,
 	}
 }
 
@@ -14189,6 +14193,8 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonConfigUndone:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -14215,6 +14221,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthTokenRevokedPayloadReasonConfigUndone:
+		*s = AuthTokenRevokedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -123529,7 +123538,9 @@ func (s *SessionDeletedEventDelegationType) UnmarshalText(data []byte) error {
 // Ref: #
 type SessionDeletedPayload struct {
 	// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-	// deleted.
+	// deleted. `config_undone`: an undo (`undoLoginConfig`) took back the login config version it was
+	// signed in under, and that version had added a sign-in method, an identity provider, a client or an
+	// API.
 	Reason OptSessionDeletedPayloadReason `json:"reason"`
 }
 
@@ -123544,12 +123555,15 @@ func (s *SessionDeletedPayload) SetReason(val OptSessionDeletedPayloadReason) {
 }
 
 // Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-// deleted.
+// deleted. `config_undone`: an undo (`undoLoginConfig`) took back the login config version it was
+// signed in under, and that version had added a sign-in method, an identity provider, a client or an
+// API.
 type SessionDeletedPayloadReason string
 
 const (
-	SessionDeletedPayloadReasonRevoked     SessionDeletedPayloadReason = "revoked"
-	SessionDeletedPayloadReasonUserDeleted SessionDeletedPayloadReason = "user_deleted"
+	SessionDeletedPayloadReasonRevoked      SessionDeletedPayloadReason = "revoked"
+	SessionDeletedPayloadReasonUserDeleted  SessionDeletedPayloadReason = "user_deleted"
+	SessionDeletedPayloadReasonConfigUndone SessionDeletedPayloadReason = "config_undone"
 )
 
 // AllValues returns all SessionDeletedPayloadReason values.
@@ -123557,6 +123571,7 @@ func (SessionDeletedPayloadReason) AllValues() []SessionDeletedPayloadReason {
 	return []SessionDeletedPayloadReason{
 		SessionDeletedPayloadReasonRevoked,
 		SessionDeletedPayloadReasonUserDeleted,
+		SessionDeletedPayloadReasonConfigUndone,
 	}
 }
 
@@ -123566,6 +123581,8 @@ func (s SessionDeletedPayloadReason) MarshalText() ([]byte, error) {
 	case SessionDeletedPayloadReasonRevoked:
 		return []byte(s), nil
 	case SessionDeletedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case SessionDeletedPayloadReasonConfigUndone:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -123580,6 +123597,9 @@ func (s *SessionDeletedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case SessionDeletedPayloadReasonUserDeleted:
 		*s = SessionDeletedPayloadReasonUserDeleted
+		return nil
+	case SessionDeletedPayloadReasonConfigUndone:
+		*s = SessionDeletedPayloadReasonConfigUndone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

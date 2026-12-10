@@ -27582,9 +27582,10 @@
               "app_disconnected",
               "admin_revoked",
               "client_revoked",
-              "user_deleted"
+              "user_deleted",
+              "config_undone"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `config_undone`:\nan undo (`undoLoginConfig`) took back the login config version they\nwere issued under, which had let more in. Absent for a token that\nended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -29107,9 +29108,10 @@
             "type": "string",
             "enum": [
               "revoked",
-              "user_deleted"
+              "user_deleted",
+              "config_undone"
             ],
-            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted.\n"
+            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted. `config_undone`: an undo\n(`undoLoginConfig`) took back the login config version it was signed\nin under, and that version had added a sign-in method, an identity\nprovider, a client or an API.\n"
           }
         }
       },
