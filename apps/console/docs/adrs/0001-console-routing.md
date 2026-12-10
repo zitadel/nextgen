@@ -266,6 +266,12 @@ the sidebar.
 > D36's kept selection, D38's pill on Projects and `/settings` and D42's
 > `All projects` for the root.
 
+> **Amendment (2026-12-10, design decision D93):** home, the logo, is the
+> project's Overview for a person with exactly one project, and Projects for
+> everyone else, a person with none included. The link names that project, so
+> it is the selection from the root's screens too. The platform project is
+> never that one project: its screens are the root's (D42).
+
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
 > project's Overview, declaring `scope: "project"` and the portal list's first
 > entry. The `_authed` guard sends it to Projects without `?next=` when no

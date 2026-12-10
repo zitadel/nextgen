@@ -43,6 +43,11 @@
 
 ## Decisions
 
+### D93 · Home is the project for a person with one — 2026-12-10
+Amends D24 and D44. Most self-hosted and hosted customers have one project, and for them the logo led to Projects, a list of one row, a click away from everything they do. The logo now leads to that project's Overview. A person with several projects, or none yet, still lands on Projects, which is where a project is chosen or the first one made. The platform project is never that one project: its screens are the root's (D42). Projects stays a page in the one frame, with the account menu in the sidebar's footer, as on every screen.
+
+→ Open: whether Projects should keep the project's sidebar list for a person who came from a project, which D44's root selection rules out today.
+
 ### D92 · Enterprise SSO configuration must reach the customer's customer — 2026-09-09
 B2B / Enterprise SSO has a different configuration boundary from social login. The ZITADEL operator can configure or enable the capability, but a downstream customer's admin must be able to configure their own SAML/OIDC connection without using the ZITADEL CLI.
 

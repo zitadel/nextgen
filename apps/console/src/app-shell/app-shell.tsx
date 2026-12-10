@@ -30,9 +30,11 @@ import {
   useSettingsListItems,
 } from "./use-nav-items";
 import { useRootSearch } from "@/features/platform/access";
+import { useOnlyProject } from "@/features/projects/my-projects";
 import { usePlatformSelected } from "@/features/projects/project-scope";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
+import { getPlatformProjectId } from "@/runtime/runtime";
 import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
 
 /**
@@ -138,15 +140,22 @@ function useShellView(): NavView {
 }
 
 /**
- * Home is Projects, the list of every project, from any screen. It is the
- * root's, so it holds the root rather than the project left behind (D44).
+ * Home, from any screen (D93): the project's Overview for a person with one
+ * project, for whom Projects would be a list of one, and Projects for
+ * everyone else, a person with none included, since it is where the first is
+ * made. Projects is the root's, so it holds the root rather than the project
+ * left behind (D44); the way to Overview names the project, so it is the
+ * selection from the root's screens too. Projects until the person's projects
+ * are read, and for the platform project, whose screens are the root's (D42).
  */
 function HomeLink({ className }: { className: string }) {
   const rootSearch = useRootSearch();
+  const only = useOnlyProject();
+  const overview = only && only !== getPlatformProjectId();
   return (
     <Link
-      to="/projects"
-      search={rootSearch}
+      to={overview ? "/" : "/projects"}
+      search={overview ? { project: only } : rootSearch}
       aria-label="Home"
       className={`inline-flex items-center ${className}`}
     >

@@ -392,8 +392,30 @@ describe("app shell navigation", () => {
     );
   });
 
-  it("goes home to Projects from the logo", async () => {
-    const router = renderShell();
+  it("goes home to the only project's Overview from the logo", async () => {
+    const router = renderShell(scopedPath("/users", "proj_1"));
+    await screen.findByRole("link", { name: /^Users/ });
+
+    // Projects would be a list of one (D93).
+    const home = screen.getByRole("link", { name: "Home" });
+    await waitFor(() => expect(home).toHaveAttribute("href", scopedPath("/", "proj_1")));
+    await userEvent.click(home);
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
+  });
+
+  it("goes home to Projects from the logo with several projects", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "console-dev" },
+            { id: "proj_2", name: "Delta" },
+          ],
+        }),
+      ),
+    );
+    const router = renderShell(scopedPath("/users", "proj_1"));
     await screen.findByRole("link", { name: /^Users/ });
 
     await userEvent.click(screen.getByRole("link", { name: "Home" }));

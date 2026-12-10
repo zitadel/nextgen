@@ -90,6 +90,8 @@ between files are the sign the component is missing.
   add a team section as a page there, never as a tab.
 - Root screens (`isRootPath`) hold the root, never a project (D44): link up
   with `useRootSearch`; the `_authed` guard enforces it for any URL.
+- Home is the project's Overview for a person with one project and Projects
+  otherwise (D93): the logo decides, so never send a "home" link to `/projects`.
 - `/` is the project's Overview (D35): only reads a screen already makes, and no
   figures, since the API has no counts.
 - Screens outside every project (billing, operators) go in one of those lists,

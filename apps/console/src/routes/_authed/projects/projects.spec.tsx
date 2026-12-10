@@ -102,7 +102,10 @@ describe("projects screen", () => {
 
   it("is the home, a list like any other, with how projects work behind New project", async () => {
     server.use(
-      http.get(PROJECTS_URL, () => HttpResponse.json({ projects: [listed("proj_1", "River")] })),
+      // Several, so Projects is the home (D93).
+      http.get(PROJECTS_URL, () =>
+        HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
+      ),
     );
     await renderProjects();
 

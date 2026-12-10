@@ -43,6 +43,18 @@ export function useMyProjects(): { projects: ProjectRef[]; more: boolean } | und
   return useAsync(readMyProjects, { projects: [], more: false }, []);
 }
 
+/**
+ * The id of the person's only project, the one the `_authed` guard selects
+ * for them by default (`resolveDefaultProjectScope`). `null` when they have
+ * none or several; `undefined` while the read is on its way. A failed read
+ * counts as none.
+ */
+export function useOnlyProject(): string | null | undefined {
+  const mine = useMyProjects();
+  if (!mine) return undefined;
+  return (mine.projects.length === 1 && !mine.more ? mine.projects[0]?.id : undefined) ?? null;
+}
+
 function readMyProjects(): Promise<{ projects: ProjectRef[]; more: boolean }> {
   return listMyProjectsCached().then((page) => ({
     projects: page.projects.map(toProjectRef),
