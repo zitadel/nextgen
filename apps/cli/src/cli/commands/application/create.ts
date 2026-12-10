@@ -19,7 +19,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { ServerAddresses } from "@/lib/environment";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { ZitadelRuntime } from "@/lib/server";
-import { isLoopbackHost } from "@/lib/server/host";
+import { isLoopbackHost } from "@/lib/host";
 import { WHAT_CHANGED, type SuggestedCommand } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { Questions } from "@/lib/ui";

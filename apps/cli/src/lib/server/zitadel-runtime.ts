@@ -66,7 +66,6 @@ import {
   RuntimeFileStore,
   type RuntimeMetadata,
   runtimeSummary,
-  sameLocalServer,
   type StopBinaryRuntimeResult,
   TcpPorts,
   withStartLock,
@@ -75,7 +74,7 @@ import {
 import { PsLocalServers } from "./local/processes";
 import { homedir } from "node:os";
 import { ancestors } from "@/lib/paths";
-import { isLoopbackHost } from "./host";
+import { isLoopbackHost, sameLocalServer } from "@/lib/host";
 
 /** What a runtime is, as telemetry and decisions bucket it. */
 export type RuntimeKind = "cloud" | "local" | "self_hosted" | "unknown";

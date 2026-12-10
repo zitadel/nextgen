@@ -22,6 +22,36 @@ describe("Project.server", () => {
     expect(await Project.at(Folder.of(dir)).server()).toBe("https://example.test");
   });
 
+  it.each(["http://127.0.0.1:8080", "http://[::1]:8080"])(
+    "takes %s in the credential's file as the localhost server zitadel.json names",
+    async (recorded) => {
+      const dir = await scratchDir("zitadel-project-");
+      await write(dir, {
+        "zitadel.json": JSON.stringify({ server: "http://localhost:8080" }),
+        ".env.development.local": `ZITADEL_URL=${recorded}\n`,
+      });
+
+      expect(await Project.at(Folder.of(dir)).server()).toBe("http://localhost:8080");
+    },
+  );
+
+  it.each(["http://127.0.0.2:8080", "http://127.0.0.1:8081"])(
+    "refuses %s in the credential's file for the localhost server zitadel.json names",
+    async (recorded) => {
+      const dir = await scratchDir("zitadel-project-");
+      await write(dir, {
+        "zitadel.json": JSON.stringify({ server: "http://localhost:8080" }),
+        ".env.development.local": `ZITADEL_URL=${recorded}\n`,
+      });
+
+      const error = await rejectionOf(() => {
+        return Project.at(Folder.of(dir)).server();
+      });
+
+      expect(error).toMatchObject({ code: "E_VALIDATION" });
+    },
+  );
+
   it("is the server zitadel.json names when no file records one beside the credential", async ({
     dir,
   }) => {
