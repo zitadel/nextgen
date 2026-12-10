@@ -1,0 +1,203 @@
+---
+title: Decide risky actions and ask for approval
+description: Declare an API's actions with rules, wrap each call in zitadel.decided, and let Zitadel allow, deny, or ask a person before an agent acts.
+---
+
+A token says who the caller is and which scopes the person granted. Some calls need more than that: a refund above a limit, or one a person must approve first. For those, your API asks Zitadel for a **decision** each time the call is made. Zitadel answers with one of three:
+
+- **allow**: run the action once.
+- **deny**: do not run it.
+- **ask**: wait until enough people approve it on the approval page.
+
+Your API then reports whether the action succeeded. Every decision, approval and outcome is an event, so you can later read who allowed what, and why.
+
+This page continues the Shop example from [Protect your API or MCP server](/docs/guides/protect-an-api): a support MCP server at `http://localhost:3000/mcp` that refunds a customer's orders. Refunds up to $500 run at once, up to $5,000 need one approver, and larger ones are refused.
+
+## How a decision is made
+
+```mermaid
+flowchart TD
+  call["Agent calls a tool<br/>refund_order(order_id, amount)"] --> decided["Your API: zitadel.decided(caller, action, context, run)"]
+  decided --> post["POST /decisions<br/>token, api, action, context"]
+  post --> rules{"First rule whose when holds"}
+  rules -->|allow| run["run() once, within 5 minutes"]
+  rules -->|"deny, or no rule holds"| denied["ZitadelDenied<br/>the action does not run"]
+  rules -->|ask| pending["ZitadelApprovalPending<br/>the agent shows the person approval.url"]
+  pending --> page["Approval page: each approver signs in afresh<br/>with a passkey or single sign-on"]
+  page -->|declined, or 24 hours pass| denied
+  page -->|enough approvals| resume["Agent calls the tool again with decision_id<br/>GET /decisions/{id} answers allowed"]
+  resume --> run
+  run --> outcome["POST /decisions/{id}/outcome<br/>succeeded or failed"]
+  post -.-> events[("authz events:<br/>decision.allowed, .denied, .asked,<br/>approval.answered, outcome.reported,<br/>outcome.unknown")]
+  page -.-> events
+  outcome -.-> events
+```
+
+1. The agent calls a tool of your API with an access token Zitadel issued for it.
+2. Your API wraps the risky part in `zitadel.decided(...)`. It sends the caller's token, the API's identifier, the action's name and the facts the rules read (the **context**) to `POST /decisions`, authenticated as one of the API's clients.
+3. Zitadel checks the token and the scope, then runs the action's rules in order. The first rule whose `when` holds decides. When no rule holds, the answer is deny.
+4. On **allow**, `decided` runs your function once and reports `succeeded` or `failed`. A decision that is never reported is recorded as `unknown` when it expires.
+5. On **deny**, `decided` throws `ZitadelDenied` and your function does not run.
+6. On **ask**, `decided` throws `ZitadelApprovalPending` with the approval page's URL. The agent shows the person the link. Approvers open it, sign in afresh and approve or decline. Once enough have approved, the agent calls the tool again with the decision's ID, and `decided` runs your function.
+
+## Before you start
+
+| You need | Why |
+| --- | --- |
+| An API declared in the login config, checked with `@zitadel/sdk-resource` ([Protect your API or MCP server](/docs/guides/protect-an-api)) | Decisions belong to an API, and the caller is the one `zitadel.verify` returns. |
+| One of the API's `clients` with a secret, such as `mcp` in that guide | Your server authenticates as it when it asks for a decision. Pass its `client_id` and secret as `clientId` and `clientSecret` to `createZitadelResource`. |
+| A coding agent connected to Zitadel ([Connect an AI agent](/docs/guides/connect-an-agent)) | It changes the login config and names the approvers. It reads the `zitadel-login-config` skill for this task. |
+
+## Declare actions and rules
+
+Actions and their rules live on the API in the [login config](/docs/guides/login-config). Ask your agent, for example:
+
+> Shop's support agent may refund up to $500 on its own. Up to $5,000 needs one support lead to approve. Refuse anything larger.
+
+The agent adds `actions` to the API and calls `applyLoginConfig`:
+
+```json
+"apis": [
+  {
+    "slug": "support",
+    "identifier": "http://localhost:3000/mcp",
+    "kind": "mcp",
+    "name": "Shop support",
+    "third_party": true,
+    "clients": ["mcp"],
+    "scopes": [
+      { "name": "orders.read", "description": "See your orders" },
+      { "name": "refunds.write", "description": "Refund your orders" }
+    ],
+    "actions": [
+      {
+        "name": "refund.create",
+        "description": "Refund an order",
+        "scope": "refunds.write",
+        "context": { "amount": "number", "currency": "string", "order_id": "string" },
+        "rules": [
+          { "name": "small", "when": "context.amount <= 500", "decide": "allow" },
+          { "name": "medium", "when": "context.amount <= 5000", "decide": "ask", "approvals": 1 },
+          { "name": "large", "decide": "deny" }
+        ]
+      }
+    ]
+  }
+]
+```
+
+The rules are live when the call returns, and `undoLoginConfig` takes them back.
+
+| Field | What it does |
+| --- | --- |
+| `name` | The action your API names in `decided`, such as `refund.create`. |
+| `scope` | A caller whose token lacks it is denied, whatever the rules say. |
+| `context` | Every key your API sends, typed `string`, `number` or `boolean`. A call with another key or type is refused. |
+| `rules` | Tried in order; the first whose `when` holds decides. A rule without `when` always holds, so it goes last. |
+| `when` | A CEL expression over `context.<key>`, `caller.user_id`, `caller.client_id`, `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. |
+| `decide` | `allow`, `ask` or `deny`. |
+| `approvals` | For `ask` only: how many people must approve, 1 to 5. |
+
+A call that leaves out a key a rule reads is refused with `dec.invalid` and records nothing, so send every key the rules read.
+
+## Name the approvers
+
+An `ask` waits for people who hold `approver` on the API. Ask your agent, for example:
+
+> Let the support-leads team approve Shop refunds.
+
+The agent calls `createGrant` on the project, naming the API by its identifier and a user or team of the project:
+
+```json
+{ "relation": "approver", "api": "http://localhost:3000/mcp", "team": { "name": "support-leads" } }
+```
+
+`queryGrants` lists approvers, and `deleteGrant` removes one. Neither the person an agent acts for nor the agent itself may approve its own request.
+
+## Wrap the call
+
+Give `createZitadelResource` the API client's ID and secret, then wrap the action in `zitadel.decided`. In an MCP server, `mcp.tool` turns a pending approval into a tool result that tells the agent to show the link and call again with the `decision_id`, and a denial into an error result:
+
+```ts
+const zitadel = createZitadelResource({
+  issuer: process.env.ZITADEL_ISSUER,
+  resource: "http://localhost:3000/mcp",
+  clientId: process.env.ZITADEL_CLIENT_ID,
+  clientSecret: process.env.ZITADEL_CLIENT_SECRET,
+});
+
+server.registerTool(
+  "refund_order",
+  {
+    description: "Refund an order. If a person must approve, show them the link, then call again with decision_id.",
+    inputSchema: {
+      order_id: z.string(),
+      amount: z.number(),
+      decision_id: z.string().optional(),
+    },
+  },
+  mcp.tool({ scope: "refunds.write" }, async ({ order_id, amount, decision_id }, ctx) => {
+    const caller = mcp.caller(ctx);
+    const refund = await zitadel.decided(
+      caller,
+      "refund.create",
+      { amount, currency: "USD", order_id },
+      () => payments.refund(order_id, amount),
+      decision_id ? { decisionId: decision_id } : {},
+    );
+    return { content: [{ type: "text", text: JSON.stringify(refund) }] };
+  }),
+);
+```
+
+In an HTTP API without MCP, catch the errors yourself:
+
+| Error | What to answer |
+| --- | --- |
+| `ZitadelDenied` | Refused. `rule` names the rule that denied it, and `reason` says why, such as `declined`, `expired` or `used`. |
+| `ZitadelApprovalPending` | Waiting. Return `url` for the person, and `decisionId` for the client to send back once they approved. |
+
+An allowed decision runs once. A second call with the same `decision_id` is denied with `used`.
+
+## What an approver sees
+
+The approval URL opens Zitadel's approval page. It asks the approver to sign in to your project again, with a passkey or single sign-on, even when they are already signed in. It then shows the action, the context your API sent, and who asks for it: the person and the agent acting for them. The approver approves or declines. A decline ends the decision; it also ends when 24 hours pass without enough approvals.
+
+## Check it works
+
+Ask Claude, connected to the Shop MCP server, to refund three orders:
+
+1. $120: the tool answers with the refund. `listEvents` shows `authz.decision.allowed` with rule `small`, then `authz.outcome.reported` with `succeeded`.
+2. $600: the tool answers that a person must approve, with a link. Open it as a support lead, sign in and approve. Ask Claude to try again: the refund runs, and the events add `authz.approval.answered`.
+3. $6,000: the tool answers that the refund was refused by rule `large`, and `authz.decision.denied` records it.
+
+## Read who allowed what
+
+Every step is an event in the `authz` category. Ask your agent, for example:
+
+> Who allowed the refunds on order ord_42 yesterday?
+
+The agent reads the `zitadel-who-allowed` skill and calls `listEvents` with `category=authz`. One decision's events share its `correlation_id`:
+
+| Event | When |
+| --- | --- |
+| `authz.decision.allowed` / `.denied` / `.asked` | Zitadel answered `POST /decisions`. Carries the rule, the context, the caller and the delegation the agent acts under. |
+| `authz.approval.answered` | An approver approved or declined. |
+| `authz.approval.closed` | The approval ended: enough approvals, a decline, or 24 hours passed. |
+| `authz.outcome.reported` | Your API reported `succeeded` or `failed`. |
+| `authz.outcome.unknown` | An allowed decision expired without an outcome. |
+
+To send these events to your own systems as they happen, see [Destinations and undo](/docs/guides/destinations-and-undo).
+
+## Fix a refused decision
+
+| What you see | Why, and what to do |
+| --- | --- |
+| `decided needs clientId and clientSecret` | Pass one of the API's clients and its secret to `createZitadelResource`. |
+| `dec.invalid` | The context leaves out a key a rule reads, or sends a key or type the action does not declare. Send exactly the declared keys. |
+| Denied with no rule | No rule holds. Add a last rule without `when` to decide the rest. |
+| Denied although the rule allows | The token lacks the action's `scope`, or the delegation the agent acts under ended. |
+| An approver cannot answer | They do not hold `approver` on this API, or they asked for it themselves. Name another approver with `createGrant`. |
+| Denied with `used` | The decision already ran once. Ask for a new one. |
+
+See the [Decisions](/docs/reference/api/decisions) and [Approvals](/docs/reference/api/approvals) API reference for every field.
