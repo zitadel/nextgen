@@ -98,6 +98,10 @@
       "description": "Grants give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\nrevoke grants. There is no operation to change a grant's role yet.\n"
     },
     {
+      "name": "Delegations",
+      "description": "A delegation is one client's authority to act for one user: a consent,\nor a token exchange by a client of the same application. These\noperations list, get and revoke a project's delegations.\n"
+    },
+    {
       "name": "Invitations",
       "description": "Invitations are 72-hour links that grant a project role (or, later, a team\nrole) to whoever redeems them. These operations create, list, read and\ncancel invitations, and look up, accept or decline one by its token.\n"
     },
@@ -11467,6 +11471,227 @@
         }
       }
     },
+    "/delegations/query": {
+      "post": {
+        "operationId": "listDelegations",
+        "x-zitadel-read-only": true,
+        "summary": "List delegations",
+        "description": "Returns a page of a project's delegations: which client acts for which\nuser, under a consent or a token exchange.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come in the order they were\ncreated. Filter by `user_id`, `client_id`, `resource`, `type` or\n`active`, each with `equals`.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
+        "x-zitadel-agent-note": "To trace what an agent did for a user, filter by `user_id` and read\n`client_id`, `parent_id` and `resource`; revokeDelegation ends one with\nevery delegation below it.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "description": "Request to query the delegations of a project.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/query-delegations-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of the project's delegations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/query-delegations-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, for example an unsupported filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/listDelegations-error-response"
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}": {
+      "get": {
+        "operationId": "getDelegation",
+        "summary": "Get a delegation by ID",
+        "description": "Returns a delegation, revoked, expired or not.\n\nSend `project_id` as well as the delegation ID; one of another project\nanswers `404`. Requires the `delegation.read` scope and the admin role on\nthe project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delegation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getDelegation-error-response"
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}/revoke": {
+      "post": {
+        "operationId": "revokeDelegation",
+        "x-zitadel-destructive": true,
+        "summary": "Revoke a delegation",
+        "description": "Revokes a delegation, every delegation whose `parent_id` chain leads to\nit, and every token and refresh grant issued under them.\n\nAn access token issued under one of them is refused from its next call.\nA consent among them goes with the client's refresh tokens and\nunredeemed authorization codes for the user, so the client has to ask\nthe user again. Each delegation it ends writes `authz.delegation.revoked`:\nthis one with `reason` `admin_revoked` and the count of\n`revoked_children`, the others with `parent_revoked`.\n\nIt answers the delegation as it is afterwards. Revoking one that is\nalready revoked changes nothing and answers it as it is. Send\n`project_id` as well as the delegation ID. Requires the\n`delegation.delete` scope and the admin role on the project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.delete"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation, revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delegation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeDelegation-error-response"
+          }
+        }
+      }
+    },
     "/events": {
       "get": {
         "operationId": "listEvents",
@@ -14928,6 +15153,8 @@
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "personal_access_token.create": "Permission to create personal access tokens in your name, each holding no scope this token lacks",
               "personal_access_token.read": "Permission to list your own personal access tokens (never the tokens themselves)",
               "personal_access_token.delete": "Permission to revoke your own personal access tokens",
@@ -14993,6 +15220,8 @@
               "session.read": "Permission to read sessions",
               "session.write": "Permission to create and manage sessions",
               "session.delete": "Permission to revoke sessions",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "personal_access_token.create": "Permission to create personal access tokens in your name, each holding no scope this token lacks",
               "personal_access_token.read": "Permission to list your own personal access tokens (never the tokens themselves)",
               "personal_access_token.delete": "Permission to revoke your own personal access tokens",
@@ -27274,6 +27503,279 @@
           }
         ]
       },
+      "delegation-filter-field": {
+        "type": "string",
+        "description": "Field to filter delegations by. Each supports `equals` only.\n- `user_id`: the user the client acts for.\n- `client_id`: the client that acts.\n- `resource`: the API's identifier.\n- `type`: `consent` or `exchange`.\n- `active`: `true` for the delegations not revoked and not expired at the\n  time of the request, `false` for the others.\n",
+        "enum": [
+          "user_id",
+          "client_id",
+          "resource",
+          "type",
+          "active"
+        ]
+      },
+      "query-delegations-request": {
+        "type": "object",
+        "description": "Request to query the delegations of a project.",
+        "properties": {
+          "limit": {
+            "$ref": "#/components/schemas/limit"
+          },
+          "page_token": {
+            "description": "Token to retrieve the next page of results.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filter": {
+            "type": "array",
+            "description": "Filter criteria for querying delegations. Combined with AND.",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "operation"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "#/components/schemas/delegation-filter-field",
+                  "description": "The field to filter by."
+                },
+                "value": {
+                  "$ref": "#/components/schemas/filter-value"
+                },
+                "operation": {
+                  "$ref": "#/components/schemas/filter-operation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "dlg-invalid": {
+        "description": "Delegation: invalid request\n\nError code: dlg.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dlg-not_found": {
+        "description": "Delegation: not found\n\nError code: dlg.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dlg-permission_denied": {
+        "description": "Delegation: permission denied\n\nError code: dlg.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "delegation-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "delegation-type": {
+        "type": "string",
+        "description": "How the delegation came about:\n- `consent`: the user consented to the client.\n- `exchange`: a client of the subject token's application exchanged the\n  user's token for its own (RFC 8693 token exchange).\n",
+        "enum": [
+          "consent",
+          "exchange"
+        ]
+      },
+      "delegation": {
+        "title": "Delegation",
+        "description": "One client's authority to act for one user: a consent the user gave the\nclient, or a token exchange in which a client of the same application\nexchanged the user's token for one of its own. Every token issued under it\ncarries its `id` as `delegation_id`, and stops working when it is revoked.\n",
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "type",
+          "user_id",
+          "client_id",
+          "grantor",
+          "scopes",
+          "created_at",
+          "expires_at",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/delegation-id"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "The project the delegation belongs to."
+          },
+          "type": {
+            "$ref": "#/components/schemas/delegation-type"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the client acts for."
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Who acts: the client that was consented to, or the client that\nexchanged the token.\n"
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it: the user who consented, or for an exchange\nthe user of the subject token.\n"
+          },
+          "parent_id": {
+            "description": "The delegation of an exchange's subject token. Revoking the parent\nrevokes this delegation too. Null for a consent, and for an exchange\nof a token that was issued under none.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/delegation-id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resource": {
+            "description": "The API the delegation is for, by its identifier, as the token's\naudience names it. Null for a consent to a request that named none.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes the client holds under it.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "session_id": {
+            "description": "The session the delegation was given in: the one the consent was last\nanswered in, or the exchange's subject token's. Null when there was\nnone.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation was given."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation ends on its own. An exchange's ends no later than\nthe subject token's session and its parent.\n"
+          },
+          "revoked_at": {
+            "description": "When it was revoked. Null while it is not.",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_reason": {
+            "description": "Why it was revoked, as `authz.delegation.revoked` records it: for\nexample `admin_revoked` by `revokeDelegation`, `parent_revoked` when a\ndelegation its chain leads to was. Null while it is not revoked.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the delegation stands at the time of the answer: not revoked\nand not expired.\n"
+          }
+        }
+      },
+      "query-delegations-response": {
+        "type": "object",
+        "description": "Paginated list of delegations.",
+        "required": [
+          "delegations"
+        ],
+        "properties": {
+          "delegations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/delegation"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "evt-not_found": {
         "description": "Event: not found\n\nError code: evt.not_found\n",
         "allOf": [
@@ -32763,6 +33265,27 @@
         "value": {
           "code": "inv.self_reject",
           "message": "the inviter cannot decline their own invitation"
+        }
+      },
+      "dlg-invalid": {
+        "summary": "dlg.invalid",
+        "value": {
+          "code": "dlg.invalid",
+          "message": "delegation: invalid request"
+        }
+      },
+      "dlg-not_found": {
+        "summary": "dlg.not_found",
+        "value": {
+          "code": "dlg.not_found",
+          "message": "delegation: not found"
+        }
+      },
+      "dlg-permission_denied": {
+        "summary": "dlg.permission_denied",
+        "value": {
+          "code": "dlg.permission_denied",
+          "message": "delegation: permission denied"
         }
       },
       "evt-not_found": {
@@ -44752,6 +45275,242 @@
           }
         }
       },
+      "listDelegations-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.invalid": "#/components/schemas/dlg-invalid",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.invalid": {
+                "$ref": "#/components/examples/dlg-invalid"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getDelegation-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "revokeDelegation-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
       "listEvents-error-response": {
         "description": "Error response",
         "content": {
@@ -46166,6 +46925,16 @@
           "$ref": "#/components/schemas/invitation-id"
         },
         "example": "inv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "delegation-id": {
+        "name": "delegation_id",
+        "in": "path",
+        "required": true,
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "schema": {
+          "$ref": "#/components/schemas/delegation-id"
+        },
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
       },
       "event-id": {
         "name": "event_id",

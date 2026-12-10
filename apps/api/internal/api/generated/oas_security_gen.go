@@ -149,6 +149,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
+	GetDelegationOperation: []string{
+		"delegation.read",
+	},
 	GetDeploymentOperation: []string{
 		"deployment.read",
 	},
@@ -223,6 +226,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListBrandingOperation: []string{
 		"branding.read",
+	},
+	ListDelegationsOperation: []string{
+		"delegation.read",
 	},
 	ListDeploymentVariablesOperation: []string{
 		"deployment.read",
@@ -345,6 +351,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	RemoveProjectPreviewOperation: []string{
 		"deployment.write",
+	},
+	RevokeDelegationOperation: []string{
+		"delegation.delete",
 	},
 	RevokeMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.delete",

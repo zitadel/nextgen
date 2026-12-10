@@ -678,6 +678,12 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.GetLoginConfigOperation:   true,
 	api.ApplyLoginConfigOperation: true,
 	api.UndoLoginConfigOperation:  true,
+	// A project admin reads and revokes the project's delegations, who acts
+	// for which user, through the agent they signed in to the MCP endpoint
+	// (agent-authority contracts §2).
+	api.ListDelegationsOperation:  true,
+	api.GetDelegationOperation:    true,
+	api.RevokeDelegationOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

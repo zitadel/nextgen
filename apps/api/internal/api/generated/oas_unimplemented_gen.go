@@ -899,6 +899,18 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetDelegation implements getDelegation operation.
+//
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDeployment implements getDeployment operation.
 //
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
@@ -1378,6 +1390,22 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 //
 // GET /branding
 func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandingParams) (r ListBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDelegations implements listDelegations operation.
+//
+// Returns a page of a project's delegations: which client acts for which user, under a consent or a
+// token exchange.
+//
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come in the order they were created. Filter by `user_id`, `client_id`, `resource`,
+// `type` or `active`, each with `equals`.
+//
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (UnimplementedHandler) ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (r ListDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2123,6 +2151,25 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 //
 // POST /projects/{project_id}/previews/remove
 func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeDelegation implements revokeDelegation operation.
+//
+// Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
+// refresh grant issued under them.
+//
+// An access token issued under one of them is refused from its next call. A consent among them goes
+// with the client's refresh tokens and unredeemed authorization codes for the user, so the client has
+// to ask the user again. Each delegation it ends writes `authz.delegation.revoked`: this one with
+// `reason` `admin_revoked` and the count of `revoked_children`, the others with `parent_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -261,6 +261,10 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetDelegationRes interface {
+	getDelegationRes()
+}
+
 type GetDeploymentRes interface {
 	getDeploymentRes()
 }
@@ -411,6 +415,10 @@ type InvitationRejectedRes interface {
 
 type ListBrandingRes interface {
 	listBrandingRes()
+}
+
+type ListDelegationsRes interface {
+	listDelegationsRes()
 }
 
 type ListDeploymentVariablesRes interface {
@@ -627,6 +635,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {
