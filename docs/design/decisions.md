@@ -49,7 +49,8 @@ Amends D24, D42 and D44. Most self-hosted and hosted customers have one project,
 - The logo leads to the selected project's Overview. Arriving without a selection opens the only project, else the one opened last on this browser, else the first listed. Projects remains only for a person with no project, and as the step before a linked screen that needs one (D22).
 - The bar is the project's pill alone. The root crumb before it is gone.
 - `All projects` in the pill's list opens a dialog over the screen: search, every project, Load more and New project.
-- Projects, the profile and Settings keep the selected project. The sidebar has no Projects row, and the account menu lists the Settings pages an add-on contributes.
+- Projects, the profile and Settings keep the selected project, and no sidebar has a Projects row.
+- The profile, opened only from the account menu, heads a list of its own: Profile, then the Settings pages (the hosted cloud's Billing, Support and Email), under a heading that leads back to the project.
 - The platform project keeps its own list for someone who may act on it (D42), now with Overview as its home and reached from the pill's list.
 
 → Open: Projects as a page is no longer linked from the chrome; decide whether to remove the route once the first-project step has another home.

@@ -113,19 +113,24 @@ describe("profile", () => {
     expect(email).toHaveAttribute("placeholder", "No email address");
   });
 
-  it("keeps the project's list, with no row of its own (D93)", async () => {
+  it("heads a list of its own, with Settings' pages and no Projects (D93)", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
     await renderAt("/account");
     await screen.findByRole("heading", { name: "Profile" });
 
-    // Drawn with the list the person came from, no row marked and none for
-    // Projects: the account menu opens it, as Vercel's account settings open
-    // from the avatar.
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    // The account menu opens it, as Vercel's account settings open from the
+    // avatar. Its list is the account's: Profile, marked, under a heading
+    // that leads back to the project, and no row for Projects.
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(
+      within(nav).getByRole("link", { name: "Settings: back to the project" }),
+    ).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Settings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
   });
 
   it("offers the name the schema designates for display, and saves it", async () => {

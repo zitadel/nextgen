@@ -24,11 +24,12 @@ import { PLATFORM } from "./root-name";
 import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
 import {
+  ACCOUNT_PATH,
   PROJECT_SETTINGS_PATH,
   TEAM_PATH,
   useAccountListItems,
+  useAccountSettingsListItems,
   useNavItems,
-  useSettingsListItems,
 } from "./use-nav-items";
 import { usePlatformSelected, useProjectScope } from "@/features/projects/project-scope";
 import { cn } from "@/lib/utils";
@@ -109,14 +110,15 @@ const EVENTS_PATH = "/events";
  * and whether the project it is drawn for is the reserved platform project,
  * whose screens are the root's (D42).
  *
- * `/settings` with anything beneath it lists Settings' pages (D29), and so do
- * the platform project's own Settings pages, which are the root's; `/project`
+ * `/settings` with anything beneath it lists Settings' pages (D29), under the
+ * person's profile, which shows that list too (D93), and so do the platform
+ * project's own Settings pages, which are the root's; `/project`
  * with anything beneath it lists the selected project's Settings pages (D40);
  * `/events` with anything beneath it lists Events' views and filters (D30);
  * a team with anything beneath it lists the team's pages (Console ADR 0005 §2);
  * everything else lists the selected project's, or the root's while the
- * platform project is the selection. The person's profile and Projects have no
- * list of their own (D93): they keep the one the person came from. Deriving it
+ * platform project is the selection. Projects has no list of its own (D93):
+ * it keeps the one the person came from. Deriving it
  * from the URL rather than from component state is what lets a settings or
  * events URL survive a refresh, and it keeps the shell consistent with ADR
  * 0001's route-driven nav.
@@ -126,6 +128,8 @@ function useShellView(): NavView {
   // Every screen drawn for the platform project is the root's.
   const atPlatform = usePlatformSelected();
   if (matchRoute({ to: SETTINGS_PATH, fuzzy: true })) return "settings";
+  // The person's profile heads that list (D93).
+  if (matchRoute({ to: ACCOUNT_PATH, fuzzy: true })) return "settings";
   if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) {
     return atPlatform ? "settings" : "project-settings";
   }
@@ -239,7 +243,7 @@ const NAV_LABEL: Record<NavView, string> = {
  * reached by choosing it.
  * Settings is that row's own list, under a heading that leads back: the
  * platform project's Settings pages, then what an add-on lists
- * (`useSettingsListItems`). A row stays marked on the screens
+ * (`useAccountSettingsListItems`). A row stays marked on the screens
  * beneath it, so a resource's detail keeps its list marked. The project's
  * Settings row opens a list the same way, under a heading that leads back to
  * the project: its General and Members pages (D40).
@@ -260,7 +264,7 @@ const NAV_LABEL: Record<NavView, string> = {
 function NavList({ view }: { view: NavView }) {
   const own = useNavItems(view);
   const account = useAccountListItems();
-  const settings = useSettingsListItems();
+  const settings = useAccountSettingsListItems();
   const items = view === "account" ? account : view === "settings" ? settings : own;
   const matchRoute = useMatchRoute();
   const entrance = useListEntrance(view);

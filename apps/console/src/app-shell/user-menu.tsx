@@ -17,8 +17,6 @@ import { UserAvatar, avatarSeed, avatarVars } from "@/components/user-avatar";
 import { DOCS_URL } from "@/lib/docs";
 import { type ThemePreference, useTheme } from "@/theme";
 
-import { useNavItems } from "./use-nav-items";
-
 /** Route prefix of Settings, whose pages the sidebar lists in place of the account's. */
 export const SETTINGS_PATH = "/settings";
 
@@ -176,17 +174,13 @@ export function UserMenuItem({ user, onSignOut }: { user?: ShellUser; onSignOut?
  * above the row instead, which sits at the bottom of the sheet.
  *
  * It follows Vercel's: the person heads it and opens their profile
- * (`/account`, apart from the root's Settings, D42); then the Settings pages
- * an add-on lists (D93); then Theme, Documentation and Log out. `Feedback` is parked: it has no
+ * (`/account`), whose sidebar lists the Settings pages an add-on adds (D93);
+ * then Theme, Documentation and Log out. Nothing else repeats a Settings page. `Feedback` is parked: it has no
  * destination yet, and a row that does nothing reads as broken.
  */
 function AccountMenuContent({ user, onSignOut }: { user?: ShellUser; onSignOut?: () => void }) {
   const { name, second } = accountName(user);
   const { isMobile } = useSidebar();
-  // What an add-on lists in Settings (the hosted cloud's Billing, Support and
-  // Email): the menu is the way to them from a project, whose list has no
-  // row for the root's Settings (D93).
-  const pages = useNavItems("settings");
 
   return (
     <DropdownMenuContent
@@ -207,21 +201,6 @@ function AccountMenuContent({ user, onSignOut }: { user?: ShellUser; onSignOut?:
           </Link>
         </DropdownMenuItem>
       </DropdownMenuGroup>
-      {pages.length > 0 && (
-        <>
-          <DropdownMenuSeparator className={MENU_SEPARATOR} />
-          <DropdownMenuGroup className="p-1">
-            {pages.map(({ to, nav: { icon: Icon, label } }) => (
-              <DropdownMenuItem key={to} asChild className="h-8">
-                <Link to={to}>
-                  <Icon aria-hidden />
-                  {label}
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-        </>
-      )}
       <DropdownMenuSeparator className={MENU_SEPARATOR} />
       <ThemeRow />
       <DropdownMenuSeparator className={MENU_SEPARATOR} />

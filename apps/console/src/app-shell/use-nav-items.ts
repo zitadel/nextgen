@@ -1,5 +1,6 @@
 import type { AnyRoute } from "@tanstack/react-router";
 import { useMatch, useRouter, useSearch } from "@tanstack/react-router";
+import { CircleUser } from "lucide-react";
 
 import { usePlatformAccess } from "@/features/platform/access";
 import { withoutTrailingSlash } from "@/lib/base-path";
@@ -97,6 +98,28 @@ export function useSettingsListItems(): NavItem[] {
   const project = useNavItems("project-settings");
   const platform = usePlatformAccess();
   return platform ? [...project.map((item) => ({ ...item, project: platform })), ...addon] : addon;
+}
+
+/** The person's profile, which the account menu opens (D42). */
+export const ACCOUNT_PATH = "/account";
+
+/**
+ * The account's list as the sidebar draws it (D93), on the person's profile
+ * and on every Settings page: Profile, then the root's Settings pages
+ * (`useSettingsListItems`), which for a customer are what an add-on adds (the
+ * hosted cloud's Billing, Support and Email). The account menu is the one way
+ * in. The profile's route declares no entry of its own, so search and the
+ * Settings row's landing keep to the Settings pages.
+ */
+export function useAccountSettingsListItems(): NavItem[] {
+  const settings = useSettingsListItems();
+  return [
+    {
+      to: ACCOUNT_PATH,
+      nav: { label: "Profile", view: "settings", order: 0, icon: CircleUser },
+    },
+    ...settings,
+  ];
 }
 
 /**

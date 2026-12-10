@@ -25,11 +25,9 @@ test("shows the signed-in person's email, read-only", async ({ page, zitadel, se
   await expect(email).toHaveValue(user.email);
   await expect(email).toBeDisabled();
 
-  // It keeps the project's list, with no row of its own and none for
-  // Projects (D93).
-  const list = page.getByRole("navigation", { name: "Primary" });
-  await expect(list.getByRole("link", { name: "Overview" })).toBeVisible();
+  // It heads the account's list, which has no row for Projects (D93).
+  const list = page.getByRole("navigation", { name: "Settings" });
+  await expect(list.getByRole("link", { name: "Profile" })).toBeVisible();
   await expect(list.getByRole("link", { name: "Projects" })).toHaveCount(0);
-  await expect(list.getByRole("link", { name: "Profile" })).toHaveCount(0);
   await expectNoErrorBoundary(page);
 });

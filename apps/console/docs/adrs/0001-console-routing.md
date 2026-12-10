@@ -271,13 +271,14 @@ the sidebar.
 > project, else the one opened last on this browser, else the first listed
 > (`resolveLandingProjectScope`); only a person with none lands on Projects.
 > The root's screens no longer hold the root: Projects, `/account` and
-> `/settings` keep the selection and the list it came with, so the `_authed`
-> guard sets nothing on them. The bar has no root crumb. The pill's
+> `/settings` keep the selection, so the `_authed` guard sets nothing on
+> them, and Projects keeps the list it was opened from. The bar has no root crumb. The pill's
 > `All projects` opens `ProjectsDialog` over the screen in place of
 > navigating to Projects. The root's list has no Projects row and shows only
 > while the platform project is selected, with its Overview as home; headings
-> that led back to Projects lead to `/`. The account menu lists the pages an
-> add-on adds to Settings. This replaces D44's root selection and crumb and
+> that led back to Projects lead to `/`. `/account` shows the Settings list
+> with Profile as its first row (`useAccountSettingsListItems`); the account
+> menu is the one way in. This replaces D44's root selection and crumb and
 > D42's Projects row and Overview exclusion.
 
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the

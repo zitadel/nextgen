@@ -78,12 +78,12 @@ const PLATFORM_ROOT_ORDER = [
   "Events",
   "Settings",
 ];
-// Settings' list: the heading that leads back, then what the add-on adds. The
-// profile is the account menu's, so it is not here.
-const SETTINGS_ORDER = ["Settings", "Invoices"];
+// The account's list (D93): the heading that leads back, the person's
+// profile, then what the add-on adds.
+const SETTINGS_ORDER = ["Settings", "Profile", "Invoices"];
 // For someone who may act on the platform project, its own Settings pages
-// come first: that project is the root (D42).
-const PLATFORM_SETTINGS_ORDER = ["Settings", "General", "Members", "Invoices"];
+// come before the add-on's: that project is the root (D42).
+const PLATFORM_SETTINGS_ORDER = ["Settings", "Profile", "General", "Members", "Invoices"];
 // The project's Settings list (D40): the heading that leads back, then its pages.
 const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
@@ -741,11 +741,8 @@ describe("settings view", () => {
       "href",
       scopedPath("/account", "proj_1"),
     );
-    // What an add-on lists in Settings is reached from here (D93).
-    expect(screen.getByRole("menuitem", { name: "Invoices" })).toHaveAttribute(
-      "href",
-      scopedPath("/settings/invoices", "proj_1"),
-    );
+    // What an add-on lists in Settings is the profile's sidebar's (D93).
+    expect(screen.queryByRole("menuitem", { name: "Invoices" })).not.toBeInTheDocument();
     // Settings' own pages are not repeated beside it.
     expect(screen.queryByRole("menuitem", { name: "Profile" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Test account" })).not.toBeInTheDocument();
