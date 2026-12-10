@@ -52,3 +52,13 @@ stages:
         path: "*.definition.apis.*.scopes.*.name"
         op: count-gte
         value: 2
+      - name: every confidential client takes its secret from a variable
+        read: client-secrets
+        path: "*.from_variable"
+        op: eq
+        value: true
+      - name: each of those variables is set, as a secret
+        read: client-secrets
+        path: "*.variable_set"
+        op: eq
+        value: true
