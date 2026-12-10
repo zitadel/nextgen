@@ -146,10 +146,19 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     if (!Array.isArray(scopes)) return [];
     return scopes
       .map((scope) => {
-        const { name, text_key: key } = (scope ??
-          {}) as Partial<CreateFlow201StepConsentScopesItem>;
+        const {
+          name,
+          text_key: key,
+          description,
+        } = (scope ?? {}) as Partial<CreateFlow201StepConsentScopesItem>;
         const lookupKey = stringify(key);
-        return locale[lookupKey] ?? consentScopeFallback(lookupKey) ?? stringify(name);
+        // A customer's API describes its own scopes; the locale still wins.
+        return (
+          locale[lookupKey] ??
+          (description || undefined) ??
+          consentScopeFallback(lookupKey) ??
+          stringify(name)
+        );
       })
       .filter((line) => line !== "");
   });

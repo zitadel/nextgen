@@ -507,7 +507,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
+		service.IssuerClientDocuments{Admitted: cfg.OAuth.ClientDocuments, APIs: applicationService}, clientAdmission, ownOrigin).
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
 	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
 	if err != nil {
@@ -704,6 +704,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
 			Clients:         clientDirectory,
 			ClientDocuments: clientDirectory,
+			APIs:            clientDirectory,
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			SigningKeys:     keyService,

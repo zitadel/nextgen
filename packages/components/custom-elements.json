@@ -7475,7 +7475,7 @@
               }
             }
           ],
-          "description": "The consent step's scopes as `<zl-consent>`'s `choices`, worded: a scope's\nline is its `text_key` through the locale, and its group's name\n`consent.group.<group>`. The words come from the app that asks for\nconsent, through `locales`: each API defines its own scopes, so the\ncomponent ships none. A scope with no line shows itself, as the token\nwill carry it; a group with no name shows itself with spaces for\nunderscores."
+          "description": "The consent step's scopes as `<zl-consent>`'s `choices`, worded: a scope's\nline is its `text_key` through the locale, and its group's name\n`consent.group.<group>`. The words come from the app that asks for\nconsent, through `locales`: each API defines its own scopes, so the\ncomponent ships none. A scope with no line shows the API's own\n`description` of it, or else itself, as the token will carry it; a group with no name shows itself with spaces for\nunderscores."
         },
         {
           "kind": "function",

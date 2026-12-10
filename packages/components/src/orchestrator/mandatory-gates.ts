@@ -119,11 +119,16 @@ function missingConsent(
     el.setAttribute("loopback-warning", lookup(locale, "consent.loopback_warning"));
   }
   if (consent.resource) {
-    el.setAttribute("resource", consent.resource);
+    // A customer's API names itself; the server's own is known by its URL.
+    el.setAttribute("resource", consent.resource_name || consent.resource);
   }
   el.setAttribute(
     "scopes",
-    JSON.stringify((consent.scopes ?? []).map((scope) => locale[scope.text_key] ?? scope.name)),
+    JSON.stringify(
+      (consent.scopes ?? []).map(
+        (scope) => locale[scope.text_key] ?? (scope.description || scope.name),
+      ),
+    ),
   );
   for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, locale))) {
     el.setAttribute(name, value);

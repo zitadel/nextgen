@@ -179,6 +179,44 @@ describe("LiquidJS engine", () => {
     expect(render(undefined)).toEqual([]);
   });
 
+  it("consentChoices and consentScopes show a customer API's own description where the locale has no line", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "consent.scope.orders.read": "Read your orders (app text)" },
+    });
+    const render = (filter: string, scopes: unknown) =>
+      JSON.parse(
+        engine
+          .parseAndRenderSync(`{{ scopes | ${filter} | json }}`, { scopes })
+          .replaceAll("&#34;", '"'),
+      ) as unknown;
+    const scopes = [
+      {
+        name: "orders.read",
+        text_key: "consent.scope.orders.read",
+        description: "See your orders",
+        group: "orders",
+        access: "read",
+        selected: true,
+      },
+      {
+        name: "refunds.write",
+        text_key: "consent.scope.refunds.write",
+        description: "Refund your orders",
+        group: "refunds",
+        access: "change",
+        selected: false,
+      },
+    ];
+    expect(render("consentScopes", scopes)).toEqual([
+      "Read your orders (app text)",
+      "Refund your orders",
+    ]);
+    expect((render("consentChoices", scopes) as { label: string }[]).map((c) => c.label)).toEqual([
+      "Read your orders (app text)",
+      "Refund your orders",
+    ]);
+  });
+
   it("consentScopes words each scope, or shows the scope the locale has no line for", async () => {
     const engine = await createLiquidEngine({
       locale: { ...locale, "consent.scope.user.read": "Read users" },
