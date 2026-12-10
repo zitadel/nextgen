@@ -735,6 +735,9 @@ func TestGetUser(t *testing.T) {
 	// The roster lives at /users/{user_id}/teams; the user itself only reports
 	// who owns its lifecycle, and this one is self-owned.
 	assert.True(t, resp.(*api.User).Metadata.LifecycleOwnerTeamID.Null)
+	// A user is read by ID wherever it lives, so the answer says where: the
+	// project to ask its sessions and delegations in.
+	assert.Equal(t, project.ID, resp.(*api.User).ProjectID.Value)
 }
 
 func TestPatchUser(t *testing.T) {

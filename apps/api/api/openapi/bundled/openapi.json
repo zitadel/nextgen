@@ -13123,6 +13123,12 @@
             "readOnly": true,
             "$ref": "#/components/schemas/user-id"
           },
+          "project_id": {
+            "readOnly": true,
+            "type": "string",
+            "description": "The project the user belongs to. `getUser` (`GET /users/{user_id}`)\nfinds a user by ID in whichever project holds it, so this names the\nproject to ask about them next: `listDelegations`, `querySessions` and\n`listEvents` take it as `project_id`.\n",
+            "example": "proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0W"
+          },
           "schema": {
             "type": "string",
             "description": "The ID of the schema that defines the content of `attributes`.\n`getSchema` (`GET /schemas/{schema_id}`) returns it, and `applyLoginConfig` (`PUT /login_config`) sets one.\n"
