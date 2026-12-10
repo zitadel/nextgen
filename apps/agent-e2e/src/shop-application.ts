@@ -13,7 +13,7 @@ export const REFUND_RULES = [
 ] as const;
 
 /** Shop vouches with its `web` client, the one its SDK holds (on-ramp §2). */
-export const SHOP_VOUCH = { clients: ["web"], create: "auto", schema: "default" } as const;
+export const SHOP_VOUCH = { clients: ["web"], create: "auto" } as const;
 
 /** Each client's `client_id`, and the variable that holds its secret (a release names, never holds, a secret). */
 export const SHOP_CLIENTS = {

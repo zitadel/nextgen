@@ -1,7 +1,7 @@
 import type { ZitadelCaller, ZitadelDecideOptions, ZitadelResource } from "@zitadel/sdk-resource";
 
 import { REFUND_ACTION, REFUND_SCOPE } from "./scopes";
-import { type ShopCaller, shopperId } from "./shopper";
+import { shopperId } from "./shopper";
 import { getOrder, type Refund, RefundError, refund } from "./store";
 
 export { READ_SCOPE, REFUND_ACTION, REFUND_SCOPE } from "./scopes";
@@ -21,7 +21,7 @@ export const actorOf = (caller: ZitadelCaller): string =>
  */
 export async function refundOrder(
   zitadel: Decides,
-  caller: ShopCaller,
+  caller: ZitadelCaller,
   orderId: string,
   options: ZitadelDecideOptions = {},
 ): Promise<Refund> {

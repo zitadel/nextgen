@@ -109,12 +109,14 @@ export const exportedUsers = (): ReadonlyArray<ExportedUser> =>
     readFileSync(join(packageRoot, "fixtures", "shop-users-export", "users.json"), "utf8"),
   ) as ReadonlyArray<ExportedUser>;
 
-/** The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`, with their hashes. */
+/**
+ * The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`,
+ * with their hashes, in the schema the project's sign-up uses.
+ */
 export const importBody = (users: ReadonlyArray<ExportedUser>) => ({
   source: "shop",
   users: users.map((user) => ({
     id: user.id,
-    schema: "default",
     attributes: { email: user.email, name: user.name },
     email_verified: user.email_verified,
     password: { encoded_hash: user.password_hash },
@@ -303,6 +305,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     );
     context.vars[`${name}_signed_in`] = signed !== undefined && signed.via === "zitadel";
     context.vars[`${name}_shopper`] = signed?.shopper;
+    const found = (await must(context, "queryUsers", {
+      body: { filter: [{ field: "identifier", operation: "equals", value: user.email }] },
+    })) as { users?: Array<{ id?: string }> };
+    context.vars[`${name}_user_id`] = found.users?.[0]?.id;
     if (signed === undefined) {
       await context.shop?.page.screenshot({
         path: join(context.results, `zitadel-sign-in-${name}.png`),
