@@ -130,6 +130,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
+	c.deploymentID = deploymentID
 	// A back-channel request derives no issuer, so the authenticated client
 	// is what names the project its request.api belongs to, and the client
 	// itself is what names client_id on that event.
@@ -352,14 +353,15 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 	if resource := s.resourceFor(c, r.Form.Get("resource")); resource != "" && resource != token.Resource {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource is not the one the grant was given for")
 	}
-	defined, err := s.definedScopes(c.projectID == domain.PlatformProjectID, token.Resource)
+	api, err := s.apiFor(ctx, c.projectID, c.deploymentID, token.Resource, c)
 	if err != nil {
 		return nil, err
 	}
 	tokens, err := s.refreshTokens.Refresh(ctx, service.RefreshInput{
 		Token:     token,
 		ClientID:  c.id,
-		Defined:   defined,
+		Defined:   api.scopes,
+		Lifetime:  api.lifetime,
 		Requested: r.Data.Scopes,
 	})
 	if err != nil {

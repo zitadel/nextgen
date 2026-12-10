@@ -216,26 +216,38 @@ func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 	assert.NotEqual(t, digest, again.Digest)
 }
 
-// Client documents are admitted on the platform project's issuer and on no
-// other (ADR 082 §9), and nowhere on a server whose operator turned them
-// off.
-func TestPlatformClientDocuments(t *testing.T) {
+type thirdPartyAPIs map[string]bool
+
+func (a thirdPartyAPIs) HasThirdPartyAPI(_ context.Context, projectID string) (bool, error) {
+	return a[projectID], nil
+}
+
+// Client documents are admitted on the platform project's issuer, and on a
+// customer project's while it serves an API open to third parties (ADR 082
+// §9, agent-authority.md §1), and nowhere on a server whose operator turned
+// them off.
+func TestIssuerClientDocuments(t *testing.T) {
 	t.Parallel()
+	apis := thirdPartyAPIs{"proj_open": true}
 	for _, tt := range []struct {
 		admitted  bool
 		projectID string
 		want      bool
 	}{
 		{admitted: true, projectID: domain.PlatformProjectID, want: true},
+		{admitted: true, projectID: "proj_open", want: true},
 		{admitted: true, projectID: "proj_1"},
 		{admitted: true, projectID: ""},
 		{admitted: false, projectID: domain.PlatformProjectID},
-		{admitted: false, projectID: "proj_1"},
+		{admitted: false, projectID: "proj_open"},
 	} {
-		got, err := service.PlatformClientDocuments{Admitted: tt.admitted}.AdmitsClientDocuments(t.Context(), tt.projectID)
+		got, err := service.IssuerClientDocuments{Admitted: tt.admitted, APIs: apis}.AdmitsClientDocuments(t.Context(), tt.projectID)
 		require.NoError(t, err)
 		assert.Equal(t, tt.want, got, "admitted %v, project %q", tt.admitted, tt.projectID)
 	}
+	got, err := service.IssuerClientDocuments{Admitted: true}.AdmitsClientDocuments(t.Context(), "proj_open")
+	require.NoError(t, err)
+	assert.False(t, got, "no API reader admits no customer project")
 }
 
 // The CLI signs in to the platform issuer as the client whose document that
