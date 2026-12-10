@@ -361,6 +361,7 @@ func (s *server) buildTools() (http.Handler, error) {
 		Resources: &sdk.ResourceCapabilities{},
 	}
 	capabilities.AddExtension(skillsExtension, nil)
+	capabilities.AddExtension(appsExtension, map[string]any{"mimeTypes": []string{viewMIMEType}})
 	mcpServer := sdk.NewServer(
 		&sdk.Implementation{Name: "zitadel", Version: s.cfg.Version},
 		&sdk.ServerOptions{Instructions: instructions, SetCacheable: cacheHint, Capabilities: capabilities},
@@ -389,6 +390,9 @@ func (s *server) buildTools() (http.Handler, error) {
 		mcpServer.AddTool(aggregate.tool, s.aggregateHandler(offered[aggregateSource].op))
 	}
 	if err := serveSkills(mcpServer, skills); err != nil {
+		return nil, err
+	}
+	if err := serveViews(mcpServer); err != nil {
 		return nil, err
 	}
 	slices.Sort(s.sets)
@@ -539,7 +543,8 @@ func cacheHint(_ context.Context, req sdk.Request, hint *sdk.Cacheable) {
 		hint.CacheScope = "private"
 		hint.TTLMs = int(toolListTTL / time.Millisecond)
 	case *sdk.ListResourcesParams, *sdk.ReadResourceParams:
-		// The resources are the skills' files, the same for every caller.
+		// The resources are the skills' files and the views' pages, the
+		// same for every caller.
 		hint.CacheScope = "public"
 		hint.TTLMs = int(skillTTL / time.Millisecond)
 	}
@@ -730,6 +735,7 @@ func tool(op operation, schema map[string]any) *sdk.Tool {
 		Description: description,
 		InputSchema: schema,
 		Annotations: annotations,
+		Meta:        toolMeta(op),
 	}
 }
 

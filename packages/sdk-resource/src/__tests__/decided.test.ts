@@ -126,7 +126,7 @@ describe("decided", () => {
   it("throws ZitadelApprovalPending on ask, then resumes once approved", async () => {
     const url = "https://zitadel.test/approvals/apv_1";
     const { zitadel, caller, calls } = setup(
-      decision("pending", { approval: { url } }),
+      decision("pending", { approval: { url, required: 1, given: 0 } }),
       decision("pending", { approval: { url } }),
       decision("allowed"),
       decision("succeeded"),
@@ -137,7 +137,17 @@ describe("decided", () => {
       .decided(caller, "refund.create", { amount: 600 }, run)
       .catch((e: unknown) => e);
     expect(pending).toBeInstanceOf(ZitadelApprovalPending);
-    expect(pending).toMatchObject({ decisionId: "dec_1", url });
+    expect(pending).toMatchObject({
+      decisionId: "dec_1",
+      url,
+      approval: {
+        action: "refund.create",
+        context: { amount: 600 },
+        rule: "small",
+        required: 1,
+        given: 0,
+      },
+    });
 
     await expect(
       zitadel.decided(caller, "refund.create", { amount: 600 }, run, {
@@ -186,6 +196,81 @@ describe("decided", () => {
       }),
     ).rejects.toMatchObject({ reason: "caller" });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("reads where a decision stands without running anything", async () => {
+    const url = "https://zitadel.test/approvals/apv_1";
+    const { zitadel, caller, calls } = setup(
+      decision("pending", {
+        approval: { url, required: 2, given: 1 },
+        expires_at: "2026-12-11T00:00:00Z",
+      }),
+      decision("allowed", { approval: { url, required: 2, given: 2 } }),
+      decision("allowed", { caller: { user_id: "user_2", client_id: "cli_agent" } }),
+    );
+
+    await expect(zitadel.readDecision(caller, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "pending",
+      url,
+      rule: "small",
+      required: 2,
+      given: 1,
+      expiresAt: "2026-12-11T00:00:00Z",
+    });
+    await expect(zitadel.readDecision(caller, "dec_1")).resolves.toMatchObject({
+      status: "allowed",
+      given: 2,
+    });
+    await expect(zitadel.readDecision(caller, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+    expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "GET /api/v1/decisions/dec_1",
+      "GET /api/v1/decisions/dec_1",
+      "GET /api/v1/decisions/dec_1",
+    ]);
+  });
+
+  it("never lets a decision without a user match a user", async () => {
+    const clientOnly = { caller: { client_id: "cli_agent" } };
+    const { zitadel, caller } = setup(
+      decision("allowed", clientOnly),
+      decision("allowed", clientOnly),
+    );
+    await expect(zitadel.readDecision(caller, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+    const run = vi.fn(async () => 1);
+    await expect(
+      zitadel.decided(caller, "refund.create", {}, run, { decisionId: "dec_1" }),
+    ).rejects.toMatchObject({ reason: "caller" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("matches a decision without a user only to that client acting as itself", async () => {
+    const clientOnly = { caller: { client_id: "cli_agent" } };
+    const { zitadel, caller } = setup(
+      decision("allowed", clientOnly),
+      decision("allowed", clientOnly),
+      decision("allowed", { caller: { user_id: "user_1", client_id: "cli_agent" } }),
+    );
+    const itself = { ...caller, userId: "cli_agent" };
+    await expect(zitadel.readDecision(itself, "dec_1")).resolves.toMatchObject({
+      status: "allowed",
+    });
+    const other = { ...caller, userId: "cli_other", clientId: "cli_other" };
+    await expect(zitadel.readDecision(other, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+    // A client acting as itself does not match a decision that was asked for a user.
+    await expect(zitadel.readDecision(itself, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
   });
 
   it("needs the API's client", async () => {

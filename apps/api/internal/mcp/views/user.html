@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User</title>
+<!-- zitadel:shared -->
+</head>
+<body>
+<main id="root"><p class="muted">Reading the user…</p></main>
+<script>
+"use strict";
+// The user card, linked from getUser: who the user is, and which agents act
+// for them. It reads through the host with the connection's credential, and
+// only with read tools.
+
+let started = "";
+
+const statusTone = { active: "ok", suspended: "warn", deactivated: "bad", pending_purge: "bad" };
+const delegationKind = { consent: "consent", exchange: "token exchange", id_jag: "identity assertion" };
+
+function userName(user) {
+  return user.display || user.identifier || user.id;
+}
+
+function header(user) {
+  const status = user.metadata?.status;
+  return h(
+    "header",
+    null,
+    h("div", { class: "grow" }, h("h1", null, userName(user)), h("div", { class: "sub" }, user.identifier && user.identifier !== userName(user) ? `${user.identifier} · ` : "", code(user.id))),
+    status ? badge(status, statusTone[status]) : null,
+  );
+}
+
+function attributes(user) {
+  const values = Object.entries(user.attributes || {});
+  return section(
+    "Attributes",
+    values.length ? rows(values.map(([name, value]) => [name, text(value)])) : h("p", { class: "muted" }, "None."),
+    h("p", { class: "muted" }, `Schema ${text(user.schema)} · created ${when(user.metadata?.created_at)} · updated ${when(user.metadata?.updated_at)}`),
+  );
+}
+
+function list(title, read, item, empty) {
+  if (read.error) {
+    return section(title, failed(read.error));
+  }
+  const items = read.value || [];
+  return section(title, items.length ? h("ul", null, items.map((entry) => h("li", null, item(entry)))) : h("p", { class: "muted" }, empty));
+}
+
+function delegation(d, projectId) {
+  return [
+    h(
+      "div",
+      { class: "row" },
+      h("span", { class: "grow" }, h("strong", null, d.client_id), " acts for them by ", delegationKind[d.type] || d.type, d.issuer ? ` from ${d.issuer}` : ""),
+      h("span", { class: "when" }, `since ${when(d.created_at)}`),
+    ),
+    h(
+      "div",
+      { class: "row" },
+      h("span", { class: "grow muted" }, d.resource ? `for ${d.resource} · ` : "", (d.scopes || []).join(" ") || "no scopes", ` · until ${when(d.expires_at)}`),
+      h(
+        "button",
+        {
+          title: "Ask the agent to show who allowed this",
+          onclick: () => zitadel.say(`Show who allowed delegation ${d.id}${projectId ? ` in project ${projectId}` : ""}: call getDelegation with that delegation_id.`),
+        },
+        "Who allowed this?",
+      ),
+    ),
+  ];
+}
+
+async function load(args) {
+  const userId = args.user_id;
+  if (!userId || started === userId) {
+    return;
+  }
+  started = userId;
+  const scope = args.project_id ? { project_id: args.project_id } : {};
+  const byUser = { filter: [{ field: "user_id", operation: "equals", value: userId }] };
+  const [user, teams, passkeys, sessions, delegations] = await Promise.all([
+    settle(zitadel.call("getUser", { ...scope, user_id: userId })),
+    settle(zitadel.call("listUserTeams", { ...scope, user_id: userId }).then((page) => page.teams)),
+    settle(zitadel.call("listUserPasskeys", { ...scope, user_id: userId }).then((page) => page.passkeys)),
+    settle(
+      zitadel
+        .call("querySessions", { ...scope, body: { ...byUser, sorting: { field: "created_at", direction: "desc" }, limit: 5 } })
+        .then((page) => page.sessions),
+    ),
+    settle(
+      zitadel
+        .call("listDelegations", { ...scope, body: { filter: [...byUser.filter, { field: "active", operation: "equals", value: true }], limit: 20 } })
+        .then((page) => page.delegations),
+    ),
+  ]);
+  if (user.error) {
+    show(h("h1", null, "User"), failed(user.error));
+    return;
+  }
+  show(
+    header(user.value),
+    list("Agents acting for them", delegations, (d) => delegation(d, args.project_id), "No agent acts for this user."),
+    attributes(user.value),
+    list("Teams", teams, (t) => h("div", { class: "row" }, h("span", { class: "grow" }, t.name || t.id), t.membership_status ? badge(t.membership_status) : null), "On no team."),
+    list("Passkeys", passkeys, (p) => h("div", { class: "row" }, h("span", { class: "grow" }, p.name), h("span", { class: "when" }, when(p.created_at))), "No passkey."),
+    list(
+      "Recent sessions",
+      sessions,
+      (s) =>
+        h(
+          "div",
+          { class: "row" },
+          h("span", { class: "grow" }, s.user_agent?.ip ? `from ${s.user_agent.ip}` : s.session_id),
+          badge(s.state, s.state === "active" ? "ok" : ""),
+          h("span", { class: "when" }, when(s.created_at)),
+        ),
+      "No session.",
+    ),
+  );
+}
+
+zitadel.on("ui/notifications/tool-input", (params) => load(params.arguments || {}).catch((error) => show(failed(error))));
+zitadel.on("ui/notifications/tool-result", (result) => {
+  // The card reads the user itself; the result only fills it while the
+  // input has not come, and says why when the call was refused.
+  if (started) {
+    return;
+  }
+  try {
+    const user = zitadel.resultData(result);
+    if (user?.id) {
+      show(header(user), attributes(user));
+    }
+  } catch (error) {
+    show(h("h1", null, "User"), failed(error));
+  }
+});
+zitadel.start("user");
+</script>
+</body>
+</html>

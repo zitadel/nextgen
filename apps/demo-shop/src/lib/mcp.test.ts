@@ -117,6 +117,23 @@ describe("Shop's MCP server", () => {
     expect(result.isError).toBeUndefined();
     expect(content[0]?.text).toContain("http://zitadel.test/approvals/apv_1");
     expect(content[0]?.text).toContain('decision_id "dec_1"');
+    expect(result.structuredContent).toMatchObject({
+      approval: {
+        decision_id: "dec_1",
+        status: "pending",
+        action: "refund.create",
+        context: { order_id: "ord_2" },
+      },
+    });
+  });
+
+  it("links the refund to the approval view", async () => {
+    const { serve, token } = await setup({});
+    const result = await resultOf(await serve(rpc(token, 1, "tools/list")));
+    const tools = result.tools as Array<{ name: string; _meta?: { ui?: unknown } }>;
+    expect(tools.find((tool) => tool.name === "refund_order")?._meta?.ui).toEqual({
+      resourceUri: "ui://zitadel/approval",
+    });
   });
 
   it("reports a deny as a tool error", async () => {

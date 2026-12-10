@@ -152,7 +152,11 @@ export const GET = () => mcp.metadataResponse();
 ```
 
 `caller.userId` is the person the client acts for; scope each tool's data to
-it. `mcp.tool({ scope })` refuses a call whose token lacks the scope. For an
+it. `mcp.tool({ scope })` refuses a call whose token lacks the scope. A tool
+whose action can wait for a person's approval (`zitadel.decided` answers
+`ask`) passes `_meta: mcp.approvalView` to `registerTool`: Claude then shows
+the approval with an Approve button that opens Zitadel's approval page, and
+tells the agent to call again with the `decision_id` once it is granted. For an
 HTTP API without MCP, call `zitadel.verify(request)` in each handler and
 answer a `ZitadelUnauthorized` with `zitadel.unauthorized()`; a missing
 scope with `zitadel.unauthorized({ error: "insufficient_scope", scope })`

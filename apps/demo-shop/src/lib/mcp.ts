@@ -3,7 +3,8 @@
  * uses for the user who connected it. `@zitadel/sdk-resource/mcp` answers a
  * call without a good token with the 401 that sends the agent to sign in,
  * checks each tool's scope, and turns a pending or denied refund into words
- * the agent can act on.
+ * the agent can act on, and, in a host that speaks MCP Apps, into the approval
+ * view with an Approve button.
  */
 import { McpServer } from "@modelcontextprotocol/server";
 import type { ZitadelCaller } from "@zitadel/sdk-resource";
@@ -45,6 +46,8 @@ export function shopMcp(mcp: ZitadelMcp, decisions: Decides, caller: ZitadelCall
         "need a person's approval (the answer has the link), the largest are denied. To resume one that waited " +
         "for approval, pass its decision_id.",
       inputSchema: z.object({ order_id: z.string(), decision_id: z.string().optional() }),
+      // A refund that waits for a person shows the approval view in hosts that speak MCP Apps.
+      _meta: mcp.approvalView,
     },
     mcp.tool({ scope: REFUND_SCOPE }, async ({ order_id, decision_id }) => {
       try {

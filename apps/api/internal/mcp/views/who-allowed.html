@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who allowed this?</title>
+<!-- zitadel:shared -->
+</head>
+<body>
+<main id="root"><p class="muted">Reading the delegation…</p></main>
+<script>
+"use strict";
+// "Who allowed this?", linked from getDelegation: the client, the user it
+// acts for, how the delegation was granted and the chain it came from, the
+// decisions made under it with their rules, and who approved them. It names
+// revokeDelegation for the agent; it never calls it (a view only reads).
+
+const mostDecisions = 20;
+const mostApprovals = 10;
+const longestChain = 8;
+let started = "";
+
+const howGranted = {
+  consent: (d, name) => `${name(d.grantor)} consented`,
+  exchange: (d) => `a client exchanged a token${d.parent_id ? ` issued under ${d.parent_id}` : ""}`,
+  id_jag: (d, name) => `an identity assertion for ${name(d.grantor)}${d.issuer ? ` from ${d.issuer}` : ""}`,
+};
+const outcomeTone = { "authz.decision.allowed": "ok", "authz.decision.denied": "bad", "authz.decision.asked": "warn" };
+const outcomeWord = { "authz.decision.allowed": "allowed", "authz.decision.denied": "denied", "authz.decision.asked": "asked a person" };
+
+async function chainOf(first, scope) {
+  const chain = [first];
+  while (chain.length < longestChain && chain.at(-1).parent_id) {
+    const parent = await settle(zitadel.call("getDelegation", { ...scope, delegation_id: chain.at(-1).parent_id }));
+    if (parent.error) {
+      break;
+    }
+    chain.push(parent.value);
+  }
+  return chain;
+}
+
+async function names(ids, scope) {
+  const known = new Map();
+  await Promise.all(
+    [...new Set(ids.filter(Boolean))].slice(0, 12).map(async (id) => {
+      const user = await settle(zitadel.call("getUser", { ...scope, user_id: id }));
+      if (user.value) {
+        known.set(id, user.value.display || user.value.identifier || id);
+      }
+    }),
+  );
+  return (id) => known.get(id) || id || "nobody";
+}
+
+async function decisionsUnder(d, scope) {
+  if (!d.user_id) {
+    return { value: [] };
+  }
+  const read = await settle(zitadel.call("listEvents", { ...scope, user_id: d.user_id, category: ["authz"], limit: 100 }));
+  if (read.error) {
+    return read;
+  }
+  const decisions = (read.value.events || [])
+    .filter((event) => event.delegation_id === d.id && event.event_type.startsWith("authz.decision."))
+    .slice(0, mostDecisions);
+  const asked = decisions.filter((event) => event.payload?.approval_id).slice(0, mostApprovals);
+  const approvals = new Map();
+  await Promise.all(
+    asked.map(async (event) => {
+      const answers = await settle(zitadel.call("listEvents", { ...scope, entity_id: event.payload.approval_id, order: "asc", limit: 20 }));
+      approvals.set(event.payload.approval_id, answers.value?.events || []);
+    }),
+  );
+  return { value: decisions, approvals };
+}
+
+function decision(event, approvals, name) {
+  const payload = event.payload || {};
+  const context = Object.entries(payload.context || {});
+  const trail = payload.approval_id ? approvals.get(payload.approval_id) || [] : [];
+  const answered = trail.filter((e) => e.event_type === "authz.approval.answered");
+  const closed = trail.find((e) => e.event_type === "authz.approval.closed");
+  return h(
+    "li",
+    null,
+    h(
+      "div",
+      { class: "row" },
+      h("strong", { class: "grow" }, payload.action || event.event_type, payload.api ? h("span", { class: "muted" }, ` on ${payload.api}`) : null),
+      badge(outcomeWord[event.event_type] || event.event_type, outcomeTone[event.event_type]),
+      h("span", { class: "when" }, when(event.created_at)),
+    ),
+    h("div", { class: "muted" }, payload.rule ? `rule ${payload.rule}` : "no rule matched", payload.reason ? ` · ${payload.reason}` : "", ` · decision ${event.entity_id || ""}`),
+    context.length ? rows(context.map(([key, value]) => [key, text(value)])) : null,
+    payload.approval_id
+      ? h(
+          "div",
+          { class: "chain" },
+          h("div", null, `Approval ${payload.approval_id}: ${answered.filter((e) => e.payload?.answer === "approve").length} of ${payload.required ?? "?"} approved`, closed?.payload?.status ? `, ${closed.payload.status}` : ""),
+          answered.map((e) =>
+            h(
+              "div",
+              { class: "row" },
+              h("span", { class: "grow" }, `${name(e.payload?.approver_id)} ${e.payload?.answer === "approve" ? "approved" : "declined"}`, e.payload?.method ? ` with ${e.payload.method}` : ""),
+              h("span", { class: "when" }, when(e.created_at)),
+            ),
+          ),
+        )
+      : null,
+  );
+}
+
+function link(d, name, isRoot) {
+  const grant = (howGranted[d.type] || (() => d.type))(d, name);
+  return h(
+    "div",
+    { class: "chain" },
+    h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", null, d.client_id), ` · ${grant}`), h("span", { class: "when" }, when(d.created_at))),
+    h(
+      "div",
+      { class: "muted" },
+      code(d.id),
+      isRoot ? " · where it began" : "",
+      d.active ? "" : ` · ended${d.revoked_reason ? ` (${d.revoked_reason})` : ""}`,
+    ),
+  );
+}
+
+async function load(args) {
+  if (!args.delegation_id || started === args.delegation_id) {
+    return;
+  }
+  started = args.delegation_id;
+  const scope = args.project_id ? { project_id: args.project_id } : {};
+  const first = await settle(zitadel.call("getDelegation", { ...scope, delegation_id: args.delegation_id }));
+  if (first.error) {
+    show(h("h1", null, "Who allowed this?"), failed(first.error));
+    return;
+  }
+  const d = first.value;
+  const [chain, decisions] = await Promise.all([chainOf(d, scope), decisionsUnder(d, scope)]);
+  const approvers = [...(decisions.approvals?.values() || [])].flat().map((e) => e.payload?.approver_id);
+  const name = await names([d.user_id, d.grantor, ...chain.map((c) => c.grantor), ...approvers], scope);
+  const root = chain.at(-1);
+  const project = args.project_id ? ` in project ${args.project_id}` : "";
+  show(
+    h(
+      "header",
+      null,
+      h("div", { class: "grow" }, h("h1", null, `${d.client_id} acts for ${name(d.user_id)}`), h("div", { class: "sub" }, `Allowed by ${name(d.grantor)}`)),
+      badge(d.active ? "active" : "ended", d.active ? "ok" : "bad"),
+    ),
+    section(
+      "The delegation",
+      rows([
+        ["How", (howGranted[d.type] || (() => d.type))(d, name)],
+        ["For the API", d.resource || ""],
+        ["Scopes", (d.scopes || []).join(" ")],
+        ["Since", when(d.created_at)],
+        ["Until", when(d.expires_at)],
+        ["Ended", d.revoked_at ? `${when(d.revoked_at)}${d.revoked_reason ? ` (${d.revoked_reason})` : ""}` : ""],
+        ["Session", d.session_id || ""],
+        ["ID", code(d.id)],
+      ]),
+    ),
+    section("Where it came from", chain.map((c, i) => link(c, name, i === chain.length - 1))),
+    section(
+      "Decisions under it",
+      decisions.error
+        ? failed(decisions.error)
+        : decisions.value.length
+          ? h("ul", null, decisions.value.map((event) => decision(event, decisions.approvals, name)))
+          : h("p", { class: "muted" }, "No API asked for a decision under this delegation."),
+    ),
+    d.active
+      ? section(
+          "End it",
+          h(
+            "p",
+            { class: "muted" },
+            "revokeDelegation ends a delegation and every one exchanged from it; on the root it ends the whole chain, and the client must ask again. The agent calls it, and asks you to confirm.",
+          ),
+          h(
+            "div",
+            { class: "row" },
+            h("button", { onclick: () => zitadel.say(`Revoke delegation ${d.id}${project} with revokeDelegation.`) }, "Ask to revoke this"),
+            root.id !== d.id && root.active
+              ? h("button", { onclick: () => zitadel.say(`Revoke the root delegation ${root.id}${project} with revokeDelegation, which ends the whole chain.`) }, "Ask to revoke the whole chain")
+              : null,
+          ),
+        )
+      : null,
+  );
+}
+
+zitadel.on("ui/notifications/tool-input", (params) => load(params.arguments || {}).catch((error) => show(failed(error))));
+zitadel.on("ui/notifications/tool-result", (result) => {
+  if (started) {
+    return;
+  }
+  try {
+    const d = zitadel.resultData(result);
+    if (d?.id) {
+      load({ delegation_id: d.id, project_id: d.project_id }).catch((error) => show(failed(error)));
+    }
+  } catch (error) {
+    show(h("h1", null, "Who allowed this?"), failed(error));
+  }
+});
+zitadel.start("who-allowed");
+</script>
+</body>
+</html>

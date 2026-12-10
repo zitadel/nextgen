@@ -129,7 +129,7 @@ const zitadel = createZitadelResource({
 server.registerTool(
   "refund_order",
   {
-    description: "Refund an order. If a person must approve, show them the link, then call again with decision_id.",
+    description: "Refund an order. If it waits for an approver, share the link with one, then call again with decision_id.",
     inputSchema: {
       order_id: z.string(),
       amount: z.number(),

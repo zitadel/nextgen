@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events</title>
+<!-- zitadel:shared -->
+</head>
+<body>
+<main id="root"><p class="muted">Reading the events…</p></main>
+<script>
+"use strict";
+// A user's recent events, linked from listEvents: newest first, what the
+// user did (actor) and what was done to them or for them (subject). A call
+// that names no user shows the page it read.
+
+const shown = 25;
+let input;
+let started = false;
+
+function newestFirst(a, b) {
+  return (b.created_at || "").localeCompare(a.created_at || "") || (b.id || "").localeCompare(a.id || "");
+}
+
+function what(event) {
+  const payload = event.payload || {};
+  const parts = [];
+  if (payload.operation_id) {
+    parts.push(payload.operation_id);
+  }
+  if (payload.action) {
+    parts.push(payload.action);
+  }
+  if (payload.status !== undefined && typeof payload.status !== "object") {
+    parts.push(String(payload.status));
+  }
+  return parts.join(" · ");
+}
+
+function item(event, userId) {
+  const role = userId ? (event.actor_id === userId ? "did" : "concerns them") : "";
+  return h(
+    "li",
+    null,
+    h("div", { class: "row" }, h("strong", { class: "grow" }, event.event_type), role ? badge(role, role === "did" ? "ok" : "") : null, h("span", { class: "when" }, when(event.created_at || event.occurred_at))),
+    h(
+      "div",
+      { class: "muted" },
+      what(event) ? `${what(event)} · ` : "",
+      event.actor_id ? `by ${event.actor_type ? `${event.actor_type} ` : ""}${event.actor_id}` : "by the system",
+      event.client_id && event.client_id !== event.actor_id ? ` via ${event.client_id}` : "",
+      event.delegation_id ? ` under ${event.delegation_id}` : "",
+      event.entity_id ? ` · on ${event.entity_type ? `${event.entity_type} ` : ""}${event.entity_id}` : "",
+    ),
+  );
+}
+
+function render(title, events, userId, note) {
+  show(
+    h("header", null, h("h1", { class: "grow" }, title)),
+    note ? h("p", { class: "muted" }, note) : null,
+    events.length ? h("ul", null, events.map((event) => item(event, userId))) : h("p", { class: "muted" }, "No events."),
+  );
+}
+
+async function loadUser(args) {
+  const userId = args.user_id || args.actor_id;
+  const { user_id: _user, actor_id: _actor, page_token: _page, fields: _fields, limit: _limit, ...filters } = args;
+  const page = (name) => zitadel.call("listEvents", { ...filters, [name]: userId, limit: shown }).then((answer) => answer.events || []);
+  const [subject, actor, user] = await Promise.all([
+    settle(page("user_id")),
+    settle(page("actor_id")),
+    settle(zitadel.call("getUser", { ...(args.project_id ? { project_id: args.project_id } : {}), user_id: userId })),
+  ]);
+  if (subject.error && actor.error) {
+    show(h("h1", null, "Recent events"), failed(subject.error));
+    return;
+  }
+  const byId = new Map();
+  for (const event of [...(subject.value || []), ...(actor.value || [])]) {
+    byId.set(event.id, event);
+  }
+  const name = user.value ? user.value.display || user.value.identifier || userId : userId;
+  const missing = subject.error ? "Only what they did: " : actor.error ? "Only what concerns them: " : "";
+  render(`Recent events of ${name}`, [...byId.values()].sort(newestFirst).slice(0, shown), userId, missing ? `${missing}${(subject.error || actor.error).message}` : "");
+}
+
+zitadel.on("ui/notifications/tool-input", (params) => {
+  input = params.arguments || {};
+  if (input.user_id || input.actor_id) {
+    started = true;
+    loadUser(input).catch((error) => show(failed(error)));
+  }
+});
+zitadel.on("ui/notifications/tool-result", (result) => {
+  if (started) {
+    return;
+  }
+  try {
+    const page = zitadel.resultData(result) || {};
+    render("Events", [...(page.events || [])].sort(input?.order === "asc" ? (a, b) => newestFirst(b, a) : newestFirst), undefined, page.next_page_token ? "More events follow on the next page." : "");
+  } catch (error) {
+    show(h("h1", null, "Events"), failed(error));
+  }
+});
+zitadel.start("events");
+</script>
+</body>
+</html>
