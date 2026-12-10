@@ -1,0 +1,25 @@
+title: AuthenticationEvaluateRequest
+type: object
+additionalProperties: false
+description: |
+  A dry run of the authentication policy for the checks of one sign-in. The
+  policy has no `input`: its operations carry nothing the rules read.
+required:
+  - policy
+  - config
+  - operation
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../../components/schemas/authentication-policy-name.yaml
+  config:
+    $ref: ../authentication-config.yaml
+  operation:
+    type: string
+    enum:
+      - auth.attempt.hand_off
+      - token.refresh
+      - session.read
+    description: The operation to evaluate the policy for.
+  facts:
+    $ref: authentication-evaluate-facts.yaml

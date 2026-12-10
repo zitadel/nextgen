@@ -722,6 +722,38 @@ func TestEvaluatePolicy(t *testing.T) {
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 	})
 
+	t.Run("the authentication policy answers for the stated checks", func(t *testing.T) {
+		evaluate := func(t *testing.T, factor api.CompletedFactor) *api.EvaluatePolicyResponse {
+			t.Helper()
+			factor.VerifiedAt = time.Now()
+			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
+				Policy:    api.AuthenticationPolicyNameAuthentication,
+				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				Operation: api.AuthenticationEvaluateRequestOperationAuthAttemptHandOff,
+				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
+			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			return decision(t, resp)
+		}
+
+		got := evaluate(t, api.CompletedFactor{Method: api.FactorMethodPassword})
+		assert.False(t, got.Allowed)
+		assert.False(t, got.Code.IsSet())
+		violations, _ := got.Violations.Get()
+		assert.JSONEq(t, `true`, string(violations["mfa"]))
+
+		got = evaluate(t, api.CompletedFactor{Method: api.FactorMethodPasskey, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{
+			Type: api.PasskeyFactorPayloadCompletedFactorPayload,
+			PasskeyFactorPayload: api.PasskeyFactorPayload{
+				Method:       api.PasskeyFactorPayloadMethodPasskey,
+				CredentialID: "Y3JlZGVudGlhbDE",
+				UserVerified: true,
+			},
+		})})
+		assert.True(t, got.Allowed)
+		assert.False(t, got.Violations.IsSet())
+	})
+
 	t.Run("an oversized body is refused before evaluating", func(t *testing.T) {
 		for name, req := range map[string]api.PasswordSetEvaluateRequest{
 			"a password above 4096 characters": {Input: api.PasswordSetEvaluateInput{Password: strings.Repeat("a", 4097)}},

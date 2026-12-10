@@ -558,7 +558,7 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	t.Parallel()
 	found := bodyDiscriminators()
-	require.Equal(t, map[string]string{"": "policy"}, found["evaluatePolicy"])
+	require.Equal(t, map[string]string{"": "policy", "facts.completed_factors.payload": "method"}, found["evaluatePolicy"])
 	require.Equal(t, map[string]string{"": "policy"}, found["publishPolicy"])
 	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
 	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
