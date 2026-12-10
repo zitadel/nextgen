@@ -14,6 +14,7 @@ const config = {
 const order = {
   id: "ord_2",
   userId: "user_1",
+  storeId: "s1",
   item: "x",
   amount: 600,
   currency: "USD",

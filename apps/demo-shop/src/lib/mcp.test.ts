@@ -99,12 +99,12 @@ describe("Shop's MCP server", () => {
       receipt: "receipt.dec_1",
     });
     const result = await resultOf(
-      await serve(callTool(token, "refund_order", { order_id: "ord_1" })),
+      await serve(callTool(token, "refund_order", { order_id: "ord_user_1_1" })),
     );
     const content = result.content as Array<{ text: string }>;
     expect(JSON.parse(content[0]?.text ?? "")).toMatchObject({
       status: "refunded",
-      refund: { orderId: "ord_1" },
+      refund: { orderId: "ord_user_1_1" },
     });
   });
 
@@ -115,7 +115,7 @@ describe("Shop's MCP server", () => {
       approval: { url: "http://zitadel.test/approvals/apv_1" },
     });
     const result = await resultOf(
-      await serve(callTool(token, "refund_order", { order_id: "ord_2" })),
+      await serve(callTool(token, "refund_order", { order_id: "ord_user_1_2" })),
     );
     const content = result.content as Array<{ text: string }>;
     expect(result.isError).toBeUndefined();
@@ -126,7 +126,7 @@ describe("Shop's MCP server", () => {
         decision_id: "dec_1",
         status: "pending",
         action: "refund.create",
-        context: { order_id: "ord_2" },
+        context: { order_id: "ord_user_1_2" },
       },
     });
   });
@@ -143,7 +143,7 @@ describe("Shop's MCP server", () => {
   it("reports a deny as a tool error", async () => {
     const { serve, token } = await setup({ decision_id: "dec_1", status: "denied", rule: "large" });
     const result = await resultOf(
-      await serve(callTool(token, "refund_order", { order_id: "ord_3" })),
+      await serve(callTool(token, "refund_order", { order_id: "ord_user_1_3" })),
     );
     expect(result.isError).toBe(true);
   });
@@ -160,10 +160,43 @@ describe("Shop's MCP server", () => {
       { scope: "orders.read" },
     );
     const result = await resultOf(
-      await serve(callTool(token, "refund_order", { order_id: "ord_1" })),
+      await serve(callTool(token, "refund_order", { order_id: "ord_user_1_1" })),
     );
     const content = result.content as Array<{ text: string }>;
     expect(result.isError).toBe(true);
     expect(content[0]?.text).toContain("refunds.write");
+  });
+
+  it("lists a store's orders and refunds one when Zitadel allows the store's manager", async () => {
+    const { serve, token } = await setup({
+      decision_id: "dec_1",
+      status: "allowed",
+      receipt: "receipt.dec_1",
+    });
+    const listed = await resultOf(
+      await serve(callTool(token, "list_store_orders", { store_id: "s1" })),
+    );
+    const orders = JSON.parse((listed.content as Array<{ text: string }>)[0]?.text ?? "").orders;
+    expect(orders.map((order: { id: string }) => order.id)).toContain("ord_8812_2");
+    const result = await resultOf(
+      await serve(callTool(token, "refund_store_order", { order_id: "ord_8812_2" })),
+    );
+    const content = result.content as Array<{ text: string }>;
+    expect(JSON.parse(content[0]?.text ?? "")).toMatchObject({
+      status: "refunded",
+      refund: { orderId: "ord_8812_2", userId: "u_8812" },
+    });
+  });
+
+  it("reports a denied store refund as a tool error", async () => {
+    const { serve, token } = await setup({
+      decision_id: "dec_1",
+      status: "denied",
+      rule: "not_manager",
+    });
+    const result = await resultOf(
+      await serve(callTool(token, "refund_store_order", { order_id: "ord_8812_3" })),
+    );
+    expect(result.isError).toBe(true);
   });
 });
