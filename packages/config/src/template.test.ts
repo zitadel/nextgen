@@ -29,6 +29,16 @@ describe("validateLoginTemplate", () => {
     expect(validateLoginTemplate(VALID_TEMPLATE)).toEqual([]);
   });
 
+  it("rejects a filter in an atom tag argument", () => {
+    expect(rules(`{% atom tag: "zl-button", label: "key" | t %}{% mandatory_gates %}`)).toEqual([
+      "parse",
+    ]);
+  });
+
+  it("accepts a pipe inside a quoted atom tag argument", () => {
+    expect(rules(`{% atom tag: "zl-button", label: "a | b" %}{% mandatory_gates %}`)).toEqual([]);
+  });
+
   it("rejects invalid Liquid syntax", () => {
     expect(rules(`{% if foo %}unclosed{% mandatory_gates %}`)).toContain("parse");
   });

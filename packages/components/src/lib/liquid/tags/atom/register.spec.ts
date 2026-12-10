@@ -881,3 +881,21 @@ describe("unknown atoms", () => {
     expect(unknown).toEqual([""]);
   });
 });
+
+describe("a filter in an argument", () => {
+  it("refuses a template that filters an argument", async () => {
+    await expect(
+      render('{% atom tag: "x-card", heading: "key" | upcase %}', {
+        atoms: [CARD],
+      }),
+    ).rejects.toThrow("{% atom %} takes no filters");
+  });
+
+  it("accepts a pipe inside a quoted value", async () => {
+    const html = await render('{% atom tag: "x-card", heading: "a | b" %}', {
+      atoms: [CARD],
+    });
+
+    expect(html).toBe('<x-card heading="a | b"></x-card>');
+  });
+});

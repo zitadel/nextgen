@@ -15,7 +15,7 @@
  */
 import { Liquid } from "liquidjs";
 
-import { MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
+import { ATOM_TAG, MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
 
 export { MANDATORY_GATES_TAG, TEMPLATE_TAGS };
 
@@ -104,7 +104,8 @@ let parseEngine: Liquid | undefined;
 /**
  * A parse-only engine mirroring the orchestrator's dialect options
  * (`packages/components/src/orchestrator/liquid.ts`); custom tags are
- * registered as no-ops because only parseability matters here.
+ * registered as no-ops because only parseability matters here. `atom` also
+ * refuses a filter, as the renderer does.
  */
 function getParseEngine(): Liquid {
   if (!parseEngine) {
@@ -117,8 +118,11 @@ function getParseEngine(): Liquid {
     });
     for (const tag of TEMPLATE_TAGS) {
       engine.registerTag(tag, {
-        parse() {
-          // no-op: the tag takes no arguments and no body
+        parse(token) {
+          // LiquidJS would drop the filter and every argument after it.
+          if (tag === ATOM_TAG && token.args.replace(/"[^"]*"|'[^']*'/g, "").includes("|")) {
+            throw new Error(`{% ${ATOM_TAG} %} takes no filters: {% assign %} the value first`);
+          }
         },
         render() {
           return "";

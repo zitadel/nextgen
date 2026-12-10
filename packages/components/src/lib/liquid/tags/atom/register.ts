@@ -30,6 +30,11 @@ function filterHandler(engine: Liquid, name: string): FilterHandler | undefined 
   return filter?.handler as FilterHandler | undefined;
 }
 
+// A `|` that is not inside a quoted string.
+function hasFilter(args: string): boolean {
+  return args.replace(/"[^"]*"|'[^']*'/g, "").includes("|");
+}
+
 // What a binder can read while the tag renders.
 function createScope(
   engine: Liquid,
@@ -99,7 +104,15 @@ export function registerAtomTag<Scope extends AtomScope = AtomScope>(
     definitions.set(atom.tag, atom);
   }
 
-  engine.registerTag(options.name ?? "atom", {
+  const name = options.name ?? "atom";
+
+  engine.registerTag(name, {
+    // LiquidJS drops a filter here, and every argument after it, without a word.
+    parse(token) {
+      if (hasFilter(token.args)) {
+        throw new Error(`{% ${name} %} takes no filters: {% assign %} the value first`);
+      }
+    },
     render(context, _emitter, templateKeys: Record<string, unknown>) {
       let tag = "";
       if (typeof templateKeys.tag === "string") {
