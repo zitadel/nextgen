@@ -4,6 +4,28 @@ An API in an application's `apis` lists the actions Zitadel decides, each
 with rules. They are part of the login config: `applyLoginConfig` makes them
 live, `undoLoginConfig` takes them back.
 
+How one call is decided:
+
+```mermaid
+flowchart TD
+  call["Agent calls a tool<br/>refund_order(order_id, amount)"] --> decided["Your API: zitadel.decided(caller, action, context, run)"]
+  decided --> post["POST /decisions<br/>token, api, action, context"]
+  post --> rules{"First rule whose when holds"}
+  rules -->|allow| run["run() once, within 5 minutes"]
+  rules -->|"deny, or no rule holds"| denied["ZitadelDenied<br/>the action does not run"]
+  rules -->|ask| pending["ZitadelApprovalPending<br/>the agent shows the person approval.url"]
+  pending --> page["Approval page: each approver signs in afresh<br/>with a passkey or single sign-on"]
+  page -->|declined, or 24 hours pass| denied
+  page -->|enough approvals| resume["Agent calls the tool again with decision_id<br/>GET /decisions/{id} answers allowed"]
+  resume --> run
+  run --> outcome["POST /decisions/{id}/outcome<br/>succeeded or failed"]
+  post -.-> events[("authz events:<br/>decision.allowed, .denied, .asked,<br/>approval.answered, outcome.reported,<br/>outcome.unknown")]
+  page -.-> events
+  outcome -.-> events
+```
+
+An action and its rules:
+
 ```json
 "actions": [
   {
@@ -70,6 +92,14 @@ action, its context, and optionally the resource:
 An answered decision (`allow`, `deny`, and an `ask` once it closes) carries
 `receipt`, a JWS signed with the project's keys: store it with what the API
 did, as proof of who allowed it. It is never a token.
+
+In a TypeScript server, `@zitadel/sdk-resource` makes these calls:
+`createZitadelResource({ issuer, resource, clientId, clientSecret })`, then
+`zitadel.decided(caller, action, context, run, decision_id ? { decisionId } : {})`.
+It runs `run` once on allow and reports the outcome, throws `ZitadelDenied`
+on deny, and `ZitadelApprovalPending` (`url`, `decisionId`) on ask. In an MCP
+server, wrap the tool in `mcp.tool({ scope }, ...)` and give it an optional
+`decision_id` input, so the agent can resume after the approval.
 
 These calls are not tools of this server: the API's backend makes them, not
 you. Every decision and outcome is an event in the `authz` category; read
