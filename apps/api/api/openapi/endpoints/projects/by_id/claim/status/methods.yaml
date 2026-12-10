@@ -7,7 +7,7 @@ get:
     browser completes the claim.
 
     A [claim attaches a project to a team](/docs/concepts/project-team-user#claim).
-    `zitadel claim` polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.
+    A client polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.
     Once the project is claimed, the response is `completed` with the owning
     team, the claim timestamp and the dashboard URL.
 

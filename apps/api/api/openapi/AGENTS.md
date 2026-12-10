@@ -126,7 +126,6 @@ or CI calls at runtime.
   per-kind publish operations) `x-zitadel-surface: engine`; the MCP endpoint
   offers no tool for it (`internal/mcp/catalog.go`).
 - Leave the key off an operation an agent calls through MCP and no app calls.
-- `x-zitadel-cli` is left from the removed CLI and names no command.
 
 ## Tool input for agents — `x-zitadel-agent-schema`
 
@@ -138,15 +137,13 @@ description must name the skill that holds the full shape.
 
 - Every `DELETE` is destructive; a `POST` that removes, revokes or rolls back,
   or that replaces what a project serves, as a deployment does, says so with
-  `x-zitadel-destructive: true` after its `x-zitadel-cli`.
+  `x-zitadel-destructive: true`.
 - So does a write that replaces a user's credential, as `setUserPassword` does:
   the one it replaces cannot be put back.
 - Mark no removal `x-zitadel-unasked` on your own: the MCP endpoint sends such a call without
   its question, and only `cancelInvitation` is, by ADR 092 §6; `TestCatalogMarksWhatIsSentUnasked` gates it.
 - A `PATCH` is not marked, though a merge-patch `null` removes what it names:
   updates are not guarded yet, and need a follow-up of their own.
-- The CLI asks before it runs an operation marked destructive: the `api` command and
-  each `Destructive` command ([consent](../../../cli/src/lib/consent/consent.ts)).
 - Name the resource's own `.delete` scope on an operation that removes (`DELETE`, `delete…`,
   `remove…`, `revoke…`, `cancel…`); `check-openapi-rules` gates it and lists the exceptions.
 
@@ -161,7 +158,7 @@ description must name the skill that holds the full shape.
 ## Read-only operations — `x-zitadel-read-only`
 
 - Every `GET` only reads; a `POST` that searches or evaluates and changes
-  nothing says so with `x-zitadel-read-only: true` after its `x-zitadel-cli`.
+  nothing says so with `x-zitadel-read-only: true`.
 - The server's MCP endpoint marks such an operation's tool read-only, and a
   client may then call it without asking its user
   ([ADR 092](../../../../docs/adrs/092-mcp-server.md)).

@@ -1877,9 +1877,9 @@ func (s *AppRevisionConflictDetails) init() AppRevisionConflictDetails {
 	return m
 }
 
-// An application that authenticates its users via Zitadel, with its OAuth clients. The document is a
-// `.zitadel/applications/<slug>.json` file, which a release declares, or the `application` field of
-// the `publishApplication` (`POST /applications`) body, which registers it.
+// An application that authenticates its users via Zitadel, with its OAuth clients, as the
+// `applications` entry of the login config that `applyLoginConfig` (`PUT /login_config`) sets declares
+// it.
 // Ref: #
 type Application struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored
@@ -2391,12 +2391,11 @@ type ApplicationClient struct {
 	Name OptString `json:"name"`
 	// The `client_id` the client presents. Leave it out and the server generates one the first time the
 	// client is written and fills it into the stored document. Set it to keep an id the client already
-	// has: one a Zitadel v4 issued (`<id>@<project>`), or one the CLI generated before any deploy. Once
-	// set, the id never changes: a later revision may leave it out, but may not provide a different one.
-	// No two clients in the project share an id, and an id is never reused once a client has held it. A
-	// new client may not supply an id that starts with `client_` or `dcr_`: those prefixes mark ids the
-	// server generates. A server-generated id sent back unchanged in a revision is accepted. A client
-	// declared in a release must set it.
+	// has: one a Zitadel v4 issued (`<id>@<project>`). Once set, the id never changes: a later revision
+	// may leave it out, but may not provide a different one. No two clients in the project share an id,
+	// and an id is never reused once a client has held it. A new client may not supply an id that starts
+	// with `client_` or `dcr_`: those prefixes mark ids the server generates. A server-generated id sent
+	// back unchanged in a revision is accepted. A client declared in a release must set it.
 	ClientID OptString `json:"client_id"`
 	// A `confidential` client runs where a secret can be kept, such as a web app's backend, and
 	// authenticates with one at the token endpoint. Public clients, which hold no secret, are not
@@ -3767,8 +3766,8 @@ type ApplicationResponse struct {
 	// The identifier by which other documents reference the application. Fixed for the life of the
 	// application.
 	Slug string `json:"slug"`
-	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
+	// True when the login config declares the application, so only `applyLoginConfig` revises it. False
+	// for an application registered before the login config declared applications.
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -20161,25 +20160,25 @@ func (s *BeginUserPasskeyRegistrationResponseOptions) init() BeginUserPasskeyReg
 }
 
 // The branding of the login: logo, theme colors, typography, shape and template. It has one shape in
-// two places: the request body of `publishBranding` (`POST /branding`), which publishes it as a new
-// immutable revision, and a read-only copy on flow responses, which carries the revision the request's
-// release pins. Locally it is the `.zitadel/branding/` descriptor that `zitadel deploy` publishes.
+// two places: the request body of the `branding` entry of the login config that `applyLoginConfig`
+// (`PUT /login_config`) sets, which stores it as a new immutable revision, and a read-only copy on
+// flow responses, which carries the revision the live login config pins.
 //
 // Every field is optional. An omitted key uses Zitadel's default, so a revision carrying one color is
 // as valid as one carrying the whole object.
 // Ref: #
 type Branding struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
-	// autocompletes it. The CLI strips it before upload; the platform ignores it.
+	// autocompletes it. The server ignores it.
 	Schema OptString `json:"$schema"`
 	// The layout preset the revision declares, `centered` or `split`. It is validated on publish and
 	// handed to the template as `branding.layout`. The bundled default template does not read it, so
 	// changing it alone changes nothing on screen. It is not an appearance control, and not a design
 	// catalog.
 	//
-	// To switch designs, run `zitadel branding eject --design <name>` instead of editing this field. The
-	// ejectable designs (`centered`, `minimal`) ship as templates and both carry `centered`. `split`
-	// appears on revisions published from the earlier split designs.
+	// To switch designs, set `liquid_template` to another starter design instead of editing this field.
+	// The starter designs (`centered`, `minimal`) ship as templates in `@zitadel/config` and both carry
+	// `centered`. `split` appears on revisions stored from the earlier split designs.
 	Layout OptBrandingLayout `json:"layout"`
 	// The LiquidJS template that renders a step. The login component (`<zitadel-login>`) renders it into
 	// its Shadow DOM, with the step's fields, actions and gates as context.
@@ -20823,9 +20822,9 @@ func (s *BrandingCreatedPayload) SetHeroURL(val OptString) {
 // changing it alone changes nothing on screen. It is not an appearance control, and not a design
 // catalog.
 //
-// To switch designs, run `zitadel branding eject --design <name>` instead of editing this field. The
-// ejectable designs (`centered`, `minimal`) ship as templates and both carry `centered`. `split`
-// appears on revisions published from the earlier split designs.
+// To switch designs, set `liquid_template` to another starter design instead of editing this field.
+// The starter designs (`centered`, `minimal`) ship as templates in `@zitadel/config` and both carry
+// `centered`. `split` appears on revisions stored from the earlier split designs.
 type BrandingLayout string
 
 const (
@@ -21087,8 +21086,8 @@ func (s *BrandingRadiusPreset) UnmarshalText(data []byte) error {
 	}
 }
 
-// A stored branding revision. `branding` echoes the canonical stored configuration, so a client such
-// as the CLI can reconcile local files with the server's stored state.
+// A stored branding revision. `branding` echoes the canonical stored configuration, so a client can
+// compare what it applied with the server's stored state.
 // Ref: #
 type BrandingRevisionResponse struct {
 	// The unique identifier of this branding revision.
@@ -25718,17 +25717,17 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 	return s
 }
 
-// The resources of a project's `.zitadel/` directory as authored on disk, grouped by kind.
+// The resources of a project's login config, grouped by kind.
 //
 // Resources reference each other by handle. A flow definition's `user_schema` names a schema by its
 // `objectType`. A flow step's `sso_providers`, like a schema's `x-auth-methods.sso.providers`, name
 // identity provider (IdP) connections by `slug`. A reference resolves to the resource with that handle
-// in this bundle. Failing that, it resolves to the project's newest revision of it, which the release
-// then pins as well. A handle that neither holds refuses the release, naming the pointer and the
-// handle. A bundle that references only resources it carries builds the same release on any project.
+// in this set. Failing that, it resolves to the live login config's resource of that kind and handle,
+// which the new version then pins as well. A handle that neither holds refuses the change, naming the
+// pointer and the handle.
 //
-// A handle names one resource of its kind in a bundle. The server refuses the release with
-// `rel.invalid`, with an entry for each such resource, when the bundle holds:
+// A handle names one resource of its kind in a set. The server refuses the change with `rel.invalid`,
+// with an entry for each such resource, when the set holds:
 //
 //   - two schemas with the same `objectType`;
 //   - two flow definitions with the same `name`;
@@ -25737,71 +25736,62 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - two policies with the same `policy`;
 //   - a schema without an `objectType`.
 //
-// Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
-// `branding`, and one that never turned on its OAuth authorization server omits `oauth`. `branding`
-// and `oauth` are single objects, because a project has one of each. The bundle carries at least one
-// resource. The release it builds pins at most 50 resources, which counts the resources the bundle
-// carries plus those resolved from the project. The server refuses anything outside that with
-// `rel.invalid`. Unknown keys are refused.
+// Each kind is optional, and the arrays may be empty. `branding` and `oauth` are single objects,
+// because a project has one of each. The login config pins at most 50 resources, which counts the
+// resources the set carries plus those resolved from the live login config. The server refuses
+// anything outside that with `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
-	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
+	// User schemas, each an inline `user-schema` or a `schema-url`.
 	//
 	// An inline `user-schema` must not declare `$id`: a schema's `$id` is its revision's identity, so a
 	// changed schema under the same `$id` could never become a new revision. Such a schema gets a
 	// `rel.invalid` entry.
 	//
 	// A `schema-url` entry's handle is the `objectType` of the document the URL serves. Its revision is
-	// identified by the URL, so the release reuses the project's revision for a URL the project already
+	// identified by the URL, so the change reuses the project's revision for a URL the project already
 	// holds and fetches the document only for a URL it does not.
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
-	// Flow definitions, one per `.zitadel/flows/*.json`.
+	// Flow definitions, each named by its `name`.
 	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
-	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document `POST /idps`
-	// takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables, never as values, so a
-	// bundle carries no credentials.
+	// IdP connections, each named by its `slug`. Secrets appear only as `${{ NAME }}` references to secret
+	// variables (`setVariables`), never as values, so a login config carries no credentials.
 	Idps []IdpConnection `json:"idps"`
-	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
-	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
-	// declared application: the build refuses a slug an application registered through
-	// `POST /applications` holds, with an `app.registered` entry.
+	// Declared applications. The handle is `slug`. The login config is the only writer of an application:
+	// a slug an application registered earlier holds is refused with an `app.registered` entry.
 	//
-	// A declared application differs from a registered one in three ways, each refused with an
-	// `app.invalid` entry naming the setting:
+	// Each of these is refused with an `app.invalid` entry naming the setting:
 	//
-	//  - every client sets its `client_id`, so the id is known before any deploy;
-	//  - every confidential client names its secret as a `${{ NAME }}` reference to a variable in
-	//    `secret`, and no two clients in the bundle name the same variable;
-	//  - no two clients in the bundle share a `client_id`. Every client on either side of such a clash is
+	//  - a client without its `client_id`, which is known before the change applies;
+	//  - a confidential client that does not name its secret as a `${{ NAME }}` reference to a secret
+	//    variable in `secret`, or two clients in the set that name the same variable;
+	//  - two clients in the set that share a `client_id`. Every client on either side of such a clash is
 	//    refused.
 	//
 	// A `client_id` another client of the project holds, or once held, gets an `app.client_id_taken`
 	// entry, and a variable another client of the project names, or once named, an `app.invalid` entry: a
 	// variable stays the client's that first named it, so no other client is handed its secret. A revision
-	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier release
-	// dropped. Unlike on `POST /applications`, a revision may drop a client: the deployments of that
-	// release stop serving it. A deploy is refused while a variable a client names has no value for the
-	// target (`dep.variables_missing`), or holds a plain value instead of a secret
-	// (`dep.variables_not_secret`).
+	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier version
+	// dropped. A revision may drop a client: it is no longer served once the change applies. A change is
+	// refused while a variable a client names has no value (`dep.variables_missing`), or holds a plain
+	// value instead of a secret (`dep.variables_not_secret`).
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
-	// Operation policies, one per `.zitadel/policies/<policy>.json`, each the body `POST /policies` takes.
-	// The handle is `policy`: a project has one policy per policy name. An unknown setting or a value
-	// outside a setting's bounds is refused while the request is decoded, with `req.invalid` and no
-	// `details.resources`. A config the policy template refuses beyond that, such as settings that
-	// contradict each other, gets a `rel.invalid` entry.
+	// Operation policies. The handle is `policy`: a project has one policy per policy name. An unknown
+	// setting or a value outside a setting's bounds is refused while the request is decoded, with
+	// `req.invalid` and no `details.resources`. A config the policy template refuses beyond that, such as
+	// settings that contradict each other, gets a `rel.invalid` entry.
 	//
-	// A request served this release reads the policy revision it pins for the operation, as it reads the
-	// user schema, branding and identity providers. That holds once the release pins a flow. A release
-	// that pins a flow and no policy for an operation means no policy for it.
+	// A request reads the policy revision the live login config pins for the operation, as it reads the
+	// user schema, branding and identity providers. That holds once the login config pins a flow. A login
+	// config that pins a flow and no policy for an operation means no policy for it.
 	Policies []PublishPolicyRequest `json:"policies"`
-	// The descriptor from `.zitadel/branding/branding.json` with its template inlined, exactly as
-	// `POST /branding` takes it. A project has one branding, so this is a single object.
+	// The branding of the login, with its template inline. A project has one branding, so this is a single
+	// object.
 	Branding OptBranding `json:"branding"`
 	// The project's OAuth settings. A project has one set of them, so this is a single object, and the
-	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
-	// OAuth authorization server off.
+	// login config is its only writer. Omit it to leave the project's OAuth authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
 }
 
@@ -33571,8 +33561,8 @@ type CreateProjectRequest struct {
 	// The origins the project starts with. An omitted or empty list admits no origin except a loopback
 	// origin, which is admitted without a pattern.
 	Origins []ProjectOrigin `json:"origins"`
-	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
-	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
+	// Whether the server creates a default user schema and flow for the project. Set it to `false` to
+	// start empty and set the project's own with `applyLoginConfig` (`PUT /login_config`).
 	SeedDefaults OptBool `json:"seed_defaults"`
 }
 
@@ -35867,8 +35857,8 @@ func (*CreateUserPasskeyRegistrationUnauthorized) createUserPasskeyRegistrationR
 // open, since the user schema determines what belongs in it.
 // Ref: #
 type CreateUserRequest struct {
-	// The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A default schema is provided.
+	// The ID of the schema that defines the content of `attributes`: the `id` that `listSchemas`
+	// (`GET /schemas`) lists. A default schema is provided.
 	Schema string `json:"schema"`
 	// The user's schema-defined content. Validated against `schema`; a property the schema does not permit
 	// is rejected with `req.invalid`.
@@ -46681,14 +46671,14 @@ func (s *FlowCookieInvalidDetails) init() FlowCookieInvalidDetails {
 // The definition is server-side configuration and is never sent to the frontend. The server evaluates
 // it and returns the current step, with its fields, actions and gates, to the client.
 //
-// Administrators create flow definitions, either as `.zitadel/flows/` files that `zitadel deploy`
-// publishes or through the API, and they are stored in the project/team configuration hierarchy. The
+// Flow definitions are part of a project's login config, which `applyLoginConfig`
+// (`PUT /login_config`) sets, and they are stored in the project/team configuration hierarchy. The
 // server selects the matching definition from the purpose and audience when a flow starts with
 // `createFlow` (`POST /flows`).
 // Ref: #
 type FlowDefinition struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
-	// autocompletes it. The CLI strips it before upload; the platform ignores it.
+	// autocompletes it. The server ignores it.
 	Schema OptString `json:"$schema"`
 	// Stable identifier for this flow, and the name a cross-flow `switch` or `pivot` transition will
 	// target once the server runs them. Every revision of a flow shares its `name`; publishing a
@@ -46697,13 +46687,12 @@ type FlowDefinition struct {
 	// label as well; there is no separate slug.
 	Name string `json:"name"`
 	// The user schema this flow operates on, named by its `objectType`. The flow runs against the revision
-	// of that schema its release pins, so publishing a schema revision needs no change to the flow. A
-	// schema ID as `publishSchema` (`POST /schemas`) returns it is also accepted and is stored as that
-	// schema's `objectType`; reading the definition back returns the `objectType`. A value naming no
-	// schema of the project is refused with `flowdef.invalid`; use the `objectType` of a schema that
-	// `listSchemas` (`GET /schemas`) returns. Step `fields` reference properties defined in the resolved
-	// schema; the server resolves field types, validation, and implicit outcomes from schema annotations
-	// at runtime.
+	// of that schema the login config pins, so a new schema revision needs no change to the flow. A schema
+	// ID as `listSchemas` (`GET /schemas`) lists it is also accepted and is stored as that schema's
+	// `objectType`; reading the definition back returns the `objectType`. A value naming no schema of the
+	// project is refused with `flowdef.invalid`; use the `objectType` of a schema that `listSchemas`
+	// (`GET /schemas`) returns. Step `fields` reference properties defined in the resolved schema; the
+	// server resolves field types, validation, and implicit outcomes from schema annotations at runtime.
 	UserSchema string `json:"user_schema"`
 	// Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 	// doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -46985,10 +46974,10 @@ type FlowDefinitionStep struct {
 	// configuration. The server may also inject gates dynamically based on policy.
 	Gates OptFlowDefinitionStepGates `json:"gates"`
 	// Slugs of the identity providers (external sign-ins such as Google) this step offers, in display
-	// order. Each names the `slug` of a connection document under `.zitadel/idps/`; the document carries
-	// the display name and template, so a rename there reaches every step without editing the flow. The
-	// rendered step the client receives carries the resolved `{id, name, template}` objects instead. A
-	// step offers at most 20 providers.
+	// order. Each names the `slug` of an identity provider in the login config's `idps`; the connection
+	// carries the display name and template, so a rename there reaches every step without editing the
+	// flow. The rendered step the client receives carries the resolved `{id, name, template}` objects
+	// instead. A step offers at most 20 providers.
 	SSOProviders []string `json:"sso_providers"`
 	// Offers, beside `sso_providers`, the sign-in of the team the flow is for: the enabled connection of
 	// the team the page hints (`hint.team_id` on createFlow), else of the team whose connection answers
@@ -47024,11 +47013,11 @@ type FlowDefinitionStep struct {
 	//  - `sso_user_not_found`: a provider's sign-in matched no account.
 	//
 	// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-	// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-	// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-	// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-	// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-	// `user_not_found` signs in only users that already exist.
+	// the server requires no other outcome. Give a step that offers a provider that creates users
+	// `sso_user_not_found` and `user_already_exists` as well, since a provider's sign-in can raise both.
+	// An outcome the step has no transition for leaves the user on the step with that outcome's error (for
+	// example `error.user_not_found`), so a flow that leaves out `user_not_found` signs in only users that
+	// already exist.
 	Transitions OptFlowDefinitionStepTransitions `json:"transitions"`
 }
 
@@ -47242,11 +47231,11 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 //   - `sso_user_not_found`: a provider's sign-in matched no account.
 //
 // Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-// `user_not_found` signs in only users that already exist.
+// the server requires no other outcome. Give a step that offers a provider that creates users
+// `sso_user_not_found` and `user_already_exists` as well, since a provider's sign-in can raise both.
+// An outcome the step has no transition for leaves the user on the step with that outcome's error (for
+// example `error.user_not_found`), so a flow that leaves out `user_not_found` signs in only users that
+// already exist.
 type FlowDefinitionStepTransitions map[string]FlowDefinitionStepTransitionsItem
 
 func (s *FlowDefinitionStepTransitions) init() FlowDefinitionStepTransitions {
@@ -64062,8 +64051,8 @@ func (s *IdentifierProof) SetLoginName(val string) {
 
 // Ref: #
 type IdpConnection struct {
-	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
-	// (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform.
+	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored
+	// by the platform.
 	Schema OptString `json:"$schema"`
 	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
 	// steps (`sso_providers`) reference it. Unique within the project.
@@ -79591,17 +79580,16 @@ func (s *OAuth2) SetScopes(val []string) {
 }
 
 // The OAuth settings of a project: whether the project's OAuth authorization server answers. It has
-// one shape in two places: the `oauth` resource of the bundle `buildRelease` (`POST /releases/build`)
-// takes, which publishes it as a new immutable revision, and the read-only revision `getOAuthSettings`
-// (`GET /oauth_settings/{oauth_settings_id}`) returns. Locally it is the `.zitadel/oauth/` descriptor
-// that `zitadel deploy` publishes with the rest of the bundle.
+// one shape in two places: the `oauth` entry of the login config that `applyLoginConfig`
+// (`PUT /login_config`) sets, which stores it as a new immutable revision, and the read-only revision
+// `getOAuthSettings` (`GET /oauth_settings/{oauth_settings_id}`) returns.
 //
-// A release is the only writer: there is no operation that publishes OAuth settings on their own. A
-// release without `oauth` leaves the authorization server off.
+// The login config is the only writer: there is no operation that sets OAuth settings on their own. A
+// login config without `oauth` leaves the authorization server off.
 // Ref: #
 type OAuthSettings struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
-	// autocompletes it. The CLI strips it before upload; the platform ignores it.
+	// autocompletes it. The server ignores it.
 	Schema OptString `json:"$schema"`
 	// Whether the project's OAuth authorization server answers. While it is `false`, or the deployed
 	// release pins no OAuth settings, the server publishes no authorization server metadata for the
@@ -80138,8 +80126,8 @@ func (s *OAuthSettingsCreatedPayload) SetEnabled(val bool) {
 	s.Enabled = val
 }
 
-// A stored OAuth settings revision. `oauth` echoes the canonical stored settings, so a client such as
-// the CLI can reconcile local files with the server's stored state.
+// A stored OAuth settings revision. `oauth` echoes the canonical stored settings, so a client can
+// compare what it applied with the server's stored state.
 // Ref: #
 type OAuthSettingsRevisionResponse struct {
 	// The unique identifier of this OAuth settings revision.
@@ -108135,9 +108123,9 @@ func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // are not restored by moving back.
 // Ref: #
 type PatchUserRequest struct {
-	// The ID of the schema the user follows after this patch: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. Omit it to keep the current
-	// schema. The schema must already be registered and be a revision of the user's current schema.
+	// The ID of the schema the user follows after this patch: the `id` that `listSchemas` (`GET /schemas`)
+	// lists. Omit it to keep the current schema. The schema must already be registered and be a revision
+	// of the user's current schema.
 	Schema OptString `json:"schema"`
 	// Set to `true` to check the patch without applying it. The response is what the real request would
 	// answer now; a `200` holds the user as the patch would leave them, with `metadata.updated_at`
@@ -118962,10 +118950,10 @@ func (s *ReleaseCreatedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `release.created`. The release ID is the event's `entity_id`. The payload repeats the
-// pinned set, the revisions the [release] freezes, so the event stream shows what a release contained
-// without reading the release itself.
+// pinned set, the revisions the [login config version] freezes, so the event stream shows what a
+// version contained without reading it.
 //
-// [release]: /docs/concepts/repo-config
+// [login config version]: /docs/guides/login-config
 // Ref: #
 type ReleaseCreatedPayload struct {
 	ContentHash OptString                           `json:"content_hash"`
@@ -119639,9 +119627,9 @@ func (s *ReleaseRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `release.revoked`. The release ID is the event's `entity_id`. The payload repeats the
-// content hash, which is how the CLI prints a [release] and how builds pin it.
+// content hash, which identifies the [login config version] it revoked.
 //
-// [release]: /docs/concepts/repo-config
+// [login config version]: /docs/guides/login-config
 // Ref: #
 type ReleaseRevokedPayload struct {
 	ContentHash ReleaseContentHash `json:"content_hash"`
@@ -124554,8 +124542,8 @@ type SSOAuthMethod struct {
 	// Whether the authentication method is enabled.
 	Enabled bool `json:"enabled"`
 	// Slugs of the project's identity providers (external sign-ins such as Google) that users of this
-	// schema can sign in with. Each entry must match the `slug` of a connection document under
-	// `.zitadel/idps/`; an identity provider existing does not by itself make it available here.
+	// schema can sign in with. Each entry must match the `slug` of an identity provider in the login
+	// config's `idps`; an identity provider existing does not by itself make it available here.
 	Providers []string `json:"providers"`
 }
 
@@ -141216,7 +141204,7 @@ func (s *UpdateVariablesRequest) init() UpdateVariablesRequest {
 type User struct {
 	ID UserID `json:"id"`
 	// The ID of the schema that defines the content of `attributes`. `getSchema`
-	// (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.
+	// (`GET /schemas/{schema_id}`) returns it, and `applyLoginConfig` (`PUT /login_config`) sets one.
 	Schema     string         `json:"schema"`
 	Attributes UserAttributes `json:"attributes"`
 	Metadata   UserMetadata   `json:"metadata"`

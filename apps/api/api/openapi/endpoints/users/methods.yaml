@@ -1,13 +1,12 @@
 post:
   operationId: createUser
   x-zitadel-surface: runtime
-  x-zitadel-cli: user create
   summary: Create a user
   description: |
     Creates a user whose attributes satisfy the user schema named in the request.
 
     The server assigns the user's ID and returns it. `schema` is the `id` of a
-    schema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+    schema, as `listSchemas` (`GET /schemas`) lists it. With
     `team_id`, the user also becomes an active member of that team. A value the
     schema marks unique that another user already holds is refused with `409`;
     send a different value.

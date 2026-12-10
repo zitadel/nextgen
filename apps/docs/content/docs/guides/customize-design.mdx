@@ -1,13 +1,13 @@
 ---
 title: Customize the login design
-description: Style the login from your app's stylesheet, or eject a starter design, add your branding, and publish it as a revision.
+description: Style the login from your app's stylesheet, or set the project's branding, with your logo, colours and template, in its login config.
 ---
 
 import { story as StyledLoginStory } from "@/components/examples/styled-login.story";
 
 The login component ships with a built-in template that follows your project without any files in your repo. Its look comes from your app. Style it from your own stylesheet with [`--zl-*` tokens and CSS parts](#style-the-login-from-your-app), and put any page layout around it in your own code: a split screen, a brand pane, marketing copy.
 
-To change the login's *structure*, eject its template with `branding eject`. Ejecting means you take ownership of the template. The command copies a starter design into `.zitadel/branding/`. `zitadel setup` does not create that folder. Once you deploy it, the login renders your files ([Eject a design](#eject-a-design)).
+To change the login's *structure*, or to brand it the same in every app of the project, set the project's branding in its [login config](/docs/guides/login-config): a logo, colours for each theme, a font, and optionally a template of your own ([Set the project's branding](#set-the-projects-branding)).
 
 ## Style the login from your app
 
@@ -15,8 +15,8 @@ Two hooks reach inside the login's shadow DOM, the isolated tree its markup live
 
 Put these rules in a stylesheet that loads on every page, not in a CSS module or a scoped `<style>`.
 
-- Next.js: in an app that `zitadel setup` or `create-next-app` created, the root layout (`app/layout.tsx`) already imports `app/globals.css`. With a `src` folder, both sit under `src/app/`. In another app, use the stylesheet your root layout imports.
-- Nuxt: `zitadel setup` creates no global stylesheet. Create `app/assets/css/main.css`, or `assets/css/main.css` in an app without an `app/` folder. Then add a `css` key to `nuxt.config.ts`. Keep every key the file already has:
+- Next.js: in an app that `create-next-app` created, the root layout (`app/layout.tsx`) already imports `app/globals.css`. With a `src` folder, both sit under `src/app/`. In another app, use the stylesheet your root layout imports.
+- Nuxt: when the app has no global stylesheet, create `app/assets/css/main.css`, or `assets/css/main.css` in an app without an `app/` folder. Then add a `css` key to `nuxt.config.ts`. Keep every key the file already has:
 
 ```ts
 export default defineNuxtConfig({
@@ -131,15 +131,13 @@ A branding that sets only one side, such as only `theme.dark`, always shows that
 2. `theme.mode` in your branding ([Brand the light and dark themes](#brand-the-light-and-dark-themes)).
 3. The variant's default: `variant="page"` is dark, `variant="widget"` is `auto`.
 
-When `zitadel setup` adds sign-in pages to an existing Next.js or Nuxt app, the pages use `variant="widget"` and also set `theme="auto"`. That attribute wins over `theme.mode`. Remove `theme="auto"` from those pages to let your branding decide.
+A `theme` attribute on `<zitadel-login>` wins over `theme.mode`. Remove it from your sign-in pages to let your branding decide.
 
 With `variant="widget"`, the login paints no page background. The theme sets the card's colours, which logo shows above the card, and the colour of the "Secured with Zitadel" line below it. The logo and that line sit directly on your app's page. The `minimal` design has no card, so all of its text sits on your app's page.
 
 Give the page behind the login a background that suits the active theme, or set the `theme` attribute to match your page. With a branding that sets only one side, the attribute has no effect, so only the page background helps. With `variant="page"`, the login paints the whole page in the theme.
 
-`<zitadel-session>` and `<zitadel-logout>` do not read your branding, so `theme.mode` does not reach them. In an existing Next.js or Nuxt app, the profile page that setup adds also sets `theme="auto"` on `<zitadel-session>`. Removing it there changes nothing, because the widget default is also `auto`. When setup creates the Next.js or Nuxt app itself, the profile page uses `variant="page"` and sets no `theme`, so it is dark. It stays dark when your branding makes the login light or `auto`. Set `theme="light"`, `theme="dark"` or `theme="auto"` on these two components to match the login. `theme="auto"` matches a branding with `theme.mode: "auto"` and both sides set.
-
-The sign-in, sign-up and profile pages that setup creates this way also wrap the component in a `<main>` element set to dark. When you set another theme on one of these pages, also change that wrapper's `color-scheme`, and in Next.js its `background`. In Nuxt, also change the `<style>` block in `app/app.vue`: the `color-scheme` on `:root`, and the `background` and `color` on `body`. Otherwise the page shows dark first.
+`<zitadel-session>` and `<zitadel-logout>` do not read your branding, so `theme.mode` does not reach them. Set `theme="light"`, `theme="dark"` or `theme="auto"` on these two components to match the login. `theme="auto"` matches a branding with `theme.mode: "auto"` and both sides set. When a page wraps the component in an element with its own `color-scheme` or `background`, change those too, or the page shows the old theme first.
 
 ## Put the login in your own page
 
@@ -176,71 +174,19 @@ export function SignIn({ project, purpose }) {
 }
 ```
 
-The other SDKs take the same props. The step callback follows each framework's naming: `@flowStep` in [Vue](/docs/sdks/vue#props-and-events), `[onFlowStep]` in [Angular](/docs/sdks/angular#props-and-events), `onFlowStep$` in [Qwik](/docs/sdks/qwik#props-and-events), and `onFlowStep` in the rest. To change the login's own wording, such as a field's label, use the `locales` prop ([Customize the login text](/docs/guides/customize-copy)).
+The other SDKs take the same props. The step callback follows each framework's naming: `@flowStep` in [Vue](/docs/sdks/vue#props-and-events), `[onFlowStep]` in [Angular](/docs/sdks/angular#props-and-events), `onFlowStep$` in [Qwik](/docs/sdks/qwik#props-and-events), and `onFlowStep` in the rest. To change the login's own wording, such as a field's label, use the `locales` prop ([Components](/docs/sdks/components)).
 
-## Starter designs
+## Set the project's branding
 
-| Design | Layout | Uses logo |
-| --- | --- | --- |
-| `centered` | The default card, ejected as-is | yes |
-| `minimal` | The same form without card chrome | no |
-
-Both render every step of your login flow: sign-in, registration, passkey ceremonies and their error states. They template the flow engine's step responses rather than individual screens.
-
-## Eject a design
-
-`zitadel setup` never applies a design: it embeds the maintained login component and publishes no branding revision. Eject the template at any time. Run the command in a project that `zitadel setup` created. In any other directory it fails with `E_VALIDATION`: "This directory is not a Zitadel project".
-
-```sh
-npx @zitadel/cli@latest branding eject
-```
-
-`branding eject` offers the two starter designs above, then scaffolds `.zitadel/branding/` locally. Nothing is uploaded until you deploy. Pass `--design minimal` to choose a design without the prompt. A non-interactive run uses `centered`.
-
-```text
-Ejected the <design> design into .zitadel/branding/
-```
-
-With `--json`, `data.design` names the design and `data.files_written` lists the files. If `branding.json` or `login.liquid` already exists, the command stops with `E_CONFLICT`. Pass `--force` to replace them, or edit the existing files. The scaffold holds:
-
-- `branding.json`: the descriptor, with the layout and the template reference. You add brand asset URLs, colours and fonts to it.
-- `login.liquid`: the LiquidJS template the login renders for every step.
-- `README.md`: the template rules and workflow, kept next to the files.
-
-## Add your branding
-
-Brand assets live in `branding.json` and must be hosted `https://` URLs. While you develop, images may also use `http://` on `localhost`, a `127.x.x.x` address, or `[::1]`; the login shows them only when its own page is served over `http://` on one of those hosts. The CLI validates the URLs before it deploys, and the server rejects anything else:
+The project's branding is one resource of its login config, `branding`. Ask your agent, such as "Brand the login with our logo and indigo", or `applyLoginConfig` with `set.branding`. It is live when the call returns, and `undoLoginConfig` goes back one change. A login already open keeps the branding it started with until it ends.
 
 ```json
 {
-  "$schema": "../meta/branding.json",
   "layout": "centered",
-  "logo_url": "https://cdn.example.com/logo.svg",
   "typography": {
     "font_family": "Inter, ui-sans-serif, sans-serif",
     "font_url": "https://cdn.example.com/fonts/inter.css"
   },
-  "liquid_template": { "$file": "./login.liquid" }
-}
-```
-
-Each design decides which images it shows: `centered` shows the logo, `minimal` shows none, and neither shows `hero_url`. A URL the design doesn't use is stored but not shown, and `deploy` still checks it.
-
-`typography.font_family` sets the typeface for body and headings; include a generic family as a fallback. `typography.font_url` is a stylesheet that loads the face. It needs a `font_family`, must be `https://`, and is loaded only when the login runs as `variant="page"`. Setup generates page-variant sign-in pages only when it creates the Next.js or Nuxt app itself, in an empty directory. In a Next.js or Nuxt app that already exists, even a new one, and in every SPA template, the login runs as `variant="widget"`. Load the font from your own page there.
-
-Without `font_url` the login loads no font of its own: it renders in Arimo where the browser already has it, and in the system font otherwise, so it sends no request to a font host. A `font_url` on a third-party host such as Google Fonts sends every visitor's IP address to that host, which under the GDPR can require their consent. Serve the stylesheet and font files from your own domain to avoid that.
-
-### Brand the light and dark themes
-
-`theme` in `branding.json` holds a look for each theme:
-
-- `theme.mode` picks the theme: `light`, `dark` or `auto`. The element's `theme` attribute wins over it, unless the branding sets only one side ([Light and dark themes](#light-and-dark-themes)).
-- `theme.light` and `theme.dark` each take a `logo_url` and a `palette`. A side's palette applies only to that theme.
-
-```json
-{
-  "$schema": "../meta/branding.json",
-  "layout": "centered",
   "theme": {
     "mode": "auto",
     "light": {
@@ -263,32 +209,26 @@ Without `font_url` the login loads no font of its own: it renders in Arimo where
         "text": "#f9fafb"
       }
     }
-  },
-  "liquid_template": { "$file": "./login.liquid" }
+  }
 }
 ```
 
-`surface` colours the card. `background` colours the page around the card, which you see only with `variant="page"`. The `branding` entry of the MCP server's `applyLoginConfig` tool lists every palette key in its input schema.
+### Images and fonts
 
-Set a logo on both sides or on neither. A side without its own `logo_url` shows no logo, even when the other side has one. The top-level `logo_url` applies only when neither side sets one.
+Brand assets must be hosted `https://` URLs. While you develop, images may also use `http://` on `localhost`, a `127.x.x.x` address, or `[::1]`; the login shows them only when its own page is served over `http://` on one of those hosts. The server refuses anything else.
 
-`deploy --dry-run` checks that the top-level `logo_url` and `hero_url`, and the `logo_url` under each of `theme.light` and `theme.dark`, load.
+`typography.font_family` sets the typeface for body and headings; include a generic family as a fallback. `typography.font_url` is a stylesheet that loads the face. It needs a `font_family`, must be `https://`, and is loaded only when the login runs as `variant="page"`. Where the login runs as `variant="widget"`, load the font from your own page.
 
-## Publish your design as a revision
+Without `font_url` the login loads no font of its own: it renders in Arimo where the browser already has it, and in the system font otherwise, so it sends no request to a font host. A `font_url` on a third-party host such as Google Fonts sends every visitor's IP address to that host, which under the GDPR can require their consent. Serve the stylesheet and font files from your own domain to avoid that.
 
-Branding follows the same loop as schemas and flows:
+### Light and dark
 
-```sh
-npx @zitadel/cli@latest deploy --dry-run
-npx @zitadel/cli@latest deploy
-```
+- `theme.mode` picks the theme: `light`, `dark` or `auto`. The element's `theme` attribute wins over it, unless the branding sets only one side ([Light and dark themes](#light-and-dark-themes)).
+- `theme.light` and `theme.dark` each take a `logo_url` and a `palette`. A side's palette applies only to that theme. `surface` colours the card; `background` colours the page around it, which you see only with `variant="page"`. The `branding` entry of `applyLoginConfig`'s input schema lists every palette key.
+- Set a logo on both sides or on neither. A side without its own `logo_url` shows no logo, even when the other side has one. The top-level `logo_url` applies only when neither side sets one.
 
-`deploy --dry-run` validates the descriptor and the template (LiquidJS parse, banned patterns, required tags) and shows the diff. `deploy` publishes it as part of the release. Every publish creates an immutable revision, so there is no in-place update. To roll back, run `deployment rollback`. It deploys the release before the live one ([Releases, deployments and rollback](/docs/guides/deploy#releases-deployments-and-rollback)).
+### A template of your own
 
-A login that starts after the release is deployed shows the revision; one already open keeps the release it started with until it ends. To check, reload your app: the login now renders your template. `deployment list --live` confirms which release is live ([Deploy](/docs/guides/deploy#check-that-it-is-live)).
+`liquid_template` is a LiquidJS template that renders every step of your login flow: sign-in, registration, passkey ceremonies and their error states. It templates the flow engine's step responses rather than individual screens. Two starter templates, `centered` (the default card) and `minimal` (the same form without card chrome), ship in [`@zitadel/config`](https://github.com/zitadel/nextgen/tree/main/packages/config/defaults/branding); start from one. A template composes `zl-*` components and holds no `<script>` or `<style>` tags or inline event handlers; its copy goes through translation keys.
 
-The scaffolded `README.md` in `.zitadel/branding/` documents the template rules (compose `zl-*` components, no `<script>` or `<style>` tags or inline event handlers, copy through translation keys).
-
-## Decide whether to eject
-
-An ejected template is yours: it stops receiving improvements to the built-in designs. Eject when you want to change the login's structure and look. To change only the wording, the `locales` prop does that without touching templates ([Customize the login text](/docs/guides/customize-copy)). Staying on the built-in template costs nothing, and `branding eject` is always one command away.
+A template of your own stops receiving improvements to the built-in design. To change only the wording, the `locales` prop does that without a template ([Components](/docs/sdks/components)).

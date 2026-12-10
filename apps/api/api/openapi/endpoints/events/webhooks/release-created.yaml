@@ -3,9 +3,10 @@ post:
   operationId: releaseCreated
   summary: release.created
   description: |
-    A release was created. A [release](/docs/concepts/repo-config) is an
-    immutable build of the project's configuration, which a deployment makes
-    live.
+    A login config version was recorded: `applyLoginConfig` and
+    `undoLoginConfig` store each version as a release, the immutable set of
+    revisions it pins ([Change how users sign
+    in](/docs/guides/login-config)).
 
     The body is the event as `GET /events` returns it.
   tags:

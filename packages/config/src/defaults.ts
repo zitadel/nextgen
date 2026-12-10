@@ -30,12 +30,6 @@ import passwordPasskeyLoginFlowTemplate from "../defaults/presets/password-passk
   type: "json",
 };
 
-export {
-  brandingReadmeContent,
-  flowsReadmeContent,
-  policiesReadmeContent,
-  schemasReadmeContent,
-} from "./readmes.js";
 import { DEFAULT_BUILTIN_SCHEMA_BASE } from "./builtin-schema-base.js";
 
 export { DEFAULT_BUILTIN_SCHEMA_BASE };

@@ -21,7 +21,6 @@ uses it, without scaffolding an app on every run.
 | Check a `generatorPinned: false` fixture as the nightly run does | `CONFORMANCE_UNPINNED=true turbo run check-generate --filter=<fixture> --force` |
 | Type-check a fixture's pages | `turbo run typecheck --filter=@zitadel/conformance-react` |
 | Regenerate a fixture | `turbo run generate --filter=@zitadel/conformance-react && pnpm install` |
-| Sweep servers an aborted run left | `pnpm run cli -- stop --all` |
 
 Run one turbo invocation of the lane at a time: each fixture boots its server
 and app on fixed ports.

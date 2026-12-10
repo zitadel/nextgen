@@ -3,8 +3,7 @@ name: zitadel-sdk-tanstack-start
 description: >-
   Integrate Zitadel authentication into an existing or custom TanStack Start app
   with @zitadel/sdk-tanstack-start. Use when the user wants login, logout,
-  session handling, or protected routes in a TanStack Start (React) app and is
-  wiring the SDK by hand rather than letting the CLI scaffold a fresh project —
+  session handling, or protected routes in a TanStack Start (React) app —
   registering the request middleware in `src/start.ts`, guarding a route with a
   server function, or rendering the `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -20,11 +19,9 @@ package is enough.
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework tanstack-start`) scaffolds
-`src/start.ts`, login/register/profile routes, and `.env.local` into a fresh or
-detected TanStack Start project — prefer it for greenfield work. Reach for
-**this skill** when you are adding auth to an **existing or custom** TanStack
-Start app by hand, or adjusting a scaffolded wiring.
+Use this skill to add auth to a TanStack Start app. The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 

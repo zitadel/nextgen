@@ -1,6 +1,5 @@
 post:
   operationId: addProjectOrigin
-  x-zitadel-cli: origin add
   summary: Add an origin pattern
   description: |
     Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.

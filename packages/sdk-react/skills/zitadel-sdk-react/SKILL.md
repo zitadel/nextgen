@@ -18,10 +18,9 @@ Use this skill to drop the Zitadel auth UI into an **existing or custom** React
 app — your own routes, your own bundler (Vite, TanStack Start, etc.) — by
 rendering the SDK's components on your login/profile pages.
 
-If the user instead wants a **fresh** app scaffolded, the CLI does that:
-`npx @zitadel/cli@latest setup --framework react` generates a wired React project. Reach for
-this skill when there is already an app to integrate into and the CLI's
-scaffolding would overwrite or not fit it.
+The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -159,10 +158,8 @@ independently and a hardcoded API list here would drift.
   `/__nextgen`). Your deployment must proxy that path to the Zitadel backend.
   Production SPA deployment is not yet fully supported — see
   [ADR 036](https://github.com/zitadel/nextgen/blob/main/docs/adrs/036-api-credential-planes.md)
-  and [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560). The
-  CLI dev proxy covers local development.
+  and [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560). The In development, a dev-server proxy can forward it.
 - **Local dev without a proxy.** You can point `proxyPath` straight at the
-  backend cross-origin, e.g. `proxyPath: "http://localhost:8080"` (the
-  `zitadel start` default port).
+  backend cross-origin, e.g. `proxyPath: "http://localhost:8080"` (the port of the self-hosted server).
 - **Configure before render.** Build the handle with `configureZitadel(...)` at
   module scope and pass it as `project`, so it is set when the element upgrades.

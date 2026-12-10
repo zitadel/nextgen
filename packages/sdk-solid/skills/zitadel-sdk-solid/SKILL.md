@@ -6,7 +6,7 @@ description: >-
   registration, logout, or a signed-in session card to an existing or
   custom Solid SPA (Vite, SolidStart, etc.) — wiring `configureZitadel`
   and the `<ZitadelLogin>` / `<ZitadelLogout>` / `<ZitadelSession>`
-  components by hand rather than scaffolding from scratch.
+  components.
 ---
 
 # @zitadel/sdk-solid
@@ -18,12 +18,10 @@ JSX you drop into your routes.
 
 ## When to use
 
-- **Fresh project:** prefer the CLI. `npx @zitadel/cli@latest setup --framework solid`
-  scaffolds a wired Solid app (and the dev proxy) for you — see the
-  `zitadel-cli` skill. Don't hand-assemble what the CLI generates.
-- **This skill:** an app that already exists, or a custom integration the
-  scaffold doesn't cover — adding auth to a Solid app you already have,
-  moving the components into your own routes, or wiring the config yourself.
+Use this skill to add auth to a Solid app: the components in your own routes
+and the config. The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 
@@ -89,10 +87,10 @@ README has the result fields and the statuses.
   statuses.
 
 **Same-origin proxy.** The widgets call `${proxyPath}/…` same-origin
-(default `/__nextgen`). For local development the CLI dev proxy covers this;
+(default `/__nextgen`). In development, a dev-server proxy can forward it;
 you can also skip the proxy and point `proxyPath` straight at the backend
-cross-origin, e.g. `proxyPath: "http://localhost:8080"` (the `zitadel start`
-local runtime default port).
+cross-origin, e.g. `proxyPath: "http://localhost:8080"` (the port of the
+self-hosted server).
 
 ## Widget props and events
 
@@ -156,10 +154,8 @@ and session types.
 
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy
-  path must come from your hosting platform, and the CLI can't scaffold those
-  configs yet, so a production SPA build has no proxy to talk to. See
-  ADR 036 and zitadel/nextgen#560. The CLI dev proxy covers local
-  development only.
+  path must come from your hosting platform, so a production SPA build has no proxy to talk to. See
+  ADR 036 and zitadel/nextgen#560. In development, a dev-server proxy can forward it.
 - **TypeScript < 5.0 won't type-check.** The published `.d.ts` re-exports
   with `export type *`, introduced in TS 5.0.
 - **`solid-js` is a peer dependency** (`^1.6`) — install it in the host

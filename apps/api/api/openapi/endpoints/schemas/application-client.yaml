@@ -37,8 +37,7 @@ properties:
       The `client_id` the client presents. Leave it out and the server
       generates one the first time the client is written and fills it into
       the stored document. Set it to keep an id the client already has: one
-      a Zitadel v4 issued (`<id>@<project>`), or one the CLI generated before
-      any deploy. Once set, the id never changes: a later revision may leave it
+      a Zitadel v4 issued (`<id>@<project>`). Once set, the id never changes: a later revision may leave it
       out, but may not provide a different one. No two clients in the project
       share an id, and an id is never reused once a client has held it. A
       new client may not supply an id that starts with `client_` or `dcr_`:

@@ -1,12 +1,11 @@
 get:
   operationId: getApplication
-  x-zitadel-cli: application get
   summary: Get an application by ID
   description: |
     Returns an application that authenticates its users via Zitadel, by ID
     at its newest revision, with each client's `client_id` in `definition`. It
-    never returns a client secret: `publishApplication` (`POST /applications`)
-    shows one once, when it creates the client.
+    never returns a client secret: a confidential client's secret is a secret
+    variable the login config names.
 
     The lookup is scoped to the project in `project_id`.
   tags:

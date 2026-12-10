@@ -1,6 +1,5 @@
 post:
   operationId: queryGrants
-  x-zitadel-cli: grant list
   x-zitadel-read-only: true
   summary: Query grants
   # Grants are not in `resource_scope_index`, so the project scope is required

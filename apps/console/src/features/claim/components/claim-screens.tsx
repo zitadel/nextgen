@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ClaimOutcomeCard } from "@/features/claim/components/claim-outcome";
 import { NoProjectYet, STANDALONE_BODY, StandaloneScreen } from "@/components/standalone-screen";
 import { Badge } from "@/components/ui/badge";
+import { InlineCode } from "@/components/ui/inline-code";
 import { useConsoleProject } from "@/features/sign-in/use-console-project";
 import { withBasePath } from "@/lib/base-path";
 import { type ClaimOutcome, type ClaimWindow, spendClaim } from "@/features/claim/api";
@@ -89,8 +90,8 @@ export function ClaimLogin({
   if (!project) {
     return (
       <NoProjectYet>
-        This deployment has nothing to sign in to yet, so the claim cannot start. Finish the setup
-        in your terminal, then reopen the claim link.
+        This deployment has nothing to sign in to yet, so the claim cannot start. Ask your agent to
+        create a project through <InlineCode>/api/v1/mcp</InlineCode>, then reopen the claim link.
       </NoProjectYet>
     );
   }

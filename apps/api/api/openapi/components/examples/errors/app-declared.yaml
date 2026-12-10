@@ -2,4 +2,4 @@
 summary: app.declared
 value:
   code: app.declared
-  message: 'application: declared in a release, so only a deploy revises it'
+  message: 'application: declared in the login config, so only applyLoginConfig revises it'
