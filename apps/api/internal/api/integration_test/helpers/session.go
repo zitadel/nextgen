@@ -64,17 +64,25 @@ func (h *Harness) SessionToken(t testing.TB, session *domain.Session) string {
 // TestClaimHappyPath and the session exchange tests exchange exactly once.
 func (h *Harness) CreateActiveSession(t testing.TB, projectID, userID string) *domain.Session {
 	t.Helper()
+	// A completed attempt carries a verified credential-class factor
+	// alongside the identifier; the bare user factor never completes one
+	// (see domain.AuthAttempt.IsCompleted).
+	return h.CreateSessionWithFactor(t, projectID, userID, &domain.AuthFactorPassword{})
+}
+
+// CreateSessionWithFactor is CreateActiveSession with the session's
+// credential-class factor chosen by the test: a passkey with user
+// verification, say, or a sign-in through an identity provider.
+func (h *Harness) CreateSessionWithFactor(t testing.TB, projectID, userID string, factor domain.AuthFactor) *domain.Session {
+	t.Helper()
 	stmts := h.EnsureServiceDB(t).Statements()
 
 	var err error
 	for range 3 {
 		attempt := &domain.AuthAttempt{
 			ProjectID:      projectID,
-			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword},
-			// A completed attempt carries a verified credential-class factor
-			// alongside the identifier; the bare user factor never completes
-			// one (see domain.AuthAttempt.IsCompleted).
-			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}},
+			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser, factor.Type()},
+			Checks:         []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, factor},
 		}
 		require.NoError(t, stmts.CreateAuthAttempt(t.Context(), attempt))
 
