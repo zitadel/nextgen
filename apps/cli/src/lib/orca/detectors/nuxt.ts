@@ -60,6 +60,8 @@ async function detectSrcDir(folder: Folder): Promise<string> {
  * @returns Whether a folder, or a link that is not to a file, is there.
  */
 async function dirExists(folder: Folder, path: string): Promise<boolean> {
+  // shortcut: a broken link that leaves the project, or one to a file outside it, counts as a
+  // folder. Setup then fails. This is accepted as too rare to handle.
   const entry = await folder.stat(path).catch(() => {
     return undefined;
   });
