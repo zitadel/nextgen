@@ -233,7 +233,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, now)
+			}, request.ReleaseID, now)
 			if err != nil {
 				return err
 			}

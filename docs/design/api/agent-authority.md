@@ -44,9 +44,9 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   "slug": "shop",
   "name": "Shop",
   "clients": [
-    { "slug": "web", "type": "confidential", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
-    { "slug": "support-agent", "type": "confidential", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
-    { "slug": "mcp", "type": "confidential", "grant_types": ["client_credentials"] }
+    { "slug": "web", "type": "confidential", "secret": "${{ SHOP_WEB_SECRET }}", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
+    { "slug": "support-agent", "type": "confidential", "secret": "${{ SHOP_AGENT_SECRET }}", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
+    { "slug": "mcp", "type": "confidential", "secret": "${{ SHOP_MCP_SECRET }}", "grant_types": ["client_credentials"] }
   ],
   "apis": [
     {
@@ -66,6 +66,16 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   ]
 }
 ```
+
+A confidential client's `secret` names a project variable, never the value.
+The server generates no client secrets in the MVP: the agent generates one
+(32 random bytes, base64url), stores it as a secret with `setVariables`
+before `applyLoginConfig` (`PUT /login_config`, the only write of the
+config), and writes the same value to the product's environment. A secret
+variable is read when a request uses it, not frozen with the config
+version: `setVariables` rotates it at once, and `undoLoginConfig` never
+brings back a secret that was replaced. Plain variables stay frozen with
+the version.
 
 Rules the server enforces:
 
@@ -130,7 +140,7 @@ Its lifetime ends no later than the subject token's session.
 **Delegation.** A delegation is a consent, a token exchange, or an
 operator's act-as ([ADR 082 §7](../../adrs/082-oauth-and-oidc-server.md#7-tokens)).
 Each has one id, `dlg_<ulid>`, shared by its record, every token issued
-under it and every event. The record holds: `type` (`consent`, `exchange`),
+under it and every event. The record holds: `type` (`consent`, `exchange`, `id_jag`),
 `user_id`, `client_id` (who acts), `grantor` (the user who consented, or for
 an exchange the user of the subject token), `parent_id` (the delegation of
 the subject token, if any), `resource`, `scopes`, `created_at`,
@@ -145,11 +155,41 @@ Management operations (MCP tools and HTTP, project admin):
   delegation, every delegation whose `parent_id` chain leads to it, and every
   token and refresh grant issued under them. Destructive.
 
+Records also carry `revoked_reason`, `session_id` and a computed `active`.
+The operations need `delegation.read` and `delegation.delete`, and form the
+MCP tool set `delegations`.
+
 **ID-JAG** (identity assertion authorization grant, the MCP
-enterprise-managed authorization) comes after token exchange in the same
-lane: a `urn:ietf:params:oauth:grant-type:jwt-bearer` request whose
-assertion is an ID-JAG issued by an identity provider the project trusts.
-It reuses the assertion checks of draft PR 3657.
+enterprise-managed authorization; Claude calls it Enterprise Managed Auth)
+comes after token exchange in the same lane: a
+`urn:ietf:params:oauth:grant-type:jwt-bearer` request whose `assertion` is
+an ID-JAG. It reuses the assertion checks of draft PR 3657.
+
+- Trusted issuers: the `issuer` of an enabled team connection (section 10)
+  in the project. Nothing else is trusted; turning the connection off stops
+  new grants at once.
+- The assertion: JOSE `typ` `oauth-id-jag+jwt`, signed by that issuer's
+  keys, `aud` = the issuer the request derives or the back-channel issuer,
+  `client_id` equal to the requesting client, `exp` at most 5 minutes
+  ahead, `jti` used once.
+- The client may be public, a client ID metadata document with
+  `token_endpoint_auth_method` `none`, as Claude is: the IdP-signed
+  assertion binds it. It may ask only for an API with `third_party: true`.
+- `resource`: from the request, else from the assertion's `resource`
+  claim; when both are there they must be equal. Exactly one declared
+  `identifier`, as everywhere.
+- The user: the assertion's `sub` resolved through the identity link to
+  that team connection; when there is none, created as section 10 creates
+  one (owned by the team, email in its `domains`, never linked to an
+  existing account by email).
+- No consent screen (the company's IdP decided) and no refresh token (the
+  client asks its IdP for a new assertion). The token carries no `sid`, so
+  it cannot be the subject of a token exchange. It is issued under a new
+  delegation of `type` `id_jag` with `grantor` the user and the connection's
+  `idp_id`.
+- Metadata advertises the grant type in `grant_types_supported`,
+  `client_id_metadata_document_supported`, and `none` among the token
+  endpoint's auth methods.
 
 ## 3. Decisions at use
 
