@@ -206,9 +206,6 @@ catalogs:
     '@custom-elements-manifest/analyzer':
       specifier: ^0.11.0
       version: 0.11.0
-    '@datadog/browser-rum-slim':
-      specifier: ^7.19.0
-      version: 7.19.0
     '@edge-runtime/vm':
       specifier: ^5.0.0
       version: 5.0.0
@@ -672,9 +669,6 @@ importers:
 
   apps/cloud-console:
     dependencies:
-      '@datadog/browser-rum-slim':
-        specifier: 'catalog:'
-        version: 7.19.0
       '@vercel/analytics':
         specifier: 'catalog:'
         version: 2.0.1(next@16.4.6(@babel/core@8.0.5)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.104.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.59.3))(vue@3.5.47(typescript@6.0.3))
@@ -3833,23 +3827,6 @@ packages:
   '@cypress/request@4.0.1':
     resolution: {integrity: sha512-y20e+e6dFYkOUUJLVUZTsJRuTiXZaUQ32WD+R/ux/HBybbTx4ge7cNINcua0pU8+SNkKuRbOF12mBmzuzM8n5w==}
     engines: {node: '>= 14.17.0'}
-
-  '@datadog/browser-core@7.19.0':
-    resolution: {integrity: sha512-Ubxx8kg1eH892fE/skMUD9AAzlyjs6MsGOzewVdATbU44IXIJuIFufCsm+bY7a2+nB0zX85g8u26LW1T2YIvqQ==}
-
-  '@datadog/browser-rum-core@7.19.0':
-    resolution: {integrity: sha512-knyAaaiQpibS7rDDh1kTT7s2beP1xML5svHa9aGCNDWlP3Qsb+YYpFWKjSBdk4bKS53vf12/ZGN81I900htzpQ==}
-
-  '@datadog/browser-rum-slim@7.19.0':
-    resolution: {integrity: sha512-WhZ/+l6/HAH1OoV9G/DloizpTOXOBF5hv8KkWCeCvDEYEhNS7zLyO4vPBtFJa6JzpPQrj1p/wZwnbUtT/UC6rg==}
-    peerDependencies:
-      '@datadog/browser-logs': 7.19.0
-    peerDependenciesMeta:
-      '@datadog/browser-logs':
-        optional: true
-
-  '@datadog/js-core@0.0.23':
-    resolution: {integrity: sha512-AaDluda54W3mCsRGkjUEO2LjQQP3iwQKi5Lei1WDmGGV7kSb46GnAi6kEUN5PsgOZcQfdDIXEi3Qv27eMJoEDw==}
 
   '@devframes/hub-ui-onboard@1.4.0':
     resolution: {integrity: sha512-VQ//F58HTu1hlbYlYhw82ozjZxfCp3aunegnzTwpgla00Y/jyNDvckHMIlMf+Ynw3B2kLvSXaumjfEC6Iv88DA==}
@@ -19084,23 +19061,6 @@ snapshots:
       safe-buffer: 5.2.1
       tough-cookie: 5.1.2
       tunnel-agent: 0.6.0
-
-  '@datadog/browser-core@7.19.0':
-    dependencies:
-      '@datadog/js-core': 0.0.23
-
-  '@datadog/browser-rum-core@7.19.0':
-    dependencies:
-      '@datadog/browser-core': 7.19.0
-      '@datadog/js-core': 0.0.23
-
-  '@datadog/browser-rum-slim@7.19.0':
-    dependencies:
-      '@datadog/browser-core': 7.19.0
-      '@datadog/browser-rum-core': 7.19.0
-      '@datadog/js-core': 0.0.23
-
-  '@datadog/js-core@0.0.23': {}
 
   '@devframes/hub-ui-onboard@1.4.0':
     dependencies:
