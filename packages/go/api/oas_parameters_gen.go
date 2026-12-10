@@ -253,6 +253,12 @@ type GetApprovalParams struct {
 	ApprovalID ApprovalID
 }
 
+// GetApprovalSignInParams is parameters of getApprovalSignIn operation.
+type GetApprovalSignInParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
 // GetAuthAttemptParams is parameters of getAuthAttempt operation.
 type GetAuthAttemptParams struct {
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.

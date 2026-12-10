@@ -56,6 +56,11 @@ type Config struct {
 	// served.
 	Assertions AssertionGrants
 	IssuerKeys IssuerKeys
+	// ApprovalClientID is the approval page's client on every project's
+	// issuer (docs/design/api/agent-authority.md §4), which must sign the
+	// person in afresh: a request of it without max_age=0 or prompt=login
+	// is refused. Empty, no client is held to that.
+	ApprovalClientID string
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -94,6 +99,7 @@ type opServer struct {
 	issuerKeys      IssuerKeys
 	admission       Admission
 	publicBase      *url.URL
+	approvalClient  string
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -123,6 +129,7 @@ func New(cfg Config) *Handlers {
 		issuerKeys:      cfg.IssuerKeys,
 		admission:       cfg.Admission,
 		publicBase:      cfg.PublicBase,
+		approvalClient:  cfg.ApprovalClientID,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

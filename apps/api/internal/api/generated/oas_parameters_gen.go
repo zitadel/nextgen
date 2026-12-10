@@ -3110,6 +3110,87 @@ func decodeGetApprovalParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
+// GetApprovalSignInParams is parameters of getApprovalSignIn operation.
+type GetApprovalSignInParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
+func unpackGetApprovalSignInParams(packed middleware.Parameters) (params GetApprovalSignInParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "approval_id",
+			In:   "path",
+		}
+		params.ApprovalID = packed[key].(ApprovalID)
+	}
+	return params
+}
+
+func decodeGetApprovalSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params GetApprovalSignInParams, _ error) {
+	// Decode path: approval_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "approval_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotApprovalIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotApprovalIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ApprovalID = ApprovalID(paramsDotApprovalIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ApprovalID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "approval_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetAuthAttemptParams is parameters of getAuthAttempt operation.
 type GetAuthAttemptParams struct {
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.

@@ -50,7 +50,9 @@ type Handler struct {
 	approvalBase *url.URL
 	// approvalService serves the approval operations.
 	approvalService *service.ApprovalService
-	variableService service.VariableService
+	// approvalClientID is the approval page's client on every issuer.
+	approvalClientID string
+	variableService  service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
 	// a server without a platform project.

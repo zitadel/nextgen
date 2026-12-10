@@ -297,6 +297,10 @@ type GetApprovalRes interface {
 	getApprovalRes()
 }
 
+type GetApprovalSignInRes interface {
+	getApprovalSignInRes()
+}
+
 type GetAuthAttemptRes interface {
 	getAuthAttemptRes()
 }

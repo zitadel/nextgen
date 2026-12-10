@@ -87,7 +87,11 @@ action, its context, and optionally the resource:
 - `deny`: do not run it.
 - `ask`: show the person `approval.url`, and read the decision with
   `GET /decisions/{decision_id}` until it is `allowed`, `declined` or
-  `expired`.
+  `expired`. The URL is the approval page in Zitadel's console
+  (`<server>/console/approvals/{approval_id}`): an approver signs in there
+  afresh on the project's own sign-in, with a passkey or the company's
+  identity provider, and approves or declines. Nothing in the app has to
+  serve it; send people there.
 
 An answered decision (`allow`, `deny`, and an `ask` once it closes) carries
 `receipt`, a JWS signed with the project's keys: store it with what the API

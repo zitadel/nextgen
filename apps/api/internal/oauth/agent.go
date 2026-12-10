@@ -123,7 +123,9 @@ func (s opServer) sameApplication(ctx context.Context, c *client, subjectClientI
 	if err != nil {
 		return false, err
 	}
-	if own == "" {
+	// A token of the approval page is never the subject of an exchange
+	// (docs/design/api/agent-authority.md §4).
+	if own == "" || (s.approvalClient != "" && subjectClientID == s.approvalClient) {
 		return false, nil
 	}
 	if subjectClientID == c.id {

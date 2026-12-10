@@ -8453,6 +8453,38 @@
         }
       }
     },
+    "/approvals/{approval_id}/sign_in": {
+      "get": {
+        "operationId": "getApprovalSignIn",
+        "x-zitadel-surface": "runtime",
+        "summary": "Find where an approver signs in",
+        "description": "Returns the issuer and the client the approval page signs an approver in\nwith: the approval's project's issuer on the origin of its live\ndeployment, and the approval page's own client there.\n\nThe request needs no credential, because the approval page calls it\nbefore anyone has signed in. Holding the approval ID, which is opaque\nand unguessable, is the authorization. The response names the issuer\nand nothing about the approval itself; reading it takes a token from\nthat issuer (`getApproval`). An unknown approval, or a project with\nnothing deployed, is `404` with code `apv.not_found`.\n",
+        "tags": [
+          "Approvals"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/approval-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the approver signs in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/approval-sign-in"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getApprovalSignIn-error-response"
+          }
+        }
+      }
+    },
     "/decisions": {
       "post": {
         "operationId": "requestDecision",
@@ -23769,6 +23801,27 @@
             ]
           }
         ]
+      },
+      "approval-sign-in": {
+        "type": "object",
+        "description": "Where the approval page signs an approver in.",
+        "required": [
+          "issuer",
+          "client_id"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri",
+            "description": "The issuer of the approval's project the approver signs in at. Its\nmetadata is at `<issuer>/.well-known/oauth-authorization-server`.\n",
+            "example": "https://shop.example/__nextgen/oauth/proj_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The approval page's client on that issuer: public, with PKCE, asked no\nconsent, and signed in afresh every time (`max_age=0`).\n",
+            "example": "https://zitadel.example/console/approvals/client.json"
+          }
+        }
       },
       "request-decision-request": {
         "type": "object",
@@ -41598,6 +41651,59 @@
               },
               "tkn.revoked": {
                 "$ref": "#/components/examples/tkn-revoked"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getApprovalSignIn-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/apv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "apv.not_found": "#/components/schemas/apv-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "apv.not_found": {
+                "$ref": "#/components/examples/apv-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

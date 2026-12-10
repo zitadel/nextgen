@@ -77,6 +77,48 @@ func (s *ApprovalService) GetApproval(ctx context.Context, token, approvalID str
 	return &Approval{Decision: decision, Answers: answers}, nil
 }
 
+// ApprovalSignIn is where the approval page signs an approver in: the
+// approval's project and the origin of its live deployment, whose issuer of
+// the project the approver signs in at.
+type ApprovalSignIn struct {
+	ProjectID string
+	Origin    string
+}
+
+// SignIn finds where an approver of approvalID signs in. It needs no
+// credential: the approval ID is opaque and unguessable, and the answer says
+// nothing of the approval itself. A project with nothing deployed has no
+// issuer to sign in at, and is the same 404 as an unknown approval.
+func (s *ApprovalService) SignIn(ctx context.Context, approvalID string) (_ *ApprovalSignIn, err error) {
+	ctx, end := startSpan(ctx, "ApprovalService.SignIn")
+	defer end(&err)
+	if !domain.PrefixApproval.Matches(approvalID) {
+		return nil, domain.ErrApprovalNotFound()
+	}
+	stmts := s.db.Statements()
+	decision, err := stmts.GetDecisionByApproval(ctx, approvalID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrApprovalNotFound()
+	}
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	// Only an approval someone may still answer is signed in to, and the
+	// answer for any other says nothing about it.
+	lapse(decision, s.now())
+	if decision.ApprovalStatus != domain.ApprovalStatusPending {
+		return nil, domain.ErrApprovalNotFound()
+	}
+	deployment, err := newestPrimary(ctx, stmts, decision.ProjectID)
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	if deployment == nil || len(deployment.Targets) == 0 {
+		return nil, domain.ErrApprovalNotFound()
+	}
+	return &ApprovalSignIn{ProjectID: decision.ProjectID, Origin: deployment.Targets[0].Origin}, nil
+}
+
 // Answer records one person's approve or decline. Enough approvals grant
 // the approval and allow the decision for five minutes; one decline ends
 // it.

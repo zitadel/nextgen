@@ -114,6 +114,11 @@ type ClientDirectory struct {
 	// serves no CLI (ServeCLIClient).
 	cliClientID string
 	cliClient   domain.ApplicationClientDocument
+	// approvalClientID is the approval page's client on every project's
+	// issuer, which the directory answers from memory with approvalClient;
+	// empty, it serves none (ServeApprovalClient).
+	approvalClientID string
+	approvalClient   domain.ApplicationClientDocument
 	// platformFirstParty are the clients the platform project's issuer asks
 	// no consent, named by the deployment's configuration (ADR 094 §8).
 	platformFirstParty []string
@@ -135,6 +140,8 @@ func (d *ClientDirectory) WithPlatformFirstPartyClients(clientIDs []string) *Cli
 // document says. A client with a metadata document is never first-party.
 func (d *ClientDirectory) firstParty(projectID, clientID string, doc domain.ApplicationClientDocument) domain.ApplicationClientDocument {
 	switch {
+	case d.isApprovalClient(clientID):
+		doc.IsFirstParty = true
 	case domain.IsClientDocumentID(clientID):
 		doc.IsFirstParty = false
 	case projectID == domain.PlatformProjectID:
@@ -198,6 +205,33 @@ func (d *ClientDirectory) cliClientOf(ctx context.Context, projectID string) (do
 	return client, nil
 }
 
+// ServeApprovalClient makes the directory answer clientID on every
+// project's issuer with the approval page's client, which returns to
+// redirectURI (docs/design/api/agent-authority.md §4). It is answered from
+// memory, never fetched and never declared: clientID is a URL on the
+// server's own origin, which no project's login config can name as its own.
+func (d *ClientDirectory) ServeApprovalClient(clientID, redirectURI string) {
+	d.approvalClientID = clientID
+	d.approvalClient = domain.ApprovalClientDocument(clientID, redirectURI)
+}
+
+// isApprovalClient reports whether clientID is the approval page's, as
+// ServeApprovalClient set it: the exact string.
+func (d *ClientDirectory) isApprovalClient(clientID string) bool {
+	return d.approvalClientID != "" && clientID == d.approvalClientID
+}
+
+// approvalClientOf is a copy of the approval page's client, which every
+// project's issuer serves.
+func (d *ClientDirectory) approvalClientOf() domain.ApplicationClientDocument {
+	client := d.approvalClient
+	id := *client.ClientID
+	client.ClientID = &id
+	client.GrantTypes = slices.Clone(client.GrantTypes)
+	client.RedirectURIs = slices.Clone(client.RedirectURIs)
+	return client
+}
+
 // AdmitsClientDocuments reports whether the project's issuer serves clients
 // by their document, which its metadata says.
 func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error) {
@@ -213,6 +247,9 @@ func (d *ClientDirectory) AdmitsClientDocuments(ctx context.Context, projectID s
 func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, clientID string) (_ domain.ApplicationClientDocument, err error) {
 	if d.isCLIClient(clientID) {
 		return d.cliClientOf(ctx, projectID)
+	}
+	if d.isApprovalClient(clientID) {
+		return d.approvalClientOf(), nil
 	}
 	if !domain.IsClientDocumentID(clientID) {
 		doc, err := d.applications.Client(ctx, projectID, deploymentID, clientID)
@@ -239,7 +276,7 @@ func (d *ClientDirectory) Client(ctx context.Context, projectID, deploymentID, c
 // AuthenticateClient finds the client when secret is its secret. A client
 // with a document has none: it is public, and proves itself with PKCE.
 func (d *ClientDirectory) AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error) {
-	if !d.isCLIClient(clientID) && !domain.IsClientDocumentID(clientID) {
+	if !d.isCLIClient(clientID) && !d.isApprovalClient(clientID) && !domain.IsClientDocumentID(clientID) {
 		served, err := d.applications.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
 		if err != nil {
 			return nil, err
@@ -272,6 +309,15 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 			return nil, err
 		}
 		return &RequestClient{Name: document.Name, Public: true, DocumentHost: clientDocumentHost(clientID), Digest: digest}, nil
+	}
+	// The server vouches for its own approval page, which asks no consent.
+	if d.isApprovalClient(clientID) {
+		document := d.approvalClientOf()
+		digest, err := clientDigest(document.Name, document)
+		if err != nil {
+			return nil, err
+		}
+		return &RequestClient{Name: document.Name, FirstParty: true, Public: true, Digest: digest}, nil
 	}
 	if domain.IsClientDocumentID(clientID) {
 		document, err := d.document(ctx, projectID, deploymentID, clientID)
@@ -395,10 +441,10 @@ func (d *ClientDirectory) APIs(ctx context.Context, projectID, deploymentID stri
 }
 
 // ApplicationOf is the application the client belongs to, empty for a
-// client that presents a metadata document and for the CLI, which belong to
-// none.
+// client that presents a metadata document, for the CLI and for the
+// approval page, which belong to none.
 func (d *ClientDirectory) ApplicationOf(ctx context.Context, projectID, deploymentID, clientID string) (string, error) {
-	if d.isCLIClient(clientID) || domain.IsClientDocumentID(clientID) {
+	if d.isCLIClient(clientID) || d.isApprovalClient(clientID) || domain.IsClientDocumentID(clientID) {
 		return "", nil
 	}
 	served, err := d.applications.ServedClientOf(ctx, projectID, deploymentID, clientID)

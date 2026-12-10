@@ -1,11 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { trackEvent } from "@/addon/analytics";
 import { api } from "@/api/zitadel";
 import { FormError } from "@/components/form-error";
-import { StandaloneScreen } from "@/components/standalone-screen";
+import {
+  StandaloneCard,
+  StandaloneScreen,
+  StandaloneStatusCard,
+} from "@/components/standalone-screen";
 import { SECTION_HEADING } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { useSubmit } from "@/hooks/use-submit";
@@ -101,19 +105,19 @@ function InvitationCard({
 
   if (state.kind === "error") {
     return (
-      <StatusCard title="Invitation could not be loaded">
+      <StandaloneStatusCard title="Invitation could not be loaded">
         <FormError message={state.message} />
-      </StatusCard>
+      </StandaloneStatusCard>
     );
   }
 
   if (state.kind === "unavailable" || outcome === "gone") {
     return (
-      <StatusCard title="Invitation unavailable">
+      <StandaloneStatusCard title="Invitation unavailable">
         <p className={BODY}>
           This link is no longer valid. Ask a project admin for a new invitation.
         </p>
-      </StatusCard>
+      </StandaloneStatusCard>
     );
   }
 
@@ -121,26 +125,26 @@ function InvitationCard({
 
   if (outcome === "declined") {
     return (
-      <StatusCard title="Invitation declined">
+      <StandaloneStatusCard title="Invitation declined">
         <p className={BODY}>You haven&apos;t joined {invitation.project_name}.</p>
         <Button asChild className="w-full px-2.5">
           <Link to="/">Go home</Link>
         </Button>
-      </StatusCard>
+      </StandaloneStatusCard>
     );
   }
 
   const access = refusedFor ?? heldAccess(invitation);
   if (access) {
     return (
-      <StatusCard title="You already have access">
+      <StandaloneStatusCard title="You already have access">
         <p className={`${BODY} wrap-anywhere`}>
           {describeHeldAccess(access, invitation.project_name)}
         </p>
         <Button asChild className="w-full px-2.5">
           <Link to="/">Go home</Link>
         </Button>
-      </StatusCard>
+      </StandaloneStatusCard>
     );
   }
 
@@ -160,10 +164,6 @@ function InvitationCard({
 const BODY = "text-muted-foreground text-sm leading-5";
 const ACCEPT_FAILED = "Could not accept the invitation. Try again.";
 const DECLINE_FAILED = "Could not decline the invitation. Try again.";
-
-/** The card every state of the page is: a hairline box in the standalone column. */
-const CARD =
-  "border-foreground/10 bg-background flex w-full max-w-md flex-col rounded-md border p-6";
 
 /** Who is signed in, under the card, and the way to another account. */
 function SignedInAs({
@@ -195,15 +195,6 @@ function SignedInAs({
 }
 
 /** A finished state: the title over what it means and, where there is one, the way on. */
-function StatusCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className={`${CARD} gap-4`}>
-      <h1 className="text-foreground font-serif text-sm leading-5">{title}</h1>
-      {children}
-    </div>
-  );
-}
-
 function OpenInvitation({
   token,
   invitation,
@@ -292,7 +283,7 @@ function OpenInvitation({
   const inviter = inviterLabel(invitation);
 
   return (
-    <div className={`${CARD} gap-5`}>
+    <StandaloneCard gap="gap-5">
       <div className="flex flex-col gap-2">
         <h1 className={`${SECTION_HEADING} wrap-anywhere`}>
           You&apos;re invited to join {invitation.project_name}
@@ -322,6 +313,6 @@ function OpenInvitation({
           Decline invitation
         </Button>
       </div>
-    </div>
+    </StandaloneCard>
   );
 }
