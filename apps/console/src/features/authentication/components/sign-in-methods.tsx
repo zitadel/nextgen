@@ -38,9 +38,11 @@ export function IdentityLinks({
   return (
     <ul className="flex flex-col">
       {links.map((link) => {
-        const idp = byId.get(link.connection_id);
+        const idp = link.connection_id ? byId.get(link.connection_id) : undefined;
         // The connection list may be refused (`idp.read`); the id is still the
-        // honest name for it.
+        // honest name for it. A link an import made names the application it
+        // came from (`app:<slug>`) instead of a connection.
+        const label = link.connection_id ?? link.source ?? "";
         const linked = idp && linkIdps;
         const name = idp ? (
           <span className={cn("truncate text-sm font-medium", !linked && "text-foreground")}>
@@ -48,8 +50,8 @@ export function IdentityLinks({
           </span>
         ) : (
           <IdText
-            id={link.connection_id}
-            title={link.connection_id}
+            id={label}
+            title={label}
             className={`${MONO_VALUE} text-foreground`}
           />
         );
