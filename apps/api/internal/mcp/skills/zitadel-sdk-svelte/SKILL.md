@@ -17,15 +17,14 @@ Zitadel backend over a same-origin proxy path.
 
 ## When to use
 
-Use this skill for an **existing or custom** Svelte / SvelteKit / Vite app where
-you are adding the auth widgets by hand.
+Use this skill to wire Zitadel sign-in into a Svelte app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Svelte part.
 
-If the user is starting fresh, prefer the `zitadel` CLI instead — it scaffolds a
-working Svelte app and wires the dev proxy for you:
-
-```sh
-npx @zitadel/cli@latest setup --framework svelte --non-interactive --json
-```
+For a SvelteKit app, which signs users in on the server, use the
+`zitadel-sdk-sveltekit` skill instead.
 
 ## Install
 
@@ -46,6 +45,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
 
   const project = configureZitadel({
     projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
     proxyPath: '/__nextgen',
   });
 </script>
@@ -54,7 +54,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
 <ZitadelLogout {project} postSignOutUrl="/login" />
 ```
 
-- **Configure once** with `configureZitadel({ projectId, proxyPath })` and pass
+- **Configure once** with `configureZitadel({ projectId, publishableKey, proxyPath })` and pass
   the returned `project` to each component.
 - **Proxy / same-origin.** The widgets call `${proxyPath}/…` same-origin
   (default `/__nextgen`). For local development you can skip the proxy and point
@@ -84,6 +84,51 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   `useUser()` store (it takes no arguments). It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+const zitadelUrl = new URL(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -147,9 +192,8 @@ The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
-  must come from your hosting platform, and the CLI cannot scaffold those configs
-  yet (see ADR 036 and zitadel/nextgen#560). The CLI dev proxy covers local
-  development only.
+  must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).
+  The dev proxy under Integrate covers local development only.
 - **`proxyPath` must reach the backend.** A same-origin path needs a proxy in
   front of your app; without one, point `proxyPath` at the backend origin
   directly (dev only, cross-origin).

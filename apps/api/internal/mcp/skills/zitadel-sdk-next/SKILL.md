@@ -16,13 +16,11 @@ verification into an App Router app.
 
 ## When to use
 
-Use this when adding or customizing Zitadel auth in an **existing or custom**
-Next.js app, or when you need to understand how the pieces fit together.
-
-For a brand-new app, prefer the CLI: `npx @zitadel/cli@latest setup --framework next` scaffolds
-the whole integration (middleware, login page, env) and wires it for you. Reach
-for this skill when that scaffold already exists and you are editing it, or when
-the app is bespoke and you are integrating by hand.
+Use this skill to wire Zitadel sign-in into a Next.js app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Next.js part.
 
 ## Install
 
@@ -78,8 +76,9 @@ export function proxy(req: NextRequest) {
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
 ```
 
-When unsure which the installed Next.js uses, check the CLI's own output — its
-patcher emits `middleware.ts` for Next 15 and `proxy.ts` for Next 16+.
+When unsure which one the app runs, read the `next` version in its
+`package.json` (or `node_modules/next/package.json`): 16 and later take
+`proxy.ts`, 15 takes `middleware.ts`. Keep only one of the two files.
 
 **2. Read the session server-side** with `getAuth()` (it re-verifies the tunnelled
 token — the header alone is never trusted):

@@ -16,12 +16,13 @@ shared SPA config/handler types.
 
 ## When to use
 
-- **Fresh Qwik app → use the CLI instead.** `npx @zitadel/cli@latest setup --framework qwik`
-  scaffolds auth into a new or detected Qwik project end to end (it wires this
-  SDK, the dev proxy, and config). Reach for the `zitadel-cli` skill for that.
-  Note the CLI scaffolds against **Qwik 2**, which this package also targets.
-- **This skill is for an existing or custom Qwik app** where you are adding the
-  components by hand — or adjusting a wiring the CLI already produced.
+Use this skill to wire Zitadel sign-in into a Qwik app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Qwik part.
+
+This package targets **Qwik 2**.
 
 ## Install
 
@@ -44,6 +45,7 @@ import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik';
 export default component$(() => {
   const project = configureZitadel({
     projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
     proxyPath: '/__nextgen',
   });
 
@@ -81,6 +83,51 @@ export default component$(() => {
   session: it shares the read of `useSession`, loads the same way and never
   carries a token. The README has the result fields and the
   statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+const zitadelUrl = new URL(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -144,10 +191,10 @@ Confirm the current surface before wiring — do not rely on memory:
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not
   satisfy the peer range.
 - **Proxying is same-origin.** The widgets call `${proxyPath}/…` same-origin
-  (default `/__nextgen`). The CLI dev proxy covers local development. Per the
-  README, **production SPA deployment is not yet supported** — the same-origin
-  path must come from your hosting platform, and the CLI cannot scaffold those
-  configs yet.
+  (default `/__nextgen`). The dev proxy under Integrate covers local
+  development. Per the README, **production SPA deployment is not yet
+  supported** — the same-origin
+  path must come from your hosting platform.
 - **Local dev without the proxy.** You can point `proxyPath` straight at the
   backend cross-origin, e.g. `proxyPath: 'http://localhost:8080'` (the
   `zitadel start` local runtime default port).
