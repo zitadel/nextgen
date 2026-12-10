@@ -172,6 +172,8 @@ paths:
     $ref: endpoints/readyz/methods.yaml
   /users:
     $ref: endpoints/users/methods.yaml
+  /users/import:
+    $ref: endpoints/users/import/methods.yaml
   /users/query:
     $ref: endpoints/users/query/methods.yaml
   /users/{user_id}:

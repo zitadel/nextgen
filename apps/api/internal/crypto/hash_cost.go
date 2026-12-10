@@ -87,5 +87,11 @@ func encodedMemory(encoded string, limits HashLimitsConfig) int64 {
 		}
 		return scryptMemory(int64(p.LN), int64(p.R))
 	}
+	if h, err := parseFirebaseScrypt(encoded); !errors.Is(err, verifier.ErrNoMatch) {
+		if err != nil {
+			return limits.worstScryptMemory()
+		}
+		return scryptMemory(int64(h.memCost), int64(h.rounds))
+	}
 	return 0
 }

@@ -1182,14 +1182,16 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameMd5Salted,
 		crypto.HashNamePHPass,
 		crypto.HashNameDrupal7,
+		crypto.HashNameFirebaseScrypt,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
 	// protecting anything, too dear and reading one back is a denial of service.
-	// They apply to hashes arriving from an import and to a hashing method a
-	// project picks for itself (ADR 029 §Hashing) -- the deployment says what is
-	// acceptable, a project chooses inside it. An algorithm left at zero here
-	// accepts nothing, which is why every algorithm with a verifier a project
-	// may hash with carries a range. Each spans passwap's recommended
+	// Both bounds apply to a hashing method a project picks for itself (ADR 029
+	// §Hashing) -- the deployment says what is acceptable, a project chooses
+	// inside it. A stored or imported hash is held to the maximum only: the
+	// source already held a cheaper one, and its first sign-in rehashes it.
+	// An algorithm left at zero here accepts nothing, which is why every
+	// algorithm with a verifier a project may hash with carries a range. Each spans passwap's recommended
 	// parameters: bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15,
 	// pbkdf2 290k rounds, sha2 5k rounds.
 	v.SetDefault("password_hasher.limits", crypto.HashLimitsConfig{

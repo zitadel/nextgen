@@ -1,0 +1,37 @@
+title: ImportUser
+type: object
+additionalProperties: false
+required:
+  - id
+  - schema
+  - attributes
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: |
+      The source's own id for the user, such as the primary key of its users
+      table. The import is idempotent by it.
+    example: u_8812
+  schema:
+    type: string
+    minLength: 1
+    description: The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.
+    example: default
+  attributes:
+    type: object
+    additionalProperties: true
+    description: The user's schema-defined content, validated against `schema`. On an update they replace the user's attributes.
+  email_verified:
+    type: boolean
+    default: false
+    description: Whether the source verified the user's email.
+  password:
+    $ref: import-user-password.yaml
+  identity_links:
+    type: array
+    maxItems: 20
+    description: Identity provider accounts to link the user to.
+    items:
+      $ref: import-identity-link.yaml

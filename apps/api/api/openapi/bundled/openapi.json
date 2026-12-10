@@ -329,6 +329,94 @@
         }
       }
     },
+    "/users/import": {
+      "post": {
+        "operationId": "importUsers",
+        "x-zitadel-agent-note": "Read the zitadel-bring-users skill first: it says where each source keeps\nits users and hashes, and how to write encoded_hash. Re-sending the same\nusers is safe; each answer says created, updated, unchanged or failed.\n",
+        "summary": "Import users",
+        "description": "Imports up to 500 users from another system, with their password hashes, so they sign in with the password they already have.\n\n`source` is the slug of an application of the project, the one whose users\nthese are. Each user is linked to it by `id`, the source's own id for the\nuser, as an identity link with `source` `app:<slug>`. The import is\nidempotent by that link: a user already linked with the same `id` is\nupdated, its attributes replaced by the ones sent, and answers `updated`,\nor `unchanged` when nothing differs.\n\nEach user is written in a transaction of its own, so one user's failure\nleaves the others in place. The call answers `200` even when some users\nfailed; each entry of `users`, in the order sent, says what happened, and a\nfailed one carries the error's `code` and `message`. Fix the failed users\nand send them again.\n\n`password.encoded_hash` takes a hash in any format the server verifies:\nargon2, bcrypt, scrypt, pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7\nand Firebase's scrypt (`$firebase-scrypt$...`; the `zitadel-bring-users`\nskill says how to write one). A format the server does not verify fails the\nuser with `user.password_hash_unsupported`, and a hash it cannot read, or\nwhose cost is outside the deployment's limits, with\n`user.password_hash_invalid`. A hash is not held to the password policy;\nthe policy applies when the user next sets a password. On the user's first\nsign-in with it, the password is hashed again with the project's own\nmethod ([ADR 038](https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md)).\nAn update sets a password only for a user who has none: it never replaces\none.\n\n`identity_links` link the user to the project's identity providers, so\nthe user signs in through one at once; `idp_id` is an `id` that\n`queryIdps` (`POST /idps/query`) lists.\n\nEvery change is recorded as `createUser`, `updateUser` and\n`setUserPassword` record theirs, with `source` `import`\n(`user.created`, `user.updated`, `auth.factor.password.set`), and each new\nlink with `idp.identity_link.created`. No event holds a hash.\n\nWho may call it: a project secret, or an admin of the project. Updating a\nuser who already exists also passes the check `setUserPassword` makes for\nanother user's sign-in, and fails that user with\n`user.permission_denied` when it does not pass.\n",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/import-users-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What happened to each user, in the order they were sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/import-users-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid: no users or more than 500, or a `source` that\nnames no application of the project (`user.invalid`).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission to import users into this project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on the server. This was not your fault. The users answered before it are imported; send the call again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/importUsers-error-response"
+          }
+        }
+      }
+    },
     "/users/query": {
       "post": {
         "operationId": "queryUsers",
@@ -13173,6 +13261,413 @@
           }
         }
       },
+      "import-user-password": {
+        "title": "ImportUserPassword",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "encoded_hash"
+        ],
+        "properties": {
+          "encoded_hash": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The password hash as the source stored it, in a format the server\nverifies, such as `$2a$10$...` for bcrypt or `$argon2id$...`. Never a\nplain password.\n",
+            "example": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+          }
+        }
+      },
+      "import-identity-link": {
+        "title": "ImportIdentityLink",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idp_id",
+          "subject"
+        ],
+        "properties": {
+          "idp_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The `id` of an identity provider of the project, as `queryIdps` (`POST /idps/query`) lists it.",
+            "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The provider's identifier for the account, its `sub`.",
+            "example": "109384756201938475620"
+          }
+        }
+      },
+      "import-user": {
+        "title": "ImportUser",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "schema",
+          "attributes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The source's own id for the user, such as the primary key of its users\ntable. The import is idempotent by it.\n",
+            "example": "u_8812"
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The ID of the schema that defines `attributes`, as `listSchemas` (`GET /schemas`) lists it.",
+            "example": "default"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The user's schema-defined content, validated against `schema`. On an update they replace the user's attributes."
+          },
+          "email_verified": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the source verified the user's email."
+          },
+          "password": {
+            "$ref": "#/components/schemas/import-user-password"
+          },
+          "identity_links": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Identity provider accounts to link the user to.",
+            "items": {
+              "$ref": "#/components/schemas/import-identity-link"
+            }
+          }
+        }
+      },
+      "import-users-request": {
+        "title": "ImportUsersRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "users"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The slug of the application whose users these are. Each user is linked\nto it as `app:<slug>` with its `id`, the link an application's own\nsign-in uses too.\n",
+            "example": "shop"
+          },
+          "users": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/import-user"
+            }
+          }
+        }
+      },
+      "auth-approval_required": {
+        "description": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves.\n\nError code: auth.approval_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "auth.approval_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-not_found": {
+        "description": "The auth attempt was not found.\n\nError code: att.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-restart_required": {
+        "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.restart_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-last_owner": {
+        "description": "This user is the last active member of the team that owns a project. Add another member to that team, then try again.\n\nError code: proj.last_owner\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.last_owner"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-sso_state_invalid": {
+        "description": "The SSO state is not valid.\n\nError code: att.sso_state_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.sso_state_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-conflict": {
+        "description": "The user was modified concurrently, retry the request\n\nError code: user.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_empty": {
+        "description": "The password must not be empty.\n\nError code: user.password_empty\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_empty"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_hash_invalid": {
+        "description": "The password hash cannot be read or its cost is above the allowed maximum.\n\nError code: user.password_hash_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_hash_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_hash_unsupported": {
+        "description": "The password hash is in a format Zitadel does not verify.\n\nError code: user.password_hash_unsupported\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_hash_unsupported"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_hashing_busy": {
+        "description": "The server is hashing too many passwords right now. Try again in a moment.\n\nError code: user.password_hashing_busy\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_hashing_busy"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_policy_violation": {
+        "description": "The password does not meet the password policy.\n\nError code: user.password_policy_violation\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_policy_violation"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_too_long": {
+        "description": "The password is too long for the project's password hashing method.\n\nError code: user.password_too_long\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_too_long"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "import-user-result": {
+        "title": "ImportUserResult",
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The source's id for the user, as sent.",
+            "example": "u_8812"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The Zitadel user's ID. Absent when a new user failed.",
+            "example": "user_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "failed"
+            ],
+            "description": "What the import did with the user."
+          },
+          "code": {
+            "type": "string",
+            "description": "The error's code when `status` is `failed`, such as `user.password_hash_unsupported`.",
+            "example": "user.password_hash_unsupported"
+          },
+          "message": {
+            "type": "string",
+            "description": "What failed and how to fix it, when `status` is `failed`."
+          }
+        }
+      },
+      "import-users-response": {
+        "title": "ImportUsersResponse",
+        "type": "object",
+        "required": [
+          "users"
+        ],
+        "properties": {
+          "users": {
+            "type": "array",
+            "description": "One entry per user sent, in the same order.",
+            "items": {
+              "$ref": "#/components/schemas/import-user-result"
+            }
+          }
+        }
+      },
       "limit": {
         "type": "integer",
         "minimum": 1,
@@ -13349,26 +13844,6 @@
           }
         }
       },
-      "proj-last_owner": {
-        "description": "This user is the last active member of the team that owns a project. Add another member to that team, then try again.\n\nError code: proj.last_owner\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.last_owner"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "patch-user-request": {
         "title": "PatchUserRequest",
         "description": "A partial update, merged into the user's current state. At least one of\n`schema` and `attributes` must be present; an empty patch is rejected with\n`user.invalid`.\n\n`attributes` is merged key by key into the stored attributes: an omitted\nkey stays untouched, an object merges recursively, `null` deletes the\nattribute, and any other value replaces the stored one. The merged result\nis validated as a whole against the user's schema, so a patch that deletes\nor invalidates a required property is rejected with `req.invalid`.\n\n`schema` moves the user to another registered schema, which is how a user\nupgrades to a newer schema revision. The target must be a revision of the\nuser's current schema (the same `objectType`), newer or older; a schema of\nanother `objectType` is rejected with `user.invalid`. A schema stored\nwithout an `objectType` is a revision of nothing, so a user cannot move to\nor from one. The request must be self-contained: merged attributes are\nvalidated against the new schema before commit, and every uniqueness claim\nis recomputed under the new schema's annotations. Values removed by an\nearlier move are not restored by moving back.\n",
@@ -13393,33 +13868,12 @@
           }
         }
       },
-      "user-conflict": {
-        "description": "The user was modified concurrently, retry the request\n\nError code: user.conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "user-identity-link": {
         "title": "UserIdentityLink",
         "type": "object",
-        "description": "One provider account linked to the user.",
+        "description": "One account linked to the user: a provider account, with `connection_id`, or\nthe user's id in an application of the project, with `source`.\n",
         "required": [
           "id",
-          "connection_id",
           "created_at"
         ],
         "properties": {
@@ -13430,8 +13884,13 @@
           },
           "connection_id": {
             "type": "string",
-            "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.\n",
+            "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it. Absent\nfor an application's link.\n",
             "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "source": {
+            "type": "string",
+            "description": "`app:<application slug>` for a link by the application's own user id,\nwhich `importUsers` and an application's vouching write. Absent for a\nprovider account.\n",
+            "example": "app:shop"
           },
           "created_at": {
             "type": "string",
@@ -13611,26 +14070,6 @@
           }
         ]
       },
-      "att-not_found": {
-        "description": "The auth attempt was not found.\n\nError code: att.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "att.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "begin-user-passkey-registration-response": {
         "type": "object",
         "description": "The started registration ceremony.",
@@ -13730,86 +14169,6 @@
           }
         ]
       },
-      "user-password_empty": {
-        "description": "The password must not be empty.\n\nError code: user.password_empty\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_empty"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-password_hashing_busy": {
-        "description": "The server is hashing too many passwords right now. Try again in a moment.\n\nError code: user.password_hashing_busy\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_hashing_busy"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-password_policy_violation": {
-        "description": "The password does not meet the password policy.\n\nError code: user.password_policy_violation\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_policy_violation"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-password_too_long": {
-        "description": "The password is too long for the project's password hashing method.\n\nError code: user.password_too_long\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_too_long"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "finish-user-passkey-registration-response": {
         "type": "object",
         "description": "The registered passkey.",
@@ -13871,26 +14230,6 @@
             "description": "The new password for the user."
           }
         }
-      },
-      "auth-approval_required": {
-        "description": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves.\n\nError code: auth.approval_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "auth.approval_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "proj-not_found": {
         "description": "Project not found\n\nError code: proj.not_found\n",
@@ -16771,26 +17110,6 @@
               "code": {
                 "type": "string",
                 "const": "flow.rate_limited"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "flow-restart_required": {
-        "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flow.restart_required"
               }
             },
             "required": [
@@ -26209,6 +26528,13 @@
           },
           "factor_id": {
             "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "import"
+            ],
+            "description": "`import` when `importUsers` (`POST /users/import`) set the password from\nan encoded hash. Absent otherwise. The hash is never included.\n"
           }
         }
       },
@@ -27570,15 +27896,18 @@
       "idp-identity-link-created-payload": {
         "title": "IdpIdentityLinkCreatedPayload",
         "type": "object",
-        "description": "Payload for `idp.identity_link.created`, sent when a sign-in through an\nidentity provider (IdP) creates a user and links the provider account to it.\nThe link ID is the event's `entity_id`. The provider's subject and claims, the\nprofile data it sends about the account, are never included.\n",
+        "description": "Payload for `idp.identity_link.created`, sent when a sign-in through an\nidentity provider (IdP) creates a user and links the provider account to it,\nor when `importUsers` (`POST /users/import`) links a user to a provider or to\nthe application's own id. The link ID is the event's `entity_id`. The\nprovider's subject and claims, and the application's id for the user, are\nnever included.\n",
         "required": [
-          "connection_id",
           "user_id"
         ],
         "properties": {
           "connection_id": {
             "type": "string",
-            "description": "The IdP connection the account signed in through."
+            "description": "The IdP connection the account signs in through. Absent for an application's link."
+          },
+          "source": {
+            "type": "string",
+            "description": "`app:<application slug>` for a link by the application's own user id.\nAbsent for a provider's link.\n"
           },
           "user_id": {
             "type": "string",
@@ -29006,6 +29335,13 @@
           "lifecycle_owner_team_id": {
             "type": "string",
             "description": "The team that owns the user's lifecycle, set when the user was created\nwith `lifecycle_owner_team_id`. Absent for a self-owned user.\n"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "import"
+            ],
+            "description": "`import` when `importUsers` (`POST /users/import`) created the user.\nAbsent otherwise.\n"
           }
         }
       },
@@ -29116,6 +29452,13 @@
           "attributes": {
             "type": "object",
             "additionalProperties": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "import"
+            ],
+            "description": "`import` when `importUsers` (`POST /users/import`) updated the user.\nAbsent otherwise.\n"
           }
         }
       },
@@ -29957,39 +30300,11 @@
           "message": "the user management API requires the project secret"
         }
       },
-      "proj-last_owner": {
-        "summary": "proj.last_owner",
+      "auth-approval_required": {
+        "summary": "auth.approval_required",
         "value": {
-          "code": "proj.last_owner",
-          "message": "This user is the last active member of the team that owns a project. Add another member to that team, then try again."
-        }
-      },
-      "user-conflict": {
-        "summary": "user.conflict",
-        "value": {
-          "code": "user.conflict",
-          "message": "the user was modified concurrently, retry the request"
-        }
-      },
-      "att-already_handed_off": {
-        "summary": "att.already_handed_off",
-        "value": {
-          "code": "att.already_handed_off",
-          "message": "The auth attempt was already handed off. No new handoff can be created and the previous token will only be returned if the same Idempotency-Key header is provided."
-        }
-      },
-      "att-invalid_request": {
-        "summary": "att.invalid_request",
-        "value": {
-          "code": "att.invalid_request",
-          "message": "invalid request"
-        }
-      },
-      "att-invalid_state": {
-        "summary": "att.invalid_state",
-        "value": {
-          "code": "att.invalid_state",
-          "message": "The auth attempt is in an invalid state for the intended change."
+          "code": "auth.approval_required",
+          "message": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves."
         }
       },
       "att-not_found": {
@@ -29999,25 +30314,32 @@
           "message": "The auth attempt was not found."
         }
       },
-      "att-invalid_proof": {
-        "summary": "att.invalid_proof",
+      "flow-restart_required": {
+        "summary": "flow.restart_required",
         "value": {
-          "code": "att.invalid_proof",
-          "message": "The proof or request is invalid."
+          "code": "flow.restart_required",
+          "message": "the flow must be restarted"
         }
       },
-      "att-proof_rejected": {
-        "summary": "att.proof_rejected",
+      "proj-last_owner": {
+        "summary": "proj.last_owner",
         "value": {
-          "code": "att.proof_rejected",
-          "message": "The proof was rejected."
+          "code": "proj.last_owner",
+          "message": "This user is the last active member of the team that owns a project. Add another member to that team, then try again."
         }
       },
-      "att-stale_challenge": {
-        "summary": "att.stale_challenge",
+      "att-sso_state_invalid": {
+        "summary": "att.sso_state_invalid",
         "value": {
-          "code": "att.stale_challenge",
-          "message": "The challenge is stale or was re-issued."
+          "code": "att.sso_state_invalid",
+          "message": "The SSO state is not valid."
+        }
+      },
+      "user-conflict": {
+        "summary": "user.conflict",
+        "value": {
+          "code": "user.conflict",
+          "message": "the user was modified concurrently, retry the request"
         }
       },
       "user-password_empty": {
@@ -30025,6 +30347,20 @@
         "value": {
           "code": "user.password_empty",
           "message": "The password must not be empty."
+        }
+      },
+      "user-password_hash_invalid": {
+        "summary": "user.password_hash_invalid",
+        "value": {
+          "code": "user.password_hash_invalid",
+          "message": "The password hash cannot be read or its cost is above the allowed maximum."
+        }
+      },
+      "user-password_hash_unsupported": {
+        "summary": "user.password_hash_unsupported",
+        "value": {
+          "code": "user.password_hash_unsupported",
+          "message": "The password hash is in a format Zitadel does not verify."
         }
       },
       "user-password_hashing_busy": {
@@ -30048,11 +30384,46 @@
           "message": "The password is too long for the project's password hashing method."
         }
       },
-      "auth-approval_required": {
-        "summary": "auth.approval_required",
+      "att-already_handed_off": {
+        "summary": "att.already_handed_off",
         "value": {
-          "code": "auth.approval_required",
-          "message": "This operation lets someone in or locks someone out, so a person must approve it. When the details name an approval_url, have them open it and send the same request again once it is approved; otherwise a person makes this call signed in themselves."
+          "code": "att.already_handed_off",
+          "message": "The auth attempt was already handed off. No new handoff can be created and the previous token will only be returned if the same Idempotency-Key header is provided."
+        }
+      },
+      "att-invalid_request": {
+        "summary": "att.invalid_request",
+        "value": {
+          "code": "att.invalid_request",
+          "message": "invalid request"
+        }
+      },
+      "att-invalid_state": {
+        "summary": "att.invalid_state",
+        "value": {
+          "code": "att.invalid_state",
+          "message": "The auth attempt is in an invalid state for the intended change."
+        }
+      },
+      "att-invalid_proof": {
+        "summary": "att.invalid_proof",
+        "value": {
+          "code": "att.invalid_proof",
+          "message": "The proof or request is invalid."
+        }
+      },
+      "att-proof_rejected": {
+        "summary": "att.proof_rejected",
+        "value": {
+          "code": "att.proof_rejected",
+          "message": "The proof was rejected."
+        }
+      },
+      "att-stale_challenge": {
+        "summary": "att.stale_challenge",
+        "value": {
+          "code": "att.stale_challenge",
+          "message": "The challenge is stale or was re-issued."
         }
       },
       "proj-not_found": {
@@ -30340,13 +30711,6 @@
         "value": {
           "code": "flow.rate_limited",
           "message": "signup request limit reached; retry after one minute"
-        }
-      },
-      "flow-restart_required": {
-        "summary": "flow.restart_required",
-        "value": {
-          "code": "flow.restart_required",
-          "message": "the flow must be restarted"
         }
       },
       "flow-sso_user_schema_mismatch": {
@@ -31469,6 +31833,185 @@
           }
         }
       },
+      "importUsers-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-approval_required"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-restart_required"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/att-sso_state_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                },
+                {
+                  "$ref": "#/components/schemas/user-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.approval_required": "#/components/schemas/auth-approval_required",
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.restart_required": "#/components/schemas/flow-restart_required",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "att.sso_state_invalid": "#/components/schemas/att-sso_state_invalid",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.already_exists": "#/components/schemas/user-already_exists",
+                  "user.conflict": "#/components/schemas/user-conflict",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long",
+                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.approval_required": {
+                "$ref": "#/components/examples/auth-approval_required"
+              },
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.restart_required": {
+                "$ref": "#/components/examples/flow-restart_required"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "att.sso_state_invalid": {
+                "$ref": "#/components/examples/att-sso_state_invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
+              },
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              },
+              "user.permission_denied": {
+                "$ref": "#/components/examples/user-permission_denied"
+              }
+            }
+          }
+        }
+      },
       "queryUsers-error-response": {
         "description": "Error response",
         "content": {
@@ -32221,6 +32764,12 @@
                   "$ref": "#/components/schemas/user-password_empty"
                 },
                 {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 },
                 {
@@ -32252,6 +32801,8 @@
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long",
@@ -32307,6 +32858,12 @@
               },
               "user.password_empty": {
                 "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
               },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"
@@ -32462,6 +33019,12 @@
                   "$ref": "#/components/schemas/user-password_empty"
                 },
                 {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 },
                 {
@@ -32496,6 +33059,8 @@
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long",
@@ -32560,6 +33125,12 @@
               },
               "user.password_empty": {
                 "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
               },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"
@@ -34245,6 +34816,12 @@
                   "$ref": "#/components/schemas/user-password_empty"
                 },
                 {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 },
                 {
@@ -34305,6 +34882,8 @@
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long"
@@ -34455,6 +35034,12 @@
               },
               "user.password_empty": {
                 "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
               },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"
@@ -34629,6 +35214,12 @@
                   "$ref": "#/components/schemas/user-password_empty"
                 },
                 {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 },
                 {
@@ -34692,6 +35283,8 @@
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long"
@@ -34851,6 +35444,12 @@
               },
               "user.password_empty": {
                 "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
               },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"
@@ -35201,6 +35800,12 @@
                   "$ref": "#/components/schemas/user-password_empty"
                 },
                 {
+                  "$ref": "#/components/schemas/user-password_hash_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hash_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 },
                 {
@@ -35230,6 +35835,8 @@
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_hash_invalid": "#/components/schemas/user-password_hash_invalid",
+                  "user.password_hash_unsupported": "#/components/schemas/user-password_hash_unsupported",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long"
@@ -35287,6 +35894,12 @@
               },
               "user.password_empty": {
                 "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_hash_invalid": {
+                "$ref": "#/components/examples/user-password_hash_invalid"
+              },
+              "user.password_hash_unsupported": {
+                "$ref": "#/components/examples/user-password_hash_unsupported"
               },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"

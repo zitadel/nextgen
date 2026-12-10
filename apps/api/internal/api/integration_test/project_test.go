@@ -547,8 +547,8 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 	})
 
 	// The deployment's limits are the bar a project chooses inside. This
-	// harness bounds bcrypt to 10..16, so cost 4 is refused, and it registers
-	// no scrypt verifier, so scrypt is refused whatever it costs.
+	// harness bounds bcrypt to 10..16, so cost 4 is refused, and scrypt to
+	// ln 12..16, so ln 20 is refused.
 	t.Run("refuses a method the deployment would not take back", func(t *testing.T) {
 		invalid := domain.ErrProjectPasswordHashInvalid()
 		for name, policy := range map[string]api.PasswordHashPolicy{
@@ -556,9 +556,9 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 				Algorithm: api.PasswordHashPolicyAlgorithmBcrypt,
 				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(4)},
 			},
-			"algorithm with no verifier": {
+			"cost above the limit": {
 				Algorithm: api.PasswordHashPolicyAlgorithmScrypt,
-				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(15)},
+				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(20)},
 			},
 			"parameters of another algorithm": {
 				Algorithm: api.PasswordHashPolicyAlgorithmArgon2id,
