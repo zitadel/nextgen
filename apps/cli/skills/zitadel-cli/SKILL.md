@@ -1311,10 +1311,13 @@ passing dry run does not promise the release is accepted.
 
 `deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
 release declares those applications, and `POST /applications` may not write
-one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
-it checks the shape only, not the two rules that follow. Each client sets its
-`client_id`, and each confidential client names its secret as
-`"secret": "${{ NAME }}"`, never the value (`contract/application`). Two files
+one (`app.declared`). A client is `"type": "confidential"` or
+`"type": "public"`; a public client, such as a single-page or native app,
+holds no secret and must send a PKCE challenge (`S256`).
+`.zitadel/meta/application.json` is the file's schema; it checks the shape
+only, not the three rules that follow. Each client sets its `client_id`, each
+confidential client names its secret as `"secret": "${{ NAME }}"`, never the
+value, and a public client names no `secret` (`contract/application`). Two files
 with one `slug` (`application/duplicate-slug`), two clients with one
 `client_id` (`application/duplicate-client-id`), and a secret variable that
 another client or a connection's `client_id` or `client_secret` names
@@ -1329,8 +1332,9 @@ Only the server, once the build is submitted, refuses these, as
 
 - a slug an application registered through `POST /applications` holds
   (`app.registered`): pick another slug;
-- a changed `client_id` on a client a release deployed
-  (`app.field_immutable`): a client keeps its `client_id`;
+- a changed `client_id` or `type` on a client a release deployed
+  (`app.field_immutable`): a client keeps both, so add a client with a new
+  slug instead;
 - a `client_id` another client of the project holds or once held
   (`app.client_id_taken`). Renaming an application's slug declares a new
   application, so keeping its old `client_id`s is refused too: rename the

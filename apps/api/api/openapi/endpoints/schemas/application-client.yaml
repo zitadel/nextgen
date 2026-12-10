@@ -62,8 +62,8 @@ properties:
       authorization request, and at the token endpoint it sends its
       `client_id` alone (`none`). Its refresh tokens rotate on every use.
 
-      A revision may not change the type of a client registered through
-      `POST /applications`; add a client with a new slug instead.
+      A revision may not change a client's type; add a client with a new
+      slug instead.
   grant_types:
     type: array
     minItems: 1
@@ -92,10 +92,12 @@ properties:
       Where the authorization endpoint may send the user back. Required with
       `authorization_code`; omit it otherwise, an empty list is refused. Each
       is an `https` URL, or an `http` URL on a loopback host for local
-      development: `localhost`, a name under `.localhost`, or a loopback IP
-      such as `127.0.0.1` or `[::1]`. A URI is written as the client will
-      send it, with a lowercase host and no fragment, since it is matched
-      exactly; a loopback URI matches on any port (RFC 8252 §7.3).
+      development. For a confidential client that is `localhost`, a name
+      under `.localhost`, or a loopback IP such as `127.0.0.1` or `[::1]`;
+      for a public client, `localhost` or a loopback IP. A URI is written as
+      the client will send it, with a lowercase host and no fragment, since
+      it is matched exactly, port included. A public client's loopback URI
+      is the exception: it matches on any port (RFC 8252 §7.3).
     examples:
       - - https://shop.example.com/callback
   secret:

@@ -58,8 +58,9 @@ post:
         first request's status, the application at its newest revision, and
         a new secret for each confidential client the first request
         created. The secrets those clients held before stop working,
-        including the ones the first response returned. A retry that replaces a secret fires the
-        `application.client_secret.rotated` webhook.
+        including the ones the first response returned. A retry that
+        replaces a secret fires the `application.client_secret.rotated`
+        webhook.
 
         Two bodies are the same when they hold the same JSON. Whitespace, the
         order of keys and the escaping of strings do not count. A field that

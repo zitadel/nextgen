@@ -7875,7 +7875,7 @@
           },
           {
             "$ref": "#/components/parameters/idempotency-key",
-            "description": "Optional. Send a key to retry the call safely, for example after its\nresponse was lost. A key is kept per project for 24 hours from the\nfirst request. A retry does not extend this time.\n\nA retry with the same key and body writes no revision. It returns the\nfirst request's status, the application at its newest revision, and\na new secret for each confidential client the first request\ncreated. The secrets those clients held before stop working,\nincluding the ones the first response returned. A retry that replaces a secret fires the\n`application.client_secret.rotated` webhook.\n\nTwo bodies are the same when they hold the same JSON. Whitespace, the\norder of keys and the escaping of strings do not count. A field that\nis left out and the same field sent with its default value make two\ndifferent bodies.\n\nThe same key with another body is refused with\n`app.idempotency_key_reused`. After 24 hours, the same key is handled\nlike a new key. An empty key is handled like no key. Without a key,\nevery call creates a revision.\n"
+            "description": "Optional. Send a key to retry the call safely, for example after its\nresponse was lost. A key is kept per project for 24 hours from the\nfirst request. A retry does not extend this time.\n\nA retry with the same key and body writes no revision. It returns the\nfirst request's status, the application at its newest revision, and\na new secret for each confidential client the first request\ncreated. The secrets those clients held before stop working,\nincluding the ones the first response returned. A retry that\nreplaces a secret fires the `application.client_secret.rotated`\nwebhook.\n\nTwo bodies are the same when they hold the same JSON. Whitespace, the\norder of keys and the escaping of strings do not count. A field that\nis left out and the same field sent with its default value make two\ndifferent bodies.\n\nThe same key with another body is refused with\n`app.idempotency_key_reused`. After 24 hours, the same key is handled\nlike a new key. An empty key is handled like no key. Without a key,\nevery call creates a revision.\n"
           }
         ],
         "requestBody": {
@@ -22762,7 +22762,7 @@
               "confidential",
               "public"
             ],
-            "description": "A `confidential` client runs where a secret can be kept, such as a web\napp's backend, and authenticates with one at the token endpoint.\n\nA `public` client runs where a secret cannot be kept, such as a\nsingle-page app in the browser or a native app on the user's device.\nIt holds no secret: it sends a PKCE challenge (`S256`) with every\nauthorization request, and at the token endpoint it sends its\n`client_id` alone (`none`). Its refresh tokens rotate on every use.\n\nA revision may not change the type of a client registered through\n`POST /applications`; add a client with a new slug instead.\n"
+            "description": "A `confidential` client runs where a secret can be kept, such as a web\napp's backend, and authenticates with one at the token endpoint.\n\nA `public` client runs where a secret cannot be kept, such as a\nsingle-page app in the browser or a native app on the user's device.\nIt holds no secret: it sends a PKCE challenge (`S256`) with every\nauthorization request, and at the token endpoint it sends its\n`client_id` alone (`none`). Its refresh tokens rotate on every use.\n\nA revision may not change a client's type; add a client with a new\nslug instead.\n"
           },
           "grant_types": {
             "type": "array",
@@ -22787,7 +22787,7 @@
               "minLength": 1,
               "maxLength": 2048
             },
-            "description": "Where the authorization endpoint may send the user back. Required with\n`authorization_code`; omit it otherwise, an empty list is refused. Each\nis an `https` URL, or an `http` URL on a loopback host for local\ndevelopment: `localhost`, a name under `.localhost`, or a loopback IP\nsuch as `127.0.0.1` or `[::1]`. A URI is written as the client will\nsend it, with a lowercase host and no fragment, since it is matched\nexactly; a loopback URI matches on any port (RFC 8252 §7.3).\n",
+            "description": "Where the authorization endpoint may send the user back. Required with\n`authorization_code`; omit it otherwise, an empty list is refused. Each\nis an `https` URL, or an `http` URL on a loopback host for local\ndevelopment. For a confidential client that is `localhost`, a name\nunder `.localhost`, or a loopback IP such as `127.0.0.1` or `[::1]`;\nfor a public client, `localhost` or a loopback IP. A URI is written as\nthe client will send it, with a lowercase host and no fragment, since\nit is matched exactly, port included. A public client's loopback URI\nis the exception: it matches on any port (RFC 8252 §7.3).\n",
             "examples": [
               [
                 "https://shop.example.com/callback"
@@ -22909,7 +22909,7 @@
         ]
       },
       "app-field_immutable": {
-        "description": "Application: a revision may not change a client's client_id or type, or remove a client\n\nError code: app.field_immutable\n",
+        "description": "Application: a revision may not change a client's client_id or type, and a revision of a registered application may not remove a client\n\nError code: app.field_immutable\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -23106,7 +23106,7 @@
         }
       },
       "create-application-response": {
-        "description": "An application as `publishApplication` (`POST /applications`) wrote it, with\nits document as `definition` and the secrets of the clients it created.\n",
+        "description": "An application as `publishApplication` (`POST /applications`) wrote it, with\nits document as `definition` and the secrets of the confidential clients it\ncreated.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/application-response"
@@ -26462,7 +26462,7 @@
           },
           "client_ids": {
             "type": "array",
-            "description": "The `client_id` of each client the write created. A registered\napplication's new client got a new secret; a declared one's names the\nvariable holding its secret. For `application.client_secret.rotated`,\nthe clients whose secrets were replaced.\n",
+            "description": "The `client_id` of each client the write created. A registered\napplication's new confidential client got a new secret; a declared\none's names the variable holding its secret. A public client holds no\nsecret. For `application.client_secret.rotated`, the clients whose\nsecrets were replaced.\n",
             "items": {
               "type": "string"
             }
@@ -31221,7 +31221,7 @@
         "summary": "app.field_immutable",
         "value": {
           "code": "app.field_immutable",
-          "message": "application: a revision may not change a client's client_id or type, or remove a client"
+          "message": "application: a revision may not change a client's client_id or type, and a revision of a registered application may not remove a client"
         }
       },
       "app-idempotency_key_reused": {

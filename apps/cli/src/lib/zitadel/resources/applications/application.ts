@@ -21,8 +21,9 @@ export class Application extends ConfigDocument<ApplicationValue> {
   /**
    * The contract an application is held to: the document `POST /applications`
    * takes, as a release declares it, with every client's `client_id` and
-   * every confidential client's `secret` set. Those two are read from the body
-   * as written, so they are reported beside the rest of a client's refusals.
+   * every confidential client's `secret` set, and no public client's `secret`.
+   * Those three are read from the body as written, so they are reported beside
+   * the rest of a client's refusals.
    */
   static readonly CONTRACT: DocumentContract<typeof applicationConfigSchema> = {
     kind: "application",

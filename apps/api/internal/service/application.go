@@ -17,8 +17,10 @@ import (
 
 type CreateApplicationOutput struct {
 	Application *domain.Application
-	// Secrets holds the plaintext secret of each client this write created,
-	// in document order. Storage keeps only the hash.
+	// Secrets holds the plaintext secret of each confidential client this
+	// write created, in document order. A public client holds no secret and
+	// is left out, so match a secret to its client by Slug or ClientID, not
+	// by index. Storage keeps only the hash.
 	Secrets []ApplicationClientSecret
 	Created bool
 }
@@ -126,13 +128,14 @@ func NewApplicationService(v2Pool *DB, schemas BuiltinSchemaProvider, generator 
 
 // CreateOrReviseRegistered stores document as a new registered application when its
 // slug is new in the project, and as a new revision of the existing
-// registered application otherwise. Each client the write adds gets a secret,
-// returned once in the output. An application a release declares has the
+// registered application otherwise. Each confidential client the write adds
+// gets a secret, returned once in the output; a public client gets none. An application a release declares has the
 // release as its one writer, so its slug is refused.
 //
 // A non-empty idempotencyKey is kept for [domain.ApplicationIdempotencyKeyTTL].
 // A retry with the same key and document writes no revision: it replaces the
-// secrets of the clients the first request created and returns the new ones.
+// secrets of the confidential clients the first request created and returns
+// the new ones.
 // The same key with another document is app.idempotency_key_reused.
 func (s *applicationService) CreateOrReviseRegistered(ctx context.Context, projectID string, document []byte, idempotencyKey string) (_ *CreateApplicationOutput, err error) {
 	ctx, end := startSpan(ctx, "ApplicationService.CreateOrReviseRegistered")
@@ -202,8 +205,8 @@ func (s *applicationService) liveIdempotencyKey(ctx context.Context, key *domain
 }
 
 // replayIdempotencyKey answers a retry of the request that stored the record:
-// it replaces the secrets of the clients that request created and returns the
-// application at its newest revision.
+// it replaces the secrets of the confidential clients that request created and
+// returns the application at its newest revision.
 func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *domain.ApplicationIdempotencyKey) (*CreateApplicationOutput, error) {
 	var (
 		current      *domain.Application
@@ -474,10 +477,10 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 }
 
 // storeClientSecrets stores the hash of plain[i] as the secret of clients[i]
-// and returns the rows it stored, with the created_at storage set. An empty
-// plain[i] is a public client's, which holds no secret, and stores nothing.
-// It runs after the write that gave the clients their ids, in the same
-// transaction.
+// and returns the rows it stored, in order and with the created_at storage
+// set. An empty plain[i] is a public client's, which holds no secret, so it
+// stores nothing and has no row there. It runs after the write that gave the
+// clients their ids, in the same transaction.
 //
 // It is the one writer of client secrets (TestClientSecretWriters), so a
 // client holds one secret plus those rotations kept, the rows
@@ -591,8 +594,9 @@ func clientSecrets(clients []*domain.ApplicationClient, plain []string) []Applic
 // declaredWriteRefusals is everything that refuses a release declaring next,
 // read on stmts inside the build's transaction and before any write, so every
 // refusal lands in the build's failures: a slug the API registered, a changed
-// client_id, a client_id another client of the project holds or once held,
-// and a secret variable another client of the project names or once named.
+// client_id or type, a client_id another client of the project holds or once
+// held, and a secret variable another client of the project names or once
+// named.
 // The error is a failed read.
 func (s *applicationService) declaredWriteRefusals(ctx context.Context, stmts AllStatements, projectID string, next domain.ApplicationDocument) ([]error, error) {
 	var (

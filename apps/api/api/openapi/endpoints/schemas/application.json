@@ -88,7 +88,7 @@
             "confidential",
             "public"
           ],
-          "description": "A `confidential` client runs where a secret can be kept, such as a web\napp's backend, and authenticates with one at the token endpoint.\n\nA `public` client runs where a secret cannot be kept, such as a\nsingle-page app in the browser or a native app on the user's device.\nIt holds no secret: it sends a PKCE challenge (`S256`) with every\nauthorization request, and at the token endpoint it sends its\n`client_id` alone (`none`). Its refresh tokens rotate on every use.\n\nA revision may not change the type of a client registered through\n`POST /applications`; add a client with a new slug instead.\n"
+          "description": "A `confidential` client runs where a secret can be kept, such as a web\napp's backend, and authenticates with one at the token endpoint.\n\nA `public` client runs where a secret cannot be kept, such as a\nsingle-page app in the browser or a native app on the user's device.\nIt holds no secret: it sends a PKCE challenge (`S256`) with every\nauthorization request, and at the token endpoint it sends its\n`client_id` alone (`none`). Its refresh tokens rotate on every use.\n\nA revision may not change a client's type; add a client with a new\nslug instead.\n"
         },
         "grant_types": {
           "type": "array",
@@ -113,7 +113,7 @@
             "minLength": 1,
             "maxLength": 2048
           },
-          "description": "Where the authorization endpoint may send the user back. Required with\n`authorization_code`; omit it otherwise, an empty list is refused. Each\nis an `https` URL, or an `http` URL on a loopback host for local\ndevelopment: `localhost`, a name under `.localhost`, or a loopback IP\nsuch as `127.0.0.1` or `[::1]`. A URI is written as the client will\nsend it, with a lowercase host and no fragment, since it is matched\nexactly; a loopback URI matches on any port (RFC 8252 §7.3).\n",
+          "description": "Where the authorization endpoint may send the user back. Required with\n`authorization_code`; omit it otherwise, an empty list is refused. Each\nis an `https` URL, or an `http` URL on a loopback host for local\ndevelopment. For a confidential client that is `localhost`, a name\nunder `.localhost`, or a loopback IP such as `127.0.0.1` or `[::1]`;\nfor a public client, `localhost` or a loopback IP. A URI is written as\nthe client will send it, with a lowercase host and no fragment, since\nit is matched exactly, port included. A public client's loopback URI\nis the exception: it matches on any port (RFC 8252 §7.3).\n",
           "examples": [
             [
               "https://shop.example.com/callback"

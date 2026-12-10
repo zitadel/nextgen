@@ -1707,8 +1707,7 @@ type ApplicationClient struct {
 	// authorization request, and at the token endpoint it sends its `client_id` alone (`none`). Its
 	// refresh tokens rotate on every use.
 	//
-	// A revision may not change the type of a client registered through `POST /applications`; add a client
-	// with a new slug instead.
+	// A revision may not change a client's type; add a client with a new slug instead.
 	Type ApplicationClientType `json:"type"`
 	// The grant types the client may use, named as in RFC 7591. `authorization_code` signs a user in and
 	// needs `redirect_uris`. `refresh_token` lets the client renew its access tokens without a new
@@ -1717,9 +1716,11 @@ type ApplicationClient struct {
 	GrantTypes []ApplicationClientGrantTypesItem `json:"grant_types"`
 	// Where the authorization endpoint may send the user back. Required with `authorization_code`; omit it
 	// otherwise, an empty list is refused. Each is an `https` URL, or an `http` URL on a loopback host for
-	// local development: `localhost`, a name under `.localhost`, or a loopback IP such as `127.0.0.1` or
-	// `[::1]`. A URI is written as the client will send it, with a lowercase host and no fragment, since
-	// it is matched exactly; a loopback URI matches on any port (RFC 8252 §7.3).
+	// local development. For a confidential client that is `localhost`, a name under `.localhost`, or a
+	// loopback IP such as `127.0.0.1` or `[::1]`; for a public client, `localhost` or a loopback IP. A URI
+	// is written as the client will send it, with a lowercase host and no fragment, since it is matched
+	// exactly, port included. A public client's loopback URI is the exception: it matches on any port (RFC
+	// 8252 §7.3).
 	RedirectUris []string `json:"redirect_uris"`
 	// A reference to the project variable holding the client's secret, never the secret itself, for a
 	// confidential client declared in a release. Required there. A variable stays the client's that first
@@ -2393,8 +2394,7 @@ func (s *ApplicationClientSecretRotatedEventDelegationType) UnmarshalText(data [
 // authorization request, and at the token endpoint it sends its `client_id` alone (`none`). Its
 // refresh tokens rotate on every use.
 //
-// A revision may not change the type of a client registered through `POST /applications`; add a client
-// with a new slug instead.
+// A revision may not change a client's type; add a client with a new slug instead.
 type ApplicationClientType string
 
 const (
@@ -2977,9 +2977,9 @@ func (s *ApplicationFilterField) UnmarshalText(data []byte) error {
 type ApplicationPayload struct {
 	Slug OptString `json:"slug"`
 	Name OptString `json:"name"`
-	// The `client_id` of each client the write created. A registered application's new client got a new
-	// secret; a declared one's names the variable holding its secret. For
-	// `application.client_secret.rotated`, the clients whose secrets were replaced.
+	// The `client_id` of each client the write created. A registered application's new confidential client
+	// got a new secret; a declared one's names the variable holding its secret. A public client holds no
+	// secret. For `application.client_secret.rotated`, the clients whose secrets were replaced.
 	ClientIds []string `json:"client_ids"`
 	// The revision the write appended. For `application.client_secret.rotated`, the newest revision, which
 	// the rotation did not change.
