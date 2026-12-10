@@ -224,10 +224,44 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 	return config
 }
 
+func fromAPIAuthenticationConfig(in api.AuthenticationConfig) map[string]any {
+	config := make(map[string]any, 1)
+	if v, ok := in.MfaEnabled.Get(); ok {
+		config["mfa_enabled"] = v
+	}
+	return config
+}
+
+func fromAPIFactorEnrollmentConfig(in api.FactorEnrollmentConfig) map[string]any {
+	config := make(map[string]any, 2)
+	if v, ok := in.FirstEnrollment.Get(); ok {
+		config["first_enrollment"] = string(v)
+	}
+	if v, ok := in.FactorEnrollmentLinkSeconds.Get(); ok {
+		config["factor_enrollment_link_seconds"] = int64(v)
+	}
+	return config
+}
+
 // toAPIPolicy types a stored revision by its policy name. A stored name
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 	switch entity.Name {
+	case string(api.AuthenticationPolicyNameAuthentication):
+		var config api.AuthenticationConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewAuthenticationPolicyPolicy(api.AuthenticationPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Policy:     api.AuthenticationPolicyNameAuthentication,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
 	case string(api.ClientAdmissionPolicyNameClientAdmission):
 		var config api.ClientAdmitConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
@@ -238,6 +272,21 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 			RevisionID: api.PolicyRevisionID(entity.RevisionID),
 			ProjectID:  api.ProjectID(entity.ProjectID),
 			Policy:     api.ClientAdmissionPolicyNameClientAdmission,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
+	case string(api.FactorEnrollmentPolicyNameFactorEnrollment):
+		var config api.FactorEnrollmentConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewFactorEnrollmentPolicyPolicy(api.FactorEnrollmentPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Policy:     api.FactorEnrollmentPolicyNameFactorEnrollment,
 			Config:     config,
 			CreatedAt:  entity.CreatedAt,
 			UpdatedAt:  entity.UpdatedAt,

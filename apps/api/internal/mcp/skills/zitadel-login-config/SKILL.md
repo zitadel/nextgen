@@ -80,6 +80,10 @@ optional and `{}` switching every rule off:
   by default). Zitadel's own sign-up protection applies either way.
 - `client_admission`: `document_hosts`, the hosts whose client metadata
   documents may sign in through OAuth unregistered.
+- `authentication`: `mfa_enabled`, a session proves two factor types.
+- `factor_enrollment`: `first_enrollment` (`none`) and
+  `factor_enrollment_link_seconds`, how long an enrollment link holds.
+  Zitadel takes both policies but does not evaluate them yet.
 
 **Identity provider** (`idps`): `slug`, `protocol: "oidc"`,
 `display_name`, `template` (a logo hint such as `google`), `oidc` with
