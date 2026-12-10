@@ -210,7 +210,9 @@ function setup(auth: Authentication, csrf: boolean): string[] {
       : auth === "person"
         ? ["    token: process.env.ZITADEL_ACCESS_TOKEN!, // a token issued for the person"]
         : auth === "approver"
-          ? ["    token: process.env.ZITADEL_ACCESS_TOKEN!, // the project issued it to the approver"]
+          ? [
+              "    token: process.env.ZITADEL_ACCESS_TOKEN!, // the project issued it to the approver",
+            ]
           : []),
     "  }),",
     ");",

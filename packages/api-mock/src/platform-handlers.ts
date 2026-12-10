@@ -4095,6 +4095,14 @@ export function setupPlatformHandlers() {
           status: 400,
         });
       }
+      const relation = body.data.relation;
+      if (relation === "approver") {
+        // The mock holds no APIs, so it cannot name who approves for one.
+        return HttpResponse.json(
+          errorBody("not_implemented", "This feature is not implemented yet."),
+          { status: 501 },
+        );
+      }
       const byIdentifier = body.data.user?.identifier !== undefined;
       const { user: userRef, team: teamRef } = body.data;
       const users = [...store.users.values()].filter((candidate) => {
@@ -4145,7 +4153,7 @@ export function setupPlatformHandlers() {
       const grant: GrantRecord = {
         id: `asgn_${shortId()}`,
         projectId: query.data.project_id,
-        relation: body.data.relation,
+        relation,
         createdAt: nowIso(),
         expiresAt: body.data.expires_at ?? null,
         principal,

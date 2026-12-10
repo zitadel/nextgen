@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -39,10 +40,8 @@ func (f fakeApproverRelation) IsApprover(_ context.Context, projectID, api, user
 	if projectID != "proj_shop" || api != shopAPI {
 		return false, nil
 	}
-	for _, u := range f {
-		if u == userID {
-			return true, nil
-		}
+	if slices.Contains(f, userID) {
+		return true, nil
 	}
 	return false, nil
 }
