@@ -98,6 +98,10 @@
       "description": "Decisions answer an API that asks whether its caller may run a risky\naction: allow, deny, or ask a person first. The API declares its\nactions and their rules in the application document; these operations\nask, read a decision, and report how the action ended.\n"
     },
     {
+      "name": "Approvals",
+      "description": "Approvals are how people let an action through that a rule asks about.\nThe approval page on Zitadel signs an approver in through the project's\nissuer and calls these operations; an approver reads exactly what is\nasked, then approves or declines it once.\n"
+    },
+    {
       "name": "Destinations",
       "description": "Destinations send a project's events to your own systems, as signed\nwebhooks or over OTLP/HTTP. These operations create, list, read and\ndelete them; reading one says where its delivery stands.\n"
     },
@@ -8114,7 +8118,7 @@
         "operationId": "queryGrants",
         "x-zitadel-read-only": true,
         "summary": "Query grants",
-        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role, or make them an approver for an API. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
         ],
@@ -8337,6 +8341,114 @@
           },
           "default": {
             "$ref": "#/components/responses/deleteGrant-error-response"
+          }
+        }
+      }
+    },
+    "/approvals/{approval_id}": {
+      "get": {
+        "operationId": "getApproval",
+        "x-zitadel-surface": "runtime",
+        "summary": "Read an approval",
+        "description": "Returns an approval with exactly what it asks: the action, its context,\nthe caller chain, the rule, and the answers so far.\n\nOnly a user of the approval's project who holds `approver` on the API may\nread it, and never the user the decision acts for or a person in the\nchain that acts. Anyone else gets `403` with code `apv.forbidden`.\n",
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "projectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/approval-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getApproval-error-response"
+          }
+        }
+      }
+    },
+    "/approvals/{approval_id}/approve": {
+      "post": {
+        "operationId": "approve",
+        "x-zitadel-surface": "runtime",
+        "summary": "Approve an action",
+        "description": "Approves the action. Once `required` people approve, the approval is `granted` and its decision `allowed` for 5 minutes, so the API may act once.\n\nEach person answers once. They must hold `approver` on the API, must\nnot be the user the decision acts for or anyone in the chain that acts\n(`403`, `apv.forbidden`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "projectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/approval-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approval after the answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/approve-error-response"
+          }
+        }
+      }
+    },
+    "/approvals/{approval_id}/decline": {
+      "post": {
+        "operationId": "decline",
+        "x-zitadel-surface": "runtime",
+        "summary": "Decline an action",
+        "description": "Declines the action. One decline ends the approval: it is `declined` and its decision too.\n\nEach person answers once. They must hold `approver` on the API, must\nnot be the user the decision acts for or anyone in the chain that acts\n(`403`, `apv.forbidden`), and must have signed in with a passkey with\nuser verification or through the company's identity provider in the\nlast five minutes (`401`, `apv.step_up_required`). An approval that is\nno longer pending, or a second answer, is `409` (`apv.conflict`).\n",
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "projectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/approval-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approval after the answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/decline-error-response"
           }
         }
       }
@@ -10670,6 +10782,35 @@
         }
       }
     },
+    "authz.approval.answered": {
+      "post": {
+        "operationId": "authzApprovalAnswered",
+        "summary": "authz.approval.answered",
+        "description": "A person approved or declined an action that waits for approval. The\n`entity_id` is the approval; the payload names the person and how they\nconfirmed it was them.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-approval-answered-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "authz.approval.closed": {
       "post": {
         "operationId": "authzApprovalClosed",
@@ -12476,6 +12617,12 @@
         "type": "http",
         "scheme": "basic",
         "description": "HTTP Basic authentication as one of an API's clients: the client's\n`client_id` as the user name and its client secret as the password, as at\nthe token endpoint. The client must be listed in the API's `clients` in the\napplication document. A wrong or unknown client answers `401` with code\n`dec.client_unauthorized`.\n"
+      },
+      "projectBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An access token that the approval's project issued to the person who\nanswers, the way the approval page signs them in through the project's\nown issuer. Each answer checks that the person signed in with a passkey\nwith user verification, or through the company's identity provider, in the\nlast five minutes.\n"
       }
     },
     "schemas": {
@@ -22943,7 +23090,7 @@
       },
       "create-grant-request": {
         "title": "CreateGrantRequest",
-        "description": "Gives a user or a team a role on the project. Send exactly one of `user` or\n`team`. Shared fields are `relation` and optional `expires_at`. Sending both\nlocators or neither is `grant.invalid`.\n",
+        "description": "Gives a user or a team a role on the project, or makes them an approver for\none of the project's APIs. Send exactly one of `user` or `team`. Shared\nfields are `relation` and optional `expires_at`; `api` is required with\n`approver` and refused otherwise. Sending both locators or neither is\n`grant.invalid`.\n",
         "type": "object",
         "required": [
           "relation"
@@ -22954,9 +23101,15 @@
             "enum": [
               "viewer",
               "editor",
-              "admin"
+              "admin",
+              "approver"
             ],
-            "description": "The role on the project (`object_type` `project`). `team` (owning-team) is not allowed."
+            "description": "`viewer`, `editor` and `admin` are roles on the project (`object_type`\n`project`). `approver` answers approvals for the API named in `api`\n(`object_type` `api`). `team` (owning-team) is not allowed.\n"
+          },
+          "api": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The identifier of the API for relation `approver`, as an application's\n`apis` declare it: an https URL (or http on a loopback host) with no\nquery or fragment, in canonical form.\nThe approver is one of the project's own users or teams, not a platform\nprincipal.\n"
           },
           "expires_at": {
             "type": "string",
@@ -22964,11 +23117,11 @@
             "description": "Optional expiry. Must be in the future when set. Expiry stops\nauthorization but does not free the binding: delete the grant\nbefore creating the same principal and relation again.\n"
           },
           "user": {
-            "description": "The user to give the role. Send exactly one of `user_id` or `identifier`.\nThe user must exist in the platform project when a platform project is\nconfigured. Mutually exclusive with `team`.\n",
+            "description": "The user to give the role. Send exactly one of `user_id` or `identifier`.\nThe user must exist in the platform project when a platform project is\nconfigured, and in the project itself for `approver`. Mutually\nexclusive with `team`.\n",
             "$ref": "#/components/schemas/user-locator"
           },
           "team": {
-            "description": "The team to give the role. Send exactly one of `team_id` or `name`.\nThe team must exist in the platform project when a platform project is\nconfigured. Mutually exclusive with `user`.\n",
+            "description": "The team to give the role. Send exactly one of `team_id` or `name`.\nThe team must exist in the platform project when a platform project is\nconfigured, and in the project itself for `approver`. Mutually\nexclusive with `user`.\n",
             "$ref": "#/components/schemas/team-locator"
           }
         }
@@ -23149,7 +23302,7 @@
       },
       "grant": {
         "title": "Grant",
-        "description": "A collaboration grant: it gives a user or a team a role on a project.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
+        "description": "A collaboration grant: it gives a user or a team a role on a project, or\nmakes them an approver for one of the project's APIs.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
         "type": "object",
         "required": [
           "id",
@@ -23170,18 +23323,24 @@
           "object_type": {
             "type": "string",
             "enum": [
-              "project"
+              "project",
+              "api"
             ],
-            "description": "The type of object the role applies to. Always `project` for this API."
+            "description": "The type of object the grant applies to: `project` for a role on the\nproject, `api` for an approver.\n"
           },
           "relation": {
             "type": "string",
             "enum": [
               "viewer",
               "editor",
-              "admin"
+              "admin",
+              "approver"
             ],
-            "description": "The role on the project."
+            "description": "The role on the project, or `approver` on the API in `api`."
+          },
+          "api": {
+            "type": "string",
+            "description": "The identifier of the API an approver grant names. Present only on one."
           },
           "created_at": {
             "type": "string",
@@ -23228,7 +23387,7 @@
       },
       "grant-filter-field": {
         "type": "string",
-        "description": "Field to filter grants by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `relation`: `viewer`, `editor`, or `admin`\n- `expires_at`: RFC3339 timestamp (null when the grant does not expire)\n",
+        "description": "Field to filter grants by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `relation`: `viewer`, `editor`, `admin`, or `approver`\n- `expires_at`: RFC3339 timestamp (null when the grant does not expire)\n",
         "enum": [
           "created_at",
           "user_id",
@@ -23331,6 +23490,266 @@
           }
         }
       },
+      "approval-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision\nthat asks.\n",
+        "example": "apv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "apv-forbidden": {
+        "description": "Approval: you may not answer this approval\n\nError code: apv.forbidden\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.forbidden"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "apv-not_found": {
+        "description": "Approval: not found\n\nError code: apv.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "apv-unauthorized": {
+        "description": "Approval: sign in to the project to answer\n\nError code: apv.unauthorized\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "decision-caller": {
+        "type": "object",
+        "description": "Who the decision was asked for, as Zitadel verified it from the token.",
+        "required": [
+          "client_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "The user acted for; absent for an agent acting as itself.",
+            "example": "user_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Who acts.",
+            "example": "client_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "act": {
+            "type": "object",
+            "description": "The token's `act` claim, nested as issued; absent when nobody acts for the user.",
+            "additionalProperties": true
+          },
+          "delegation_id": {
+            "type": "string",
+            "description": "The delegation the caller acts under.",
+            "example": "dlg_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          }
+        }
+      },
+      "approval-answer": {
+        "type": "object",
+        "description": "One person's answer to an approval.",
+        "required": [
+          "approver_id",
+          "answer",
+          "method",
+          "answered_at"
+        ],
+        "properties": {
+          "approver_id": {
+            "type": "string",
+            "description": "The user who answered.",
+            "example": "user_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "passkey",
+              "sso"
+            ],
+            "description": "How the person confirmed it was them right before answering."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "approval": {
+        "type": "object",
+        "description": "An approval and the decision it belongs to: exactly what was asked, for\nwhom, and by which rule. An approver approves this and nothing else.\n",
+        "required": [
+          "approval_id",
+          "decision_id",
+          "status",
+          "api",
+          "action",
+          "context",
+          "caller",
+          "required",
+          "given",
+          "answers",
+          "expires_at"
+        ],
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "description": "The approval ID (`apv_<opaque>`).",
+            "example": "apv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "decision_id": {
+            "type": "string",
+            "description": "The decision that waits for this approval.",
+            "example": "dec_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "granted",
+              "declined",
+              "expired"
+            ],
+            "description": "`pending` until enough people approve (`granted`), one declines\n(`declined`), or it runs out (`expired`).\n"
+          },
+          "api": {
+            "type": "string",
+            "description": "The API's identifier.",
+            "example": "https://shop.example/mcp"
+          },
+          "action": {
+            "type": "string",
+            "description": "The action that waits.",
+            "example": "refund.create"
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that asked.",
+            "example": "medium"
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The context the API sent, with only the keys the action declares."
+          },
+          "resource": {
+            "type": "string",
+            "description": "The resource the action is on, as the API named it."
+          },
+          "caller": {
+            "$ref": "#/components/schemas/decision-caller"
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many people must approve."
+          },
+          "given": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many have approved so far."
+          },
+          "answers": {
+            "type": "array",
+            "description": "Every answer so far, first first.",
+            "items": {
+              "$ref": "#/components/schemas/approval-answer"
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a pending approval runs out."
+          }
+        }
+      },
+      "apv-conflict": {
+        "description": "Approval: this approval cannot take the answer\n\nError code: apv.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "apv-step_up_required": {
+        "description": "Approval: sign in again with a passkey or your company's identity provider, then answer within five minutes\n\nError code: apv.step_up_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.step_up_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "request-decision-request": {
         "type": "object",
         "description": "What the API asks: the caller's token as the API received it, the action\nand its context.\n",
@@ -23378,6 +23797,26 @@
           }
         }
       },
+      "app-client_secret_invalid": {
+        "description": "Application: the client secret is invalid\n\nError code: app.client_secret_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_secret_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "dec-client_unauthorized": {
         "description": "Decision: authenticate as one of the API's clients with HTTP Basic\n\nError code: dec.client_unauthorized\n",
         "allOf": [
@@ -23390,6 +23829,26 @@
               "code": {
                 "type": "string",
                 "const": "dec.client_unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dec-invalid": {
+        "description": "Decision: the request does not fit the API or the action\n\nError code: dec.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.invalid"
               }
             },
             "required": [
@@ -23424,35 +23883,6 @@
         "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
         "description": "The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision`\n(`POST /decisions`) returns.\n",
         "example": "dec_01JD3B7K2M9P4R6T8V0X2Z4C6E"
-      },
-      "decision-caller": {
-        "type": "object",
-        "description": "Who the decision was asked for, as Zitadel verified it from the token.",
-        "required": [
-          "client_id"
-        ],
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "description": "The user acted for; absent for an agent acting as itself.",
-            "example": "user_01JD3B7K2M9P4R6T8V0X2Z4C6E"
-          },
-          "client_id": {
-            "type": "string",
-            "description": "Who acts.",
-            "example": "client_01JD3B7K2M9P4R6T8V0X2Z4C6E"
-          },
-          "act": {
-            "type": "object",
-            "description": "The token's `act` claim, nested as issued; absent when nobody acts for the user.",
-            "additionalProperties": true
-          },
-          "delegation_id": {
-            "type": "string",
-            "description": "The delegation the caller acts under.",
-            "example": "dlg_01JD3B7K2M9P4R6T8V0X2Z4C6E"
-          }
-        }
       },
       "decision-approval": {
         "type": "object",
@@ -23596,6 +24026,26 @@
             }
           }
         }
+      },
+      "dec-conflict": {
+        "description": "Decision: an outcome is accepted once, for an allowed decision\n\nError code: dec.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "dst-already_exists": {
         "description": "A destination with this name already exists in the project\n\nError code: dst.already_exists\n",
@@ -25969,6 +26419,67 @@
           }
         ]
       },
+      "authz-approval-answered-payload": {
+        "title": "AuthzApprovalAnsweredPayload",
+        "type": "object",
+        "description": "Payload for `authz.approval.answered`: one person's answer to an approval.\nThe approval ID is the event's `entity_id`, the decision ID its\n`correlation_id`.\n",
+        "required": [
+          "decision_id",
+          "answer",
+          "approver_id",
+          "method"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "description": "The decision that waits for this approval."
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline"
+            ]
+          },
+          "approver_id": {
+            "type": "string",
+            "description": "The user who answered."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "passkey",
+              "sso"
+            ],
+            "description": "How the person confirmed it was them right before answering."
+          }
+        }
+      },
+      "authz-approval-answered-event": {
+        "title": "AuthzApprovalAnsweredEvent",
+        "description": "An event of type authz.approval.answered, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.approval.answered"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-approval-answered-payload"
+              }
+            }
+          }
+        ]
+      },
       "authz-approval-closed-payload": {
         "title": "AuthzApprovalClosedPayload",
         "type": "object",
@@ -26281,6 +26792,10 @@
           },
           "relation": {
             "type": "string"
+          },
+          "api": {
+            "type": "string",
+            "description": "The identifier of the API an approver grant names. Present only when\n`relation` is `approver`.\n"
           }
         }
       },
@@ -28592,6 +29107,9 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-approval-answered-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-approval-closed-event"
           },
           {
@@ -28790,6 +29308,7 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.approval.answered": "#/components/schemas/authz-approval-answered-event",
             "authz.approval.closed": "#/components/schemas/authz-approval-closed-event",
             "authz.decision.allowed": "#/components/schemas/authz-decision-allowed-event",
             "authz.decision.asked": "#/components/schemas/authz-decision-asked-event",
@@ -30312,11 +30831,60 @@
           "message": "claim the project before granting access to it"
         }
       },
+      "apv-forbidden": {
+        "summary": "apv.forbidden",
+        "value": {
+          "code": "apv.forbidden",
+          "message": "approval: you may not answer this approval"
+        }
+      },
+      "apv-not_found": {
+        "summary": "apv.not_found",
+        "value": {
+          "code": "apv.not_found",
+          "message": "approval: not found"
+        }
+      },
+      "apv-unauthorized": {
+        "summary": "apv.unauthorized",
+        "value": {
+          "code": "apv.unauthorized",
+          "message": "approval: sign in to the project to answer"
+        }
+      },
+      "apv-conflict": {
+        "summary": "apv.conflict",
+        "value": {
+          "code": "apv.conflict",
+          "message": "approval: this approval cannot take the answer"
+        }
+      },
+      "apv-step_up_required": {
+        "summary": "apv.step_up_required",
+        "value": {
+          "code": "apv.step_up_required",
+          "message": "approval: sign in again with a passkey or your company's identity provider, then answer within five minutes"
+        }
+      },
+      "app-client_secret_invalid": {
+        "summary": "app.client_secret_invalid",
+        "value": {
+          "code": "app.client_secret_invalid",
+          "message": "application: the client secret is invalid"
+        }
+      },
       "dec-client_unauthorized": {
         "summary": "dec.client_unauthorized",
         "value": {
           "code": "dec.client_unauthorized",
           "message": "decision: authenticate as one of the API's clients with HTTP Basic"
+        }
+      },
+      "dec-invalid": {
+        "summary": "dec.invalid",
+        "value": {
+          "code": "dec.invalid",
+          "message": "decision: the request does not fit the API or the action"
         }
       },
       "dec-token_invalid": {
@@ -30331,6 +30899,13 @@
         "value": {
           "code": "dec.not_found",
           "message": "decision: not found"
+        }
+      },
+      "dec-conflict": {
+        "summary": "dec.conflict",
+        "value": {
+          "code": "dec.conflict",
+          "message": "decision: an outcome is accepted once, for an allowed decision"
         }
       },
       "dst-already_exists": {
@@ -40582,20 +41157,103 @@
           }
         }
       },
-      "requestDecision-error-response": {
+      "getApproval-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/apv-forbidden"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-unauthorized"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                  "$ref": "#/components/schemas/internal"
                 },
                 {
-                  "$ref": "#/components/schemas/dec-token_invalid"
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "apv.forbidden": "#/components/schemas/apv-forbidden",
+                  "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.unauthorized": "#/components/schemas/apv-unauthorized",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "apv.forbidden": {
+                "$ref": "#/components/examples/apv-forbidden"
+              },
+              "apv.not_found": {
+                "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.unauthorized": {
+                "$ref": "#/components/examples/apv-unauthorized"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "approve-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/apv-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-forbidden"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-step_up_required"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
@@ -40616,9 +41274,12 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "apv.conflict": "#/components/schemas/apv-conflict",
+                  "apv.forbidden": "#/components/schemas/apv-forbidden",
+                  "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.step_up_required": "#/components/schemas/apv-step_up_required",
+                  "apv.unauthorized": "#/components/schemas/apv-unauthorized",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
-                  "dec.token_invalid": "#/components/schemas/dec-token_invalid",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -40628,14 +41289,23 @@
               }
             },
             "examples": {
+              "apv.conflict": {
+                "$ref": "#/components/examples/apv-conflict"
+              },
+              "apv.forbidden": {
+                "$ref": "#/components/examples/apv-forbidden"
+              },
+              "apv.not_found": {
+                "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.step_up_required": {
+                "$ref": "#/components/examples/apv-step_up_required"
+              },
+              "apv.unauthorized": {
+                "$ref": "#/components/examples/apv-unauthorized"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
-              },
-              "dec.client_unauthorized": {
-                "$ref": "#/components/examples/dec-client_unauthorized"
-              },
-              "dec.token_invalid": {
-                "$ref": "#/components/examples/dec-token_invalid"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -40645,6 +41315,238 @@
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "decline-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/apv-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-forbidden"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-step_up_required"
+                },
+                {
+                  "$ref": "#/components/schemas/apv-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "apv.conflict": "#/components/schemas/apv-conflict",
+                  "apv.forbidden": "#/components/schemas/apv-forbidden",
+                  "apv.not_found": "#/components/schemas/apv-not_found",
+                  "apv.step_up_required": "#/components/schemas/apv-step_up_required",
+                  "apv.unauthorized": "#/components/schemas/apv-unauthorized",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "apv.conflict": {
+                "$ref": "#/components/examples/apv-conflict"
+              },
+              "apv.forbidden": {
+                "$ref": "#/components/examples/apv-forbidden"
+              },
+              "apv.not_found": {
+                "$ref": "#/components/examples/apv-not_found"
+              },
+              "apv.step_up_required": {
+                "$ref": "#/components/examples/apv-step_up_required"
+              },
+              "apv.unauthorized": {
+                "$ref": "#/components/examples/apv-unauthorized"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "requestDecision-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-token_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.invalid": "#/components/schemas/dec-invalid",
+                  "dec.token_invalid": "#/components/schemas/dec-token_invalid",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.invalid": {
+                "$ref": "#/components/examples/dec-invalid"
+              },
+              "dec.token_invalid": {
+                "$ref": "#/components/examples/dec-token_invalid"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -40663,6 +41565,18 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -40672,10 +41586,22 @@
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -40687,17 +41613,37 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
@@ -40707,11 +41653,23 @@
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -40730,22 +41688,52 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
                   "$ref": "#/components/schemas/dec-client_unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/dec-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -40757,35 +41745,75 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.conflict": "#/components/schemas/dec-conflict",
+                  "dec.invalid": "#/components/schemas/dec-invalid",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
               "dec.client_unauthorized": {
                 "$ref": "#/components/examples/dec-client_unauthorized"
               },
+              "dec.conflict": {
+                "$ref": "#/components/examples/dec-conflict"
+              },
+              "dec.invalid": {
+                "$ref": "#/components/examples/dec-invalid"
+              },
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -42946,6 +43974,16 @@
           "type": "string"
         },
         "example": "asgn_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "approval-id": {
+        "name": "approval_id",
+        "in": "path",
+        "required": true,
+        "description": "The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision\nthat asks.\n",
+        "schema": {
+          "$ref": "#/components/schemas/approval-id"
+        },
+        "example": "apv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "decision-id": {
         "name": "decision_id",

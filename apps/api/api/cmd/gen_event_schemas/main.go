@@ -131,12 +131,13 @@ var payloadByEventType = map[string]string{
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
 
-	"authz.decision.allowed": "authz-decision-payload.yaml",
-	"authz.decision.denied":  "authz-decision-payload.yaml",
-	"authz.decision.asked":   "authz-decision-payload.yaml",
-	"authz.approval.closed":  "authz-approval-closed-payload.yaml",
-	"authz.outcome.reported": "authz-outcome-reported-payload.yaml",
-	"authz.outcome.unknown":  "authz-outcome-unknown-payload.yaml",
+	"authz.decision.allowed":  "authz-decision-payload.yaml",
+	"authz.decision.denied":   "authz-decision-payload.yaml",
+	"authz.decision.asked":    "authz-decision-payload.yaml",
+	"authz.approval.answered": "authz-approval-answered-payload.yaml",
+	"authz.approval.closed":   "authz-approval-closed-payload.yaml",
+	"authz.outcome.reported":  "authz-outcome-reported-payload.yaml",
+	"authz.outcome.unknown":   "authz-outcome-unknown-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -336,6 +337,8 @@ var webhookByEventType = map[string]webhookDoc{
 		"ended. The payload's `reason` says which."},
 	"authz.decision.asked": {description: "An API asked whether an action may run and a rule wants people to " +
 		"approve it first. The payload names the approval and how many approvals it needs."},
+	"authz.approval.answered": {description: "A person approved or declined an action that waits for approval. " +
+		"The `entity_id` is the approval; the payload names the person and how they confirmed it was them."},
 	"authz.approval.closed": {description: "An approval ended: granted once enough people approved, declined, " +
 		"or expired unanswered."},
 	"authz.outcome.reported": {description: "The API reported what happened to an allowed action: it " +

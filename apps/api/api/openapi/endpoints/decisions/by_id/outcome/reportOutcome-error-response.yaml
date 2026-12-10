@@ -4,38 +4,78 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../components/schemas/errors/app-api_not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/app-client_not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/app-client_secret_invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/app-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../../components/schemas/errors/dec-client_unauthorized.yaml'
+        - $ref: '../../../../components/schemas/errors/dec-conflict.yaml'
+        - $ref: '../../../../components/schemas/errors/dec-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/dec-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/var-decryption_failed.yaml'
         - $ref: '../../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-not_deployed.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.api_not_found: '../../../../components/schemas/errors/app-api_not_found.yaml'
+          app.client_not_found: '../../../../components/schemas/errors/app-client_not_found.yaml'
+          app.client_secret_invalid: '../../../../components/schemas/errors/app-client_secret_invalid.yaml'
+          app.not_found: '../../../../components/schemas/errors/app-not_found.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
           dec.client_unauthorized: '../../../../components/schemas/errors/dec-client_unauthorized.yaml'
+          dec.conflict: '../../../../components/schemas/errors/dec-conflict.yaml'
+          dec.invalid: '../../../../components/schemas/errors/dec-invalid.yaml'
           dec.not_found: '../../../../components/schemas/errors/dec-not_found.yaml'
+          dep.not_found: '../../../../components/schemas/errors/dep-not_found.yaml'
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
+          var.decryption_failed: '../../../../components/schemas/errors/var-decryption_failed.yaml'
           internal: '../../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
+          rel.not_deployed: '../../../../components/schemas/errors/rel-not_deployed.yaml'
+          rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
     examples:
+      app.api_not_found:
+        $ref: '../../../../components/examples/errors/app-api_not_found.yaml'
+      app.client_not_found:
+        $ref: '../../../../components/examples/errors/app-client_not_found.yaml'
+      app.client_secret_invalid:
+        $ref: '../../../../components/examples/errors/app-client_secret_invalid.yaml'
+      app.not_found:
+        $ref: '../../../../components/examples/errors/app-not_found.yaml'
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
       dec.client_unauthorized:
         $ref: '../../../../components/examples/errors/dec-client_unauthorized.yaml'
+      dec.conflict:
+        $ref: '../../../../components/examples/errors/dec-conflict.yaml'
+      dec.invalid:
+        $ref: '../../../../components/examples/errors/dec-invalid.yaml'
       dec.not_found:
         $ref: '../../../../components/examples/errors/dec-not_found.yaml'
+      dep.not_found:
+        $ref: '../../../../components/examples/errors/dep-not_found.yaml'
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
+      var.decryption_failed:
+        $ref: '../../../../components/examples/errors/var-decryption_failed.yaml'
       internal:
         $ref: '../../../../components/examples/errors/internal.yaml'
       not_implemented:
         $ref: '../../../../components/examples/errors/not_implemented.yaml'
+      rel.not_deployed:
+        $ref: '../../../../components/examples/errors/rel-not_deployed.yaml'
+      rel.revoked:
+        $ref: '../../../../components/examples/errors/rel-revoked.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
       unavailable:

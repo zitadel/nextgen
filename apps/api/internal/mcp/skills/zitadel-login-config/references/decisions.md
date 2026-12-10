@@ -24,13 +24,29 @@ live, `undoLoginConfig` takes them back.
   A rule without `when` matches always, so put it last: a rule after it is
   refused.
 - `when` is CEL over `context.<key>`, `caller.user_id`, `caller.client_id`,
-  `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. A rule
-  that reads a key the call did not send denies.
+  `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. A call
+  that leaves out a key a rule reads is refused with `dec.invalid` and records
+  nothing, so have the API send every key its rules read.
 - `context` declares every key the API sends, typed `string`, `number` or
   `boolean`; a call with another key or type is refused.
 - `ask` waits for `approvals` people (1 to 5); only `ask` takes `approvals`.
 - A caller whose token lacks `scope`, or acts for a user through a delegation
   that ended, is denied whatever the rules say.
+
+## Who approves
+
+An `ask` waits for people who hold `approver` on the API. Make one with
+`createGrant` on the project, naming the API by its identifier and one of the
+project's own users or teams (not a console admin):
+
+```json
+{"relation": "approver", "api": "https://shop.example/mcp", "team": {"name": "support-leads"}}
+```
+
+`queryGrants` lists approvers beside the roles (`relation` `approver`, with
+`api`); `deleteGrant` removes one. Neither the user an agent acts for nor the
+agent itself may approve its own request. An approver confirms with a passkey
+or a single sign-on within the last 5 minutes.
 
 ## The API's backend asks
 

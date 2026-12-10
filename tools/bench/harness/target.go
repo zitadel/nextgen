@@ -176,4 +176,8 @@ func (*Credentials) ClientBasic(context.Context, api.OperationName) (api.ClientB
 	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
 }
 
+func (*Credentials) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
+}
+
 var _ api.SecuritySource = (*Credentials)(nil)

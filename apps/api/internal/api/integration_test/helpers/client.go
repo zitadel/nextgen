@@ -28,6 +28,10 @@ type FakeSecuritySource struct {
 	// as the decision operations ask; empty skips the scheme.
 	ClientID     string
 	ClientSecret string
+
+	// ProjectToken is the bearer of the approval operations: an access
+	// token of the approval's project; empty skips the scheme.
+	ProjectToken string
 }
 
 func (f FakeSecuritySource) OAuth2(ctx context.Context, operationName api.OperationName) (api.OAuth2, error) {
@@ -63,6 +67,15 @@ func (f FakeSecuritySource) ClientBasic(ctx context.Context, operationName api.O
 		return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
 	}
 	return api.ClientBasic{Username: f.ClientID, Password: f.ClientSecret}, nil
+}
+
+// ProjectBearer provides a project's access token for the approval
+// operations, or skips the scheme when none is set.
+func (f FakeSecuritySource) ProjectBearer(ctx context.Context, operationName api.OperationName) (api.ProjectBearer, error) {
+	if f.ProjectToken == "" {
+		return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
+	}
+	return api.ProjectBearer{Token: f.ProjectToken}, nil
 }
 
 var _ api.SecuritySource = (*FakeSecuritySource)(nil)

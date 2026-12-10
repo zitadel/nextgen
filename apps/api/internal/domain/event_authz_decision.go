@@ -24,6 +24,14 @@ type AuthzDecisionPayload struct {
 	Required              int            `json:"required,omitempty"`
 }
 
+// AuthzApprovalAnsweredPayload is the payload of authz.approval.answered.
+type AuthzApprovalAnsweredPayload struct {
+	DecisionID string `json:"decision_id"`
+	Answer     string `json:"answer"`
+	ApproverID string `json:"approver_id"`
+	Method     string `json:"method"`
+}
+
 // AuthzApprovalClosedPayload is the payload of authz.approval.closed.
 type AuthzApprovalClosedPayload struct {
 	DecisionID string `json:"decision_id"`

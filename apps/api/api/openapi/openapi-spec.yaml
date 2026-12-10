@@ -130,6 +130,12 @@ tags:
       action: allow, deny, or ask a person first. The API declares its
       actions and their rules in the application document; these operations
       ask, read a decision, and report how the action ended.
+  - name: Approvals
+    description: |
+      Approvals are how people let an action through that a rule asks about.
+      The approval page on Zitadel signs an approver in through the project's
+      issuer and calls these operations; an approver reads exactly what is
+      asked, then approves or declines it once.
   - name: Destinations
     description: |
       Destinations send a project's events to your own systems, as signed
@@ -322,6 +328,12 @@ paths:
     $ref: endpoints/grants/query/methods.yaml
   /grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
+  /approvals/{approval_id}:
+    $ref: endpoints/approvals/by_id/methods.yaml
+  /approvals/{approval_id}/approve:
+    $ref: endpoints/approvals/by_id/approve/methods.yaml
+  /approvals/{approval_id}/decline:
+    $ref: endpoints/approvals/by_id/decline/methods.yaml
   /decisions:
     $ref: endpoints/decisions/methods.yaml
   /decisions/{decision_id}:
@@ -400,6 +412,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
+  authz.approval.answered:
+    $ref: endpoints/events/webhooks/authz-approval-answered.yaml
   authz.approval.closed:
     $ref: endpoints/events/webhooks/authz-approval-closed.yaml
   authz.decision.allowed:
@@ -523,3 +537,5 @@ components:
       $ref: security/session-cookie.yaml
     clientBasic:
       $ref: security/client-basic.yaml
+    projectBearer:
+      $ref: security/project-bearer.yaml

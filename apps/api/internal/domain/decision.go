@@ -202,9 +202,10 @@ func ErrDecisionNotFound() Error {
 
 // ErrDecisionInvalid refuses a decision request that does not fit the API or
 // the action: an unknown API or action, a token issued for another API, a
-// context that does not match what the action declares.
-func ErrDecisionInvalid(message string) Error {
-	return newError(PrefixDecision.ErrorCodePrefix("invalid"), "decision: "+message, nil, nil)
+// context that does not match what the action declares. Details name the
+// reason.
+func ErrDecisionInvalid(reason string) Error {
+	return newError(PrefixDecision.ErrorCodePrefix("invalid"), "decision: the request does not fit the API or the action", map[string]any{"reason": reason}, nil)
 }
 
 // ErrDecisionClientUnauthorized refuses a caller that is no client of the
@@ -220,12 +221,41 @@ func ErrDecisionTokenInvalid() Error {
 }
 
 // ErrDecisionConflict refuses an outcome for a decision that is not allowed,
-// or that already has one.
+// or that already has one. Details name the decision's status.
 func ErrDecisionConflict(status DecisionStatus) Error {
-	return newError(PrefixDecision.ErrorCodePrefix("conflict"), "decision: an outcome is accepted once, for an allowed decision; this one is "+string(status), nil, nil)
+	return newError(PrefixDecision.ErrorCodePrefix("conflict"), "decision: an outcome is accepted once, for an allowed decision", map[string]any{"status": string(status)}, nil)
 }
 
 // ErrApprovalNotFound answers an approval the caller may not read.
 func ErrApprovalNotFound() Error {
 	return newError(PrefixApproval.ErrorCodePrefix("not_found"), "approval: not found", nil, nil)
+}
+
+// ApprovalStepUpMaxAge is how long ago an approver may have signed in with
+// a passkey or the company's identity provider (ADR 097 sensitive action).
+const ApprovalStepUpMaxAge = 5 * time.Minute
+
+// ErrApprovalUnauthorized refuses an answer without a valid sign-in of the
+// approval's project.
+func ErrApprovalUnauthorized() Error {
+	return newError(PrefixApproval.ErrorCodePrefix("unauthorized"), "approval: sign in to the project to answer", nil, nil)
+}
+
+// ErrApprovalStepUpRequired refuses an approver who did not sign in with a
+// passkey or the company's identity provider in the last five minutes.
+func ErrApprovalStepUpRequired() Error {
+	return newError(PrefixApproval.ErrorCodePrefix("step_up_required"), "approval: sign in again with a passkey or your company's identity provider, then answer within five minutes", nil, nil)
+}
+
+// ErrApprovalForbidden refuses a person who holds no approver relation on
+// the API, or who may not approve this decision: the user it acts for, or a
+// person whose client acts.
+func ErrApprovalForbidden() Error {
+	return newError(PrefixApproval.ErrorCodePrefix("forbidden"), "approval: you may not answer this approval", nil, nil)
+}
+
+// ErrApprovalConflict refuses an answer to an approval that is no longer
+// pending, or a second answer from the same person.
+func ErrApprovalConflict(reason string) Error {
+	return newError(PrefixApproval.ErrorCodePrefix("conflict"), "approval: this approval cannot take the answer", map[string]any{"reason": reason}, nil)
 }

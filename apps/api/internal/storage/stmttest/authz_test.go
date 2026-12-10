@@ -221,6 +221,10 @@ func TestAuthzAssignmentStatements_ListManagedGrants(t *testing.T) {
 		teamScoped := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_ts_"+uniqueSuffix(t), "project", "viewer", domain.NewTeamAssignmentScope(teamID))
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamScoped))
 
+		approverGrant := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, teamID,
+			domain.AuthzObjectTypeAPI, domain.AuthzRelationAPIApprover, domain.NewResourceAssignmentScope("https://shop.example/mcp"))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), approverGrant))
+
 		model, err := openfga.ParseDSL(sampleCatalogOpenFGAModel)
 		require.NoError(t, err)
 		output, err := compiler.Compile(model)
@@ -258,7 +262,8 @@ func TestAuthzAssignmentStatements_ListManagedGrants(t *testing.T) {
 		assert.NotContains(t, got, revokedGrant.ID)
 		assert.NotContains(t, got, teamScoped.ID)
 		assert.NotContains(t, got, appGrant.ID)
-		assert.Len(t, listed.Items, 3)
+		assert.Contains(t, got, approverGrant.ID, "approver on an API is managed")
+		assert.Len(t, listed.Items, 4)
 
 		otherProject := ensureProject(t, d.stmts)
 		otherGrant := newTestAssignment(otherProject, "", domain.AuthzPrincipalTypeUser, "user_other_"+uniqueSuffix(t), "project", "viewer", domain.NewProjectAssignmentScope())

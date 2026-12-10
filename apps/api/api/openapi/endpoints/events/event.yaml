@@ -22,6 +22,7 @@ oneOf:
   - $ref: types/auth-sso-exchange-succeeded-event.yaml
   - $ref: types/auth-token-issued-event.yaml
   - $ref: types/auth-token-revoked-event.yaml
+  - $ref: types/authz-approval-answered-event.yaml
   - $ref: types/authz-approval-closed-event.yaml
   - $ref: types/authz-decision-allowed-event.yaml
   - $ref: types/authz-decision-asked-event.yaml
@@ -102,6 +103,7 @@ discriminator:
     auth.sso.exchange.succeeded: types/auth-sso-exchange-succeeded-event.yaml
     auth.token.issued: types/auth-token-issued-event.yaml
     auth.token.revoked: types/auth-token-revoked-event.yaml
+    authz.approval.answered: types/authz-approval-answered-event.yaml
     authz.approval.closed: types/authz-approval-closed-event.yaml
     authz.decision.allowed: types/authz-decision-allowed-event.yaml
     authz.decision.asked: types/authz-decision-asked-event.yaml

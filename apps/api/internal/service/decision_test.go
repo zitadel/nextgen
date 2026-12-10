@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -37,6 +38,9 @@ type fakeDecisionClients struct{}
 func (fakeDecisionClients) AuthenticateDecisionClient(_ context.Context, projectID, clientID, secret string) error {
 	if projectID == "proj_shop" && secret == "secret-"+clientID {
 		return nil
+	}
+	if secret == "outage" {
+		return errors.New("dial tcp: connection refused")
 	}
 	return domain.ErrApplicationClientSecretInvalid()
 }
@@ -300,6 +304,20 @@ func TestDecisionService_GetDecisionForStrangers(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrDecisionNotFound())
 	_, err = svc.GetDecision(t.Context(), "client_mcp", "secret-client_mcp", "user_1")
 	assert.ErrorIs(t, err, domain.ErrDecisionNotFound())
+	// A client taken off the API no longer reads the decisions it asked for.
+	askedByOld := allowedDecision()
+	askedByOld.AskedBy = "client_old"
+	svc, stmts = newDecisionService(t, fakeDecisionTokens{})
+	stmts.EXPECT().GetDecision(gomock.Any(), "dec_3").Return(askedByOld, nil)
+	_, err = svc.GetDecision(t.Context(), "client_old", "secret-client_old", "dec_3")
+	assert.ErrorIs(t, err, domain.ErrDecisionNotFound())
+	// An outage while checking the secret is no bad credential.
+	svc, stmts = newDecisionService(t, fakeDecisionTokens{})
+	stmts.EXPECT().GetDecision(gomock.Any(), "dec_1").Return(allowedDecision(), nil)
+	_, err = svc.GetDecision(t.Context(), "client_mcp", "outage", "dec_1")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, domain.ErrDecisionClientUnauthorized())
+	assert.True(t, domain.IsServerFault(err))
 
 	// An allowed decision past its expiry reads unknown before the job runs.
 	lapsed := allowedDecision()

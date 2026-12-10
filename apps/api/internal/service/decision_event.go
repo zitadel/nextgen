@@ -80,6 +80,12 @@ func emitOutcomeUnknown(ctx context.Context, stmts EventStatements, d *domain.De
 		domain.AuthzOutcomeUnknownPayload{ExpiredAt: expiredAt.UTC().Format(time.RFC3339Nano)}, true)
 }
 
+// emitApprovalAnswered writes authz.approval.answered.
+func emitApprovalAnswered(ctx context.Context, stmts EventStatements, d *domain.Decision, a *domain.ApprovalAnswer) error {
+	return emitDecisionEvent(ctx, stmts, d, domain.EventTypeAuthzApprovalAnswered, domain.EventEntityApproval, d.ApprovalID,
+		domain.AuthzApprovalAnsweredPayload{DecisionID: d.ID, Answer: a.Answer, ApproverID: a.ApproverID, Method: a.Method}, false)
+}
+
 // emitApprovalClosed writes authz.approval.closed: granted, declined, or
 // expired by the job.
 func emitApprovalClosed(ctx context.Context, stmts EventStatements, d *domain.Decision, system bool) error {

@@ -40,6 +40,14 @@ const (
 	AuthzRelationSessionRevoker = "revoker"
 )
 
+// The api object: an API a project's applications declare, named by its
+// identifier. Its one relation says who may answer an approval for it.
+const (
+	AuthzObjectTypeAPI = "api"
+	// AuthzRelationAPIApprover approves for an API (approver: [user, team#member]).
+	AuthzRelationAPIApprover = "approver"
+)
+
 // AuthzTypedRelation names one relation of one object type.
 type AuthzTypedRelation struct {
 	ObjectType string

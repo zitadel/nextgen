@@ -378,7 +378,9 @@ function curlSample(operation: OperationObject, path: string, request: RequestDa
       ? ['-H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"']
       : auth === "client"
         ? ['-u "$ZITADEL_CLIENT_ID:$ZITADEL_CLIENT_SECRET"']
-        : [];
+        : auth === "approver"
+          ? ['-H "Authorization: Bearer $ZITADEL_ACCESS_TOKEN"']
+          : [];
   return [call, ...bearer, ...rest].join(" \\\n  ");
 }
 

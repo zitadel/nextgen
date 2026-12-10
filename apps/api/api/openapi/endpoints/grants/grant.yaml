@@ -1,6 +1,7 @@
 title: Grant
 description: |
-  A collaboration grant: it gives a user or a team a role on a project.
+  A collaboration grant: it gives a user or a team a role on a project, or
+  makes them an approver for one of the project's APIs.
   Check which of `user` or `team` is present. Those objects are always refs
   (`user_id` / `team_id`); expand adds extra fields on the same object rather
   than a sibling.
@@ -22,14 +23,21 @@ properties:
     type: string
     enum:
       - project
-    description: The type of object the role applies to. Always `project` for this API.
+      - api
+    description: |
+      The type of object the grant applies to: `project` for a role on the
+      project, `api` for an approver.
   relation:
     type: string
     enum:
       - viewer
       - editor
       - admin
-    description: The role on the project.
+      - approver
+    description: The role on the project, or `approver` on the API in `api`.
+  api:
+    type: string
+    description: The identifier of the API an approver grant names. Present only on one.
   created_at:
     type: string
     format: date-time

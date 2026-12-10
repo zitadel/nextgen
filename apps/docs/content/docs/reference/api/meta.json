@@ -9,6 +9,7 @@
     "authentication-attempts",
     "sessions",
     "decisions",
+    "approvals",
     "---Login config---",
     "login-config",
     "variables",

@@ -15,6 +15,12 @@ type ApplyLoginConfigParams struct {
 	ProjectID ProjectID
 }
 
+// ApproveParams is parameters of approve operation.
+type ApproveParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -151,6 +157,12 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
+// DeclineParams is parameters of decline operation.
+type DeclineParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
+}
+
 // DeleteDestinationParams is parameters of deleteDestination operation.
 type DeleteDestinationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
@@ -233,6 +245,12 @@ type GetApplicationRevisionParams struct {
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `getApplication` returns, or that the login config pins.
 	RevisionID ApplicationRevisionID
+}
+
+// GetApprovalParams is parameters of getApproval operation.
+type GetApprovalParams struct {
+	// The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision that asks.
+	ApprovalID ApprovalID
 }
 
 // GetAuthAttemptParams is parameters of getAuthAttempt operation.

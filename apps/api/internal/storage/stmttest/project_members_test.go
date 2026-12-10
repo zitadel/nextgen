@@ -74,6 +74,7 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		left := user("j")
 		reader := user("k")
 		deactivated := user("l")
+		approver := user("m")
 
 		owningTeam := team("owners", owner)
 		opsTeam := team("ops", teamMember, owner, left)
@@ -105,6 +106,10 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 			grant(projectID, domain.AuthzPrincipalTypeUser, revoked, "admin", nil)))
 		grant(otherProjectID, domain.AuthzPrincipalTypeUser, elsewhere, "admin", nil)
 		grant(projectID, domain.AuthzPrincipalTypeUser, deactivated, "admin", nil)
+		// Approving for one of the project's APIs is no role on the project.
+		approves := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, approver,
+			domain.AuthzObjectTypeAPI, domain.AuthzRelationAPIApprover, domain.NewResourceAssignmentScope("https://shop.example/mcp"))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), approves))
 		require.NoError(t, d.stmts.DeleteUserByID(t.Context(), home, deleted))
 		require.NoError(t, d.stmts.DeactivateUser(t.Context(), home, deactivated))
 		require.NoError(t, d.stmts.DeleteAuthzMembershipEdges(t.Context(), edgeFilter(home, domain.AuthzSetTypeTeam, opsTeam, domain.AuthzMemberTypeUser, left)))

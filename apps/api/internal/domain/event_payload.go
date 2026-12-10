@@ -474,12 +474,16 @@ type AuthzGrantedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
 	Relation      string `json:"relation,omitempty"`
+	// API is the identifier of the API an approver grant names.
+	API string `json:"api,omitempty"`
 }
 
 type AuthzRevokedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
 	Relation      string `json:"relation,omitempty"`
+	// API is the identifier of the API an approver grant names.
+	API string `json:"api,omitempty"`
 }
 
 // InvitationProjectMemberPayload is the project_member object of an

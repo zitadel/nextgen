@@ -68,6 +68,19 @@ type Handler interface {
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
+	// Approve implements approve operation.
+	//
+	// Approves the action. Once `required` people approve, the approval is `granted` and its decision
+	// `allowed` for 5 minutes, so the API may act once.
+	//
+	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+	// passkey with user verification or through the company's identity provider in the last five minutes
+	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+	// (`apv.conflict`).
+	//
+	// POST /approvals/{approval_id}/approve
+	Approve(ctx context.Context, params ApproveParams) (ApproveRes, error)
 	// CancelInvitation implements cancelInvitation operation.
 	//
 	// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
@@ -521,6 +534,18 @@ type Handler interface {
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// Decline implements decline operation.
+	//
+	// Declines the action. One decline ends the approval: it is `declined` and its decision too.
+	//
+	// Each person answers once. They must hold `approver` on the API, must not be the user the decision
+	// acts for or anyone in the chain that acts (`403`, `apv.forbidden`), and must have signed in with a
+	// passkey with user verification or through the company's identity provider in the last five minutes
+	// (`401`, `apv.step_up_required`). An approval that is no longer pending, or a second answer, is `409`
+	// (`apv.conflict`).
+	//
+	// POST /approvals/{approval_id}/decline
+	Decline(ctx context.Context, params DeclineParams) (DeclineRes, error)
 	// DeleteDestination implements deleteDestination operation.
 	//
 	// Deletes a destination; nothing more is sent to it. A delivery already under way may still arrive.
@@ -686,6 +711,17 @@ type Handler interface {
 	//
 	// GET /applications/revisions/{revision_id}
 	GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (GetApplicationRevisionRes, error)
+	// GetApproval implements getApproval operation.
+	//
+	// Returns an approval with exactly what it asks: the action, its context, the caller chain, the rule,
+	// and the answers so far.
+	//
+	// Only a user of the approval's project who holds `approver` on the API may read it, and never the
+	// user the decision acts for or a person in the chain that acts. Anyone else gets `403` with code
+	// `apv.forbidden`.
+	//
+	// GET /approvals/{approval_id}
+	GetApproval(ctx context.Context, params GetApprovalParams) (GetApprovalRes, error)
 	// GetAuthAttempt implements getAuthAttempt operation.
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
@@ -1426,11 +1462,11 @@ type Handler interface {
 	// Returns a page of a project's grants.
 	//
 	// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
-	// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-	// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
-	// and a console session whose person holds `viewer` on the project. The scope it declares is
-	// `grant.read`, which the server does not check yet.
+	// or admin role, or make them an approver for an API. Expired grants are included, so a client can
+	// revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding
+	// again. Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It
+	// answers a project secret, and a console session whose person holds `viewer` on the project. The
+	// scope it declares is `grant.read`, which the server does not check yet.
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and

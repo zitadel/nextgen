@@ -1,6 +1,6 @@
 import { verifyJwt } from "@zitadel/sdk-core/jwt";
 
-import { ZitadelUnauthorized } from "./errors";
+import { ZitadelApprovalPending, ZitadelDenied, ZitadelUnauthorized } from "./errors";
 
 /**
  * The options of {@link createZitadelResource}.
@@ -264,7 +264,13 @@ export interface ZitadelResource {
 
   /**
    * Asks Zitadel whether the caller may take an action, runs `run` when allowed, and reports the
-   * outcome. Not available yet: it throws until the decisions API lands.
+   * outcome: `succeeded` when `run` returns, `failed` when it throws, whose error it rethrows.
+   *
+   * It authenticates as {@link ZitadelResourceOptions.clientId}, one of the API's `clients`. On
+   * `deny` it throws {@link ZitadelDenied}. On `ask` it throws {@link ZitadelApprovalPending}
+   * with the approval page; call it again with that error's `decisionId` in `options` to resume:
+   * it reads the decision and runs `run` once a person approved, or throws the same errors while
+   * it waits or after it was declined. An allowed decision runs once.
    *
    * @param caller - The caller, from {@link ZitadelResource.verify}.
    * @param action - The action's name, as the API declares it.
@@ -315,6 +321,33 @@ function withoutSlash(value: string): string {
 }
 
 /**
+ * A decision as Zitadel answers `requestDecision` and `getDecision`.
+ */
+interface DecisionDocument {
+  readonly decision_id: string;
+  readonly decision: "allow" | "deny" | "ask";
+  readonly status: string;
+  readonly reason?: string;
+  readonly rule?: string;
+  readonly caller?: { readonly user_id?: string; readonly client_id?: string };
+  readonly approval?: { readonly url?: string };
+}
+
+/**
+ * Where the decision calls are: the server's API under the back-channel issuer's base, which is
+ * Zitadel's own origin even when the project's issuer is on the customer's.
+ *
+ * @param issuer - The project's issuer, without a trailing slash.
+ * @param backChannelIssuer - The back-channel issuer, `<base>/oauth/<project>`, when known.
+ * @returns The URL of `POST /decisions`.
+ */
+function decisionsLocation(issuer: string, backChannelIssuer: string | undefined): string {
+  const from = backChannelIssuer ?? issuer;
+  const base = from.replace(/\/oauth\/[^/]+$/, "");
+  return `${withoutSlash(base === from ? new URL(from).origin : base)}/api/v1/decisions`;
+}
+
+/**
  * The URL of an issuer's metadata (RFC 8414 §3.1): `/.well-known/oauth-authorization-server`
  * between the issuer's origin and its path.
  *
@@ -335,11 +368,16 @@ function metadataLocation(issuer: string): string {
  */
 async function readIssuerMetadata(issuer: string): Promise<IssuerMetadata> {
   const location = metadataLocation(issuer);
-  const response = await fetch(location, { headers: { accept: "application/json" } });
+  const response = await fetch(location, {
+    headers: { accept: "application/json" },
+  });
   if (!response.ok) {
     throw new Error(`[zitadel] the issuer's metadata at ${location} answered ${response.status}`);
   }
-  const document = (await response.json()) as { issuer?: unknown; jwks_uri?: unknown };
+  const document = (await response.json()) as {
+    issuer?: unknown;
+    jwks_uri?: unknown;
+  };
   if (typeof document.issuer !== "string" || withoutSlash(document.issuer) !== issuer) {
     throw new Error(`[zitadel] the metadata at ${location} is not that of the issuer ${issuer}`);
   }
@@ -490,10 +528,77 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
 
     metadataUrl,
 
-    decided() {
-      return Promise.reject(
-        new Error("[zitadel] decided is not available yet: the decisions API has not landed"),
-      );
+    async decided(caller, action, context, run, decideOptions = {}) {
+      const { clientId, clientSecret } = options;
+      if (!clientId || !clientSecret) {
+        throw new Error(
+          "[zitadel] decided needs clientId and clientSecret: one of the API's clients asks for decisions",
+        );
+      }
+      const { backChannelIssuer } = await issuerMetadata();
+      const location = decisionsLocation(issuer, backChannelIssuer);
+      const authorization = `Basic ${btoa(`${clientId}:${clientSecret}`)}`;
+      const call = async (url: string, body?: unknown): Promise<DecisionDocument> => {
+        const response = await fetch(url, {
+          method: body === undefined ? "GET" : "POST",
+          headers: {
+            accept: "application/json",
+            authorization,
+            ...(body === undefined ? {} : { "content-type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        if (!response.ok) {
+          throw new Error(`[zitadel] the decision call to ${url} answered ${response.status}`);
+        }
+        return (await response.json()) as DecisionDocument;
+      };
+
+      const decision =
+        decideOptions.decisionId === undefined
+          ? await call(location, {
+              token: caller.token,
+              api: resource,
+              action,
+              context,
+            })
+          : await call(`${location}/${encodeURIComponent(decideOptions.decisionId)}`);
+      // A resumed decision must be this caller's: another's approval allows nothing here.
+      if (
+        decideOptions.decisionId !== undefined &&
+        (decision.caller?.user_id ?? caller.userId) !== caller.userId
+      ) {
+        throw new ZitadelDenied(decision.decision_id, "caller");
+      }
+      switch (decision.status) {
+        case "allowed":
+          break;
+        case "pending":
+          throw new ZitadelApprovalPending(decision.decision_id, decision.approval?.url ?? "");
+        case "denied":
+          throw new ZitadelDenied(decision.decision_id, decision.reason, decision.rule);
+        case "declined":
+        case "expired":
+          throw new ZitadelDenied(decision.decision_id, decision.status, decision.rule);
+        default:
+          // succeeded, failed or unknown: the one run this decision allowed is spent.
+          throw new ZitadelDenied(decision.decision_id, "used", decision.rule);
+      }
+
+      const report = (outcome: "succeeded" | "failed"): Promise<unknown> =>
+        call(`${location}/${encodeURIComponent(decision.decision_id)}/outcome`, { outcome }).catch(
+          // The action ran; a lost report is recorded as `unknown` when the decision expires.
+          () => undefined,
+        );
+      let result: Awaited<ReturnType<typeof run>>;
+      try {
+        result = await run();
+      } catch (error) {
+        await report("failed");
+        throw error;
+      }
+      await report("succeeded");
+      return result;
     },
   };
 }

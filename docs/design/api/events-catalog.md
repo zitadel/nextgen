@@ -178,7 +178,7 @@ event's payload equals its `correlation_id`.
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
 - An action an agent or a client took for a user, and its approval:
   `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked`,
-  `authz.approval.closed`,
+  `authz.approval.answered`, `authz.approval.closed`,
   `authz.outcome.reported`, `authz.outcome.unknown`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
@@ -306,9 +306,9 @@ tracked below.
 | DestinationService create (`createDestination`; agent-authority.md §6) | `destination.created` | `admin` | `destination` | `name`, `type` (`webhook`, `otlp`), `url`; never the signing secret |
 | DestinationService delete (`deleteDestination`) | `destination.deleted` | `admin` | `destination` | `name`, `type`, `url` |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
+| GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin, or api.approver) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation`, `api` for an approver |
+| GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation`, `api` for an approver |
+| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation`, `api` for an approver |
 | `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | Startup reconcile of the platform operators configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform operator relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `authz.granted`, `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | InvitationService create, and the new row of a replace | `invitation.created` | `admin` | `invitation` | `type` and its object (`project_member` with `relation`), `journey_id`, `replaces_invitation_id`, `expires_at`; never the metadata or the token |
@@ -318,7 +318,8 @@ tracked below.
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | DecisionService `requestDecision` (`POST /decisions`), in the transaction of the decision row; `correlation_id` = decision id, `delegation_id` and `grantor` from the token | `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked` | `authz` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`; `reason` on denied (`rule`, `no_rule`, `scope`, `delegation`); `approval_id`, `required` on asked |
-| The decision lapse job, when an approval expires unanswered (actor type `system`) | `authz.approval.closed` | `authz` | `approval` | `decision_id`, `status` |
+| ApprovalService approve or decline (`entity_id` = approval id) | `authz.approval.answered` | `authz` | `approval` | `decision_id`, `answer`, `approver_id`, `method` |
+| ApprovalService when an approval is granted or declined, and the decision lapse job when one expires unanswered (actor type `system`) | `authz.approval.closed` | `authz` | `approval` | `decision_id`, `status` |
 | DecisionService `reportOutcome` (`POST /decisions/{decision_id}/outcome`) | `authz.outcome.reported` | `authz` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
 | The decision lapse job, for an allowed decision that expired with no outcome (actor type `system`) | `authz.outcome.unknown` | `authz` | `decision` | `expired_at` |
 | A consent the login flow stores that names no live delegation yet, in the transaction of its `auth.consent.granted`; a token exchange (RFC 8693) at the token endpoint, with its `auth.token.issued` ([agent-authority contracts](agent-authority.md) §2). The envelope fills `user_id`, `client_id` (who acts), `delegation_id` and `grantor` | `authz.delegation.created` | `authz` | `delegation` | `type` (`consent`, `exchange`), `resource`, `scopes`, `parent_id`, `expires_at` |

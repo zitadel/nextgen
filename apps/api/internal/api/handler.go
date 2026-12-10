@@ -47,7 +47,9 @@ type Handler struct {
 	// WithDecisionService); nil answers them not implemented.
 	decisionService *service.DecisionService
 	// approvalBase is the server's public base, where approval pages are.
-	approvalBase    *url.URL
+	approvalBase *url.URL
+	// approvalService serves the approval operations.
+	approvalService *service.ApprovalService
 	variableService service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on

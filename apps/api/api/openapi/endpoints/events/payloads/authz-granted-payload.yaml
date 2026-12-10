@@ -8,3 +8,8 @@ properties:
     type: string
   relation:
     type: string
+  api:
+    type: string
+    description: |
+      The identifier of the API an approver grant names. Present only when
+      `relation` is `approver`.

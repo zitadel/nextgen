@@ -15,7 +15,7 @@ import type { RequestData } from "fumadocs-openapi/requests";
 // not arguments; the fetch options carry the headers.
 
 /** The security schemes the spec declares, which pick how the sample authenticates. */
-export const securitySchemes = ["clientBasic", "oauth2", "sessionCookie"] as const;
+export const securitySchemes = ["clientBasic", "oauth2", "projectBearer", "sessionCookie"] as const;
 
 /** The server: the spec's is the current origin, its local one localhost:8080. */
 const baseUrl = 'process.env.ZITADEL_URL ?? "http://localhost:8080"';
@@ -102,7 +102,7 @@ export function clientMethod(operationId: string): string {
   return camel.charAt(0).toLowerCase() + camel.slice(1);
 }
 
-export type Authentication = "none" | "secret" | "person" | "session" | "client";
+export type Authentication = "none" | "secret" | "person" | "session" | "client" | "approver";
 
 // A project secret is the server-side credential: the bearer the oauth2 scheme
 // accepts. An operation that accepts only the session cookie is called from
@@ -119,6 +119,11 @@ export function authentication(operation: OperationObject, request?: RequestData
   }
   if (requirements.every((item) => "clientBasic" in item)) {
     return "client";
+  }
+  // projectBearer alone is an approver's own call: the bearer is an access
+  // token the project's own issuer gave the approver when they signed in.
+  if (requirements.every((item) => "projectBearer" in item)) {
+    return "approver";
   }
   // The playground's selected provider writes Authorization for oauth2,
   // including when its input is empty. Session auth adds no header: the
@@ -204,7 +209,11 @@ function setup(auth: Authentication, csrf: boolean): string[] {
       ? ["    token: process.env.ZITADEL_PROJECT_SECRET!, // server-side only"]
       : auth === "person"
         ? ["    token: process.env.ZITADEL_ACCESS_TOKEN!, // a token issued for the person"]
-        : []),
+        : auth === "approver"
+          ? [
+              "    token: process.env.ZITADEL_ACCESS_TOKEN!, // the project issued it to the approver",
+            ]
+          : []),
     "  }),",
     ");",
   ];

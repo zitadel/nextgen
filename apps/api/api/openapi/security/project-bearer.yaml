@@ -1,0 +1,9 @@
+type: http
+scheme: bearer
+bearerFormat: JWT
+description: |
+  An access token that the approval's project issued to the person who
+  answers, the way the approval page signs them in through the project's
+  own issuer. Each answer checks that the person signed in with a passkey
+  with user verification, or through the company's identity provider, in the
+  last five minutes.

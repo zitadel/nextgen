@@ -291,9 +291,8 @@ func (s *DecisionService) clientDecision(ctx context.Context, clientID, secret, 
 	if err := s.authenticate(ctx, decision.ProjectID, clientID, secret); err != nil {
 		return nil, err
 	}
-	if clientID == decision.AskedBy {
-		return decision, nil
-	}
+	// The client that asked is checked too: taking a client off the API
+	// ends its access to the decisions it asked for.
 	api, err := s.apis.ResolveDecisionAPI(ctx, decision.ProjectID, decision.API)
 	if err != nil && !errors.Is(err, domain.ErrApplicationNotFound()) {
 		return nil, err
@@ -312,10 +311,9 @@ func (s *DecisionService) authenticate(ctx context.Context, projectID, clientID,
 	if err == nil {
 		return nil
 	}
-	if e, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(e) {
-		return err
-	}
-	if errors.Is(err, domain.ErrUnavailable()) {
+	// Only a refusal means no: an outage, or an error nothing classified,
+	// stays a server fault and never reads as a bad credential.
+	if domain.IsServerFault(err) || errors.Is(err, domain.ErrUnavailable()) {
 		return err
 	}
 	return domain.ErrDecisionClientUnauthorized().WithParent(err)

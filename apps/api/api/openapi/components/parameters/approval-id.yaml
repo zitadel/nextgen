@@ -1,0 +1,9 @@
+name: approval_id
+in: path
+required: true
+description: |
+  The approval ID (`apv_<opaque>`): the `approval.approval_id` of a decision
+  that asks.
+schema:
+  $ref: '../schemas/approval-id.yaml'
+example: apv_01JD3B7K2M9P4R6T8V0X2Z4C6E
