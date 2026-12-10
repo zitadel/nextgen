@@ -1,4 +1,5 @@
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
+import { remarkMdxMermaid } from "fumadocs-core/mdx-plugins";
 import { renderPlaceholder } from "fumadocs-core/mdx-plugins/remark-llms.runtime";
 import type * as PageTree from "fumadocs-core/page-tree";
 import type { AdvancedIndex } from "fumadocs-core/search/server";
@@ -24,8 +25,13 @@ const docs = defineDocs({
   dir: "content/docs",
   docs: {
     schema: pageSchema,
-    // Fumadocs' defaults, the code blocks in the console's colours.
-    mdxOptions: (environment) => applyMdxPreset({ rehypeCodeOptions: codeOptions })(environment),
+    // Fumadocs' defaults, the code blocks in the console's colours, and a
+    // ```mermaid block drawn as a diagram (components/mermaid.tsx).
+    mdxOptions: (environment) =>
+      applyMdxPreset({
+        rehypeCodeOptions: codeOptions,
+        remarkPlugins: (defaults) => [remarkMdxMermaid, ...defaults],
+      })(environment),
     postprocess: {
       // An API tag's page lists the tag's operations with <Operations />,
       // which its Markdown renders as the page does (pageText). A live

@@ -3,6 +3,7 @@
   "pages": [
     "project-team-user",
     "access-and-memberships",
+    "agent-authority",
     "flows-and-schemas",
     "policies",
     "sessions-auth-attempts",
