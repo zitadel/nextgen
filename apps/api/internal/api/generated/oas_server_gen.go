@@ -92,6 +92,22 @@ type Handler interface {
 	//
 	// DELETE /invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
+	// CheckRelation implements checkRelation operation.
+	//
+	// Answers whether a user or client holds a relation on an object, by the project's own authorization
+	// model and the relations stored.
+	//
+	// The app's backend calls it with HTTP Basic authentication as a client of the project. It records
+	// nothing and writes no event, as an app may check often; a check that should be on record goes
+	// through a decision, whose rules call `allowed(relation, object)`.
+	//
+	// Without a model the call answers `409 rln.no_model`; a relation or type the model does not declare
+	// answers `400 rln.invalid`, and a check that would read more than 256 times answers
+	// `400 rln.too_complex`. A token Zitadel did not issue, or whose session or delegation ended, answers
+	// `400 dec.token_invalid`.
+	//
+	// POST /relations/check
+	CheckRelation(ctx context.Context, req *CheckRelationRequest) (CheckRelationRes, error)
 	// CompleteProjectClaim implements completeProjectClaim operation.
 	//
 	// Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -747,6 +763,13 @@ type Handler interface {
 	//
 	// GET /auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
+	// GetAuthorizationModel implements getAuthorizationModel operation.
+	//
+	// Returns the project's live authorization model, the `authorization` resource of its login config.
+	// Without one it answers `404 azm.not_found`; set one with `applyLoginConfig`.
+	//
+	// GET /authorization_model
+	GetAuthorizationModel(ctx context.Context, params GetAuthorizationModelParams) (GetAuthorizationModelRes, error)
 	// GetBranding implements getBranding operation.
 	//
 	// Returns one branding revision, including its stored configuration. Pass the `id` that `listBranding`
@@ -1506,6 +1529,17 @@ type Handler interface {
 	//
 	// POST /projects/query
 	QueryProjects(ctx context.Context, req *QueryProjectsRequest) (QueryProjectsRes, error)
+	// QueryRelations implements queryRelations operation.
+	//
+	// Lists the project's stored relations, filtered by `object`, `relation` and `subject` in any
+	// combination, in key order. It reads what is stored, including relations a type or relation the model
+	// no longer declares still holds.
+	//
+	// Pass the response's `next_page_token` as `page_token` to read the next page. `project_id` names the
+	// project; without it, the credential's own project is read.
+	//
+	// POST /relations/query
+	QueryRelations(ctx context.Context, req *QueryRelationsRequest, params QueryRelationsParams) (QueryRelationsRes, error)
 	// QuerySessions implements querySessions operation.
 	//
 	// Returns a page of a project's sessions.
@@ -2080,6 +2114,21 @@ type Handler interface {
 	//
 	// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
+	// WriteRelations implements writeRelations operation.
+	//
+	// Writes and deletes relations of the project's own authorization model, at most 100 in all, in one
+	// transaction: all of them happen, or none.
+	//
+	// The model is the `authorization` resource of the login config; without one the call answers
+	// `409 rln.no_model`. A write the model does not allow, or a malformed object or subject, answers
+	// `400 rln.invalid` with `details.index`, counted over `writes` then `deletes`. Writing a relation
+	// that exists, or deleting one that does not, succeeds and changes nothing.
+	//
+	// Each relation written or deleted writes an `authz.relation.written` or `authz.relation.deleted`
+	// event.
+	//
+	// POST /relations
+	WriteRelations(ctx context.Context, req *WriteRelationsRequest, params WriteRelationsParams) (WriteRelationsRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

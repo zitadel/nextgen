@@ -192,6 +192,14 @@ func (s *QueryProjectsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *QueryRelationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QuerySessionsRequest) setDefaults() {
 	{
 		val := int(20)

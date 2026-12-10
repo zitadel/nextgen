@@ -8,6 +8,8 @@ import (
 
 	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/appmodel"
 	"github.com/zitadel/nextgen/internal/domain"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 )
@@ -146,6 +148,10 @@ func (s *LiveConfigService) Apply(ctx context.Context, input ApplyLoginConfigInp
 		}
 	}
 
+	if err := s.checkAuthorizationChange(ctx, input, live, removed); err != nil {
+		return nil, err
+	}
+
 	var release *domain.Release
 	if !domain.BundleEmpty(bundleShapeInput(input.Bundle)) {
 		// What changes: the resources the bundle carries, each stored as a
@@ -182,6 +188,9 @@ func (s *LiveConfigService) Apply(ctx context.Context, input ApplyLoginConfigInp
 	changed := live.Release == nil || live.Release.ID != release.ID
 	deployment, err := s.serve(ctx, input.ProjectID, release.ID, input.Message, live.Deployment)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.emitModelUpdated(ctx, live.Release, release); err != nil {
 		return nil, err
 	}
 	return &ApplyLoginConfigOutput{Live: LiveConfig{Release: release, Deployment: deployment}, Changed: changed}, nil
@@ -271,6 +280,9 @@ func (s *LiveConfigService) Undo(ctx context.Context, projectID string, expected
 		return LiveConfig{}, err
 	}
 	if err := s.endUndone(ctx, live.Release, release); err != nil {
+		return LiveConfig{}, err
+	}
+	if err := s.emitModelUpdated(ctx, live.Release, release); err != nil {
 		return LiveConfig{}, err
 	}
 	return LiveConfig{Release: release, Deployment: out.Deployment}, nil
@@ -432,4 +444,75 @@ func DefaultLoginConfig(builtinBase, projectID string) (BuildReleaseInput, error
 		bundle.Policies = append(bundle.Policies, BuildPolicy{Index: i, Name: policy.Name, Config: policy.Config})
 	}
 	return bundle, nil
+}
+
+// checkAuthorizationChange refuses a change that drops a type or relation of
+// the live authorization model while stored relations use it
+// (on-ramp.md §5). A new model that does not compile is left to the build,
+// which reports it with its positions. An undo is not checked: relations a
+// model no longer declares are inert, and the model it restores is the one
+// that wrote them.
+func (s *LiveConfigService) checkAuthorizationChange(ctx context.Context, input ApplyLoginConfigInput, live LiveConfig, removed map[ResourceKey]bool) error {
+	key := ResourceKey{Kind: domain.ReleasePointerKindAuthorization, Handle: domain.ReleaseAuthorizationHandle}
+	if input.Bundle.Authorization == nil && !removed[key] {
+		return nil
+	}
+	stmts := s.deployments.v2Pool.Statements()
+	current, err := compiledReleaseModel(ctx, stmts, live.Release)
+	if err != nil || current == nil {
+		return err
+	}
+	var next *appmodel.Model
+	if input.Bundle.Authorization != nil {
+		next, err = appmodel.Compile(input.Bundle.Authorization.Model)
+		if err != nil {
+			return nil
+		}
+	}
+	return authorizationModelChange(ctx, stmts, input.ProjectID, current, next)
+}
+
+// emitModelUpdated writes authz.model.updated when the version now live
+// pins another authorization model than the one it replaced.
+func (s *LiveConfigService) emitModelUpdated(ctx context.Context, before, after *domain.Release) error {
+	if after == nil {
+		return nil
+	}
+	previous, next := authorizationPin(before), authorizationPin(after)
+	if previous == next {
+		return nil
+	}
+	entityID := next
+	if entityID == "" {
+		entityID = previous
+	}
+	err := audit.Emit(ctx, s.deployments.v2Pool.Statements(), audit.EmitSpec{
+		Type:       domain.EventTypeAuthzModelUpdated,
+		Category:   domain.EventCategoryAuthz,
+		ProjectID:  after.ProjectID,
+		EntityType: domain.EventEntityAuthorizationModel,
+		EntityID:   entityID,
+		Payload:    domain.AuthzModelUpdatedPayload{LoginConfigVersion: after.ID, ModelID: next},
+	})
+	return mapStorageError(err)
+}
+
+// authorizationPin is the authorization model revision release pins, or "".
+func authorizationPin(release *domain.Release) string {
+	if release == nil {
+		return ""
+	}
+	for _, pointer := range release.Pointers {
+		if pointer.Kind == domain.ReleasePointerKindAuthorization {
+			return pointer.RevisionID
+		}
+	}
+	return ""
+}
+
+// compiledReleaseModel is the model release pins, compiled; nil when none.
+func compiledReleaseModel(ctx context.Context, stmts AllStatements, release *domain.Release) (*appmodel.Model, error) {
+	var cache authorizationModelCache
+	model, _, err := cache.releaseModel(ctx, stmts, release)
+	return model, err
 }

@@ -1,0 +1,8 @@
+title: CheckRelationResponse
+type: object
+required:
+  - allowed
+properties:
+  allowed:
+    type: boolean
+    description: Whether the subject holds the relation on the object.

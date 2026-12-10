@@ -36,7 +36,8 @@ to run.
    `expected_version`, set to the `version` you read, and `set`, holding
    each changed resource whole under its kind:
    `schemas`, `flow_definitions`, `policies`, `idps`, `applications`,
-   `branding`, `oauth`. A resource you leave out stays as it is live.
+   `branding`, `oauth`, `authorization`. A resource you leave out stays as
+   it is live.
    `remove: [{"kind": "policy", "handle": "sign_up"}]` drops one.
 4. A refusal (`rel.invalid`) lists each resource and field that failed, and
    changes nothing that serves. Fix them and apply again. A `409`
@@ -112,6 +113,11 @@ the user's session or when the delegation is revoked, which also ends every
 token exchanged from it.
 
 **OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
+
+**Authorization model** (`authorization`): `{"model": "<OpenFGA DSL 1.1>"}`,
+the app's own types and relations. Read skill://zitadel-authorization/SKILL.md
+before you write one: it lists what the server takes and how relations are
+written and checked.
 
 ## Worked changes
 

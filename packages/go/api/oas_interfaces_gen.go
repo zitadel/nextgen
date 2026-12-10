@@ -121,12 +121,24 @@ type AuthzGrantedRes interface {
 	authzGrantedRes()
 }
 
+type AuthzModelUpdatedRes interface {
+	authzModelUpdatedRes()
+}
+
 type AuthzOutcomeReportedRes interface {
 	authzOutcomeReportedRes()
 }
 
 type AuthzOutcomeUnknownRes interface {
 	authzOutcomeUnknownRes()
+}
+
+type AuthzRelationDeletedRes interface {
+	authzRelationDeletedRes()
+}
+
+type AuthzRelationWrittenRes interface {
+	authzRelationWrittenRes()
 }
 
 type AuthzRevokedRes interface {
@@ -139,6 +151,10 @@ type BrandingCreatedRes interface {
 
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type CheckRelationRes interface {
+	checkRelationRes()
 }
 
 type ClaimChallengeCreatedRes interface {
@@ -303,6 +319,10 @@ type GetApprovalSignInRes interface {
 
 type GetAuthAttemptRes interface {
 	getAuthAttemptRes()
+}
+
+type GetAuthorizationModelRes interface {
+	getAuthorizationModelRes()
 }
 
 type GetBrandingRes interface {
@@ -617,6 +637,10 @@ type QueryProjectsRes interface {
 	queryProjectsRes()
 }
 
+type QueryRelationsRes interface {
+	queryRelationsRes()
+}
+
 type QuerySessionsRes interface {
 	querySessionsRes()
 }
@@ -803,4 +827,8 @@ type VariableSetRes interface {
 
 type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
+}
+
+type WriteRelationsRes interface {
+	writeRelationsRes()
 }
