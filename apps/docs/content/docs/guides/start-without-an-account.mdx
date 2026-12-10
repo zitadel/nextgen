@@ -1,6 +1,6 @@
 ---
 title: Start a project without an account
-description: Let an agent create and build a project before anyone signs up, then claim it when it goes live; a project nobody claims stops after 14 days and is deleted 7 days later.
+description: An agent builds a project with no account; a person claims it to go live. Unclaimed, it stops after 14 days and is deleted 7 days later.
 ---
 
 An agent can create a Zitadel project with no account at all: one request, no sign-up, no browser. It builds sign-in for the app on `localhost` with the project's secret, and reads the project's events to debug it. When the app goes live, a person claims the project, and it becomes their team's. A project nobody claims doesn't run forever: it stops 14 days after it was created and is deleted 7 days after that.
