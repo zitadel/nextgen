@@ -460,7 +460,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "delegations", "events", "flow_definitions", "grants",
+		"applications", "branding", "delegations", "destinations", "events", "flow_definitions", "grants",
 		"identity_providers", "invitations", "login_config", "oauth_settings",
 		"policies", "projects", "schemas", "search", "sessions", "teams",
 		"users", "variables",
@@ -510,7 +510,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createDestination", "createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

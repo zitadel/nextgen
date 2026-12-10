@@ -1,0 +1,48 @@
+get:
+  operationId: getDestination
+  summary: Get a destination
+  description: |
+    Returns one destination and where its delivery stands: the last event
+    delivered, the last error, and whether it is failing or paused. The
+    signing secret never appears.
+  tags:
+    - Destinations
+  security:
+    - oauth2:
+        - destination.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/destination-id.yaml
+  responses:
+    '200':
+      description: The destination.
+      content:
+        application/json:
+          schema:
+            $ref: ../destination.yaml
+    default:
+      $ref: getDestination-error-response.yaml
+
+delete:
+  operationId: deleteDestination
+  x-zitadel-destructive: true
+  summary: Delete a destination
+  description: |
+    Deletes a destination; nothing more is sent to it. A delivery already
+    under way may still arrive. Records a `destination.deleted` event. Needs
+    the project `admin` role.
+  tags:
+    - Destinations
+  security:
+    - oauth2:
+        - destination.delete
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/destination-id.yaml
+  responses:
+    '204':
+      description: The destination was deleted.
+    default:
+      $ref: deleteDestination-error-response.yaml

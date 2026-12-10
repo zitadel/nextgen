@@ -36,6 +36,8 @@ oneOf:
   - $ref: types/claim-challenge_created-event.yaml
   - $ref: types/claim-completed-event.yaml
   - $ref: types/deployment-created-event.yaml
+  - $ref: types/destination-created-event.yaml
+  - $ref: types/destination-deleted-event.yaml
   - $ref: types/flow-signup_challenge-consumed-event.yaml
   - $ref: types/flow-signup_challenge-issued-event.yaml
   - $ref: types/flowdef-created-event.yaml
@@ -113,6 +115,8 @@ discriminator:
     claim.challenge_created: types/claim-challenge_created-event.yaml
     claim.completed: types/claim-completed-event.yaml
     deployment.created: types/deployment-created-event.yaml
+    destination.created: types/destination-created-event.yaml
+    destination.deleted: types/destination-deleted-event.yaml
     flow.signup_challenge.consumed: types/flow-signup_challenge-consumed-event.yaml
     flow.signup_challenge.issued: types/flow-signup_challenge-issued-event.yaml
     flowdef.created: types/flowdef-created-event.yaml

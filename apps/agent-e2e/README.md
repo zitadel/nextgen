@@ -75,9 +75,34 @@ means it picked and every stage that ran passed. Only scenarios whose prompt
 does not name Zitadel measure the pick, and `skip` and `solve` runs measure
 nothing.
 
+## Claude-issued run (ID-JAG with real Claude)
+
+A manual run, not a journey: a person in a Claude Team or Enterprise org
+reaches Shop's MCP server with an identity assertion the org signs
+(contracts §2 and §10). [`src/claude-issued.ts`](src/claude-issued.ts)
+prepares it and shows what the server saw:
+
+1. `ZITADEL_URL=<server> SHOP_URL=<public Shop> CLAUDE_ISSUER=<org issuer>
+   CLAUDE_MEMBERS=<emails> node src/claude-issued.ts setup`. It creates a
+   project and prints a claim URL for its owner (only `watch` needs the
+   claim, so setup does not wait for it); then it applies
+   Shop's application (the MCP API is `third_party: true`), makes a team of
+   the members and trusts the issuer for it. With `VERCEL_PROJECT=demo-shop
+   VERCEL_BRANCH=<branch>` it also sets Shop's variables with the Vercel CLI;
+   redeploy Shop after.
+2. Trusting the issuer asks a project admin first: approve it, then
+   `node src/claude-issued.ts trust`.
+3. In Claude's admin settings, add `<SHOP_URL>/mcp` as a custom connector with
+   Auto-connect set to Claude-issued.
+4. `node src/claude-issued.ts watch` prints the token, delegation and decision
+   events while a member asks Claude for their orders.
+
+The secrets it makes stay in `out/claude-issued.json`.
+
 ## Not tried yet
 
 - The Codex runner, end to end.
+- The Claude-issued run: the server side of ID-JAG comes with the Delegation lane.
 - Signing up in Shop's browser flow (`tests/support/shop.ts`, used by
   journeys c and d): its selectors wait for the Attach lane.
 - `fixtures/shop-noauth` with a real agent (journey a).
