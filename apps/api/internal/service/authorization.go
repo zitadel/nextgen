@@ -214,19 +214,19 @@ func (s *AuthorizationService) QueryRelations(ctx context.Context, projectID str
 	if query.Object != "" {
 		filter.ObjectType, filter.ObjectID, err = parseRelationFilterRef(query.Object, false)
 		if err != nil {
-			return nil, relationInvalid("object: "+err.Error())
+			return nil, relationInvalid("object: " + err.Error())
 		}
 	}
 	if query.Subject != "" {
 		var subjectRef string
 		filter.SubjectType, subjectRef, err = parseRelationFilterRef(query.Subject, true)
 		if err != nil {
-			return nil, relationInvalid("subject: "+err.Error())
+			return nil, relationInvalid("subject: " + err.Error())
 		}
 		if subjectRef != "" {
 			subject, err := appmodel.ParseSubject(query.Subject)
 			if err != nil {
-				return nil, relationInvalid("subject: "+err.Error())
+				return nil, relationInvalid("subject: " + err.Error())
 			}
 			filter.SubjectID, filter.SubjectRelation = subject.ID, subject.Relation
 		}
@@ -356,12 +356,12 @@ func (s *AuthorizationService) CheckRelation(ctx context.Context, in CheckReques
 	} else {
 		subject, err = appmodel.ParseSubject(in.Subject)
 		if err != nil {
-			return false, relationInvalid("subject: "+err.Error())
+			return false, relationInvalid("subject: " + err.Error())
 		}
 	}
 	object, err := appmodel.ParseRef(in.Object)
 	if err != nil {
-		return false, relationInvalid("object: "+err.Error())
+		return false, relationInvalid("object: " + err.Error())
 	}
 	checker, err := s.Checker(ctx, projectID)
 	if err != nil {
