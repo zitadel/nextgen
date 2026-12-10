@@ -573,6 +573,103 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
+  describe("a code challenge", () => {
+    /** Serves a step whose `check` action carries a TOTP code challenge, and records submits. */
+    function serveCodeStep(): Array<Record<string, unknown>> {
+      const step: CreateFlow201["step"] = {
+        name: "totp",
+        texts: { title_key: "totp.title" },
+        fields: [],
+        actions: [{ name: "check", kind: "totp", text_key: "totp.action.check", primary: true }],
+        gates: {},
+        challenge: {
+          method: "totp",
+          challenge_id: "ch_totp",
+          options: { digits: 6, resend_after: 30 },
+        },
+      };
+      const body: CreateFlow201 = {
+        id: "flow_code",
+        session_id: "sess_code",
+        session_token: "st_code",
+        step,
+        branding: {},
+      };
+      const submits: Array<Record<string, unknown>> = [];
+      server.use(
+        http.post("*/flows", () => HttpResponse.json(body, { status: 201 }), { once: true }),
+        http.post("*/flows/flow_code/submit", async ({ request }) => {
+          submits.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json(body, { status: 200 });
+        }),
+      );
+      return submits;
+    }
+
+    async function mountCode(): Promise<{
+      element: ZitadelLogin;
+      code: HTMLElement & { formValue: string };
+    }> {
+      const element = attachLogin(host);
+      const code = await waitFor(() =>
+        element.shadowRoot?.querySelector<HTMLElement & { formValue: string }>("zl-code"),
+      );
+      return { element, code };
+    }
+
+    it("renders <zl-code> for the challenge and labels its action Verify", async () => {
+      serveCodeStep();
+      const { element, code } = await mountCode();
+      expect(code.getAttribute("action")).toBe("check");
+      expect(code.getAttribute("digits")).toBe("6");
+      expect(code.getAttribute("resend-after")).toBe("30");
+      const button = element.shadowRoot?.querySelector('zl-button[action="check"]');
+      expect(button?.getAttribute("label")).toBe("Verify");
+    });
+
+    it("sends the typed code as the action's challenge_response", async () => {
+      const submits = serveCodeStep();
+      const { element, code } = await mountCode();
+      code.formValue = "123456";
+      submit(element, "check");
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]).toMatchObject({
+        action: "check",
+        challenge_response: {
+          challenge_id: "ch_totp",
+          method: "totp",
+          proof: { code: "123456" },
+        },
+      });
+    });
+
+    it("asks for a new code with the action and no proof", async () => {
+      const submits = serveCodeStep();
+      const { code } = await mountCode();
+      code.formValue = "123456";
+      code.dispatchEvent(
+        new CustomEvent("zl-code-resend", {
+          bubbles: true,
+          detail: { name: "code", action: "check" },
+        }),
+      );
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]?.action).toBe("check");
+      expect(submits[0]).not.toHaveProperty("challenge_response");
+    });
+
+    it("never broadcasts the code as zitadel-flow-input", async () => {
+      serveCodeStep();
+      const { element, code } = await mountCode();
+      const seen: unknown[] = [];
+      element.addEventListener("zitadel-flow-input", (event) => seen.push(event));
+      const input = code.shadowRoot?.querySelector("input") as HTMLInputElement;
+      input.value = "123456";
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      expect(seen).toEqual([]);
+    });
+  });
+
   it("submits with {session_token, action, fields} and applies the next step", async () => {
     const element = await mount(host);
 

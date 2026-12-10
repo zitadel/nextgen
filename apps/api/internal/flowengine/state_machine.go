@@ -89,7 +89,8 @@ const (
 	// authenticator app, on a step without a totp_required transition.
 	StepErrorTOTPRequired = "error.totp_required"
 	// StepErrorRecoveryRequired reports a new password submitted before
-	// the flow took the recovery checks set_password needs.
+	// the flow took the recovery checks set_password needs, or for a user
+	// who signs in only with passkeys.
 	StepErrorRecoveryRequired = "error.recovery_required"
 )
 

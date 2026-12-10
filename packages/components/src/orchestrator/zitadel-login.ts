@@ -17,7 +17,12 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
-import type { ZlConsent, ZlFieldInputDetail, ZlSubmitDetail } from "../atoms/index.js";
+import type {
+  ZlCodeResendDetail,
+  ZlConsent,
+  ZlFieldInputDetail,
+  ZlSubmitDetail,
+} from "../atoms/index.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
@@ -192,6 +197,9 @@ const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
 
 /** Autocomplete tokens that mark a field's value as a credential. */
 const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-time-code"];
+
+/** Challenge methods answered with a code typed into `<zl-code>`. */
+const CODE_CHALLENGE_METHODS: ReadonlySet<string> = new Set(["email_code", "totp"]);
 
 /** Whether a field holds a password or one-time code. */
 function isSecretField(field: CreateFlow201StepFieldsItem): boolean {
@@ -615,6 +623,9 @@ export class ZitadelLogin extends ZitadelSurface {
       // chosen. The answer is a non-terminal step carrying `redirect_url`,
       // which `applyResponse` follows on its way out.
       root.addEventListener("zl-sso-select", this.handleSsoSelect as EventListener);
+      // <zl-code> asks for a new code: the action that issued it is submitted
+      // again without a proof.
+      root.addEventListener("zl-code-resend", this.handleCodeResend as EventListener);
     }
     return root;
   }
@@ -1561,7 +1572,11 @@ export class ZitadelLogin extends ZitadelSurface {
   private fieldAtoms(): FieldAtom[] {
     const root = this.shadowRoot;
     if (!root) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>("[name]")).filter(isFieldAtom);
+    // A one-time code is read once, at submit, and never kept: it is no field
+    // of the step and must not be restored after an error.
+    return Array.from(root.querySelectorAll<HTMLElement>("[name]"))
+      .filter(isFieldAtom)
+      .filter((atom) => atom.localName !== "zl-code");
   }
 
   private applyValuesToFields(): void {
@@ -1804,6 +1819,27 @@ export class ZitadelLogin extends ZitadelSurface {
     void this.submit(SSO_ACTION, undefined, providerId);
   };
 
+  private handleCodeResend = (event: CustomEvent<ZlCodeResendDetail>): void => {
+    const action = event.detail?.action;
+    if (this.loading || !action) return;
+    void this.submit(action, undefined, undefined, { resend: true });
+  };
+
+  /**
+   * The proof a code challenge's action carries: the code typed into
+   * `<zl-code>`, sent as `challenge_response`. Any other action, a resend or
+   * an empty code sends none, and the server then issues or keeps the code.
+   */
+  private codeChallengeResponse(action: string): SubmitFlowStepBodyChallengeResponse | undefined {
+    const challenge = this.response?.step.challenge;
+    if (!challenge?.method || !CODE_CHALLENGE_METHODS.has(challenge.method)) return undefined;
+    const kind = this.response?.step.actions.find((a) => a.name === action)?.kind;
+    if (kind !== challenge.method) return undefined;
+    const code = this.shadowRoot?.querySelector("zl-code")?.formValue ?? "";
+    if (code === "") return undefined;
+    return { challenge_id: challenge.challenge_id, method: challenge.method, proof: { code } };
+  }
+
   /** Secondary navigation rows (`data-action` on `.zl-card-nav__link`). */
   private handleDelegatedAction = (event: Event): void => {
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-action]");
@@ -2018,10 +2054,14 @@ export class ZitadelLogin extends ZitadelSurface {
     action: string | null,
     challengeResponse?: SubmitFlowStepBodyChallengeResponse,
     ssoProviderId?: string,
+    options: { resend?: boolean } = {},
   ): Promise<void> {
     // Every other entry point (actions, back, passkey proofs) lands here, so
     // this one check keeps a preview from ever writing to the flow.
     if (!this.response || this.loading || this.preview) return;
+    if (!challengeResponse && !options.resend) {
+      challengeResponse = this.codeChallengeResponse(action ?? "submit");
+    }
     const shown = this.response;
     const { id, session_token } = shown;
     this.pendingAction = action ?? "submit";

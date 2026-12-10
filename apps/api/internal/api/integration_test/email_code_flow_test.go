@@ -105,6 +105,18 @@ func lastCode(t *testing.T, client *helpers.ApiClient, projectID string, templat
 	return code, len(page.Messages)
 }
 
+// resetCode waits for the password reset mail, which goes out apart from
+// the request, and returns its code.
+func resetCode(t *testing.T, client *helpers.ApiClient, projectID string) string {
+	t.Helper()
+	var code string
+	require.Eventually(t, func() bool {
+		code, _ = lastCode(t, client, projectID, api.DevMessageTemplatePasswordReset)
+		return code != ""
+	}, 10*time.Second, 50*time.Millisecond, "no password reset mail arrived")
+	return code
+}
+
 func wrongCode(code string) string {
 	if code == "000000" {
 		return "111111"
@@ -131,8 +143,8 @@ func newCodeFlowFixture(t *testing.T, definition func(schemaURL string) api.Flow
 	return codeFlowFixture{project: project, client: client, schemaURL: schemaURL}
 }
 
-// seedUser creates a user with email and password; verified records the
-// email as verified.
+// seedUser creates a user with email and password, none when password is
+// empty; verified records the email as verified.
 func (f codeFlowFixture) seedUser(t *testing.T, userID, email, password string, verified bool) {
 	t.Helper()
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: f.project.ID, Name: helpers.TeamName()})
@@ -146,11 +158,13 @@ func (f codeFlowFixture) seedUser(t *testing.T, userID, email, password string, 
 		InitialMembershipTeamID: &team.ID,
 		Attributes:              domain.CreateAttributes{*emailAttr},
 	}))
-	hash, err := harness.EnsureHasher(t).Hash(t.Context(), password)
-	require.NoError(t, err)
-	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
-		ProjectID: f.project.ID, UserID: userID, EncodedHash: hash,
-	}))
+	if password != "" {
+		hash, err := harness.EnsureHasher(t).Hash(t.Context(), password)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
+			ProjectID: f.project.ID, UserID: userID, EncodedHash: hash,
+		}))
+	}
 	if verified {
 		require.NoError(t, service.SetUserVerifiedEmail(t.Context(), harness.EnsureServiceDB(t).Statements(), f.project.ID, userID, email))
 	}
@@ -237,7 +251,7 @@ func TestEmailCodeFlow_ResetPassword(t *testing.T) {
 	flow := startCodeFlow(t, f.client, f.project.ID, api.CreateFlowRequestPurposeRecovery)
 	flow.submit(t, "send", map[string]string{"email": email}, "", false)
 	flow.requireCodeStep(t, "forgot", api.FlowStepChallengeMethodEmailCode)
-	code, _ := lastCode(t, f.client, f.project.ID, api.DevMessageTemplatePasswordReset)
+	code := resetCode(t, f.client, f.project.ID)
 	require.Len(t, code, domain.EmailCodeDigits)
 
 	flow.submit(t, "send", nil, code, false)
@@ -264,7 +278,7 @@ func TestEmailCodeFlow_ResetPasswordWithTOTP(t *testing.T) {
 
 	flow := startCodeFlow(t, f.client, f.project.ID, api.CreateFlowRequestPurposeRecovery)
 	flow.submit(t, "send", map[string]string{"email": email}, "", false)
-	code, _ := lastCode(t, f.client, f.project.ID, api.DevMessageTemplatePasswordReset)
+	code := resetCode(t, f.client, f.project.ID)
 	flow.submit(t, "send", nil, code, false)
 	flow.requireCodeStep(t, "totp", api.FlowStepChallengeMethodTotp)
 
@@ -308,7 +322,7 @@ func TestEmailCodeFlow_CodeRunsOutOfTries(t *testing.T) {
 
 	flow := startCodeFlow(t, f.client, f.project.ID, api.CreateFlowRequestPurposeRecovery)
 	flow.submit(t, "send", map[string]string{"email": "tries@example.com"}, "", false)
-	code, _ := lastCode(t, f.client, f.project.ID, api.DevMessageTemplatePasswordReset)
+	code := resetCode(t, f.client, f.project.ID)
 	for range domain.EmailCodeMaxTries {
 		flow.submit(t, "send", nil, wrongCode(code), false)
 		flow.requireError(t, "error.code_invalid")
@@ -329,6 +343,55 @@ func TestEmailCodeFlow_SetPasswordNeedsRecovery(t *testing.T) {
 	flow.submit(t, "submit", map[string]string{"x-auth-methods#password": "a-brand-new-password-4"}, "", false)
 	flow.requireError(t, "error.recovery_required")
 	f.requirePassword(t, "user_reset05", "some-password-123")
+}
+
+// A reset for an address with an account answers no sooner than one for an
+// address without: the mail goes out apart from the request, and both wait
+// the same answer time.
+func TestEmailCodeFlow_ResetAnswersInTheSameTime(t *testing.T) {
+	f := newCodeFlowFixture(t, passwordResetDefinition)
+	f.seedUser(t, "user_reset06", "timing@example.com", "some-password-123", true)
+
+	for _, email := range []string{"timing@example.com", "nobody-timing@example.com"} {
+		flow := startCodeFlow(t, f.client, f.project.ID, api.CreateFlowRequestPurposeRecovery)
+		started := time.Now()
+		flow.submit(t, "send", map[string]string{"email": email}, "", false)
+		took := time.Since(started)
+		flow.requireCodeStep(t, "forgot", api.FlowStepChallengeMethodEmailCode)
+		require.GreaterOrEqual(t, took, service.RecoveryAnswerAfter, "the reset for %s answered early", email)
+	}
+	require.NotEmpty(t, resetCode(t, f.client, f.project.ID), "the address with an account got no mail")
+}
+
+// A user who signs in only with passkeys gets no password from a reset: the
+// mailbox alone would then be enough to take the account over.
+func TestEmailCodeFlow_ResetRefusesPasskeyOnlyUser(t *testing.T) {
+	f := newCodeFlowFixture(t, passwordResetDefinition)
+	const (
+		userID = "user_reset07"
+		email  = "passkey-only@example.com"
+	)
+	f.seedUser(t, userID, email, "", true)
+	publicKey := make([]byte, 32)
+	_, err := rand.Read(publicKey)
+	require.NoError(t, err)
+	require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+		ProjectID:    f.project.ID,
+		UserID:       userID,
+		CredentialID: "passkey-only-" + helpers.RandString(8),
+		PublicKey:    publicKey,
+		AAGUID:       make([]byte, 16),
+		Transports:   []string{},
+	}))
+
+	flow := startCodeFlow(t, f.client, f.project.ID, api.CreateFlowRequestPurposeRecovery)
+	flow.submit(t, "send", map[string]string{"email": email}, "", false)
+	flow.submit(t, "send", nil, resetCode(t, f.client, f.project.ID), false)
+	require.Equal(t, "new_password", flow.step.Name, helpers.MustMarshal(t, flow.step))
+	flow.submit(t, "submit", map[string]string{"x-auth-methods#password": "a-brand-new-password-5"}, "", false)
+	flow.requireError(t, "error.recovery_required")
+	_, err = harness.EnsureUserFixture(t).GetPasswordByUserID(t.Context(), f.project.ID, userID)
+	require.Error(t, err, "a passkey-only user got a password")
 }
 
 func signUpWithVerificationDefinition(schemaURL string) api.FlowDefinition {

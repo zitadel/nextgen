@@ -247,6 +247,20 @@ export const it: Locale = {
   "error.passkey_unsupported": "Questo dispositivo non supporta le passkey",
   "error.passkey_failed": "Qualcosa è andato storto. Riprova.",
   "error.passkey_invalid": "Non è stato possibile verificare questa passkey. Riprova.",
+
+  // --- One-time codes (email_code, totp) ---
+  "code.label": "Codice",
+  "code.help.email_code":
+    "Inserisci il codice che ti abbiamo inviato via email. È valido per 10 minuti.",
+  "code.help.totp": "Inserisci il codice mostrato dalla tua app di autenticazione.",
+  "code.resend": "Invia un nuovo codice",
+  "code.resend_wait": "Nuovo codice tra {seconds} s",
+  "code.action.verify": "Verifica",
+  "error.code_invalid": "Il codice non è corretto. Controllalo e riprova.",
+  "error.code_expired": "Il codice è scaduto. Richiedine uno nuovo.",
+  "error.totp_required": "Inserisci il codice della tua app di autenticazione per continuare.",
+  "error.recovery_required":
+    "Qui non puoi impostare una password. Conferma prima la tua email oppure accedi con la tua passkey.",
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
