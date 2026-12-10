@@ -43,9 +43,8 @@ stages:
         path: domains
         op: includes
         value: acme.example
-      - name: the sign-in offers team connections
-        call: listFlowDefinitions
-        args: {}
-        path: ["flow_definitions.*.definition.steps.*.team_connections", "items.*.definition.steps.*.team_connections"]
+      - name: the live sign-in offers team connections
+        read: flows
+        path: "*.flow_definition.steps.*.team_connections"
         op: includes
         value: true

@@ -131,6 +131,12 @@ type Session struct {
 	// ends with the events that establish it.
 	FlowID        string
 	CorrelationID string
+
+	// LoginConfigVersion is the login config version (release) the session
+	// was signed in under, which an undo of that version ends
+	// (agent-authority.md §7). Written on insert and by an exchange; reads
+	// do not fill it.
+	LoginConfigVersion string
 }
 
 func NewSession(projectID string, agent *UserAgent) (*Session, error) {

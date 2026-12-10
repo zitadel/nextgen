@@ -44,9 +44,9 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   "slug": "shop",
   "name": "Shop",
   "clients": [
-    { "slug": "web", "type": "confidential", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
-    { "slug": "support-agent", "type": "confidential", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
-    { "slug": "mcp", "type": "confidential", "grant_types": ["client_credentials"] }
+    { "slug": "web", "type": "confidential", "secret": "${{ SHOP_WEB_SECRET }}", "grant_types": ["authorization_code", "refresh_token"], "redirect_uris": ["https://shop.example/callback"] },
+    { "slug": "support-agent", "type": "confidential", "secret": "${{ SHOP_AGENT_SECRET }}", "grant_types": ["client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"] },
+    { "slug": "mcp", "type": "confidential", "secret": "${{ SHOP_MCP_SECRET }}", "grant_types": ["client_credentials"] }
   ],
   "apis": [
     {
@@ -66,6 +66,16 @@ An application's document gains `apis`: the APIs and MCP servers it serves
   ]
 }
 ```
+
+A confidential client's `secret` names a project variable, never the value.
+The server generates no client secrets in the MVP: the agent generates one
+(32 random bytes, base64url), stores it as a secret with `setVariables`
+before `applyLoginConfig` (`PUT /login_config`, the only write of the
+config), and writes the same value to the product's environment. A secret
+variable is read when a request uses it, not frozen with the config
+version: `setVariables` rotates it at once, and `undoLoginConfig` never
+brings back a secret that was replaced. Plain variables stay frozen with
+the version.
 
 Rules the server enforces:
 
