@@ -319,14 +319,16 @@ case; Cognito gives none, so Cognito apps vouch.
 }
 ```
 
-Secrets are secret variables, read live as for client secrets. Outbound
+Writing `email` needs the scope `email.write`. Secrets are secret
+variables, read live as for client secrets. Outbound
 connections follow the egress policy of
 [ADR 061](../../adrs/061-egress-policy-user-injectable-urls.md).
 
 **Dev inbox.** An unclaimed project, and a claimed one without `email`, sends
 nothing: every message lands in the project's dev inbox. `listDevMessages`
-`GET /dev_inbox/messages` (project secret or admin token) lists them, newest
-first, kept 24 hours. The MCP tool of the same name lets an agent read a code
+`GET /dev_inbox/messages` (project secret or an admin's token with
+`dev_inbox.read`; admin only, since messages hold sign-in codes) lists them,
+newest first, kept 24 hours. The MCP tool of the same name lets an agent read a code
 while it tests a flow.
 
 **What sends mail in this round.**
@@ -337,8 +339,15 @@ while it tests a flow.
 - **Password reset:** a forgotten password is recovered with an `email_code`
   check and a new password, under ADR 097's recovery rules (a user with TOTP
   also needs it).
-- **Invitations:** `createInvitation` sends the link by email when the
-  invitee has an email and the project sends mail, and still returns it.
+- **Invitations:** `createInvitation` takes an optional invitee `email` and
+  sends the link to it, and still returns the link. The answer gains
+  `email_delivery`: `sent`, `dev_inbox` or `failed`. A failed mail still
+  creates the invitation.
+
+**Verified email.** A user's verified address is kept in its own store
+(`user_verified_emails`); `email_code` writes it. Once it exists, the
+`email_verified` that `vouchFlow` and `importUsers` accept is stored there
+too.
 
 Events: `email.sent` and `email.failed` (provider, template, recipient's user
 id; never the code or the address).
