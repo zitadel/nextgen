@@ -1,8 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
+import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
 import type { ScaffoldManifest, StoredState } from "./types.js";
@@ -28,7 +26,12 @@ const STATE_PATH = ".zitadel/state.json";
  *   hold an object.
  */
 export async function readState(cwd: string): Promise<StoredState> {
-  const raw = await readFile(join(cwd, STATE_PATH), "utf8");
+  const raw = await Folder.of(cwd).readIfExists(STATE_PATH);
+  if (raw === undefined) {
+    throw Object.assign(new Error(`ENOENT: no such file or directory, open '${STATE_PATH}'`), {
+      code: "ENOENT",
+    });
+  }
   const parsed: unknown = JSON.parse(raw);
   if (!isObject(parsed)) {
     throw new Error(`${STATE_PATH} does not hold an object`);
@@ -53,7 +56,7 @@ export async function readState(cwd: string): Promise<StoredState> {
 export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): Promise<void> {
   const current = await readState(cwd);
   const updated: StoredState = { ...current, scaffold };
-  await writeFile(join(cwd, STATE_PATH), JSON.stringify(updated, null, 2));
+  await Folder.of(cwd).writeText(STATE_PATH, JSON.stringify(updated, null, 2));
 }
 
 /**

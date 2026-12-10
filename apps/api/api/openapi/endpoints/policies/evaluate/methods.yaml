@@ -45,7 +45,7 @@ post:
           tooShort:
             summary: A password below the minimum
             value:
-              operation: auth.factor.password.set
+              policy: password
               config:
                 min_length: 12
               input:
@@ -53,7 +53,7 @@ post:
           reused:
             summary: A user reusing their previous password
             value:
-              operation: auth.factor.password.set
+              policy: password
               config:
                 min_length: 12
                 history_depth: 3
@@ -65,7 +65,7 @@ post:
           signup:
             summary: A sign-up that solved the built-in proof of work
             value:
-              operation: user.create
+              policy: sign_up
               config:
                 challenge: zitadel_pow
               input:
@@ -73,7 +73,7 @@ post:
           clientAdmission:
             summary: A client whose document a host the policy names serves
             value:
-              operation: auth.client.admit
+              policy: client_admission
               config:
                 document_hosts: [client.example.com]
               input:

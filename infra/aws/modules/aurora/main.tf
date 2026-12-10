@@ -80,6 +80,15 @@ resource "aws_rds_cluster_parameter_group" "this" {
   }
 }
 
+# Aurora writes the Postgres log here (enabled_cloudwatch_logs_exports). Made
+# by OpenTofu so it has a retention and exists before a subscription filter
+# ships it to Datadog; RDS would otherwise create it without retention.
+resource "aws_cloudwatch_log_group" "postgresql" {
+  name              = "/aws/rds/cluster/${var.name}/postgresql"
+  retention_in_days = var.log_retention_days
+  tags              = local.tags
+}
+
 resource "aws_rds_cluster" "this" {
   cluster_identifier              = var.name
   engine                          = "aurora-postgresql"
@@ -102,6 +111,8 @@ resource "aws_rds_cluster" "this" {
   master_password = local.is_secondary ? null : var.master_password
 
   tags = local.tags
+
+  depends_on = [aws_cloudwatch_log_group.postgresql]
 
   lifecycle {
     prevent_destroy = true

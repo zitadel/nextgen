@@ -26,6 +26,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/build"
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
@@ -286,6 +287,37 @@ func TestPrepareServerRendersThePreviousMasterKeyForDecryption(t *testing.T) {
 	assert.Empty(t, os.Getenv("MASTER_KEY_PREVIOUS_PEM_B64"), "the previous key leaves the environment too")
 }
 
+// An AES-256 JSON Web Key is the post-quantum default; rotating away from a
+// legacy RSA key keeps the RSA key for decryption until everything is
+// re-wrapped.
+func TestPrepareServerRendersAnAESMasterKeyRotatingFromRSA(t *testing.T) {
+	dataDir := t.TempDir()
+	setLauncherEnv(t, dataDir)
+	t.Setenv("CRON_SECRET", "")
+	jwk, err := crypto.NewAESMasterKeyJWK()
+	require.NoError(t, err)
+	// Pasted JSON may carry a trailing newline.
+	t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString(append(jwk, '\n')))
+	t.Setenv("MASTER_KEY_ID", "cloud-2026-12")
+	t.Setenv("MASTER_KEY_PREVIOUS_PEM_B64", base64.StdEncoding.EncodeToString([]byte(testPEM)))
+	t.Setenv("MASTER_KEY_PREVIOUS_ID", "cloud-2026-10")
+
+	_, err = prepareServer(nil)
+	require.NoError(t, err)
+
+	config, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+	require.NoError(t, err)
+	assert.YAMLEq(t, "server:\n"+
+		"  generate_master_key: false\n"+
+		"  master_keys:\n"+
+		"    cloud-2026-12:\n"+
+		"      use_for_encryption: true\n"+
+		"      private_key: "+strconv.Quote(string(jwk))+"\n"+
+		"    cloud-2026-10:\n"+
+		"      use_for_encryption: false\n"+
+		"      private_key: "+strconv.Quote(testPEM), string(config))
+}
+
 func TestPrepareServerServesProductionFromThePooledURL(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	t.Setenv("VERCEL_ENV", "production")
@@ -430,7 +462,7 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
-// The server starts only with a host list the auth.client.admit policy takes:
+// The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
 	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())
@@ -784,7 +816,7 @@ func TestBuildScriptLeavesTheConsoleOut(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "cloud", "build-launcher.sh"))
 	require.NoError(t, err)
 	var builds []string
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		if strings.Contains(line, "go build") && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			builds = append(builds, line)
 		}
@@ -924,7 +956,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
-		for _, name := range strings.Split(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
+		for name := range strings.SplitSeq(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
 			assert.Contains(t, zotel.DroppableInstruments(), name, "an unknown name would stop every cold start")
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
@@ -1168,7 +1200,7 @@ func TestPrepareServerRefusesBadInput(t *testing.T) {
 		"a key that is not a PEM block": func(t *testing.T) {
 			t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString([]byte("not a key")))
 			_, err := prepareServer(nil)
-			assert.ErrorContains(t, err, "is not an RSA private key")
+			assert.ErrorContains(t, err, "is neither an AES-256 JSON Web Key nor an RSA private key")
 		},
 		"a missing key id, which would orphan the wrapped keys on the next change": func(t *testing.T) {
 			t.Setenv("MASTER_KEY_ID", "")
@@ -1227,7 +1259,7 @@ func TestPrepareServerRefusesBadInput(t *testing.T) {
 			t.Setenv("MASTER_KEY_PREVIOUS_PEM_B64", base64.StdEncoding.EncodeToString([]byte("not a key")))
 			t.Setenv("MASTER_KEY_PREVIOUS_ID", "cloud-2026-09")
 			_, err := prepareServer(nil)
-			assert.ErrorContains(t, err, "MASTER_KEY_PREVIOUS_PEM_B64 is not an RSA private key")
+			assert.ErrorContains(t, err, "MASTER_KEY_PREVIOUS_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key")
 		},
 		"a bootstrap document that is not one": func(t *testing.T) {
 			t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(`{"user":"x"}`)))
@@ -1744,9 +1776,9 @@ func TestPrepareMigrationRefusesWhatTheFunctionWouldRefuse(t *testing.T) {
 		reason string
 	}{
 		"a missing master key":                  {map[string]string{"MASTER_KEY_PEM_B64": ""}, "MASTER_KEY_PEM_B64 must be set"},
-		"a garbled master key":                  {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("not a key"))}, "is not an RSA private key"},
-		"a PEM envelope containing invalid DER": {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PEM_B64 is not an RSA private key"},
-		"an invalid previous key":               {map[string]string{"MASTER_KEY_PREVIOUS_ID": "old", "MASTER_KEY_PREVIOUS_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PREVIOUS_PEM_B64 is not an RSA private key"},
+		"a garbled master key":                  {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("not a key"))}, "is neither an AES-256 JSON Web Key nor an RSA private key"},
+		"a PEM envelope containing invalid DER": {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key"},
+		"an invalid previous key":               {map[string]string{"MASTER_KEY_PREVIOUS_ID": "old", "MASTER_KEY_PREVIOUS_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PREVIOUS_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key"},
 		"a bad key id":                          {map[string]string{"MASTER_KEY_ID": "bad id:"}, "MASTER_KEY_ID must be set and match"},
 		"no database to serve":                  {map[string]string{"CLOUD_DATABASE_URL": ""}, "CLOUD_DATABASE_URL must be set"},
 		"a broken admin document":               {map[string]string{"BOOTSTRAP_ADMIN_USER_JSON_B64": "%%%"}, "BOOTSTRAP_ADMIN_USER_JSON_B64 is not base64"},

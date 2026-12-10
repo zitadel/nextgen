@@ -43,7 +43,7 @@ export function UserPasskeys({ passkeys }: { passkeys: Passkey[] | undefined }) 
         // as the design scrolls it at 390px: the ID is cut in the middle first.
         <Table className={cn(PANEL_TABLE_FIXED, "min-w-[32rem]")}>
           <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
+            <TableRow className="border-border">
               <TableHead className={cn(HEAD, "w-[41%]")}>Name</TableHead>
               <TableHead className={cn(HEAD, "w-[29%]")}>Passkey ID</TableHead>
               <TableHead className={HEAD}>Registered</TableHead>
@@ -51,7 +51,7 @@ export function UserPasskeys({ passkeys }: { passkeys: Passkey[] | undefined }) 
           </TableHeader>
           <TableBody>
             {newestFirst(passkeys).map((passkey) => (
-              <TableRow key={passkey.id} className="border-border hover:bg-transparent">
+              <TableRow key={passkey.id} className="border-border">
                 <TableCell
                   className={cn(CELL, "truncate font-medium text-foreground")}
                   title={passkey.name}

@@ -311,15 +311,13 @@ func TestListPredicateLiftsConstantArms(t *testing.T) {
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id",
 		domain.AuthzListObjectsParams{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				CatalogID:     "cat_sys_1",
-				ProjectID:     "proj_1",
-				PrincipalType: domain.AuthzPrincipalTypeUser,
-				PrincipalID:   "user_a",
-				ObjectType:    "project",
-				Relation:      "viewer",
-			},
-			ResourceKind: domain.ResourceKindTeam,
+			CatalogID:     "cat_sys_1",
+			ProjectID:     "proj_1",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_a",
+			ObjectType:    "project",
+			Relation:      "viewer",
+			ResourceKind:  domain.ResourceKindTeam,
 		})
 	sql := w.b.String()
 
@@ -363,16 +361,14 @@ func TestListPredicateConstraintTeamInBothHalves(t *testing.T) {
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id",
 		domain.AuthzListObjectsParams{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				CatalogID:        "cat_sys_1",
-				ProjectID:        "proj_1",
-				PrincipalType:    domain.AuthzPrincipalTypeSKTeam,
-				PrincipalID:      "sk_team_1",
-				ObjectType:       "project",
-				Relation:         "viewer",
-				ConstraintTeamID: "team_1",
-			},
-			ResourceKind: domain.ResourceKindTeam,
+			CatalogID:        "cat_sys_1",
+			ProjectID:        "proj_1",
+			PrincipalType:    domain.AuthzPrincipalTypeSKTeam,
+			PrincipalID:      "sk_team_1",
+			ObjectType:       "project",
+			Relation:         "viewer",
+			ConstraintTeamID: "team_1",
+			ResourceKind:     domain.ResourceKindTeam,
 		})
 	sql := w.b.String()
 
@@ -465,15 +461,13 @@ func TestListPredicateLiftsUserStatus(t *testing.T) {
 	t.Parallel()
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id", domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:     "cat_sys_1",
-			ProjectID:     "proj_1",
-			PrincipalType: domain.AuthzPrincipalTypeUser,
-			PrincipalID:   "user_a",
-			ObjectType:    "project",
-			Relation:      "viewer",
-		},
-		ResourceKind: domain.ResourceKindTeam,
+		CatalogID:     "cat_sys_1",
+		ProjectID:     "proj_1",
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_a",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		ResourceKind:  domain.ResourceKindTeam,
 	})
 	sql := w.b.String()
 	firstRSI := strings.Index(sql, "resource_scope_index r")

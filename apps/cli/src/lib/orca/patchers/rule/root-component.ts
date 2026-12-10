@@ -1,13 +1,12 @@
-import { readFile } from "node:fs/promises";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 
 import { parseModule } from "magicast";
 
 import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
 import { isObject, parseJsonOrUndefined } from "@/lib/json";
 import { tryCatch } from "@/lib/try-catch";
 import { PREFLIGHT_FORCE_NOTE } from "./base";
-import { isFile } from "@/lib/fs";
 
 /**
  * How a single-page app mounts the root component its patcher writes.
@@ -78,7 +77,7 @@ export async function assertMountsRootComponent(
   if (entry === undefined) {
     return;
   }
-  const source = await readTextIfExists(join(cwd, entry));
+  const source = await Folder.of(cwd).readIfReadable(entry);
   if (source === undefined) {
     return;
   }
@@ -123,7 +122,7 @@ export async function assertMountsRootComponent(
  * no `index.html` or it loads no local module.
  */
 export async function viteEntry(cwd: string): Promise<string | undefined> {
-  const html = await readTextIfExists(join(cwd, "index.html"));
+  const html = await Folder.of(cwd).readIfReadable("index.html");
   if (html === undefined) {
     return undefined;
   }
@@ -178,7 +177,7 @@ function withoutComments(html: string): string {
  */
 export async function angularEntry(cwd: string): Promise<string> {
   const fallback = "src/main.ts";
-  const text = await readTextIfExists(join(cwd, "angular.json"));
+  const text = await Folder.of(cwd).readIfReadable("angular.json");
   if (text === undefined) {
     return fallback;
   }
@@ -381,7 +380,12 @@ async function resolveLocalModule(
     }),
   ];
   for (const candidate of candidates) {
-    if (candidate === managed || (await isFile(join(cwd, candidate)))) {
+    const found = await Folder.of(cwd)
+      .stat(candidate)
+      .catch(() => {
+        return undefined;
+      });
+    if (candidate === managed || found?.isFile === true) {
       return candidate;
     }
   }
@@ -436,13 +440,5 @@ function walk(node: unknown, visit: (node: AstNode) => void): void {
     if (typeof value === "object" && value !== null) {
       walk(value, visit);
     }
-  }
-}
-
-async function readTextIfExists(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8");
-  } catch {
-    return undefined;
   }
 }

@@ -159,7 +159,7 @@ describe("console", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "console",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           code: "E_VALIDATION",
           message:
             "The local server does not host the platform project, so the local admin cannot sign in",
@@ -168,7 +168,7 @@ describe("console", () => {
             expectedPublicCliCommand(`stop --cwd ${app.path}`),
             expectedPublicCliCommand(`start --cwd ${app.path}`),
           ],
-          details: { server_url: `http://localhost:${app.localPortOf(started)}` },
+          details: { server_url: `http://127.0.0.1:${app.localPortOf(started)}` },
         });
       });
 
@@ -182,7 +182,7 @@ describe("console", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "console",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Would mint a console sign-in link (dry run)",
             dry_run: true,
@@ -217,7 +217,7 @@ describe("console", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "console",
-          source: `http://localhost:${parent.localPortOf(started)}`,
+          source: `http://127.0.0.1:${parent.localPortOf(started)}`,
           data: {
             title: "Would mint a console sign-in link (dry run)",
             dry_run: true,

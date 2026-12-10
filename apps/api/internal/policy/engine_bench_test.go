@@ -23,11 +23,11 @@ func BenchmarkEvaluate_CEL(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","operation":"auth.factor.password.set","config":{"min_length":15,"max_length":64,"history_depth":4}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"password","config":{"min_length":15,"max_length":64,"history_depth":4}}`))
 	if err != nil {
 		b.Fatal(err)
 	}
-	bound, err := e.Bind(b.Context(), "auth.factor.password.set", inst)
+	bound, err := e.Bind(b.Context(), "password", inst)
 	if err != nil {
 		b.Fatal(err)
 	}

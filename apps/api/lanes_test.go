@@ -54,8 +54,7 @@ func taggedTestPackages(t *testing.T, tag string) []string {
 	tagged.BuildTags = []string{tag}
 	testFiles := func(ctx build.Context, dir string) int {
 		pkg, err := ctx.ImportDir(dir, 0)
-		var noGo *build.NoGoError
-		if errors.As(err, &noGo) {
+		if _, ok := errors.AsType[*build.NoGoError](err); ok {
 			return 0
 		}
 		require.NoError(t, err)

@@ -196,6 +196,19 @@ export const en: Record<string, string> = {
   // so nothing here says whether it is an email.
   "passkey-first.action.email_fallback": "Sign in another way",
 
+  // --- Step: passkey (after the password in the password-passkey preset) ---
+  "passkey.title": "Continue with a passkey",
+  "passkey.description": "Use your passkey, or create one for this account",
+  "passkey.action.passkey": "Use a passkey",
+  "passkey.action.passkey_register": "Create a passkey",
+  "passkey.action.skip": "Skip for now",
+
+  // --- Step: register-passkey (after the password at sign-up) ---
+  "register-passkey.title": "Set up a passkey",
+  "register-passkey.description": "Sign in faster next time with a passkey on this device",
+  "register-passkey.action.passkey_register": "Create a passkey",
+  "register-passkey.action.skip": "Skip for now",
+
   // --- Password recovery ---
   "recover.title": "Check your email",
   "recover.description": "We sent a password reset link to your email address.",
@@ -259,6 +272,8 @@ export const en: Record<string, string> = {
   "error.sso_creation_disabled":
     "There is no account for this sign-in, and new accounts cannot be created with this provider.",
   "error.flow_restart_required": "Your sign-in could not be continued. Please start again.",
+  "error.flow_cookie_missing":
+    "Your sign-in could not continue because this browser did not send its sign-in cookie. Reload the page, or open the sign-in page in its own tab. If this keeps happening, allow cookies for this site.",
   "error.passkey_registration_invalid":
     "The new passkey could not be verified. Please try registering it again.",
   "error.sso_user_schema_mismatch":

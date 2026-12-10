@@ -57,6 +57,7 @@ func EnsureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID,
 // GateEvaluation is one evaluation through the shared policy gate, as an
 // operation's gate runs it.
 type GateEvaluation struct {
+	Name      string
 	Operation string
 	ProjectID string
 	// UserID and Confirmed are the decision's subject.
@@ -75,7 +76,7 @@ const (
 )
 
 func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder, in GateEvaluation) (policy.Decision, error) {
-	gate, err := NewPolicyGates(engine, resolver, decisions).Gate(in.Operation)
+	gate, err := NewPolicyGates(engine, resolver, decisions).Gate(in.Name, in.Operation)
 	if err != nil {
 		return policy.Decision{}, err
 	}
@@ -84,4 +85,15 @@ func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver Po
 		return policy.Decision{}, err
 	}
 	return bound.evaluate(ctx, decisionSubject{userID: in.UserID, confirmed: in.Confirmed}, in.Recording, in.Context)
+}
+
+// ResolveSchemaErrorForTest exposes resolveSchemaError for Unavailable mapping tests.
+func ResolveSchemaErrorForTest(err error) error {
+	return resolveSchemaError(err)
+}
+
+// EmitThroughRecordingSchemaStoreForTest runs CreateJSONSchema through the
+// store that wraps schema inserts with schema.created (CreateSchemaByUrl path).
+func EmitThroughRecordingSchemaStoreForTest(ctx context.Context, stmts AllStatements, schema *domain.JSONSchema) error {
+	return recordingSchemaStore{stmts}.CreateJSONSchema(ctx, schema)
 }

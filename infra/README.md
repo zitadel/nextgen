@@ -11,7 +11,7 @@ account is the boundary: IAM, quotas, blast radius and the bill.
 
 | Account | What runs there |
 | --- | --- |
-| management | billing and the organization only; nothing else |
+| management | billing, the organization, its CloudTrail trail and the Cost and Usage Report for Datadog Cloud Cost (`aws/org`, `datadog/org`); nothing else |
 | `nextgen-preview` | preview.zitadel.com and branch previews (one database per branch on shared clusters) |
 | `nextgen-prod` | the hosted cloud at go-live |
 
@@ -27,11 +27,17 @@ infra/
     modules/network       VPC and subnets per region
     modules/aurora        one Aurora cluster (global primary, secondary, or regional)
     modules/environment   cp global database + cells eu1 and us1, composed from the above
-    bootstrap/            once per account, by a person: state bucket, GitHub OIDC roles
+    modules/log-forwarder CloudWatch Logs groups -> Firehose -> Datadog logs, per region
+    bootstrap/            once per member account, by a person: state bucket, GitHub OIDC roles
+    org/                  management account: organization CloudTrail trail -> S3 + Datadog,
+                          CUR 2.0 export of the whole organization -> S3 (cost.tf)
     preview/, prod/       one root per account, same modules
   datadog/
-    modules/aws-integration   the Datadog role and account registration
+    modules/aws-integration   the Datadog role (with SecurityAudit for resource collection) and account registration
     modules/aurora-monitors   replication lag, RPO lag, writer changes, commit latency, connections, fail closed
+    modules/aurora-catalog    Software Catalog datastores per database (cp, eu1, us1); APM links zitadel.server to them
+    org/                      the management account for Cloud Cost only: a billing-read role, the
+                              account registration (billing metrics only) and the CUR 2.0 config (provider 4.x)
     preview/, prod/
 ```
 
@@ -44,6 +50,21 @@ What each environment holds today:
 - **Cells**: `eu1` in eu-central-1 and `us1` in us-east-1, one regional
   cluster each.
 
+Cost: `aws/org` makes a CUR 2.0 export (AWS Data Exports, hourly, with
+resource ids) of every account in the organization into an S3 bucket in the
+management account, and `datadog/org` points Datadog Cloud Cost at it. In
+each member account the Datadog role also carries AWS's `SecurityAudit`
+policy, which Cloud Cost's resource collection needs. The first report
+arrives within a day of the export's creation; Datadog then needs up to
+72 hours to show it.
+
+Logs: every cluster exports its Postgres log to CloudWatch Logs (30 days),
+and a subscription filter per log group sends it through Firehose to Datadog
+EU, tagged `env:<environment>`. Firehose reads the Datadog API key from a
+Secrets Manager secret that the apply job fills after `tofu apply`; the key
+is never in OpenTofu state, which the plan roles can read. The organization trail (management events of every
+account and region) goes to S3 for a year and the same way to Datadog.
+
 Regional resilience is added later by raising `cp_instance_count` and
 `cell_instance_count` (prod starts at 2) and adding in-residency secondaries.
 
@@ -52,15 +73,18 @@ Regional resilience is added later by raising `cp_instance_count` and
 [`.github/workflows/infra.yml`](../.github/workflows/infra.yml):
 
 - every pull request touching `infra/`: `fmt` and `validate` for every root,
-  then a plan of `aws/preview` and `aws/prod` with a read-only role. The job
+  then a plan of `aws/preview`, `aws/prod` and `aws/org` with a read-only role. The job
   summary lists only resource addresses and actions.
-- `main`: apply in order preview, then prod, each behind its GitHub
-  environment (`infra-preview`, `infra-prod`) with required reviewers.
+- `main`: apply in order preview, org (`aws/org`, then `datadog/org`), then prod, each behind its GitHub
+  environment (`infra-preview`, `infra-org`, `infra-prod`) with required
+  reviewers.
 
 Account ids and role ARNs are Actions secrets, so the public logs mask
 them: repository secrets `AWS_PREVIEW_ACCOUNT_ID`, `AWS_PROD_ACCOUNT_ID`,
-`AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`; per environment the
-secrets `AWS_ACCOUNT_ID`, `AWS_APPLY_ROLE_ARN`, `DD_API_KEY`, `DD_APP_KEY`.
+`AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`, `AWS_ORG_ACCOUNT_ID`,
+`AWS_ORG_PLAN_ROLE_ARN`; per environment the secrets `AWS_ACCOUNT_ID`,
+`AWS_APPLY_ROLE_ARN`, `DD_API_KEY` (every AWS root needs it for the log
+forwarders), and `DD_APP_KEY` (Datadog roots).
 Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
 `DATADOG_NOTIFY`, `DD_HOST` per environment.
 
@@ -78,6 +102,25 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
 4. Merge; CI applies `aws/<env>` and then `datadog/<env>`.
 5. Create the app roles in Postgres (migrations), then set the Vercel env vars
    from the root's `endpoints` output.
+
+## First setup, management account (`aws/org`)
+
+1. Create the GitHub environment `infra-org` with required reviewers and
+   deployments from `main` only, before any secret goes into it.
+2. As an admin of the management account, run
+   [`org/bootstrap.sh`](aws/org/bootstrap.sh) in AWS CloudShell. It makes the
+   state bucket, a plan and an apply role, and the permissions boundary
+   `nextgen-org-boundary`. The apply role is not `AdministratorAccess`: it
+   can change only the trail, its buckets, log group, Firehose stream and
+   secret, and only `nextgen-org-*` roles that carry the boundary. It can
+   never touch the CI roles or the boundary itself.
+3. Put the values it prints into the secrets above, then rerun `infra` on
+   `main` and approve `aws/org`.
+4. For `datadog/org` (Cloud Cost), `infra-org` also needs the secret
+   `DD_APP_KEY` (scopes `aws_configuration_*` and `cloud_cost_management_*`)
+   and the variable `DD_HOST`; without the key CI skips that root. Run
+   `bootstrap.sh` again after it changes: the boundary and the apply role's
+   policies are only ever updated by it, never by CI.
 
 ## Open follow-ups
 

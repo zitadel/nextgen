@@ -35,7 +35,7 @@ describe("console", () => {
       container_id: "container-test-id",
       image: "ghcr.io/zitadel/nextgen:test",
       port: 3000,
-      server_url: "http://localhost:3000",
+      server_url: "http://127.0.0.1:3000",
       data_dir: LocalRuntime.paths(cwd).dataDir,
       created_at: "2026-06-09T00:00:00.000Z",
       cli_version: "0.0.0-test",
@@ -47,7 +47,7 @@ describe("console", () => {
     });
 
     expect(res.exitCode).toBe(3);
-    expect((parseJson(res.stdout) as { source: string }).source).toBe("http://localhost:3000");
+    expect((parseJson(res.stdout) as { source: string }).source).toBe("http://127.0.0.1:3000");
   });
 
   it("signs in as the admin of a parent directory when run from an app inside it", async ({

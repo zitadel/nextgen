@@ -121,7 +121,9 @@ APIs without any browser — backend tests call the instance directly with the
 cookie header (`cookie: __Host-zitadel_session=<sessionToken>`, the SDK
 middleware's own headless pattern; `SESSION_COOKIE_NAME` holds the name, the
 server's canonical one, which it reads over any transport).
-Scope: password flows (the shipped `password-first` presets). A flow step
+Scope: password flows (the shipped `password-first` presets); the
+`password-passkey` preset is unsupported, because its `passkey` step has no
+`submit` action for `seed.session()`. A flow step
 demanding anything beyond the user's email and password — a challenge,
 another factor — fails with the step name; log in through the UI for those.
 `seed.identity()` complements registration specs: an unused email+password

@@ -41,7 +41,7 @@ jobs:
       - run: tofu fmt -check -recursive infra
       - name: validate every root
         run: |
-          for root in infra/aws/bootstrap infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/prod; do
+          for root in infra/aws/bootstrap infra/aws/org infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/org infra/datadog/prod; do
             tofu -chdir="$root" init -backend=false -input=false >/dev/null
             tofu -chdir="$root" validate
           done
@@ -58,15 +58,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        root: [aws/preview, aws/prod]
+        root: [aws/preview, aws/prod, aws/org]
     # Datadog roots are applied on main only: their plan needs the Datadog
     # keys, which pull requests do not get.
     steps:
       # Until the account is bootstrapped (infra/aws/bootstrap) the plan role
-      # secret is empty; skip instead of failing every pull request.
+      # secret is empty; skip instead of failing every pull request. Each
+      # secret is named outright (no secrets[...] lookup, which would hand
+      # every secret to the runner), and each guard names its own root, so an
+      # unset secret never falls through to another account's role.
       - id: ready
         env:
-          ROLE: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          ROLE: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role secret unset); skipping plan."
@@ -84,13 +87,13 @@ jobs:
       - if: steps.ready.outputs.ok == 'true'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          role-to-assume: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || secrets.AWS_PREVIEW_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
           aws-region: eu-central-1
           mask-aws-account-id: true
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
-          TF_VAR_account_id: ${{ matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || secrets.AWS_PREVIEW_ACCOUNT_ID }}
+          TF_VAR_account_id: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_ACCOUNT_ID || matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || matrix.root == 'aws/org' && secrets.AWS_ORG_ACCOUNT_ID || '' }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
@@ -117,6 +120,10 @@ jobs:
             environment: infra-preview
           - root: datadog/preview
             environment: infra-preview
+          - root: aws/org
+            environment: infra-org
+          - root: datadog/org
+            environment: infra-org
           - root: aws/prod
             environment: infra-prod
           - root: datadog/prod
@@ -128,10 +135,22 @@ jobs:
       - id: ready
         env:
           ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
             echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ startsWith(matrix.root, 'datadog/') }}" = "true" ] && [ -z "$DD_APP_KEY" ]; then
+            # Skip rather than fail, so a missing key does not hold up the
+            # roots after this one.
+            echo "::warning::${{ matrix.environment }} has no DD_APP_KEY secret; skipping ${{ matrix.root }}."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DD_API_KEY" ]; then
+            # The AWS roots' log forwarders read it from Secrets Manager; the
+            # step below writes it there after apply.
+            echo "::error::${{ matrix.environment }} has no DD_API_KEY secret; set it before applying ${{ matrix.root }}."
+            exit 1
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
@@ -161,7 +180,32 @@ jobs:
           rc=0
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
           tofu -chdir="infra/${{ matrix.root }}" apply -auto-approve -no-color >apply.log 2>&1 || rc=$?
-          grep -E '^(Apply complete|Error|│ Error)|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)' apply.log \
+          # Resource ids are dropped. Errors come last in the log; from the
+          # first one on every non-blank line is kept, so the provider's
+          # detail (the API's answer) shows.
+          awk '/^(│ )?Error/ { err = 1 }
+               err && !/^[[:space:]│]*$/ { print; next }
+               /^Apply complete|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)/ { print }' apply.log \
             | sed -E 's/\[id=[^]]*\]//' || true
           rm -f apply.log
           exit "$rc"
+      # The Datadog API key goes into the log forwarders' Secrets Manager
+      # secrets here, never into OpenTofu state (the plan roles can read
+      # state). The version token is derived from the value, so a run with an
+      # unchanged key changes nothing.
+      - name: write the Datadog key for the log forwarders
+        if: steps.ready.outputs.ok == 'true' && startsWith(matrix.root, 'aws/')
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+        run: |
+          umask 077
+          body="$RUNNER_TEMP/dd-api-key.json"
+          jq -n --arg k "$DD_API_KEY" '{api_key: $k}' >"$body"
+          token=$(sha256sum "$body" | cut -c1-64)
+          tofu -chdir="infra/${{ matrix.root }}" output -json datadog_secret_arns | jq -r '.[]' |
+            while read -r arn; do
+              aws secretsmanager put-secret-value --region "$(cut -d: -f4 <<<"$arn")" --secret-id "$arn" \
+                --client-request-token "$token" --secret-string "file://$body" >/dev/null
+            done
+          rm -f "$body"
+          echo "Datadog key is in place for the log forwarders."

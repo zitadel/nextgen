@@ -16,6 +16,7 @@ import {
   signInOf,
 } from "@/cli/commands/setup/shared";
 import { createZitadelClient, InvalidError, PolicyService } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
 import { Spelling, WHAT_CHANGED } from "@/lib/suggestion";
 import { Runtime } from "@/lib/runtime";
@@ -112,14 +113,14 @@ export class WriteConfiguration extends WizardStep<"configuration", Fact<"scaffo
       const signupPolicy = await new PolicyService(
         createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: answers.server,
+          baseUrl: await LocalRuntime.addressFor(this.deps.cwd, answers.server),
           token: project.project_secret,
           signal: this.deps.signal,
         }),
         project.id,
       )
         .evaluate({
-          operation: SignupPolicy.OPERATION,
+          policy: SignupPolicy.NAME,
           config: {},
           input: { solved_challenge: "zitadel_pow" },
         })

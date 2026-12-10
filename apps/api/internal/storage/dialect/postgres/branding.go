@@ -22,9 +22,7 @@ type brandingStatements struct{ statement }
 
 func newBrandingStatements(client queryExecutor) brandingStatements {
 	return brandingStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 
