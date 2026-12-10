@@ -1182,6 +1182,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameMd5Salted,
 		crypto.HashNamePHPass,
 		crypto.HashNameDrupal7,
+		crypto.HashNameFirebaseScrypt,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
 	// protecting anything, too dear and reading one back is a denial of service.

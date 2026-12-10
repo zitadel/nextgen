@@ -449,6 +449,10 @@ type IdpUpdatedRes interface {
 	idpUpdatedRes()
 }
 
+type ImportUsersRes interface {
+	importUsersRes()
+}
+
 type InvitationAcceptedRes interface {
 	invitationAcceptedRes()
 }

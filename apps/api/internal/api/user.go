@@ -284,9 +284,14 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 	}
 	for i, link := range links {
 		res.IdentityLinks[i] = api.UserIdentityLink{
-			ID:           link.ID,
-			ConnectionID: link.ConnectionID,
-			CreatedAt:    link.CreatedAt,
+			ID:        link.ID,
+			CreatedAt: link.CreatedAt,
+		}
+		if link.ConnectionID != "" {
+			res.IdentityLinks[i].ConnectionID = api.NewOptString(link.ConnectionID)
+		}
+		if link.Source != "" {
+			res.IdentityLinks[i].Source = api.NewOptString(link.Source)
 		}
 	}
 	return res
@@ -660,6 +665,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
 		domain.ErrUserPasswordTooLong().Code,
+		domain.ErrUserPasswordHashUnsupported().Code,
+		domain.ErrUserPasswordHashInvalid().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:

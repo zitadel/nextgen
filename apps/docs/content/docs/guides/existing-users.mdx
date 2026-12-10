@@ -1,0 +1,85 @@
+---
+title: Bring your existing users
+description: Move an app's users from Clerk, Auth0, Supabase, Firebase, Cognito or your own table into Zitadel, with their passwords where the old provider gives the hashes.
+---
+
+Your app already has users, signed up with another provider or with your own table. You bring them into the project once, and they sign in as before: with their old password when the old provider gives you its password hashes, and through your app otherwise.
+
+Ask your agent in plain words, such as "Bring our Supabase users into Zitadel". It reads the server's `zitadel-bring-users` skill, which holds a recipe per provider. The sections below name the operations it calls, so you can check its work or call them yourself.
+
+```mermaid
+flowchart TD
+  A[Find where the app's users are] --> B{Does the export carry password hashes?}
+  B -- yes --> C[Turn each hash into a format Zitadel reads]
+  C --> D["importUsers with password.encoded_hash, 500 users a call"]
+  B -- no --> E[importUsers without a password]
+  D --> F{Every user created, updated or unchanged?}
+  E --> F
+  F -- no --> G[Fix the failed users and send them again]
+  G --> F
+  F -- yes --> H[Users sign in with their old password, rehashed at once]
+  E --> I[Users sign in through the app's vouch, or reset by email]
+```
+
+## Import users with their passwords
+
+`importUsers` (`POST /api/v1/users/import`) takes up to 500 users per call, with the project's secret or the token of a project admin with the `user.write` scope. Called with an agent's token, each call waits for a person to approve it, because it gives people a way in.
+
+```json
+{
+  "source": "shop",
+  "users": [
+    {
+      "id": "user_2a8f",
+      "attributes": { "email": "ana@example.com", "given_name": "Ana" },
+      "email_verified": true,
+      "password": { "encoded_hash": "<bcrypt-hash>" }
+    }
+  ]
+}
+```
+
+- `source` is the slug of the application the users come from. Each user is linked to `app:<source>` by the `id` they had there, so importing the same users again updates them rather than copying them: their attributes are replaced, and a password is set only when they have none.
+- Each user is its own transaction. The answer lists every user, in order, as `created`, `updated`, `unchanged` or `failed`, with an error `code` for a failure. One failed user never stops the rest.
+- `identity_links` (an `idp_id` of the project and the user's `subject` there) lets a user sign in through that provider, such as Google, at once.
+- Each import is in the project's events (`user.created`, `user.updated`, `auth.factor.password.set`) with `source: "import"`. The hash is never in an event.
+
+A hash skips the project's password policy. On the user's first sign-in with their old password, Zitadel stores a new hash made with the project's own method.
+
+### Hash formats
+
+| Format | Looks like |
+|---|---|
+| bcrypt | `$2a$10$<salt-and-hash>`, also `$2b$` and `$2y$` |
+| argon2id, argon2i | `$argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>` |
+| scrypt | `$scrypt$ln=15,r=8,p=1$<salt>$<hash>` |
+| PBKDF2 | `$pbkdf2-sha256$<rounds>$<salt>$<hash>`, also sha1 and sha512 |
+| SHA-crypt | `$5$rounds=5000$<salt>$<hash>`, also `$6$` |
+| MD5-crypt, salted MD5 | `$1$<salt>$<hash>`, `$md5salted-suffix$<salt>$<hash>` |
+| phpass, Drupal 7 | `$P$<hash>`, `$H$<hash>`, `$S$<hash>` |
+| Firebase scrypt | `$firebase-scrypt$mem_cost=14,rounds=8$<signer key>$<salt separator>$<salt>$<hash>` |
+
+An unknown format fails that user with `user.password_hash_unsupported`. A known format whose cost is outside what the server accepts, such as bcrypt below cost 10, fails with `user.password_hash_invalid`.
+
+For Firebase, the hash string carries the project's hash parameters beside the user's own salt and hash: `mem_cost`, `rounds`, `base64_signer_key` and `base64_salt_separator` come from the Firebase console (Authentication, Users, Password hash parameters), and `salt` and `passwordHash` from `firebase auth:export`, all as base64 as Firebase gives them.
+
+### Where each provider keeps the hashes
+
+| Provider | Where the users are | Hashes |
+|---|---|---|
+| Clerk | the dashboard's user export (CSV) | `password_digest`, bcrypt; the API and CLI exports have none |
+| Auth0 | a user export job, and a support ticket for the hashes | bcrypt, only through the ticket on a paid plan |
+| Supabase | the `auth.users` table | `encrypted_password`, bcrypt |
+| Firebase | `firebase auth:export` | Firebase scrypt, built as above |
+| Cognito | `ListUsers` | none |
+| NextAuth or your own table | your database | what your sign-up code writes |
+
+## Users without a password hash
+
+A user imported without a hash, such as every Cognito user, has no password in Zitadel yet. Until they set one, your app signs them in as it does today and vouches for them to Zitadel, which finds them by the `app:<source>` link the import made. Once the project sends email, they can also set a new password by email.
+
+## Check the import
+
+- Every user in the answer is `created`, `updated` or `unchanged`. For a `failed` one, its `code` says why: `user.already_exists` is an email another user has, and `user.invalid` a bad attribute, ID or identity provider. Fix those users and send them again.
+- `listUserIdentityLinks` on an imported user lists the `app:<source>` link.
+- Sign in once with an old password: it works.

@@ -160,6 +160,12 @@ func (h *PasswapHasher) ValidateHash(encoded string) error {
 	if encoded == "" {
 		return nil
 	}
+	// Decided by format first: a verifier that skips a string it does not
+	// read may still report why, which would make an unknown format look
+	// like a broken one.
+	if !h.EncodingSupported(encoded) {
+		return ErrAlgorithmNotSupported
+	}
 	err := h.swapper.Validate(encoded)
 	if err == nil {
 		return nil
@@ -395,7 +401,7 @@ func (c *HashConfig) largestHash() int64 {
 	if slices.Contains(c.Verifiers, HashNameArgon2) {
 		worst = max(worst, c.Limits.worstArgon2Memory())
 	}
-	if slices.Contains(c.Verifiers, HashNameScrypt) {
+	if slices.Contains(c.Verifiers, HashNameScrypt) || slices.Contains(c.Verifiers, HashNameFirebaseScrypt) {
 		worst = max(worst, c.Limits.worstScryptMemory())
 	}
 	return worst
@@ -589,6 +595,12 @@ var knowVerifiers = map[HashName]verifierFactory{
 			verifier: phpass.NewVerifier(l.PHPass.validationOpts()),
 		}
 	},
+	HashNameFirebaseScrypt: func(l HashLimitsConfig) prefixVerifier {
+		return prefixVerifier{
+			prefixes: []string{FirebaseScryptPrefix},
+			verifier: firebaseScryptVerifier{limits: l.Scrypt},
+		}
+	},
 	HashNameDrupal7: func(l HashLimitsConfig) prefixVerifier {
 		return prefixVerifier{
 			prefixes: []string{drupal7.Identifier},
@@ -633,7 +645,7 @@ func (c *HasherConfig) buildHasher(limits HashLimitsConfig) (hasher passwap.Hash
 		return c.sha2(limits)
 	case "":
 		return nil, nil, fmt.Errorf("missing hasher algorithm")
-	case HashNameArgon2, HashNameMd5, HashNameMd5Plain, HashNameMd5Salted, HashNamePHPass, HashNameDrupal7:
+	case HashNameArgon2, HashNameMd5, HashNameMd5Plain, HashNameMd5Salted, HashNamePHPass, HashNameDrupal7, HashNameFirebaseScrypt:
 		fallthrough
 	default:
 		return nil, nil, fmt.Errorf("invalid algorithm %q", c.Algorithm)
