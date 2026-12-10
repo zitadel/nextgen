@@ -9480,6 +9480,38 @@ func (s ApproveErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidApproveErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -9512,6 +9544,22 @@ func (s ApproveErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TknInvalidApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedApproveErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -9533,6 +9581,54 @@ func (s ApproveErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SessNotFoundApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknRevokedApproveErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+		{
+			s := s.TknRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -9604,17 +9700,35 @@ func (s *ApproveErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedApproveErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedApproveErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundApproveErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidApproveErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalApproveErrorResponse
 					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidApproveErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedApproveErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidApproveErrorResponse
+					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundApproveErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgApproveErrorResponse
+					found = true
+				case "tkn.revoked":
+					s.Type = TknRevokedApproveErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableApproveErrorResponse
@@ -9657,6 +9771,14 @@ func (s *ApproveErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedApproveErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundApproveErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidApproveErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
@@ -9665,12 +9787,28 @@ func (s *ApproveErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
+	case TknInvalidApproveErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
 	case NotImplementedApproveErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidApproveErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundApproveErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgApproveErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
+			return err
+		}
+	case TknRevokedApproveErrorResponse:
+		if err := s.TknRevoked.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableApproveErrorResponse:
@@ -57496,6 +57634,38 @@ func (s DeclineErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidDeclineErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -57528,6 +57698,22 @@ func (s DeclineErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TknInvalidDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedDeclineErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -57549,6 +57735,54 @@ func (s DeclineErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SessNotFoundDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknRevokedDeclineErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+		{
+			s := s.TknRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -57620,17 +57854,35 @@ func (s *DeclineErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeclineErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedDeclineErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundDeclineErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeclineErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalDeclineErrorResponse
 					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidDeclineErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedDeclineErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidDeclineErrorResponse
+					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundDeclineErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgDeclineErrorResponse
+					found = true
+				case "tkn.revoked":
+					s.Type = TknRevokedDeclineErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableDeclineErrorResponse
@@ -57673,6 +57925,14 @@ func (s *DeclineErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedDeclineErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundDeclineErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidDeclineErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
@@ -57681,12 +57941,28 @@ func (s *DeclineErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
+	case TknInvalidDeclineErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
 	case NotImplementedDeclineErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidDeclineErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundDeclineErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgDeclineErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
+			return err
+		}
+	case TknRevokedDeclineErrorResponse:
+		if err := s.TknRevoked.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableDeclineErrorResponse:
@@ -92826,11 +93102,59 @@ func (s GetApprovalErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetApprovalErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -92863,6 +93187,54 @@ func (s GetApprovalErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SessNotFoundGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknRevokedGetApprovalErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+		{
+			s := s.TknRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -92928,14 +93300,32 @@ func (s *GetApprovalErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetApprovalErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedGetApprovalErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundGetApprovalErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetApprovalErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidGetApprovalErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedGetApprovalErrorResponse
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidGetApprovalErrorResponse
+					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundGetApprovalErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgGetApprovalErrorResponse
+					found = true
+				case "tkn.revoked":
+					s.Type = TknRevokedGetApprovalErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableGetApprovalErrorResponse
@@ -92970,8 +93360,20 @@ func (s *GetApprovalErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedGetApprovalErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundGetApprovalErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
+			return err
+		}
 	case InternalGetApprovalErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidGetApprovalErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedGetApprovalErrorResponse:
@@ -92980,6 +93382,18 @@ func (s *GetApprovalErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidGetApprovalErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundGetApprovalErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgGetApprovalErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
+			return err
+		}
+	case TknRevokedGetApprovalErrorResponse:
+		if err := s.TknRevoked.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableGetApprovalErrorResponse:
@@ -149843,6 +150257,40 @@ func (s *OptTknPatSignInRequiredDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes TknRevokedDetails as json.
+func (o OptTknRevokedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes TknRevokedDetails from json.
+func (o *OptTknRevokedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptTknRevokedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(TknRevokedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptTknRevokedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptTknRevokedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes url.URL as json.
 func (o OptURI) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -180491,11 +180939,43 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepNotFoundRequestDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.not_found")
 		{
 			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -180544,6 +181024,22 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -180608,6 +181104,54 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SessNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("sess.not_found")
+		{
+			s := s.SessNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknRevokedRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+		{
+			s := s.TknRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -180685,8 +181229,14 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.token_invalid":
 					s.Type = DecTokenInvalidRequestDecisionErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedRequestDecisionErrorResponse
+					found = true
 				case "dep.not_found":
 					s.Type = DepNotFoundRequestDecisionErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundRequestDecisionErrorResponse
 					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidRequestDecisionErrorResponse
@@ -180696,6 +181246,9 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "internal":
 					s.Type = InternalRequestDecisionErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidRequestDecisionErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedRequestDecisionErrorResponse
@@ -180708,6 +181261,15 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidRequestDecisionErrorResponse
+					found = true
+				case "sess.not_found":
+					s.Type = SessNotFoundRequestDecisionErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgRequestDecisionErrorResponse
+					found = true
+				case "tkn.revoked":
+					s.Type = TknRevokedRequestDecisionErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableRequestDecisionErrorResponse
@@ -180758,8 +181320,16 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecTokenInvalid.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedRequestDecisionErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
 	case DepNotFoundRequestDecisionErrorResponse:
 		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundRequestDecisionErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidRequestDecisionErrorResponse:
@@ -180772,6 +181342,10 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalRequestDecisionErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidRequestDecisionErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedRequestDecisionErrorResponse:
@@ -180788,6 +181362,18 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidRequestDecisionErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SessNotFoundRequestDecisionErrorResponse:
+		if err := s.SessNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgRequestDecisionErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
+			return err
+		}
+	case TknRevokedRequestDecisionErrorResponse:
+		if err := s.TknRevoked.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableRequestDecisionErrorResponse:
@@ -207834,6 +208420,194 @@ func (s TknPatSignInRequiredDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *TknPatSignInRequiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *TknRevoked) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *TknRevoked) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfTknRevoked = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes TknRevoked from json.
+func (s *TknRevoked) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TknRevoked to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TknRevoked")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfTknRevoked) {
+					name = jsonFieldsNameOfTknRevoked[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *TknRevoked) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TknRevoked) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s TknRevokedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s TknRevokedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes TknRevokedDetails from json.
+func (s *TknRevokedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TknRevokedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TknRevokedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s TknRevokedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TknRevokedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

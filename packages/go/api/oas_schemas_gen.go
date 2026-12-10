@@ -6141,18 +6141,24 @@ func (s *ApprovalStatus) UnmarshalText(data []byte) error {
 // ApproveErrorResponse represents sum type.
 type ApproveErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              ApproveErrorResponseType
-	ApvConflict       ApvConflict
-	ApvForbidden      ApvForbidden
-	ApvNotFound       ApvNotFound
-	ApvStepUpRequired ApvStepUpRequired
-	ApvUnauthorized   ApvUnauthorized
-	AuthUnauthorized  AuthUnauthorized
-	EvtInvalid        EvtInvalid
-	Internal          Internal
-	NotImplemented    NotImplemented
-	ReqInvalid        ReqInvalid
-	Unavailable       Unavailable
+	Type                ApproveErrorResponseType
+	ApvConflict         ApvConflict
+	ApvForbidden        ApvForbidden
+	ApvNotFound         ApvNotFound
+	ApvStepUpRequired   ApvStepUpRequired
+	ApvUnauthorized     ApvUnauthorized
+	AuthUnauthorized    AuthUnauthorized
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyNotFound      EncKeyNotFound
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	TknInvalid          TknInvalid
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessNotFound        SessNotFound
+	EncKeyUnknownAlg    EncKeyUnknownAlg
+	TknRevoked          TknRevoked
+	Unavailable         Unavailable
 }
 
 // ApproveErrorResponseType is oneOf type of ApproveErrorResponse.
@@ -6160,17 +6166,23 @@ type ApproveErrorResponseType string
 
 // Possible values for ApproveErrorResponseType.
 const (
-	ApvConflictApproveErrorResponse       ApproveErrorResponseType = "apv.conflict"
-	ApvForbiddenApproveErrorResponse      ApproveErrorResponseType = "apv.forbidden"
-	ApvNotFoundApproveErrorResponse       ApproveErrorResponseType = "apv.not_found"
-	ApvStepUpRequiredApproveErrorResponse ApproveErrorResponseType = "apv.step_up_required"
-	ApvUnauthorizedApproveErrorResponse   ApproveErrorResponseType = "apv.unauthorized"
-	AuthUnauthorizedApproveErrorResponse  ApproveErrorResponseType = "auth.unauthorized"
-	EvtInvalidApproveErrorResponse        ApproveErrorResponseType = "evt.invalid"
-	InternalApproveErrorResponse          ApproveErrorResponseType = "internal"
-	NotImplementedApproveErrorResponse    ApproveErrorResponseType = "not_implemented"
-	ReqInvalidApproveErrorResponse        ApproveErrorResponseType = "req.invalid"
-	UnavailableApproveErrorResponse       ApproveErrorResponseType = "unavailable"
+	ApvConflictApproveErrorResponse         ApproveErrorResponseType = "apv.conflict"
+	ApvForbiddenApproveErrorResponse        ApproveErrorResponseType = "apv.forbidden"
+	ApvNotFoundApproveErrorResponse         ApproveErrorResponseType = "apv.not_found"
+	ApvStepUpRequiredApproveErrorResponse   ApproveErrorResponseType = "apv.step_up_required"
+	ApvUnauthorizedApproveErrorResponse     ApproveErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedApproveErrorResponse    ApproveErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedApproveErrorResponse ApproveErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundApproveErrorResponse      ApproveErrorResponseType = "enc_key.not_found"
+	EvtInvalidApproveErrorResponse          ApproveErrorResponseType = "evt.invalid"
+	InternalApproveErrorResponse            ApproveErrorResponseType = "internal"
+	TknInvalidApproveErrorResponse          ApproveErrorResponseType = "tkn.invalid"
+	NotImplementedApproveErrorResponse      ApproveErrorResponseType = "not_implemented"
+	ReqInvalidApproveErrorResponse          ApproveErrorResponseType = "req.invalid"
+	SessNotFoundApproveErrorResponse        ApproveErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgApproveErrorResponse    ApproveErrorResponseType = "enc_key.unknown_alg"
+	TknRevokedApproveErrorResponse          ApproveErrorResponseType = "tkn.revoked"
+	UnavailableApproveErrorResponse         ApproveErrorResponseType = "unavailable"
 )
 
 // IsApvConflict reports whether ApproveErrorResponse is ApvConflict.
@@ -6199,11 +6211,24 @@ func (s ApproveErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedApproveErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether ApproveErrorResponse is EncKeyDecryptFailed.
+func (s ApproveErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedApproveErrorResponse
+}
+
+// IsEncKeyNotFound reports whether ApproveErrorResponse is EncKeyNotFound.
+func (s ApproveErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundApproveErrorResponse
+}
+
 // IsEvtInvalid reports whether ApproveErrorResponse is EvtInvalid.
 func (s ApproveErrorResponse) IsEvtInvalid() bool { return s.Type == EvtInvalidApproveErrorResponse }
 
 // IsInternal reports whether ApproveErrorResponse is Internal.
 func (s ApproveErrorResponse) IsInternal() bool { return s.Type == InternalApproveErrorResponse }
+
+// IsTknInvalid reports whether ApproveErrorResponse is TknInvalid.
+func (s ApproveErrorResponse) IsTknInvalid() bool { return s.Type == TknInvalidApproveErrorResponse }
 
 // IsNotImplemented reports whether ApproveErrorResponse is NotImplemented.
 func (s ApproveErrorResponse) IsNotImplemented() bool {
@@ -6212,6 +6237,19 @@ func (s ApproveErrorResponse) IsNotImplemented() bool {
 
 // IsReqInvalid reports whether ApproveErrorResponse is ReqInvalid.
 func (s ApproveErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidApproveErrorResponse }
+
+// IsSessNotFound reports whether ApproveErrorResponse is SessNotFound.
+func (s ApproveErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundApproveErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether ApproveErrorResponse is EncKeyUnknownAlg.
+func (s ApproveErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgApproveErrorResponse
+}
+
+// IsTknRevoked reports whether ApproveErrorResponse is TknRevoked.
+func (s ApproveErrorResponse) IsTknRevoked() bool { return s.Type == TknRevokedApproveErrorResponse }
 
 // IsUnavailable reports whether ApproveErrorResponse is Unavailable.
 func (s ApproveErrorResponse) IsUnavailable() bool { return s.Type == UnavailableApproveErrorResponse }
@@ -6342,6 +6380,48 @@ func NewAuthUnauthorizedApproveErrorResponse(v AuthUnauthorized) ApproveErrorRes
 	return s
 }
 
+// SetEncKeyDecryptFailed sets ApproveErrorResponse to EncKeyDecryptFailed.
+func (s *ApproveErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedApproveErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if ApproveErrorResponse is EncKeyDecryptFailed.
+func (s ApproveErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedApproveErrorResponse returns new ApproveErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedApproveErrorResponse(v EncKeyDecryptFailed) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets ApproveErrorResponse to EncKeyNotFound.
+func (s *ApproveErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundApproveErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if ApproveErrorResponse is EncKeyNotFound.
+func (s ApproveErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundApproveErrorResponse returns new ApproveErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundApproveErrorResponse(v EncKeyNotFound) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets ApproveErrorResponse to EvtInvalid.
 func (s *ApproveErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidApproveErrorResponse
@@ -6384,6 +6464,27 @@ func NewInternalApproveErrorResponse(v Internal) ApproveErrorResponse {
 	return s
 }
 
+// SetTknInvalid sets ApproveErrorResponse to TknInvalid.
+func (s *ApproveErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidApproveErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if ApproveErrorResponse is TknInvalid.
+func (s ApproveErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidApproveErrorResponse returns new ApproveErrorResponse from TknInvalid.
+func NewTknInvalidApproveErrorResponse(v TknInvalid) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
 // SetNotImplemented sets ApproveErrorResponse to NotImplemented.
 func (s *ApproveErrorResponse) SetNotImplemented(v NotImplemented) {
 	s.Type = NotImplementedApproveErrorResponse
@@ -6423,6 +6524,69 @@ func (s ApproveErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidApproveErrorResponse(v ReqInvalid) ApproveErrorResponse {
 	var s ApproveErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessNotFound sets ApproveErrorResponse to SessNotFound.
+func (s *ApproveErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundApproveErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if ApproveErrorResponse is SessNotFound.
+func (s ApproveErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundApproveErrorResponse returns new ApproveErrorResponse from SessNotFound.
+func NewSessNotFoundApproveErrorResponse(v SessNotFound) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets ApproveErrorResponse to EncKeyUnknownAlg.
+func (s *ApproveErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgApproveErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if ApproveErrorResponse is EncKeyUnknownAlg.
+func (s ApproveErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgApproveErrorResponse returns new ApproveErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgApproveErrorResponse(v EncKeyUnknownAlg) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTknRevoked sets ApproveErrorResponse to TknRevoked.
+func (s *ApproveErrorResponse) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedApproveErrorResponse
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if ApproveErrorResponse is TknRevoked.
+func (s ApproveErrorResponse) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedApproveErrorResponse returns new ApproveErrorResponse from TknRevoked.
+func NewTknRevokedApproveErrorResponse(v TknRevoked) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetTknRevoked(v)
 	return s
 }
 
@@ -38922,18 +39086,24 @@ func (s *DecisionStatus) UnmarshalText(data []byte) error {
 // DeclineErrorResponse represents sum type.
 type DeclineErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              DeclineErrorResponseType
-	ApvConflict       ApvConflict
-	ApvForbidden      ApvForbidden
-	ApvNotFound       ApvNotFound
-	ApvStepUpRequired ApvStepUpRequired
-	ApvUnauthorized   ApvUnauthorized
-	AuthUnauthorized  AuthUnauthorized
-	EvtInvalid        EvtInvalid
-	Internal          Internal
-	NotImplemented    NotImplemented
-	ReqInvalid        ReqInvalid
-	Unavailable       Unavailable
+	Type                DeclineErrorResponseType
+	ApvConflict         ApvConflict
+	ApvForbidden        ApvForbidden
+	ApvNotFound         ApvNotFound
+	ApvStepUpRequired   ApvStepUpRequired
+	ApvUnauthorized     ApvUnauthorized
+	AuthUnauthorized    AuthUnauthorized
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyNotFound      EncKeyNotFound
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	TknInvalid          TknInvalid
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessNotFound        SessNotFound
+	EncKeyUnknownAlg    EncKeyUnknownAlg
+	TknRevoked          TknRevoked
+	Unavailable         Unavailable
 }
 
 // DeclineErrorResponseType is oneOf type of DeclineErrorResponse.
@@ -38941,17 +39111,23 @@ type DeclineErrorResponseType string
 
 // Possible values for DeclineErrorResponseType.
 const (
-	ApvConflictDeclineErrorResponse       DeclineErrorResponseType = "apv.conflict"
-	ApvForbiddenDeclineErrorResponse      DeclineErrorResponseType = "apv.forbidden"
-	ApvNotFoundDeclineErrorResponse       DeclineErrorResponseType = "apv.not_found"
-	ApvStepUpRequiredDeclineErrorResponse DeclineErrorResponseType = "apv.step_up_required"
-	ApvUnauthorizedDeclineErrorResponse   DeclineErrorResponseType = "apv.unauthorized"
-	AuthUnauthorizedDeclineErrorResponse  DeclineErrorResponseType = "auth.unauthorized"
-	EvtInvalidDeclineErrorResponse        DeclineErrorResponseType = "evt.invalid"
-	InternalDeclineErrorResponse          DeclineErrorResponseType = "internal"
-	NotImplementedDeclineErrorResponse    DeclineErrorResponseType = "not_implemented"
-	ReqInvalidDeclineErrorResponse        DeclineErrorResponseType = "req.invalid"
-	UnavailableDeclineErrorResponse       DeclineErrorResponseType = "unavailable"
+	ApvConflictDeclineErrorResponse         DeclineErrorResponseType = "apv.conflict"
+	ApvForbiddenDeclineErrorResponse        DeclineErrorResponseType = "apv.forbidden"
+	ApvNotFoundDeclineErrorResponse         DeclineErrorResponseType = "apv.not_found"
+	ApvStepUpRequiredDeclineErrorResponse   DeclineErrorResponseType = "apv.step_up_required"
+	ApvUnauthorizedDeclineErrorResponse     DeclineErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedDeclineErrorResponse    DeclineErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedDeclineErrorResponse DeclineErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundDeclineErrorResponse      DeclineErrorResponseType = "enc_key.not_found"
+	EvtInvalidDeclineErrorResponse          DeclineErrorResponseType = "evt.invalid"
+	InternalDeclineErrorResponse            DeclineErrorResponseType = "internal"
+	TknInvalidDeclineErrorResponse          DeclineErrorResponseType = "tkn.invalid"
+	NotImplementedDeclineErrorResponse      DeclineErrorResponseType = "not_implemented"
+	ReqInvalidDeclineErrorResponse          DeclineErrorResponseType = "req.invalid"
+	SessNotFoundDeclineErrorResponse        DeclineErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgDeclineErrorResponse    DeclineErrorResponseType = "enc_key.unknown_alg"
+	TknRevokedDeclineErrorResponse          DeclineErrorResponseType = "tkn.revoked"
+	UnavailableDeclineErrorResponse         DeclineErrorResponseType = "unavailable"
 )
 
 // IsApvConflict reports whether DeclineErrorResponse is ApvConflict.
@@ -38980,11 +39156,24 @@ func (s DeclineErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedDeclineErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether DeclineErrorResponse is EncKeyDecryptFailed.
+func (s DeclineErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedDeclineErrorResponse
+}
+
+// IsEncKeyNotFound reports whether DeclineErrorResponse is EncKeyNotFound.
+func (s DeclineErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundDeclineErrorResponse
+}
+
 // IsEvtInvalid reports whether DeclineErrorResponse is EvtInvalid.
 func (s DeclineErrorResponse) IsEvtInvalid() bool { return s.Type == EvtInvalidDeclineErrorResponse }
 
 // IsInternal reports whether DeclineErrorResponse is Internal.
 func (s DeclineErrorResponse) IsInternal() bool { return s.Type == InternalDeclineErrorResponse }
+
+// IsTknInvalid reports whether DeclineErrorResponse is TknInvalid.
+func (s DeclineErrorResponse) IsTknInvalid() bool { return s.Type == TknInvalidDeclineErrorResponse }
 
 // IsNotImplemented reports whether DeclineErrorResponse is NotImplemented.
 func (s DeclineErrorResponse) IsNotImplemented() bool {
@@ -38993,6 +39182,19 @@ func (s DeclineErrorResponse) IsNotImplemented() bool {
 
 // IsReqInvalid reports whether DeclineErrorResponse is ReqInvalid.
 func (s DeclineErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidDeclineErrorResponse }
+
+// IsSessNotFound reports whether DeclineErrorResponse is SessNotFound.
+func (s DeclineErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundDeclineErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether DeclineErrorResponse is EncKeyUnknownAlg.
+func (s DeclineErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgDeclineErrorResponse
+}
+
+// IsTknRevoked reports whether DeclineErrorResponse is TknRevoked.
+func (s DeclineErrorResponse) IsTknRevoked() bool { return s.Type == TknRevokedDeclineErrorResponse }
 
 // IsUnavailable reports whether DeclineErrorResponse is Unavailable.
 func (s DeclineErrorResponse) IsUnavailable() bool { return s.Type == UnavailableDeclineErrorResponse }
@@ -39123,6 +39325,48 @@ func NewAuthUnauthorizedDeclineErrorResponse(v AuthUnauthorized) DeclineErrorRes
 	return s
 }
 
+// SetEncKeyDecryptFailed sets DeclineErrorResponse to EncKeyDecryptFailed.
+func (s *DeclineErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedDeclineErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if DeclineErrorResponse is EncKeyDecryptFailed.
+func (s DeclineErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedDeclineErrorResponse returns new DeclineErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedDeclineErrorResponse(v EncKeyDecryptFailed) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets DeclineErrorResponse to EncKeyNotFound.
+func (s *DeclineErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundDeclineErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if DeclineErrorResponse is EncKeyNotFound.
+func (s DeclineErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundDeclineErrorResponse returns new DeclineErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundDeclineErrorResponse(v EncKeyNotFound) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
 // SetEvtInvalid sets DeclineErrorResponse to EvtInvalid.
 func (s *DeclineErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidDeclineErrorResponse
@@ -39165,6 +39409,27 @@ func NewInternalDeclineErrorResponse(v Internal) DeclineErrorResponse {
 	return s
 }
 
+// SetTknInvalid sets DeclineErrorResponse to TknInvalid.
+func (s *DeclineErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidDeclineErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if DeclineErrorResponse is TknInvalid.
+func (s DeclineErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidDeclineErrorResponse returns new DeclineErrorResponse from TknInvalid.
+func NewTknInvalidDeclineErrorResponse(v TknInvalid) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
 // SetNotImplemented sets DeclineErrorResponse to NotImplemented.
 func (s *DeclineErrorResponse) SetNotImplemented(v NotImplemented) {
 	s.Type = NotImplementedDeclineErrorResponse
@@ -39204,6 +39469,69 @@ func (s DeclineErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidDeclineErrorResponse(v ReqInvalid) DeclineErrorResponse {
 	var s DeclineErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessNotFound sets DeclineErrorResponse to SessNotFound.
+func (s *DeclineErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundDeclineErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if DeclineErrorResponse is SessNotFound.
+func (s DeclineErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundDeclineErrorResponse returns new DeclineErrorResponse from SessNotFound.
+func NewSessNotFoundDeclineErrorResponse(v SessNotFound) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets DeclineErrorResponse to EncKeyUnknownAlg.
+func (s *DeclineErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgDeclineErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if DeclineErrorResponse is EncKeyUnknownAlg.
+func (s DeclineErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgDeclineErrorResponse returns new DeclineErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgDeclineErrorResponse(v EncKeyUnknownAlg) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTknRevoked sets DeclineErrorResponse to TknRevoked.
+func (s *DeclineErrorResponse) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedDeclineErrorResponse
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if DeclineErrorResponse is TknRevoked.
+func (s DeclineErrorResponse) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedDeclineErrorResponse returns new DeclineErrorResponse from TknRevoked.
+func NewTknRevokedDeclineErrorResponse(v TknRevoked) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetTknRevoked(v)
 	return s
 }
 
@@ -55238,15 +55566,21 @@ func (*GetApplicationUnauthorized) getApplicationRes() {}
 // GetApprovalErrorResponse represents sum type.
 type GetApprovalErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             GetApprovalErrorResponseType
-	ApvForbidden     ApvForbidden
-	ApvNotFound      ApvNotFound
-	ApvUnauthorized  ApvUnauthorized
-	AuthUnauthorized AuthUnauthorized
-	Internal         Internal
-	NotImplemented   NotImplemented
-	ReqInvalid       ReqInvalid
-	Unavailable      Unavailable
+	Type                GetApprovalErrorResponseType
+	ApvForbidden        ApvForbidden
+	ApvNotFound         ApvNotFound
+	ApvUnauthorized     ApvUnauthorized
+	AuthUnauthorized    AuthUnauthorized
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyNotFound      EncKeyNotFound
+	Internal            Internal
+	TknInvalid          TknInvalid
+	NotImplemented      NotImplemented
+	ReqInvalid          ReqInvalid
+	SessNotFound        SessNotFound
+	EncKeyUnknownAlg    EncKeyUnknownAlg
+	TknRevoked          TknRevoked
+	Unavailable         Unavailable
 }
 
 // GetApprovalErrorResponseType is oneOf type of GetApprovalErrorResponse.
@@ -55254,14 +55588,20 @@ type GetApprovalErrorResponseType string
 
 // Possible values for GetApprovalErrorResponseType.
 const (
-	ApvForbiddenGetApprovalErrorResponse     GetApprovalErrorResponseType = "apv.forbidden"
-	ApvNotFoundGetApprovalErrorResponse      GetApprovalErrorResponseType = "apv.not_found"
-	ApvUnauthorizedGetApprovalErrorResponse  GetApprovalErrorResponseType = "apv.unauthorized"
-	AuthUnauthorizedGetApprovalErrorResponse GetApprovalErrorResponseType = "auth.unauthorized"
-	InternalGetApprovalErrorResponse         GetApprovalErrorResponseType = "internal"
-	NotImplementedGetApprovalErrorResponse   GetApprovalErrorResponseType = "not_implemented"
-	ReqInvalidGetApprovalErrorResponse       GetApprovalErrorResponseType = "req.invalid"
-	UnavailableGetApprovalErrorResponse      GetApprovalErrorResponseType = "unavailable"
+	ApvForbiddenGetApprovalErrorResponse        GetApprovalErrorResponseType = "apv.forbidden"
+	ApvNotFoundGetApprovalErrorResponse         GetApprovalErrorResponseType = "apv.not_found"
+	ApvUnauthorizedGetApprovalErrorResponse     GetApprovalErrorResponseType = "apv.unauthorized"
+	AuthUnauthorizedGetApprovalErrorResponse    GetApprovalErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedGetApprovalErrorResponse GetApprovalErrorResponseType = "enc_key.decrypt_failed"
+	EncKeyNotFoundGetApprovalErrorResponse      GetApprovalErrorResponseType = "enc_key.not_found"
+	InternalGetApprovalErrorResponse            GetApprovalErrorResponseType = "internal"
+	TknInvalidGetApprovalErrorResponse          GetApprovalErrorResponseType = "tkn.invalid"
+	NotImplementedGetApprovalErrorResponse      GetApprovalErrorResponseType = "not_implemented"
+	ReqInvalidGetApprovalErrorResponse          GetApprovalErrorResponseType = "req.invalid"
+	SessNotFoundGetApprovalErrorResponse        GetApprovalErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgGetApprovalErrorResponse    GetApprovalErrorResponseType = "enc_key.unknown_alg"
+	TknRevokedGetApprovalErrorResponse          GetApprovalErrorResponseType = "tkn.revoked"
+	UnavailableGetApprovalErrorResponse         GetApprovalErrorResponseType = "unavailable"
 )
 
 // IsApvForbidden reports whether GetApprovalErrorResponse is ApvForbidden.
@@ -55284,9 +55624,24 @@ func (s GetApprovalErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedGetApprovalErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether GetApprovalErrorResponse is EncKeyDecryptFailed.
+func (s GetApprovalErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedGetApprovalErrorResponse
+}
+
+// IsEncKeyNotFound reports whether GetApprovalErrorResponse is EncKeyNotFound.
+func (s GetApprovalErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundGetApprovalErrorResponse
+}
+
 // IsInternal reports whether GetApprovalErrorResponse is Internal.
 func (s GetApprovalErrorResponse) IsInternal() bool {
 	return s.Type == InternalGetApprovalErrorResponse
+}
+
+// IsTknInvalid reports whether GetApprovalErrorResponse is TknInvalid.
+func (s GetApprovalErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidGetApprovalErrorResponse
 }
 
 // IsNotImplemented reports whether GetApprovalErrorResponse is NotImplemented.
@@ -55297,6 +55652,21 @@ func (s GetApprovalErrorResponse) IsNotImplemented() bool {
 // IsReqInvalid reports whether GetApprovalErrorResponse is ReqInvalid.
 func (s GetApprovalErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidGetApprovalErrorResponse
+}
+
+// IsSessNotFound reports whether GetApprovalErrorResponse is SessNotFound.
+func (s GetApprovalErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundGetApprovalErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether GetApprovalErrorResponse is EncKeyUnknownAlg.
+func (s GetApprovalErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgGetApprovalErrorResponse
+}
+
+// IsTknRevoked reports whether GetApprovalErrorResponse is TknRevoked.
+func (s GetApprovalErrorResponse) IsTknRevoked() bool {
+	return s.Type == TknRevokedGetApprovalErrorResponse
 }
 
 // IsUnavailable reports whether GetApprovalErrorResponse is Unavailable.
@@ -55388,6 +55758,48 @@ func NewAuthUnauthorizedGetApprovalErrorResponse(v AuthUnauthorized) GetApproval
 	return s
 }
 
+// SetEncKeyDecryptFailed sets GetApprovalErrorResponse to EncKeyDecryptFailed.
+func (s *GetApprovalErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedGetApprovalErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if GetApprovalErrorResponse is EncKeyDecryptFailed.
+func (s GetApprovalErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedGetApprovalErrorResponse returns new GetApprovalErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedGetApprovalErrorResponse(v EncKeyDecryptFailed) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets GetApprovalErrorResponse to EncKeyNotFound.
+func (s *GetApprovalErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundGetApprovalErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if GetApprovalErrorResponse is EncKeyNotFound.
+func (s GetApprovalErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundGetApprovalErrorResponse returns new GetApprovalErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundGetApprovalErrorResponse(v EncKeyNotFound) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
 // SetInternal sets GetApprovalErrorResponse to Internal.
 func (s *GetApprovalErrorResponse) SetInternal(v Internal) {
 	s.Type = InternalGetApprovalErrorResponse
@@ -55406,6 +55818,27 @@ func (s GetApprovalErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalGetApprovalErrorResponse(v Internal) GetApprovalErrorResponse {
 	var s GetApprovalErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets GetApprovalErrorResponse to TknInvalid.
+func (s *GetApprovalErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidGetApprovalErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if GetApprovalErrorResponse is TknInvalid.
+func (s GetApprovalErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidGetApprovalErrorResponse returns new GetApprovalErrorResponse from TknInvalid.
+func NewTknInvalidGetApprovalErrorResponse(v TknInvalid) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -55448,6 +55881,69 @@ func (s GetApprovalErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidGetApprovalErrorResponse(v ReqInvalid) GetApprovalErrorResponse {
 	var s GetApprovalErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessNotFound sets GetApprovalErrorResponse to SessNotFound.
+func (s *GetApprovalErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundGetApprovalErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if GetApprovalErrorResponse is SessNotFound.
+func (s GetApprovalErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundGetApprovalErrorResponse returns new GetApprovalErrorResponse from SessNotFound.
+func NewSessNotFoundGetApprovalErrorResponse(v SessNotFound) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets GetApprovalErrorResponse to EncKeyUnknownAlg.
+func (s *GetApprovalErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgGetApprovalErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if GetApprovalErrorResponse is EncKeyUnknownAlg.
+func (s GetApprovalErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgGetApprovalErrorResponse returns new GetApprovalErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgGetApprovalErrorResponse(v EncKeyUnknownAlg) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTknRevoked sets GetApprovalErrorResponse to TknRevoked.
+func (s *GetApprovalErrorResponse) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedGetApprovalErrorResponse
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if GetApprovalErrorResponse is TknRevoked.
+func (s GetApprovalErrorResponse) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedGetApprovalErrorResponse returns new GetApprovalErrorResponse from TknRevoked.
+func NewTknRevokedGetApprovalErrorResponse(v TknRevoked) GetApprovalErrorResponse {
+	var s GetApprovalErrorResponse
+	s.SetTknRevoked(v)
 	return s
 }
 
@@ -107182,6 +107678,52 @@ func (o OptTknPatSignInRequiredDetails) Or(d TknPatSignInRequiredDetails) TknPat
 	return d
 }
 
+// NewOptTknRevokedDetails returns new OptTknRevokedDetails with value set to v.
+func NewOptTknRevokedDetails(v TknRevokedDetails) OptTknRevokedDetails {
+	return OptTknRevokedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknRevokedDetails is optional TknRevokedDetails.
+type OptTknRevokedDetails struct {
+	Value TknRevokedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknRevokedDetails was set.
+func (o OptTknRevokedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknRevokedDetails) Reset() {
+	var v TknRevokedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknRevokedDetails) SetTo(v TknRevokedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknRevokedDetails) Get() (v TknRevokedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknRevokedDetails) Or(d TknRevokedDetails) TknRevokedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptURI returns new OptURI with value set to v.
 func NewOptURI(v url.URL) OptURI {
 	return OptURI{
@@ -125210,14 +125752,20 @@ type RequestDecisionErrorResponse struct {
 	DecClientUnauthorized  DecClientUnauthorized
 	DecInvalid             DecInvalid
 	DecTokenInvalid        DecTokenInvalid
+	EncKeyDecryptFailed    EncKeyDecryptFailed
 	DepNotFound            DepNotFound
+	EncKeyNotFound         EncKeyNotFound
 	EvtInvalid             EvtInvalid
 	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	TknInvalid             TknInvalid
 	NotImplemented         NotImplemented
 	RelNotDeployed         RelNotDeployed
 	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
+	SessNotFound           SessNotFound
+	EncKeyUnknownAlg       EncKeyUnknownAlg
+	TknRevoked             TknRevoked
 	Unavailable            Unavailable
 }
 
@@ -125234,14 +125782,20 @@ const (
 	DecClientUnauthorizedRequestDecisionErrorResponse  RequestDecisionErrorResponseType = "dec.client_unauthorized"
 	DecInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "dec.invalid"
 	DecTokenInvalidRequestDecisionErrorResponse        RequestDecisionErrorResponseType = "dec.token_invalid"
+	EncKeyDecryptFailedRequestDecisionErrorResponse    RequestDecisionErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "dep.not_found"
+	EncKeyNotFoundRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "enc_key.not_found"
 	EvtInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "evt.invalid"
 	VarDecryptionFailedRequestDecisionErrorResponse    RequestDecisionErrorResponseType = "var.decryption_failed"
 	InternalRequestDecisionErrorResponse               RequestDecisionErrorResponseType = "internal"
+	TknInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "tkn.invalid"
 	NotImplementedRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "not_implemented"
 	RelNotDeployedRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "rel.not_deployed"
 	RelRevokedRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "rel.revoked"
 	ReqInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "req.invalid"
+	SessNotFoundRequestDecisionErrorResponse           RequestDecisionErrorResponseType = "sess.not_found"
+	EncKeyUnknownAlgRequestDecisionErrorResponse       RequestDecisionErrorResponseType = "enc_key.unknown_alg"
+	TknRevokedRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "tkn.revoked"
 	UnavailableRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "unavailable"
 )
 
@@ -125285,9 +125839,19 @@ func (s RequestDecisionErrorResponse) IsDecTokenInvalid() bool {
 	return s.Type == DecTokenInvalidRequestDecisionErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether RequestDecisionErrorResponse is EncKeyDecryptFailed.
+func (s RequestDecisionErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedRequestDecisionErrorResponse
+}
+
 // IsDepNotFound reports whether RequestDecisionErrorResponse is DepNotFound.
 func (s RequestDecisionErrorResponse) IsDepNotFound() bool {
 	return s.Type == DepNotFoundRequestDecisionErrorResponse
+}
+
+// IsEncKeyNotFound reports whether RequestDecisionErrorResponse is EncKeyNotFound.
+func (s RequestDecisionErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundRequestDecisionErrorResponse
 }
 
 // IsEvtInvalid reports whether RequestDecisionErrorResponse is EvtInvalid.
@@ -125303,6 +125867,11 @@ func (s RequestDecisionErrorResponse) IsVarDecryptionFailed() bool {
 // IsInternal reports whether RequestDecisionErrorResponse is Internal.
 func (s RequestDecisionErrorResponse) IsInternal() bool {
 	return s.Type == InternalRequestDecisionErrorResponse
+}
+
+// IsTknInvalid reports whether RequestDecisionErrorResponse is TknInvalid.
+func (s RequestDecisionErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidRequestDecisionErrorResponse
 }
 
 // IsNotImplemented reports whether RequestDecisionErrorResponse is NotImplemented.
@@ -125323,6 +125892,21 @@ func (s RequestDecisionErrorResponse) IsRelRevoked() bool {
 // IsReqInvalid reports whether RequestDecisionErrorResponse is ReqInvalid.
 func (s RequestDecisionErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidRequestDecisionErrorResponse
+}
+
+// IsSessNotFound reports whether RequestDecisionErrorResponse is SessNotFound.
+func (s RequestDecisionErrorResponse) IsSessNotFound() bool {
+	return s.Type == SessNotFoundRequestDecisionErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether RequestDecisionErrorResponse is EncKeyUnknownAlg.
+func (s RequestDecisionErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgRequestDecisionErrorResponse
+}
+
+// IsTknRevoked reports whether RequestDecisionErrorResponse is TknRevoked.
+func (s RequestDecisionErrorResponse) IsTknRevoked() bool {
+	return s.Type == TknRevokedRequestDecisionErrorResponse
 }
 
 // IsUnavailable reports whether RequestDecisionErrorResponse is Unavailable.
@@ -125498,6 +126082,27 @@ func NewDecTokenInvalidRequestDecisionErrorResponse(v DecTokenInvalid) RequestDe
 	return s
 }
 
+// SetEncKeyDecryptFailed sets RequestDecisionErrorResponse to EncKeyDecryptFailed.
+func (s *RequestDecisionErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedRequestDecisionErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if RequestDecisionErrorResponse is EncKeyDecryptFailed.
+func (s RequestDecisionErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedRequestDecisionErrorResponse(v EncKeyDecryptFailed) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
 // SetDepNotFound sets RequestDecisionErrorResponse to DepNotFound.
 func (s *RequestDecisionErrorResponse) SetDepNotFound(v DepNotFound) {
 	s.Type = DepNotFoundRequestDecisionErrorResponse
@@ -125516,6 +126121,27 @@ func (s RequestDecisionErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) 
 func NewDepNotFoundRequestDecisionErrorResponse(v DepNotFound) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEncKeyNotFound sets RequestDecisionErrorResponse to EncKeyNotFound.
+func (s *RequestDecisionErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundRequestDecisionErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if RequestDecisionErrorResponse is EncKeyNotFound.
+func (s RequestDecisionErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundRequestDecisionErrorResponse(v EncKeyNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -125579,6 +126205,27 @@ func (s RequestDecisionErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalRequestDecisionErrorResponse(v Internal) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets RequestDecisionErrorResponse to TknInvalid.
+func (s *RequestDecisionErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidRequestDecisionErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if RequestDecisionErrorResponse is TknInvalid.
+func (s RequestDecisionErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from TknInvalid.
+func NewTknInvalidRequestDecisionErrorResponse(v TknInvalid) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -125663,6 +126310,69 @@ func (s RequestDecisionErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidRequestDecisionErrorResponse(v ReqInvalid) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessNotFound sets RequestDecisionErrorResponse to SessNotFound.
+func (s *RequestDecisionErrorResponse) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundRequestDecisionErrorResponse
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if RequestDecisionErrorResponse is SessNotFound.
+func (s RequestDecisionErrorResponse) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from SessNotFound.
+func NewSessNotFoundRequestDecisionErrorResponse(v SessNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets RequestDecisionErrorResponse to EncKeyUnknownAlg.
+func (s *RequestDecisionErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgRequestDecisionErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if RequestDecisionErrorResponse is EncKeyUnknownAlg.
+func (s RequestDecisionErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgRequestDecisionErrorResponse(v EncKeyUnknownAlg) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetTknRevoked sets RequestDecisionErrorResponse to TknRevoked.
+func (s *RequestDecisionErrorResponse) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedRequestDecisionErrorResponse
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if RequestDecisionErrorResponse is TknRevoked.
+func (s RequestDecisionErrorResponse) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from TknRevoked.
+func NewTknRevokedRequestDecisionErrorResponse(v TknRevoked) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetTknRevoked(v)
 	return s
 }
 
@@ -142890,6 +143600,59 @@ func (s *TknPatSignInRequired) SetDetails(val OptTknPatSignInRequiredDetails) {
 type TknPatSignInRequiredDetails map[string]jx.Raw
 
 func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknRevoked struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknRevokedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknRevoked) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknRevoked) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknRevoked) GetDetails() OptTknRevokedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknRevoked) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknRevoked) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknRevoked) SetDetails(val OptTknRevokedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknRevokedDetails map[string]jx.Raw
+
+func (s *TknRevokedDetails) init() TknRevokedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

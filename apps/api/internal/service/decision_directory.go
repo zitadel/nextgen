@@ -19,11 +19,23 @@ type servedDirectory interface {
 // (docs/design/api/agent-authority.md §1, §3).
 type DecisionDirectory struct {
 	served servedDirectory
+	// live is the deployment that serves the project's login config, empty
+	// when nothing is deployed. A decision call reaches the server's own
+	// API, outside any of the project's origins, so the directory names the
+	// deployment itself.
+	live func(ctx context.Context, projectID string) (string, error)
 }
 
-// NewDecisionDirectory reads APIs and clients through served.
-func NewDecisionDirectory(served servedDirectory) *DecisionDirectory {
-	return &DecisionDirectory{served: served}
+// NewDecisionDirectory reads APIs and clients through served, as the
+// project's newest primary deployment serves them.
+func NewDecisionDirectory(pool StatementPool, served servedDirectory) *DecisionDirectory {
+	return &DecisionDirectory{served: served, live: func(ctx context.Context, projectID string) (string, error) {
+		deployment, err := newestPrimary(ctx, pool.Statements(), projectID)
+		if err != nil || deployment == nil {
+			return "", err
+		}
+		return deployment.ID, nil
+	}}
 }
 
 var (
@@ -36,7 +48,14 @@ var (
 // actions of the revision that serves it. An API the login config does not
 // serve is [domain.ErrApplicationNotFound].
 func (d *DecisionDirectory) ResolveDecisionAPI(ctx context.Context, projectID, identifier string) (*DecisionAPI, error) {
-	served, err := d.served.API(ctx, projectID, "", identifier)
+	deploymentID, err := d.live(ctx, projectID)
+	if err != nil {
+		return nil, applicationReadError(err)
+	}
+	if deploymentID == "" {
+		return nil, domain.ErrApplicationNotFound()
+	}
+	served, err := d.served.API(ctx, projectID, deploymentID, identifier)
 	if err != nil {
 		if errors.Is(err, domain.ErrApplicationAPINotFound()) {
 			return nil, domain.ErrApplicationNotFound()
@@ -71,6 +90,13 @@ func (d *DecisionDirectory) ResolveDecisionAPI(ctx context.Context, projectID, i
 // AuthenticateDecisionClient checks clientID's secret among the live login
 // config's clients.
 func (d *DecisionDirectory) AuthenticateDecisionClient(ctx context.Context, projectID, clientID, secret string) error {
-	_, err := d.served.AuthenticateClient(ctx, projectID, "", clientID, secret)
+	deploymentID, err := d.live(ctx, projectID)
+	if err != nil {
+		return applicationReadError(err)
+	}
+	if deploymentID == "" {
+		return domain.ErrApplicationClientSecretInvalid()
+	}
+	_, err = d.served.AuthenticateClient(ctx, projectID, deploymentID, clientID, secret)
 	return err
 }
