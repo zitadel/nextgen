@@ -163,13 +163,13 @@ function render() {
   var counted = a.required ? (a.given || 0) + " of " + a.required + " approved" : "";
   var row = h("div", "row");
   if (a.status === "pending") {
-    var approve = h("button", "", "Approve in browser");
+    var approve = h("button", "", "Open approval page");
     approve.addEventListener("click", function () {
       request("ui/open-link", { url: a.url }).catch(function (error) { approve.textContent = "Open " + a.url; });
       follow();
     });
     if (/^https?:\\/\\//.test(a.url || "")) row.append(approve);
-    row.append(h("span", "muted", "Approving takes a passkey or your company's sign-in, on Zitadel's page."));
+    row.append(h("span", "muted", "An approver for this service approves it on Zitadel's page, with a passkey or their company's sign-in. The person it acts for cannot approve it."));
   }
   show(
     h("h1", "", a.action || "An action", " ", h("span", "badge " + status[1], status[0])),

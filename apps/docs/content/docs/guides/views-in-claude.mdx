@@ -79,7 +79,7 @@ server.registerTool(
 
 MCP Apps links a view to a tool, not to one result, so the line goes on the tool. Its other results show as before. `handler` serves the view (`ui://zitadel/approval`) and an app-only tool, `zitadel_approval_status`, which reads the decision for the same caller and runs nothing.
 
-The view shows the action and its context, the rule, how many approvals it needs and the expiry. **Approve in browser** opens the approval page, where the approver confirms with a passkey; a view never asks for one. The view follows the decision, and once it is allowed it tells the agent to call the tool again with the `decision_id`, which runs the action once.
+The view shows the action and its context, the rule, how many approvals it needs and the expiry. **Open approval page** opens the approval page, where an approver for the service confirms with a passkey; the person the agent acts for cannot approve it, and a view never asks for a passkey. The view follows the decision, and once it is allowed it tells the agent to call the tool again with the `decision_id`, which runs the action once.
 
 ```mermaid
 sequenceDiagram

@@ -107,8 +107,9 @@ export interface ZitadelMcp {
   /**
    * Wraps a tool callback: it checks the caller has the tool's scope, and turns the errors of
    * {@link ZitadelResource.decided} into results an agent can act on. A
-   * {@link ZitadelApprovalPending} becomes a result that says a person must approve, with the
-   * URL and the decision id to pass back once they have; a {@link ZitadelDenied} becomes an error
+   * {@link ZitadelApprovalPending} becomes a result that says an approver for the service must
+   * approve, never the person it acts for, with the link to share and the decision id to pass
+   * back once it is approved; a {@link ZitadelDenied} becomes an error
    * result. Any other error is thrown on.
    *
    * @param options - The scope the tool needs.
@@ -202,8 +203,9 @@ function pendingResult(error: ZitadelApprovalPending): CallToolResult {
   const { action, context, rule, required, given, expiresAt } = error.approval;
   return {
     ...text(
-      `A person must approve this first. Ask the user to approve it at ${error.url}, ` +
-        `then call this tool again with decision_id "${error.decisionId}".`,
+      `This waits for approval by someone who approves for this service; the person it acts for ` +
+        `cannot approve it. Share the link ${error.url} with an approver, and once it is approved ` +
+        `call this tool again with decision_id "${error.decisionId}".`,
     ),
     structuredContent: {
       approval: {

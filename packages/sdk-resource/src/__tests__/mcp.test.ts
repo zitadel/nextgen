@@ -170,7 +170,7 @@ describe("zitadelMcp", () => {
     });
   });
 
-  it("tells the agent a person must approve, with the URL and the decision to resume", async () => {
+  it("tells the agent an approver must approve, not the person, with the URL and the decision to resume", async () => {
     const { project, handler } = shop();
 
     const answer = await toolResult(
@@ -180,6 +180,8 @@ describe("zitadelMcp", () => {
     expect(answer.isError).toBeUndefined();
     expect(answer.text).toContain("https://auth.shop.test/approvals/apr_1");
     expect(answer.text).toContain('decision_id "dec_1"');
+    expect(answer.text).toContain("the person it acts for cannot approve it");
+    expect(answer.text).not.toMatch(/ask the user to approve/i);
   });
 
   it("hands the approval view what waits, as structured content", async () => {

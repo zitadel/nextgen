@@ -109,10 +109,11 @@ export class ZitadelDenied extends Error {
 }
 
 /**
- * Thrown by {@link ZitadelResource.decided} when a person must approve the action first.
+ * Thrown by {@link ZitadelResource.decided} when an approver must approve the action first.
  *
- * The action did not run. Send the person to {@link ZitadelApprovalPending.url}, and call
- * `decided` again with {@link ZitadelApprovalPending.decisionId} once they have approved it.
+ * The action did not run. Someone who approves for the service approves it, never the person it
+ * acts for: share {@link ZitadelApprovalPending.url} with an approver, and call `decided` again
+ * with {@link ZitadelApprovalPending.decisionId} once it is approved.
  *
  * @example
  * ```ts
@@ -140,7 +141,7 @@ export class ZitadelApprovalPending extends Error {
   readonly decisionId: string;
 
   /**
-   * The page on Zitadel where a person approves or declines the action.
+   * The page on Zitadel where an approver approves or declines the action.
    */
   readonly url: string;
 
@@ -158,7 +159,7 @@ export class ZitadelApprovalPending extends Error {
    * @param approval - What waits for the approval.
    */
   constructor(decisionId: string, url: string, approval: ZitadelApprovalDetails = {}) {
-    super(`a person must approve this first: ${url}`);
+    super(`an approver must approve this first: ${url}`);
     this.decisionId = decisionId;
     this.url = url;
     this.approval = approval;
