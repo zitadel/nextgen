@@ -10,6 +10,7 @@ content:
         - $ref: '../../components/schemas/errors/app-not_found.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/dec-client_unauthorized.yaml'
+        - $ref: '../../components/schemas/errors/dec-invalid.yaml'
         - $ref: '../../components/schemas/errors/dec-token_invalid.yaml'
         - $ref: '../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
@@ -29,6 +30,7 @@ content:
           app.not_found: '../../components/schemas/errors/app-not_found.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           dec.client_unauthorized: '../../components/schemas/errors/dec-client_unauthorized.yaml'
+          dec.invalid: '../../components/schemas/errors/dec-invalid.yaml'
           dec.token_invalid: '../../components/schemas/errors/dec-token_invalid.yaml'
           dep.not_found: '../../components/schemas/errors/dep-not_found.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
@@ -52,6 +54,8 @@ content:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       dec.client_unauthorized:
         $ref: '../../components/examples/errors/dec-client_unauthorized.yaml'
+      dec.invalid:
+        $ref: '../../components/examples/errors/dec-invalid.yaml'
       dec.token_invalid:
         $ref: '../../components/examples/errors/dec-token_invalid.yaml'
       dep.not_found:

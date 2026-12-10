@@ -24,8 +24,9 @@ live, `undoLoginConfig` takes them back.
   A rule without `when` matches always, so put it last: a rule after it is
   refused.
 - `when` is CEL over `context.<key>`, `caller.user_id`, `caller.client_id`,
-  `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. A rule
-  that reads a key the call did not send denies.
+  `caller.delegated`, `caller.scopes`, `action.name` and `action.api`. A call
+  that leaves out a key a rule reads is refused with `dec.invalid` and records
+  nothing, so have the API send every key its rules read.
 - `context` declares every key the API sends, typed `string`, `number` or
   `boolean`; a call with another key or type is refused.
 - `ask` waits for `approvals` people (1 to 5); only `ask` takes `approvals`.

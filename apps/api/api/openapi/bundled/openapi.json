@@ -22957,6 +22957,26 @@
           }
         }
       },
+      "apv-conflict": {
+        "description": "Approval: this approval cannot take the answer\n\nError code: apv.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "apv.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "apv-step_up_required": {
         "description": "Approval: sign in again with a passkey or your company's identity provider, then answer within five minutes\n\nError code: apv.step_up_required\n",
         "allOf": [
@@ -23056,6 +23076,26 @@
               "code": {
                 "type": "string",
                 "const": "dec.client_unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dec-invalid": {
+        "description": "Decision: the request does not fit the API or the action\n\nError code: dec.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.invalid"
               }
             },
             "required": [
@@ -23233,6 +23273,26 @@
             }
           }
         }
+      },
+      "dec-conflict": {
+        "description": "Decision: an outcome is accepted once, for an allowed decision\n\nError code: dec.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "invitation-status": {
         "title": "InvitationStatus",
@@ -29302,6 +29362,13 @@
           "message": "approval: sign in to the project to answer"
         }
       },
+      "apv-conflict": {
+        "summary": "apv.conflict",
+        "value": {
+          "code": "apv.conflict",
+          "message": "approval: this approval cannot take the answer"
+        }
+      },
       "apv-step_up_required": {
         "summary": "apv.step_up_required",
         "value": {
@@ -29323,6 +29390,13 @@
           "message": "decision: authenticate as one of the API's clients with HTTP Basic"
         }
       },
+      "dec-invalid": {
+        "summary": "dec.invalid",
+        "value": {
+          "code": "dec.invalid",
+          "message": "decision: the request does not fit the API or the action"
+        }
+      },
       "dec-token_invalid": {
         "summary": "dec.token_invalid",
         "value": {
@@ -29335,6 +29409,13 @@
         "value": {
           "code": "dec.not_found",
           "message": "decision: not found"
+        }
+      },
+      "dec-conflict": {
+        "summary": "dec.conflict",
+        "value": {
+          "code": "dec.conflict",
+          "message": "decision: an outcome is accepted once, for an allowed decision"
         }
       },
       "inv-not_found": {
@@ -39386,6 +39467,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/apv-conflict"
+                },
+                {
                   "$ref": "#/components/schemas/apv-forbidden"
                 },
                 {
@@ -39419,6 +39503,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "apv.conflict": "#/components/schemas/apv-conflict",
                   "apv.forbidden": "#/components/schemas/apv-forbidden",
                   "apv.not_found": "#/components/schemas/apv-not_found",
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
@@ -39433,6 +39518,9 @@
               }
             },
             "examples": {
+              "apv.conflict": {
+                "$ref": "#/components/examples/apv-conflict"
+              },
               "apv.forbidden": {
                 "$ref": "#/components/examples/apv-forbidden"
               },
@@ -39474,6 +39562,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/apv-conflict"
+                },
+                {
                   "$ref": "#/components/schemas/apv-forbidden"
                 },
                 {
@@ -39507,6 +39598,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "apv.conflict": "#/components/schemas/apv-conflict",
                   "apv.forbidden": "#/components/schemas/apv-forbidden",
                   "apv.not_found": "#/components/schemas/apv-not_found",
                   "apv.step_up_required": "#/components/schemas/apv-step_up_required",
@@ -39521,6 +39613,9 @@
               }
             },
             "examples": {
+              "apv.conflict": {
+                "$ref": "#/components/examples/apv-conflict"
+              },
               "apv.forbidden": {
                 "$ref": "#/components/examples/apv-forbidden"
               },
@@ -39580,6 +39675,9 @@
                   "$ref": "#/components/schemas/dec-client_unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/dec-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/dec-token_invalid"
                 },
                 {
@@ -39619,6 +39717,7 @@
                   "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.invalid": "#/components/schemas/dec-invalid",
                   "dec.token_invalid": "#/components/schemas/dec-token_invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -39650,6 +39749,9 @@
               },
               "dec.client_unauthorized": {
                 "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.invalid": {
+                "$ref": "#/components/examples/dec-invalid"
               },
               "dec.token_invalid": {
                 "$ref": "#/components/examples/dec-token_invalid"
@@ -39833,6 +39935,12 @@
                   "$ref": "#/components/schemas/dec-client_unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/dec-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
@@ -39872,6 +39980,8 @@
                   "app.not_found": "#/components/schemas/app-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "dec.conflict": "#/components/schemas/dec-conflict",
+                  "dec.invalid": "#/components/schemas/dec-invalid",
                   "dec.not_found": "#/components/schemas/dec-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -39903,6 +40013,12 @@
               },
               "dec.client_unauthorized": {
                 "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "dec.conflict": {
+                "$ref": "#/components/examples/dec-conflict"
+              },
+              "dec.invalid": {
+                "$ref": "#/components/examples/dec-invalid"
               },
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"

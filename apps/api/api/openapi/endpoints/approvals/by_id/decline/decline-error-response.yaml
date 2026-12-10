@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../components/schemas/errors/apv-conflict.yaml'
         - $ref: '../../../../components/schemas/errors/apv-forbidden.yaml'
         - $ref: '../../../../components/schemas/errors/apv-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/apv-step_up_required.yaml'
@@ -17,6 +18,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          apv.conflict: '../../../../components/schemas/errors/apv-conflict.yaml'
           apv.forbidden: '../../../../components/schemas/errors/apv-forbidden.yaml'
           apv.not_found: '../../../../components/schemas/errors/apv-not_found.yaml'
           apv.step_up_required: '../../../../components/schemas/errors/apv-step_up_required.yaml'
@@ -28,6 +30,8 @@ content:
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
     examples:
+      apv.conflict:
+        $ref: '../../../../components/examples/errors/apv-conflict.yaml'
       apv.forbidden:
         $ref: '../../../../components/examples/errors/apv-forbidden.yaml'
       apv.not_found:

@@ -30,6 +30,13 @@ func WithCorrelation(ctx context.Context) context.Context {
 	return context.WithValue(ctx, correlationKey{}, &Correlation{})
 }
 
+// WithNewCorrelation plants a Correlation of its own, also over one that ctx
+// carries: for work that runs inside a request but is in another chain, such
+// as each carrier a job drains from a trigger request.
+func WithNewCorrelation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, correlationKey{}, &Correlation{})
+}
+
 // CorrelationFromContext is the request's Correlation, or nil outside a
 // request. Every method takes a nil receiver and then does nothing.
 func CorrelationFromContext(ctx context.Context) *Correlation {

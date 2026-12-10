@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -295,4 +296,15 @@ func TestFromContext_LeavesTheInvokerToTheRequestEvent(t *testing.T) {
 	ctx := middleware.WithInvokedBy(t.Context(), middleware.InvokedByMCP)
 	ev := FromContext(ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
 	assert.Equal(t, json.RawMessage("{}"), ev.Metadata)
+}
+
+// A job that drains inside a trigger request puts each carrier in its own
+// chain, not in the first one the request joined.
+func TestCarrierContext_EachCarrierInItsOwnChain(t *testing.T) {
+	request := middleware.WithCorrelation(context.Background())
+	first := CarrierContext(request, "dec_one")
+	second := CarrierContext(request, "dec_two")
+	assert.Equal(t, "dec_one", middleware.CorrelationFromContext(first).Chain())
+	assert.Equal(t, "dec_two", middleware.CorrelationFromContext(second).Chain())
+	assert.Empty(t, middleware.CorrelationFromContext(request).Chain())
 }

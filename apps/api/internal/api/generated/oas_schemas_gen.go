@@ -6087,6 +6087,7 @@ func (s *ApprovalStatus) UnmarshalText(data []byte) error {
 type ApproveErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type              ApproveErrorResponseType
+	ApvConflict       ApvConflict
 	ApvForbidden      ApvForbidden
 	ApvNotFound       ApvNotFound
 	ApvStepUpRequired ApvStepUpRequired
@@ -6104,6 +6105,7 @@ type ApproveErrorResponseType string
 
 // Possible values for ApproveErrorResponseType.
 const (
+	ApvConflictApproveErrorResponse       ApproveErrorResponseType = "apv.conflict"
 	ApvForbiddenApproveErrorResponse      ApproveErrorResponseType = "apv.forbidden"
 	ApvNotFoundApproveErrorResponse       ApproveErrorResponseType = "apv.not_found"
 	ApvStepUpRequiredApproveErrorResponse ApproveErrorResponseType = "apv.step_up_required"
@@ -6115,6 +6117,9 @@ const (
 	ReqInvalidApproveErrorResponse        ApproveErrorResponseType = "req.invalid"
 	UnavailableApproveErrorResponse       ApproveErrorResponseType = "unavailable"
 )
+
+// IsApvConflict reports whether ApproveErrorResponse is ApvConflict.
+func (s ApproveErrorResponse) IsApvConflict() bool { return s.Type == ApvConflictApproveErrorResponse }
 
 // IsApvForbidden reports whether ApproveErrorResponse is ApvForbidden.
 func (s ApproveErrorResponse) IsApvForbidden() bool {
@@ -6155,6 +6160,27 @@ func (s ApproveErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidA
 
 // IsUnavailable reports whether ApproveErrorResponse is Unavailable.
 func (s ApproveErrorResponse) IsUnavailable() bool { return s.Type == UnavailableApproveErrorResponse }
+
+// SetApvConflict sets ApproveErrorResponse to ApvConflict.
+func (s *ApproveErrorResponse) SetApvConflict(v ApvConflict) {
+	s.Type = ApvConflictApproveErrorResponse
+	s.ApvConflict = v
+}
+
+// GetApvConflict returns ApvConflict and true boolean if ApproveErrorResponse is ApvConflict.
+func (s ApproveErrorResponse) GetApvConflict() (v ApvConflict, ok bool) {
+	if !s.IsApvConflict() {
+		return v, false
+	}
+	return s.ApvConflict, true
+}
+
+// NewApvConflictApproveErrorResponse returns new ApproveErrorResponse from ApvConflict.
+func NewApvConflictApproveErrorResponse(v ApvConflict) ApproveErrorResponse {
+	var s ApproveErrorResponse
+	s.SetApvConflict(v)
+	return s
+}
 
 // SetApvForbidden sets ApproveErrorResponse to ApvForbidden.
 func (s *ApproveErrorResponse) SetApvForbidden(v ApvForbidden) {
@@ -6393,6 +6419,59 @@ func (s *ApproveErrorResponseStatusCode) SetResponse(val ApproveErrorResponse) {
 }
 
 func (*ApproveErrorResponseStatusCode) approveRes() {}
+
+// Merged schema.
+// Ref: #
+type ApvConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptApvConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApvConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApvConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ApvConflict) GetDetails() OptApvConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ApvConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApvConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ApvConflict) SetDetails(val OptApvConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ApvConflictDetails map[string]jx.Raw
+
+func (s *ApvConflictDetails) init() ApvConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Merged schema.
 // Ref: #
@@ -37370,6 +37449,112 @@ func (s *DecClientUnauthorizedDetails) init() DecClientUnauthorizedDetails {
 
 // Merged schema.
 // Ref: #
+type DecConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDecConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DecConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DecConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DecConflict) GetDetails() OptDecConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DecConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DecConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DecConflict) SetDetails(val OptDecConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DecConflictDetails map[string]jx.Raw
+
+func (s *DecConflictDetails) init() DecConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DecInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDecInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DecInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DecInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DecInvalid) GetDetails() OptDecInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DecInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DecInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DecInvalid) SetDetails(val OptDecInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DecInvalidDetails map[string]jx.Raw
+
+func (s *DecInvalidDetails) init() DecInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type DecNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -37900,6 +38085,7 @@ func (s *DecisionStatus) UnmarshalText(data []byte) error {
 type DeclineErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type              DeclineErrorResponseType
+	ApvConflict       ApvConflict
 	ApvForbidden      ApvForbidden
 	ApvNotFound       ApvNotFound
 	ApvStepUpRequired ApvStepUpRequired
@@ -37917,6 +38103,7 @@ type DeclineErrorResponseType string
 
 // Possible values for DeclineErrorResponseType.
 const (
+	ApvConflictDeclineErrorResponse       DeclineErrorResponseType = "apv.conflict"
 	ApvForbiddenDeclineErrorResponse      DeclineErrorResponseType = "apv.forbidden"
 	ApvNotFoundDeclineErrorResponse       DeclineErrorResponseType = "apv.not_found"
 	ApvStepUpRequiredDeclineErrorResponse DeclineErrorResponseType = "apv.step_up_required"
@@ -37928,6 +38115,9 @@ const (
 	ReqInvalidDeclineErrorResponse        DeclineErrorResponseType = "req.invalid"
 	UnavailableDeclineErrorResponse       DeclineErrorResponseType = "unavailable"
 )
+
+// IsApvConflict reports whether DeclineErrorResponse is ApvConflict.
+func (s DeclineErrorResponse) IsApvConflict() bool { return s.Type == ApvConflictDeclineErrorResponse }
 
 // IsApvForbidden reports whether DeclineErrorResponse is ApvForbidden.
 func (s DeclineErrorResponse) IsApvForbidden() bool {
@@ -37968,6 +38158,27 @@ func (s DeclineErrorResponse) IsReqInvalid() bool { return s.Type == ReqInvalidD
 
 // IsUnavailable reports whether DeclineErrorResponse is Unavailable.
 func (s DeclineErrorResponse) IsUnavailable() bool { return s.Type == UnavailableDeclineErrorResponse }
+
+// SetApvConflict sets DeclineErrorResponse to ApvConflict.
+func (s *DeclineErrorResponse) SetApvConflict(v ApvConflict) {
+	s.Type = ApvConflictDeclineErrorResponse
+	s.ApvConflict = v
+}
+
+// GetApvConflict returns ApvConflict and true boolean if DeclineErrorResponse is ApvConflict.
+func (s DeclineErrorResponse) GetApvConflict() (v ApvConflict, ok bool) {
+	if !s.IsApvConflict() {
+		return v, false
+	}
+	return s.ApvConflict, true
+}
+
+// NewApvConflictDeclineErrorResponse returns new DeclineErrorResponse from ApvConflict.
+func NewApvConflictDeclineErrorResponse(v ApvConflict) DeclineErrorResponse {
+	var s DeclineErrorResponse
+	s.SetApvConflict(v)
+	return s
+}
 
 // SetApvForbidden sets DeclineErrorResponse to ApvForbidden.
 func (s *DeclineErrorResponse) SetApvForbidden(v ApvForbidden) {
@@ -78643,6 +78854,52 @@ func (o OptApplicationUpdatedEventDelegationType) Or(d ApplicationUpdatedEventDe
 	return d
 }
 
+// NewOptApvConflictDetails returns new OptApvConflictDetails with value set to v.
+func NewOptApvConflictDetails(v ApvConflictDetails) OptApvConflictDetails {
+	return OptApvConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptApvConflictDetails is optional ApvConflictDetails.
+type OptApvConflictDetails struct {
+	Value ApvConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptApvConflictDetails was set.
+func (o OptApvConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptApvConflictDetails) Reset() {
+	var v ApvConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptApvConflictDetails) SetTo(v ApvConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptApvConflictDetails) Get() (v ApvConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptApvConflictDetails) Or(d ApvConflictDetails) ApvConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptApvForbiddenDetails returns new OptApvForbiddenDetails with value set to v.
 func NewOptApvForbiddenDetails(v ApvForbiddenDetails) OptApvForbiddenDetails {
 	return OptApvForbiddenDetails{
@@ -82363,6 +82620,98 @@ func (o OptDecClientUnauthorizedDetails) Get() (v DecClientUnauthorizedDetails, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDecClientUnauthorizedDetails) Or(d DecClientUnauthorizedDetails) DecClientUnauthorizedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDecConflictDetails returns new OptDecConflictDetails with value set to v.
+func NewOptDecConflictDetails(v DecConflictDetails) OptDecConflictDetails {
+	return OptDecConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDecConflictDetails is optional DecConflictDetails.
+type OptDecConflictDetails struct {
+	Value DecConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDecConflictDetails was set.
+func (o OptDecConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDecConflictDetails) Reset() {
+	var v DecConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDecConflictDetails) SetTo(v DecConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDecConflictDetails) Get() (v DecConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDecConflictDetails) Or(d DecConflictDetails) DecConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDecInvalidDetails returns new OptDecInvalidDetails with value set to v.
+func NewOptDecInvalidDetails(v DecInvalidDetails) OptDecInvalidDetails {
+	return OptDecInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDecInvalidDetails is optional DecInvalidDetails.
+type OptDecInvalidDetails struct {
+	Value DecInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDecInvalidDetails was set.
+func (o OptDecInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDecInvalidDetails) Reset() {
+	var v DecInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDecInvalidDetails) SetTo(v DecInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDecInvalidDetails) Get() (v DecInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDecInvalidDetails) Or(d DecInvalidDetails) DecInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -117413,6 +117762,8 @@ type ReportOutcomeErrorResponse struct {
 	AppNotFound            AppNotFound
 	AuthUnauthorized       AuthUnauthorized
 	DecClientUnauthorized  DecClientUnauthorized
+	DecConflict            DecConflict
+	DecInvalid             DecInvalid
 	DecNotFound            DecNotFound
 	DepNotFound            DepNotFound
 	EvtInvalid             EvtInvalid
@@ -117436,6 +117787,8 @@ const (
 	AppNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "app.not_found"
 	AuthUnauthorizedReportOutcomeErrorResponse       ReportOutcomeErrorResponseType = "auth.unauthorized"
 	DecClientUnauthorizedReportOutcomeErrorResponse  ReportOutcomeErrorResponseType = "dec.client_unauthorized"
+	DecConflictReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dec.conflict"
+	DecInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "dec.invalid"
 	DecNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dec.not_found"
 	DepNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dep.not_found"
 	EvtInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "evt.invalid"
@@ -117476,6 +117829,16 @@ func (s ReportOutcomeErrorResponse) IsAuthUnauthorized() bool {
 // IsDecClientUnauthorized reports whether ReportOutcomeErrorResponse is DecClientUnauthorized.
 func (s ReportOutcomeErrorResponse) IsDecClientUnauthorized() bool {
 	return s.Type == DecClientUnauthorizedReportOutcomeErrorResponse
+}
+
+// IsDecConflict reports whether ReportOutcomeErrorResponse is DecConflict.
+func (s ReportOutcomeErrorResponse) IsDecConflict() bool {
+	return s.Type == DecConflictReportOutcomeErrorResponse
+}
+
+// IsDecInvalid reports whether ReportOutcomeErrorResponse is DecInvalid.
+func (s ReportOutcomeErrorResponse) IsDecInvalid() bool {
+	return s.Type == DecInvalidReportOutcomeErrorResponse
 }
 
 // IsDecNotFound reports whether ReportOutcomeErrorResponse is DecNotFound.
@@ -117651,6 +118014,48 @@ func (s ReportOutcomeErrorResponse) GetDecClientUnauthorized() (v DecClientUnaut
 func NewDecClientUnauthorizedReportOutcomeErrorResponse(v DecClientUnauthorized) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetDecClientUnauthorized(v)
+	return s
+}
+
+// SetDecConflict sets ReportOutcomeErrorResponse to DecConflict.
+func (s *ReportOutcomeErrorResponse) SetDecConflict(v DecConflict) {
+	s.Type = DecConflictReportOutcomeErrorResponse
+	s.DecConflict = v
+}
+
+// GetDecConflict returns DecConflict and true boolean if ReportOutcomeErrorResponse is DecConflict.
+func (s ReportOutcomeErrorResponse) GetDecConflict() (v DecConflict, ok bool) {
+	if !s.IsDecConflict() {
+		return v, false
+	}
+	return s.DecConflict, true
+}
+
+// NewDecConflictReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from DecConflict.
+func NewDecConflictReportOutcomeErrorResponse(v DecConflict) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetDecConflict(v)
+	return s
+}
+
+// SetDecInvalid sets ReportOutcomeErrorResponse to DecInvalid.
+func (s *ReportOutcomeErrorResponse) SetDecInvalid(v DecInvalid) {
+	s.Type = DecInvalidReportOutcomeErrorResponse
+	s.DecInvalid = v
+}
+
+// GetDecInvalid returns DecInvalid and true boolean if ReportOutcomeErrorResponse is DecInvalid.
+func (s ReportOutcomeErrorResponse) GetDecInvalid() (v DecInvalid, ok bool) {
+	if !s.IsDecInvalid() {
+		return v, false
+	}
+	return s.DecInvalid, true
+}
+
+// NewDecInvalidReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from DecInvalid.
+func NewDecInvalidReportOutcomeErrorResponse(v DecInvalid) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetDecInvalid(v)
 	return s
 }
 
@@ -118667,6 +119072,7 @@ type RequestDecisionErrorResponse struct {
 	AppNotFound            AppNotFound
 	AuthUnauthorized       AuthUnauthorized
 	DecClientUnauthorized  DecClientUnauthorized
+	DecInvalid             DecInvalid
 	DecTokenInvalid        DecTokenInvalid
 	DepNotFound            DepNotFound
 	EvtInvalid             EvtInvalid
@@ -118690,6 +119096,7 @@ const (
 	AppNotFoundRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "app.not_found"
 	AuthUnauthorizedRequestDecisionErrorResponse       RequestDecisionErrorResponseType = "auth.unauthorized"
 	DecClientUnauthorizedRequestDecisionErrorResponse  RequestDecisionErrorResponseType = "dec.client_unauthorized"
+	DecInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "dec.invalid"
 	DecTokenInvalidRequestDecisionErrorResponse        RequestDecisionErrorResponseType = "dec.token_invalid"
 	DepNotFoundRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "dep.not_found"
 	EvtInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "evt.invalid"
@@ -118730,6 +119137,11 @@ func (s RequestDecisionErrorResponse) IsAuthUnauthorized() bool {
 // IsDecClientUnauthorized reports whether RequestDecisionErrorResponse is DecClientUnauthorized.
 func (s RequestDecisionErrorResponse) IsDecClientUnauthorized() bool {
 	return s.Type == DecClientUnauthorizedRequestDecisionErrorResponse
+}
+
+// IsDecInvalid reports whether RequestDecisionErrorResponse is DecInvalid.
+func (s RequestDecisionErrorResponse) IsDecInvalid() bool {
+	return s.Type == DecInvalidRequestDecisionErrorResponse
 }
 
 // IsDecTokenInvalid reports whether RequestDecisionErrorResponse is DecTokenInvalid.
@@ -118905,6 +119317,27 @@ func (s RequestDecisionErrorResponse) GetDecClientUnauthorized() (v DecClientUna
 func NewDecClientUnauthorizedRequestDecisionErrorResponse(v DecClientUnauthorized) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetDecClientUnauthorized(v)
+	return s
+}
+
+// SetDecInvalid sets RequestDecisionErrorResponse to DecInvalid.
+func (s *RequestDecisionErrorResponse) SetDecInvalid(v DecInvalid) {
+	s.Type = DecInvalidRequestDecisionErrorResponse
+	s.DecInvalid = v
+}
+
+// GetDecInvalid returns DecInvalid and true boolean if RequestDecisionErrorResponse is DecInvalid.
+func (s RequestDecisionErrorResponse) GetDecInvalid() (v DecInvalid, ok bool) {
+	if !s.IsDecInvalid() {
+		return v, false
+	}
+	return s.DecInvalid, true
+}
+
+// NewDecInvalidRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from DecInvalid.
+func NewDecInvalidRequestDecisionErrorResponse(v DecInvalid) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetDecInvalid(v)
 	return s
 }
 
