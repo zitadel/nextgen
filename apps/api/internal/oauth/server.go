@@ -51,6 +51,11 @@ type Config struct {
 	// AgentTokens issues the tokens of client_credentials and token
 	// exchange. Nil, neither grant is served.
 	AgentTokens AgentTokens
+	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
+	// assertions (ID-JAG) of a project's trusted issuers. Nil, it is not
+	// served.
+	Assertions AssertionGrants
+	IssuerKeys IssuerKeys
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -85,6 +90,9 @@ type opServer struct {
 	platformLogin   string
 	apis            APIResolver
 	agentTokens     AgentTokens
+	assertions      AssertionGrants
+	issuerKeys      IssuerKeys
+	admission       Admission
 	publicBase      *url.URL
 }
 
@@ -111,6 +119,9 @@ func New(cfg Config) *Handlers {
 		platformLogin:   cfg.PlatformLoginPath,
 		apis:            cfg.APIs,
 		agentTokens:     cfg.AgentTokens,
+		assertions:      cfg.Assertions,
+		issuerKeys:      cfg.IssuerKeys,
+		admission:       cfg.Admission,
 		publicBase:      cfg.PublicBase,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),

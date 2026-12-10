@@ -40,7 +40,14 @@ type authorizationServerMetadata struct {
 	// draft's: a client may present the URL of its document as its client
 	// ID.
 	ClientIDMetadataDocumentSupported bool `json:"client_id_metadata_document_supported,omitempty"`
+	// AuthorizationGrantProfilesSupported is the identity assertion JWT
+	// authorization grant draft's: the jwt-bearer grant takes an ID-JAG.
+	AuthorizationGrantProfilesSupported []string `json:"authorization_grant_profiles_supported,omitempty"`
 }
+
+// IDJAGGrantProfile names the ID-JAG profile of the jwt-bearer grant in a
+// resource authorization server's metadata.
+const IDJAGGrantProfile = "urn:ietf:params:oauth:grant-profile:id-jag"
 
 // ClientDocumentAdmission says whether a project's issuer admits clients that
 // present a client ID metadata document (ADR 082 §9).
@@ -97,10 +104,14 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 	}
 	urls := m.endpoints.For(issuer)
 	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	var grantProfiles []string
 	if !issuer.Platform {
 		// A customer project's agents get tokens in their own name and for
-		// the users of their application (agent-authority contracts §2).
-		grantTypes = append(grantTypes, oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange)
+		// the users of their application, and for a user on an identity
+		// assertion of an issuer the project trusts (agent-authority
+		// contracts §2, §10).
+		grantTypes = append(grantTypes, oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange, oidc.GrantTypeBearer)
+		grantProfiles = []string{IDJAGGrantProfile}
 	}
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),
@@ -118,6 +129,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		RevocationEndpointAuthMethodsSupported:     []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
+		AuthorizationGrantProfilesSupported:        grantProfiles,
 	}), nil
 }
 

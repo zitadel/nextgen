@@ -119,7 +119,9 @@ never holds its value.
 ## Find and end what an agent holds for a user
 
 Every token an agent gets for a user names a delegation (`delegation_id`,
-`dlg_...`); a consent the user gave is one too.
+`dlg_...`): `type` is `consent` for a consent the user gave, `exchange` for
+a token exchange, and `id_jag` for an identity assertion of a trusted
+issuer, which names that `issuer` (see skill://zitadel-team-sso/SKILL.md).
 
 1. `listDelegations` with `filter` on `user_id`, `client_id` (the agent),
    `resource`, `type` or `active` lists them; each names its `parent_id`,

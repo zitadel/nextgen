@@ -3,8 +3,10 @@ name: zitadel-team-sso
 description: >-
   Connect a business customer's own identity provider (Okta, Microsoft Entra,
   Google Workspace or any OIDC provider) to that customer's team, so its
-  people sign in to the app through it. Live at once, with no login config
-  change per customer. Read it before setTeamConnection.
+  people sign in to the app through it, or let an agent platform such as
+  Claude act for them with an identity assertion (ID-JAG). Live at once,
+  with no login config change per customer. Read it before
+  setTeamConnection or setTeamTrustedIssuer.
 ---
 
 # Connect a customer's Okta to their team
@@ -88,6 +90,42 @@ fails, and the people's accounts and team memberships stay. `issuer` cannot
 change (`idp.field_immutable`): the people linked to the provider's subjects
 would point at another provider.
 
+## Let the customer's agents act for their people (ID-JAG)
+
+An agent platform the customer runs, such as Claude with managed
+authentication, signs an identity assertion (an ID-JAG) for the person who
+uses it, and its client trades it at the project's token endpoint
+(`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`) for a token to
+one of the project's APIs. No sign-in page, no consent, no refresh token:
+the client asks for a new assertion instead. Each token stands under an
+`id_jag` delegation (`listDelegations`).
+
+The project trusts two kinds of issuer:
+
+- **The team's connection.** Its provider's issuer is trusted while the
+  connection is enabled, and its assertions find the person as a sign-in
+  through it does.
+- **A trusted issuer of the team**, for a platform that is not the
+  customer's provider, such as Claude. Ask the user for the issuer: in
+  Claude it is in the organization's admin settings,
+  `https://identity.anthropic.com/issuers/<id>`. Never invent one. Confirm,
+  then `setTeamTrustedIssuer` with `team_id` and
+  `{"issuer": "<issuer>"}`. Its assertions find the person by email among
+  the team's active members only; nobody is created. `tenant_id` in the
+  answer is the team's id: an assertion that names `aud_tenant` must name
+  it.
+
+The assertion's `aud` must be the project's issuer on one of its origins,
+`<primary origin>/oauth/<project id>` (or under `/__nextgen` through the
+SDK proxy), the same one the app's metadata names. A client that holds no
+secret, such as one with a metadata document, gets tokens only for an API
+with `third_party: true`; a declared client needs the jwt-bearer grant in
+its `grant_types`.
+
+`"enabled": false` on either turns the issuer off: its assertions are
+refused at once and every delegation it granted is revoked (reason
+`issuer_disabled`), which ends the tokens issued under them.
+
 ## What it never does
 
 - It creates an account only for an email in `domains` that the provider
@@ -98,5 +136,7 @@ would point at another provider.
   with `409 team.connection_domain_taken`. So does an issuer: another
   team's connection with the same issuer is refused with
   `409 team.connection_issuer_taken`, since identity assertions of that
-  issuer find the team by it. Only someone who may write the
+  issuer find the team by it. An issuer is trusted once per project:
+  `setTeamTrustedIssuer` with an issuer another team trusts, or a
+  connection has, is refused with `409 team.trusted_issuer_taken`. Only someone who may write the
   project's identity providers sets a connection, since it lets people in.

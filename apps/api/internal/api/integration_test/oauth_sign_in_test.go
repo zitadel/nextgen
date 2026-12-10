@@ -52,9 +52,11 @@ type signInFixture struct {
 	secrets map[string]string
 	// applicationID is the application of the registered clients.
 	applicationID string
-	userID        string
-	email         string
-	password      string
+	// teamID is the team the person is a member of.
+	teamID   string
+	userID   string
+	email    string
+	password string
 }
 
 func newSignInFixture(t *testing.T) signInFixture {
@@ -67,6 +69,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	f := signInFixture{
 		project:  project,
+		teamID:   team.ID,
 		userID:   "user_" + helpers.RandString(10),
 		email:    helpers.RandString(10) + "@example.com",
 		password: "correct-horse-battery-staple",

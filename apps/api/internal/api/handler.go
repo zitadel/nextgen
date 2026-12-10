@@ -41,6 +41,7 @@ type Handler struct {
 	invitationService  *service.InvitationService
 	consentService     service.ConsentService
 	delegationService  service.DelegationService
+	trustedIssuers     *service.TrustedIssuerService
 	// decisionService serves the decision operations (see
 	// WithDecisionService); nil answers them not implemented.
 	decisionService *service.DecisionService
@@ -107,6 +108,7 @@ func NewHandler(
 	return &Handler{
 		consentService:        service.NewConsentService(pool),
 		delegationService:     service.NewDelegationService(pool),
+		trustedIssuers:        service.NewTrustedIssuerService(pool),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,

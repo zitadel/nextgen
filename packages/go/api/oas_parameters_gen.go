@@ -510,6 +510,13 @@ type GetTeamConnectionParams struct {
 	TeamID TeamID
 }
 
+// GetTeamTrustedIssuerParams is parameters of getTeamTrustedIssuer operation.
+type GetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // GetUserParams is parameters of getUser operation.
 type GetUserParams struct {
 	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
@@ -1139,6 +1146,13 @@ type SearchParams struct {
 
 // SetTeamConnectionParams is parameters of setTeamConnection operation.
 type SetTeamConnectionParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
+// SetTeamTrustedIssuerParams is parameters of setTeamTrustedIssuer operation.
+type SetTeamTrustedIssuerParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID

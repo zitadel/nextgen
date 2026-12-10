@@ -1,0 +1,12 @@
+title: TeamTrustedIssuerUpdatedPayload
+type: object
+description: Payload for `team.trusted_issuer.updated` events.
+required:
+  - issuer
+  - enabled
+properties:
+  issuer:
+    type: string
+    description: The issuer the team trusts after the write.
+  enabled:
+    type: boolean

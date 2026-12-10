@@ -267,6 +267,8 @@ paths:
     $ref: endpoints/teams/by_id/methods.yaml
   /teams/{team_id}/connection:
     $ref: endpoints/teams/by_id/connection/methods.yaml
+  /teams/{team_id}/trusted_issuer:
+    $ref: endpoints/teams/by_id/trusted_issuer/methods.yaml
   /teams/{team_id}/memberships:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /teams/{team_id}/memberships/{user_id}:
@@ -475,6 +477,8 @@ webhooks:
     $ref: endpoints/events/webhooks/session-expired.yaml
   team.connection.updated:
     $ref: endpoints/events/webhooks/team-connection-updated.yaml
+  team.trusted_issuer.updated:
+    $ref: endpoints/events/webhooks/team-trusted_issuer-updated.yaml
   team.created:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:
