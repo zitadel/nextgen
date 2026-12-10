@@ -114,7 +114,7 @@ func newDecisionService(t *testing.T, tokens fakeDecisionTokens) (*service.Decis
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, statementer)
 		}).AnyTimes()
-	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: refundAPI()}, fakeDecisionClients{}, tokens), stmts
+	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: refundAPI()}, fakeDecisionClients{}, tokens, nil), stmts
 }
 
 func refundRequest(t *testing.T, amount any) service.DecisionRequest {
@@ -171,6 +171,7 @@ func TestDecisionService_Refund(t *testing.T) {
 		assert.Equal(t, domain.EventCategoryAuthz, event.Category)
 		assert.Equal(t, "dlg_1", event.DelegationID)
 		assert.Equal(t, "user_alice", event.Grantor)
+		assert.Equal(t, "exchanged", event.DelegationType, "as auth.token.issued said for the caller's token")
 		require.NotNil(t, event.CorrelationID)
 		assert.Equal(t, "dec_1", *event.CorrelationID)
 		var payload domain.AuthzDecisionPayload

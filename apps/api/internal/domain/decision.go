@@ -146,6 +146,23 @@ func (c DecisionCallerChain) Delegated() bool {
 	return c.DelegationID != "" || len(c.Act) > 0
 }
 
+// EventDelegationType is the `delegation_type` the decision's events carry,
+// the same the caller's token was issued with: `exchanged` when the token
+// came from a token exchange (only an exchange writes act), `delegated` for a
+// consent or an identity assertion, `direct` when nobody acts for anyone. It
+// is derived from what the decision keeps, so a decision read back later
+// (an approval answered, its outcome) names the same type.
+func (c DecisionCallerChain) EventDelegationType() string {
+	switch {
+	case len(c.Act) > 0:
+		return DelegationTypeExchange.EventDelegationType()
+	case c.DelegationID != "":
+		return DelegationTypeConsent.EventDelegationType()
+	default:
+		return "direct"
+	}
+}
+
 // Decision is one answer to requestDecision and what became of it. Its
 // approval, when the rule asked, shares the row: an approval belongs to one
 // decision and is bound to what it asked.
@@ -176,8 +193,11 @@ type Decision struct {
 	ApprovalsGiven    int
 	// Outcome is succeeded or failed once reported, with its detail.
 	OutcomeDetail json.RawMessage
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// Receipt is the decision's signed receipt once it is answered, signed
+	// when read and never stored.
+	Receipt   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// ExpiresAt is when an allowed decision may no longer be acted on, or
 	// when a pending approval ends.
 	ExpiresAt time.Time

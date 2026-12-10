@@ -42,6 +42,8 @@ export interface ClaudeIssuedState {
   readonly teamId: string;
   readonly issuer: string;
   readonly clients: Readonly<Record<keyof typeof SHOP_CLIENTS, { id: string; secret: string }>>;
+  /** The claim challenge last started; its status says whether the project is claimed. */
+  readonly claimChallengeId?: string;
 }
 
 /** An event as listEvents answers it, cut to what the run looks at. */
@@ -121,26 +123,42 @@ async function must(
  * not shown until its owner claims it in the browser, which `watch` needs.
  * Setup does not wait for it.
  */
-async function claim(zitadel: Zitadel, secret: string, projectId: string): Promise<void> {
+async function claim(zitadel: Zitadel, secret: string, projectId: string): Promise<string> {
   const started = await zitadel.http(secret, "POST", `/projects/${projectId}/claim/init`, {});
-  const url = (started.json as { claim_url?: string }).claim_url;
-  if (started.status >= 300 || url === undefined) {
+  const { claim_url: url, challenge_id: challengeId } = started.json as {
+    claim_url?: string;
+    challenge_id?: string;
+  };
+  if (started.status >= 300 || url === undefined || challengeId === undefined) {
     throw new Error(
       `createProjectClaim answered ${started.status}: ${JSON.stringify(started.json)}`,
     );
   }
   console.log(`Claim the project before \`watch\`, signed in as its owner: ${url}`);
+  return challengeId;
 }
 
-/** Whether the project is claimed; `watch` sees no events before. */
+/**
+ * Whether the project is claimed; `watch` sees no events before. The status is
+ * read through a challenge this secret started: a claim made through any
+ * challenge reports `completed`, also past the challenge's expiry.
+ */
 async function claimed(zitadel: Zitadel, state: ClaudeIssuedState): Promise<boolean> {
+  if (state.claimChallengeId === undefined) {
+    return false;
+  }
   const status = await zitadel.http(
     state.projectSecret,
     "GET",
-    `/projects/${state.projectId}/claim/status`,
+    `/projects/${state.projectId}/claim/status?challenge_id=${encodeURIComponent(state.claimChallengeId)}`,
   );
-  return (status.json as { status?: string }).status === "completed";
+  return status.status === 200 && (status.json as { status?: string }).status === "completed";
 }
+
+const writeState = (state: ClaudeIssuedState): void => {
+  mkdirSync(join(packageRoot, "out"), { recursive: true });
+  writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+};
 
 async function setup(): Promise<void> {
   const zitadelUrl = trimSlash(required("ZITADEL_URL"));
@@ -154,6 +172,7 @@ async function setup(): Promise<void> {
 
   let secret = process.env.PROJECT_SECRET?.trim() ?? "";
   let projectId: string;
+  let claimChallengeId: string | undefined;
   if (secret === "") {
     const created = await zitadel.createProject(`claude-issued-${randomBytes(3).toString("hex")}`, [
       shopUrl,
@@ -161,7 +180,7 @@ async function setup(): Promise<void> {
     secret = created.secret;
     projectId = created.id;
     console.log(`project ${projectId} created for ${shopUrl}`);
-    await claim(zitadel, secret, projectId);
+    claimChallengeId = await claim(zitadel, secret, projectId);
   } else {
     projectId = String((await must(zitadel, secret, "getProject")).id ?? "");
     console.log(`project ${projectId} reused`);
@@ -223,9 +242,9 @@ async function setup(): Promise<void> {
     teamId,
     issuer,
     clients,
+    ...(claimChallengeId === undefined ? {} : { claimChallengeId }),
   };
-  mkdirSync(join(packageRoot, "out"), { recursive: true });
-  writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+  writeState(state);
   await trust(state);
 
   const shopEnv: Record<string, string> = {
@@ -304,7 +323,10 @@ async function watch(): Promise<void> {
   const seen = new Set<string>();
   let after = new Date(Date.now() - 60_000).toISOString();
   if (!(await claimed(zitadel, state))) {
-    await claim(zitadel, state.projectSecret, state.projectId);
+    writeState({
+      ...state,
+      claimChallengeId: await claim(zitadel, state.projectSecret, state.projectId),
+    });
     throw new Error(
       "the project is not claimed yet, so its events are hidden: claim it, then watch again",
     );

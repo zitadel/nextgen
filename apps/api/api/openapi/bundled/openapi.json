@@ -23950,6 +23950,26 @@
           }
         ]
       },
+      "sig_key-not_found": {
+        "description": "Signing key not found\n\nError code: sig_key.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sig_key.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "decision-id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9_-]+$",
@@ -24052,6 +24072,11 @@
           },
           "approval": {
             "$ref": "#/components/schemas/decision-approval"
+          },
+          "receipt": {
+            "type": "string",
+            "description": "The decision's receipt, once it is answered (`allow` or `deny`, and\nevery status after): a compact JWS, header `typ`\n`decision-receipt+jwt`, signed with a key in the project's JWKS. Store\nit with what the API did, or hand it to anyone who checks it with\nthose keys, without calling Zitadel. Its claims are `iss`, `aud` (the\nAPI), `jti` (the decision ID), `action`, `decision`, `rule`, `reason`,\n`caller`, `resource`, `context_sha256` (SHA-256, base64url, of the\ncontext as RFC 8785 canonical JSON), `approvals`, `iat` (when the\ndecision was answered) and, for an allow, `valid_until`. It is a\nrecord, not a credential: no API takes it as a token. An open ask has\nnone.\n",
+            "example": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImtleV8xIiwidHlwIjoiZGVjaXNpb24tcmVjZWlwdCtqd3QifQ.eyJqdGkiOiJkZWNfMDEifQ.c2lnbmF0dXJl"
           }
         }
       },
@@ -30972,6 +30997,13 @@
         "value": {
           "code": "dec.token_invalid",
           "message": "decision: the token is not valid"
+        }
+      },
+      "sig_key-not_found": {
+        "summary": "sig_key.not_found",
+        "value": {
+          "code": "sig_key.not_found",
+          "message": "signing key not found"
         }
       },
       "dec-not_found": {
@@ -41747,6 +41779,9 @@
                   "$ref": "#/components/schemas/sess-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/sig_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
                 },
                 {
@@ -41779,6 +41814,7 @@
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.not_found": "#/components/schemas/sess-not_found",
+                  "sig_key.not_found": "#/components/schemas/sig_key-not_found",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "tkn.revoked": "#/components/schemas/tkn-revoked",
                   "unavailable": "#/components/schemas/unavailable"
@@ -41846,6 +41882,9 @@
               "sess.not_found": {
                 "$ref": "#/components/examples/sess-not_found"
               },
+              "sig_key.not_found": {
+                "$ref": "#/components/examples/sig_key-not_found"
+              },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
               },
@@ -41887,13 +41926,22 @@
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
@@ -41906,6 +41954,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sig_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -41921,13 +41975,18 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sig_key.not_found": "#/components/schemas/sig_key-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -41954,14 +42013,23 @@
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
               },
               "var.decryption_failed": {
                 "$ref": "#/components/examples/var-decryption_failed"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -41974,6 +42042,12 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sig_key.not_found": {
+                "$ref": "#/components/examples/sig_key-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -42016,7 +42090,13 @@
                   "$ref": "#/components/schemas/dec-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
@@ -42026,6 +42106,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
@@ -42038,6 +42121,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sig_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -42055,14 +42144,19 @@
                   "dec.conflict": "#/components/schemas/dec-conflict",
                   "dec.invalid": "#/components/schemas/dec-invalid",
                   "dec.not_found": "#/components/schemas/dec-not_found",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "sig_key.not_found": "#/components/schemas/sig_key-not_found",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -42095,8 +42189,14 @@
               "dec.not_found": {
                 "$ref": "#/components/examples/dec-not_found"
               },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -42106,6 +42206,9 @@
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -42118,6 +42221,12 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "sig_key.not_found": {
+                "$ref": "#/components/examples/sig_key-not_found"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

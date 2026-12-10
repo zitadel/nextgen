@@ -24,6 +24,7 @@ content:
         - $ref: '../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../components/schemas/errors/sess-not_found.yaml'
+        - $ref: '../../components/schemas/errors/sig_key-not_found.yaml'
         - $ref: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../components/schemas/errors/tkn-revoked.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
@@ -50,6 +51,7 @@ content:
           rel.revoked: '../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
           sess.not_found: '../../components/schemas/errors/sess-not_found.yaml'
+          sig_key.not_found: '../../components/schemas/errors/sig_key-not_found.yaml'
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           tkn.revoked: '../../components/schemas/errors/tkn-revoked.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
@@ -94,6 +96,8 @@ content:
         $ref: '../../components/examples/errors/req-invalid.yaml'
       sess.not_found:
         $ref: '../../components/examples/errors/sess-not_found.yaml'
+      sig_key.not_found:
+        $ref: '../../components/examples/errors/sig_key-not_found.yaml'
       enc_key.unknown_alg:
         $ref: '../../components/examples/errors/enc_key-unknown_alg.yaml'
       tkn.revoked:

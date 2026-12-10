@@ -44,7 +44,7 @@ Each of these grants is a delegation. It has an ID (`dlg_…`), shows who grante
 
 ## Authorization: what the agent may do, decided when it acts
 
-Your API declares the actions it wants decided, such as `refund.create`, each with rules. When the agent acts, the API asks Zitadel for a decision, sending the action and its context, such as the amount. `@zitadel/sdk-resource` makes this one call, `decided`, after it [verifies the agent's token](/docs/guides/protect-an-api).
+Your API declares the actions it wants decided, such as `refund.create`, each with rules. When the agent acts, the API asks Zitadel for a decision, sending the action and its context, such as the amount. `@zitadel/sdk-resource` makes this one call, `decided`, after it [verifies the agent's token](/docs/guides/protect-an-api). The [decisions guide](/docs/guides/decisions-and-approvals) walks through the rules, the approvers and the approval page.
 
 - Who acts for whom, and who may approve, are relations: the delegation, and the `approver` grant on the API.
 - Limits are rules written in CEL. The first rule that matches decides.
@@ -68,6 +68,7 @@ Every grant, decision, approval and revocation is an [event](/docs/guides/invest
 - [Connect an AI agent](/docs/guides/connect-an-agent) to Zitadel's own MCP server, to set all of this up by asking.
 - [Access and memberships](/docs/concepts/access-and-memberships): who may manage a project.
 - [Protect your API or MCP server](/docs/guides/protect-an-api): declare the API, verify the agent's token with `@zitadel/sdk-resource`, and serve an MCP server behind Zitadel.
+- [Decide risky actions and ask for approval](/docs/guides/decisions-and-approvals): declare an API's actions with rules, wrap each call in `decided`, and choose who approves.
 - [Connect a customer's identity provider](/docs/guides/team-sso): a team's connection to the company's identity provider, and the approval it asks for.
 - [Send events to your systems and undo a change](/docs/guides/destinations-and-undo): destinations, the 2 a.m. trace from an act to the person who allowed it, and what undo ends.
 - [Personal access tokens](/docs/guides/personal-access-tokens), for an agent that works while nobody is at the keyboard.
