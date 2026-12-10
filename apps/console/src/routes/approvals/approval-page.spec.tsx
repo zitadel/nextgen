@@ -56,11 +56,14 @@ function stubSignIn(open: boolean) {
             { status: 404 },
           ),
     ),
-    http.get(`${ISSUER}/.well-known/oauth-authorization-server`, () =>
-      HttpResponse.json({
-        authorization_endpoint: `${ISSUER}/authorize`,
-        token_endpoint: TOKEN_ENDPOINT,
-      }),
+    // RFC 8414 §3.1: the well-known path sits between origin and path.
+    http.get(
+      "https://shop.example/.well-known/oauth-authorization-server/__nextgen/oauth/proj_shop",
+      () =>
+        HttpResponse.json({
+          authorization_endpoint: `${ISSUER}/authorize`,
+          token_endpoint: TOKEN_ENDPOINT,
+        }),
     ),
   );
 }

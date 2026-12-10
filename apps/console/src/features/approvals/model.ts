@@ -39,6 +39,18 @@ export function redirectUriFor(clientId: string): string {
   return url.toString();
 }
 
+/**
+ * Where an issuer's metadata is (RFC 8414 §3.1): the well-known path goes
+ * between the issuer's origin and its path, so an issuer with a path, as
+ * every project's is, answers at `<origin>/.well-known/oauth-authorization-server<path>`
+ * and not under its own path.
+ */
+export function metadataUrlFor(issuer: string): string {
+  const url = new URL(issuer);
+  const path = url.pathname.replace(/\/+$/, "");
+  return `${url.origin}/.well-known/oauth-authorization-server${path}`;
+}
+
 const base64url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")

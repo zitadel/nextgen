@@ -6,6 +6,7 @@ content:
       oneOf:
         - $ref: '../../../components/schemas/errors/apv-forbidden.yaml'
         - $ref: '../../../components/schemas/errors/apv-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/apv-self.yaml'
         - $ref: '../../../components/schemas/errors/apv-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
@@ -23,6 +24,7 @@ content:
         mapping:
           apv.forbidden: '../../../components/schemas/errors/apv-forbidden.yaml'
           apv.not_found: '../../../components/schemas/errors/apv-not_found.yaml'
+          apv.self: '../../../components/schemas/errors/apv-self.yaml'
           apv.unauthorized: '../../../components/schemas/errors/apv-unauthorized.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
@@ -40,6 +42,8 @@ content:
         $ref: '../../../components/examples/errors/apv-forbidden.yaml'
       apv.not_found:
         $ref: '../../../components/examples/errors/apv-not_found.yaml'
+      apv.self:
+        $ref: '../../../components/examples/errors/apv-self.yaml'
       apv.unauthorized:
         $ref: '../../../components/examples/errors/apv-unauthorized.yaml'
       auth.unauthorized:

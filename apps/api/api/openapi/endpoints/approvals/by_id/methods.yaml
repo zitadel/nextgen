@@ -7,8 +7,9 @@ get:
     the caller chain, the rule, and the answers so far.
 
     Only a user of the approval's project who holds `approver` on the API may
-    read it, and never the user the decision acts for or a person in the
-    chain that acts. Anyone else gets `403` with code `apv.forbidden`.
+    read it (anyone else gets `403` with code `apv.forbidden`), and never the
+    user the decision acts for or a person in the chain that acts (`403`
+    with code `apv.self`).
   tags:
     - Approvals
   security:

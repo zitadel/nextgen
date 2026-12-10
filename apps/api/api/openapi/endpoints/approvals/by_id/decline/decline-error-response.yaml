@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../components/schemas/errors/apv-conflict.yaml'
         - $ref: '../../../../components/schemas/errors/apv-forbidden.yaml'
         - $ref: '../../../../components/schemas/errors/apv-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/apv-self.yaml'
         - $ref: '../../../../components/schemas/errors/apv-step_up_required.yaml'
         - $ref: '../../../../components/schemas/errors/apv-unauthorized.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
@@ -27,6 +28,7 @@ content:
           apv.conflict: '../../../../components/schemas/errors/apv-conflict.yaml'
           apv.forbidden: '../../../../components/schemas/errors/apv-forbidden.yaml'
           apv.not_found: '../../../../components/schemas/errors/apv-not_found.yaml'
+          apv.self: '../../../../components/schemas/errors/apv-self.yaml'
           apv.step_up_required: '../../../../components/schemas/errors/apv-step_up_required.yaml'
           apv.unauthorized: '../../../../components/schemas/errors/apv-unauthorized.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
@@ -48,6 +50,8 @@ content:
         $ref: '../../../../components/examples/errors/apv-forbidden.yaml'
       apv.not_found:
         $ref: '../../../../components/examples/errors/apv-not_found.yaml'
+      apv.self:
+        $ref: '../../../../components/examples/errors/apv-self.yaml'
       apv.step_up_required:
         $ref: '../../../../components/examples/errors/apv-step_up_required.yaml'
       apv.unauthorized:

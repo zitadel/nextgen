@@ -183,7 +183,7 @@ func approvalErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrApprovalUnauthorized().Code, domain.ErrApprovalStepUpRequired().Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, err)
-	case domain.ErrApprovalForbidden().Code:
+	case domain.ErrApprovalForbidden().Code, domain.ErrApprovalSelf().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrApprovalConflict("").Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
