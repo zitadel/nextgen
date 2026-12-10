@@ -1,43 +1,30 @@
 /**
- * Navigation metadata for the sidebar.
+ * Navigation metadata for the header.
  *
- * Built routes attach their entry via `staticData` (Console ADR 0001) so the
- * sidebar stays in sync with the route tree — every row in the sidebar is a
- * screen that exists.
+ * The console's own screens are Home and Account, which the signed-in layout
+ * links by name. An add-on's screens (Console ADR 0006) carry their entry as
+ * `staticData.nav`, and the layout links each in `order`.
  */
 import type { ComponentType } from "react";
 
-/** A sidebar glyph. Lucide icons satisfy this. */
+/** A glyph. Lucide icons satisfy this. */
 export type NavIcon = ComponentType<{
   size?: number | string;
   className?: string;
   "aria-hidden"?: boolean;
 }>;
 
-/**
- * Which sidebar list an entry belongs to. The shell renders one list at a
- * time from the same route tree, so an entry has to say which: `portal` is
- * the selected project's screens, `account` what sits above every project
- * (Projects, and Settings; the sidebar lists the project's among them,
- * `accountListItems`), `settings` the pages Settings opens (the person's
- * profile, what an add-on adds beside it): the root settings, the platform
- * project's. `project-settings` is the pages the selected project's own
- * Settings opens (General, Members, D40), which differ from the root's.
- *
- * `events` is the list Events opens, in place of the project's (D30). No route
- * belongs to it: its rows are the views and filters of one screen, which the
- * events feature draws (`EventViewPicker`, `EventFilters`).
- */
-export type NavView = "portal" | "account" | "settings" | "project-settings" | "events";
+/** Where an add-on asked its entry to sit; the header lists them all in one row. */
+export type NavView = "portal" | "account" | "settings";
 
 export interface NavMeta {
-  /** Sidebar label. */
+  /** Header label. */
   label: string;
-  /** Which sidebar this entry belongs to. Defaults to the portal list. */
+  /** Where the add-on asked its entry to sit. */
   view?: NavView;
-  /** Sort order in the sidebar, which is one level. */
+  /** Sort order in the header. */
   order: number;
-  /** Sidebar glyph (matches the design system's Lucide icon set). */
+  /** Glyph (matches the design system's Lucide icon set). */
   icon: NavIcon;
 }
 

@@ -1,6 +1,7 @@
 import { type AnyRoute, createRoute, redirect, useRouter } from "@tanstack/react-router";
 
 import type { AddonScreen, AddonSignedOutScreen } from "@/addon/contract";
+import type {} from "@/nav";
 import { fetchSession, sanitizeNextPath } from "@/auth/session";
 import { stringParam } from "@/lib/search-params";
 import { Route as rootRoute } from "@/routes/__root";
