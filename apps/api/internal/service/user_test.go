@@ -182,14 +182,6 @@ func TestUserService_ListUsers_ValidationErrors(t *testing.T) {
 			wantErr: domain.ErrRequestInvalid(),
 		},
 		{
-			name: "equals on identifier is invalid",
-			input: service.ListUsersInput{
-				ProjectID: "proj_1",
-				Filters:   []service.Filter{{Field: "identifier", Operation: "equals", Value: "alex"}},
-			},
-			wantErr: domain.ErrRequestInvalid(),
-		},
-		{
 			name: "not_equals on identifier is invalid",
 			input: service.ListUsersInput{
 				ProjectID: "proj_1",
@@ -817,6 +809,27 @@ func TestUserService_ListUsers_IdentifierFilter(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, &service.UserSearch{ProjectID: "proj_1", Prefix: "alex", Arms: []service.UserSearchArm{}}, gotOpts.Search)
 		assert.Equal(t, []byte("token"), got.Pagination.Cursor)
+	})
+
+	// equals reads the one text the folded value is, from the same index.
+	t.Run("equals searches for the whole identifier", func(t *testing.T) {
+		t.Parallel()
+
+		svc, stmts := newMockedUserService(t)
+		var gotOpts service.UserQueryOptions
+		stmts.EXPECT().
+			ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ *database.ListOptions[domain.UserField], queryOpts service.UserQueryOptions) (*database.ListResult[*domain.User], error) {
+				gotOpts = queryOpts
+				return &database.ListResult[*domain.User]{}, nil
+			})
+
+		_, err := svc.ListUsers(t.Context(), service.ListUsersInput{
+			ProjectID: "proj_1",
+			Filters:   []service.Filter{{Field: "identifier", Operation: "equals", Value: "Alex@Example.com"}},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, &service.UserSearch{ProjectID: "proj_1", Prefix: "alex@example.com", Exact: true, Arms: []service.UserSearchArm{}}, gotOpts.Search)
 	})
 
 	// With no designation, what else the request asks for is still validated,

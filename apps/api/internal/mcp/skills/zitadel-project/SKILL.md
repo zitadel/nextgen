@@ -177,8 +177,9 @@ the consent it came from, read skill://zitadel-who-allowed/SKILL.md first.
 
 ## Find out why a user could not sign in
 
-1. Find the user's ID: `search` with `types: ["user"]` and the start of their
-   email, or `queryUsers`.
+1. Find the user's ID: `queryUsers` with the filter `identifier` `equals`
+   their email (case is ignored), or `search` with `types: ["user"]` and the
+   start of it.
 2. `listEvents` with `user_id` and `fields: ["id", "event_type",
    "created_at", "correlation_id"]` lists what happened to them, newest
    first.
