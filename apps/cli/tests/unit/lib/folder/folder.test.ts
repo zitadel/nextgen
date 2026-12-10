@@ -67,16 +67,16 @@ describe("Folder", () => {
   });
 
   describe("readIfExists", () => {
-    it.runIf(process.platform === "win32")(
-      "refuses a name that Windows reads as another file",
-      async ({ dir }) => {
-        const error = await rejectionOf(() => {
-          return Folder.of(dir).readIfExists(".zitadel./secret");
-        });
+    it("refuses a name that Windows reads as another file", async ({ dir, terminal }) => {
+      terminal.platform("win32");
 
-        expect(error).toMatchObject({ code: "EALIAS" });
-      },
-    );
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).readIfExists(".zitadel./secret");
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "EALIAS" });
+    });
 
     it("reads a file inside its folder", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "hello");
