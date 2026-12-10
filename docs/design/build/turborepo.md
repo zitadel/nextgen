@@ -320,14 +320,19 @@ Turbo's experimental observability (`experimentalObservability` in the root
 `turbo.json`) sends each run's duration, attempted, cached and failed task
 counts and each task's duration and cache result over OTLP to Axiom's
 `ci-turbo-metrics` dataset. It is off in `turbo.json`, so a checkout sends
-nothing. CI's `ci` script step and the Vercel project `cloud` turn it on
-through environment variables, which win over `turbo.json`:
+nothing. CI's `ci` script step turns it on through environment variables,
+which win over `turbo.json`:
 
 | Variable | Value |
 | --- | --- |
-| `TURBO_EXPERIMENTAL_OTEL_ENABLED` | `1` |
-| `TURBO_EXPERIMENTAL_OTEL_HEADERS` | `Authorization=Bearer <ingest token>,X-Axiom-Metrics-Dataset=ci-turbo-metrics` |
-| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `build.host=github-actions,…` in CI, `build.host=vercel` in the Vercel deploy builds |
+| `TURBO_EXPERIMENTAL_OTEL_ENABLED` | `1` when the `AXIOM_CI_TOKEN` secret is set |
+| `TURBO_EXPERIMENTAL_OTEL_HEADERS` | `Authorization=Bearer <AXIOM_CI_TOKEN>,X-Axiom-Metrics-Dataset=ci-turbo-metrics` |
+| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `build.host=github-actions,github.workflow=…,github.event_name=…` |
+
+Never set a `TURBO_EXPERIMENTAL_OTEL_*` variable where a checkout without
+`futureFlags.experimentalObservability` runs turbo, such as a Vercel project
+variable: turbo then refuses to start (exit 1) on every such branch. Set them
+in the same commit as the flag, as `ci.yml` does.
 
 Each variable replaces its whole field in `turbo.json`, so the headers carry
 the dataset as well as the token, and `turbo.json` sets no headers or
