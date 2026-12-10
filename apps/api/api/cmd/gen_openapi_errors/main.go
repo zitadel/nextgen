@@ -997,18 +997,21 @@ var personTokenErrors = []string{
 }
 
 // approvedOperations let someone in or lock someone out: the security
-// handler refuses a token issued on an identity assertion on them, before
-// dispatch (agent-authority contracts §2, §4). internal/api's
+// handler answers an agent's call of one with the approval a person gives
+// first, before dispatch (agent-authority contracts §4). internal/api's
 // approvedOperations is the list it refuses; a test there holds the two
 // together.
 var approvedOperations = map[string]bool{
 	"addProjectOrigin":              true,
+	"createDestination":             true,
 	"createGrant":                   true,
 	"createInvitation":              true,
 	"createMyPersonalAccessToken":   true,
 	"createTeamMembership":          true,
 	"createUserPasskeyRegistration": true,
+	"deleteDestination":             true,
 	"deleteGrant":                   true,
+	"removeProjectOrigin":           true,
 	"revokeDelegation":              true,
 	"rotateApplicationClientSecret": true,
 	"setTeamConnection":             true,

@@ -57,6 +57,9 @@ func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption
 	if err != nil {
 		return Servers{}, err
 	}
+	// An approved operation's request is named before its credential is
+	// judged, at either mount that answers it.
+	prefixed = ownRequests{Router: prefixed}
 	probes, err := build()
 	if err != nil {
 		return Servers{}, err
@@ -65,6 +68,7 @@ func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption
 	if err != nil {
 		return Servers{}, err
 	}
+	root = ownRequests{Router: root}
 	return Servers{API: prefixed, Probes: probes, Root: root}, nil
 }
 

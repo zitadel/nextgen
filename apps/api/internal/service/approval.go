@@ -32,9 +32,11 @@ type ApproverAuthenticator interface {
 }
 
 // ApproverChecker answers whether a user of a project holds approver on an
-// API, directly or through a team.
+// API, directly or through a team, and whether a user of the platform
+// project is an admin of a project, for one of Zitadel's own operations.
 type ApproverChecker interface {
 	IsApprover(ctx context.Context, projectID, api, userID string) (bool, error)
+	IsProjectAdmin(ctx context.Context, projectID, userID string) (bool, error)
 }
 
 // Approval is an approval with the decision it belongs to and the answers
@@ -70,13 +72,27 @@ type ApprovalService struct {
 	checker   ApproverChecker
 	clients   ApprovalClients
 	users     UserRefResolver
+	platform  string
 	now       func() time.Time
 }
 
-// NewApprovalService builds the service. clients and users name who asks;
-// either may be nil, and the approval then carries IDs only.
-func NewApprovalService(db StatementPool, approvers ApproverAuthenticator, checker ApproverChecker, clients ApprovalClients, users UserRefResolver) *ApprovalService {
-	return &ApprovalService{db: db, approvers: approvers, checker: checker, clients: clients, users: users, now: time.Now}
+// NewApprovalService builds the service. platformProjectID is the project
+// whose people sign in to answer one of Zitadel's own operations. clients
+// and users name who asks; either may be nil, and the approval then carries
+// IDs only.
+func NewApprovalService(db StatementPool, platformProjectID string, approvers ApproverAuthenticator, checker ApproverChecker, clients ApprovalClients, users UserRefResolver) *ApprovalService {
+	return &ApprovalService{db: db, platform: platformProjectID, approvers: approvers, checker: checker, clients: clients, users: users, now: time.Now}
+}
+
+// callerProject is the project whose issuer issued the token of the
+// decision's caller, where its client and user live and where its approvers
+// sign in: an API's own, and the platform project for one of Zitadel's own
+// operations, which the platform's people approve.
+func (s *ApprovalService) callerProject(decision *domain.Decision) string {
+	if decision.Own() {
+		return s.platform
+	}
+	return decision.ProjectID
 }
 
 // approval is decision with its answers and who asks.
@@ -94,12 +110,12 @@ func (s *ApprovalService) askedBy(ctx context.Context, decision *domain.Decision
 	var by ApprovalAskedBy
 	if s.clients != nil {
 		// No deployment: the client as the project serves it now.
-		if client, err := s.clients.Client(ctx, decision.ProjectID, "", decision.Caller.ClientID); err == nil {
+		if client, err := s.clients.Client(ctx, s.callerProject(decision), "", decision.Caller.ClientID); err == nil {
 			by.ClientName = client.Name
 		}
 	}
 	if s.users != nil && decision.Caller.UserID != "" {
-		refs, err := s.users.ResolveUserRefs(ctx, decision.ProjectID, []string{decision.Caller.UserID})
+		refs, err := s.users.ResolveUserRefs(ctx, s.callerProject(decision), []string{decision.Caller.UserID})
 		if ref, ok := refs[decision.Caller.UserID]; err == nil && ok {
 			by.User = &ref
 		}
@@ -124,7 +140,8 @@ func (s *ApprovalService) GetApproval(ctx context.Context, token, approvalID str
 
 // ApprovalSignIn is where the approval page signs an approver in: the
 // approval's project and the origin of its live deployment, whose issuer of
-// the project the approver signs in at.
+// the project the approver signs in at. For one of Zitadel's own operations
+// it is the platform project with no origin: the platform issuer.
 type ApprovalSignIn struct {
 	ProjectID string
 	Origin    string
@@ -153,6 +170,11 @@ func (s *ApprovalService) SignIn(ctx context.Context, approvalID string) (_ *App
 	lapse(decision, s.now())
 	if decision.ApprovalStatus != domain.ApprovalStatusPending {
 		return nil, domain.ErrApprovalNotFound()
+	}
+	// One of Zitadel's own operations is approved on the platform issuer,
+	// which the API names without an origin.
+	if decision.Own() {
+		return &ApprovalSignIn{ProjectID: s.platform}, nil
 	}
 	deployment, err := newestPrimary(ctx, stmts, decision.ProjectID)
 	if err != nil {
@@ -258,7 +280,7 @@ func (s *ApprovalService) approverDecision(ctx context.Context, token, approvalI
 	if err != nil {
 		return nil, nil, mapStorageError(err)
 	}
-	approver, err := s.approvers.AuthenticateApprover(ctx, decision.ProjectID, token)
+	approver, err := s.approvers.AuthenticateApprover(ctx, s.callerProject(decision), token)
 	if err != nil {
 		if e, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(e) {
 			return nil, nil, err
@@ -272,10 +294,31 @@ func (s *ApprovalService) approverDecision(ctx context.Context, token, approvalI
 }
 
 // mayAnswer lets through a person who holds approver on the decision's API
-// and is neither the user it acts for nor anyone in the chain that acts.
+// and is neither the user it acts for nor anyone in the chain that acts. One
+// of Zitadel's own operations is answered by the person the agent acts for,
+// their passkey on their own agent's act, or by an admin of the project it
+// acts on (docs/design/api/agent-authority.md §4).
 func (s *ApprovalService) mayAnswer(ctx context.Context, decision *domain.Decision, approver *Approver) error {
 	if approver.UserID == "" {
 		return domain.ErrApprovalForbidden()
+	}
+	if decision.Own() {
+		if approver.UserID == decision.Caller.UserID {
+			return nil
+		}
+		project := decision.OwnDecisionProjectID()
+		if project == "" {
+			// An operation on someone's own account: only they approve it.
+			return domain.ErrApprovalForbidden()
+		}
+		ok, err := s.checker.IsProjectAdmin(ctx, project, approver.UserID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrApprovalForbidden()
+		}
+		return nil
 	}
 	if excludedApprover(decision, approver.UserID) {
 		return domain.ErrApprovalSelf()

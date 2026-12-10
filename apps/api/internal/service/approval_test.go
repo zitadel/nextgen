@@ -46,6 +46,11 @@ func (f fakeApproverRelation) IsApprover(_ context.Context, projectID, api, user
 	return false, nil
 }
 
+// IsProjectAdmin holds admin on proj_shop for user_admin alone.
+func (f fakeApproverRelation) IsProjectAdmin(_ context.Context, projectID, userID string) (bool, error) {
+	return projectID == "proj_shop" && userID == "user_admin", nil
+}
+
 // pendingDecision is the 600 refund: asked, waiting for required approvals.
 func pendingDecision(required int) *domain.Decision {
 	d := allowedDecision()
@@ -87,7 +92,7 @@ func newNamingApprovalService(t *testing.T, decision *domain.Decision, clients s
 		"tok_alice":    {UserID: "user_alice", Method: domain.ApprovalMethodPasskey, CheckedAt: now},
 		"tok_dave":     {UserID: "user_dave", Method: domain.ApprovalMethodPasskey, CheckedAt: now},
 	}
-	return service.NewApprovalService(service.NewPool(pool), approvers, fakeApproverRelation{"user_bob", "user_carol", "user_alice"}, clients, users), stmts
+	return service.NewApprovalService(service.NewPool(pool), domain.PlatformProjectID, approvers, fakeApproverRelation{"user_bob", "user_carol", "user_alice"}, clients, users), stmts
 }
 
 // One approval grants the 600 refund: the decision is allowed for five
