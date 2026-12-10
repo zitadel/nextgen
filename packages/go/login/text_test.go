@@ -34,6 +34,11 @@ func TestTexts(t *testing.T) {
 	assert.Equal(t, "Password", Texts{}.Text("custom.field.x-auth-methods#password"))
 	assert.Equal(t, "Given name", Texts{}.Text("a.field.b.field.given_name"), "the last marker")
 	assert.Equal(t, "custom.field.phone.help", Texts{}.Text("custom.field.phone.help"), "sub-keys stay raw")
+	assert.Equal(t, "user.read", Texts{}.Text("consent.scope.user.read"), "an API's own scope reads as the token carries it")
+	named, ok := Texts{}.lookup("consent.scope.offline_access")
+	assert.True(t, ok, "the catalog has the key")
+	assert.Equal(t, named, Texts{}.Text("consent.scope.offline_access"), "unless the catalog names it")
+	assert.Equal(t, "consent.scope.", Texts{}.Text("consent.scope."), "an empty scope stays raw")
 }
 
 func TestTextsErrors(t *testing.T) {
@@ -42,17 +47,23 @@ func TestTextsErrors(t *testing.T) {
 	// upstream; assert the path, not the sentence.
 	invalid, ok := en.lookup("error.invalid_credentials")
 	assert.True(t, ok, "the catalog has the key")
-	assert.Equal(t, []string{invalid}, en.Errors("error.invalid_credentials"), "a plain catalog key resolves to its copy")
+	assert.Equal(t, []string{invalid}, en.Errors("", "error.invalid_credentials"), "a plain catalog key resolves to its copy")
 	assert.Equal(t, []string{"Please enter an email address", "Please enter a password"},
-		en.Errors("error.email_required; error.password_required"), "one sentence per key")
+		en.Errors("", "error.email_required; error.password_required"), "one sentence per key")
 	assert.Equal(t, []string{"We couldn't complete your sign in. Please try again in a few minutes"},
-		en.Errors("error.sign_in_server"), "a key with only .title and .body")
-	assert.Equal(t, []string{"Date of birth is required."}, en.Errors("error.dateOfBirth_required"), "a rule on a field no catalog lists")
-	assert.Equal(t, []string{"Please enter a valid phone number."}, en.Errors("error.phone_number_invalid"))
-	assert.Equal(t, []string{"Please check nickname."}, en.Errors("error.nickname_unknown_field"))
-	assert.Equal(t, []string{"Geburtsdatum ist erforderlich."}, Texts{Locale: "de"}.Errors("error.geburtsdatum_required"))
-	assert.Equal(t, []string{"error.something_else"}, en.Errors("error.something_else"), "unknown without a rule stays raw")
-	assert.Equal(t, []string{"not a key"}, en.Errors("not a key"), "a payload that is not error keys is shown as it came")
+		en.Errors("", "error.sign_in_server"), "a key with only .title and .body")
+	assert.Equal(t, []string{"Date of birth is required."}, en.Errors("", "error.dateOfBirth_required"), "a rule on a field no catalog lists")
+	assert.Equal(t, []string{"Please enter a valid phone number."}, en.Errors("", "error.phone_number_invalid"))
+	assert.Equal(t, []string{"Please check nickname."}, en.Errors("", "error.nickname_unknown_field"))
+	assert.Equal(t, []string{"Geburtsdatum ist erforderlich."}, Texts{Locale: "de"}.Errors("", "error.geburtsdatum_required"))
+	assert.Equal(t, []string{"Vorname ist erforderlich."},
+		Texts{Locale: "de"}.Errors("register", "error.givenName_required"),
+		"the step's own label names the field, so the sentence is translated throughout")
+	assert.Equal(t, []string{"Given name is required."},
+		en.Errors("no-such-step", "error.givenName_required"),
+		"a step with no label for the field falls back to the property name in words")
+	assert.Equal(t, []string{"error.something_else"}, en.Errors("", "error.something_else"), "unknown without a rule stays raw")
+	assert.Equal(t, []string{"not a key"}, en.Errors("", "not a key"), "a payload that is not error keys is shown as it came")
 
 	fields := []string{"email", "password"}
 	assert.True(t, en.knownErrors("error.invalid_credentials", nil))

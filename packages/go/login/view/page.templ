@@ -12,7 +12,7 @@ templ Page(lang, title, css string) {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title }</title>
 			// templ treats a style body as raw text, so the element is written whole.
-			@templ.Raw("<style>" + css + "</style>")
+			@templ.Raw("<style>" + safeCSS(css) + "</style>")
 		</head>
 		<body>
 			<main>

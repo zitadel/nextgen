@@ -77,8 +77,9 @@ func (t Texts) lookup(key string) (string, bool) {
 // (packages/components/src/orchestrator/liquid.ts) for the keys the server
 // derives from tenant-chosen step and field names, which no catalog can
 // list: `<step>.description.sso` reads as `<step>.description`,
-// `<step>.action.back` as `action.back`, and `<step>.field.<prop>` as the
-// property name in words. Any other unknown key is returned itself: the API
+// `<step>.action.back` as `action.back`, `<step>.field.<prop>` as the
+// property name in words, and `consent.scope.<scope>` as the scope the token
+// will carry. Any other unknown key is returned itself: the API
 // never sends rendered strings, so a miss stays visible rather than blank.
 func (t Texts) Text(key string) string {
 	if v, ok := t.lookup(key); ok {
@@ -99,6 +100,10 @@ func (t Texts) Text(key string) string {
 		if field := key[i+len(".field."):]; field != "" && !strings.Contains(field, ".") {
 			return capitalise(humanise(field))
 		}
+	}
+	// An API names its own scopes, so no catalog can list them all.
+	if scope, ok := strings.CutPrefix(key, "consent.scope."); ok && scope != "" {
+		return scope
 	}
 	return key
 }
@@ -165,25 +170,39 @@ var errorRules = []struct{ suffix, generic string }{
 // Errors is a step's error as sentences: one per `"; "`-joined `error.*`
 // key. A key the catalogs know is its copy, or its `.title` and `.body`
 // when it has only those; a `error.<field>_<rule>` key of a field no
-// catalog lists reads from the rule's generic entry with the field in
-// words. Anything else, or a payload that is not all `error.*` keys, is
-// shown as it came.
+// catalog lists reads from the rule's generic entry naming the field, by
+// step's `<step>.field.<prop>` label where the locale has one. Anything
+// else, or a payload that is not all `error.*` keys, is shown as it came.
+//
+// step is the name of the step the error belongs to; "" where there is none,
+// which leaves every field named in words.
 //
 // shortcut: a length rule says "too short", not the field's bound; pass the
 // step's validations through when a schema sets one.
-func (t Texts) Errors(raw string) []string {
+func (t Texts) Errors(step, raw string) []string {
 	keys := strings.Split(raw, "; ")
 	if slices.ContainsFunc(keys, func(k string) bool { return !strings.HasPrefix(k, "error.") }) {
 		return []string{t.Text(raw)}
 	}
 	out := make([]string, 0, len(keys))
 	for _, key := range keys {
-		out = append(out, t.errorText(key))
+		out = append(out, t.errorText(step, key))
 	}
 	return out
 }
 
-func (t Texts) errorText(key string) string {
+// fieldLabel names a field inside a sentence: the step's own label for it
+// where the locale has one, else the property name in words. Uncapitalised,
+// since errorText capitalises the sentence it lands in. Mirrors fieldLabel
+// in the widget's liquid.ts.
+func (t Texts) fieldLabel(step, field string) string {
+	if v, ok := t.lookup(step + ".field." + field); ok && v != "" {
+		return v
+	}
+	return humanise(field)
+}
+
+func (t Texts) errorText(step, key string) string {
 	if v, ok := t.lookup(key); ok {
 		return v
 	}
@@ -197,7 +216,7 @@ func (t Texts) errorText(key string) string {
 		if !found {
 			generic, _ = t.lookup("error.field_invalid")
 		}
-		return capitalise(strings.ReplaceAll(generic, "{0}", humanise(field)))
+		return capitalise(strings.ReplaceAll(generic, "{0}", t.fieldLabel(step, field)))
 	}
 	return key
 }

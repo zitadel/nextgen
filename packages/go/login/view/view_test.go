@@ -23,3 +23,17 @@ func TestPage(t *testing.T) {
 	assert.Contains(t, html, "<style>main{color:red}</style>")
 	assert.Contains(t, html, `<main><p id="step">hello</p></main>`)
 }
+
+func TestPageCSSCannotCloseTheStyleElement(t *testing.T) {
+	var out strings.Builder
+	css := `main{}</style><script>alert(1)</script><STYLE>main{}`
+	require.NoError(t, view.Page("en", "Sign in", css).Render(t.Context(), &out))
+
+	// A style element is raw text up to its own end tag, so markup that never
+	// closes it never runs. The one closing tag left is the shell's own.
+	html := out.String()
+	assert.Equal(t, 1, strings.Count(strings.ToLower(html), "</style"), html)
+	injected := strings.Index(html, "<script>")
+	assert.Greater(t, injected, strings.Index(html, "<style>"), "the injected markup stays inside the element")
+	assert.Less(t, injected, strings.Index(html, "</style>"), html)
+}
