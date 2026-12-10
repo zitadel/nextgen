@@ -206,8 +206,13 @@ properties:
     properties:
       method:
         type: string
-        enum: [passkey, passkey_register]
-        description: Challenge method. Determines which component handles the ceremony.
+        enum: [passkey, passkey_register, email_code, totp]
+        description: |
+          Challenge method. Determines which component handles the ceremony.
+          `email_code` and `totp` ask for a six-digit code: the one mailed to
+          the user, or the one their authenticator app shows. An email code
+          is mailed when the flow enters the step; `options.resend_after`
+          says when submitting the action without a proof sends a new one.
       challenge_id:
         type: string
         description: |

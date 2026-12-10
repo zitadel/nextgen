@@ -174,7 +174,7 @@ properties:
 
   on_success:
     type: string
-    enum: [create_user, create_user_with_sso]
+    enum: [create_user, create_user_with_sso, set_password]
     description: |
       Server-side mutation to execute when this step completes successfully.
       Runs after field validation passes, before the transition fires.
@@ -184,6 +184,11 @@ properties:
         external provider returned and the values the step collected, and
         links it to that identity. A unique value another user holds binds
         that user and routes user_already_exists instead.
+      - set_password: sets the password the step collects as the new
+        password of the user a `recovery` flow identified, once the flow has
+        taken an `email_code` recovery check and, when the user has an
+        authenticator app, a `totp` check (ADR 097 §4.4). The new password
+        counts as a password check, so the flow can sign the user in.
     example: create_user
 
   complete:
@@ -210,6 +215,10 @@ properties:
         transition also switches the flow to `login`.
       - `sso_authenticated`: a provider's sign-in matched an account.
       - `sso_user_not_found`: a provider's sign-in matched no account.
+      - `totp_required`: an `email_code` recovery check verified for a user
+        who has an authenticator app, which a password reset also needs
+        (ADR 097 §4.4). A recovery step without this transition leaves such
+        a user on the step with `error.totp_required`.
 
       Each action needs its transition, and a step that offers
       `sso_providers` needs `sso_authenticated`; the server requires no

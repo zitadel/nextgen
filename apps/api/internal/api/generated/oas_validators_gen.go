@@ -13350,6 +13350,8 @@ func (s FactorMethod) Validate() error {
 		return nil
 	case "vouch":
 		return nil
+	case "totp":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -14076,6 +14078,8 @@ func (s FlowDefinitionStepOnSuccess) Validate() error {
 	case "create_user":
 		return nil
 	case "create_user_with_sso":
+		return nil
+	case "set_password":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -14835,6 +14839,10 @@ func (s FlowStepActionKind) Validate() error {
 		return nil
 	case "passkey_register":
 		return nil
+	case "email_code":
+		return nil
+	case "totp":
+		return nil
 	case "navigate":
 		return nil
 	case "back":
@@ -14879,6 +14887,10 @@ func (s FlowStepChallengeMethod) Validate() error {
 	case "passkey":
 		return nil
 	case "passkey_register":
+		return nil
+	case "email_code":
+		return nil
+	case "totp":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -27675,6 +27687,10 @@ func (s StepActionKind) Validate() error {
 	case "passkey":
 		return nil
 	case "passkey_register":
+		return nil
+	case "email_code":
+		return nil
+	case "totp":
 		return nil
 	case "navigate":
 		return nil

@@ -333,6 +333,11 @@ const FlowImplicitOutcomeSSOUserNotFound = "sso_user_not_found"
 // attempt to a user. A step offering sso_providers must route it.
 const FlowImplicitOutcomeSSOAuthenticated = "sso_authenticated"
 
+// FlowImplicitOutcomeTOTPRequired is raised when an email code recovery check
+// verified for a user with an authenticator app: resetting their password
+// takes a TOTP check too (ADR 097 §4.4).
+const FlowImplicitOutcomeTOTPRequired = "totp_required"
+
 // implicitOutcomesByChallenge lists the transition outcomes a field
 // contributes by virtue of its [FlowFieldChallenge]. New mappings
 // (e.g. a future challenge that also implies an outcome) land here as

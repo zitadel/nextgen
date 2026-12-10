@@ -78,6 +78,19 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorCodeInvalid reports a wrong email or authenticator code. The
+	// code step stays, so the user can try again while the code has tries
+	// left.
+	StepErrorCodeInvalid = "error.code_invalid"
+	// StepErrorCodeExpired reports an email code that ran out of time or
+	// tries. Submitting the action again sends a new one.
+	StepErrorCodeExpired = "error.code_expired"
+	// StepErrorTOTPRequired reports a recovery that also needs the user's
+	// authenticator app, on a step without a totp_required transition.
+	StepErrorTOTPRequired = "error.totp_required"
+	// StepErrorRecoveryRequired reports a new password submitted before
+	// the flow took the recovery checks set_password needs.
+	StepErrorRecoveryRequired = "error.recovery_required"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not
@@ -86,6 +99,7 @@ var unwiredOutcomeErrors = map[string]string{
 	domain.FlowImplicitOutcomeUserNotFound:      StepErrorUserNotFound,
 	domain.FlowImplicitOutcomeUserAlreadyExists: StepErrorUserAlreadyExists,
 	domain.FlowImplicitOutcomeSSOUserNotFound:   StepErrorSSOUserNotFound,
+	domain.FlowImplicitOutcomeTOTPRequired:      StepErrorTOTPRequired,
 }
 
 // UnwiredOutcomeError returns the step error an unwired outcome renders.
@@ -333,6 +347,15 @@ const ChallengeMethodPasskey = "passkey"
 // [PendingChallenge.Method] value for the WebAuthn registration ceremony.
 const ChallengeMethodPasskeyRegister = "passkey_register"
 
+// ChallengeMethodEmailCode is the [StepChallenge.Method] /
+// [PendingChallenge.Method] value for a code mailed to the user.
+const ChallengeMethodEmailCode = "email_code"
+
+// ChallengeMethodTOTP is the [StepChallenge.Method] /
+// [PendingChallenge.Method] value for the code of the user's authenticator
+// app.
+const ChallengeMethodTOTP = "totp"
+
 // passkeyDefaultUserVerification is the WebAuthn user-verification
 // requirement used when issuing a passkey challenge from a flow. The RP
 // origin/id come from the request; user verification is defaulted.
@@ -372,29 +395,32 @@ type LiveSession struct {
 
 // Runtime is the production [StateMachine].
 type Runtime struct {
-	schemas       domain.SchemaResolver
-	schemaStore   domain.JSONSchemaStore
-	fields        domain.FlowFieldResolver
-	userCreater   OnSuccessHandler
-	authAttempts  AuthAttemptService
-	ssoProviders  SSOProviderResolver
-	teams         TeamConnectionResolver
-	ssoIdentities SSOIdentityService
-	ssoRedirects  SSORedirectIssuer
-	passwords     PasswordPolicy
-	authRequests  AuthRequestService
-	vouches       VouchService
-	now           func() time.Time
+	schemas        domain.SchemaResolver
+	schemaStore    domain.JSONSchemaStore
+	fields         domain.FlowFieldResolver
+	userCreater    OnSuccessHandler
+	passwordSetter OnSuccessHandler
+	authAttempts   AuthAttemptService
+	ssoProviders   SSOProviderResolver
+	teams          TeamConnectionResolver
+	ssoIdentities  SSOIdentityService
+	ssoRedirects   SSORedirectIssuer
+	passwords      PasswordPolicy
+	authRequests   AuthRequestService
+	vouches        VouchService
+	now            func() time.Time
 }
 
 // Deps are the services the runtime calls. Now is injectable
 // so tests can produce deterministic [State.IssuedAt] values; nil
 // means [time.Now].
 type Deps struct {
-	Schemas      domain.SchemaResolver
-	SchemaStore  domain.JSONSchemaStore
-	Fields       domain.FlowFieldResolver
-	CreateUser   OnSuccessHandler
+	Schemas     domain.SchemaResolver
+	SchemaStore domain.JSONSchemaStore
+	Fields      domain.FlowFieldResolver
+	CreateUser  OnSuccessHandler
+	// SetPassword applies set_password. Nil, a step declaring it fails.
+	SetPassword  OnSuccessHandler
 	AuthAttempts AuthAttemptService
 	SSOProviders SSOProviderResolver
 	// TeamConnections answers steps with team_connections. Nil, such a step
@@ -419,19 +445,20 @@ func New(deps Deps) *Runtime {
 		now = time.Now
 	}
 	return &Runtime{
-		schemas:       deps.Schemas,
-		schemaStore:   deps.SchemaStore,
-		fields:        deps.Fields,
-		userCreater:   deps.CreateUser,
-		authAttempts:  deps.AuthAttempts,
-		ssoProviders:  deps.SSOProviders,
-		teams:         deps.TeamConnections,
-		ssoIdentities: deps.SSOIdentities,
-		ssoRedirects:  deps.SSORedirects,
-		passwords:     deps.Passwords,
-		authRequests:  deps.AuthRequests,
-		vouches:       deps.Vouches,
-		now:           now,
+		schemas:        deps.Schemas,
+		schemaStore:    deps.SchemaStore,
+		fields:         deps.Fields,
+		userCreater:    deps.CreateUser,
+		passwordSetter: deps.SetPassword,
+		authAttempts:   deps.AuthAttempts,
+		ssoProviders:   deps.SSOProviders,
+		teams:          deps.TeamConnections,
+		ssoIdentities:  deps.SSOIdentities,
+		ssoRedirects:   deps.SSORedirects,
+		passwords:      deps.Passwords,
+		authRequests:   deps.AuthRequests,
+		vouches:        deps.Vouches,
+		now:            now,
 	}
 }
 

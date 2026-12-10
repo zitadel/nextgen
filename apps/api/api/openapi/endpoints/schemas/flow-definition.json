@@ -487,9 +487,10 @@
           "type": "string",
           "enum": [
             "create_user",
-            "create_user_with_sso"
+            "create_user_with_sso",
+            "set_password"
           ],
-          "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n",
+          "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n- set_password: sets the password the step collects as the new\n  password of the user a `recovery` flow identified, once the flow has\n  taken an `email_code` recovery check and, when the user has an\n  authenticator app, a `totp` check (ADR 097 §4.4). The new password\n  counts as a password check, so the flow can sign the user in.\n",
           "examples": [
             "create_user"
           ]
@@ -507,7 +508,7 @@
         },
         "transitions": {
           "type": "object",
-          "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. Give a step that offers a provider that creates users\n`sso_user_not_found` and `user_already_exists` as well, since a\nprovider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
+          "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n- `totp_required`: an `email_code` recovery check verified for a user\n  who has an authenticator app, which a password reset also needs\n  (ADR 097 §4.4). A recovery step without this transition leaves such\n  a user on the step with `error.totp_required`.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. Give a step that offers a provider that creates users\n`sso_user_not_found` and `user_already_exists` as well, since a\nprovider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
           "additionalProperties": {
             "type": "object",
             "description": "Where the flow goes: a step (`target`), or the entry step of another\npurpose (`purpose`). Set at least one of them.\n",
@@ -626,9 +627,11 @@
             "submit",
             "passkey",
             "passkey_register",
+            "email_code",
+            "totp",
             "navigate"
           ],
-          "description": "Classifies how the server handles this action. `back` is not declarable:\nthe server injects it into runtime steps (see `flow-step-action.yaml`)\nwhenever going back is available.\n- `submit`: collect the step's fields and run validate/dispatch/on_success.\n- `passkey`: issue a WebAuthn assertion challenge; the matching transition\n  fires once the returned assertion verifies.\n- `passkey_register`: issue a WebAuthn registration challenge; the matching\n  transition fires once the returned attestation verifies.\n- `navigate`: route through the transition without running the input\n  pipeline. Used for pure-routing actions declared in the flow definition.\n",
+          "description": "Classifies how the server handles this action. `back` is not declarable:\nthe server injects it into runtime steps (see `flow-step-action.yaml`)\nwhenever going back is available.\n- `submit`: collect the step's fields and run validate/dispatch/on_success.\n- `passkey`: issue a WebAuthn assertion challenge; the matching transition\n  fires once the returned assertion verifies.\n- `passkey_register`: issue a WebAuthn registration challenge; the matching\n  transition fires once the returned attestation verifies.\n- `email_code`: mail a six-digit code to the user the flow identified\n  and fire the matching transition once it is entered. The code is\n  mailed when the flow enters the step (or, on a step that collects the\n  identifier, when it is submitted). In a `register` or `login` flow it\n  verifies the user's email; in a `recovery` flow it is a recovery check\n  (ADR 097 §4.4), sent only to a verified address, and the step routes\n  `totp_required` instead of the action when the user has an\n  authenticator app enrolled. An identifier that names no user still\n  shows the code step, and no code verifies it.\n- `totp`: ask for the code of the user's authenticator app; the matching\n  transition fires once it verifies.\n- `navigate`: route through the transition without running the input\n  pipeline. Used for pure-routing actions declared in the flow definition.\n",
           "examples": [
             "submit"
           ]

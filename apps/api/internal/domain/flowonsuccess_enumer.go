@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _FlowOnSuccessName = "create_usercreate_user_with_sso"
+const _FlowOnSuccessName = "create_usercreate_user_with_ssoset_password"
 
-var _FlowOnSuccessIndex = [...]uint8{0, 11, 31}
+var _FlowOnSuccessIndex = [...]uint8{0, 11, 31, 43}
 
-const _FlowOnSuccessLowerName = "create_usercreate_user_with_sso"
+const _FlowOnSuccessLowerName = "create_usercreate_user_with_ssoset_password"
 
 func (i FlowOnSuccess) String() string {
 	if i >= FlowOnSuccess(len(_FlowOnSuccessIndex)-1) {
@@ -27,20 +27,24 @@ func _FlowOnSuccessNoOp() {
 	var x [1]struct{}
 	_ = x[FlowOnSuccessCreateUser-(0)]
 	_ = x[FlowOnSuccessCreateUserWithSso-(1)]
+	_ = x[FlowOnSuccessSetPassword-(2)]
 }
 
-var _FlowOnSuccessValues = []FlowOnSuccess{FlowOnSuccessCreateUser, FlowOnSuccessCreateUserWithSso}
+var _FlowOnSuccessValues = []FlowOnSuccess{FlowOnSuccessCreateUser, FlowOnSuccessCreateUserWithSso, FlowOnSuccessSetPassword}
 
 var _FlowOnSuccessNameToValueMap = map[string]FlowOnSuccess{
 	_FlowOnSuccessName[0:11]:       FlowOnSuccessCreateUser,
 	_FlowOnSuccessLowerName[0:11]:  FlowOnSuccessCreateUser,
 	_FlowOnSuccessName[11:31]:      FlowOnSuccessCreateUserWithSso,
 	_FlowOnSuccessLowerName[11:31]: FlowOnSuccessCreateUserWithSso,
+	_FlowOnSuccessName[31:43]:      FlowOnSuccessSetPassword,
+	_FlowOnSuccessLowerName[31:43]: FlowOnSuccessSetPassword,
 }
 
 var _FlowOnSuccessNames = []string{
 	_FlowOnSuccessName[0:11],
 	_FlowOnSuccessName[11:31],
+	_FlowOnSuccessName[31:43],
 }
 
 // FlowOnSuccessString retrieves an enum value from the enum constants string name.

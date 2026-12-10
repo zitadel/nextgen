@@ -618,6 +618,10 @@ func toFlowStepChallenge(c flowengine.StepChallenge) api.FlowStepChallenge {
 		switch c.Method {
 		case flowengine.ChallengeMethodPasskeyRegister:
 			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodPasskeyRegister)
+		case flowengine.ChallengeMethodEmailCode:
+			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodEmailCode)
+		case flowengine.ChallengeMethodTOTP:
+			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodTotp)
 		default:
 			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodPasskey)
 		}

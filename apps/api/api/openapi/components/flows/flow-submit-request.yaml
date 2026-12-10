@@ -16,7 +16,8 @@ properties:
       A name the current step does not declare is refused with 400
       (`flow.invalid_action`). That includes the outcome names the server
       routes on its own (`user_not_found`, `user_already_exists`,
-      `sso_user_not_found`, `sso_authenticated`), which are never actions.
+      `sso_user_not_found`, `sso_authenticated`, `totp_required`), which are
+      never actions.
   fields:
     type: object
     description: |
@@ -56,6 +57,7 @@ properties:
         description: |
           Method-specific proof payload.
           For passkeys, this is the WebAuthn JSON serialization of PublicKeyCredential.
+          For `email_code` and `totp`, it is `{"code": "123456"}`.
         additionalProperties: true
   sso_provider_id:
     type: string

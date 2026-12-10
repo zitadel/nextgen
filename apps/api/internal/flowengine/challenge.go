@@ -3,6 +3,7 @@ package flowengine
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -26,6 +27,23 @@ type challengeMethod struct {
 	createsUser bool
 	// irreversible drops back navigation once the proof verifies.
 	irreversible bool
+	// keepsPendingOnReject keeps the challenge after a wrong proof, so the
+	// user can try again while it has tries left. Otherwise a rejected proof
+	// clears it and the next try issues a new one.
+	keepsPendingOnReject bool
+	// staleError is the step error a challenge that ran out of time or
+	// tries renders; empty renders invalidError.
+	staleError string
+	// resendAfter is how long a pending challenge stands before a
+	// submission without a proof replaces it; zero keeps it until it
+	// verifies or goes stale.
+	resendAfter time.Duration
+	// issuesOnEntry issues the challenge when a transition lands on a step
+	// that offers it, collects no identifier, and has a user.
+	issuesOnEntry bool
+	// afterVerify names the outcome to route instead of the action once the
+	// proof verified; empty routes the action.
+	afterVerify func(r *Runtime, pc *processCtx, userID string) (string, error)
 	// params builds what the challenge is issued with from the fields the
 	// ceremony reads.
 	params func(pc *processCtx, fields domain.FlowResolvedFields) (ChallengeParams, error)
@@ -49,6 +67,75 @@ var challengeMethods = map[string]challengeMethod{
 		irreversible:     true,
 		params:           passkeyRegistrationChallengeParams,
 	},
+	ChallengeMethodEmailCode: {
+		check:                domain.AuthCheckTypeEmailCode,
+		label:                "email code",
+		invalidError:         StepErrorCodeInvalid,
+		staleError:           StepErrorCodeExpired,
+		keepsPendingOnReject: true,
+		resendAfter:          domain.EmailCodeResendAfter,
+		issuesOnEntry:        true,
+		afterVerify:          recoveryNeedsTOTP,
+		params:               emailCodeChallengeParams,
+	},
+	ChallengeMethodTOTP: {
+		check:                domain.AuthCheckTypeTOTP,
+		label:                "totp",
+		invalidError:         StepErrorCodeInvalid,
+		keepsPendingOnReject: true,
+		issuesOnEntry:        true,
+		params:               totpChallengeParams,
+	},
+}
+
+// emailCodeChallengeParams asks for a code to the flow's user: a recovery
+// check in a recovery flow, a verification of their email otherwise. A
+// recovery without a user issues a blind challenge.
+func emailCodeChallengeParams(pc *processCtx, _ domain.FlowResolvedFields) (ChallengeParams, error) {
+	purpose := domain.EmailCodePurposeVerification
+	if pc.state.CurrentPurpose == domain.FlowDefinitionPurposeRecovery {
+		purpose = domain.EmailCodePurposeRecovery
+	}
+	return EmailCodeChallengeParams{UserID: pc.state.CollectedData.UserID, Purpose: purpose}, nil
+}
+
+func totpChallengeParams(pc *processCtx, _ domain.FlowResolvedFields) (ChallengeParams, error) {
+	return TOTPChallengeParams{UserID: pc.state.CollectedData.UserID}, nil
+}
+
+// recoveryNeedsTOTP routes totp_required after an email code recovery check
+// of a user with an authenticator app: a new password needs its code too
+// (ADR 097 §4.4).
+func recoveryNeedsTOTP(r *Runtime, pc *processCtx, userID string) (string, error) {
+	if pc.state.CurrentPurpose != domain.FlowDefinitionPurposeRecovery || userID == "" {
+		return "", nil
+	}
+	has, err := r.authAttempts.HasTOTP(pc.ctx, pc.state.ProjectID, userID)
+	if err != nil {
+		return "", fmt.Errorf("flow state machine: read totp enrollment: %w", err)
+	}
+	if has {
+		return domain.FlowImplicitOutcomeTOTPRequired, nil
+	}
+	return "", nil
+}
+
+// entryChallenge returns the challenge a step issues when a transition lands
+// on it: the first action whose ceremony issues on entry. A step that
+// collects an identifier issues on submit instead, once it knows the user.
+func entryChallenge(step *domain.FlowDefinitionStep, resolved domain.FlowResolvedFields) (string, bool) {
+	for _, field := range resolved.Fields {
+		if field.Challenge == domain.FlowFieldChallengeIdentifier {
+			return "", false
+		}
+	}
+	for _, action := range step.Actions {
+		method := action.Kind.String()
+		if declared, ok := challengeMethods[method]; ok && declared.issuesOnEntry {
+			return method, true
+		}
+	}
+	return "", false
 }
 
 // challengeMethodFor returns the declaration of method. A proof naming no
@@ -140,13 +227,22 @@ func (r *Runtime) verifyChallenge(pc *processCtx, resolved, fields domain.FlowRe
 		}
 	}
 	userID, err := r.authAttempts.VerifyChallenge(ctx, verifyInput)
+	if declared.keepsPendingOnReject && state.PendingChallenge != nil && errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
+		// A wrong code keeps the code step: the challenge takes another try
+		// until it runs out of them.
+		return r.renderPendingChallengeError(pc, resolved, domain.FlowStepFailed(declared.invalidError, err))
+	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) || errors.Is(err, domain.ErrAuthAttemptStaleChallenge()) {
 		// The ceremony window is tighter than the attempt TTL, and a deploy
 		// can strand an in-flight ceremony too. Both a rejected and a stale
 		// proof render on the step with the pending ceremony cleared, so a
 		// retry mints a fresh challenge.
 		state.ClearPendingChallenge()
-		return r.renderStepError(pc, resolved, domain.FlowStepFailed(declared.invalidError, err))
+		key := declared.invalidError
+		if declared.staleError != "" && errors.Is(err, domain.ErrAuthAttemptStaleChallenge()) {
+			key = declared.staleError
+		}
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(key, err))
 	}
 	if declared.createsUser && errors.Is(err, domain.ErrUserAlreadyExists()) {
 		return r.routeCreatedUserConflict(pc, resolved, fields)
@@ -159,7 +255,24 @@ func (r *Runtime) verifyChallenge(pc *processCtx, resolved, fields domain.FlowRe
 	}
 	recordResolvedUser(state, userID)
 	state.ClearPendingChallenge()
+	if declared.afterVerify != nil {
+		outcome, err := declared.afterVerify(r, pc, userID)
+		if err != nil {
+			return StepResult{}, err
+		}
+		if outcome != "" {
+			return r.routeOutcome(pc, resolved, outcome, declared.irreversible)
+		}
+	}
 	return r.routeOutcome(pc, resolved, in.Action, declared.irreversible)
+}
+
+// enterChallengeStep renders step, which a transition just landed on, with
+// the challenge of method issued, so a mailed code is on its way when the
+// user sees the step.
+func (r *Runtime) enterChallengeStep(pc *processCtx, step *domain.FlowDefinitionStep, resolved domain.FlowResolvedFields, method string) (StepResult, error) {
+	pc.currentStep = step
+	return r.issueChallenge(pc, method, resolved, resolved)
 }
 
 // routeCreatedUserConflict routes a ceremony whose new user lost a unique
@@ -233,6 +346,18 @@ func (r *Runtime) resolveTakenUniqueValue(pc *processCtx, fields domain.FlowReso
 // just issued, or one a submission of the same kind resumes without a proof.
 func (r *Runtime) renderPendingChallenge(pc *processCtx, resolved domain.FlowResolvedFields) (StepResult, error) {
 	rendered, err := r.buildStep(pc.ctx, pc.state, pc.currentStep, resolved, nil, nil, nil)
+	if err != nil {
+		return StepResult{}, err
+	}
+	attachPendingChallenge(rendered, pc.state.PendingChallenge)
+	pc.state.IssuedAt = r.now()
+	return StepResult{State: pc.state, Step: rendered}, nil
+}
+
+// renderPendingChallengeError re-renders the step with failure and the
+// pending ceremony, which takes another try.
+func (r *Runtime) renderPendingChallengeError(pc *processCtx, resolved domain.FlowResolvedFields, failure *domain.FlowStepFailure) (StepResult, error) {
+	rendered, err := r.buildStep(pc.ctx, pc.state, pc.currentStep, resolved, failure, nil, nil)
 	if err != nil {
 		return StepResult{}, err
 	}

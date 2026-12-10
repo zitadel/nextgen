@@ -11,11 +11,17 @@ func checksToAPI(checks []domain.AuthCheck) ([]api.CompletedFactor, []api.Challe
 	factors := make([]api.CompletedFactor, 0, len(checks))
 	challenges := make([]api.ChallengeResponse, 0, len(checks))
 	for _, check := range checks {
+		// A check the attempt API cannot take (an email code) is not
+		// shown on it either: the login flow runs it.
 		switch c := check.(type) {
 		case domain.AuthFactor:
-			factors = append(factors, factorToAPI(c))
+			if checkTypeToAPI(c.Type()) != "" {
+				factors = append(factors, factorToAPI(c))
+			}
 		case domain.AuthChallenge:
-			challenges = append(challenges, *challengeToAPI(c))
+			if checkTypeToChallengeMethod(c.Type()) != "" {
+				challenges = append(challenges, *challengeToAPI(c))
+			}
 		}
 	}
 	return factors, challenges
@@ -103,6 +109,8 @@ func checkTypeToAPI(check domain.AuthCheckType) api.FactorMethod {
 		return api.FactorMethodSSO
 	case domain.AuthCheckTypeVouch:
 		return api.FactorMethodVouch
+	case domain.AuthCheckTypeTOTP:
+		return api.FactorMethodTotp
 	default:
 		return ""
 	}

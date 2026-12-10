@@ -12,6 +12,7 @@ var reservedOutcomes = map[string]struct{}{
 	"user_already_exists": {},
 	"sso_user_not_found":  {},
 	"sso_authenticated":   {},
+	"totp_required":       {},
 }
 
 type PivotingTarget struct {
@@ -339,7 +340,7 @@ func validateSteps(steps []FlowDefinitionStep) error {
 			_, isReserved := reservedOutcomes[transitionKey]
 			if !isAction && !isReserved {
 				return ErrFlowDefinitionInvalid(fmt.Sprintf(
-					"step %q: transition key %q is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated)", step.Name, transitionKey), nil)
+					"step %q: transition key %q is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated, totp_required)", step.Name, transitionKey), nil)
 			}
 			// the sso outcomes carry a bound user or parked claims, which a
 			// re-purpose would drop and another flow cannot receive

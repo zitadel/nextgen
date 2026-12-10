@@ -90,6 +90,10 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		return r.completeFlow(pc, *nextStep.Complete)
 	}
 
+	if entered, ok, err := r.enterWithChallenge(pc, nextStep); err != nil || ok {
+		return entered, err
+	}
+
 	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
 	if err != nil {
 		return StepResult{}, err
@@ -101,6 +105,40 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		step.Notice = &notice
 	}
 	return StepResult{State: pc.state, Step: step}, nil
+}
+
+// enterWithChallenge issues the challenge of a step that asks for one as the
+// flow lands on it (see [entryChallenge]), and reports whether it did. It
+// needs the flow's user: a step reached without one renders as usual, and
+// its action asks for the user first.
+func (r *Runtime) enterWithChallenge(pc *processCtx, step *domain.FlowDefinitionStep) (StepResult, bool, error) {
+	if pc.state.CollectedData.UserID == "" || !offersEntryChallenge(step) {
+		return StepResult{}, false, nil
+	}
+	resolved, err := r.resolveStepFields(pc.ctx, pc.state, step)
+	if err != nil {
+		return StepResult{}, false, err
+	}
+	method, ok := entryChallenge(step, resolved)
+	if !ok {
+		return StepResult{}, false, nil
+	}
+	if err := r.prefillStep(pc.ctx, pc.state, step, &resolved); err != nil {
+		return StepResult{}, false, err
+	}
+	result, err := r.enterChallengeStep(pc, step, resolved, method)
+	return result, true, err
+}
+
+// offersEntryChallenge reports whether an action of step runs a ceremony
+// that issues on entry, before its fields are resolved.
+func offersEntryChallenge(step *domain.FlowDefinitionStep) bool {
+	for _, action := range step.Actions {
+		if declared, ok := challengeMethods[action.Kind.String()]; ok && declared.issuesOnEntry {
+			return true
+		}
+	}
+	return false
 }
 
 // dropResolvedUser abandons the identity this flow had settled on: the

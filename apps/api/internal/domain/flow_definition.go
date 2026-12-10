@@ -37,6 +37,10 @@ const (
 	// external provider returned, with the values the step collected, and
 	// links the identity to it.
 	FlowOnSuccessCreateUserWithSso
+	// FlowOnSuccessSetPassword sets the password the step collects as the
+	// new password of the user a recovery flow identified, once the flow
+	// took the recovery checks ADR 097 §4.4 asks for.
+	FlowOnSuccessSetPassword
 )
 
 // FlowStepComplete classifies a terminal step. The frontend uses this
@@ -105,6 +109,13 @@ const (
 	// history is non-empty and the current step is non-terminal; rejected by
 	// the validator on inbound flow definitions — flow authors never declare it.
 	FlowActionKindBack
+	// FlowActionKindEmailCode mails a code to the flow's user and resolves
+	// the matching transition once the code is entered: it verifies the
+	// user's email, or is a recovery check in a recovery flow.
+	FlowActionKindEmailCode
+	// FlowActionKindTotp asks for the code of the user's authenticator app
+	// and resolves the matching transition once it verifies.
+	FlowActionKindTotp
 )
 
 // FlowActionSSO is the action the client submits with

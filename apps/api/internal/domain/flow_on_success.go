@@ -23,6 +23,9 @@ var flowOnSuccessSpecs = map[FlowOnSuccess]FlowOnSuccessSpec{
 	FlowOnSuccessCreateUserWithSso: {
 		ProviderIdentity: true,
 	},
+	FlowOnSuccessSetPassword: {
+		Manifest: []FlowFieldChallenge{FlowFieldChallengePassword},
+	},
 }
 
 // OnSuccessSpec returns the declaration of the step's on_success mutation,

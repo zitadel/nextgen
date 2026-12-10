@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-const _AuthCheckTypeName = "UnspecifiedUserPasswordPasskeyPasskeyRegistrationSSOCallbackSSOVouch"
+const _AuthCheckTypeName = "UnspecifiedUserPasswordPasskeyPasskeyRegistrationSSOCallbackSSOVouchEmailCodeTOTP"
 
-var _AuthCheckTypeIndex = [...]uint8{0, 11, 15, 23, 30, 49, 60, 63, 68}
+var _AuthCheckTypeIndex = [...]uint8{0, 11, 15, 23, 30, 49, 60, 63, 68, 77, 81}
 
-const _AuthCheckTypeLowerName = "unspecifieduserpasswordpasskeypasskeyregistrationssocallbackssovouch"
+const _AuthCheckTypeLowerName = "unspecifieduserpasswordpasskeypasskeyregistrationssocallbackssovouchemailcodetotp"
 
 func (i AuthCheckType) String() string {
 	if i >= AuthCheckType(len(_AuthCheckTypeIndex)-1) {
@@ -32,9 +32,11 @@ func _AuthCheckTypeNoOp() {
 	_ = x[AuthCheckTypeSSOCallback-(5)]
 	_ = x[AuthCheckTypeSSO-(6)]
 	_ = x[AuthCheckTypeVouch-(7)]
+	_ = x[AuthCheckTypeEmailCode-(8)]
+	_ = x[AuthCheckTypeTOTP-(9)]
 }
 
-var _AuthCheckTypeValues = []AuthCheckType{AuthCheckTypeUnspecified, AuthCheckTypeUser, AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypePasskeyRegistration, AuthCheckTypeSSOCallback, AuthCheckTypeSSO, AuthCheckTypeVouch}
+var _AuthCheckTypeValues = []AuthCheckType{AuthCheckTypeUnspecified, AuthCheckTypeUser, AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypePasskeyRegistration, AuthCheckTypeSSOCallback, AuthCheckTypeSSO, AuthCheckTypeVouch, AuthCheckTypeEmailCode, AuthCheckTypeTOTP}
 
 var _AuthCheckTypeNameToValueMap = map[string]AuthCheckType{
 	_AuthCheckTypeName[0:11]:       AuthCheckTypeUnspecified,
@@ -53,6 +55,10 @@ var _AuthCheckTypeNameToValueMap = map[string]AuthCheckType{
 	_AuthCheckTypeLowerName[60:63]: AuthCheckTypeSSO,
 	_AuthCheckTypeName[63:68]:      AuthCheckTypeVouch,
 	_AuthCheckTypeLowerName[63:68]: AuthCheckTypeVouch,
+	_AuthCheckTypeName[68:77]:      AuthCheckTypeEmailCode,
+	_AuthCheckTypeLowerName[68:77]: AuthCheckTypeEmailCode,
+	_AuthCheckTypeName[77:81]:      AuthCheckTypeTOTP,
+	_AuthCheckTypeLowerName[77:81]: AuthCheckTypeTOTP,
 }
 
 var _AuthCheckTypeNames = []string{
@@ -64,6 +70,8 @@ var _AuthCheckTypeNames = []string{
 	_AuthCheckTypeName[49:60],
 	_AuthCheckTypeName[60:63],
 	_AuthCheckTypeName[63:68],
+	_AuthCheckTypeName[68:77],
+	_AuthCheckTypeName[77:81],
 }
 
 // AuthCheckTypeString retrieves an enum value from the enum constants string name.

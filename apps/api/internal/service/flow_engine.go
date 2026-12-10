@@ -38,6 +38,8 @@ type FlowEngineDeps struct {
 	// TeamConnections serves teams' own connections; nil, steps with
 	// team_connections offer none.
 	TeamConnections *TeamConnectionService
+	// Mailer sends the codes of email_code steps.
+	Mailer *Mailer
 }
 
 // NewFlowEngine builds the flow engine with the collaborators the service provides.
@@ -60,7 +62,12 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.SchemaStore,
 			deps.DB,
 			deps.Protection),
-		AuthAttempts: NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection),
+		SetPassword: NewFlowSetPasswordHandler(
+			deps.Hashers,
+			deps.Passwords,
+			deps.Users,
+			deps.DB),
+		AuthAttempts: NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection, deps.Keys, deps.Mailer),
 		SSOProviders: NewFlowSSOProviderResolver(deps.IDPConnections),
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords).
 			WithTeamConnections(deps.TeamConnections),

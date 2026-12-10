@@ -20,6 +20,13 @@ const (
 	// its own class: it never satisfies a required password, passkey or SSO
 	// check, so a requirement for one still asks for it.
 	AuthCheckTypeVouch
+	// AuthCheckTypeEmailCode is a code sent to the user's email address: it
+	// verifies the address, or is a recovery check (ADR 097 §4.4). It is
+	// never a factor of a session.
+	AuthCheckTypeEmailCode
+	// AuthCheckTypeTOTP is a time-based one-time password (RFC 6238) from the
+	// user's authenticator app.
+	AuthCheckTypeTOTP
 )
 
 // Class returns the factor class a check type competes in. Passkey
@@ -44,11 +51,19 @@ func (t AuthCheckType) Class() AuthCheckType {
 // factor, never on the identifier alone (see [AuthAttempt.IsCompleted]).
 func (t AuthCheckType) IsCredential() bool {
 	switch t.Class() {
-	case AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypeSSO, AuthCheckTypeVouch:
+	case AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypeSSO, AuthCheckTypeVouch, AuthCheckTypeTOTP:
 		return true
 	default:
 		return false
 	}
+}
+
+// IsRecovery reports whether a check of this type is a recovery check: it
+// stands in for a lost method within the attempt it was taken in, and never
+// counts as a factor beyond it, so it is never merged into a session (ADR 097
+// §4.4 rule 1).
+func (t AuthCheckType) IsRecovery() bool {
+	return t == AuthCheckTypeEmailCode
 }
 
 type AuthCheck interface {
