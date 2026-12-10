@@ -10,7 +10,7 @@ post:
     Delegations of every state are returned, revoked and expired ones too;
     each says whether it is `active`. They come by `created_at`, oldest
     first, unless `sorting` says otherwise. Filter by `user_id`,
-    `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with
+    `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with
     `equals`, and by `created_at` or `expires_at` with a comparison.
 
     Requires the `delegation.read` scope and the admin role on the project.

@@ -718,7 +718,7 @@ export const RESOURCES = {
       "user_id",
       "client_id",
       "grantor",
-      "team_id",
+      "idp_id",
       "issuer",
       "scopes",
       "created_at",
@@ -732,7 +732,7 @@ export const RESOURCES = {
       filters: [
         { field: "user_id", operations: ["equals"] },
         { field: "client_id", operations: ["equals"] },
-        { field: "team_id", operations: ["equals"] },
+        { field: "idp_id", operations: ["equals"] },
         { field: "issuer", operations: ["equals"] },
         { field: "active", operations: ["equals"] },
       ],

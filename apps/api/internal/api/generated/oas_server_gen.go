@@ -581,11 +581,6 @@ type Handler interface {
 	//
 	// Deactivates a team and removes its memberships.
 	//
-	// It also deletes the team's trusted issuer and revokes the delegations granted on that issuer's
-	// assertions (reason `team_deactivated`), and the delegations its owned users hold on other teams they
-	// are removed from (`member_removed`). Each revoked delegation sends an `authz.delegation.revoked`
-	// event.
-	//
 	// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
 	// `deactivated`. The users whose lifecycle the team owns are deactivated with it.
 	//
@@ -624,15 +619,14 @@ type Handler interface {
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
 	// DeleteTeamMembership implements deleteTeamMembership operation.
 	//
-	// Removes a user from a team, and revokes the user's grants that are limited to that team and the
-	// user's delegations on the team's trusted issuer (reason `member_removed`).
+	// Removes a user from a team, and revokes the user's grants that are limited to that team.
 	//
 	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 	// but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-	// `204` and changes nothing. A change sends a `team.membership.updated` event, an `authz.revoked`
-	// event for each revoked grant, and an `authz.delegation.revoked` event for each revoked delegation.
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
+	// event for each revoked grant.
 	//
 	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 	// which names those projects: add another member to the team with `createTeamMembership`
@@ -1121,15 +1115,6 @@ type Handler interface {
 	//
 	// GET /teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
-	// GetTeamTrustedIssuer implements getTeamTrustedIssuer operation.
-	//
-	// Returns the issuer of identity assertions the team trusts.
-	//
-	// A team without one, an unknown or deactivated team included, answers
-	// `404 team.trusted_issuer_not_found`.
-	//
-	// GET /teams/{team_id}/trusted_issuer
-	GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (GetTeamTrustedIssuerRes, error)
 	// GetUser implements getUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -1612,7 +1597,15 @@ type Handler interface {
 	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 	// `subject_claim` to a different value than the one set during creation, the request is rejected.
 	//
-	// OIDC is the only protocol.
+	// Two protocols exist. `oidc` is an identity provider users sign in with. `id_jag` is an issuer of
+	// identity assertions (ID-JAG), such as a Claude organization: its assertions get tokens for the
+	// project's existing users with the JWT bearer grant. It is no sign-in provider, so a user schema or
+	// flow that names one is refused when it is released. On the platform project, it lets an
+	// organization's people use Zitadel's MCP endpoint, read-only, as their own platform users. A project
+	// trusts an issuer on one connection at most: a second connection with the same issuer is refused with
+	// `409 idp.issuer_taken`. Every new revision of an `id_jag` connection revokes the delegations granted
+	// on its assertions, each with an `authz.delegation.revoked` event (reason `idp_revised`); set
+	// `id_jag.enabled` to `false` to turn it off.
 	//
 	// The document is validated against the `idp-connection.json` schema before anything is stored. The
 	// rules the server applies when it starts a sign-in then run on the document, so a document that could
@@ -1690,7 +1683,7 @@ type Handler interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
 	// `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
@@ -2064,29 +2057,6 @@ type Handler interface {
 	//
 	// POST /search
 	Search(ctx context.Context, req *SearchRequest, params SearchParams) (SearchRes, error)
-	// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
-	//
-	// Trusts an issuer of identity assertions for the team, such as a Claude organization's
-	// `https://identity.anthropic.com/issuers/<id>`.
-	//
-	// On the platform project, an agent of that issuer trades an assertion (ID-JAG) for a read-only token
-	// for Zitadel's MCP endpoint, for the team's active member with the assertion's email, at the
-	// platform's token endpoint (JWT bearer grant). There is no consent screen and no refresh token, and
-	// each trade is recorded as a delegation. Customer projects do not answer the grant yet.
-	//
-	// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
-	// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's
-	// active delegations (reason `issuer_disabled`). Deactivating the team deletes its trusted issuer and
-	// revokes them (`team_deactivated`); removing a member revokes that member's (`member_removed`).
-	//
-	// It lets people in, so the caller needs to write identity providers on the team's project
-	// (`idp.write`).
-	//
-	// A change sends a `team.trusted_issuer.updated` event, and an `authz.delegation.revoked` event for
-	// each delegation it revokes.
-	//
-	// PUT /teams/{team_id}/trusted_issuer
-	SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (SetTeamTrustedIssuerRes, error)
 	// SetUserPassword implements setUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.

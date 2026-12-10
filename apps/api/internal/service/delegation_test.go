@@ -92,7 +92,7 @@ func TestDelegationService_Revoke(t *testing.T) {
 
 	delegation := &domain.Delegation{
 		ProjectID: "proj_1", ID: "dlg_1", UserID: "user_1", ClientID: "client_agent", Grantor: "user_1",
-		TeamID: "team_1", Issuer: "https://issuer.example", RevokedReason: domain.DelegationRevokedReasonAdmin,
+		IDPConnectionID: "idp_1", Issuer: "https://issuer.example", RevokedReason: domain.DelegationRevokedReasonAdmin,
 	}
 	for _, tc := range []struct {
 		name       string
@@ -128,7 +128,7 @@ func TestDelegationService_Revoke(t *testing.T) {
 				assert.Equal(t, "user_1", *ev.UserID, "the user acted for")
 				assert.Empty(t, ev.DelegationID, "the envelope keeps the request's own delegation")
 				assert.Empty(t, ev.ClientID, "the envelope keeps the request's own client")
-				assert.JSONEq(t, `{"reason":"admin_revoked","client_id":"client_agent","grantor":"user_1","issuer":"https://issuer.example","team_id":"team_1"}`, string(ev.Payload))
+				assert.JSONEq(t, `{"reason":"admin_revoked","client_id":"client_agent","grantor":"user_1","issuer":"https://issuer.example","idp_id":"idp_1"}`, string(ev.Payload))
 			}
 		})
 	}

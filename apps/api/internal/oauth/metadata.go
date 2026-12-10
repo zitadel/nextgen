@@ -107,7 +107,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 	var grantProfiles []string
 	if issuer.Platform && m.platformAPI != nil && m.platformAPI.Asserted != "" {
 		// The platform's people reach Zitadel's own MCP endpoint on an
-		// identity assertion of their team's trusted issuer.
+		// identity assertion of an issuer an id_jag connection trusts.
 		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
 		grantProfiles = []string{IDJAGGrantProfile}
 	}

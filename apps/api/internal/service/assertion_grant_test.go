@@ -19,7 +19,7 @@ func TestAssertionGrantRefusesAnAssertionExpiredByItsOwnClock(t *testing.T) {
 	s := &AssertionGrantService{now: func() time.Time { return exp.Add(domain.AssertionClockSkew) }}
 	_, err := s.Grant(t.Context(), AssertionGrantInput{
 		ProjectID: "proj_1", Issuer: "https://zitadel.example/oauth",
-		Trusted: &TrustedAssertionIssuer{Issuer: "https://issuer.example", TeamID: "team_1"},
+		Trusted: &TrustedAssertionIssuer{Issuer: "https://issuer.example", Connection: &domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example"}},
 		JTI:     "jti-1", ExpiresAt: exp, ClientID: "https://claude.example/client.json",
 		Resource: "https://zitadel.example/api/v1/mcp",
 	})

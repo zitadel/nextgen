@@ -515,8 +515,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
 	// A trusted issuer's discovery document and keys are fetched the same
-	// way, for an issuer a team trusts only, within the bounds of those
-	// documents.
+	// way, for an issuer an id_jag connection trusts only, within the bounds
+	// of those documents.
 	issuerKeysConfig := clientDocumentConfig
 	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
 	issuerKeysClient, err := issuerKeysConfig.NewClient()
@@ -746,8 +746,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
-				// An identity assertion (ID-JAG) of a team's trusted issuer
-				// gets a token for the MCP endpoint alone, with read scopes.
+				// An identity assertion (ID-JAG) of an id_jag connection's
+				// issuer gets a token for the MCP endpoint alone, with read
+				// scopes.
 				Asserted:       endpointAudience(publicBase),
 				AssertedScopes: api.AssertionScopes,
 			},

@@ -361,10 +361,6 @@ type GetTeamRes interface {
 	getTeamRes()
 }
 
-type GetTeamTrustedIssuerRes interface {
-	getTeamTrustedIssuerRes()
-}
-
 type GetUserPasswordStateRes interface {
 	getUserPasswordStateRes()
 }
@@ -689,10 +685,6 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
-type SetTeamTrustedIssuerRes interface {
-	setTeamTrustedIssuerRes()
-}
-
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -715,10 +707,6 @@ type TeamDeactivatedRes interface {
 
 type TeamMembershipUpdatedRes interface {
 	teamMembershipUpdatedRes()
-}
-
-type TeamTrustedIssuerUpdatedRes interface {
-	teamTrustedIssuerUpdatedRes()
 }
 
 type TeamUpdatedRes interface {

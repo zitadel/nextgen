@@ -265,8 +265,6 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
-				s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(false, nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).Return(nil, nil)
 			},
 		},
 		{
@@ -339,8 +337,6 @@ func TestTeamService_Delete(t *testing.T) {
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
-				s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(false, nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).Return(nil, nil)
 			},
 		},
 	}
@@ -386,18 +382,6 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 			DeactivatedUserIDs: []string{"user_owned"},
 		}, nil)
 		s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
-		s.EXPECT().DeleteTeamTrustedIssuer(gomock.Any(), "proj_1", "team_1").Return(true, nil)
-		s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "", gomock.Any(), domain.DelegationRevokedReasonTeamDeactivated).
-			Return([]*domain.Delegation{{
-				ProjectID: "proj_1", ID: "dlg_1", UserID: "user_other", ClientID: "client_agent", Grantor: "user_other",
-				TeamID: "team_1", Issuer: "https://issuer.example", RevokedReason: domain.DelegationRevokedReasonTeamDeactivated,
-			}}, nil)
-		// The owned user removed from another team stops acting there too.
-		s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_3", "user_gone", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).
-			Return([]*domain.Delegation{{
-				ProjectID: "proj_1", ID: "dlg_3", UserID: "user_gone", ClientID: "client_agent", Grantor: "user_gone",
-				TeamID: "team_3", Issuer: "https://other.example", RevokedReason: domain.DelegationRevokedReasonMemberRemoved,
-			}}, nil)
 	})
 
 	require.NoError(t, svc.Delete(t.Context(), "proj_1", "team_1"))
@@ -418,8 +402,6 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 		return recorded{"team.membership.updated", teamID, userID, `{"user_id":"` + userID + `","team_id":"` + teamID + `","status":"removed"}`}
 	}
 	assert.Equal(t, []recorded{
-		{"authz.delegation.revoked", "dlg_1", "user_other", `{"reason":"team_deactivated","client_id":"client_agent","grantor":"user_other","issuer":"https://issuer.example","team_id":"team_1"}`},
-		{"authz.delegation.revoked", "dlg_3", "user_gone", `{"reason":"member_removed","client_id":"client_agent","grantor":"user_gone","issuer":"https://other.example","team_id":"team_3"}`},
 		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
 		removed("team_1", "user_owned"),
 		removed("team_1", "user_other"),
@@ -1126,19 +1108,8 @@ func TestTeamService_RemoveMember(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectRemoval(s, removeStatus(s).Return(true, nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
-		},
-		{
-			name: "the member's delegations on the team's trusted issuer are revoked",
-			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(true, nil))
-				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).
-					Return([]*domain.Delegation{{ProjectID: "proj_1", ID: "dlg_1", UserID: "user_1", TeamID: "team_1", RevokedReason: domain.DelegationRevokedReasonMemberRemoved}}, nil)
-			},
-			wantEvents: []domain.EventType{domain.EventTypeAuthzDelegationRevoked, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "a member of an owning team with another active member is removed after the check",
@@ -1151,7 +1122,6 @@ func TestTeamService_RemoveMember(t *testing.T) {
 					removeStatus(s).Return(true, nil),
 				)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
 		},
@@ -1165,7 +1135,6 @@ func TestTeamService_RemoveMember(t *testing.T) {
 					projectScoped,
 				}, nil)
 				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_1", "asgn_this_team").Return(nil)
-				s.EXPECT().RevokeTeamDelegations(gomock.Any(), "proj_1", "team_1", "user_1", gomock.Any(), domain.DelegationRevokedReasonMemberRemoved).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeTeamMembershipUpdated},
 		},

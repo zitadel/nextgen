@@ -645,18 +645,18 @@ type AuthzDelegationCreatedPayload struct {
 	Resource  string         `json:"resource"`
 	Scopes    []string       `json:"scopes"`
 	Issuer    string         `json:"issuer"`
-	TeamID    string         `json:"team_id"`
+	IDPID     string         `json:"idp_id"`
 	ExpiresAt time.Time      `json:"expires_at"`
 }
 
 // AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:
 // why the delegation ended, and whose it was. The envelope keeps the actor
 // of the request that revoked it; the delegation's own client, grantor,
-// issuer and team are here.
+// issuer and connection are here.
 type AuthzDelegationRevokedPayload struct {
 	Reason   string `json:"reason"`
 	ClientID string `json:"client_id"`
 	Grantor  string `json:"grantor"`
 	Issuer   string `json:"issuer"`
-	TeamID   string `json:"team_id"`
+	IDPID    string `json:"idp_id"`
 }

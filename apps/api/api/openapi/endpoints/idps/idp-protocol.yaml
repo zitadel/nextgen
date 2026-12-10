@@ -1,4 +1,5 @@
 type: string
 enum:
   - oidc
-description: The protocol used by the identity provider. OIDC is the only protocol.
+  - id_jag
+description: "The protocol of the connection. `oidc` is an identity provider users sign in with. `id_jag` is an issuer of identity assertions (ID-JAG) that get tokens for the project's users, and no sign-in provider."

@@ -1082,7 +1082,7 @@ FLAGS
       --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
                               id,attributes.email). Defaults to the command's own columns.
       --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals),
-                              client_id (equals), team_id (equals), issuer (equals), active (equals).
+                              client_id (equals), idp_id (equals), issuer (equals), active (equals).
       --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                               positional arguments go under "args". Only the global flags may stand beside it.
       --limit=<value>         Page size (server default 20, max 100).
@@ -2091,14 +2091,14 @@ Create an identity provider connection.
 ```
 USAGE
   $ zitadel idp create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--slug <value>] [--protocol oidc]
-    [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--slug <value>] [--protocol
+    oidc|id_jag] [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
     [--verified-claims <value>...] [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri
     <value>] [--oidc-id-token-mapping] [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>]
     [--oidc-userinfo-endpoint <value>] [--oidc-client-id <value>] [--oidc-client-secret <value>]
     [--oidc-token-endpoint-auth-method client_secret_basic|client_secret_post] [--oidc-scopes <value>...]
-    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--data <value> | --file <value>] [--set
-    <value>...]
+    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--id-jag-issuer <value>] [--id-jag-domains
+    <value>...] [--id-jag-enabled] [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
   -c, --cwd=<value>           Project directory to operate on.
@@ -2138,9 +2138,15 @@ RAW BODY FLAGS
 
 REQUIRED FIELD FLAGS
   --display-name=<value>  (required) Shown to the user on the sign-in button.
-  --protocol=<option>     (required) The protocol used by the identity provider.
-                          <options: oidc>
+  --protocol=<option>     (required) The protocol of the connection.
+                          <options: oidc|id_jag>
   --slug=<value>          (required) Stable identifier of the identity provider.
+
+ID JAG FIELD FLAGS
+  --id-jag-domains=<value>...  (required with id_jag.*) Repeatable, one value each. The email domains whose users the
+                               issuer may name, compared exactly with the part of the assertion's `email`…
+  --[no-]id-jag-enabled        Whether assertions of the issuer get tokens.
+  --id-jag-issuer=<value>      (required with id_jag.*) The assertions' `iss`, compared as an exact string.
 
 GLOBAL FLAGS
   --json  Format output as json.

@@ -20,11 +20,12 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// AssertionGrants finds the issuers a project trusts and issues tokens on
-// their identity assertions: [service.AssertionGrantService].
+// AssertionGrants finds the issuers a project's id_jag connections trust
+// and issues tokens on their identity assertions:
+// [service.AssertionGrantService].
 type AssertionGrants interface {
-	// Trusted is the project's trusted issuer whose issuer is issuer, nil
-	// when it trusts none.
+	// Trusted is the issuer of the project's id_jag connection that trusts
+	// issuer, nil when none does.
 	Trusted(ctx context.Context, projectID, issuer string) (*service.TrustedAssertionIssuer, error)
 	// Grant issues the token on a checked assertion.
 	Grant(ctx context.Context, input service.AssertionGrantInput) (service.IssuedTokens, error)
@@ -52,8 +53,9 @@ type assertionClaims struct {
 }
 
 // JWTProfile answers the JWT bearer grant (RFC 7523 §2.1) with an identity
-// assertion (ID-JAG) of an issuer a team of the platform project trusts: an
-// access token for Zitadel's own MCP endpoint, with read scopes only, under
+// assertion (ID-JAG) of an issuer an id_jag connection of the platform
+// project trusts: an access token for Zitadel's own MCP endpoint, with read
+// scopes only, under
 // a new id_jag delegation, with no refresh token and no session. Every other
 // issuer answers unsupported_grant_type. The library calls this without
 // authenticating a client.
@@ -261,16 +263,16 @@ func (s opServer) checkAssertion(ctx context.Context, projectID, assertion, clie
 	if claims.ClientID != clientID {
 		return nil, nil, Issuer{}, refuse("the assertion was issued to another client", nil)
 	}
-	// 6. A subject and an email: the person is found by email among the
-	// active members of the team that trusts the issuer.
+	// 6. A subject and an email: the person is the project's active user
+	// with that email, at one of the connection's domains.
 	if claims.Subject == "" {
 		return nil, nil, Issuer{}, refuse("the assertion names no subject", nil)
 	}
 	if claims.Email == "" {
 		return nil, nil, Issuer{}, refuse("the assertion names no email", nil)
 	}
-	if claims.AudTenant != "" && claims.AudTenant != trusted.TeamID {
-		return nil, nil, Issuer{}, refuse("the assertion's aud_tenant is not the issuer's team", nil)
+	if claims.AudTenant != "" && claims.AudTenant != trusted.Connection.ID {
+		return nil, nil, Issuer{}, refuse("the assertion's aud_tenant is not the issuer's connection", nil)
 	}
 	// 7. Its times, with the clock skew allowed.
 	switch {
