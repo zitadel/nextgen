@@ -99,6 +99,21 @@ type TrustedIssuerStatements interface {
 	// DeleteTeamTrustedIssuer deletes the team's trusted issuer and reports
 	// whether there was one.
 	DeleteTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (bool, error)
+	// GetActiveTrustedIssuerByIssuer returns the trusted issuer of projectID
+	// whose issuer is issuer, compared whole, when it is enabled and its team
+	// is active, or *database.NoRowFoundError.
+	GetActiveTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error)
+	// LockActiveTeamMember holds userID's active membership of teamID until
+	// the transaction ends, so a removal of the member waits for a grant
+	// that creates a delegation for them and then revokes it. Postgres
+	// takes FOR SHARE on the membership; SQLite holds the write lock from
+	// BEGIN IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the user is no active member.
+	LockActiveTeamMember(ctx context.Context, projectID, teamID, userID string) error
+	// UseAssertionJTI records the hash of an identity assertion's jti for
+	// its issuer until expiresAt, deleting the issuer's records that expired
+	// before now, and reports whether it was new: false is a replay.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
 }
 
 // DelegationStatements persists delegations: which client acts for which

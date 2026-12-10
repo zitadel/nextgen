@@ -50,6 +50,7 @@ var payloadByEventType = map[string]string{
 	"team.membership.updated":     "team-membership-updated-payload.yaml",
 	"team.trusted_issuer.updated": "team-trusted-issuer-updated-payload.yaml",
 
+	"authz.delegation.created": "authz-delegation-created-payload.yaml",
 	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
@@ -182,6 +183,9 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.trusted_issuer.updated": {description: "A team's trusted issuer of identity assertions was set: trusted, " +
 		"replaced, or turned on or off. Turning one off or replacing it revokes the delegations granted on its " +
 		"assertions, each with its own `authz.delegation.revoked`."},
+	"authz.delegation.created": {description: "A client was given a user's authority: an identity assertion " +
+		"(ID-JAG) of a team's trusted issuer was exchanged for a token for the user. The payload names the client, " +
+		"the issuer, the team and what the token is for."},
 	"authz.delegation.revoked": {description: "A delegation ended before it expired, with the token issued under it. " +
 		"The payload says why."},
 

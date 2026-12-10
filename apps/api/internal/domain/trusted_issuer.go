@@ -17,6 +17,14 @@ type TeamTrustedIssuer struct {
 	UpdatedAt time.Time
 }
 
+// AssertionClockSkew is how far an identity assertion's times may be off
+// this server's clock.
+const AssertionClockSkew = 60 * time.Second
+
+// MaxAssertionLifetime bounds an identity assertion's exp after its iat: an
+// assertion is for one exchange, made right away.
+const MaxAssertionLifetime = 5 * time.Minute
+
 // TeamTrustedIssuerUpdatedPayload is the payload of team.trusted_issuer.updated.
 type TeamTrustedIssuerUpdatedPayload struct {
 	Issuer  string `json:"issuer"`

@@ -12867,6 +12867,35 @@
     }
   },
   "webhooks": {
+    "authz.delegation.created": {
+      "post": {
+        "operationId": "authzDelegationCreated",
+        "summary": "authz.delegation.created",
+        "description": "A client was given a user's authority: an identity assertion (ID-JAG) of\na team's trusted issuer was exchanged for a token for the user. The\npayload names the client, the issuer, the team and what the token is\nfor.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "authz.delegation.revoked": {
       "post": {
         "operationId": "authzDelegationRevoked",
@@ -27971,6 +28000,87 @@
           }
         ]
       },
+      "authz-delegation-created-payload": {
+        "title": "AuthzDelegationCreatedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.created` events: a client was given a user's\nauthority. The envelope's `user_id` is the user acted for and its\n`client_id` the client that acts; the delegation is the entity.\n",
+        "required": [
+          "type",
+          "client_id",
+          "grantor",
+          "resource",
+          "scopes",
+          "issuer",
+          "team_id",
+          "expires_at"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "id_jag"
+            ],
+            "description": "`id_jag` when an identity assertion of a team's trusted issuer was\nexchanged with the jwt-bearer grant.\n"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client that acts for the user."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it. For `id_jag`, the user acted for: their team\ntrusts the issuer.\n"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API the token issued under it is for."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the token holds."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer of the identity assertion it was given on."
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team whose trusted issuer signed the assertion."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ends, unless it is revoked first."
+          }
+        }
+      },
+      "authz-delegation-created-event": {
+        "title": "AuthzDelegationCreatedEvent",
+        "description": "An event of type authz.delegation.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-created-payload"
+              }
+            }
+          }
+        ]
+      },
       "authz-delegation-revoked-payload": {
         "title": "AuthzDelegationRevokedPayload",
         "type": "object",
@@ -30126,6 +30236,9 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-delegation-created-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-delegation-revoked-event"
           },
           {
@@ -30294,6 +30407,7 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
             "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",

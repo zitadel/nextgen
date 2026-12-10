@@ -3549,6 +3549,45 @@ func (c *MockAllStatementsGetActiveOwningTeamGrantCall) DoAndReturn(f func(conte
 	return c
 }
 
+// GetActiveTrustedIssuerByIssuer mocks base method.
+func (m *MockAllStatements) GetActiveTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetActiveTrustedIssuerByIssuer", ctx, projectID, issuer)
+	ret0, _ := ret[0].(*domain.TeamTrustedIssuer)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetActiveTrustedIssuerByIssuer indicates an expected call of GetActiveTrustedIssuerByIssuer.
+func (mr *MockAllStatementsMockRecorder) GetActiveTrustedIssuerByIssuer(ctx, projectID, issuer any) *MockAllStatementsGetActiveTrustedIssuerByIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetActiveTrustedIssuerByIssuer", reflect.TypeOf((*MockAllStatements)(nil).GetActiveTrustedIssuerByIssuer), ctx, projectID, issuer)
+	return &MockAllStatementsGetActiveTrustedIssuerByIssuerCall{Call: call}
+}
+
+// MockAllStatementsGetActiveTrustedIssuerByIssuerCall wrap *gomock.Call
+type MockAllStatementsGetActiveTrustedIssuerByIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetActiveTrustedIssuerByIssuerCall) Return(arg0 *domain.TeamTrustedIssuer, arg1 error) *MockAllStatementsGetActiveTrustedIssuerByIssuerCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetActiveTrustedIssuerByIssuerCall) Do(f func(context.Context, string, string) (*domain.TeamTrustedIssuer, error)) *MockAllStatementsGetActiveTrustedIssuerByIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetActiveTrustedIssuerByIssuerCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamTrustedIssuer, error)) *MockAllStatementsGetActiveTrustedIssuerByIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetApplication mocks base method.
 func (m *MockAllStatements) GetApplication(ctx context.Context, filter database.Filter[domain.ApplicationField]) (*domain.Application, error) {
 	m.ctrl.T.Helper()
@@ -8341,6 +8380,44 @@ func (c *MockAllStatementsLockActiveTeamCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// LockActiveTeamMember mocks base method.
+func (m *MockAllStatements) LockActiveTeamMember(ctx context.Context, projectID, teamID, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockActiveTeamMember", ctx, projectID, teamID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockActiveTeamMember indicates an expected call of LockActiveTeamMember.
+func (mr *MockAllStatementsMockRecorder) LockActiveTeamMember(ctx, projectID, teamID, userID any) *MockAllStatementsLockActiveTeamMemberCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockActiveTeamMember", reflect.TypeOf((*MockAllStatements)(nil).LockActiveTeamMember), ctx, projectID, teamID, userID)
+	return &MockAllStatementsLockActiveTeamMemberCall{Call: call}
+}
+
+// MockAllStatementsLockActiveTeamMemberCall wrap *gomock.Call
+type MockAllStatementsLockActiveTeamMemberCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsLockActiveTeamMemberCall) Return(arg0 error) *MockAllStatementsLockActiveTeamMemberCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsLockActiveTeamMemberCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsLockActiveTeamMemberCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsLockActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsLockActiveTeamMemberCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // LockApplication mocks base method.
 func (m *MockAllStatements) LockApplication(ctx context.Context, projectID, id string) error {
 	m.ctrl.T.Helper()
@@ -10386,6 +10463,45 @@ func (c *MockAllStatementsUpsertResourceScopeCall) Do(f func(context.Context, *d
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsUpsertResourceScopeCall) DoAndReturn(f func(context.Context, *domain.ResourceScope) error) *MockAllStatementsUpsertResourceScopeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UseAssertionJTI mocks base method.
+func (m *MockAllStatements) UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UseAssertionJTI", ctx, projectID, issuer, jtiHash, expiresAt, now)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UseAssertionJTI indicates an expected call of UseAssertionJTI.
+func (mr *MockAllStatementsMockRecorder) UseAssertionJTI(ctx, projectID, issuer, jtiHash, expiresAt, now any) *MockAllStatementsUseAssertionJTICall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UseAssertionJTI", reflect.TypeOf((*MockAllStatements)(nil).UseAssertionJTI), ctx, projectID, issuer, jtiHash, expiresAt, now)
+	return &MockAllStatementsUseAssertionJTICall{Call: call}
+}
+
+// MockAllStatementsUseAssertionJTICall wrap *gomock.Call
+type MockAllStatementsUseAssertionJTICall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUseAssertionJTICall) Return(arg0 bool, arg1 error) *MockAllStatementsUseAssertionJTICall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUseAssertionJTICall) Do(f func(context.Context, string, string, string, time.Time, time.Time) (bool, error)) *MockAllStatementsUseAssertionJTICall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUseAssertionJTICall) DoAndReturn(f func(context.Context, string, string, string, time.Time, time.Time) (bool, error)) *MockAllStatementsUseAssertionJTICall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

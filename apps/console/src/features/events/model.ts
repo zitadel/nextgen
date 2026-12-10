@@ -198,6 +198,7 @@ export const EVENT_TYPES = [
   "auth.sso.exchange.succeeded",
   "auth.token.issued",
   "auth.token.revoked",
+  "authz.delegation.created",
   "authz.delegation.revoked",
   "authz.granted",
   "authz.revoked",

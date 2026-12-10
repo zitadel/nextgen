@@ -382,6 +382,8 @@ paths:
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.
 webhooks:
+  authz.delegation.created:
+    $ref: endpoints/events/webhooks/authz-delegation-created.yaml
   authz.delegation.revoked:
     $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   flow.signup_challenge.issued:

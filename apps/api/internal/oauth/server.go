@@ -45,6 +45,11 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
+	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
+	// assertions (ID-JAG) of the platform project's teams' trusted issuers,
+	// for PlatformAPI.Asserted. Nil, it is not served.
+	Assertions AssertionGrants
+	IssuerKeys IssuerKeys
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -77,6 +82,8 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
+	assertions      AssertionGrants
+	issuerKeys      IssuerKeys
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -100,6 +107,8 @@ func New(cfg Config) *Handlers {
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
+		assertions:      cfg.Assertions,
+		issuerKeys:      cfg.IssuerKeys,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

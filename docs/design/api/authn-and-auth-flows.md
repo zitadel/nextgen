@@ -155,7 +155,7 @@ Integration details and the full state machine of the UI orchestration layer liv
 
 ## Sequence Diagrams
 
-Three flows share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
+Three of these flows share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
 
 ### Path 1 — Web client via Flow Engine (embedded component + SSR handoff)
 
@@ -410,6 +410,34 @@ sequenceDiagram
     OIDCAdapter-->>RP: { id_token (acr: "urn:nist:aal:2") }
     RP-->>Browser: access granted
 ```
+
+### Path 4 — Claude for a team: ID-JAG on the platform issuer
+
+A team of the platform project trusts a Claude organization's issuer (`setTeamTrustedIssuer`). Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation, the user and the team membership on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`. Guide: [Let your team use Zitadel from Claude](../../../apps/docs/content/docs/guides/claude-for-your-team.mdx).
+
+```mermaid
+sequenceDiagram
+    participant U as Team member
+    participant C as Claude
+    participant A as Claude identity service
+    participant Z as Zitadel platform issuer
+    participant M as Zitadel MCP endpoint
+    U->>C: Which projects do I own?
+    C->>A: Ask for an assertion for the member and Zitadel
+    A-->>C: ID-JAG (iss = organization issuer, aud = Zitadel's issuer, email)
+    C->>Z: POST /oauth/token, grant_type=jwt-bearer, assertion
+    Z->>Z: A team trusts the issuer, the signature, aud, client_id, exp and jti hold
+    Z->>Z: Find the team's active member with that email
+    Z->>Z: Record an id_jag delegation
+    Z-->>C: Read-only token for the MCP endpoint (sub = member, delegation_id)
+    C->>M: listMyProjects with the token
+    M->>M: Delegation, user and membership still stand; scopes and roles allow it
+    M-->>C: The member's projects
+```
+
+- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before anything else, so a replay fails even when the grant fails later.
+- The grant locks the team (`FOR SHARE`), re-reads its trusted issuer, and locks the membership (`FOR SHARE`) in the transaction that records the delegation, so a concurrent turn-off or removal either waits or sees the delegation and revokes it.
+- Scopes are the person scopes ending in `.read`, without those that read a secret (`api.AssertionScopes`). No refresh token; lifetime `domain.AccessTokenTTL`.
 
 ## See also
 

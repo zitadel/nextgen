@@ -6,7 +6,8 @@ description: >-
   find out why a user could not sign in by reading the project's events,
   change and publish what sign-in collects (schemas, login flows, policies,
   branding, identity providers, applications) as a release, invite people to
-  the project, and know where the login UI of an app is built. Use it for any
+  the project, let a Claude organization's people read Zitadel from Claude,
+  and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
 ---
 
@@ -56,6 +57,25 @@ it answers the same request over HTTP.
 4. `listDeployments` with `live: true` and `expand: ["release"]` says which
    release each origin serves now. `listProjectMembers` says who can act on
    the project.
+
+## Let people of a Claude organization read Zitadel from Claude
+
+A Claude Team or Enterprise organization can sign its members in to this
+server without a sign-in page, read-only, when a team of the platform project
+trusts the organization's issuer.
+
+1. Ask the user for the issuer, from Claude's admin settings, such as
+   `https://identity.anthropic.com/issuers/<id>`.
+2. `createTeam`, then `createTeamMembership` for each person, in the platform
+   project (the home project of a console account). A person's `email` must
+   be the address they use in Claude.
+3. Confirm the issuer with the user, then `setTeamTrustedIssuer` with
+   `{"issuer": "<issuer>"}`. It lets the team's members in.
+4. Tell the user to add this MCP endpoint in Claude's admin settings as a
+   connector that uses Claude-issued credentials.
+
+`queryDelegations` with `type` `id_jag` shows who has used it.
+`setTeamTrustedIssuer` with `"enabled": false` ends it for everyone at once.
 
 ## Find out why a user could not sign in
 
