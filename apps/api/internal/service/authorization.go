@@ -438,7 +438,10 @@ func (s *AuthorizationService) Checker(ctx context.Context, projectID string) (_
 }
 
 // DecisionChecker is [AuthorizationService.Checker] for decision rules.
-func (s *AuthorizationService) DecisionChecker(ctx context.Context, projectID string) (RelationAllower, error) {
+func (s *AuthorizationService) DecisionChecker(ctx context.Context, projectID string) (_ RelationAllower, err error) {
+	ctx, end := startSpan(ctx, "AuthorizationService.DecisionChecker")
+	defer end(&err)
+
 	checker, err := s.Checker(ctx, projectID)
 	if err != nil || checker == nil {
 		return nil, err
