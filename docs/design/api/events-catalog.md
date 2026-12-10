@@ -231,6 +231,7 @@ tracked below.
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
 | `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
+| `claims.lapse` job: deletes a project whose claim window ended unclaimed, 7 days after it stopped ([on-ramp.md §1](on-ramp.md#1-unclaimed-projects-and-claim)) | `project.deleted` | `entity` | `project` | `reason: claim_window_lapsed`; actor type `system` |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
@@ -286,6 +287,7 @@ tracked below.
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `authz.granted`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
+| `claim/complete` (ends the project's claim window) | `project.updated` | `entity` | `project` | `owning_team_id` |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |

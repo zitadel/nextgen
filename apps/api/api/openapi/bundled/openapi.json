@@ -11864,7 +11864,7 @@
       "post": {
         "operationId": "projectDeleted",
         "summary": "project.deleted",
-        "description": "A project was deleted.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A project was deleted, by someone or, when nobody claimed it in time, by\nthe server.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -12810,6 +12810,26 @@
               "code": {
                 "type": "string",
                 "const": "auth.unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "claim-project_stopped": {
+        "description": "The project was not claimed within its claim window and is stopped; it is deleted at deletes_at.\n\nError code: claim.project_stopped\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.project_stopped"
               }
             },
             "required": [
@@ -17595,6 +17615,26 @@
           }
         ]
       },
+      "claim-origin_needs_claim": {
+        "description": "A project created without an account serves only loopback origins (localhost, 127.0.0.1, [::1]) until a person claims it; add this origin after the claim.\n\nError code: claim.origin_needs_claim\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.origin_needs_claim"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "dep-conflict": {
         "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
         "allOf": [
@@ -18332,6 +18372,34 @@
           }
         }
       },
+      "project-claim": {
+        "title": "ProjectClaim",
+        "type": "object",
+        "description": "Where the project is in its claim lifecycle. A project created without an\naccount is `unclaimed` until a person claims it; it serves only loopback\norigins until then. When its claim window ends unclaimed it is `stopped`:\nevery request but `getProject` answers `403` `claim.project_stopped`, and\nit is deleted at `deletes_at`. A project created for a person, or claimed,\nis `claimed` and has neither time.\n",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unclaimed",
+              "claimed",
+              "stopped"
+            ]
+          },
+          "window_ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the claim window ends. Present while the project is unclaimed or\nstopped.\n"
+          },
+          "deletes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the project is deleted if nobody claims it. Present while the\nproject is unclaimed or stopped.\n"
+          }
+        }
+      },
       "project-detail-response": {
         "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
         "allOf": [
@@ -18341,9 +18409,13 @@
           {
             "type": "object",
             "required": [
-              "owning_team_id"
+              "owning_team_id",
+              "claim"
             ],
             "properties": {
+              "claim": {
+                "$ref": "#/components/schemas/project-claim"
+              },
               "owning_team_id": {
                 "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /projects/{project_id}/members?relation=admin` lists the people\nwho administer the project, through it or through a grant.\n",
                 "oneOf": [
@@ -18827,6 +18899,26 @@
             "example": false
           }
         }
+      },
+      "claim-required": {
+        "description": "A person must claim this project first.\n\nError code: claim.required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "claim.required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "origin-not_found": {
         "description": "Origin: not found\n\nError code: origin.not_found\n",
@@ -28308,6 +28400,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "owning_team_id": {
+            "type": "string",
+            "description": "The team that now owns the project. Set on the `project.updated` a\ncompleted claim writes.\n"
           }
         }
       },
@@ -28336,6 +28432,20 @@
           }
         ]
       },
+      "project-deleted-payload": {
+        "title": "ProjectDeletedPayload",
+        "type": "object",
+        "description": "Payload for `project.deleted`.\n",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "claim_window_lapsed"
+            ],
+            "description": "Why the project was deleted. Absent when someone deleted it;\n`claim_window_lapsed` when nobody claimed it within its claim window\nand the grace period after it.\n"
+          }
+        }
+      },
       "project-deleted-event": {
         "title": "ProjectDeletedEvent",
         "description": "An event of type project.deleted, with the shared event fields and its own payload.\n",
@@ -28355,7 +28465,7 @@
                 "const": "project.deleted"
               },
               "payload": {
-                "$ref": "#/components/schemas/empty-event-payload"
+                "$ref": "#/components/schemas/project-deleted-payload"
               }
             }
           }
@@ -29908,6 +30018,13 @@
           "message": "The request lacks valid authentication credentials."
         }
       },
+      "claim-project_stopped": {
+        "summary": "claim.project_stopped",
+        "value": {
+          "code": "claim.project_stopped",
+          "message": "The project was not claimed within its claim window and is stopped; it is deleted at deletes_at."
+        }
+      },
       "evt-invalid": {
         "summary": "evt.invalid",
         "value": {
@@ -30447,6 +30564,13 @@
           "message": "The user has no active personal team in the platform project."
         }
       },
+      "claim-origin_needs_claim": {
+        "summary": "claim.origin_needs_claim",
+        "value": {
+          "code": "claim.origin_needs_claim",
+          "message": "A project created without an account serves only loopback origins (localhost, 127.0.0.1, [::1]) until a person claims it; add this origin after the claim."
+        }
+      },
       "dep-conflict": {
         "summary": "dep.conflict",
         "value": {
@@ -30697,6 +30821,13 @@
         "value": {
           "code": "proj.claim_expired",
           "message": "the claim challenge has expired"
+        }
+      },
+      "claim-required": {
+        "summary": "claim.required",
+        "value": {
+          "code": "claim.required",
+          "message": "A person must claim this project first."
         }
       },
       "origin-not_found": {
@@ -31383,6 +31514,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -31416,6 +31550,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31437,6 +31572,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -31485,6 +31623,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -31509,6 +31650,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -31527,6 +31669,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -31563,6 +31708,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -31586,6 +31734,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -31601,6 +31750,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -31640,6 +31792,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -31670,6 +31825,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31690,6 +31846,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -31735,6 +31894,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -31771,6 +31933,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31793,6 +31956,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -31838,6 +32004,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -31866,6 +32035,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -31880,6 +32050,9 @@
             "examples": {
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -31922,6 +32095,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -31945,6 +32121,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -31960,6 +32137,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -31996,6 +32176,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32019,6 +32202,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32034,6 +32218,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -32079,6 +32266,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -32111,6 +32301,7 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_found": "#/components/schemas/att-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -32137,6 +32328,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -32197,6 +32391,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -32244,6 +32441,7 @@
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -32283,6 +32481,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -32337,6 +32538,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32360,6 +32564,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32375,6 +32580,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -32412,6 +32620,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
@@ -32480,6 +32691,7 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -32512,6 +32724,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -32590,6 +32805,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -32613,6 +32831,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -32628,6 +32847,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -33871,6 +34093,9 @@
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/clientdoc-invalid"
                 },
                 {
@@ -33962,6 +34187,7 @@
                   "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
@@ -34005,6 +34231,9 @@
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "clientdoc.invalid": {
                 "$ref": "#/components/examples/clientdoc-invalid"
@@ -34506,6 +34735,9 @@
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/clientdoc-invalid"
                 },
                 {
@@ -34651,6 +34883,7 @@
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
@@ -34728,6 +34961,9 @@
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "clientdoc.invalid": {
                 "$ref": "#/components/examples/clientdoc-invalid"
@@ -34878,6 +35114,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -34928,6 +35167,7 @@
                 "mapping": {
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -34952,6 +35192,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -35417,6 +35660,9 @@
                   "$ref": "#/components/schemas/claim-no_personal_team"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-origin_needs_claim"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -35562,6 +35808,7 @@
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
+                  "claim.origin_needs_claim": "#/components/schemas/claim-origin_needs_claim",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
@@ -35631,6 +35878,9 @@
               },
               "claim.no_personal_team": {
                 "$ref": "#/components/examples/claim-no_personal_team"
+              },
+              "claim.origin_needs_claim": {
+                "$ref": "#/components/examples/claim-origin_needs_claim"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -35781,6 +36031,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -35806,6 +36059,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
@@ -35819,6 +36073,9 @@
             "examples": {
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -35858,6 +36115,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -35881,6 +36141,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.not_found": "#/components/schemas/proj-not_found",
@@ -35896,6 +36157,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -35935,6 +36199,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -35971,6 +36238,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35993,6 +36261,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -36041,6 +36312,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -36067,6 +36341,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
@@ -36083,6 +36358,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -36122,10 +36400,25 @@
                   "$ref": "#/components/schemas/claim_challenge-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/not_implemented"
@@ -36146,6 +36439,9 @@
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
                   "$ref": "#/components/schemas/unavailable"
                 }
               ],
@@ -36154,14 +36450,20 @@
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim_challenge.invalid": "#/components/schemas/claim_challenge-invalid",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.already_claimed": "#/components/schemas/proj-already_claimed",
                   "proj.claim_window_expired": "#/components/schemas/proj-claim_window_expired",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.permission_denied": "#/components/schemas/proj-permission_denied",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -36173,11 +36475,26 @@
               "claim_challenge.invalid": {
                 "$ref": "#/components/examples/claim_challenge-invalid"
               },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -36197,6 +36514,9 @@
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
               }
@@ -36215,6 +36535,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/claim_challenge-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -36246,6 +36569,7 @@
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim_challenge.not_found": "#/components/schemas/claim_challenge-not_found",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.claim_expired": "#/components/schemas/proj-claim_expired",
@@ -36263,6 +36587,9 @@
               },
               "claim_challenge.not_found": {
                 "$ref": "#/components/examples/claim_challenge-not_found"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -36473,6 +36800,18 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim_challenge-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-required"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/dep-conflict"
                 },
                 {
@@ -36488,6 +36827,12 @@
                   "$ref": "#/components/schemas/dep-variables_not_secret"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -36495,6 +36840,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/rel-login_config_conflict"
@@ -36518,6 +36866,12 @@
                   "$ref": "#/components/schemas/origin-primary_not_exact"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-already_claimed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-claim_window_expired"
+                },
+                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -36536,6 +36890,9 @@
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
                   "$ref": "#/components/schemas/unavailable"
                 },
                 {
@@ -36549,14 +36906,21 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim_challenge.invalid": "#/components/schemas/claim_challenge-invalid",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
+                  "claim.required": "#/components/schemas/claim-required",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "dep.variables_missing": "#/components/schemas/dep-variables_missing",
                   "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "rel.login_config_conflict": "#/components/schemas/rel-login_config_conflict",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "origin.invalid": "#/components/schemas/origin-invalid",
@@ -36564,12 +36928,15 @@
                   "origin.not_found": "#/components/schemas/origin-not_found",
                   "origin.permission_denied": "#/components/schemas/origin-permission_denied",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
+                  "proj.already_claimed": "#/components/schemas/proj-already_claimed",
+                  "proj.claim_window_expired": "#/components/schemas/proj-claim_window_expired",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable",
                   "var.document_too_deep": "#/components/schemas/var-document_too_deep"
                 }
@@ -36588,6 +36955,18 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
+              "claim_challenge.invalid": {
+                "$ref": "#/components/examples/claim_challenge-invalid"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
+              },
+              "claim.required": {
+                "$ref": "#/components/examples/claim-required"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
               "dep.conflict": {
                 "$ref": "#/components/examples/dep-conflict"
               },
@@ -36603,6 +36982,12 @@
               "dep.variables_not_secret": {
                 "$ref": "#/components/examples/dep-variables_not_secret"
               },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
@@ -36611,6 +36996,9 @@
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
               },
               "rel.login_config_conflict": {
                 "$ref": "#/components/examples/rel-login_config_conflict"
@@ -36633,6 +37021,12 @@
               "origin.primary_not_exact": {
                 "$ref": "#/components/examples/origin-primary_not_exact"
               },
+              "proj.already_claimed": {
+                "$ref": "#/components/examples/proj-already_claimed"
+              },
+              "proj.claim_window_expired": {
+                "$ref": "#/components/examples/proj-claim_window_expired"
+              },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
               },
@@ -36650,6 +37044,9 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -36680,6 +37077,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dep-conflict"
                 },
                 {
@@ -36750,6 +37150,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -36786,6 +37187,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dep.conflict": {
                 "$ref": "#/components/examples/dep-conflict"
@@ -36976,6 +37380,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -37002,6 +37409,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
@@ -37018,6 +37426,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -37208,6 +37619,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -37231,6 +37645,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -37246,6 +37661,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -37282,6 +37700,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -37308,6 +37729,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -37324,6 +37746,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -37578,6 +38003,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -37601,6 +38029,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "sch.not_found": "#/components/schemas/sch-not_found",
                   "sch.permission_denied": "#/components/schemas/sch-permission_denied",
@@ -37616,6 +38045,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -37652,6 +38084,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -37675,6 +38110,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "sch.not_found": "#/components/schemas/sch-not_found",
                   "sch.permission_denied": "#/components/schemas/sch-permission_denied",
@@ -37690,6 +38126,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -37724,6 +38163,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/flowdef-invalid"
@@ -37761,6 +38203,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.permission_denied": "#/components/schemas/flowdef-permission_denied",
@@ -37780,6 +38223,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "flowdef.invalid": {
                 "$ref": "#/components/examples/flowdef-invalid"
@@ -37828,6 +38274,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-not_found"
                 },
                 {
@@ -37857,6 +38306,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "flowdef.permission_denied": "#/components/schemas/flowdef-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -37874,6 +38324,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "flowdef.not_found": {
                 "$ref": "#/components/examples/flowdef-not_found"
@@ -37919,6 +38372,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -37955,6 +38411,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -37977,6 +38434,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -38028,6 +38488,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -38055,6 +38518,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -38074,6 +38538,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -38113,6 +38580,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -38136,6 +38606,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -38151,6 +38622,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -38187,6 +38661,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -38219,6 +38696,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -38237,6 +38715,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -38285,6 +38766,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -38321,6 +38805,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -38343,6 +38828,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -38391,6 +38879,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -38423,6 +38914,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -38441,6 +38933,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -38490,6 +38985,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
@@ -38574,6 +39072,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -38614,6 +39113,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -38707,6 +39209,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -38739,6 +39244,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -38757,6 +39263,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -38808,6 +39317,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -38851,6 +39363,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
@@ -38878,6 +39391,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -38938,6 +39454,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -38972,6 +39491,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -38996,6 +39516,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -39044,6 +39567,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -39077,6 +39603,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -39098,6 +39625,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -39146,6 +39676,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-invalid"
                 },
                 {
@@ -39185,6 +39718,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "internal": "#/components/schemas/internal",
                   "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
@@ -39208,6 +39742,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "flowdef.invalid": {
                 "$ref": "#/components/examples/flowdef-invalid"
@@ -39265,6 +39802,9 @@
                   "$ref": "#/components/schemas/brnd-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39284,6 +39824,7 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "brnd.not_found": "#/components/schemas/brnd-not_found",
                   "brnd.permission_denied": "#/components/schemas/brnd-permission_denied",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -39303,6 +39844,9 @@
               },
               "brnd.permission_denied": {
                 "$ref": "#/components/examples/brnd-permission_denied"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -39339,6 +39883,9 @@
                   "$ref": "#/components/schemas/brnd-permission_denied"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39358,6 +39905,7 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "brnd.not_found": "#/components/schemas/brnd-not_found",
                   "brnd.permission_denied": "#/components/schemas/brnd-permission_denied",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -39377,6 +39925,9 @@
               },
               "brnd.permission_denied": {
                 "$ref": "#/components/examples/brnd-permission_denied"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -39407,6 +39958,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39430,6 +39984,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "oauthset.not_found": "#/components/schemas/oauthset-not_found",
@@ -39445,6 +40000,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -39484,6 +40042,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -39508,6 +40069,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -39526,6 +40088,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -39562,6 +40127,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -39585,6 +40153,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -39600,6 +40169,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -39636,6 +40208,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -39659,6 +40234,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -39674,6 +40250,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -39710,6 +40289,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
@@ -39733,6 +40315,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "idp.not_found": "#/components/schemas/idp-not_found",
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -39748,6 +40331,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
@@ -39793,6 +40379,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39813,6 +40402,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -39835,6 +40425,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -39871,6 +40464,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39890,6 +40486,7 @@
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -39909,6 +40506,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -39957,6 +40557,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -39983,6 +40586,7 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -40015,6 +40619,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -40054,6 +40661,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40073,6 +40683,7 @@
                   "app.permission_denied": "#/components/schemas/app-permission_denied",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -40092,6 +40703,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40122,6 +40736,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40145,6 +40762,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "pol.not_found": "#/components/schemas/pol-not_found",
@@ -40160,6 +40778,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40199,6 +40820,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40226,6 +40850,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "pol.invalid": "#/components/schemas/pol-invalid",
@@ -40245,6 +40870,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40284,6 +40912,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40307,6 +40938,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "pol.not_found": "#/components/schemas/pol-not_found",
@@ -40322,6 +40954,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40358,6 +40993,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40381,6 +41019,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "pol.not_found": "#/components/schemas/pol-not_found",
@@ -40396,6 +41035,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40432,6 +41074,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40455,6 +41100,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "pol.not_found": "#/components/schemas/pol-not_found",
@@ -40470,6 +41116,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40506,6 +41155,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40532,6 +41184,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "rel.no_default": "#/components/schemas/rel-no_default",
@@ -40548,6 +41201,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40600,6 +41256,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/dep-conflict"
@@ -40717,6 +41376,7 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -40776,6 +41436,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dep.conflict": {
                 "$ref": "#/components/examples/dep-conflict"
@@ -40902,6 +41565,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dep-conflict"
                 },
                 {
@@ -40962,6 +41628,7 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "dep.invalid": "#/components/schemas/dep-invalid",
                   "dep.not_found": "#/components/schemas/dep-not_found",
@@ -40992,6 +41659,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dep.conflict": {
                 "$ref": "#/components/examples/dep-conflict"
@@ -41070,6 +41740,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -41110,6 +41783,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "grant.already_exists": "#/components/schemas/grant-already_exists",
                   "grant.invalid": "#/components/schemas/grant-invalid",
@@ -41136,6 +41810,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -41190,6 +41867,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/grant-invalid"
                 },
                 {
@@ -41220,6 +41900,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "grant.invalid": "#/components/schemas/grant-invalid",
                   "grant.not_found": "#/components/schemas/grant-not_found",
                   "grant.permission_denied": "#/components/schemas/grant-permission_denied",
@@ -41240,6 +41921,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "grant.invalid": {
                 "$ref": "#/components/examples/grant-invalid"
@@ -41282,6 +41966,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/grant-not_found"
                 },
                 {
@@ -41308,6 +41995,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "grant.not_found": "#/components/schemas/grant-not_found",
                   "grant.permission_denied": "#/components/schemas/grant-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -41324,6 +42012,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "grant.not_found": {
                 "$ref": "#/components/examples/grant-not_found"
@@ -41369,6 +42060,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -41397,6 +42091,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "grant.not_found": "#/components/schemas/grant-not_found",
                   "grant.permission_denied": "#/components/schemas/grant-permission_denied",
@@ -41419,6 +42114,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -42445,6 +43143,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dst-already_exists"
                 },
                 {
@@ -42471,6 +43172,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dst.already_exists": "#/components/schemas/dst-already_exists",
                   "dst.not_found": "#/components/schemas/dst-not_found",
                   "dst.permission_denied": "#/components/schemas/dst-permission_denied",
@@ -42487,6 +43189,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dst.already_exists": {
                 "$ref": "#/components/examples/dst-already_exists"
@@ -42530,6 +43235,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
@@ -42584,6 +43292,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dst.already_exists": "#/components/schemas/dst-already_exists",
                   "dst.invalid": "#/components/schemas/dst-invalid",
@@ -42614,6 +43323,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -42677,6 +43389,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dst-already_exists"
                 },
                 {
@@ -42703,6 +43418,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dst.already_exists": "#/components/schemas/dst-already_exists",
                   "dst.not_found": "#/components/schemas/dst-not_found",
                   "dst.permission_denied": "#/components/schemas/dst-permission_denied",
@@ -42719,6 +43435,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dst.already_exists": {
                 "$ref": "#/components/examples/dst-already_exists"
@@ -42764,6 +43483,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dst-already_exists"
                 },
                 {
@@ -42795,6 +43517,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dst.already_exists": "#/components/schemas/dst-already_exists",
                   "dst.not_found": "#/components/schemas/dst-not_found",
                   "dst.permission_denied": "#/components/schemas/dst-permission_denied",
@@ -42818,6 +43541,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dst.already_exists": {
                 "$ref": "#/components/examples/dst-already_exists"
@@ -42860,6 +43586,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -42883,6 +43612,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
                   "inv.permission_denied": "#/components/schemas/inv-permission_denied",
@@ -42898,6 +43628,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -42938,6 +43671,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
@@ -42995,6 +43731,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -43026,6 +43763,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -43377,6 +44117,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -43400,6 +44143,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
                   "inv.permission_denied": "#/components/schemas/inv-permission_denied",
@@ -43415,6 +44159,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -43454,6 +44201,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -43481,6 +44231,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
@@ -43500,6 +44251,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -43539,6 +44293,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dlg-invalid"
                 },
                 {
@@ -43565,6 +44322,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dlg.invalid": "#/components/schemas/dlg-invalid",
                   "dlg.not_found": "#/components/schemas/dlg-not_found",
                   "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
@@ -43581,6 +44339,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dlg.invalid": {
                 "$ref": "#/components/examples/dlg-invalid"
@@ -43620,6 +44381,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dlg-not_found"
                 },
                 {
@@ -43643,6 +44407,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dlg.not_found": "#/components/schemas/dlg-not_found",
                   "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
                   "internal": "#/components/schemas/internal",
@@ -43658,6 +44423,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dlg.not_found": {
                 "$ref": "#/components/examples/dlg-not_found"
@@ -43697,6 +44465,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/dlg-not_found"
                 },
                 {
@@ -43724,6 +44495,7 @@
                   "auth.approval_required": "#/components/schemas/auth-approval_required",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "dlg.not_found": "#/components/schemas/dlg-not_found",
                   "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -43743,6 +44515,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "dlg.not_found": {
                 "$ref": "#/components/examples/dlg-not_found"
@@ -43782,6 +44557,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -43808,6 +44586,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "evt.not_found": "#/components/schemas/evt-not_found",
                   "evt.permission_denied": "#/components/schemas/evt-permission_denied",
@@ -43824,6 +44603,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -43863,6 +44645,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -43889,6 +44674,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "evt.not_found": "#/components/schemas/evt-not_found",
                   "evt.permission_denied": "#/components/schemas/evt-permission_denied",
@@ -43905,6 +44691,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -43944,6 +44733,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -43967,6 +44759,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -43982,6 +44775,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -44016,6 +44812,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
@@ -44074,6 +44873,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
@@ -44100,6 +44900,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
@@ -44169,6 +44972,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -44192,6 +44998,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -44207,6 +45014,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -44243,6 +45053,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/claim-project_stopped"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -44272,6 +45085,7 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "claim.project_stopped": "#/components/schemas/claim-project_stopped",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -44289,6 +45103,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "claim.project_stopped": {
+                "$ref": "#/components/examples/claim-project_stopped"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"

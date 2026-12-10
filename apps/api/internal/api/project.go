@@ -437,6 +437,16 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 	} else {
 		resp.OwningTeamID.SetToNull()
 	}
+	resp.Claim = projectClaimResponse(project.Claim(time.Now()))
+	return resp
+}
+
+func projectClaimResponse(claim domain.ProjectClaim) api.ProjectClaim {
+	resp := api.ProjectClaim{Status: api.ProjectClaimStatus(claim.Status)}
+	if claim.Status != domain.ClaimStatusClaimed {
+		resp.WindowEndsAt = api.NewOptDateTime(claim.WindowEndsAt)
+		resp.DeletesAt = api.NewOptDateTime(claim.DeletesAt)
+	}
 	return resp
 }
 

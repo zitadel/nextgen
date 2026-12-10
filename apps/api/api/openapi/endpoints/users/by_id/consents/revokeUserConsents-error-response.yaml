@@ -5,6 +5,7 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
@@ -17,6 +18,7 @@ content:
         propertyName: code
         mapping:
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../../../components/schemas/errors/claim-project_stopped.yaml'
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
@@ -28,6 +30,8 @@ content:
     examples:
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../../../components/examples/errors/claim-project_stopped.yaml'
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
       internal:

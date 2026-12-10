@@ -6,7 +6,10 @@ allOf:
   - type: object
     required:
       - owning_team_id
+      - claim
     properties:
+      claim:
+        $ref: project-claim.yaml
       owning_team_id:
         # The owning team is defined in ADR 054 §2.
         description: |

@@ -13,4 +13,4 @@ allOf:
         type: string
         const: project.deleted
       payload:
-        $ref: ../payloads/empty-event-payload.yaml
+        $ref: ../payloads/project-deleted-payload.yaml

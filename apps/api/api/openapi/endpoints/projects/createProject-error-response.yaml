@@ -11,6 +11,7 @@ content:
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../components/schemas/errors/claim-no_personal_team.yaml'
+        - $ref: '../../components/schemas/errors/claim-origin_needs_claim.yaml'
         - $ref: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../components/schemas/errors/dep-invalid.yaml'
@@ -66,6 +67,7 @@ content:
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
           claim.no_personal_team: '../../components/schemas/errors/claim-no_personal_team.yaml'
+          claim.origin_needs_claim: '../../components/schemas/errors/claim-origin_needs_claim.yaml'
           enc_key.decrypt_failed: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           dep.conflict: '../../components/schemas/errors/dep-conflict.yaml'
           dep.invalid: '../../components/schemas/errors/dep-invalid.yaml'
@@ -126,6 +128,8 @@ content:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
       claim.no_personal_team:
         $ref: '../../components/examples/errors/claim-no_personal_team.yaml'
+      claim.origin_needs_claim:
+        $ref: '../../components/examples/errors/claim-origin_needs_claim.yaml'
       enc_key.decrypt_failed:
         $ref: '../../components/examples/errors/enc_key-decrypt_failed.yaml'
       dep.conflict:

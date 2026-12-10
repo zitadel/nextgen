@@ -6,6 +6,7 @@ content:
       oneOf:
         - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../components/schemas/errors/grant-not_found.yaml'
         - $ref: '../../../components/schemas/errors/grant-permission_denied.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
@@ -18,6 +19,7 @@ content:
         mapping:
           auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../../components/schemas/errors/claim-project_stopped.yaml'
           grant.not_found: '../../../components/schemas/errors/grant-not_found.yaml'
           grant.permission_denied: '../../../components/schemas/errors/grant-permission_denied.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
@@ -30,6 +32,8 @@ content:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../../components/examples/errors/claim-project_stopped.yaml'
       grant.not_found:
         $ref: '../../../components/examples/errors/grant-not_found.yaml'
       grant.permission_denied:

@@ -91,7 +91,7 @@ type ClaimRequiredDetails struct {
 func ErrClaimOriginNeedsClaim(origin string) Error {
 	return newError(
 		PrefixClaim.ErrorCodePrefix("origin_needs_claim"),
-		"A project created without an account serves only loopback origins (localhost, 127.0.0.1, [::1]) until a person claims it; add "+origin+" after the claim.",
+		"A project created without an account serves only loopback origins (localhost, 127.0.0.1, [::1]) until a person claims it; add this origin after the claim.",
 		map[string]string{"origin": origin},
 		nil,
 	)

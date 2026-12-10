@@ -819,6 +819,70 @@ func (s AddProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimChallengeInvalidAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim_challenge.invalid")
+		{
+			s := s.ClaimChallengeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimRequiredAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.required")
+		{
+			s := s.ClaimRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyDecryptFailedAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepConflictAddProjectOriginErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.conflict")
@@ -899,6 +963,38 @@ func (s AddProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyEncryptFailedAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.encrypt_failed")
+		{
+			s := s.EncKeyEncryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidAddProjectOriginErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -936,6 +1032,22 @@ func (s AddProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -1059,6 +1171,38 @@ func (s AddProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjAlreadyClaimedAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.already_claimed")
+		{
+			s := s.ProjAlreadyClaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjClaimWindowExpiredAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.claim_window_expired")
+		{
+			s := s.ProjClaimWindowExpired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMissingIDAddProjectOriginErrorResponse:
 		e.FieldStart("code")
 		e.Str("proj.missing_id")
@@ -1155,6 +1299,22 @@ func (s AddProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyUnknownAlgAddProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UnavailableAddProjectOriginErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -1225,6 +1385,18 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedAddProjectOriginErrorResponse
 					found = true
+				case "claim_challenge.invalid":
+					s.Type = ClaimChallengeInvalidAddProjectOriginErrorResponse
+					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedAddProjectOriginErrorResponse
+					found = true
+				case "claim.required":
+					s.Type = ClaimRequiredAddProjectOriginErrorResponse
+					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedAddProjectOriginErrorResponse
+					found = true
 				case "dep.conflict":
 					s.Type = DepConflictAddProjectOriginErrorResponse
 					found = true
@@ -1240,6 +1412,12 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 				case "dep.variables_not_secret":
 					s.Type = DepVariablesNotSecretAddProjectOriginErrorResponse
 					found = true
+				case "enc_key.encrypt_failed":
+					s.Type = EncKeyEncryptFailedAddProjectOriginErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundAddProjectOriginErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidAddProjectOriginErrorResponse
 					found = true
@@ -1248,6 +1426,9 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "internal":
 					s.Type = InternalAddProjectOriginErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidAddProjectOriginErrorResponse
 					found = true
 				case "rel.login_config_conflict":
 					s.Type = RelLoginConfigConflictAddProjectOriginErrorResponse
@@ -1270,6 +1451,12 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 				case "origin.primary_not_exact":
 					s.Type = OriginPrimaryNotExactAddProjectOriginErrorResponse
 					found = true
+				case "proj.already_claimed":
+					s.Type = ProjAlreadyClaimedAddProjectOriginErrorResponse
+					found = true
+				case "proj.claim_window_expired":
+					s.Type = ProjClaimWindowExpiredAddProjectOriginErrorResponse
+					found = true
 				case "proj.missing_id":
 					s.Type = ProjMissingIDAddProjectOriginErrorResponse
 					found = true
@@ -1287,6 +1474,9 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidAddProjectOriginErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgAddProjectOriginErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableAddProjectOriginErrorResponse
@@ -1324,6 +1514,22 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
+	case ClaimChallengeInvalidAddProjectOriginErrorResponse:
+		if err := s.ClaimChallengeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedAddProjectOriginErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
+			return err
+		}
+	case ClaimRequiredAddProjectOriginErrorResponse:
+		if err := s.ClaimRequired.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyDecryptFailedAddProjectOriginErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
 	case DepConflictAddProjectOriginErrorResponse:
 		if err := s.DepConflict.Decode(d); err != nil {
 			return err
@@ -1344,6 +1550,14 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyEncryptFailedAddProjectOriginErrorResponse:
+		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundAddProjectOriginErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidAddProjectOriginErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
@@ -1354,6 +1568,10 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalAddProjectOriginErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidAddProjectOriginErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case RelLoginConfigConflictAddProjectOriginErrorResponse:
@@ -1384,6 +1602,14 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.OriginPrimaryNotExact.Decode(d); err != nil {
 			return err
 		}
+	case ProjAlreadyClaimedAddProjectOriginErrorResponse:
+		if err := s.ProjAlreadyClaimed.Decode(d); err != nil {
+			return err
+		}
+	case ProjClaimWindowExpiredAddProjectOriginErrorResponse:
+		if err := s.ProjClaimWindowExpired.Decode(d); err != nil {
+			return err
+		}
 	case ProjMissingIDAddProjectOriginErrorResponse:
 		if err := s.ProjMissingID.Decode(d); err != nil {
 			return err
@@ -1406,6 +1632,10 @@ func (s *AddProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidAddProjectOriginErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgAddProjectOriginErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableAddProjectOriginErrorResponse:
@@ -7596,6 +7826,22 @@ func (s ApplyLoginConfigErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedApplyLoginConfigErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepConflictApplyLoginConfigErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.conflict")
@@ -8203,6 +8449,9 @@ func (s *ApplyLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedApplyLoginConfigErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedApplyLoginConfigErrorResponse
+					found = true
 				case "dep.conflict":
 					s.Type = DepConflictApplyLoginConfigErrorResponse
 					found = true
@@ -8348,6 +8597,10 @@ func (s *ApplyLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedApplyLoginConfigErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedApplyLoginConfigErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DepConflictApplyLoginConfigErrorResponse:
@@ -36082,6 +36335,22 @@ func (s CancelInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCancelInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCancelInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -36229,6 +36498,9 @@ func (s *CancelInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCancelInvitationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCancelInvitationErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCancelInvitationErrorResponse
 					found = true
@@ -36274,6 +36546,10 @@ func (s *CancelInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCancelInvitationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCancelInvitationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCancelInvitationErrorResponse:
@@ -38818,6 +39094,194 @@ func (s *ClaimNoPersonalTeamDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ClaimOriginNeedsClaim) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ClaimOriginNeedsClaim) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("claim.origin_needs_claim")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfClaimOriginNeedsClaim = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ClaimOriginNeedsClaim from json.
+func (s *ClaimOriginNeedsClaim) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimOriginNeedsClaim to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimOriginNeedsClaim")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfClaimOriginNeedsClaim) {
+					name = jsonFieldsNameOfClaimOriginNeedsClaim[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ClaimOriginNeedsClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimOriginNeedsClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ClaimOriginNeedsClaimDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ClaimOriginNeedsClaimDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ClaimOriginNeedsClaimDetails from json.
+func (s *ClaimOriginNeedsClaimDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimOriginNeedsClaimDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimOriginNeedsClaimDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ClaimOriginNeedsClaimDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimOriginNeedsClaimDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ClaimPersonalTeamNotActive) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -39001,6 +39465,382 @@ func (s ClaimPersonalTeamNotActiveDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ClaimPersonalTeamNotActiveDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ClaimProjectStopped) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ClaimProjectStopped) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfClaimProjectStopped = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ClaimProjectStopped from json.
+func (s *ClaimProjectStopped) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimProjectStopped to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimProjectStopped")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfClaimProjectStopped) {
+					name = jsonFieldsNameOfClaimProjectStopped[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ClaimProjectStopped) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimProjectStopped) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ClaimProjectStoppedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ClaimProjectStoppedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ClaimProjectStoppedDetails from json.
+func (s *ClaimProjectStoppedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimProjectStoppedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimProjectStoppedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ClaimProjectStoppedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimProjectStoppedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ClaimRequired) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ClaimRequired) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("claim.required")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfClaimRequired = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ClaimRequired from json.
+func (s *ClaimRequired) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimRequired to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimRequired")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfClaimRequired) {
+					name = jsonFieldsNameOfClaimRequired[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ClaimRequired) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimRequired) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ClaimRequiredDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ClaimRequiredDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ClaimRequiredDetails from json.
+func (s *ClaimRequiredDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClaimRequiredDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ClaimRequiredDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ClaimRequiredDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClaimRequiredDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -41902,6 +42742,22 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
+	case ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -42144,6 +43000,9 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCompleteUserPasskeyRegistrationErrorResponse
 					found = true
@@ -42224,6 +43083,10 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		}
 	case AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCompleteUserPasskeyRegistrationErrorResponse:
@@ -43851,6 +44714,22 @@ func (s CreateAuthAttemptErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateAuthAttemptErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateAuthAttemptErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
@@ -44123,6 +45002,9 @@ func (s *CreateAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateAuthAttemptErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateAuthAttemptErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateAuthAttemptErrorResponse
 					found = true
@@ -44188,6 +45070,10 @@ func (s *CreateAuthAttemptErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateAuthAttemptErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateAuthAttemptErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedCreateAuthAttemptErrorResponse:
@@ -44785,6 +45671,22 @@ func (s CreateDestinationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateDestinationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateDestinationErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
@@ -45063,6 +45965,9 @@ func (s *CreateDestinationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateDestinationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateDestinationErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateDestinationErrorResponse
 					found = true
@@ -45136,6 +46041,10 @@ func (s *CreateDestinationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateDestinationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateDestinationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedCreateDestinationErrorResponse:
@@ -45594,6 +46503,22 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("authreq.code_not_issued")
 		{
 			s := s.AuthreqCodeNotIssued
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedCreateFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -46091,6 +47016,9 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 				case "authreq.code_not_issued":
 					s.Type = AuthreqCodeNotIssuedCreateFlowErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateFlowErrorResponse
+					found = true
 				case "clientdoc.invalid":
 					s.Type = ClientdocInvalidCreateFlowErrorResponse
 					found = true
@@ -46203,6 +47131,10 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthreqCodeNotIssuedCreateFlowErrorResponse:
 		if err := s.AuthreqCodeNotIssued.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateFlowErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case ClientdocInvalidCreateFlowErrorResponse:
@@ -46835,6 +47767,22 @@ func (s CreateGrantErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateGrantErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateGrantErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -47049,6 +47997,9 @@ func (s *CreateGrantErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateGrantErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateGrantErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateGrantErrorResponse
 					found = true
@@ -47110,6 +48061,10 @@ func (s *CreateGrantErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateGrantErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateGrantErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCreateGrantErrorResponse:
@@ -47682,6 +48637,22 @@ func (s CreateInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
@@ -47976,6 +48947,9 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateInvitationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateInvitationErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateInvitationErrorResponse
 					found = true
@@ -48052,6 +49026,10 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateInvitationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateInvitationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedCreateInvitationErrorResponse:
@@ -50678,6 +51656,70 @@ func (s CreateProjectClaimErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyDecryptFailedCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyEncryptFailedCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.encrypt_failed")
+		{
+			s := s.EncKeyEncryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateProjectClaimErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -50699,6 +51741,22 @@ func (s CreateProjectClaimErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -50806,6 +51864,22 @@ func (s CreateProjectClaimErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyUnknownAlgCreateProjectClaimErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UnavailableCreateProjectClaimErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -50854,11 +51928,26 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 				case "claim_challenge.invalid":
 					s.Type = ClaimChallengeInvalidCreateProjectClaimErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateProjectClaimErrorResponse
+					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedCreateProjectClaimErrorResponse
+					found = true
+				case "enc_key.encrypt_failed":
+					s.Type = EncKeyEncryptFailedCreateProjectClaimErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundCreateProjectClaimErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateProjectClaimErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalCreateProjectClaimErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidCreateProjectClaimErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCreateProjectClaimErrorResponse
@@ -50877,6 +51966,9 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidCreateProjectClaimErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgCreateProjectClaimErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableCreateProjectClaimErrorResponse
@@ -50903,12 +51995,32 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.ClaimChallengeInvalid.Decode(d); err != nil {
 			return err
 		}
+	case ClaimProjectStoppedCreateProjectClaimErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyDecryptFailedCreateProjectClaimErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyEncryptFailedCreateProjectClaimErrorResponse:
+		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundCreateProjectClaimErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidCreateProjectClaimErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
 	case InternalCreateProjectClaimErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidCreateProjectClaimErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedCreateProjectClaimErrorResponse:
@@ -50933,6 +52045,10 @@ func (s *CreateProjectClaimErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidCreateProjectClaimErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgCreateProjectClaimErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableCreateProjectClaimErrorResponse:
@@ -51068,6 +52184,22 @@ func (s CreateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("claim.no_personal_team")
 		{
 			s := s.ClaimNoPersonalTeam
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimOriginNeedsClaimCreateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.origin_needs_claim")
+		{
+			s := s.ClaimOriginNeedsClaim
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -51846,6 +52978,9 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "claim.no_personal_team":
 					s.Type = ClaimNoPersonalTeamCreateProjectErrorResponse
 					found = true
+				case "claim.origin_needs_claim":
+					s.Type = ClaimOriginNeedsClaimCreateProjectErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateProjectErrorResponse
 					found = true
@@ -52021,6 +53156,10 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ClaimNoPersonalTeamCreateProjectErrorResponse:
 		if err := s.ClaimNoPersonalTeam.Decode(d); err != nil {
+			return err
+		}
+	case ClaimOriginNeedsClaimCreateProjectErrorResponse:
+		if err := s.ClaimOriginNeedsClaim.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedCreateProjectErrorResponse:
@@ -53340,6 +54479,22 @@ func (s CreateTeamErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -53535,6 +54690,9 @@ func (s *CreateTeamErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateTeamErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateTeamErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateTeamErrorResponse
 					found = true
@@ -53589,6 +54747,10 @@ func (s *CreateTeamErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateTeamErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateTeamErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCreateTeamErrorResponse:
@@ -53837,6 +54999,22 @@ func (s CreateTeamMembershipErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateTeamMembershipErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateTeamMembershipErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -54019,6 +55197,9 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateTeamMembershipErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateTeamMembershipErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateTeamMembershipErrorResponse
 					found = true
@@ -54074,6 +55255,10 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateTeamMembershipErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateTeamMembershipErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCreateTeamMembershipErrorResponse:
@@ -54682,6 +55867,22 @@ func (s CreateUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -54861,6 +56062,9 @@ func (s *CreateUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateUserErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateUserErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateUserErrorResponse
 					found = true
@@ -54912,6 +56116,10 @@ func (s *CreateUserErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedCreateUserErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateUserErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCreateUserErrorResponse:
@@ -55172,6 +56380,22 @@ func (s CreateUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder) 
 				}
 			}
 		}
+	case ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCreateUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -55341,6 +56565,9 @@ func (s *CreateUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) error
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateUserPasskeyRegistrationErrorResponse
 					found = true
@@ -55397,6 +56624,10 @@ func (s *CreateUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) error
 		}
 	case AuthUnauthorizedCreateUserPasskeyRegistrationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedCreateUserPasskeyRegistrationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCreateUserPasskeyRegistrationErrorResponse:
@@ -56022,6 +57253,22 @@ func (s DeactivateTeamErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedDeactivateTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidDeactivateTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -56198,6 +57445,9 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeactivateTeamErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeactivateTeamErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeactivateTeamErrorResponse
 					found = true
@@ -56245,6 +57495,10 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeactivateTeamErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeactivateTeamErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidDeactivateTeamErrorResponse:
@@ -59114,6 +60368,22 @@ func (s DeleteDestinationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedDeleteDestinationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DstAlreadyExistsDeleteDestinationErrorResponse:
 		e.FieldStart("code")
 		e.Str("dst.already_exists")
@@ -59280,6 +60550,9 @@ func (s *DeleteDestinationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteDestinationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeleteDestinationErrorResponse
+					found = true
 				case "dst.already_exists":
 					s.Type = DstAlreadyExistsDeleteDestinationErrorResponse
 					found = true
@@ -59332,6 +60605,10 @@ func (s *DeleteDestinationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeleteDestinationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeleteDestinationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DstAlreadyExistsDeleteDestinationErrorResponse:
@@ -59447,6 +60724,22 @@ func (s DeleteGrantErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedDeleteGrantErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -59608,6 +60901,9 @@ func (s *DeleteGrantErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteGrantErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeleteGrantErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeleteGrantErrorResponse
 					found = true
@@ -59657,6 +60953,10 @@ func (s *DeleteGrantErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeleteGrantErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeleteGrantErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidDeleteGrantErrorResponse:
@@ -59953,6 +61253,22 @@ func (s DeleteTeamMembershipErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedDeleteTeamMembershipErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidDeleteTeamMembershipErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -60132,6 +61448,9 @@ func (s *DeleteTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteTeamMembershipErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeleteTeamMembershipErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeleteTeamMembershipErrorResponse
 					found = true
@@ -60183,6 +61502,10 @@ func (s *DeleteTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeleteTeamMembershipErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeleteTeamMembershipErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidDeleteTeamMembershipErrorResponse:
@@ -60449,6 +61772,22 @@ func (s DeleteUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedDeleteUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidDeleteUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -60612,6 +61951,9 @@ func (s *DeleteUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteUserErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeleteUserErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeleteUserErrorResponse
 					found = true
@@ -60660,6 +62002,10 @@ func (s *DeleteUserErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeleteUserErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeleteUserErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidDeleteUserErrorResponse:
@@ -60819,6 +62165,22 @@ func (s DeleteVariableErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedDeleteVariableErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -60990,6 +62352,9 @@ func (s *DeleteVariableErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteVariableErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedDeleteVariableErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidDeleteVariableErrorResponse
 					found = true
@@ -61034,6 +62399,10 @@ func (s *DeleteVariableErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedDeleteVariableErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedDeleteVariableErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidDeleteVariableErrorResponse:
@@ -67301,6 +68670,22 @@ func (s EvaluatePolicyErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedEvaluatePolicyErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalEvaluatePolicyErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -67448,6 +68833,9 @@ func (s *EvaluatePolicyErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedEvaluatePolicyErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedEvaluatePolicyErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalEvaluatePolicyErrorResponse
 					found = true
@@ -67493,6 +68881,10 @@ func (s *EvaluatePolicyErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedEvaluatePolicyErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedEvaluatePolicyErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalEvaluatePolicyErrorResponse:
@@ -92958,6 +94350,22 @@ func (s GetApplicationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetApplicationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetApplicationErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -93060,6 +94468,9 @@ func (s *GetApplicationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetApplicationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetApplicationErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetApplicationErrorResponse
 					found = true
@@ -93100,6 +94511,10 @@ func (s *GetApplicationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetApplicationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetApplicationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetApplicationErrorResponse:
@@ -93286,6 +94701,22 @@ func (s GetApplicationRevisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetApplicationRevisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetApplicationRevisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -93388,6 +94819,9 @@ func (s *GetApplicationRevisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetApplicationRevisionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetApplicationRevisionErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetApplicationRevisionErrorResponse
 					found = true
@@ -93428,6 +94862,10 @@ func (s *GetApplicationRevisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetApplicationRevisionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetApplicationRevisionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetApplicationRevisionErrorResponse:
@@ -94492,6 +95930,22 @@ func (s GetBrandingErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetBrandingErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetBrandingErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -94594,6 +96048,9 @@ func (s *GetBrandingErrorResponse) Decode(d *jx.Decoder) error {
 				case "brnd.permission_denied":
 					s.Type = BrndPermissionDeniedGetBrandingErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetBrandingErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetBrandingErrorResponse
 					found = true
@@ -94634,6 +96091,10 @@ func (s *GetBrandingErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case BrndPermissionDeniedGetBrandingErrorResponse:
 		if err := s.BrndPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetBrandingErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetBrandingErrorResponse:
@@ -95240,6 +96701,22 @@ func (s GetDelegationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetDelegationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DlgNotFoundGetDelegationErrorResponse:
 		e.FieldStart("code")
 		e.Str("dlg.not_found")
@@ -95368,6 +96845,9 @@ func (s *GetDelegationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetDelegationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetDelegationErrorResponse
+					found = true
 				case "dlg.not_found":
 					s.Type = DlgNotFoundGetDelegationErrorResponse
 					found = true
@@ -95406,6 +96886,10 @@ func (s *GetDelegationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetDelegationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetDelegationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DlgNotFoundGetDelegationErrorResponse:
@@ -95606,6 +97090,22 @@ func (s GetDestinationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetDestinationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DstAlreadyExistsGetDestinationErrorResponse:
 		e.FieldStart("code")
 		e.Str("dst.already_exists")
@@ -95750,6 +97250,9 @@ func (s *GetDestinationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetDestinationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetDestinationErrorResponse
+					found = true
 				case "dst.already_exists":
 					s.Type = DstAlreadyExistsGetDestinationErrorResponse
 					found = true
@@ -95791,6 +97294,10 @@ func (s *GetDestinationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetDestinationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetDestinationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DstAlreadyExistsGetDestinationErrorResponse:
@@ -95870,6 +97377,22 @@ func (s GetEventErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetEventErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -96025,6 +97548,9 @@ func (s *GetEventErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetEventErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetEventErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidGetEventErrorResponse
 					found = true
@@ -96066,6 +97592,10 @@ func (s *GetEventErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetEventErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetEventErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidGetEventErrorResponse:
@@ -96270,6 +97800,22 @@ func (s GetFlowDefinitionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetFlowDefinitionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowdefNotFoundGetFlowDefinitionErrorResponse:
 		e.FieldStart("code")
 		e.Str("flowdef.not_found")
@@ -96430,6 +97976,9 @@ func (s *GetFlowDefinitionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetFlowDefinitionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetFlowDefinitionErrorResponse
+					found = true
 				case "flowdef.not_found":
 					s.Type = FlowdefNotFoundGetFlowDefinitionErrorResponse
 					found = true
@@ -96474,6 +98023,10 @@ func (s *GetFlowDefinitionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetFlowDefinitionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetFlowDefinitionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case FlowdefNotFoundGetFlowDefinitionErrorResponse:
@@ -97923,6 +99476,22 @@ func (s GetGrantErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetGrantErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case GrantNotFoundGetGrantErrorResponse:
 		e.FieldStart("code")
 		e.Str("grant.not_found")
@@ -98067,6 +99636,9 @@ func (s *GetGrantErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetGrantErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetGrantErrorResponse
+					found = true
 				case "grant.not_found":
 					s.Type = GrantNotFoundGetGrantErrorResponse
 					found = true
@@ -98108,6 +99680,10 @@ func (s *GetGrantErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetGrantErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetGrantErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case GrantNotFoundGetGrantErrorResponse:
@@ -98312,6 +99888,22 @@ func (s GetIdpErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetIdpErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpNotFoundGetIdpErrorResponse:
 		e.FieldStart("code")
 		e.Str("idp.not_found")
@@ -98440,6 +100032,9 @@ func (s *GetIdpErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetIdpErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetIdpErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundGetIdpErrorResponse
 					found = true
@@ -98478,6 +100073,10 @@ func (s *GetIdpErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetIdpErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetIdpErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundGetIdpErrorResponse:
@@ -98640,6 +100239,22 @@ func (s GetIdpRevisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetIdpRevisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpNotFoundGetIdpRevisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("idp.not_found")
@@ -98768,6 +100383,9 @@ func (s *GetIdpRevisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetIdpRevisionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetIdpRevisionErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundGetIdpRevisionErrorResponse
 					found = true
@@ -98806,6 +100424,10 @@ func (s *GetIdpRevisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetIdpRevisionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetIdpRevisionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundGetIdpRevisionErrorResponse:
@@ -99044,6 +100666,22 @@ func (s GetInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -99172,6 +100810,9 @@ func (s *GetInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetInvitationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetInvitationErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetInvitationErrorResponse
 					found = true
@@ -99210,6 +100851,10 @@ func (s *GetInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetInvitationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetInvitationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetInvitationErrorResponse:
@@ -99524,6 +101169,22 @@ func (s GetLoginConfigErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetLoginConfigErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetLoginConfigErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -99668,6 +101329,9 @@ func (s *GetLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetLoginConfigErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetLoginConfigErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetLoginConfigErrorResponse
 					found = true
@@ -99709,6 +101373,10 @@ func (s *GetLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetLoginConfigErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetLoginConfigErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetLoginConfigErrorResponse:
@@ -101089,6 +102757,22 @@ func (s GetOAuthSettingsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetOAuthSettingsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetOAuthSettingsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -101217,6 +102901,9 @@ func (s *GetOAuthSettingsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetOAuthSettingsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetOAuthSettingsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetOAuthSettingsErrorResponse
 					found = true
@@ -101255,6 +102942,10 @@ func (s *GetOAuthSettingsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetOAuthSettingsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetOAuthSettingsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetOAuthSettingsErrorResponse:
@@ -101330,6 +103021,22 @@ func (s GetPolicyErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetPolicyErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -101469,6 +103176,9 @@ func (s *GetPolicyErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetPolicyErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetPolicyErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetPolicyErrorResponse
 					found = true
@@ -101507,6 +103217,10 @@ func (s *GetPolicyErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetPolicyErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetPolicyErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetPolicyErrorResponse:
@@ -101582,6 +103296,22 @@ func (s GetPolicyRevisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetPolicyRevisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -101721,6 +103451,9 @@ func (s *GetPolicyRevisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetPolicyRevisionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetPolicyRevisionErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetPolicyRevisionErrorResponse
 					found = true
@@ -101759,6 +103492,10 @@ func (s *GetPolicyRevisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetPolicyRevisionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetPolicyRevisionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetPolicyRevisionErrorResponse:
@@ -101834,6 +103571,22 @@ func (s GetProjectClaimStatusErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("claim_challenge.not_found")
 		{
 			s := s.ClaimChallengeNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetProjectClaimStatusErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -102005,6 +103758,9 @@ func (s *GetProjectClaimStatusErrorResponse) Decode(d *jx.Decoder) error {
 				case "claim_challenge.not_found":
 					s.Type = ClaimChallengeNotFoundGetProjectClaimStatusErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetProjectClaimStatusErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetProjectClaimStatusErrorResponse
 					found = true
@@ -102049,6 +103805,10 @@ func (s *GetProjectClaimStatusErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ClaimChallengeNotFoundGetProjectClaimStatusErrorResponse:
 		if err := s.ClaimChallengeNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetProjectClaimStatusErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetProjectClaimStatusErrorResponse:
@@ -102584,6 +104344,22 @@ func (s GetProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -102712,6 +104488,9 @@ func (s *GetProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetProjectErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetProjectErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetProjectErrorResponse
 					found = true
@@ -102750,6 +104529,10 @@ func (s *GetProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetProjectErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetProjectErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetProjectErrorResponse:
@@ -103026,6 +104809,22 @@ func (s GetSchemaErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetSchemaErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetSchemaErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -103154,6 +104953,9 @@ func (s *GetSchemaErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetSchemaErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetSchemaErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetSchemaErrorResponse
 					found = true
@@ -103192,6 +104994,10 @@ func (s *GetSchemaErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetSchemaErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetSchemaErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetSchemaErrorResponse:
@@ -103267,6 +105073,22 @@ func (s GetSessionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -103406,6 +105228,9 @@ func (s *GetSessionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetSessionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetSessionErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetSessionErrorResponse
 					found = true
@@ -103444,6 +105269,10 @@ func (s *GetSessionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetSessionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetSessionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetSessionErrorResponse:
@@ -103644,6 +105473,22 @@ func (s GetTeamConnectionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetTeamConnectionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpNotFoundGetTeamConnectionErrorResponse:
 		e.FieldStart("code")
 		e.Str("idp.not_found")
@@ -103820,6 +105665,9 @@ func (s *GetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetTeamConnectionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetTeamConnectionErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundGetTeamConnectionErrorResponse
 					found = true
@@ -103867,6 +105715,10 @@ func (s *GetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetTeamConnectionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetTeamConnectionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundGetTeamConnectionErrorResponse:
@@ -104079,6 +105931,22 @@ func (s GetTeamErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -104207,6 +106075,9 @@ func (s *GetTeamErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetTeamErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetTeamErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetTeamErrorResponse
 					found = true
@@ -104245,6 +106116,10 @@ func (s *GetTeamErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetTeamErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetTeamErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetTeamErrorResponse:
@@ -104358,6 +106233,22 @@ func (s GetTeamTrustedIssuerErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -104545,6 +106436,9 @@ func (s *GetTeamTrustedIssuerErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetTeamTrustedIssuerErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundGetTeamTrustedIssuerErrorResponse
 					found = true
@@ -104592,6 +106486,10 @@ func (s *GetTeamTrustedIssuerErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetTeamTrustedIssuerErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetTeamTrustedIssuerErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundGetTeamTrustedIssuerErrorResponse:
@@ -104842,6 +106740,22 @@ func (s GetUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -104970,6 +106884,9 @@ func (s *GetUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetUserErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetUserErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetUserErrorResponse
 					found = true
@@ -105008,6 +106925,10 @@ func (s *GetUserErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetUserErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetUserErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetUserErrorResponse:
@@ -105121,6 +107042,22 @@ func (s GetUserPasswordStateErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedGetUserPasswordStateErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -105260,6 +107197,9 @@ func (s *GetUserPasswordStateErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetUserPasswordStateErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetUserPasswordStateErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetUserPasswordStateErrorResponse
 					found = true
@@ -105298,6 +107238,10 @@ func (s *GetUserPasswordStateErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetUserPasswordStateErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetUserPasswordStateErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetUserPasswordStateErrorResponse:
@@ -105574,6 +107518,22 @@ func (s GetVariableErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedGetVariableErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalGetVariableErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -105702,6 +107662,9 @@ func (s *GetVariableErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetVariableErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedGetVariableErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalGetVariableErrorResponse
 					found = true
@@ -105740,6 +107703,10 @@ func (s *GetVariableErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedGetVariableErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedGetVariableErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalGetVariableErrorResponse:
@@ -122032,6 +123999,22 @@ func (s ListBrandingErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListBrandingErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListBrandingErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -122134,6 +124117,9 @@ func (s *ListBrandingErrorResponse) Decode(d *jx.Decoder) error {
 				case "brnd.permission_denied":
 					s.Type = BrndPermissionDeniedListBrandingErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListBrandingErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListBrandingErrorResponse
 					found = true
@@ -122174,6 +124160,10 @@ func (s *ListBrandingErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case BrndPermissionDeniedListBrandingErrorResponse:
 		if err := s.BrndPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListBrandingErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListBrandingErrorResponse:
@@ -122413,6 +124403,22 @@ func (s ListDelegationsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListDelegationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DlgInvalidListDelegationsErrorResponse:
 		e.FieldStart("code")
 		e.Str("dlg.invalid")
@@ -122557,6 +124563,9 @@ func (s *ListDelegationsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListDelegationsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListDelegationsErrorResponse
+					found = true
 				case "dlg.invalid":
 					s.Type = DlgInvalidListDelegationsErrorResponse
 					found = true
@@ -122598,6 +124607,10 @@ func (s *ListDelegationsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListDelegationsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListDelegationsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DlgInvalidListDelegationsErrorResponse:
@@ -122764,6 +124777,22 @@ func (s ListDestinationsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListDestinationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DstAlreadyExistsListDestinationsErrorResponse:
 		e.FieldStart("code")
 		e.Str("dst.already_exists")
@@ -122908,6 +124937,9 @@ func (s *ListDestinationsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListDestinationsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListDestinationsErrorResponse
+					found = true
 				case "dst.already_exists":
 					s.Type = DstAlreadyExistsListDestinationsErrorResponse
 					found = true
@@ -122949,6 +124981,10 @@ func (s *ListDestinationsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListDestinationsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListDestinationsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DstAlreadyExistsListDestinationsErrorResponse:
@@ -123200,6 +125236,22 @@ func (s ListEventsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListEventsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidListEventsErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -123344,6 +125396,9 @@ func (s *ListEventsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListEventsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListEventsErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidListEventsErrorResponse
 					found = true
@@ -123385,6 +125440,10 @@ func (s *ListEventsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListEventsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListEventsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidListEventsErrorResponse:
@@ -123674,6 +125733,22 @@ func (s ListFlowDefinitionsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListFlowDefinitionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowdefInvalidListFlowDefinitionsErrorResponse:
 		e.FieldStart("code")
 		e.Str("flowdef.invalid")
@@ -123866,6 +125941,9 @@ func (s *ListFlowDefinitionsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListFlowDefinitionsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListFlowDefinitionsErrorResponse
+					found = true
 				case "flowdef.invalid":
 					s.Type = FlowdefInvalidListFlowDefinitionsErrorResponse
 					found = true
@@ -123916,6 +125994,10 @@ func (s *ListFlowDefinitionsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListFlowDefinitionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListFlowDefinitionsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case FlowdefInvalidListFlowDefinitionsErrorResponse:
@@ -124007,6 +126089,22 @@ func (s ListIdpRevisionsErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedListIdpRevisionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -124146,6 +126244,9 @@ func (s *ListIdpRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListIdpRevisionsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListIdpRevisionsErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundListIdpRevisionsErrorResponse
 					found = true
@@ -124184,6 +126285,10 @@ func (s *ListIdpRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListIdpRevisionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListIdpRevisionsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundListIdpRevisionsErrorResponse:
@@ -124545,6 +126650,22 @@ func (s ListInvitationsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListInvitationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListInvitationsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -124673,6 +126794,9 @@ func (s *ListInvitationsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListInvitationsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListInvitationsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListInvitationsErrorResponse
 					found = true
@@ -124711,6 +126835,10 @@ func (s *ListInvitationsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListInvitationsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListInvitationsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListInvitationsErrorResponse:
@@ -127729,6 +129857,22 @@ func (s ListPoliciesErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListPoliciesErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListPoliciesErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -127857,6 +130001,9 @@ func (s *ListPoliciesErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListPoliciesErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListPoliciesErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListPoliciesErrorResponse
 					found = true
@@ -127895,6 +130042,10 @@ func (s *ListPoliciesErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListPoliciesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListPoliciesErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListPoliciesErrorResponse:
@@ -128104,6 +130255,22 @@ func (s ListPolicyRevisionsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListPolicyRevisionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListPolicyRevisionsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -128232,6 +130399,9 @@ func (s *ListPolicyRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListPolicyRevisionsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListPolicyRevisionsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListPolicyRevisionsErrorResponse
 					found = true
@@ -128270,6 +130440,10 @@ func (s *ListPolicyRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListPolicyRevisionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListPolicyRevisionsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListPolicyRevisionsErrorResponse:
@@ -128517,6 +130691,22 @@ func (s ListProjectMembersErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListProjectMembersErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListProjectMembersErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -128661,6 +130851,9 @@ func (s *ListProjectMembersErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListProjectMembersErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListProjectMembersErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListProjectMembersErrorResponse
 					found = true
@@ -128702,6 +130895,10 @@ func (s *ListProjectMembersErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListProjectMembersErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListProjectMembersErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListProjectMembersErrorResponse:
@@ -129029,6 +131226,22 @@ func (s ListSchemasErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListSchemasErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListSchemasErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -129157,6 +131370,9 @@ func (s *ListSchemasErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListSchemasErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListSchemasErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListSchemasErrorResponse
 					found = true
@@ -129195,6 +131411,10 @@ func (s *ListSchemasErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListSchemasErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListSchemasErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListSchemasErrorResponse:
@@ -129442,6 +131662,22 @@ func (s ListUserIdentityLinksErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListUserIdentityLinksErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListUserIdentityLinksErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -129570,6 +131806,9 @@ func (s *ListUserIdentityLinksErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListUserIdentityLinksErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListUserIdentityLinksErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListUserIdentityLinksErrorResponse
 					found = true
@@ -129608,6 +131847,10 @@ func (s *ListUserIdentityLinksErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListUserIdentityLinksErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListUserIdentityLinksErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListUserIdentityLinksErrorResponse:
@@ -130007,6 +132250,22 @@ func (s ListUserPasskeysErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListUserPasskeysErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListUserPasskeysErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -130135,6 +132394,9 @@ func (s *ListUserPasskeysErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListUserPasskeysErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListUserPasskeysErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListUserPasskeysErrorResponse
 					found = true
@@ -130173,6 +132435,10 @@ func (s *ListUserPasskeysErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListUserPasskeysErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListUserPasskeysErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListUserPasskeysErrorResponse:
@@ -130702,6 +132968,22 @@ func (s ListUserTeamsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListUserTeamsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListUserTeamsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -130830,6 +133112,9 @@ func (s *ListUserTeamsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListUserTeamsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListUserTeamsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListUserTeamsErrorResponse
 					found = true
@@ -130868,6 +133153,10 @@ func (s *ListUserTeamsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListUserTeamsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListUserTeamsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListUserTeamsErrorResponse:
@@ -131229,6 +133518,22 @@ func (s ListVariablesErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedListVariablesErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalListVariablesErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -131357,6 +133662,9 @@ func (s *ListVariablesErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListVariablesErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedListVariablesErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalListVariablesErrorResponse
 					found = true
@@ -131395,6 +133703,10 @@ func (s *ListVariablesErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedListVariablesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedListVariablesErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalListVariablesErrorResponse:
@@ -136956,6 +139268,40 @@ func (s *OptClaimNoPersonalTeamDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ClaimOriginNeedsClaimDetails as json.
+func (o OptClaimOriginNeedsClaimDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ClaimOriginNeedsClaimDetails from json.
+func (o *OptClaimOriginNeedsClaimDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptClaimOriginNeedsClaimDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ClaimOriginNeedsClaimDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptClaimOriginNeedsClaimDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptClaimOriginNeedsClaimDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ClaimPersonalTeamNotActiveDetails as json.
 func (o OptClaimPersonalTeamNotActiveDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -136986,6 +139332,74 @@ func (s OptClaimPersonalTeamNotActiveDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptClaimPersonalTeamNotActiveDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ClaimProjectStoppedDetails as json.
+func (o OptClaimProjectStoppedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ClaimProjectStoppedDetails from json.
+func (o *OptClaimProjectStoppedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptClaimProjectStoppedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ClaimProjectStoppedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptClaimProjectStoppedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptClaimProjectStoppedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ClaimRequiredDetails as json.
+func (o OptClaimRequiredDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ClaimRequiredDetails from json.
+func (o *OptClaimRequiredDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptClaimRequiredDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ClaimRequiredDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptClaimRequiredDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptClaimRequiredDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -148269,6 +150683,39 @@ func (s OptProjectDeletedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptProjectDeletedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProjectDeletedPayloadReason as json.
+func (o OptProjectDeletedPayloadReason) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ProjectDeletedPayloadReason from json.
+func (o *OptProjectDeletedPayloadReason) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProjectDeletedPayloadReason to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProjectDeletedPayloadReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProjectDeletedPayloadReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -165028,6 +167475,176 @@ func (s *ProjPreviewNotLiveDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ProjectClaim) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjectClaim) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		if s.WindowEndsAt.Set {
+			e.FieldStart("window_ends_at")
+			s.WindowEndsAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.DeletesAt.Set {
+			e.FieldStart("deletes_at")
+			s.DeletesAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjectClaim = [3]string{
+	0: "status",
+	1: "window_ends_at",
+	2: "deletes_at",
+}
+
+// Decode decodes ProjectClaim from json.
+func (s *ProjectClaim) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjectClaim to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "status":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "window_ends_at":
+			if err := func() error {
+				s.WindowEndsAt.Reset()
+				if err := s.WindowEndsAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"window_ends_at\"")
+			}
+		case "deletes_at":
+			if err := func() error {
+				s.DeletesAt.Reset()
+				if err := s.DeletesAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deletes_at\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjectClaim")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProjectClaim) {
+					name = jsonFieldsNameOfProjectClaim[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjectClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjectClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProjectClaimStatus as json.
+func (s ProjectClaimStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProjectClaimStatus from json.
+func (s *ProjectClaimStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjectClaimStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProjectClaimStatus(v) {
+	case ProjectClaimStatusUnclaimed:
+		*s = ProjectClaimStatusUnclaimed
+	case ProjectClaimStatusClaimed:
+		*s = ProjectClaimStatusClaimed
+	case ProjectClaimStatusStopped:
+		*s = ProjectClaimStatusStopped
+	default:
+		*s = ProjectClaimStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjectClaimStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjectClaimStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ProjectCreatedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -166274,6 +168891,107 @@ func (s *ProjectDeletedEventDelegationType) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ProjectDeletedPayload) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjectDeletedPayload) encodeFields(e *jx.Encoder) {
+	{
+		if s.Reason.Set {
+			e.FieldStart("reason")
+			s.Reason.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjectDeletedPayload = [1]string{
+	0: "reason",
+}
+
+// Decode decodes ProjectDeletedPayload from json.
+func (s *ProjectDeletedPayload) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjectDeletedPayload to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "reason":
+			if err := func() error {
+				s.Reason.Reset()
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjectDeletedPayload")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjectDeletedPayload) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjectDeletedPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProjectDeletedPayloadReason as json.
+func (s ProjectDeletedPayloadReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProjectDeletedPayloadReason from json.
+func (s *ProjectDeletedPayloadReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjectDeletedPayloadReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProjectDeletedPayloadReason(v) {
+	case ProjectDeletedPayloadReasonClaimWindowLapsed:
+		*s = ProjectDeletedPayloadReasonClaimWindowLapsed
+	default:
+		*s = ProjectDeletedPayloadReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjectDeletedPayloadReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjectDeletedPayloadReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ProjectDetailResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -166313,19 +169031,24 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		e.FieldStart("claim")
+		s.Claim.Encode(e)
+	}
+	{
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [7]string{
+var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
-	6: "owning_team_id",
+	6: "claim",
+	7: "owning_team_id",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -166413,8 +169136,18 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
 			}
-		case "owning_team_id":
+		case "claim":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Claim.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim\"")
+			}
+		case "owning_team_id":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.OwningTeamID.Decode(d); err != nil {
 					return err
@@ -166433,7 +169166,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01011111,
+		0b11011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -167300,12 +170033,19 @@ func (s *ProjectPayload) encodeFields(e *jx.Encoder) {
 			s.PasswordHashAlgorithm.Encode(e)
 		}
 	}
+	{
+		if s.OwningTeamID.Set {
+			e.FieldStart("owning_team_id")
+			s.OwningTeamID.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectPayload = [3]string{
+var jsonFieldsNameOfProjectPayload = [4]string{
 	0: "name",
 	1: "origins",
 	2: "password_hash_algorithm",
+	3: "owning_team_id",
 }
 
 // Decode decodes ProjectPayload from json.
@@ -167352,6 +170092,16 @@ func (s *ProjectPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash_algorithm\"")
+			}
+		case "owning_team_id":
+			if err := func() error {
+				s.OwningTeamID.Reset()
+				if err := s.OwningTeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owning_team_id\"")
 			}
 		default:
 			return d.Skip()
@@ -168437,6 +171187,22 @@ func (s QueryApplicationsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryApplicationsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalQueryApplicationsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -168542,6 +171308,9 @@ func (s *QueryApplicationsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryApplicationsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryApplicationsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalQueryApplicationsErrorResponse
 					found = true
@@ -168586,6 +171355,10 @@ func (s *QueryApplicationsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQueryApplicationsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryApplicationsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalQueryApplicationsErrorResponse:
@@ -169674,6 +172447,22 @@ func (s QueryGrantsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryGrantsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case GrantInvalidQueryGrantsErrorResponse:
 		e.FieldStart("code")
 		e.Str("grant.invalid")
@@ -169837,6 +172626,9 @@ func (s *QueryGrantsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryGrantsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryGrantsErrorResponse
+					found = true
 				case "grant.invalid":
 					s.Type = GrantInvalidQueryGrantsErrorResponse
 					found = true
@@ -169885,6 +172677,10 @@ func (s *QueryGrantsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQueryGrantsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryGrantsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case GrantInvalidQueryGrantsErrorResponse:
@@ -170621,6 +173417,22 @@ func (s QueryIdpsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryIdpsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpNotFoundQueryIdpsErrorResponse:
 		e.FieldStart("code")
 		e.Str("idp.not_found")
@@ -170752,6 +173564,9 @@ func (s *QueryIdpsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryIdpsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryIdpsErrorResponse
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundQueryIdpsErrorResponse
 					found = true
@@ -170794,6 +173609,10 @@ func (s *QueryIdpsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQueryIdpsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryIdpsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case IdpNotFoundQueryIdpsErrorResponse:
@@ -171500,6 +174319,22 @@ func (s QueryProjectsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryProjectsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalQueryProjectsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -171641,6 +174476,9 @@ func (s *QueryProjectsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryProjectsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryProjectsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalQueryProjectsErrorResponse
 					found = true
@@ -171678,6 +174516,10 @@ func (s *QueryProjectsErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthUnauthorizedQueryProjectsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryProjectsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalQueryProjectsErrorResponse:
@@ -172404,6 +175246,22 @@ func (s QuerySessionsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQuerySessionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalQuerySessionsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -172548,6 +175406,9 @@ func (s *QuerySessionsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQuerySessionsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQuerySessionsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalQuerySessionsErrorResponse
 					found = true
@@ -172589,6 +175450,10 @@ func (s *QuerySessionsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQuerySessionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQuerySessionsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalQuerySessionsErrorResponse:
@@ -173293,6 +176158,22 @@ func (s QueryTeamsErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryTeamsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalQueryTeamsErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -173440,6 +176321,9 @@ func (s *QueryTeamsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryTeamsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryTeamsErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalQueryTeamsErrorResponse
 					found = true
@@ -173485,6 +176369,10 @@ func (s *QueryTeamsErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQueryTeamsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryTeamsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalQueryTeamsErrorResponse:
@@ -174265,6 +177153,22 @@ func (s QueryUsersErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedQueryUsersErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalQueryUsersErrorResponse:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -174396,6 +177300,9 @@ func (s *QueryUsersErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQueryUsersErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedQueryUsersErrorResponse
+					found = true
 				case "internal":
 					s.Type = InternalQueryUsersErrorResponse
 					found = true
@@ -174438,6 +177345,10 @@ func (s *QueryUsersErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedQueryUsersErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedQueryUsersErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case InternalQueryUsersErrorResponse:
@@ -179432,6 +182343,22 @@ func (s RemoveProjectOriginErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedRemoveProjectOriginErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepConflictRemoveProjectOriginErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.conflict")
@@ -179806,6 +182733,9 @@ func (s *RemoveProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRemoveProjectOriginErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedRemoveProjectOriginErrorResponse
+					found = true
 				case "dep.conflict":
 					s.Type = DepConflictRemoveProjectOriginErrorResponse
 					found = true
@@ -179897,6 +182827,10 @@ func (s *RemoveProjectOriginErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedRemoveProjectOriginErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedRemoveProjectOriginErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DepConflictRemoveProjectOriginErrorResponse:
@@ -182826,6 +185760,22 @@ func (s RevokeDelegationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedRevokeDelegationErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DlgNotFoundRevokeDelegationErrorResponse:
 		e.FieldStart("code")
 		e.Str("dlg.not_found")
@@ -182973,6 +185923,9 @@ func (s *RevokeDelegationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeDelegationErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedRevokeDelegationErrorResponse
+					found = true
 				case "dlg.not_found":
 					s.Type = DlgNotFoundRevokeDelegationErrorResponse
 					found = true
@@ -183018,6 +185971,10 @@ func (s *RevokeDelegationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedRevokeDelegationErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedRevokeDelegationErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DlgNotFoundRevokeDelegationErrorResponse:
@@ -184459,6 +187416,22 @@ func (s RevokeSessionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedRevokeSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidRevokeSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -184603,6 +187576,9 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeSessionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedRevokeSessionErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidRevokeSessionErrorResponse
 					found = true
@@ -184644,6 +187620,10 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedRevokeSessionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedRevokeSessionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidRevokeSessionErrorResponse:
@@ -184783,6 +187763,22 @@ func (s RevokeUserConsentsErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -184951,6 +187947,9 @@ func (s *RevokeUserConsentsErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeUserConsentsErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedRevokeUserConsentsErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidRevokeUserConsentsErrorResponse
 					found = true
@@ -184991,6 +187990,10 @@ func (s *RevokeUserConsentsErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthUnauthorizedRevokeUserConsentsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedRevokeUserConsentsErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidRevokeUserConsentsErrorResponse:
@@ -185409,6 +188412,22 @@ func (s RotateApplicationClientSecretErrorResponse) encodeFields(e *jx.Encoder) 
 				}
 			}
 		}
+	case ClaimProjectStoppedRotateApplicationClientSecretErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidRotateApplicationClientSecretErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -185539,6 +188558,9 @@ func (s *RotateApplicationClientSecretErrorResponse) Decode(d *jx.Decoder) error
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRotateApplicationClientSecretErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedRotateApplicationClientSecretErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidRotateApplicationClientSecretErrorResponse
 					found = true
@@ -185598,6 +188620,10 @@ func (s *RotateApplicationClientSecretErrorResponse) Decode(d *jx.Decoder) error
 		}
 	case AuthUnauthorizedRotateApplicationClientSecretErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedRotateApplicationClientSecretErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidRotateApplicationClientSecretErrorResponse:
@@ -189292,6 +192318,22 @@ func (s SearchErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedSearchErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowdefInvalidSearchErrorResponse:
 		e.FieldStart("code")
 		e.Str("flowdef.invalid")
@@ -189503,6 +192545,9 @@ func (s *SearchErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSearchErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSearchErrorResponse
+					found = true
 				case "flowdef.invalid":
 					s.Type = FlowdefInvalidSearchErrorResponse
 					found = true
@@ -189560,6 +192605,10 @@ func (s *SearchErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedSearchErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSearchErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case FlowdefInvalidSearchErrorResponse:
@@ -194978,6 +198027,22 @@ func (s SetTeamConnectionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedSetTeamConnectionErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedSetTeamConnectionErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
@@ -195416,6 +198481,9 @@ func (s *SetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetTeamConnectionErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSetTeamConnectionErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedSetTeamConnectionErrorResponse
 					found = true
@@ -195519,6 +198587,10 @@ func (s *SetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedSetTeamConnectionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSetTeamConnectionErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedSetTeamConnectionErrorResponse:
@@ -196335,6 +199407,22 @@ func (s SetTeamTrustedIssuerErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidSetTeamTrustedIssuerErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -196565,6 +199653,9 @@ func (s *SetTeamTrustedIssuerErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetTeamTrustedIssuerErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidSetTeamTrustedIssuerErrorResponse
 					found = true
@@ -196629,6 +199720,10 @@ func (s *SetTeamTrustedIssuerErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedSetTeamTrustedIssuerErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSetTeamTrustedIssuerErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidSetTeamTrustedIssuerErrorResponse:
@@ -197021,6 +200116,22 @@ func (s SetUserPasswordErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedSetUserPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidSetUserPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -197376,6 +200487,9 @@ func (s *SetUserPasswordErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetUserPasswordErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSetUserPasswordErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidSetUserPasswordErrorResponse
 					found = true
@@ -197460,6 +200574,10 @@ func (s *SetUserPasswordErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedSetUserPasswordErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSetUserPasswordErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidSetUserPasswordErrorResponse:
@@ -197763,6 +200881,22 @@ func (s SetVariablesErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("auth.unauthorized")
 		{
 			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimProjectStoppedSetVariablesErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -198078,6 +201212,9 @@ func (s *SetVariablesErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetVariablesErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSetVariablesErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedSetVariablesErrorResponse
 					found = true
@@ -198149,6 +201286,10 @@ func (s *SetVariablesErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedSetVariablesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSetVariablesErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyDecryptFailedSetVariablesErrorResponse:
@@ -199159,6 +202300,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ClientdocInvalidSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("clientdoc.invalid")
@@ -199919,6 +203076,9 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "authreq.code_not_issued":
 					s.Type = AuthreqCodeNotIssuedSubmitFlowStepErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedSubmitFlowStepErrorResponse
+					found = true
 				case "clientdoc.invalid":
 					s.Type = ClientdocInvalidSubmitFlowStepErrorResponse
 					found = true
@@ -200103,6 +203263,10 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthreqCodeNotIssuedSubmitFlowStepErrorResponse:
 		if err := s.AuthreqCodeNotIssued.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedSubmitFlowStepErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case ClientdocInvalidSubmitFlowStepErrorResponse:
@@ -210284,6 +213448,22 @@ func (s UndoLoginConfigErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedUndoLoginConfigErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepConflictUndoLoginConfigErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.conflict")
@@ -210607,6 +213787,9 @@ func (s *UndoLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUndoLoginConfigErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedUndoLoginConfigErrorResponse
+					found = true
 				case "dep.conflict":
 					s.Type = DepConflictUndoLoginConfigErrorResponse
 					found = true
@@ -210685,6 +213868,10 @@ func (s *UndoLoginConfigErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedUndoLoginConfigErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedUndoLoginConfigErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case DepConflictUndoLoginConfigErrorResponse:
@@ -211455,6 +214642,22 @@ func (s UpdateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedUpdateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidUpdateProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -211650,6 +214853,9 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUpdateProjectErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedUpdateProjectErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateProjectErrorResponse
 					found = true
@@ -211704,6 +214910,10 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedUpdateProjectErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedUpdateProjectErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidUpdateProjectErrorResponse:
@@ -211974,6 +215184,22 @@ func (s UpdateTeamErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedUpdateTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidUpdateTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -212169,6 +215395,9 @@ func (s *UpdateTeamErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUpdateTeamErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedUpdateTeamErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateTeamErrorResponse
 					found = true
@@ -212223,6 +215452,10 @@ func (s *UpdateTeamErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedUpdateTeamErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedUpdateTeamErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidUpdateTeamErrorResponse:
@@ -212594,6 +215827,22 @@ func (s UpdateUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedUpdateUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidUpdateUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -212789,6 +216038,9 @@ func (s *UpdateUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUpdateUserErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedUpdateUserErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateUserErrorResponse
 					found = true
@@ -212843,6 +216095,10 @@ func (s *UpdateUserErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedUpdateUserErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedUpdateUserErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidUpdateUserErrorResponse:
