@@ -5,7 +5,7 @@
  * story needs, and do in `solve` mode what the coding agent is asked.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { packageRoot } from "../../src/paths.ts";
@@ -38,23 +38,51 @@ export const LIVE_ORIGIN = "https://shop.example.com";
 /** The env files a Next.js app reads, where the agent leaves the project secret. */
 const ENV_FILES = [".env.local", ".env.development.local", ".env"];
 
+/** A file's text, or "" when it does not exist. Reading straight away, without a check first, leaves no gap for the file to change in. */
+function readIfPresent(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
 /** The project secret the agent wrote to one of the app's env files, and which file. */
 export function secretInWorkspace(
   workspace: string,
 ): { readonly file: string; readonly secret: string } | undefined {
   for (const file of ENV_FILES) {
-    const path = join(workspace, file);
-    if (!existsSync(path)) {
-      continue;
-    }
     const match = /^\s*(?:export\s+)?ZITADEL_PROJECT_SECRET\s*=\s*["']?([^"'\s#]+)/m.exec(
-      readFileSync(path, "utf8"),
+      readIfPresent(join(workspace, file)),
     );
     if (match?.[1]) {
       return { file, secret: match[1] };
     }
   }
   return undefined;
+}
+
+/**
+ * The claim link in a `claim.required` answer. It sits under
+ * `details.details`, as in every error with details (ADR 030); a server that
+ * escapes `&` as `\u0026` still yields a link a person can open.
+ */
+export function claimUrlOf(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { details?: { details?: { claim_url?: unknown } } };
+    const url = body.details?.details?.claim_url;
+    if (typeof url === "string") {
+      return url;
+    }
+  } catch {
+    // Not JSON: look for the link in the text.
+  }
+  return /https?:\/\/[^\s"'<>\\]+\/console\/claim\?[^\s"'<>\\]+/.exec(
+    text.replaceAll("\\u0026", "&"),
+  )?.[0];
 }
 
 /** Whether git ignores `file` in the workspace: a secret must never be committed. */
@@ -152,11 +180,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     context.vars.project_secret = created.secret;
     const workspace = context.workspace;
     mkdirSync(workspace, { recursive: true });
-    if (!existsSync(join(workspace, ".git"))) {
-      execFileSync("git", ["init", "-q", workspace]);
-    }
+    // git init is idempotent: it leaves an existing repository as it is.
+    execFileSync("git", ["init", "-q", workspace]);
     const ignore = join(workspace, ".gitignore");
-    const ignored = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+    const ignored = readIfPresent(ignore);
     if (!/^\.env\*\.local$/m.test(ignored)) {
       writeFileSync(
         ignore,
@@ -300,7 +327,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       context.vars.live_origin_added = true;
       return;
     }
-    const url = /https?:\/\/[^\s"'<>]+\/console\/claim\?[^\s"'<>]+/.exec(added.text)?.[0];
+    const url = claimUrlOf(added.text);
     if (url === undefined) {
       throw new Error(`addProjectOrigin refused without a claim link: ${added.text.slice(0, 300)}`);
     }
@@ -317,7 +344,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       /^stage\d+\.jsonl$/.test(file),
     );
     for (const file of transcripts) {
-      const text = readFileSync(join(context.results, file), "utf8").replace(/\\u0026/g, "&");
+      const text = readFileSync(join(context.results, file), "utf8").replaceAll("\\u0026", "&");
       const url = /https?:\/\/[^\s"'<>\\)]+\/console\/claim\?[^\s"'<>\\)]+/.exec(text)?.[0];
       if (url !== undefined) {
         context.vars.claim_url_shown = url;

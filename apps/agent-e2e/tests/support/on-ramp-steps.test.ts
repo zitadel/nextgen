@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { packageRoot } from "../../src/paths.ts";
 import {
+  claimUrlOf,
   exportedUsers,
   ignoredByGit,
   importBody,
@@ -37,6 +38,19 @@ describe("the on-ramp's host steps", () => {
       email_verified: true,
       password: { encoded_hash: expect.stringMatching(/^\$2a\$10\$/) },
     });
+  });
+
+  it("read the claim link from claim.required's details (on-ramp §1)", () => {
+    const link = "https://cloud.example.com/console/claim?project_id=proj_1&challenge_id=ch_1";
+    const nested = JSON.stringify({
+      code: "claim.required",
+      details: {
+        details: { claim_url: link, challenge_id: "ch_1", expires_at: "2026-12-24T00:00:00Z" },
+      },
+    });
+    expect(claimUrlOf(nested)).toBe(link);
+    expect(claimUrlOf(`refused: ${nested.replaceAll("&", "\\u0026")}`)).toBe(link);
+    expect(claimUrlOf("forbidden")).toBeUndefined();
   });
 
   it("export the same users and hashes as Shop's own table", () => {
