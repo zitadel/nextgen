@@ -243,12 +243,12 @@ func (s *agentTokenService) Exchange(ctx context.Context, input TokenExchangeInp
 // the API does not define, is refused: an exchange never widens.
 func exchangedScopes(held string, defined, requested []string) ([]string, error) {
 	holds := map[string]bool{}
-	for _, scope := range strings.Fields(held) {
+	for scope := range strings.FieldsSeq(held) {
 		holds[scope] = true
 	}
 	granted := []string{}
 	if len(requested) == 0 {
-		for _, scope := range strings.Fields(held) {
+		for scope := range strings.FieldsSeq(held) {
 			if slices.Contains(defined, scope) && !slices.Contains(granted, scope) {
 				granted = append(granted, scope)
 			}
