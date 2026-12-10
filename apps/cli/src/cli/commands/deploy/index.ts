@@ -57,7 +57,7 @@ const MESSAGE = {
 
 /**
  * What a deploy with no primary origin to land on tells the developer, naming
- * the step that gives the project one. A project `zitadel setup` 0.1.0 created
+ * the step that gives the project one. A project the `setup` command of CLI 0.1.0 created
  * holds its issuer as a preview origin, which `origin add --kind primary`
  * refuses as a conflict: `doctor --fix` makes it primary for the project
  * `.zitadel/secret` records, the one doctor repairs, and any other project

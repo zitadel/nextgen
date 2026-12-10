@@ -946,14 +946,16 @@ describe("readSchemaTarget", () => {
       expect(error).toMatchObject({ code: "E_NOT_FOUND" });
     });
 
-    it("suggests setting the Project up", async ({ dir }) => {
+    it("suggests creating the Project", async ({ dir }) => {
       const cwd = await makeProject(dir);
 
       const error = await rejectionOf(() => {
         return target(cwd);
       });
 
-      expect(error).toMatchObject({ nextCommands: [{ id: "setup" }] });
+      expect(error).toMatchObject({
+        nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
+      });
     });
   });
 

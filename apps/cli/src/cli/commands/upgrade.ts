@@ -1,12 +1,9 @@
-import { join } from "node:path";
 import { execa } from "execa";
 
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { painted } from "@/lib/oclif/rendering";
-import { File } from "@/lib/folder";
-import { Skills } from "@/lib/skills";
 import { style } from "@/lib/ui";
 import { Spelling, type SuggestedCommand, suggestedCommandOf } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
@@ -216,12 +213,6 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     }
     if (refresh === "issues") {
       commands.push(atTarget({ id: "doctor" }));
-    }
-    if (
-      result.installed &&
-      (await File.of(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
-    ) {
-      commands.push(atTarget({ id: "skills:add" }));
     }
 
     const actions = this.actions(plan);

@@ -254,8 +254,8 @@ export class Origins {
    * origin and has no primary one.
    *
    * @remarks
-   * That is how `zitadel setup` 0.1.0 registered the app's own URL; setup now
-   * registers it as primary. A deploy lands only on primary origins, so such a
+   * That is how the `setup` command of CLI 0.1.0 registered the app's own URL;
+   * `project create` registers it as primary. A deploy lands only on primary origins, so such a
    * project has nowhere to deploy, and adding the issuer as primary is refused
    * because the pattern is already stored with another kind: it has to be
    * removed and added back as primary.

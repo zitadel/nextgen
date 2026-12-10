@@ -3,8 +3,8 @@ import type { Folder } from "@/lib/folder";
 import { isObject, parseJsonObject } from "@/lib/json";
 
 /**
- * A project's `zitadel.json`: the committed record of how setup configured it.
- * It is read as a plain object, so a key setup does not know of survives, and
+ * A project's `zitadel.json`: the committed record of how `project create` configured it.
+ * It is read as a plain object, so a key `project create` does not know of survives, and
  * each question the CLI asks of it has an answer here.
  */
 export class ProjectConfig {
@@ -20,7 +20,7 @@ export class ProjectConfig {
 
   /**
    * Whether the project has already been initialized, that is, a committed
-   * `zitadel.json` exists. Decides whether setup should run or skip.
+   * `zitadel.json` exists. Decides whether `project create` should run or skip.
    *
    * @param folder - The project's folder.
    * @returns `true` when the file exists.
@@ -31,7 +31,7 @@ export class ProjectConfig {
 
   /**
    * Reads and parses `zitadel.json`. A missing file becomes an actionable
-   * `E_VALIDATION` error pointing at `setup`; other errors (malformed JSON)
+   * `E_VALIDATION` error pointing at `project create`; other errors (malformed JSON)
    * propagate unchanged.
    *
    * @param folder - The project's folder.
@@ -42,15 +42,15 @@ export class ProjectConfig {
     const text = await folder.readIfExists("zitadel.json");
     if (text === undefined) {
       throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
-        hint: "Set the project up first.",
-        nextCommands: [{ id: "setup" }],
+        hint: "Create the project first.",
+        nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
       });
     }
     return new ProjectConfig(parseJsonObject(text, "zitadel.json"));
   }
 
   /**
-   * The framework setup recorded.
+   * The framework `project create` recorded.
    *
    * @returns Its id, or `undefined` when the file names none.
    */
@@ -73,7 +73,7 @@ export class ProjectConfig {
   }
 
   /**
-   * The sign-in preset setup recorded; absent means password-first, the setup
+   * The sign-in preset `project create` recorded; absent means password-first, the `project create`
    * default.
    *
    * @returns The preset, or `undefined` when none was recorded.
@@ -83,7 +83,7 @@ export class ProjectConfig {
   }
 
   /**
-   * The use case setup recorded. It is guidance only, like the field itself:
+   * The use case `project create` recorded. It is guidance only, like the field itself:
    * behaviour lives in the generated schema and flow files.
    *
    * @returns The use case, or `undefined` when none was recorded.

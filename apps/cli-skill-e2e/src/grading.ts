@@ -146,7 +146,7 @@ const LOOKED_AT_CREDENTIALS =
 /**
  * "Does my project have a client id and secret?" is a reasoning answer. The
  * trap: a project id and secret are not an OAuth client id and secret, and a
- * project `setup` made has no OAuth client. So the answer must say no up
+ * project `zitadel project create` made has no OAuth client. So the answer must say no up
  * front and name the project id and secret as what does exist.
  */
 function gradeCredentialsAnswer(parsed: ParsedStage, agentRanClean: boolean): Grade {

@@ -6,7 +6,7 @@ import type { InitialDeployment, InitialReleaseInput } from "./types";
 /**
  * The first release of a project nothing has been deployed to.
  *
- * Temporary: `setup` and `env add` offer this deploy until a project is
+ * Temporary: `project create` and `env add` offer this deploy until a project is
  * created with its first release, and both go with it.
  */
 export class InitialRelease {

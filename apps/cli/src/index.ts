@@ -20,9 +20,7 @@ import DeploymentGet from "./cli/commands/deployment/get";
 import DeploymentList from "./cli/commands/deployment/list";
 import DeploymentRollback from "./cli/commands/deployment/rollback";
 import Doctor from "./cli/commands/doctor/index";
-import Eject from "./cli/commands/eject";
 import Env from "./cli/commands/env/index";
-import EnvAdd from "./cli/commands/env/add";
 import EnvList from "./cli/commands/env/list";
 import InvitationCancel from "./cli/commands/invitation/cancel";
 import InvitationCreate from "./cli/commands/invitation/create";
@@ -48,14 +46,11 @@ import Reset from "./cli/commands/server/reset";
 import { RESOURCE_COMMANDS, type ResourceTable } from "./cli/commands/resources";
 import ResourcesList from "./cli/commands/resources-list";
 import SettingsOauthEnable from "./cli/commands/settings/oauth/enable";
-import Setup from "./cli/commands/setup/index";
-import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
 import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
 import TeamMemberAdd from "./cli/commands/team/member/add";
 import TeamMemberRm from "./cli/commands/team/member/rm";
-import TestsAdd from "./cli/commands/tests/add";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
@@ -83,7 +78,6 @@ export const WORKFLOW_COMMANDS = {
   console: Console,
   deploy: Deploy,
   doctor: Doctor,
-  eject: Eject,
   env: Env,
   login: Login,
   logout: Logout,
@@ -92,7 +86,6 @@ export const WORKFLOW_COMMANDS = {
   pull: Pull,
   reset: Reset,
   resources: ResourcesList,
-  setup: Setup,
   start: Start,
   status: Status,
   stop: Stop,
@@ -110,7 +103,6 @@ export const WORKFLOW_COMMANDS = {
   "deployment:get": DeploymentGet,
   "deployment:list": DeploymentList,
   "deployment:rollback": DeploymentRollback,
-  "env:add": EnvAdd,
   "env:list": EnvList,
   "invitation:cancel": InvitationCancel,
   "invitation:create": InvitationCreate,
@@ -129,10 +121,8 @@ export const WORKFLOW_COMMANDS = {
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
-  "skills:add": SkillsAdd,
   "team:member:add": TeamMemberAdd,
   "team:member:rm": TeamMemberRm,
-  "tests:add": TestsAdd,
   "variable:set": VariableSet,
   "variable:get": VariableGet,
   "variable:list": VariableList,
@@ -148,8 +138,6 @@ export const NO_PLURAL: Readonly<Record<string, string>> = {
   api: "names the API, which is one thing, and calls an operation of it",
   branding: "a mass noun: a project has branding, not brandings",
   settings: "named in the plural already",
-  skills: "named in the plural already",
-  tests: "named in the plural already",
 };
 
 /**

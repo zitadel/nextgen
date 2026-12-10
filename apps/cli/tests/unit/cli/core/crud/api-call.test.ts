@@ -8,7 +8,7 @@ import { it } from "@tests/fixtures";
 import { rejectionOf, thrownBy } from "@tests/helpers/thrown-value";
 
 /** What a refusal suggests: the run again. */
-const RETRY = { id: "setup" } as const;
+const RETRY = { id: "status" } as const;
 
 const resolveTarget = (ref: string, method?: string) => Operation.named(ref, method);
 
@@ -272,7 +272,7 @@ describe("ApiCall.readInput", () => {
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       hint: "Pipe a body in and pass --file -, or pass --file <path>.",
-      nextCommands: [{ id: "setup" }],
+      nextCommands: [{ id: "status" }],
     });
   });
 });

@@ -5,7 +5,6 @@ import { promisify } from "node:util";
 
 import { describe, expect } from "vitest";
 
-import { mcpClientOps } from "@/lib/orca/patchers/rule/mcp-client";
 import {
   MCP_HEADERS_HELPER,
   mcpEndpointOf,
@@ -44,12 +43,6 @@ describe("mcpEndpointOf", () => {
 
   it.each(["mock", "file:///tmp/server"])("finds no endpoint on %s", (server) => {
     expect(mcpEndpointOf(server)).toBeUndefined();
-  });
-});
-
-describe("mcpClientOps", () => {
-  it("configures nothing for a server without an endpoint", () => {
-    expect(mcpClientOps("mock")).toEqual([]);
   });
 });
 
