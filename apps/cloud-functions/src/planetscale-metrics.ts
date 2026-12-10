@@ -1,15 +1,14 @@
 /**
- * PlanetScale's database metrics in Sentry: a Vercel Cron, once a minute
+ * PlanetScale's database metrics over OTLP: a Vercel Cron, once a minute
  * (`app/cloud/cron/planetscale-metrics`), asks PlanetScale's service
  * discovery for every branch's Prometheus endpoint, scrapes each one, and
- * sends the series {@link SELECTED} names to Sentry Metrics as one envelope
- * per branch.
+ * sends the series {@link SELECTED} names as OTLP metrics
+ * (`src/otlp-metrics.ts`), to the endpoint `PLANETSCALE_METRICS_OTLP_ENDPOINT`
+ * names: Axiom's metrics dataset for the hosted cloud.
  *
- * PlanetScale serves Prometheus, which Sentry does not read, and Sentry takes
- * no OTLP metrics, so this job stands where a Prometheus server would. Gauges
- * go as they are. Counters go as what they grew by since the last scrape,
- * which the runtime cache keeps per branch: the first scrape of a series, and
- * one after the cache lost it, sends nothing for it.
+ * This job stands where a Prometheus server or an OpenTelemetry Collector
+ * would. A gauge goes as a gauge, a counter as a cumulative monotonic sum:
+ * the backend computes rates and handles resets, as Prometheus does.
  *
  * Discovery runs on every scrape: the targets it returns carry a signature
  * that expires after a day. The service token only lists endpoints
@@ -17,15 +16,20 @@
  * URL, which never reaches a log.
  */
 
-import { parseDsn, type SentryProject } from "./sentry-relay";
+import {
+  type OtlpEndpoint,
+  type OtlpMetric,
+  otlpEndpointFromEnv,
+  sendOtlpMetrics,
+} from "./otlp-metrics";
 
 /** PlanetScale's API. */
 export const PLANETSCALE_API = "https://api.planetscale.com/v1";
 
-/** How the job reads a series, and the unit Sentry shows it in. */
+/** How the job reads a series, and its unit (UCUM, as OTLP names units). */
 interface Selection {
   kind: "gauge" | "counter";
-  unit?: "second" | "byte" | "percent";
+  unit?: "s" | "By" | "%";
 }
 
 /**
@@ -36,19 +40,19 @@ interface Selection {
  * dropped before it is sent.
  */
 export const SELECTED: Readonly<Record<string, Selection>> = {
-  planetscale_postgres_replica_lag_seconds: { kind: "gauge", unit: "second" },
+  planetscale_postgres_replica_lag_seconds: { kind: "gauge", unit: "s" },
   planetscale_postgres_connection_state: { kind: "gauge" },
   planetscale_postgres_settings_max_connections: { kind: "gauge" },
   planetscale_postgres_locks: { kind: "gauge" },
-  planetscale_postgres_wal_archiver_lag_bytes: { kind: "gauge", unit: "byte" },
+  planetscale_postgres_wal_archiver_lag_bytes: { kind: "gauge", unit: "By" },
   planetscale_postgres_replication_slots_lost: { kind: "gauge" },
   planetscale_pgbouncer_current_client_connections: { kind: "gauge" },
-  planetscale_pgbouncer_pools_client_maxwait_seconds: { kind: "gauge", unit: "second" },
+  planetscale_pgbouncer_pools_client_maxwait_seconds: { kind: "gauge", unit: "s" },
   planetscale_edge_postgres_active_connections: { kind: "gauge" },
-  planetscale_pods_cpu_util_percentages: { kind: "gauge", unit: "percent" },
-  planetscale_pods_mem_util_percentages: { kind: "gauge", unit: "percent" },
-  planetscale_volume_available_bytes: { kind: "gauge", unit: "byte" },
-  planetscale_volume_capacity_bytes: { kind: "gauge", unit: "byte" },
+  planetscale_pods_cpu_util_percentages: { kind: "gauge", unit: "%" },
+  planetscale_pods_mem_util_percentages: { kind: "gauge", unit: "%" },
+  planetscale_volume_available_bytes: { kind: "gauge", unit: "By" },
+  planetscale_volume_capacity_bytes: { kind: "gauge", unit: "By" },
   planetscale_postgres_database_xact_commit_total: { kind: "counter" },
   planetscale_edge_postgres_connection_errors_total: { kind: "counter" },
   planetscale_pods_container_status_restarts_total: { kind: "counter" },
@@ -60,17 +64,18 @@ export interface PlanetScaleMetricsConfig {
   organization: string;
   /** `<service token id>:<service token>`. */
   credentials: string;
-  /** The Sentry project the metrics go to. */
-  sentry: SentryProject;
-  /** Sentry's environment for the metrics: the deployment's. */
+  /** Where the metrics go. */
+  otlp: OtlpEndpoint;
+  /** The deployment's environment, on every resource. */
   environment: string;
 }
 
 /**
  * The job's configuration, or `undefined` while any part is missing:
  * `PLANETSCALE_ORG`, `PLANETSCALE_SERVICE_TOKEN_ID` and
- * `PLANETSCALE_SERVICE_TOKEN` (the names `pscale` reads), and the server's
- * `SENTRY_DSN`, since the databases are the server's.
+ * `PLANETSCALE_SERVICE_TOKEN` (the names `pscale` reads), and
+ * `PLANETSCALE_METRICS_OTLP_ENDPOINT`, the full OTLP/HTTP metrics URL, with
+ * `PLANETSCALE_METRICS_OTLP_HEADERS` in `OTEL_EXPORTER_OTLP_HEADERS` form.
  */
 export function planetScaleMetricsFromEnv(
   env: Record<string, string | undefined>,
@@ -78,12 +83,15 @@ export function planetScaleMetricsFromEnv(
   const organization = env.PLANETSCALE_ORG?.trim();
   const id = env.PLANETSCALE_SERVICE_TOKEN_ID?.trim();
   const token = env.PLANETSCALE_SERVICE_TOKEN?.trim();
-  const sentry = parseDsn(env.SENTRY_DSN);
-  if (!organization || !id || !token || !sentry) return undefined;
+  const otlp = otlpEndpointFromEnv(
+    env.PLANETSCALE_METRICS_OTLP_ENDPOINT,
+    env.PLANETSCALE_METRICS_OTLP_HEADERS,
+  );
+  if (!organization || !id || !token || !otlp) return undefined;
   return {
     organization,
     credentials: `${id}:${token}`,
-    sentry,
+    otlp,
     environment: env.VERCEL_ENV || "development",
   };
 }
@@ -249,95 +257,6 @@ function parseValue(text: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
-/** A series' identity: its name and labels, in a stable order. */
-export function seriesKey(sample: Pick<Sample, "name" | "labels">): string {
-  const labels = Object.entries(sample.labels)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, value]) => `${key}=${JSON.stringify(value)}`);
-  return `${sample.name}{${labels.join(",")}}`;
-}
-
-/** One metric as Sentry's `trace_metric` envelope item carries it. */
-export interface SentryMetric {
-  timestamp: number;
-  trace_id: string;
-  type: "gauge" | "counter";
-  name: string;
-  value: number;
-  unit?: string;
-  attributes: Record<string, { value: string; type: "string" }>;
-}
-
-/** Counter values from the last scrape, by series. */
-export type CounterValues = Record<string, number>;
-
-/**
- * The metrics one scrape sends, and the counter values the next one compares
- * against. A counter that went down was reset, so it grew by its whole value.
- */
-export function toMetrics(
-  samples: Sample[],
-  target: Target,
-  previous: CounterValues | null,
-  context: { environment: string; timestamp: number; traceId: string },
-): { metrics: SentryMetric[]; counters: CounterValues } {
-  const metrics: SentryMetric[] = [];
-  const counters: CounterValues = {};
-  for (const sample of samples) {
-    const selection = SELECTED[sample.name];
-    if (!selection) continue;
-    let value = sample.value;
-    if (selection.kind === "counter") {
-      const key = seriesKey(sample);
-      counters[key] = sample.value;
-      const before = previous?.[key];
-      if (before === undefined) continue;
-      value = sample.value >= before ? sample.value - before : sample.value;
-      if (value === 0) continue;
-    }
-    metrics.push({
-      timestamp: context.timestamp,
-      trace_id: context.traceId,
-      type: selection.kind,
-      name: sample.name,
-      value,
-      ...(selection.unit ? { unit: selection.unit } : {}),
-      attributes: attributes({
-        ...sample.labels,
-        ...target.labels,
-        "sentry.environment": context.environment,
-      }),
-    });
-  }
-  return { metrics, counters };
-}
-
-function attributes(labels: Record<string, string>): SentryMetric["attributes"] {
-  const result: SentryMetric["attributes"] = {};
-  for (const [key, value] of Object.entries(labels)) {
-    result[key] = { value, type: "string" };
-  }
-  return result;
-}
-
-/** Sentry's envelope for `metrics`. */
-export function metricEnvelope(metrics: SentryMetric[], sentAt: Date): string {
-  const payload = JSON.stringify({ items: metrics });
-  const header = JSON.stringify({ sent_at: sentAt.toISOString() });
-  const item = JSON.stringify({
-    type: "trace_metric",
-    item_count: metrics.length,
-    content_type: "application/vnd.sentry.items.trace-metric+json",
-  });
-  return `${header}\n${item}\n${payload}\n`;
-}
-
-/** Keeps each branch's counter values from one run to the next. */
-export interface CounterStore {
-  get(branch: string): Promise<CounterValues | null>;
-  set(branch: string, values: CounterValues): Promise<void>;
-}
-
 /** What one run did, for the cron's answer and logs. */
 export interface RunResult {
   branches: number;
@@ -346,24 +265,39 @@ export interface RunResult {
   failures: string[];
 }
 
-/** Sentry takes this many metrics per envelope from this job. */
-const MAX_PER_ENVELOPE = 1000;
+/**
+ * The OTLP metrics of one branch's scrape, one per series name, each sample a
+ * data point with the series' labels.
+ */
+export function toOtlpMetrics(samples: Sample[], timeUnixNano: bigint): OtlpMetric[] {
+  const byName = new Map<string, OtlpMetric>();
+  for (const sample of samples) {
+    const selection = SELECTED[sample.name];
+    if (!selection) continue;
+    let metric = byName.get(sample.name);
+    if (!metric) {
+      metric = { name: sample.name, unit: selection.unit, kind: selection.kind, points: [] };
+      byName.set(sample.name, metric);
+    }
+    metric.points.push({ attributes: sample.labels, timeUnixNano, value: sample.value });
+  }
+  return [...byName.values()];
+}
 
 /**
- * One run: discover, scrape every branch at once, send each branch's metrics.
- * A branch that fails is named in `failures` (never by its signed URL) and
- * does not stop the others.
+ * One run: discover, scrape every branch at once, and send what they hold in
+ * one OTLP request, one resource per branch. A branch that fails is named in
+ * `failures` (never by its signed URL) and does not stop the others.
  */
 export async function runPlanetScaleMetrics(
   config: PlanetScaleMetricsConfig,
-  deps: { fetch: typeof fetch; store: CounterStore; now: () => Date },
+  deps: { fetch: typeof fetch; now: () => Date },
 ): Promise<RunResult> {
   const targets = await discover(config, deps.fetch);
   const result: RunResult = { branches: targets.length, scraped: 0, metrics: 0, failures: [] };
 
-  await Promise.all(
+  const resources = await Promise.all(
     targets.map(async (target) => {
-      const branch = branchName(target);
       try {
         const response = await deps.fetch(target.url, {
           headers: { accept: "text/plain" },
@@ -372,27 +306,29 @@ export async function runPlanetScaleMetrics(
         if (!response.ok) throw new Error(`scrape answered ${response.status}`);
         const samples = parsePrometheus(await response.text(), (name) => name in SELECTED);
         result.scraped++;
-
-        const now = deps.now();
-        const previous = await deps.store.get(branch).catch(() => null);
-        const { metrics, counters } = toMetrics(samples, target, previous, {
-          environment: config.environment,
-          timestamp: now.getTime() / 1000,
-          traceId: randomTraceId(),
-        });
-        await deps.store.set(branch, counters).catch(() => undefined);
-
-        for (let i = 0; i < metrics.length; i += MAX_PER_ENVELOPE) {
-          await send(config.sentry, metrics.slice(i, i + MAX_PER_ENVELOPE), now, deps.fetch);
-        }
-        result.metrics += metrics.length;
+        const timeUnixNano = BigInt(deps.now().getTime()) * 1_000_000n;
+        const metrics = toOtlpMetrics(samples, timeUnixNano);
+        result.metrics += metrics.reduce((sum, metric) => sum + metric.points.length, 0);
+        return {
+          attributes: {
+            "service.name": "planetscale",
+            "deployment.environment.name": config.environment,
+            ...target.labels,
+          },
+          metrics,
+        };
       } catch (error) {
-        result.failures.push(
-          `${branch}: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        const cause = error instanceof Error ? error.message : String(error);
+        result.failures.push(`${branchName(target)}: ${cause}`);
+        return undefined;
       }
     }),
   );
+
+  const scraped = resources.filter((resource) => resource !== undefined);
+  if (scraped.length > 0) {
+    await sendOtlpMetrics(config.otlp, scraped, "zitadel.planetscale-metrics", deps.fetch);
+  }
   return result;
 }
 
@@ -401,28 +337,4 @@ export function branchName(target: Target): string {
   const database = target.labels["planetscale.database"] ?? "unknown";
   const branch = target.labels["planetscale.branch"] ?? "unknown";
   return `${database}/${branch}`;
-}
-
-async function send(
-  project: SentryProject,
-  metrics: SentryMetric[],
-  sentAt: Date,
-  fetcher: typeof fetch,
-): Promise<void> {
-  const response = await fetcher(`https://${project.host}/api/${project.projectId}/envelope/`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-sentry-envelope",
-      "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${project.publicKey}, sentry_client=zitadel-cloud-functions/1`,
-    },
-    body: metricEnvelope(metrics, sentAt),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error(`Sentry answered ${response.status}`);
-}
-
-/** A trace id for one scrape: Sentry requires one on every metric. */
-function randomTraceId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

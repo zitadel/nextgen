@@ -296,7 +296,9 @@ Environment variables (add secrets with
 | `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
 | `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
 | `PLANETSCALE_ORG` | Production; optional | `zitadel`: the PlanetScale organization whose branches the [database metrics](#operating) cron job scrapes |
-| `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password. Without all three and `SENTRY_DSN`, the job answers 503 and sends nothing |
+| `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
+| `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
+| `PLANETSCALE_METRICS_OTLP_HEADERS` | Production; sensitive; with the endpoint | its headers, in `OTEL_EXPORTER_OTLP_HEADERS` form: for Axiom `Authorization=Bearer%20<ingest token>,X-Axiom-Metrics-Dataset=planetscale-metrics` |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -796,10 +798,12 @@ the root admin.
   its error's cause chain, the stack it was raised with, the line's
   attributes and the trace it was written in, which links the issue to the
   server's spans when they go to Sentry too. Its environment is
-  `VERCEL_ENV` and its release the version the spans carry. The SDK also
-  carries the server's metrics, which Sentry takes no other way (Sentry's
-  **Explore > Metrics**, names as in the [metrics
-  catalogue](../quick-start/configuration.md#metrics)). Nothing else goes to
+  `VERCEL_ENV` and its release the version the spans carry. While no
+  OTLP metrics endpoint is set, the SDK also carries the server's metrics,
+  which Sentry takes no other way (Sentry's **Explore > Metrics**, names as in
+  the [metrics catalogue](../quick-start/configuration.md#metrics)); with
+  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (or the generic one) they go there
+  instead. Nothing else goes to
   Sentry from the server's SDK: no spans, no logs, no request, no user. The
   server flushes it with the telemetry (idle flush, SIGTERM).
 
@@ -943,14 +947,14 @@ the root admin.
   minute. It lists every branch's Prometheus endpoint from PlanetScale's
   service discovery, scrapes each, and sends the series
   [`SELECTED`](../../apps/cloud-functions/src/planetscale-metrics.ts) names
-  to the server's Sentry project: in Sentry, Explore → Metrics, names
-  starting `planetscale_`, by `planetscale.database` and `planetscale.branch`.
-  One run covers every database, preview's included.
-  - Gauges go as scraped. Counters go as what they grew by since the run
-    before, which Vercel's runtime cache keeps for five minutes, so the first
-    run after a gap sends no counters.
-  - Each run answers with the branches it found, scraped and the metrics it
-    sent; a branch that fails logs `planetscale metrics: <database>/<branch>: <cause>`.
+  as OTLP metrics to `PLANETSCALE_METRICS_OTLP_ENDPOINT` (Axiom's
+  `planetscale-metrics` dataset): one resource per branch, with
+  `planetscale.database` and `planetscale.branch`, metric names and labels as
+  PlanetScale's. One run covers every database, preview's included.
+  - Gauges go as gauges, counters as cumulative sums: query them with
+    `prom::rate`, which handles resets.
+  - Each run answers with the branches it found and scraped and the points
+    it sent; a branch that fails logs `planetscale metrics: <database>/<branch>: <cause>`.
     Start a run on a preview by hand as for event retention, at
     `/cloud/cron/planetscale-metrics`, with the PlanetScale variables set for
     preview.

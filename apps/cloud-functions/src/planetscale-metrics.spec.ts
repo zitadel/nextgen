@@ -1,27 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  type CounterStore,
-  type CounterValues,
   discover,
-  metricEnvelope,
   type PlanetScaleMetricsConfig,
   parsePrometheus,
   planetScaleMetricsFromEnv,
   runPlanetScaleMetrics,
   SELECTED,
   scrapeUrl,
-  type Target,
-  toMetrics,
+  toOtlpMetrics,
 } from "./planetscale-metrics";
-import { parseDsn, type SentryProject } from "./sentry-relay";
 
-const DSN = "https://236d454c028bca24f1791c1bb894f37d@o919045.ingest.us.sentry.io/4512578674622464";
+const OTLP_URL = "https://otlp.example/v1/metrics";
 
 const CONFIG: PlanetScaleMetricsConfig = {
   organization: "acme",
   credentials: "id:secret",
-  sentry: parseDsn(DSN) as SentryProject,
+  otlp: {
+    url: OTLP_URL,
+    headers: { authorization: "Bearer token", "x-axiom-metrics-dataset": "planetscale-metrics" },
+  },
   environment: "production",
 };
 
@@ -54,25 +52,18 @@ function wanted(name: string) {
   return name in SELECTED;
 }
 
-function target(): Target {
-  return {
-    url: "https://metrics.planetscale.example/metrics/branch/abc?sig=signed",
-    labels: { "planetscale.database": "production", "planetscale.branch": "main" },
-  };
-}
-
-const CONTEXT = { environment: "production", timestamp: 1765400000, traceId: "0".repeat(32) };
-
 describe("planetScaleMetricsFromEnv", () => {
   const env = {
     PLANETSCALE_ORG: "acme",
     PLANETSCALE_SERVICE_TOKEN_ID: "id",
     PLANETSCALE_SERVICE_TOKEN: "secret",
-    SENTRY_DSN: DSN,
+    PLANETSCALE_METRICS_OTLP_ENDPOINT: OTLP_URL,
+    PLANETSCALE_METRICS_OTLP_HEADERS:
+      "Authorization=Bearer%20token,X-Axiom-Metrics-Dataset=planetscale-metrics",
     VERCEL_ENV: "production",
   };
 
-  it("reads the organization, the token and the server's DSN", () => {
+  it("reads the organization, the token and the OTLP endpoint", () => {
     expect(planetScaleMetricsFromEnv(env)).toEqual(CONFIG);
   });
 
@@ -80,7 +71,7 @@ describe("planetScaleMetricsFromEnv", () => {
     "PLANETSCALE_ORG",
     "PLANETSCALE_SERVICE_TOKEN_ID",
     "PLANETSCALE_SERVICE_TOKEN",
-    "SENTRY_DSN",
+    "PLANETSCALE_METRICS_OTLP_ENDPOINT",
   ])("is off without %s", (key) => {
     expect(planetScaleMetricsFromEnv({ ...env, [key]: "" })).toBeUndefined();
   });
@@ -155,129 +146,83 @@ describe("parsePrometheus", () => {
   });
 });
 
-describe("toMetrics", () => {
-  const samples = parsePrometheus(EXPOSITION, wanted);
+describe("toOtlpMetrics", () => {
+  it("makes one metric per series name, a point per sample, counters as counters", () => {
+    const metrics = toOtlpMetrics(parsePrometheus(EXPOSITION, wanted), 7n);
 
-  it("sends gauges as they are, with the branch's and the series' attributes", () => {
-    const { metrics } = toMetrics(samples, target(), null, CONTEXT);
-
-    expect(metrics[0]).toEqual({
-      timestamp: 1765400000,
-      trace_id: "0".repeat(32),
-      type: "gauge",
-      name: "planetscale_pods_cpu_util_percentages",
-      value: 12.5,
-      unit: "percent",
-      attributes: {
-        planetscale_pod: { value: "pg-0", type: "string" },
-        planetscale_role: { value: "primary", type: "string" },
-        "planetscale.database": { value: "production", type: "string" },
-        "planetscale.branch": { value: "main", type: "string" },
-        "sentry.environment": { value: "production", type: "string" },
+    expect(metrics).toEqual([
+      {
+        name: "planetscale_pods_cpu_util_percentages",
+        unit: "%",
+        kind: "gauge",
+        points: [
+          {
+            attributes: { planetscale_pod: "pg-0", planetscale_role: "primary" },
+            timeUnixNano: 7n,
+            value: 12.5,
+          },
+          {
+            attributes: { planetscale_pod: "pg-1", planetscale_role: "replica" },
+            timeUnixNano: 7n,
+            value: 3,
+          },
+        ],
       },
-    });
-  });
-
-  it("sends no counter on a series' first scrape, but keeps its value", () => {
-    const { metrics, counters } = toMetrics(samples, target(), null, CONTEXT);
-
-    expect(metrics.map((metric) => metric.type)).not.toContain("counter");
-    expect(counters).toEqual({
-      'planetscale_postgres_database_xact_commit_total{planetscale_database_name="zitadel"}': 1100,
-    });
-  });
-
-  it("sends what a counter grew by since the last scrape", () => {
-    const { counters } = toMetrics(samples, target(), null, CONTEXT);
-    const previous = Object.fromEntries(Object.keys(counters).map((key) => [key, 1000]));
-
-    const { metrics } = toMetrics(samples, target(), previous, CONTEXT);
-
-    expect(metrics.find((metric) => metric.type === "counter")).toMatchObject({
-      name: "planetscale_postgres_database_xact_commit_total",
-      value: 100,
-    });
-  });
-
-  it("sends a reset counter's whole value", () => {
-    const { counters } = toMetrics(samples, target(), null, CONTEXT);
-    const previous = Object.fromEntries(Object.keys(counters).map((key) => [key, 5000]));
-
-    const { metrics } = toMetrics(samples, target(), previous, CONTEXT);
-
-    expect(metrics.find((metric) => metric.type === "counter")?.value).toBe(1100);
-  });
-});
-
-describe("metricEnvelope", () => {
-  it("is one trace_metric item holding every metric", () => {
-    const { metrics } = toMetrics(parsePrometheus(EXPOSITION, wanted), target(), null, CONTEXT);
-
-    const [header, item, payload] = metricEnvelope(metrics, new Date(0)).trimEnd().split("\n");
-
-    expect(JSON.parse(header ?? "")).toEqual({ sent_at: "1970-01-01T00:00:00.000Z" });
-    expect(JSON.parse(item ?? "")).toEqual({
-      type: "trace_metric",
-      item_count: 3,
-      content_type: "application/vnd.sentry.items.trace-metric+json",
-    });
-    expect(JSON.parse(payload ?? "").items).toHaveLength(3);
+      {
+        name: "planetscale_postgres_replica_lag_seconds",
+        unit: "s",
+        kind: "gauge",
+        points: [{ attributes: { planetscale_pod: "pg-1" }, timeUnixNano: 7n, value: 0.25 }],
+      },
+      {
+        name: "planetscale_postgres_database_xact_commit_total",
+        unit: undefined,
+        kind: "counter",
+        points: [
+          { attributes: { planetscale_database_name: "zitadel" }, timeUnixNano: 7n, value: 1100 },
+        ],
+      },
+    ]);
   });
 });
 
 describe("runPlanetScaleMetrics", () => {
-  function memoryStore(): CounterStore & { values: Map<string, CounterValues> } {
-    const values = new Map<string, CounterValues>();
-    return {
-      values,
-      get: async (branch) => values.get(branch) ?? null,
-      set: async (branch, counters) => {
-        values.set(branch, counters);
-      },
-    };
-  }
-
   function fetcher(scrape: () => Response) {
-    return vi.fn(async (input: string | URL | Request) => {
+    return vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith("https://api.planetscale.com/")) return Response.json(DISCOVERY);
       if (url.startsWith("https://metrics.planetscale.example/")) return scrape();
-      return new Response("{}", { status: 200 });
+      return new Response(null, { status: 200 });
     });
   }
 
-  it("scrapes each branch and sends its metrics to the server's Sentry project", async () => {
+  it("scrapes each branch and sends one OTLP request with the backend's headers", async () => {
     const fetch = fetcher(() => new Response(EXPOSITION));
-    const store = memoryStore();
 
     const result = await runPlanetScaleMetrics(CONFIG, {
       fetch: fetch as unknown as typeof globalThis.fetch,
-      store,
       now: () => new Date(0),
     });
 
-    expect(result).toEqual({ branches: 1, scraped: 1, metrics: 3, failures: [] });
-    const sent = fetch.mock.calls.find(([url]) => String(url).includes("ingest")) as unknown as [
-      string,
-      RequestInit,
-    ];
-    expect(sent[0]).toBe("https://o919045.ingest.us.sentry.io/api/4512578674622464/envelope/");
-    expect(new Headers(sent[1].headers).get("x-sentry-auth")).toContain(
-      "sentry_key=236d454c028bca24f1791c1bb894f37d",
-    );
-    expect(store.values.get("production/main")).toBeDefined();
+    expect(result).toEqual({ branches: 1, scraped: 1, metrics: 4, failures: [] });
+    const sent = fetch.mock.calls.filter(([url]) => String(url) === OTLP_URL);
+    expect(sent).toHaveLength(1);
+    const headers = new Headers(sent[0]?.[1]?.headers);
+    expect(headers.get("content-type")).toBe("application/x-protobuf");
+    expect(headers.get("x-axiom-metrics-dataset")).toBe("planetscale-metrics");
+    expect(headers.get("authorization")).toBe("Bearer token");
   });
 
-  it("names a branch that fails without its signed URL", async () => {
+  it("names a branch that fails without its signed URL, and sends nothing", async () => {
     const fetch = fetcher(() => new Response("gone", { status: 404 }));
 
     const result = await runPlanetScaleMetrics(CONFIG, {
       fetch: fetch as unknown as typeof globalThis.fetch,
-      store: memoryStore(),
       now: () => new Date(0),
     });
 
     expect(result.failures).toEqual(["production/main: scrape answered 404"]);
     expect(result.failures.join()).not.toContain("signed");
+    expect(fetch.mock.calls.some(([url]) => String(url) === OTLP_URL)).toBe(false);
   });
 });

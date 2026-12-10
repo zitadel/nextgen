@@ -96,7 +96,6 @@ catalog:
   "@sentry/replay": ^11.26.0
   "@types/semver": ^7.7.1
   "@vercel/analytics": ^2.0.1
-  "@vercel/functions": ^3.11.3
   "@vercel/speed-insights": ^2.1.0
   "@vitejs/plugin-react": ^6.1.2
   "@vitest/browser": ^4.1.12
