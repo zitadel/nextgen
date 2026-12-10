@@ -109,38 +109,6 @@ tags:
       that is live the moment it is applied. Read it, apply a change, undo
       the last change. There is no release to build and no deployment to
       make.
-  - name: Releases
-    description: |
-      A release is a snapshot of a project's configuration: one revision of
-      each resource, plus who made it, when, and from which commit. It points
-      at those revisions and never copies their content, which stays with
-      each resource's own endpoints.
-
-      Create a release from the files in your `.zitadel/` directory, or from
-      revision ids you already have. Creating a release doesn't deploy it,
-      and you can deploy the same release to any number of origins.
-
-      Every release carries a digest of its content, so you can check
-      whether the files you have are already released.
-
-      A release's content never changes. If it must never be served again,
-      revoke it. A release can't be revoked while any origin still serves
-      it.
-  - name: Deployments
-    description: |
-      A deployment makes one release live on one or more targets — the
-      project's primary origins, or preview URLs — and freezes the variable
-      values those targets use.
-
-      Deployments form an append-only history of what ran where, and when. A
-      rollback is another deployment: it re-deploys an earlier one with the
-      variable values it froze, and the deployments in between stay in the
-      history.
-  - name: Previews
-    description: |
-      Previews are the preview URLs that are live. A deployment to a URL
-      matching one of the project's preview patterns creates or renews its
-      preview. These operations list previews and remove one before it expires.
   - name: Grants
     description: |
       Grants give a user or a team the project.viewer, project.editor or
@@ -265,10 +233,6 @@ paths:
     $ref: endpoints/projects/by_id/origins/methods.yaml
   /projects/{project_id}/origins/remove:
     $ref: endpoints/projects/by_id/origins/remove/methods.yaml
-  /projects/{project_id}/previews:
-    $ref: endpoints/projects/by_id/previews/methods.yaml
-  /projects/{project_id}/previews/remove:
-    $ref: endpoints/projects/by_id/previews/remove/methods.yaml
   /sessions:
     $ref: endpoints/sessions/methods.yaml
   /sessions/query:
@@ -309,8 +273,6 @@ paths:
     $ref: endpoints/branding/by_id/methods.yaml
   /oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
-  /idps:
-    $ref: endpoints/idps/methods.yaml
   /idps/query:
     $ref: endpoints/idps/query/methods.yaml
   /idps/{idp_id}:
@@ -319,8 +281,6 @@ paths:
     $ref: endpoints/idps/by_id/revisions/methods.yaml
   /idps/revisions/{revision_id}:
     $ref: endpoints/idps/revisions/by_id/methods.yaml
-  /applications:
-    $ref: endpoints/applications/methods.yaml
   /applications/query:
     $ref: endpoints/applications/query/methods.yaml
   /applications/{application_id}:
@@ -343,14 +303,6 @@ paths:
     $ref: endpoints/login_config/methods.yaml
   /login_config/undo:
     $ref: endpoints/login_config/undo/methods.yaml
-  /releases:
-    $ref: endpoints/releases/methods.yaml
-  /releases/build:
-    $ref: endpoints/releases/build/methods.yaml
-  /releases/{release_id}:
-    $ref: endpoints/releases/by_id/methods.yaml
-  /releases/{release_id}/revoke:
-    $ref: endpoints/releases/by_id/revoke/methods.yaml
   /grants:
     $ref: endpoints/grants/methods.yaml
   /grants/query:
@@ -379,14 +331,6 @@ paths:
     $ref: endpoints/variables/methods.yaml
   /variables/{variable_name}:
     $ref: endpoints/variables/by_name/methods.yaml
-  /deployments:
-    $ref: endpoints/deployments/methods.yaml
-  /deployments/{deployment_id}:
-    $ref: endpoints/deployments/by_id/methods.yaml
-  /deployments/{deployment_id}/rollback:
-    $ref: endpoints/deployments/by_id/rollback/methods.yaml
-  /deployments/{deployment_id}/variables:
-    $ref: endpoints/deployments/by_id/variables/methods.yaml
 
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.

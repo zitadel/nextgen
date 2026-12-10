@@ -1,12 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { PublishSchemaBody as CreateSchemaBodySchema } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
+import { ApplyLoginConfigBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 
 import type {
-  PublishFlowDefinitionBodyFlowDefinition,
-  PublishSchemaBody,
+  ApplyLoginConfigBodySetFlowDefinitionsItem,
+  ApplyLoginConfigBodySetSchemasItem,
 } from "@zitadel/api/generated/model";
+
+/** A user schema, or a schema URL, as a login config sets one. */
+const CreateSchemaBodySchema = ApplyLoginConfigBody.shape.set
+  .unwrap()
+  .shape.schemas.unwrap().element;
 
 import defaultHumanUserSchemaTemplate from "../defaults/default-human-user.json" with {
   type: "json",
@@ -301,7 +306,10 @@ export function defaultHumanUserSchemaUrl(builtinSchemaBase = DEFAULT_BUILTIN_SC
 }
 
 /** A user schema document, as the create body carries one rather than a URL. */
-export type UserSchemaDocument = Extract<PublishSchemaBody, { kind: "user-schema" }>;
+export type UserSchemaDocument = Extract<
+  ApplyLoginConfigBodySetSchemasItem,
+  { kind: "user-schema" }
+>;
 
 /**
  * The default human user schema: a create body, plus the template's `$id`, the
@@ -364,7 +372,7 @@ export type DefaultFlowRenderOptions = Omit<DefaultConfigRenderOptions, "userSch
 
 export function getDefaultLoginFlow(
   options: DefaultFlowRenderOptions = {},
-): PublishFlowDefinitionBodyFlowDefinition {
+): ApplyLoginConfigBodySetFlowDefinitionsItem {
   const builtinSchemaBase = trimTrailingSlash(
     options.builtinSchemaBase ?? DEFAULT_BUILTIN_SCHEMA_BASE,
   );
@@ -374,7 +382,7 @@ export function getDefaultLoginFlow(
   return applyUseCaseToFlow(
     rendered,
     options.useCase ?? DEFAULT_SETUP_USE_CASE,
-  ) as PublishFlowDefinitionBodyFlowDefinition;
+  ) as ApplyLoginConfigBodySetFlowDefinitionsItem;
 }
 
 function renderTemplate(value: unknown, replacements: Record<string, string>): unknown {

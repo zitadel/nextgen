@@ -2,8 +2,6 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 
-import { DEFAULT_FLOW_SCHEMA_URI } from "@zitadel/config/defaults";
-
 import { type BootstrappedProject, bootstrapProject } from "../../src/bootstrap";
 
 // Never resolved on the network: msw intercepts everything, and unhandled
@@ -12,12 +10,8 @@ const BASE = "http://zitadel-testing.invalid";
 
 interface Captured {
   projectBody?: Record<string, unknown>;
-  schemaBody?: Record<string, unknown>;
-  schemaAuth?: string | null;
-  flowBody?: Record<string, unknown>;
-  flowAuth?: string | null;
-  releaseBody?: Record<string, unknown>;
-  deploymentBody?: Record<string, unknown>;
+  applyBody?: { set: Record<string, Record<string, unknown>[]> };
+  applyAuth?: string | null;
 }
 
 const captured: Captured = {};
@@ -37,23 +31,16 @@ const server = setupServer(
       { status: 201 },
     );
   }),
-  http.post(`${BASE}/api/v1/schemas`, async ({ request }) => {
-    captured.schemaBody = (await request.json()) as Record<string, unknown>;
-    captured.schemaAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "sch_1" }, { status: 201 });
-  }),
-  http.post(`${BASE}/api/v1/flow_definitions`, async ({ request }) => {
-    captured.flowBody = (await request.json()) as Record<string, unknown>;
-    captured.flowAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "flowdef_1" }, { status: 201 });
-  }),
-  http.post(`${BASE}/api/v1/releases`, async ({ request }) => {
-    captured.releaseBody = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({ id: "rel_1" }, { status: 201 });
-  }),
-  http.post(`${BASE}/api/v1/deployments`, async ({ request }) => {
-    captured.deploymentBody = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({ id: "dep_1" }, { status: 201 });
+  http.put(`${BASE}/api/v1/login_config`, async ({ request }) => {
+    captured.applyBody = (await request.json()) as Captured["applyBody"];
+    captured.applyAuth = request.headers.get("authorization");
+    return HttpResponse.json({
+      version: "rel_1",
+      resources: [
+        { kind: "schema", handle: "human-user", revision_id: "sch_1" },
+        { kind: "flow_definition", handle: "login", revision_id: "flowdef_1" },
+      ],
+    });
   }),
 );
 
@@ -87,29 +74,14 @@ describe("bootstrapProject", () => {
       seed_defaults: false,
     });
 
-    // Schema uploads without $id (the server assigns the opaque id) and with
-    // the freshly minted project secret as bearer.
-    expect(captured.schemaBody).not.toHaveProperty("$id");
-    expect(captured.schemaBody).toMatchObject({ objectType: "human-user" });
-    expect(captured.schemaAuth).toBe("Bearer secret_1");
-
-    const flowDefinition = captured.flowBody?.flow_definition as Record<string, unknown>;
-    expect(captured.flowBody).toMatchObject({
-      project_id: "proj_1",
-      schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    });
-    expect(flowDefinition.user_schema).toBe("human-user");
-    expect(captured.flowAuth).toBe("Bearer secret_1");
-    expect(captured.releaseBody).toMatchObject({
-      pointers: [
-        { kind: "schema", revision_id: "sch_1" },
-        { kind: "flow_definition", revision_id: "flowdef_1" },
-      ],
-    });
-    expect(captured.deploymentBody).toMatchObject({
-      release_id: "rel_1",
-      targets: "primary",
-    });
+    // One apply sets the schema without $id (the server assigns the opaque
+    // id) and the flow, with the freshly minted project secret as bearer.
+    expect(captured.applyAuth).toBe("Bearer secret_1");
+    const [schema] = captured.applyBody?.set.schemas ?? [];
+    expect(schema).not.toHaveProperty("$id");
+    expect(schema).toMatchObject({ objectType: "human-user" });
+    const [flowDefinition] = captured.applyBody?.set.flow_definitions ?? [];
+    expect(flowDefinition?.user_schema).toBe("human-user");
   });
 
   it("lists a loopback primary origin when no app origin is given", async () => {

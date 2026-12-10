@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 
@@ -10,44 +9,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
-
-func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, params api.PublishSchemaParams) (api.PublishSchemaRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), schemaAccess, opWrite); err != nil {
-		return nil, err
-	}
-	var schema *domain.JSONSchema
-
-	switch req.Type {
-	case api.UserSchemaPublishSchemaReq:
-		schemabs, err := req.UserSchema.MarshalJSON()
-		if err != nil {
-			return nil, err
-		}
-		schema, err = h.schemaService.CreateSchema(ctx,
-			service.CreateSchemaInput{
-				ProjectID: string(params.ProjectID),
-				TeamID:    string(params.TeamID.Value),
-				Schema:    schemabs,
-			})
-		if err != nil {
-			return nil, err
-		}
-		return domainSchemaToApiSchema(schema)
-	case api.SchemaURLPublishSchemaReq:
-		schema, err := h.schemaService.CreateSchemaByUrl(ctx,
-			service.CreateSchemaByURLInput{
-				ProjectID: string(params.ProjectID),
-				TeamID:    string(params.TeamID.Value),
-				URL:       req.SchemaURL.URL,
-			})
-		if err != nil {
-			return nil, err
-		}
-		return domainSchemaToApiSchema(schema)
-	default:
-		return nil, unknownSchemaKindError
-	}
-}
 
 func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (api.GetSchemaRes, error) {
 	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID.Value), params.SchemaID, schemaAccess, opRead)
@@ -177,5 +138,3 @@ func schemaErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return internalErrorResponse(err)
 	}
 }
-
-var unknownSchemaKindError = errors.New("unknown kind of schema")

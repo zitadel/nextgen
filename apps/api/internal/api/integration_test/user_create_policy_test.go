@@ -28,11 +28,10 @@ func TestUserCreatePolicy(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	config := api.UserCreateConfig{Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeZitadelPow)}
 
-	resp, err := client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
+	resp := helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
 		Policy: api.SignUpPolicyNameSignUp,
 		Config: config,
-	}), api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
+	}))
 	published := userCreatePolicy(t, resp)
 	assert.Equal(t, api.SignUpPolicyNameSignUp, published.Policy)
 	assert.Equal(t, config, published.Config)
@@ -65,9 +64,7 @@ func TestUserCreatePolicy(t *testing.T) {
 	})
 
 	t.Run("a sign-up under the policy solves the built-in proof of work", func(t *testing.T) {
-		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, def)
+		helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), combinedPasswordFlowDefinition(defaultSchemaURL()))
 		// The release pins the flow and the published policy, so the sign-up
 		// resolves the policy rather than none.
 		deployPrimary(t, project.ID)

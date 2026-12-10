@@ -42,12 +42,7 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	t.Helper()
 	f := newIdpFixture(t)
 	created := f.create(t, connection)
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: ssoLoginFlowDefinition(defaultSchemaURL()),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), ssoLoginFlowDefinition(defaultSchemaURL()))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: f.project.ID,
 		Name:      helpers.TeamName(),
@@ -159,12 +154,7 @@ func (f *ssoResolutionFixture) useRevisionedSchema(t *testing.T) string {
 	first := f.publishRevisionedSchema(t, 1)
 	definition := ssoLoginFlowDefinition(ssoRevisionedObjectType)
 	definition.Name = "sso-revisioned-login"
-	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: definition,
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), definition)
 	f.definitionName = definition.Name
 	return first
 }

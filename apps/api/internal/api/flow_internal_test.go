@@ -328,7 +328,7 @@ func TestMapFlowDefinitionRequest_NullTransitionActionAndPurpose(t *testing.T) {
 		},
 	}
 
-	svcReq, err := mapCreateRequestToService(&apigen.CreateFlowDefinitionRequest{ProjectID: "proj-1", FlowDefinition: definition})
+	svcReq, err := flowDefinitionRequest("proj-1", definition)
 	require.NoError(t, err)
 	require.Len(t, svcReq.Steps, 1)
 

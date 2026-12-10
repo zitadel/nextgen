@@ -17,14 +17,6 @@ type ApplyLoginConfigParams struct {
 	ProjectID ProjectID
 }
 
-// BuildReleaseParams is parameters of buildRelease operation.
-type BuildReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -69,22 +61,6 @@ type CreateAuthAttemptHandoffParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
-// CreateDeploymentParams is parameters of createDeployment operation.
-type CreateDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
-// CreateDestinationParams is parameters of createDestination operation.
-type CreateDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
 // CreateFlowParams is parameters of createFlow operation.
 type CreateFlowParams struct {
 	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
@@ -114,14 +90,6 @@ type CreateInvitationParams struct {
 type CreateProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
-	ProjectID ProjectID
-}
-
-// CreateReleaseParams is parameters of createRelease operation.
-type CreateReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
@@ -183,17 +151,6 @@ type DeactivateTeamParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID
-}
-
-// DeleteDestinationParams is parameters of deleteDestination operation.
-type DeleteDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
-	// returns or `listDestinations` (`GET /destinations`) lists.
-	DestinationID DestinationID
 }
 
 // DeleteGrantParams is parameters of deleteGrant operation.
@@ -289,28 +246,6 @@ type GetBrandingParams struct {
 	// The branding revision ID: the `id` that `publishBranding` (`POST /branding`) returns or
 	// `listBranding` (`GET /branding`) lists.
 	BrandingID string
-}
-
-// GetDeploymentParams is parameters of getDeployment operation.
-type GetDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
-// GetDestinationParams is parameters of getDestination operation.
-type GetDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
-	// returns or `listDestinations` (`GET /destinations`) lists.
-	DestinationID DestinationID
 }
 
 // GetEventParams is parameters of getEvent operation.
@@ -523,17 +458,6 @@ type GetProjectClaimWindowParams struct {
 	ChallengeID ChallengeID
 }
 
-// GetReleaseParams is parameters of getRelease operation.
-type GetReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
-}
-
 // GetSchemaParams is parameters of getSchema operation.
 type GetSchemaParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
@@ -610,57 +534,6 @@ type GetVariableParams struct {
 
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
-type ListDeploymentVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
-// ListDeploymentsParams is parameters of listDeployments operation.
-type ListDeploymentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
-	// records it. An origin no deployment targeted answers an empty list, not an error.
-	Origin OptOrigin `json:",omitempty,omitzero"`
-	// Narrows the list to the deployments of this release: the `id` that `createRelease`
-	// (`POST /releases`) returns or `listReleases` (`GET /releases`) lists. A release with nothing to
-	// list, one never deployed, one no longer served with `live=true`, or one of another project, answers
-	// an empty list, not an error.
-	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
-	// Lists what each target serves now instead of the history. Defaults to `false`.
-	Live OptBool `json:",omitempty,omitzero"`
-	// Related objects to embed on each returned deployment.
-	Expand []DeploymentExpand `json:",omitempty"`
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListDestinationsParams is parameters of listDestinations operation.
-type ListDestinationsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
@@ -994,40 +867,6 @@ type ListProjectMembersParams struct {
 	Relation OptListProjectMembersRelation `json:",omitempty,omitzero"`
 }
 
-// ListProjectPreviewsParams is parameters of listProjectPreviews operation.
-type ListProjectPreviewsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
-	ProjectID ProjectID
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListReleasesParams is parameters of listReleases operation.
-type ListReleasesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
-	// project holds at most one release per digest, so the result has one entry or none.
-	//
-	// A digest no release of the project carries answers an empty list, not an error: the filter asks
-	// which release has this content, and "none" is a valid answer. Paths never take a digest; read the
-	// matched entry's `id` and use that.
-	ContentHash OptReleaseContentHash `json:",omitempty,omitzero"`
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
 // ListSchemasParams is parameters of listSchemas operation.
 type ListSchemasParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1113,53 +952,6 @@ type ListVariablesParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
-// PublishApplicationParams is parameters of publishApplication operation.
-type PublishApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
-	// window return the cached payload without creating a new resource. See details in the endpoint
-	// description.
-	IdempotencyKey OptString `json:",omitempty,omitzero"`
-}
-
-// PublishBrandingParams is parameters of publishBranding operation.
-type PublishBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
-// PublishIdpParams is parameters of publishIdp operation.
-type PublishIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
-// PublishPolicyParams is parameters of publishPolicy operation.
-type PublishPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
-// PublishSchemaParams is parameters of publishSchema operation.
-type PublishSchemaParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
-	TeamID OptTeamID `json:",omitempty,omitzero"`
-}
-
 // QueryApplicationsParams is parameters of queryApplications operation.
 type QueryApplicationsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1208,13 +1000,6 @@ type QueryUsersParams struct {
 
 // RemoveProjectOriginParams is parameters of removeProjectOrigin operation.
 type RemoveProjectOriginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
-	ProjectID ProjectID
-}
-
-// RemoveProjectPreviewParams is parameters of removeProjectPreview operation.
-type RemoveProjectPreviewParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
@@ -1275,17 +1060,6 @@ type RevokeMySessionParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
-// RevokeReleaseParams is parameters of revokeRelease operation.
-type RevokeReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
-}
-
 // RevokeSessionParams is parameters of revokeSession operation.
 type RevokeSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
@@ -1298,17 +1072,6 @@ type RevokeUserConsentsParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
-}
-
-// RollbackDeploymentParams is parameters of rollbackDeployment operation.
-type RollbackDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
 }
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.

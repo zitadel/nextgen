@@ -46,12 +46,7 @@ func TestListSchemasPagination(t *testing.T) {
 		}`, i, objectType, helpers.BuiltinSchemaBaseURL, i)
 		sch := api.UserSchema{}
 		require.NoError(t, sch.UnmarshalJSON([]byte(doc)))
-		resp, err := client.PublishSchema(
-			t.Context(),
-			api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-			api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-		)
-		require.NoError(t, err)
+		resp := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
 	}
 
@@ -142,12 +137,7 @@ func TestListSchemasRevisions(t *testing.T) {
 		}`, title, objectType, helpers.BuiltinSchemaBaseURL)
 		sch := api.UserSchema{}
 		require.NoError(t, sch.UnmarshalJSON([]byte(doc)))
-		resp, err := client.PublishSchema(
-			t.Context(),
-			api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-			api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-		)
-		require.NoError(t, err)
+		resp := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
 		return resp.(*api.Schema).ID
 	}
@@ -308,12 +298,7 @@ func TestListSchemasInUse(t *testing.T) {
 		}`, title, objectType, helpers.BuiltinSchemaBaseURL)
 		sch := api.UserSchema{}
 		require.NoError(t, sch.UnmarshalJSON([]byte(doc)))
-		resp, err := client.PublishSchema(
-			t.Context(),
-			api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-			api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-		)
-		require.NoError(t, err)
+		resp := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
 		return resp.(*api.Schema).ID
 	}

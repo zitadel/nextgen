@@ -83,28 +83,22 @@ func (h *Harness) EnsureSchemaValidator(t testing.TB) *domain.SchemaValidator {
 	return h.schemaValidator.value
 }
 
+// CreateUserSchema adds a user schema revision to the project through the
+// schema service, as the login config does for a schema it sets. The
+// document goes through the API's user schema type first, as a request body
+// would, which keeps only what that type declares.
 func (h *Harness) CreateUserSchema(t testing.TB, project *domain.Project, schema string) string {
 	t.Helper()
-	client, err := NewApiClient(h.EnsureTestServer(t).URL)
+	var document api.UserSchema
+	require.NoError(t, document.UnmarshalJSON([]byte(schema)))
+	encoded, err := document.MarshalJSON()
 	require.NoError(t, err)
-	h.SetProjectSecretOnApiClient(t, client, project)
-
-	apiSchema := api.UserSchema{}
-	err = apiSchema.UnmarshalJSON([]byte(schema))
+	created, err := h.EnsureSchemaService(t).CreateSchema(t.Context(), service.CreateSchemaInput{
+		ProjectID: project.ID,
+		Schema:    encoded,
+	})
 	require.NoError(t, err)
-
-	req := api.PublishSchemaReq{
-		Type:       api.UserSchemaPublishSchemaReq,
-		UserSchema: apiSchema,
-	}
-	params := api.PublishSchemaParams{
-		ProjectID: api.ProjectID(project.ID),
-	}
-
-	resp, err := client.PublishSchema(t.Context(), req, params)
-	require.NoError(t, err)
-	require.IsType(t, &api.Schema{}, resp, MustMarshal(t, resp))
-	return resp.(*api.Schema).ID
+	return created.URL
 }
 
 func mustParseURL(t testing.TB, s string) *url.URL {

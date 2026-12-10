@@ -52,20 +52,6 @@ func encodeApplyLoginConfigRequest(
 	return nil
 }
 
-func encodeBuildReleaseRequest(
-	req *BuildReleaseRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCompleteProjectClaimRequest(
 	req *CompleteClaimRequest,
 	r *http.Request,
@@ -110,34 +96,6 @@ func encodeCreateAuthAttemptRequest(
 
 func encodeCreateAuthAttemptChallengeRequest(
 	req *IssueChallengeRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateDeploymentRequest(
-	req *CreateDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateDestinationRequest(
-	req *CreateDestinationRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -208,20 +166,6 @@ func encodeCreateMyPersonalAccessTokenRequest(
 
 func encodeCreateProjectRequest(
 	req *CreateProjectRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateReleaseRequest(
-	req *CreateReleaseRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -334,90 +278,6 @@ func encodeExchangeHandoffRequest(
 
 func encodeLookupInvitationRequest(
 	req *InvitationTokenRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishApplicationRequest(
-	req *CreateApplicationRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishBrandingRequest(
-	req *Branding,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishFlowDefinitionRequest(
-	req *CreateFlowDefinitionRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishIdpRequest(
-	req *CreateIdpRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishPolicyRequest(
-	req PublishPolicyRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishSchemaRequest(
-	req PublishSchemaReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -550,40 +410,6 @@ func encodeRemoveProjectOriginRequest(
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRemoveProjectPreviewRequest(
-	req *RemovePreviewRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRollbackDeploymentRequest(
-	req OptRollbackDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	if !req.Set {
-		// Keep request with empty body if value is not set.
-		return nil
-	}
-	e := new(jx.Encoder)
-	{
-		if req.Set {
-			req.Encode(e)
-		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)

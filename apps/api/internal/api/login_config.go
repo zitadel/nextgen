@@ -51,7 +51,7 @@ func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfi
 		if err := requireBuildKindScopes(ctx, set); err != nil {
 			return nil, err
 		}
-		bundle, err := mapBuildReleaseRequest(projectID, &api.BuildReleaseRequest{Bundle: set})
+		bundle, err := mapLoginConfigSet(projectID, set)
 		if err != nil {
 			return nil, err
 		}
@@ -166,13 +166,12 @@ func (h *Handler) loginConfig(ctx context.Context, live service.LiveConfig) (*ap
 }
 
 func toAPILoginConfig(live service.LiveConfig) api.LoginConfig {
-	release := toAPIRelease(live.Release)
 	config := api.LoginConfig{
-		ProjectID: release.ProjectID,
-		Version:   release.ID,
+		ProjectID: api.ProjectID(live.Release.ProjectID),
+		Version:   api.ReleaseID(live.Release.ID),
 		AppliedAt: live.Release.CreatedAt,
 		Origins:   []string{},
-		Resources: release.Pointers,
+		Resources: toAPILoginConfigResources(live.Release),
 	}
 	message := live.Release.Metadata.Message
 	if live.Deployment != nil {
