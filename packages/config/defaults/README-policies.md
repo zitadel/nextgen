@@ -99,6 +99,15 @@ their settings change no sign-in and no enrollment.
 | `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
 | `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
 
+With `"mfa_enabled": true`, a release is refused unless both of these hold:
+
+- `factor_enrollment.json` sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` in
+  `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enabled`
+  so far.
+
+The error shows the policy or the schema to change.
+
 `zitadel policy test` takes no test file for either policy yet.
 
 ## Publishing

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -26,7 +27,10 @@ func ValidateRelease(content ReleaseContent) error {
 	if err := validateReleaseReferencesClosed(content, pointers, documents); err != nil {
 		return err
 	}
-	return validateReleaseFlowDefinitions(content, documents)
+	if err := validateReleaseFlowDefinitions(content, documents); err != nil {
+		return err
+	}
+	return validateReleaseMFA(content, documents)
 }
 
 // validateReleaseReferencesClosed requires every handle a revision names to
@@ -101,6 +105,57 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 				details = reason.Message
 			}
 			return ErrReleaseInvalid(details, err).WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
+		}
+	}
+	return nil
+}
+
+// validateReleaseMFA refuses a release whose users could never meet
+// mfa_enabled in its authentication policy (ADR 097 §2): the
+// factor_enrollment policy must set first_enrollment, and every schema whose
+// users sign in must enable passkey, the only method that meets mfa_enabled
+// so far.
+func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
+	var authentication struct {
+		MFAEnabled bool `json:"mfa_enabled"`
+	}
+	var enrollment struct {
+		FirstEnrollment string `json:"first_enrollment"`
+	}
+	for _, policy := range content.Policies {
+		var config any
+		switch policy.Name {
+		case PolicyAuthentication:
+			config = &authentication
+		case PolicyFactorEnrollment:
+			config = &enrollment
+		default:
+			continue
+		}
+		if err := json.Unmarshal(policy.Config, config); err != nil {
+			return ErrInternal(err).WithMessage("failed to decode policy config")
+		}
+	}
+	if !authentication.MFAEnabled {
+		return nil
+	}
+	if enrollment.FirstEnrollment == "" {
+		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
+			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))
+	}
+	for _, schema := range content.Schemas {
+		objectType := *schema.ObjectType
+		authMethods, err := NewSchemaReader(documents[objectType]).AuthMethods()
+		if err != nil {
+			return ErrInternal(err).WithMessage("failed to read user schema auth methods")
+		}
+		// A schema whose users cannot start a sign-in has no requirement to meet.
+		if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") {
+			continue
+		}
+		if !authMethods.IsEnabled("passkey") {
+			return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
+				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
 		}
 	}
 	return nil

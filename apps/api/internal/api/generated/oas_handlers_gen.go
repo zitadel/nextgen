@@ -502,9 +502,11 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-// naming the pointer and the handle. Add the missing resource to the bundle.
+// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+// Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -3596,6 +3598,10 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
+//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.

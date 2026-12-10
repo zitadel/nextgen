@@ -97,6 +97,7 @@ A project can publish the policy, and a release pins it.
 | Context builder and gate | none; sign-in evaluates the policy with #3478 |
 | Denial | none |
 | Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it; both come with #3749 |
+| Release checks | With `mfa_enabled: true`, `domain.ValidateRelease` refuses the release with `rel.invalid` when the `factor_enrollment` policy is missing or does not set `first_enrollment`, and when a user schema enables `password` or `sso` but not `passkey` |
 
 ## `factor_enrollment`
 
