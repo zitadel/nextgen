@@ -21,3 +21,11 @@ func ErrAuthCSRFInvalid() Error {
 func ErrAuthScopeInsufficient() Error {
 	return newError("auth.scope_insufficient", "The token was not issued with a scope this operation needs.", nil, nil)
 }
+
+// ErrAuthApprovalRequired is returned when a token no person signed in for,
+// one issued on an identity assertion, calls an operation that lets someone
+// in or locks someone out: a person approves those, and such a token cannot
+// ask for that approval yet (agent-authority contracts §2, §4).
+func ErrAuthApprovalRequired() Error {
+	return newError("auth.approval_required", "This operation lets someone in or locks someone out, so a person must approve it, and a token issued on an identity assertion cannot ask for that approval yet.", nil, nil)
+}

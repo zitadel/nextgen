@@ -287,7 +287,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		if err := emitAuthTokenIssued(ctx, stmts, token.ProjectID, tokenID, &token.SessionID, &token.UserID, domain.APIScopes(answered), token.ClientID, delegation); err != nil {
+		if err := emitAuthTokenIssued(ctx, stmts, token.ProjectID, tokenID, &token.SessionID, &token.UserID, domain.APIScopes(answered), token.ClientID, "refresh_token", delegation); err != nil {
 			return IssuedTokens{}, nil, err
 		}
 		return IssuedTokens{AccessToken: accessToken, ExpiresIn: expiresIn, RefreshToken: refreshToken, Scopes: answered}, nil, nil

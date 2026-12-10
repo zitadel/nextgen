@@ -101,7 +101,7 @@ func (s *sessionService) Create(ctx context.Context, input CreateSessionInput) (
 		}
 		// CreateSession mints a session token; emit the peer when TokenID is set.
 		if session.TokenID != "" {
-			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "", nil)
+			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "", "", nil)
 		}
 		return nil
 	})
@@ -156,7 +156,7 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		}
 		if session.TokenID != "" {
 			// Session mint uses empty scopes today; pass through honestly.
-			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "", nil); err != nil {
+			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "", "", nil); err != nil {
 				return err
 			}
 		}
@@ -455,7 +455,7 @@ func emitSessionEstablished(ctx context.Context, stmts EventStatements, session 
 // The minted token is the event's entity; token_id stays the credential the
 // request presented, if any. clientID is the client that redeemed an
 // authorization code, or empty.
-func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string, delegation *domain.Delegation) error {
+func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID, grantType string, delegation *domain.Delegation) error {
 	spec := audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenIssued,
 		Category:   domain.EventCategoryAuth,
@@ -465,7 +465,7 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		UserID:     stringValue(userID),
 		SessionID:  sessionID,
 		ClientID:   clientID,
-		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: clientID},
+		Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: clientID, GrantType: grantType},
 	}
 	if userID != nil && *userID != "" {
 		spec.ActorID = userID

@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -54,14 +55,16 @@ type assertionClaims struct {
 // JWTProfile answers the JWT bearer grant (RFC 7523 §2.1) with an identity
 // assertion (ID-JAG) of an issuer the project trusts: an access token for
 // one of the project's APIs, under a new id_jag delegation, with no refresh
-// token and no session. Only a customer project's issuer on one of its
-// origins is the assertion's audience, which names it: the token endpoint
-// sits at the back channel, under the server's own base, so a request
-// derives no issuer, and one that does must be the audience. The library
-// calls this without authenticating a client.
+// token and no session. The assertion's audience is the issuer the request
+// was made to, or, at the back channel, which derives none, one of the
+// project's issuers on its origins. The platform project's issuer takes
+// assertions for Zitadel's own MCP endpoint alone (agent-authority
+// contracts §2, "ID-JAG on the platform issuer"). The library calls this
+// without authenticating a client.
 func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileGrantRequest]) (_ *op.Response, err error) {
 	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
-	if err != nil || platform || s.assertions == nil || s.issuerKeys == nil {
+	if err != nil || s.assertions == nil || s.issuerKeys == nil ||
+		platform && (s.platformAPI == nil || s.platformAPI.Asserted == "") {
 		return s.UnimplementedServer.JWTProfile(ctx, r)
 	}
 	defer func() { keepError(ctx, err) }()
@@ -104,19 +107,16 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 		return nil, oidc.ErrUnauthorizedClient().WithDescription("the client may not use the jwt-bearer grant")
 	}
 
-	resource, err := s.assertionResource(ctx, c, r.Form.Get("resource"), checked.Resource)
-	if err != nil {
-		return nil, err
+	var (
+		resource string
+		api      namedAPI
+		scopes   []string
+	)
+	if platform {
+		resource, api, scopes, err = s.platformAssertionTarget(r.Form.Get("resource"), checked, r.Data.Scope)
+	} else {
+		resource, api, scopes, err = s.assertionTarget(ctx, c, r.Form.Get("resource"), checked, r.Data.Scope)
 	}
-	api, err := s.apiFor(ctx, projectID, deploymentID, resource, c)
-	if err != nil {
-		return nil, err
-	}
-	// A client with no secret gets a token only for an API open to anyone.
-	if c.public && !api.thirdParty {
-		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the API is not open to this client")
-	}
-	scopes, err := assertionScopes(r.Data.Scope, checked.Scope, api.scopes)
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +140,61 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 		return nil, assertionGrantError(err)
 	}
 	return tokenResponse(tokens), nil
+}
+
+// assertionTarget is the API of a customer project an assertion's token is
+// for, by its identifier, and the scopes the token holds.
+func (s opServer) assertionTarget(ctx context.Context, c *client, requested string, checked *assertionClaims, scope []string) (string, namedAPI, []string, error) {
+	resource, err := s.assertionResource(ctx, c, requested, checked.Resource)
+	if err != nil {
+		return "", namedAPI{}, nil, err
+	}
+	api, err := s.apiFor(ctx, c.projectID, c.deploymentID, resource, c)
+	if err != nil {
+		return "", namedAPI{}, nil, err
+	}
+	// A client with no secret gets a token only for an API open to anyone.
+	if c.public && !api.thirdParty {
+		return "", namedAPI{}, nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the API is not open to this client")
+	}
+	scopes, err := assertionScopes(scope, checked.Scope, api.scopes)
+	if err != nil {
+		return "", namedAPI{}, nil, err
+	}
+	return resource, api, scopes, nil
+}
+
+// platformAssertionTarget is what an assertion's token on the platform
+// issuer is for: Zitadel's own MCP endpoint, whichever URL below it the
+// request or the assertion names, and nothing else. Any client may ask for
+// it, as in the code flow. Its scopes are those the request or the
+// assertion names, else those the endpoint offers a person: a ceiling the
+// person's own grants are read under on every call, never a grant.
+func (s opServer) platformAssertionTarget(requested string, checked *assertionClaims, scope []string) (string, namedAPI, []string, error) {
+	requested, asserted := s.platformAPI.resourceOf(requested), s.platformAPI.resourceOf(checked.Resource)
+	resource := cmp.Or(requested, asserted, s.platformAPI.Asserted)
+	switch {
+	case requested != "" && asserted != "" && requested != asserted:
+		return "", namedAPI{}, nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource is not the assertion's resource")
+	case resource != s.platformAPI.Asserted:
+		return "", namedAPI{}, nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("an identity assertion gets a token for the MCP endpoint only")
+	}
+	defined, err := s.platformAPI.Scopes()
+	if err != nil {
+		return "", namedAPI{}, nil, oidc.ErrServerError().WithParent(err)
+	}
+	if len(scope) == 0 && checked.Scope == "" && s.platformAPI.AssertedScopes != nil {
+		offered, err := s.platformAPI.AssertedScopes()
+		if err != nil {
+			return "", namedAPI{}, nil, oidc.ErrServerError().WithParent(err)
+		}
+		scope = slices.DeleteFunc(slices.Clone(offered), func(name string) bool { return !slices.Contains(defined, name) })
+	}
+	scopes, err := assertionScopes(scope, checked.Scope, defined)
+	if err != nil {
+		return "", namedAPI{}, nil, err
+	}
+	return resource, namedAPI{scopes: defined}, scopes, nil
 }
 
 // assertionRequest checks the form of the request, a POST with every
@@ -296,6 +351,11 @@ func (s opServer) audienceIssuer(ctx context.Context, projectID, aud string) (Is
 			return Issuer{}, refuse
 		}
 		return derived, nil
+	}
+	// The platform project's issuer is served on the server's own origin
+	// alone, where a request always derives it.
+	if projectID == domain.PlatformProjectID {
+		return Issuer{}, refuse
 	}
 	u, err := url.Parse(aud)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" {

@@ -112,6 +112,12 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		// contracts §2, §10).
 		grantTypes = append(grantTypes, oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange, oidc.GrantTypeBearer)
 		grantProfiles = []string{IDJAGGrantProfile}
+	} else if m.platformAPI != nil && m.platformAPI.Asserted != "" {
+		// The platform's people reach Zitadel's own MCP endpoint on an
+		// identity assertion of their team's trusted issuer
+		// (agent-authority contracts §2).
+		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+		grantProfiles = []string{IDJAGGrantProfile}
 	}
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),

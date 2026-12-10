@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../components/schemas/errors/auth-approval_required.yaml'
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
@@ -19,6 +20,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.approval_required: '../../../../components/schemas/errors/auth-approval_required.yaml'
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
@@ -32,6 +34,8 @@ content:
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
           user.not_found: '../../../../components/schemas/errors/user-not_found.yaml'
     examples:
+      auth.approval_required:
+        $ref: '../../../../components/examples/errors/auth-approval_required.yaml'
       auth.csrf_invalid:
         $ref: '../../../../components/examples/errors/auth-csrf_invalid.yaml'
       auth.scope_insufficient:

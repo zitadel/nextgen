@@ -762,6 +762,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// A team's trusted issuer gets its people a token for the
+				// MCP endpoint alone, with the scopes it offers a person
+				// unless the request or assertion names fewer.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.PersonScopes,
 			},
 		})
 		// The API takes the access tokens the platform project's issuer

@@ -113,7 +113,7 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	switch {
 	case e.Code == domain.ErrAuthUnauthorized(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
-	case e.Code == scopeInsufficientCode:
+	case e.Code == scopeInsufficientCode, e.Code == approvalRequiredCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
@@ -315,7 +315,7 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	// a good credential refused for what it may do: 403, as RFC 6750 §3.1
 	// has it, so a client does not sign in again for a token that would lack
 	// the same scope.
-	if hasDomain && logged.Code == scopeInsufficientCode {
+	if hasDomain && (logged.Code == scopeInsufficientCode || logged.Code == approvalRequiredCode) {
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
@@ -415,6 +415,10 @@ var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
 
 // scopeInsufficientCode is the other 403 the security handler answers.
 var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
+
+// approvalRequiredCode is the 403 for an operation a person must approve,
+// called with a token no person signed in for.
+var approvalRequiredCode = domain.ErrAuthApprovalRequired().Code
 
 // passwordHashingBusyCode is the one 429 that carries Retry-After.
 var passwordHashingBusyCode = domain.ErrUserPasswordHashingBusy().Code

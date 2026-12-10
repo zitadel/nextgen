@@ -16,6 +16,7 @@
     "---Users and access---",
     "manage-project-access",
     "personal-access-tokens",
-    "team-sso"
+    "team-sso",
+    "agents-acting-for-users"
   ]
 }

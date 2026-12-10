@@ -14,9 +14,14 @@ properties:
     enum:
       - consent
       - exchange
+      - id_jag
     description: |
       `consent` when the user consented to the client, `exchange` when the
-      client exchanged a token of the user's (RFC 8693).
+      client exchanged a token of the user's (RFC 8693), `id_jag` when the
+      client presented an identity assertion (ID-JAG) for the user.
+  issuer:
+    type: string
+    description: The issuer of the identity assertion, for an `id_jag` delegation. Absent for any other.
   resource:
     type: string
     description: The API the delegation is for, by its identifier. Absent when it names none.
