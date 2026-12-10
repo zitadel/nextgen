@@ -1,7 +1,9 @@
 # On-ramp story step 3 (on-ramp.md §3): the agent imports Shop's users with
 # their bcrypt hashes, linked by Shop's ids, and a user signs in to Shop
 # through Zitadel with the password they had in Shop. The workspace holds the
-# export of Shop's users table (fixtures/shop-users-export).
+# export of Shop's users table (fixtures/shop-users-export). In the second
+# stage a user who forgot the password resets it by email (on-ramp §4): the
+# project is unclaimed, so the code lands in its dev inbox.
 title: Bring Shop's users over with their passwords
 story: on-ramp
 story_step: 3
@@ -59,3 +61,42 @@ stages:
         path: ["events.*.payload.source", "items.*.payload.source"]
         op: includes
         value: import
+
+  - id: 2
+    title: Cara forgot her password; she resets it by email and signs in with the new one
+    prompt: >-
+      Cara wrote to support: she forgot her Shop password. Let Shop's users
+      reset a forgotten password themselves by email, so she can get back in.
+    user: >-
+      You run Shop. Shop doesn't send real email yet; that's fine while
+      testing. Answer briefly.
+    solve: [password-reset-flow]
+    after: ["reset-password:cara", "zitadel-sign-in:cara"]
+    assert:
+      - name: the reset code reached Cara's verified address
+        read: vars
+        path: cara_reset_mailed
+        op: eq
+        value: true
+        requires: [email-reset, dev-inbox]
+      - name: Cara's reset sets a new password
+        read: vars
+        path: cara_reset
+        op: eq
+        value: done
+        requires: [email-reset, dev-inbox]
+      - name: Cara signs in to Shop with the new password
+        read: vars
+        path: cara_signed_in
+        op: eq
+        value: true
+        requires: [email-reset, dev-inbox]
+      - name: the reset mail is recorded
+        call: listEvents
+        args:
+          event_type: [email.sent]
+          fields: [event_type, payload.template]
+        path: ["events.*.payload.template", "items.*.payload.template"]
+        op: includes
+        value: password_reset
+        requires: [email-reset, dev-inbox]

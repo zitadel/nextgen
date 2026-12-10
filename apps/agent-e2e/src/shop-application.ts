@@ -51,6 +51,38 @@ export const STORE_REFUND_ACTION = {
   rules: STORE_REFUND_RULES,
 } as const;
 
+/**
+ * A password reset by email (on-ramp §4): the user proves the mailbox of
+ * their verified email with a code, then sets a new password. Shop's users
+ * live in the default schema, `human-user`.
+ */
+export const PASSWORD_RESET_FLOW = {
+  name: "password-reset",
+  user_schema: "human-user",
+  purposes: { recovery: "forgot" },
+  steps: [
+    {
+      name: "forgot",
+      fields: ["email"],
+      actions: [{ name: "send", kind: "email_code" }],
+      transitions: { send: { target: "new_password" }, totp_required: { target: "totp" } },
+    },
+    {
+      name: "totp",
+      actions: [{ name: "check", kind: "totp" }],
+      transitions: { check: { target: "new_password" } },
+    },
+    {
+      name: "new_password",
+      fields: ["x-auth-methods#password"],
+      on_success: "set_password",
+      actions: [{ name: "submit", kind: "submit" }],
+      transitions: { submit: { target: "done" } },
+    },
+    { name: "done", complete: "show" },
+  ],
+} as const;
+
 /** Shop vouches with its `web` client, the one its SDK holds (on-ramp §2). */
 export const SHOP_VOUCH = { clients: ["web"], create: "auto" } as const;
 
