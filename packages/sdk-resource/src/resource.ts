@@ -1,0 +1,486 @@
+import { verifyJwt } from "@zitadel/sdk-core/jwt";
+
+import { ZitadelUnauthorized } from "./errors";
+
+/**
+ * The options of {@link createZitadelResource}.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelResourceOptions = {
+ *   issuer: "https://auth.shop.example/oauth/proj_123",
+ *   resource: "https://shop.example/mcp",
+ *   clientId: process.env.ZITADEL_CLIENT_ID,
+ *   clientSecret: process.env.ZITADEL_CLIENT_SECRET,
+ * };
+ * ```
+ */
+export interface ZitadelResourceOptions {
+  /**
+   * The project's issuer, the `iss` of the tokens a person's sign-in brings.
+   *
+   * Its metadata (RFC 8414) names the JWKS and, through it, the project's back-channel issuer,
+   * which the tokens of the client credentials grant carry; both issuers are accepted. A trailing
+   * slash is ignored.
+   *
+   * @example "https://auth.shop.example/oauth/proj_123"
+   */
+  readonly issuer: string;
+
+  /**
+   * The API's identifier, as its application declares it in `apis`.
+   *
+   * It is the `resource` a client asks for (RFC 8707) and the `aud` of every token for this API;
+   * a token for another API is refused.
+   *
+   * @example "https://shop.example/mcp"
+   */
+  readonly resource: string;
+
+  /**
+   * The id of one of the API's `clients`, which this server authenticates as when it asks
+   * Zitadel for a decision. Verifying a token needs none.
+   */
+  readonly clientId?: string;
+
+  /**
+   * The secret of {@link ZitadelResourceOptions.clientId}. Keep it out of code; read it from the
+   * environment.
+   */
+  readonly clientSecret?: string;
+
+  /**
+   * The scopes the API defines, published as `scopes_supported` in its metadata and asked for by
+   * {@link ZitadelResource.unauthorized} when it names none. When unset, the metadata lists none.
+   *
+   * @example ["orders.read", "refunds.write"]
+   */
+  readonly scopes?: readonly string[];
+
+  /**
+   * The API's name for people, published as `resource_name` in its metadata.
+   *
+   * @example "Shop support"
+   */
+  readonly name?: string;
+
+  /**
+   * How far the clocks of Zitadel and this server may drift apart, in milliseconds, for the
+   * `exp`, `nbf` and `iat` checks.
+   *
+   * @defaultValue 5000
+   */
+  readonly clockSkewMs?: number;
+}
+
+/**
+ * Who called: the verified claims of the access token.
+ *
+ * @example
+ * ```ts
+ * const caller: ZitadelCaller = await zitadel.verify(request);
+ * if (!caller.scopes.includes("orders.read")) {
+ *   return zitadel.unauthorized({ scope: "orders.read", error: "insufficient_scope" });
+ * }
+ * ```
+ */
+export interface ZitadelCaller {
+  /**
+   * The token's `sub`: the person the client acts for, or the client itself when it signed in as
+   * itself with client credentials.
+   */
+  readonly userId: string;
+
+  /**
+   * The client the token was issued to (`client_id`).
+   */
+  readonly clientId: string;
+
+  /**
+   * Who acts for the user (RFC 8693 `act`), present only when an agent acts on a person's behalf.
+   */
+  readonly act?: ZitadelActor;
+
+  /**
+   * The delegation the token was issued under (`delegation_id`), present only with `act`.
+   */
+  readonly delegationId?: string;
+
+  /**
+   * The scopes the token grants, from its `scope` claim.
+   */
+  readonly scopes: readonly string[];
+
+  /**
+   * The access token itself, to pass on when this server asks Zitadel for a decision.
+   */
+  readonly token: string;
+}
+
+/**
+ * An actor (RFC 8693 `act`): who acts, and, nested, for whom that one acts in turn.
+ *
+ * @example
+ * ```ts
+ * const agent: string | undefined = caller.act?.sub;
+ * ```
+ */
+export interface ZitadelActor {
+  /**
+   * The actor's id.
+   */
+  readonly sub: string;
+
+  /**
+   * The actor this one acts for, when the chain is longer.
+   */
+  readonly act?: ZitadelActor;
+}
+
+/**
+ * The context of a decision: the facts about one call that the API's rules read, such as an
+ * amount. Keys are the names the action declares.
+ *
+ * @example
+ * ```ts
+ * const context: ZitadelDecisionContext = { amount: 600, currency: "USD", order_id: "ord_42" };
+ * ```
+ */
+export type ZitadelDecisionContext = Readonly<Record<string, string | number | boolean>>;
+
+/**
+ * The options of {@link ZitadelResource.decided}.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelDecideOptions = { decisionId: "dec_123" };
+ * ```
+ */
+export interface ZitadelDecideOptions {
+  /**
+   * The decision to resume, from a {@link ZitadelApprovalPending}: the call reads it instead of
+   * asking anew.
+   */
+  readonly decisionId?: string;
+}
+
+/**
+ * The options of {@link ZitadelResource.unauthorized}.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelUnauthorizedOptions = { scope: "refunds.write", error: "insufficient_scope" };
+ * ```
+ */
+export interface ZitadelUnauthorizedOptions {
+  /**
+   * The scopes, separated by spaces, that a client should ask for. When unset,
+   * {@link ZitadelResourceOptions.scopes} is used, and without those the header names none.
+   */
+  readonly scope?: string;
+
+  /**
+   * The RFC 6750 error code: `invalid_token` for a token that does not verify, which answers
+   * `401`, or `insufficient_scope` for one that lacks a scope, which answers `403`. Leave it
+   * unset when the request carried no token.
+   */
+  readonly error?: "invalid_token" | "insufficient_scope";
+}
+
+/**
+ * An API or MCP server that Zitadel protects. {@link createZitadelResource} makes one.
+ *
+ * @example
+ * ```ts
+ * const zitadel: ZitadelResource = createZitadelResource({
+ *   issuer: "https://auth.shop.example/oauth/proj_123",
+ *   resource: "https://shop.example/mcp",
+ * });
+ * ```
+ */
+export interface ZitadelResource {
+  /**
+   * Verifies the request's bearer token and says who called.
+   *
+   * The token must be a JWT access token (`typ` `at+jwt`) signed with a key of the issuer's JWKS,
+   * for this API (`aud`), not expired, and issued by the configured issuer or the project's
+   * back-channel issuer. The first call reads the issuer's metadata; the keys are cached.
+   *
+   * @param request - The incoming request; only its `Authorization` header is read.
+   * @returns The caller.
+   * @throws {@link ZitadelUnauthorized} when the request has no such token.
+   * @throws Error when the issuer's metadata cannot be read, so the server answers an outage, not
+   *   a `401` that would send the client to sign in again.
+   *
+   * @example
+   * ```ts
+   * const caller = await zitadel.verify(request);
+   * ```
+   */
+  verify(request: Request): Promise<ZitadelCaller>;
+
+  /**
+   * The answer to a request without a good token: `401` (or `403` for `insufficient_scope`) with
+   * a `WWW-Authenticate` header that names this API's metadata (RFC 9728 §5.1), from which an MCP
+   * client finds where to sign in.
+   *
+   * @param options - The scope to ask for and the error code.
+   * @returns The response.
+   *
+   * @example
+   * ```ts
+   * return zitadel.unauthorized({ scope: "orders.read" });
+   * ```
+   */
+  unauthorized(options?: ZitadelUnauthorizedOptions): Response;
+
+  /**
+   * This API's protected-resource metadata (RFC 9728): its identifier, the issuer that protects
+   * it, how tokens are sent, and its scopes and name when the options give them. Serve it as JSON
+   * at {@link ZitadelResource.metadataUrl}.
+   *
+   * @returns The metadata document.
+   *
+   * @example
+   * ```ts
+   * export const GET = () => Response.json(zitadel.metadata());
+   * ```
+   */
+  metadata(): Record<string, unknown>;
+
+  /**
+   * Where this API's metadata is served: the API's origin, `/.well-known/oauth-protected-resource`,
+   * then the identifier's path (RFC 9728 §3.1). For `https://shop.example/mcp` that is
+   * `https://shop.example/.well-known/oauth-protected-resource/mcp`.
+   *
+   * @returns The URL.
+   *
+   * @example
+   * ```ts
+   * const url = zitadel.metadataUrl();
+   * ```
+   */
+  metadataUrl(): string;
+
+  /**
+   * Asks Zitadel whether the caller may take an action, runs `run` when allowed, and reports the
+   * outcome. Not available yet: it throws until the decisions API lands.
+   *
+   * @param caller - The caller, from {@link ZitadelResource.verify}.
+   * @param action - The action's name, as the API declares it.
+   * @param context - The facts the rules read.
+   * @param run - The action itself.
+   * @param options - A decision to resume.
+   * @returns What `run` returns.
+   *
+   * @example
+   * ```ts
+   * const refund = await zitadel.decided(caller, "refund.create", { amount: 600 }, () =>
+   *   payments.refund("ord_42", 600),
+   * );
+   * ```
+   */
+  decided<T>(
+    caller: ZitadelCaller,
+    action: string,
+    context: ZitadelDecisionContext,
+    run: () => Promise<T>,
+    options?: ZitadelDecideOptions,
+  ): Promise<T>;
+}
+
+/**
+
+ * What this package reads of the issuer's metadata.
+
+ */
+interface IssuerMetadata {
+  readonly jwksUri: string;
+  readonly backChannelIssuer: string | undefined;
+}
+
+const withoutSlash = (value: string): string => value.replace(/\/+$/, "");
+
+/**
+ * The URL of an issuer's metadata (RFC 8414 §3.1): `/.well-known/oauth-authorization-server`
+ * between the issuer's origin and its path.
+ *
+ * @param issuer - The issuer, without a trailing slash.
+ * @returns The URL.
+ */
+function metadataLocation(issuer: string): string {
+  const url = new URL(issuer);
+  return `${url.origin}/.well-known/oauth-authorization-server${withoutSlash(url.pathname)}`;
+}
+
+/**
+ * Reads the issuer's metadata: its `jwks_uri`, and the back-channel issuer that is the JWKS's
+ * location without `/jwks`.
+ *
+ * @param issuer - The issuer, without a trailing slash.
+ * @returns What verification needs.
+ */
+async function readIssuerMetadata(issuer: string): Promise<IssuerMetadata> {
+  const location = metadataLocation(issuer);
+  const response = await fetch(location, { headers: { accept: "application/json" } });
+  if (!response.ok) {
+    throw new Error(`[zitadel] the issuer's metadata at ${location} answered ${response.status}`);
+  }
+  const document = (await response.json()) as { issuer?: unknown; jwks_uri?: unknown };
+  if (typeof document.issuer !== "string" || withoutSlash(document.issuer) !== issuer) {
+    throw new Error(`[zitadel] the metadata at ${location} is not that of the issuer ${issuer}`);
+  }
+  if (typeof document.jwks_uri !== "string") {
+    throw new Error(`[zitadel] the metadata at ${location} names no jwks_uri`);
+  }
+  const jwksUri = document.jwks_uri;
+  return {
+    jwksUri,
+    backChannelIssuer: jwksUri.endsWith("/jwks") ? jwksUri.slice(0, -"/jwks".length) : undefined,
+  };
+}
+
+/**
+ * The bearer token of an `Authorization` header (RFC 6750 §2.1), or `undefined` when it holds none.
+ *
+ * @param header - The header's value.
+ * @returns The token.
+ */
+function bearerToken(header: string | null): string | undefined {
+  const match = /^Bearer +([A-Za-z0-9\-._~+/]+=*) *$/i.exec(header ?? "");
+  return match?.[1];
+}
+
+/**
+ * Quotes a value for a `WWW-Authenticate` parameter.
+ *
+ * @param value - The value.
+ * @returns The quoted string.
+ */
+const quoted = (value: string): string => `"${value.replace(/["\\]/g, "\\$&")}"`;
+
+/**
+ * Makes the server half of an API or MCP server that Zitadel protects: it verifies the access
+ * tokens clients bring, answers those without one so the client can find where to sign in, and
+ * serves the API's protected-resource metadata.
+ *
+ * Declare the API first, in the `apis` of an application of the project's login config; its
+ * `identifier` is {@link ZitadelResourceOptions.resource} here. It is a factory: call it once, at
+ * module scope, and share the result, so the issuer's metadata and keys are read once.
+ *
+ * It runs on the Fetch API (`Request`, `Response`), Web Crypto and `fetch`, as Node 18 and later
+ * provide them; it needs no framework.
+ *
+ * @param options - The issuer and the API.
+ * @returns The resource.
+ *
+ * @example
+ * ```ts
+ * import { createZitadelResource, ZitadelUnauthorized } from "@zitadel/sdk-resource";
+ *
+ * const zitadel = createZitadelResource({
+ *   issuer: process.env.ZITADEL_ISSUER!,
+ *   resource: "https://shop.example/api",
+ *   scopes: ["orders.read"],
+ * });
+ *
+ * export async function GET(request: Request): Promise<Response> {
+ *   try {
+ *     const caller = await zitadel.verify(request);
+ *     return Response.json({ orders: await listOrders(caller.userId) });
+ *   } catch (error) {
+ *     if (error instanceof ZitadelUnauthorized) {
+ *       return zitadel.unauthorized();
+ *     }
+ *     throw error;
+ *   }
+ * }
+ * ```
+ */
+export function createZitadelResource(options: ZitadelResourceOptions): ZitadelResource {
+  const issuer = withoutSlash(options.issuer);
+  const resource = options.resource;
+  const clockSkewMs = options.clockSkewMs ?? 5_000;
+  let metadata: Promise<IssuerMetadata> | undefined;
+
+  const issuerMetadata = (): Promise<IssuerMetadata> => {
+    metadata ??= readIssuerMetadata(issuer).catch((error: unknown) => {
+      // A failed read is not cached, so the next request tries again.
+      metadata = undefined;
+      throw error;
+    });
+    return metadata;
+  };
+
+  const metadataUrl = (): string => {
+    const url = new URL(resource);
+    return `${url.origin}/.well-known/oauth-protected-resource${withoutSlash(url.pathname)}`;
+  };
+
+  return {
+    async verify(request) {
+      const header = request.headers.get("authorization");
+      const token = bearerToken(header);
+      if (token === undefined) {
+        throw new ZitadelUnauthorized("the request carries no bearer token", header !== null);
+      }
+      const { jwksUri, backChannelIssuer } = await issuerMetadata();
+      const claims = await verifyJwt(token, {
+        issuerUrl: issuer,
+        additionalIssuers: backChannelIssuer === undefined ? [] : [backChannelIssuer],
+        jwksUri,
+        audience: resource,
+        allowedTokenTypes: ["at+jwt"],
+        clockSkewMs,
+      });
+      if (claims === null) {
+        throw new ZitadelUnauthorized("the token does not verify for this API", true);
+      }
+      const clientId = claims.client_id;
+      if (typeof claims.sub !== "string" || typeof clientId !== "string") {
+        throw new ZitadelUnauthorized("the token names no subject or client", true);
+      }
+      const act = claims.act as ZitadelActor | undefined;
+      const delegationId = claims.delegation_id;
+      return {
+        userId: claims.sub,
+        clientId,
+        ...(act !== undefined && typeof act === "object" ? { act } : {}),
+        ...(typeof delegationId === "string" ? { delegationId } : {}),
+        scopes: typeof claims.scope === "string" ? claims.scope.split(" ").filter(Boolean) : [],
+        token,
+      };
+    },
+
+    unauthorized({ scope, error } = {}) {
+      const asked = scope ?? options.scopes?.join(" ");
+      const parameters = [
+        `resource_metadata=${quoted(metadataUrl())}`,
+        ...(error === undefined ? [] : [`error=${quoted(error)}`]),
+        ...(asked ? [`scope=${quoted(asked)}`] : []),
+      ];
+      return new Response(null, {
+        status: error === "insufficient_scope" ? 403 : 401,
+        headers: { "www-authenticate": `Bearer ${parameters.join(", ")}` },
+      });
+    },
+
+    metadata() {
+      return {
+        resource,
+        authorization_servers: [issuer],
+        bearer_methods_supported: ["header"],
+        ...(options.scopes?.length ? { scopes_supported: [...options.scopes] } : {}),
+        ...(options.name ? { resource_name: options.name } : {}),
+      };
+    },
+
+    metadataUrl,
+
+    decided() {
+      return Promise.reject(
+        new Error("[zitadel] decided is not available yet: the decisions API has not landed"),
+      );
+    },
+  };
+}

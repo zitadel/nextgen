@@ -588,6 +588,9 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 	if c.Resource != "" {
 		out.Resource = api.NewOptString(c.Resource)
 	}
+	if c.ResourceName != "" {
+		out.ResourceName = api.NewOptString(c.ResourceName)
+	}
 	for _, scope := range c.Scopes {
 		item := api.FlowStepConsentScopesItem{
 			Name:     scope.Name,
@@ -597,6 +600,9 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 		}
 		if scope.Group != "" {
 			item.Group = api.NewOptString(scope.Group)
+		}
+		if scope.Description != "" {
+			item.Description = api.NewOptString(scope.Description)
 		}
 		out.Scopes = append(out.Scopes, item)
 	}

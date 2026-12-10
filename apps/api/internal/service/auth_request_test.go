@@ -496,7 +496,8 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			}
 			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashSecret(redeemCode)).Return(request, tt.redeemErr)
 			if request.ReleaseID != "" && tt.reach >= reachRelease {
-				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(release, tt.releaseErr)
+				// Read again for the lifetime of a token for an API.
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(release, tt.releaseErr).MinTimes(1).MaxTimes(2)
 			}
 			if tt.reach >= reachSession {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, tt.sessionErr)

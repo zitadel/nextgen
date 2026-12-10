@@ -1,7 +1,6 @@
 import {
   ApplyLoginConfigBody,
   EvaluatePolicyBody,
-  applyLoginConfigBodySetApplicationsItemClientsMax,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { distance } from "fastest-levenshtein";
 import { z } from "zod";
@@ -96,24 +95,54 @@ export const flowConfigSchema = z.strictObject({
  */
 export const idpConnectionConfigSchema = idpBody;
 
-const applicationClientBody = applicationBody.shape.clients.element;
+/**
+ * The schema with every object in it, however deeply nested, made strict.
+ * The generated Zod strips an unknown key, while the server refuses it, so
+ * without this a misspelt key would pass validation and fail the apply, or
+ * be dropped. Arrays, optionals, defaults and nullables keep their own
+ * checks; only their contents change.
+ */
+function strictDeep<T extends z.ZodType>(schema: T): T {
+  const def = schema.def as z.core.$ZodTypeDef & Record<string, unknown>;
+  switch (def.type) {
+    case "object": {
+      const shape = Object.fromEntries(
+        Object.entries((schema as unknown as z.ZodObject).shape).map(([key, value]) => [
+          key,
+          strictDeep(value as z.ZodType),
+        ]),
+      );
+      return schema.clone({ ...def, shape, catchall: z.never() } as typeof def) as T;
+    }
+    case "array":
+      return schema.clone({
+        ...def,
+        element: strictDeep(def.element as z.ZodType),
+      } as typeof def) as T;
+    case "optional":
+    case "default":
+    case "nullable":
+      return schema.clone({
+        ...def,
+        innerType: strictDeep(def.innerType as z.ZodType),
+      } as typeof def) as T;
+    default:
+      return schema;
+  }
+}
 
 /**
- * One `.zitadel/applications/<slug>.json` body: the application document
- * `POST /applications` carries under `application`. Strict at both levels, as
- * the meta-schema and the server are: the generated Zod drops an unknown key,
- * so a misspelt `redirect_uri` would pass `deploy --dry-run` and fail the
- * deploy. What a release refuses beyond the shape is
+ * One application as `applyLoginConfig` sets it. Strict at every level, as
+ * the meta-schema and the server are, down to its clients, APIs, scopes,
+ * actions and rules. What a change refuses beyond the shape is
  * {@link declaredApplicationIssues}.
  */
-export const applicationConfigSchema = z.strictObject({
-  $schema: z.string().optional(),
-  ...applicationBody.shape,
-  clients: z
-    .array(z.strictObject(applicationClientBody.shape))
-    .min(1)
-    .max(applyLoginConfigBodySetApplicationsItemClientsMax),
-});
+export const applicationConfigSchema = strictDeep(
+  z.object({
+    $schema: z.string().optional(),
+    ...applicationBody.shape,
+  }),
+);
 
 /** One thing a release refuses of an application, at its dot-joined path. */
 export type DeclaredApplicationIssue = { path: string; message: string };
