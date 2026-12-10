@@ -11,8 +11,18 @@ const READERS = readerNames();
 describe("the journeys", () => {
   const journeys = journeyNames().map(loadJourney);
 
-  it("cover the five steps of the story, once each", () => {
-    expect(journeys.map((journey) => journey.storyStep).sort()).toEqual([1, 2, 3, 4, 5]);
+  const steps = (story: string) =>
+    journeys
+      .filter((journey) => journey.story === story)
+      .map((journey) => journey.storyStep)
+      .sort();
+
+  it("cover the five steps of the MVP's story, once each", () => {
+    expect(steps("mvp")).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("cover the on-ramp's story once per step; step 4 comes with the Authorization lane", () => {
+    expect(steps("on-ramp")).toEqual([1, 2, 3, 5]);
   });
 
   it.each(journeys.map((journey) => [journey.name, journey] as const))(
@@ -52,9 +62,13 @@ describe("the journeys", () => {
     expect(prompts.filter((prompt) => /zitadel/i.test(prompt))).toEqual([]);
   });
 
-  it("put the coding agent on a project", () => {
+  it("put the coding agent on a project, unless it starts without an account", () => {
     for (const journey of journeys) {
-      expect(journey.setup[0]).toBe("project");
+      if (journey.zitadel === "none") {
+        expect(journey.setup).not.toContain("project");
+      } else {
+        expect(journey.setup[0]).toBe("project");
+      }
     }
   });
 });

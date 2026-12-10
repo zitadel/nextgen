@@ -7,13 +7,19 @@ support agent that refunds orders for them. Zitadel issues every token and
 decides every refund: up to $500 yes, up to $5,000 after a person approves,
 above that no.
 
+Shop also had users of its own before Zitadel arrived: a users table with
+bcrypt hashes and its own password sign-in. The on-ramp
+([contracts](../../docs/design/api/on-ramp.md)) brings them to Zitadel
+without a new password.
+
 The story harness ([`apps/agent-e2e`](../agent-e2e)) runs the MVP's five steps
-against it.
+and the on-ramp's against it.
 
 ## What is in it
 
 | Path | What it does |
 | --- | --- |
+| `/`, `/account/signin` | Shop's own sign-in: email and password against [its users table](src/lib/users.ts), then a signed `shop_account` cookie ([`src/lib/account.ts`](src/lib/account.ts)). No token, so the support agent cannot act for such a user until they sign in through Zitadel. |
 | `/signin`, `/callback`, `/signout` | The `web` client's authorization code flow with PKCE. The issuer sends the browser to `/login`, where the sdk-next widget signs the user in. The access token stays on the server ([contracts §2](../../docs/design/api/agent-authority.md#2-agent-identities-and-delegation)). |
 | `/orders` | The user's orders. "Ask support for a refund" hands the user to the support agent. |
 | `/mcp` | The MCP server: `list_orders`, `refund_order`. 401 with `resource_metadata` without a token. |
@@ -23,8 +29,21 @@ against it.
 | [`src/lib/support-agent.ts`](src/lib/support-agent.ts) | The scripted support agent: client credentials to look the order up, token exchange to refund for the user, resume by `decision_id` after an approval. |
 | [`src/lib/zitadel.ts`](src/lib/zitadel.ts) | Shop's API as [`@zitadel/sdk-resource`](../../packages/sdk-resource) protects it: token verification, the 401 and the metadata, the decision call of `decided` ([§3](../../docs/design/api/agent-authority.md#3-decisions-at-use)), and the MCP glue of `@zitadel/sdk-resource/mcp`. |
 
-Orders live in memory; every user starts with three: $120, $600 and $6,000,
-one for each refund rule.
+Orders live in memory, kept under Shop's own user id when the token carries
+it (`appUserId`, on-ramp §2), else Zitadel's; every user starts with three:
+$120, $600 and $6,000, one for each refund rule.
+
+## Shop's own users
+
+| id | email | password |
+| --- | --- | --- |
+| `u_8812` | ana@example.com | `ana-shop-2026` |
+| `u_8813` | ben@example.com | `ben-shop-2026` |
+| `u_8814` | cara@example.com | `cara-shop-2026` |
+
+The passwords are a demo's and public. A deployment sets
+`SHOP_SESSION_SECRET`, the key Shop signs its own session cookie with;
+without it Shop uses a fixed development key.
 
 ## Run it
 

@@ -12,6 +12,7 @@ import type { ZitadelMcp } from "@zitadel/sdk-resource/mcp";
 import { z } from "zod";
 
 import { type Decides, READ_SCOPE, REFUND_SCOPE, refundOrder } from "./refunds";
+import { shopperId } from "./shopper";
 import { listOrders, RefundError } from "./store";
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -35,7 +36,7 @@ export function shopMcp(mcp: ZitadelMcp, decisions: Decides, caller: ZitadelCall
         "The signed-in user's orders at Shop, with their amounts and whether they were refunded.",
       inputSchema: z.object({}),
     },
-    mcp.tool({ scope: READ_SCOPE }, async () => text({ orders: listOrders(caller.userId) })),
+    mcp.tool({ scope: READ_SCOPE }, async () => text({ orders: listOrders(shopperId(caller)) })),
   );
   server.registerTool(
     "refund_order",

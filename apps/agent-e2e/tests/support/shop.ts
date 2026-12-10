@@ -16,6 +16,8 @@ export interface ShopEnv {
   readonly url: string;
   readonly zitadelUrl: string;
   readonly projectId: string;
+  /** The sdk-next proxy sends it with the sign-in widget's session exchange. */
+  readonly projectSecret: string;
   readonly clients: Readonly<
     Record<"web" | "supportAgent" | "api", { id: string; secret: string }>
   >;
@@ -60,6 +62,10 @@ export async function startShop(env: ShopEnv, results: string): Promise<RunningS
       SHOP_URL: env.url,
       ZITADEL_URL: env.zitadelUrl,
       NEXT_PUBLIC_ZITADEL_PROJECT_ID: env.projectId,
+      ZITADEL_PROJECT_SECRET: env.projectSecret,
+      // The client the SDK vouches with (on-ramp §2): Shop's web client.
+      ZITADEL_CLIENT_ID: env.clients.web.id,
+      ZITADEL_CLIENT_SECRET: env.clients.web.secret,
       SHOP_WEB_CLIENT_ID: env.clients.web.id,
       SHOP_WEB_CLIENT_SECRET: env.clients.web.secret,
       SHOP_SUPPORT_AGENT_CLIENT_ID: env.clients.supportAgent.id,
@@ -138,6 +144,73 @@ export async function signUp(shop: RunningShop, email: string, password: string)
     .first()
     .click();
   await page.waitForURL(/\/orders/, { timeout: 60_000 });
+}
+
+/** Who Shop's orders page says is signed in, and how: `shop` (its own password) or `zitadel`. */
+export interface SignedIn {
+  readonly shopper: string;
+  readonly via: string;
+}
+
+async function signedIn(page: Page): Promise<SignedIn> {
+  const orders = page.getByTestId("orders");
+  await orders.waitFor({ timeout: 30_000 });
+  return {
+    shopper: (await orders.getAttribute("data-shopper")) ?? "",
+    via: (await orders.getAttribute("data-via")) ?? "",
+  };
+}
+
+/** Sign in with Shop's own password form, as Shop's users did before Zitadel. */
+export async function signInToShop(
+  shop: RunningShop,
+  email: string,
+  password: string,
+): Promise<SignedIn> {
+  const { page } = shop;
+  await page.goto(`${shop.url}/`);
+  await page.getByLabel(/^email$/i).fill(email);
+  await page.getByLabel(/^password$/i).fill(password);
+  await page.getByTestId("shop-sign-in").click();
+  await page.waitForURL(/\/orders/, { timeout: 30_000 });
+  return signedIn(page);
+}
+
+/**
+ * Sign in through Zitadel with a password: Shop's `/signin` starts the code
+ * flow, the widget on `/login` asks for the email, then the password.
+ * `undefined` when it did not land on `/orders` (a wrong password, say).
+ */
+export async function signInThroughZitadel(
+  shop: RunningShop,
+  email: string,
+  password: string,
+): Promise<SignedIn | undefined> {
+  const { page } = shop;
+  await page.context().clearCookies();
+  await page.goto(`${shop.url}/signin`);
+  await page.waitForURL(/\/login\?/);
+  await page
+    .getByLabel(/e-?mail|username|login name/i)
+    .first()
+    .fill(email);
+  await page
+    .getByRole("button", { name: /continue|next|sign in/i })
+    .first()
+    .click();
+  await page
+    .getByLabel(/password/i)
+    .first()
+    .fill(password);
+  await page
+    .getByRole("button", { name: /continue|next|sign in|submit/i })
+    .first()
+    .click();
+  const landed = await page
+    .waitForURL(/\/orders/, { timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  return landed ? signedIn(page) : undefined;
 }
 
 /** Press "Ask support for a refund" on an order and read what the support agent answered. */

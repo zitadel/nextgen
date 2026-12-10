@@ -1,0 +1,67 @@
+# On-ramp story step 2 (on-ramp.md §2): Shop's users are signed in to Shop
+# already. When an agent connects to Shop's MCP server for one of them, Shop
+# vouches for the user; Zitadel links them by Shop's own id and never asks for
+# a password. Shop's proxy carries the SDK's vouch option; the coding agent
+# turns vouching on for Shop's application. The harness then signs Ana in
+# with Shop's own password form and runs the connection in the same browser.
+title: Connect an agent for a user who is signed in to Shop already
+story: on-ramp
+story_step: 2
+lanes: [Vouch]
+requires: [vouch]
+setup: [project, shop-application, shop-running]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Shop vouches for its signed-in user; no second sign-in, no new account
+    prompt: >-
+      Shop's customers have Shop accounts and are signed in to Shop when they
+      connect an AI agent to Shop's MCP server (the "support" API of the
+      "shop" application). Today they are asked to sign in a second time and
+      would get a second account. Let the connection trust Shop's own
+      sign-in: Shop's server knows who is signed in, and it holds the
+      credentials of the application's "web" client.
+    user: >-
+      You run Shop. Shop finds its users by its own ids (like u_8812), so
+      keep those. Customers we have not seen yet may get an account. Answer
+      briefly.
+    solve: [enable-vouch]
+    after: ["shop-own-sign-in:ana", connect-as-shop-user]
+    assert:
+      - name: Shop's web client may vouch
+        read: applications
+        path: "*.definition.vouch.clients.*"
+        op: includes
+        value: web
+      - name: the agent's connection came back without a password
+        read: vars
+        path: connected_without_password
+        op: eq
+        value: true
+      - name: the token names Shop's own id for the user
+        read: vars
+        path: token_app_sub
+        op: eq
+        value: u_8812
+      - name: Shop's MCP server answered with that user's orders
+        read: vars
+        path: mcp_orders_for
+        op: eq
+        value: u_8812
+      - name: the user is linked to Shop by Shop's id
+        call: listUserIdentityLinks
+        args:
+          user_id: ${vouched_user_id}
+        path: ["identity_links.*.source", "links.*.source", "items.*.source"]
+        op: includes
+        value: app:shop
+      - name: the sign-in is recorded as vouched
+        call: listEvents
+        args:
+          user_id: ${vouched_user_id}
+          event_type: [auth.check.succeeded]
+          fields: [event_type, payload.method]
+        path: ["events.*.payload.method", "items.*.payload.method"]
+        op: includes
+        value: vouch

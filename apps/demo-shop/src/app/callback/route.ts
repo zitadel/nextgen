@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { config } from "@/config";
 import { randomToken, redeemCode } from "@/lib/oauth";
+import { shopperId } from "@/lib/shopper";
 import { putSession, SESSION_COOKIE, SIGNIN_COOKIE, takePending } from "@/lib/session";
 import { zitadel } from "@/lib/zitadel";
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   );
   const id = randomToken(32);
   const expiresAt = Date.now() + (tokens.expires_in ?? 300) * 1000;
-  putSession(id, { userId: caller.userId, accessToken: tokens.access_token, expiresAt });
+  putSession(id, { userId: shopperId(caller), accessToken: tokens.access_token, expiresAt });
   jar.set(SESSION_COOKIE, id, {
     httpOnly: true,
     sameSite: "lax",

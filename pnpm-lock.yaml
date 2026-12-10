@@ -338,6 +338,9 @@ catalogs:
     ajv:
       specifier: ^8.20.0
       version: 8.20.0
+    bcryptjs:
+      specifier: ^3.0.3
+      version: 3.0.3
     botid:
       specifier: ^1.5.12
       version: 1.5.12
@@ -935,6 +938,9 @@ importers:
       '@zitadel/sdk-resource':
         specifier: workspace:*
         version: link:../../packages/sdk-resource
+      bcryptjs:
+        specifier: 'catalog:'
+        version: 3.0.3
       next:
         specifier: 'catalog:'
         version: 16.4.6(@babel/core@8.0.5)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.104.1)
@@ -10692,6 +10698,10 @@ packages:
 
   bcryptjs@2.4.3:
     resolution: {integrity: sha512-V/Hy/X9Vt7f3BbPJEi8BdVFMByHi+jNXrYkW3huaybV/kQ0KJg0Y6PkEMbn+zeT+i+SiKZ/HMqJGIIt4LZDqNQ==}
+
+  bcryptjs@3.0.3:
+    resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
+    hasBin: true
 
   beasties@0.5.4:
     resolution: {integrity: sha512-8/lOOjT+PElYCnaUbmhgd3Uad5R1VTQ4Wg0k4rK8bX04m5WEqHNmnlLy3Q/lJ7dk25XA+72gayzc/skTfKKpcA==}
@@ -26105,6 +26115,8 @@ snapshots:
       tweetnacl: 0.14.5
 
   bcryptjs@2.4.3: {}
+
+  bcryptjs@3.0.3: {}
 
   beasties@0.5.4:
     dependencies:
