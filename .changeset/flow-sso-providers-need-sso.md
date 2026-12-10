@@ -1,6 +1,5 @@
 ---
 "@zitadel/server": patch
-"@zitadel/cli": patch
 "@zitadel/config": minor
 ---
 
