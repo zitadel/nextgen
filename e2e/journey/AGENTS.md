@@ -16,8 +16,9 @@ here. Paths below are from the repo root.
   `ciExcludedFrameworkIds` run only by hand (`--framework <id>`).
 - The app is the conformance app, never a copy kept here: `copyFixtureApp`
   (`e2e/journey/scripts/prepare-app.mjs`) leaves out the lane's files, takes
-  `@zitadel/*` at `latest` from the registry and spells out `catalog:` from
-  `pnpm-workspace.yaml`. A framework's `publicPrefix` (`frameworks.mjs`) is
+  `@zitadel/*` at `latest` from the registry and pins the other packages to
+  the versions the workspace installed for the conformance app (`catalog:`
+  from `pnpm-workspace.yaml` where it has none). A framework's `publicPrefix` (`frameworks.mjs`) is
   the `--public-prefix` its SDK skill names.
 - Use `npm` in the app, as the documented path does.
 - Keep the apps and temporary registries outside the worktree, and the app on

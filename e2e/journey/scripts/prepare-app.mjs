@@ -217,8 +217,11 @@ const FIXTURE_LANE_PACKAGES = new Set([
 /**
  * Copies `conformance/fixtures/<framework>` into the app directory as an app
  * of a customer: without the lane's files, named `myapp`, its `@zitadel/*`
- * packages taken from the journey registry, its `catalog:` versions spelled
- * out from pnpm-workspace.yaml, and its dev server on the journey's port.
+ * packages taken from the journey registry, its other packages at the exact
+ * versions the workspace's lockfile installed for the conformance app (else
+ * its `catalog:` range from pnpm-workspace.yaml), and its dev server on the
+ * journey's port. Exact versions keep npm from resolving a catalog range past
+ * a package another one pins (`@angular/forms` peers on one `@angular/core`).
  */
 export async function copyFixtureApp({ appDir, appPort, framework, fs, repoRoot }) {
   const fixtureDir = join(repoRoot, "conformance", "fixtures", framework.id);
@@ -232,18 +235,43 @@ export async function copyFixtureApp({ appDir, appPort, framework, fs, repoRoot 
   const catalog = parseCatalog(await fs.readFile(join(repoRoot, "pnpm-workspace.yaml"), "utf8"));
   const manifestPath = join(appDir, "package.json");
   const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+  const installed = await installedVersions(manifest, { fixtureDir, fs });
   await fs.writeFile(
     manifestPath,
-    `${JSON.stringify(customerManifest(manifest, { appPort, catalog }), null, 2)}\n`,
+    `${JSON.stringify(customerManifest(manifest, { appPort, catalog, installed }), null, 2)}\n`,
   );
+}
+
+/**
+ * The version pnpm installed for each of the fixture's dependencies, read
+ * from its `node_modules`; a package the workspace has not installed is left
+ * out, and keeps its range.
+ */
+async function installedVersions(manifest, { fixtureDir, fs }) {
+  const installed = new Map();
+  for (const field of ["dependencies", "devDependencies"]) {
+    for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+      if (spec.startsWith("workspace:")) continue;
+      try {
+        const pkg = JSON.parse(
+          await fs.readFile(join(fixtureDir, "node_modules", name, "package.json"), "utf8"),
+        );
+        if (typeof pkg.version === "string") installed.set(name, pkg.version);
+      } catch {
+        // Not installed in this checkout: the range stands.
+      }
+    }
+  }
+  return installed;
 }
 
 /**
  * The fixture's package.json as a customer's app would have it. A dev script
  * that names its port gets the journey's, which project create admits as the
- * app's origin; the runner passes it on the command line too.
+ * app's origin; the runner passes it on the command line too. `installed`
+ * pins a package to the version the workspace installed.
  */
-export function customerManifest(manifest, { appPort, catalog }) {
+export function customerManifest(manifest, { appPort, catalog, installed = new Map() }) {
   const { conformance: _lane, ...rest } = manifest;
   const scripts = { ...(rest.scripts ?? {}) };
   delete scripts.conformance;
@@ -256,17 +284,21 @@ export function customerManifest(manifest, { appPort, catalog }) {
     const dependencies = {};
     for (const [name, spec] of Object.entries(rest[field])) {
       if (FIXTURE_LANE_PACKAGES.has(name)) continue;
-      dependencies[name] = resolveSpec(name, spec, catalog);
+      dependencies[name] = resolveSpec(name, spec, catalog, installed);
     }
     result[field] = dependencies;
   }
   return result;
 }
 
-function resolveSpec(name, spec, catalog) {
+function resolveSpec(name, spec, catalog, installed) {
   if (spec.startsWith("workspace:")) {
     // The journey registry serves the packed workspace packages, and only them, as `latest`.
     return "latest";
+  }
+  const version = installed.get(name);
+  if (version) {
+    return version;
   }
   if (spec === "catalog:") {
     const version = catalog.get(name);

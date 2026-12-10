@@ -379,6 +379,37 @@ test("every conformance app resolves against the workspace catalog", async () =>
   }
 });
 
+test("pins a package to the version the workspace installed, else its catalog range", () => {
+  const manifest = customerManifest(
+    {
+      name: "@zitadel/conformance-angular",
+      dependencies: {
+        "@angular/core": "catalog:",
+        "@angular/forms": "catalog:",
+        rxjs: "~7.8.0",
+        "@zitadel/sdk-angular": "workspace:*",
+      },
+    },
+    {
+      appPort: 3010,
+      catalog: new Map([
+        ["@angular/core", "^22.2.3"],
+        ["@angular/forms", "22.2.3"],
+      ]),
+      installed: new Map([
+        ["@angular/core", "22.2.3"],
+        ["rxjs", "7.8.2"],
+      ]),
+    },
+  );
+  assert.deepEqual(manifest.dependencies, {
+    "@angular/core": "22.2.3",
+    "@angular/forms": "22.2.3",
+    rxjs: "7.8.2",
+    "@zitadel/sdk-angular": "latest",
+  });
+});
+
 test("reads the default catalog of pnpm-workspace.yaml", () => {
   const catalog = parseCatalog(
     [
