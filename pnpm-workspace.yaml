@@ -299,8 +299,3 @@ skills:
 # platform, pnpm 12's check reinstalls them all over an install made with
 # --os=current --cpu=current, which breaks the Vercel services' shared node_modules.
 verifyDepsBeforeRun: false
-# Younger than minimumReleaseAge, wanted by the Nuxt module build; drop an entry once it is a day old.
-minimumReleaseAgeExclude:
-  - "@mridang/vite-plugin-nuxt-module@0.5.0"
-  - rolldown-plugin-dts@0.30.5
-  - rolldown@1.4.0

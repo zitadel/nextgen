@@ -11,7 +11,7 @@
     "customConditions": [],
     "types": ["node"]
   },
-  // The parts `nuxt-module-build prepare` generates in .nuxt type each file as an app that installs
+  // The parts `nuxt-module-prepare` generates in .nuxt type each file as an app that installs
   // the module sees it; the build declares each file with the part that includes it.
   "references": [
     { "path": "./.nuxt/tsconfig.node.json" },
