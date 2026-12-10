@@ -48,9 +48,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	client, err := helpers.NewApiClient(testServer.URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: passkeySignupFlowDefinition(defaultSchemaURL())})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), passkeySignupFlowDefinition(defaultSchemaURL()))
 	deployPrimary(t, project.ID)
 
 	origin := passkeyOrigin(t, testServer.URL)
@@ -158,9 +156,7 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 			"submit": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
 		}),
 	})
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: definition})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), definition)
 	deployPrimary(t, project.ID)
 
 	origin := passkeyOrigin(t, testServer.URL)

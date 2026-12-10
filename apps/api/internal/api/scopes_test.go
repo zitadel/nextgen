@@ -142,8 +142,8 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 			if projectReads[apigen.OperationName(name)] {
 				usable["project.read"] = true
 			}
-			// A release is built with the scope of each kind its bundle holds.
-			if apigen.OperationName(name) == apigen.BuildReleaseOperation {
+			// A login config change sets each kind with its own scope.
+			if apigen.OperationName(name) == apigen.ApplyLoginConfigOperation || apigen.OperationName(name) == apigen.UndoLoginConfigOperation {
 				for _, scope := range buildKindScopes {
 					usable[scope] = true
 				}
@@ -151,8 +151,8 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 		}
 	}
 	// oauth_settings.write is named by no operation's document: the
-	// buildRelease handler asks for it when a bundle holds OAuth settings.
-	assert.Contains(t, person, "oauth_settings.write", "a person's token can build a release with OAuth settings")
+	// applyLoginConfig handler asks for it when a change sets OAuth settings.
+	assert.Contains(t, person, "oauth_settings.write", "a person's token can set OAuth settings in the login config")
 	for _, scope := range person {
 		assert.Contains(t, declared, scope)
 		assert.True(t, usable[scope], "%s is named by no operation that takes a person's token", scope)
@@ -166,7 +166,7 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 func TestSecretScopes(t *testing.T) {
 	scopes, err := SecretScopes()
 	require.NoError(t, err)
-	assert.Contains(t, scopes, "application.write", "publishApplication answers with a client secret")
+	assert.Contains(t, scopes, "application.write", "rotateApplicationClientSecret answers with a client secret")
 	assert.Contains(t, scopes, "grant.create", "createInvitation answers with an invitation link")
 	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")

@@ -170,9 +170,6 @@ func TestMCPEndpoint(t *testing.T) {
 		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "applyLoginConfig", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, names, name)
 		}
-		for _, name := range []string{"publishApplication", "createRelease", "createDeployment"} {
-			assert.NotContains(t, names, name, "the login config makes releases and deployments; an agent never does")
-		}
 		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
 	})
 

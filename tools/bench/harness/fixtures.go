@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
@@ -94,9 +95,9 @@ func originsToAPI(in []FixtureOrigin) []api.ProjectOrigin {
 	return out
 }
 
-// deployProject deploys a release of the project's flows and schema to its
-// primary origins: nothing is served without one.
-func deployProject(ctx context.Context, c *api.Client, projectID, schema string) error {
+// applyLoginConfig makes the project's flows and schema its login config,
+// live on its primary origins at once: nothing is served without one.
+func applyLoginConfig(ctx context.Context, c *api.Client, projectID, schema string) error {
 	listed, err := c.ListFlowDefinitions(ctx, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(projectID)})
 	if err != nil {
 		return fmt.Errorf("list flow definitions: %w", err)
@@ -105,27 +106,25 @@ func deployProject(ctx context.Context, c *api.Client, projectID, schema string)
 	if !ok {
 		return fmt.Errorf("list flow definitions: unexpected response %T", listed)
 	}
-	pointers := []api.CreateReleasePointer{{Kind: api.ReleasePointerKindSchema, RevisionID: schema}}
+	schemaURL, err := url.Parse(schema)
+	if err != nil {
+		return fmt.Errorf("user schema %q: %w", schema, err)
+	}
+	set := api.ConfigurationBundle{
+		Schemas: []api.ConfigurationBundleSchemasItem{
+			api.NewSchemaURLConfigurationBundleSchemasItem(api.SchemaURL{Kind: "schema-url", URL: *schemaURL}),
+		},
+	}
 	for _, definition := range flows.FlowDefinitions {
-		pointers = append(pointers, api.CreateReleasePointer{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: definition.ID})
+		set.FlowDefinitions = append(set.FlowDefinitions, definition.FlowDefinition)
 	}
-	created, err := c.CreateRelease(ctx, &api.CreateReleaseRequest{Pointers: pointers}, api.CreateReleaseParams{ProjectID: api.ProjectID(projectID)})
+	applied, err := c.ApplyLoginConfig(ctx, &api.ApplyLoginConfigRequest{Set: api.NewOptConfigurationBundle(set)},
+		api.ApplyLoginConfigParams{ProjectID: api.ProjectID(projectID)})
 	if err != nil {
-		return fmt.Errorf("create release: %w", err)
+		return fmt.Errorf("apply login config: %w", err)
 	}
-	release, ok := created.(*api.CreateReleaseCreated)
-	if !ok {
-		return fmt.Errorf("create release: unexpected response %T", created)
-	}
-	deployed, err := c.CreateDeployment(ctx, &api.CreateDeploymentRequest{
-		ReleaseID: api.NewOptReleaseID(release.ID),
-		Targets:   api.NewDeploymentPrimaryTargetDeploymentTargetsRequest(api.DeploymentPrimaryTargetPrimary),
-	}, api.CreateDeploymentParams{ProjectID: api.ProjectID(projectID)})
-	if err != nil {
-		return fmt.Errorf("create deployment: %w", err)
-	}
-	if _, ok := deployed.(*api.CreateDeploymentCreated); !ok {
-		return fmt.Errorf("create deployment: unexpected response %T", deployed)
+	if _, ok := applied.(*api.LoginConfig); !ok {
+		return fmt.Errorf("apply login config: unexpected response %T", applied)
 	}
 	return nil
 }
@@ -157,7 +156,7 @@ func Bootstrap(ctx context.Context, base, lane string, fx Fixture) (Target, erro
 	}
 	creds.SetBearer(project.ProjectSecret)
 
-	if err := deployProject(ctx, c, project.ID, fx.User.Schema); err != nil {
+	if err := applyLoginConfig(ctx, c, project.ID, fx.User.Schema); err != nil {
 		return Target{}, err
 	}
 

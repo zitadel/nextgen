@@ -3,8 +3,6 @@
 package flow_definitions
 
 import (
-	"fmt"
-	"net/url"
 	"strings"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -20,41 +18,35 @@ func DefaultLoginFlowDefinitions(serverURL string, projectID string) ([]*domain.
 	return []*domain.FlowDefinition{definition}, nil
 }
 
-// fromDocument decodes a flow definition file as a create request, then maps
-// it to the domain as the API handler does.
+// fromDocument decodes a flow definition file as the login config carries
+// it, then maps it to the domain as the API handler does.
 func fromDocument(document []byte, serverURL string, projectID string) (*domain.FlowDefinition, error) {
 	content := strings.ReplaceAll(string(document), "${SERVER_URL}", serverURL)
-	content = fmt.Sprintf(
-		`{"project_id":%q,"schema_uri":%q,"flow_definition":%s}`,
-		projectID,
-		configdefaults.DefaultFlowSchemaURI,
-		content,
-	)
 
-	req := &api.CreateFlowDefinitionRequest{}
-	if err := req.UnmarshalJSON([]byte(content)); err != nil {
+	definition := &api.FlowDefinition{}
+	if err := definition.UnmarshalJSON([]byte(content)); err != nil {
 		return nil, err
 	}
-	if err := req.Validate(); err != nil {
+	if err := definition.Validate(); err != nil {
 		return nil, err
 	}
 
-	purposes, err := domain.FlowDefinitionPurposesFromStrings(req.FlowDefinition.GetPurposes())
+	purposes, err := domain.FlowDefinitionPurposesFromStrings(definition.GetPurposes())
 	if err != nil {
 		return nil, err
 	}
-	steps, err := StepsFromAPI(req.FlowDefinition.GetSteps())
+	steps, err := StepsFromAPI(definition.GetSteps())
 	if err != nil {
 		return nil, err
 	}
 	return domain.NewFlowDefinition(
 		"",
 		projectID,
-		req.FlowDefinition.GetName(),
-		new(url.URL(req.GetSchemaURI().Value)).String(),
-		req.FlowDefinition.GetUserSchema(),
+		definition.GetName(),
+		configdefaults.DefaultFlowSchemaURI,
+		definition.GetUserSchema(),
 		purposes,
-		AudienceFromAPI(req.FlowDefinition.GetAudience()),
+		AudienceFromAPI(definition.GetAudience()),
 		steps,
 	)
 }

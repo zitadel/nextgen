@@ -105,10 +105,6 @@ type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
 
-type BuildReleaseRes interface {
-	buildReleaseRes()
-}
-
 type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
@@ -141,10 +137,6 @@ type CreateAuthAttemptRes interface {
 	createAuthAttemptRes()
 }
 
-type CreateDeploymentRes interface {
-	createDeploymentRes()
-}
-
 type CreateFlowRes interface {
 	createFlowRes()
 }
@@ -167,10 +159,6 @@ type CreateProjectClaimRes interface {
 
 type CreateProjectRes interface {
 	createProjectRes()
-}
-
-type CreateReleaseRes interface {
-	createReleaseRes()
 }
 
 type CreateSessionRes interface {
@@ -265,10 +253,6 @@ type GetDelegationRes interface {
 	getDelegationRes()
 }
 
-type GetDeploymentRes interface {
-	getDeploymentRes()
-}
-
 type GetEventRes interface {
 	getEventRes()
 }
@@ -353,10 +337,6 @@ type GetReadyRes interface {
 	getReadyRes()
 }
 
-type GetReleaseRes interface {
-	getReleaseRes()
-}
-
 type GetSchemaRes interface {
 	getSchemaRes()
 }
@@ -421,14 +401,6 @@ type ListDelegationsRes interface {
 	listDelegationsRes()
 }
 
-type ListDeploymentVariablesRes interface {
-	listDeploymentVariablesRes()
-}
-
-type ListDeploymentsRes interface {
-	listDeploymentsRes()
-}
-
 type ListEventsRes interface {
 	listEventsRes()
 }
@@ -483,14 +455,6 @@ type ListPolicyRevisionsRes interface {
 
 type ListProjectMembersRes interface {
 	listProjectMembersRes()
-}
-
-type ListProjectPreviewsRes interface {
-	listProjectPreviewsRes()
-}
-
-type ListReleasesRes interface {
-	listReleasesRes()
 }
 
 type ListSchemasRes interface {
@@ -561,30 +525,6 @@ type ProjectUpdatedRes interface {
 	projectUpdatedRes()
 }
 
-type PublishApplicationRes interface {
-	publishApplicationRes()
-}
-
-type PublishBrandingRes interface {
-	publishBrandingRes()
-}
-
-type PublishFlowDefinitionRes interface {
-	publishFlowDefinitionRes()
-}
-
-type PublishIdpRes interface {
-	publishIdpRes()
-}
-
-type PublishPolicyRes interface {
-	publishPolicyRes()
-}
-
-type PublishSchemaRes interface {
-	publishSchemaRes()
-}
-
 type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
@@ -629,10 +569,6 @@ type RemoveProjectOriginRes interface {
 	removeProjectOriginRes()
 }
 
-type RemoveProjectPreviewRes interface {
-	removeProjectPreviewRes()
-}
-
 type RequestApiRes interface {
 	requestApiRes()
 }
@@ -657,20 +593,12 @@ type RevokeMySessionRes interface {
 	revokeMySessionRes()
 }
 
-type RevokeReleaseRes interface {
-	revokeReleaseRes()
-}
-
 type RevokeSessionRes interface {
 	revokeSessionRes()
 }
 
 type RevokeUserConsentsRes interface {
 	revokeUserConsentsRes()
-}
-
-type RollbackDeploymentRes interface {
-	rollbackDeploymentRes()
 }
 
 type RotateApplicationClientSecretRes interface {

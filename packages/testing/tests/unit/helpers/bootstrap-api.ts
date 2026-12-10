@@ -2,8 +2,8 @@ import { http, HttpResponse, passthrough } from "msw";
 
 /**
  * msw handlers answering the bootstrap calls `startLocalZitadel` makes
- * against `base`: one project, schema, flow definition, release and
- * deployment, with fixed ids.
+ * against `base`: one project and one login config apply holding its
+ * schema and flow definition, with fixed ids.
  */
 export function bootstrapHandlers(base: string) {
   return [
@@ -15,13 +15,14 @@ export function bootstrapHandlers(base: string) {
         { status: 201 },
       ),
     ),
-    http.post(`${base}/api/v1/schemas`, () => HttpResponse.json({ id: "sch_1" }, { status: 201 })),
-    http.post(`${base}/api/v1/flow_definitions`, () =>
-      HttpResponse.json({ id: "flowdef_1" }, { status: 201 }),
-    ),
-    http.post(`${base}/api/v1/releases`, () => HttpResponse.json({ id: "rel_1" }, { status: 201 })),
-    http.post(`${base}/api/v1/deployments`, () =>
-      HttpResponse.json({ id: "dep_1" }, { status: 201 }),
+    http.put(`${base}/api/v1/login_config`, () =>
+      HttpResponse.json({
+        version: "rel_1",
+        resources: [
+          { kind: "schema", handle: "human-user", revision_id: "sch_1" },
+          { kind: "flow_definition", handle: "login", revision_id: "flowdef_1" },
+        ],
+      }),
     ),
   ];
 }

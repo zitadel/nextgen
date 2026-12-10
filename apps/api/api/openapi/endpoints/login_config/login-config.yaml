@@ -53,4 +53,4 @@ properties:
       `getPolicy`, `getIdp` and `getApplication` answer the newest
       revision, which is not always the live one.
     items:
-      $ref: ../releases/release-pointer.yaml
+      $ref: login-config-resource.yaml

@@ -95,5 +95,8 @@ would point at another provider.
 - An account that already has the email, made another way, is never taken
   over: the person proves that account with its own method first.
 - A domain belongs to one team of the project: another team's is refused
-  with `409 team.connection_domain_taken`. Only someone who may write the
+  with `409 team.connection_domain_taken`. So does an issuer: another
+  team's connection with the same issuer is refused with
+  `409 team.connection_issuer_taken`, since identity assertions of that
+  issuer find the team by it. Only someone who may write the
   project's identity providers sets a connection, since it lets people in.

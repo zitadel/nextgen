@@ -767,7 +767,6 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 // ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
 // spec's expands, so a new expand names its scope here.
 var expandScopes = map[string]string{
-	"deployment-expand/release":          "release.read",
 	"flow-definition-expand/user_schema": "schema.read",
 	"grant-expand/principal":             "user.read",
 	"invitation-expand/inviter":          "user.read",

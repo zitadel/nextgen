@@ -21,16 +21,15 @@
  *   afterEach(() => { server.resetHandlers(); resetPlatformStore(); });
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { missingEndpoints } from "@zitadel/config/idp";
 
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
 
 import type {
   AddProjectOrigin201,
   CompleteProjectClaim200,
-  PublishFlowDefinition201,
   CreateProject201,
   CreateProject201OriginsItem,
-  PublishSchema201,
   GetProjectClaimWindow200,
   GetProjectClaimStatus200,
   GetFlowDefinition200,
@@ -46,12 +45,6 @@ import {
   AddProjectOriginParams,
   AddProjectOriginResponse,
   CompleteProjectClaimResponse,
-  PublishIdpBody,
-  PublishIdpQueryParams,
-  PublishIdpResponse,
-  BuildReleaseBody,
-  buildReleaseBodyBundleFlowDefinitionsMax,
-  BuildReleaseQueryParams,
   CancelInvitationParams,
   CancelInvitationQueryParams,
   CreateGrantBody,
@@ -88,12 +81,7 @@ import {
   CreateMyPersonalAccessTokenResponse,
   CreateInvitationQueryParams,
   CreateInvitationResponse,
-  CreateDeploymentBody,
-  CreateDeploymentQueryParams,
   CreateProjectBody,
-  CreateReleaseBody,
-  CreateReleaseQueryParams,
-  PublishSchemaQueryParams,
   DeleteVariableParams,
   DeleteVariableQueryParams,
   GetProjectClaimStatusParams,
@@ -102,10 +90,6 @@ import {
   GetProjectClaimWindowParams,
   GetProjectClaimWindowQueryParams,
   GetProjectClaimWindowResponse,
-  GetDeploymentParams,
-  GetDeploymentQueryParams,
-  ListDeploymentVariablesParams,
-  ListDeploymentVariablesQueryParams,
   GetFlowDefinitionParams,
   GetFlowDefinitionResponse,
   GetApplicationRevisionParams,
@@ -125,8 +109,6 @@ import {
   GetPolicyRevisionResponse,
   GetProjectParams,
   GetProjectResponse,
-  GetReleaseParams,
-  GetReleaseQueryParams,
   GetSchemaParams,
   GetSchemaQueryParams,
   GetVariableParams,
@@ -135,26 +117,19 @@ import {
   ListVariablesQueryParams,
   ListVariablesResponse,
   CreateProjectClaimParams,
-  ListDeploymentsQueryParams,
   ListFlowDefinitionsQueryParams,
   ListInvitationsQueryParams,
   ListInvitationsResponse,
   ListFlowDefinitionsResponse,
-  ListProjectPreviewsParams,
-  ListProjectPreviewsQueryParams,
-  ListProjectPreviewsResponse,
-  ListReleasesQueryParams,
   ListPoliciesQueryParams,
   ListPoliciesResponse,
   ListPolicyRevisionsParams,
   ListPolicyRevisionsQueryParams,
   ListPolicyRevisionsResponse,
   ListSchemasQueryParams,
-  PublishPolicyQueryParams,
   EvaluatePolicyBody,
   EvaluatePolicyQueryParams,
   EvaluatePolicyResponse,
-  PublishPolicyResponse,
   QueryIdpsBody,
   QueryIdpsQueryParams,
   QueryIdpsResponse,
@@ -165,27 +140,20 @@ import {
   GetSessionResponse,
   RemoveProjectOriginBody,
   RemoveProjectOriginParams,
-  RemoveProjectPreviewBody,
-  RemoveProjectPreviewParams,
-  RevokeReleaseParams,
   RevokeSessionParams,
-  RevokeReleaseQueryParams,
-  RollbackDeploymentBody,
-  RollbackDeploymentParams,
-  RollbackDeploymentQueryParams,
   SetVariablesBody,
   SetVariablesQueryParams,
   SetVariablesResponse,
   ListMyPersonalAccessTokensQueryParams,
   ListMyPersonalAccessTokensResponse,
   RevokeMyPersonalAccessTokenParams,
+  ApplyLoginConfigBody,
+  ApplyLoginConfigQueryParams,
+  GetLoginConfigQueryParams,
+  applyLoginConfigBodySetFlowDefinitionsMax,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
-import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
-import { missingEndpoints } from "@zitadel/config/idp";
-import { schemaFileIssues } from "@zitadel/config/meta-schemas";
 import {
-  createFlowDefinitionRequestSchema,
   flowConfigSchema,
   clientAdmitPolicyFileSchema,
   passwordSetPolicyFileSchema,
@@ -194,14 +162,17 @@ import {
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
-/** The build body with each flow definition as strict as the server holds it. */
-const buildReleaseRequestSchema = BuildReleaseBody.extend({
-  bundle: BuildReleaseBody.shape.bundle.extend({
-    flow_definitions: z
-      .array(flowConfigSchema)
-      .max(buildReleaseBodyBundleFlowDefinitionsMax)
-      .optional(),
-  }),
+/** The apply body with each flow definition as strict as the server holds it. */
+const applyLoginConfigRequestSchema = ApplyLoginConfigBody.extend({
+  set: ApplyLoginConfigBody.shape.set
+    .unwrap()
+    .extend({
+      flow_definitions: z
+        .array(flowConfigSchema)
+        .max(applyLoginConfigBodySetFlowDefinitionsMax)
+        .optional(),
+    })
+    .optional(),
 });
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -523,21 +494,6 @@ type DeploymentRecord = {
 };
 
 /**
- * A live preview: an origin matching one of the project's preview patterns
- * that a preview deployment wrote. `createdAt` is set by the first deployment
- * to the URL and kept across renewals; `expiresAt` is reset from each
- * deployment's `ttl`. Removed outright by `POST /previews/remove` and treated
- * as gone once past `expiresAt`. Keyed by {@link previewKey}.
- */
-type PreviewRecord = {
-  projectId: string;
-  origin: string;
-  expiresAt: string;
-  createdAt: string;
-  seq: number;
-};
-
-/**
  * An invitation as the server stores it: the token stays server-side, so no
  * read can return the link again.
  */
@@ -657,7 +613,6 @@ type Store = {
   applicationRevisions: Map<string, ApplicationRevisionRecord>;
   releases: Map<string, ReleaseRecord>;
   deployments: Map<string, DeploymentRecord>;
-  previews: Map<string, PreviewRecord>;
   policies: Map<string, PolicyRecord>;
   invitations: Map<string, InvitationRecord>;
   personalAccessTokens: Map<string, PersonalAccessTokenRecord>;
@@ -692,7 +647,6 @@ function makeStore(): Store {
     applicationRevisions: new Map(),
     releases: new Map(),
     deployments: new Map(),
-    previews: new Map(),
     policies: new Map(),
     invitations: new Map(),
     personalAccessTokens: new Map(),
@@ -1019,17 +973,6 @@ function publishPolicyRevision(
   store.policies.set(record.id, record);
   return { record, revision };
 }
-
-/**
- * The publish body as the server decodes it: one branch per policy, each
- * with its own closed config, while an extra top-level key (the file's
- * `$schema`) is ignored.
- */
-const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
-  clientAdmitPolicyFileSchema.loose(),
-  passwordSetPolicyFileSchema.loose(),
-  userCreatePolicyFileSchema.loose(),
-]);
 
 const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
   EvaluatePolicyBody.options;
@@ -1476,50 +1419,6 @@ export function completeClaimChallenge(
   return { status: 200, body: out.data as CompleteProjectClaim200 };
 }
 
-/**
- * Mirror of the server's definition-time validation
- * (`internal/domain/flow_definition_validator.go`, ported to
- * `@zitadel/config/validate`): same rules, same fail-fast single-detail
- * `flowdef.invalid` envelope. Divergence kept deliberately lenient: the
- * schema-dependent subset runs only when `user_schema` resolves in the mock
- * store — the real server would refuse such a flow, but fixtures here may
- * name external URLs.
- * Returns null when the definition is valid.
- */
-function invalidFlowDefinitionResponse(
-  flowDefinition: Record<string, unknown>,
-  schema: SchemaRecord | undefined,
-): Response | null {
-  const firstError = validateFlowDefinition(
-    flowDefinition,
-    schema?.body as object | undefined,
-  ).find((issue) => issue.severity === "error");
-  if (!firstError) {
-    return null;
-  }
-  // The server wraps a producer's details in the envelope's `details` object
-  // (`internal/api/error_handler.go`), so the reason arrives at
-  // `details.details`, as the spec's object-typed `details` allows.
-  return HttpResponse.json(
-    errorBody("flowdef.invalid", "flow definition: invalid", { details: firstError.message }),
-    { status: 400 },
-  );
-}
-
-/**
- * The newest revision of the schema a flow's `user_schema` names, as the
- * server resolves it: a schema id stands for its `objectType`.
- */
-function resolveUserSchema(projectId: string, ref: unknown): SchemaRecord | undefined {
-  if (typeof ref !== "string") {
-    return undefined;
-  }
-  const objectType = store.schemas.get(ref)?.objectType ?? ref;
-  return [...store.schemas.values()]
-    .filter((record) => record.projectId === projectId && record.objectType === objectType)
-    .sort(compareNewestFirst)[0];
-}
-
 // --- releases and deployments ------------------------------------------
 // Releases and deployments are stored in their own block so the two features
 // do not collide with the rest of the store. The Go handlers are unimplemented
@@ -1720,6 +1619,20 @@ function bundleIdpFailures(
     const existing = [...store.idps.values()].find(
       (record) => record.projectId === projectId && record.slug === slug,
     );
+    // An oidc block names no endpoint or every one it needs; the server
+    // refuses anything in between before it looks the slug up.
+    const missing = missingEndpoints(resource.oidc);
+    if (missing.length > 0) {
+      failures.push({
+        kind: "idp",
+        index,
+        handle: slug,
+        code: "idp.endpoints_partial",
+        message: "identity provider connection: the endpoints are partially set",
+        details: { details: { missing } },
+      });
+      return;
+    }
     const fields = existing === undefined ? [] : immutableFieldsChanged(existing.body, resource);
     if (fields.length > 0) {
       failures.push({
@@ -1799,332 +1712,12 @@ function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Everything a bundle carries, flattened for the digest, in input order. */
-function bundleDigestEntries(
-  bundle: Record<string, unknown>,
-): { kind: string; handle: string; content: unknown }[] {
-  const entries: { kind: string; handle: string; content: unknown }[] = [];
-  const groups: [string, string][] = [
-    ["schemas", "schema"],
-    ["flow_definitions", "flow_definition"],
-    ["idps", "idp"],
-    ["applications", "application"],
-  ];
-  for (const [field, kind] of groups) {
-    const items = bundle[field];
-    if (!Array.isArray(items)) {
-      continue;
-    }
-    for (const item of items) {
-      const resource = isObject(item) ? item : {};
-      entries.push({ kind, handle: bundleResourceHandle(kind, resource), content: resource });
-    }
-  }
-  if (isObject(bundle.branding)) {
-    entries.push({
-      kind: "branding",
-      handle: bundleResourceHandle("branding", bundle.branding),
-      content: bundle.branding,
-    });
-  }
-  if (isObject(bundle.oauth)) {
-    entries.push({
-      kind: "oauth",
-      handle: bundleResourceHandle("oauth", bundle.oauth),
-      content: bundle.oauth,
-    });
-  }
-  return entries;
-}
-
-/**
- * The handle a pinned revision declares. Resolved from the store so a release
- * records the identity of the revision it pins, as the server does; `default`
- * for branding and OAuth settings, and the revision id itself when nothing in
- * the store answers.
- */
-function pointerHandle(kind: string, revisionId: string): string {
-  if (kind === "schema") {
-    const record = store.schemas.get(revisionId);
-    if (record?.objectType) {
-      return record.objectType;
-    }
-  }
-  if (kind === "flow_definition") {
-    const record = store.flowDefinitions.get(revisionId);
-    const name = record?.body.name;
-    if (typeof name === "string") {
-      return name;
-    }
-  }
-  if (kind === "application") {
-    const record = store.applicationRevisions.get(revisionId);
-    if (record) {
-      return record.slug;
-    }
-  }
-  if (kind === "branding" || kind === "oauth") {
-    return "default";
-  }
-  return revisionId;
-}
-
-/**
- * The project's default preview lifetime, applied when a preview deployment
- * omits `ttl`. A real project configures this; the mock stands in one value
- * for every project, matching the spec's "omitted, the project's default
- * applies" (create-deployment-request.yaml).
- */
-const DEFAULT_PREVIEW_TTL = "P7D";
-
-/** The milliseconds an ISO-8601 duration spans, or undefined when it is not one. */
-function isoDurationMs(ttl: string): number | undefined {
-  // The same shapes the server's parser takes (packages/go/ogenx): whole days
-  // and a time part in hours, minutes or fractional seconds. Weeks, months and
-  // years are not among them, so the mock refuses what the server would.
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(ttl);
-  if (!match) {
-    return undefined;
-  }
-  const [, days, hours, minutes, seconds] = match;
-  // A bare `P` or `PT` carries no components and is not a duration.
-  if ([days, hours, minutes, seconds].every((part) => part === undefined)) {
-    return undefined;
-  }
-  return (
-    Number(days ?? 0) * 86_400_000 +
-    Number(hours ?? 0) * 3_600_000 +
-    Number(minutes ?? 0) * 60_000 +
-    Number(seconds ?? 0) * 1_000
-  );
-}
-
-/** Turn a `ttl` (`PT30M`, `PT168H`, `P7D`) into an ISO expiry counted from now. */
-function ttlToExpiry(ttl: string): string {
-  const ms = isoDurationMs(ttl);
-  if (ms === undefined) {
-    return new Date().toISOString();
-  }
-  return new Date(Date.now() + ms).toISOString();
-}
-
 /** The project's primary origins, as exact URLs, sorted. */
 function primaryOrigins(project: ProjectRecord): string[] {
   return project.origins
     .filter((origin) => origin.kind === "primary")
     .map((origin) => origin.pattern)
     .sort();
-}
-
-/**
- * The primary origins a project lists now, none for a project that is gone.
- *
- * @param projectId - The project.
- * @returns Its primary origins, as exact URLs, sorted.
- */
-function listedPrimaries(projectId: string): string[] {
-  const project = store.projects.get(projectId);
-
-  return project === undefined ? [] : primaryOrigins(project);
-}
-
-/**
- * Compares two strings by code unit, which for the ASCII URLs the mock holds is
- * the byte order the server sorts them in (`strings.Compare`). `localeCompare`
- * orders punctuation differently, so `https://a.test:3000` would come before
- * `https://a.test.dev` here and after it on the server.
- *
- * @param a - The first string.
- * @param b - The second string.
- * @returns A negative number when `a` sorts first, a positive one when `b` does, else zero.
- */
-function byteOrder(a: string, b: string): number {
-  if (a < b) {
-    return -1;
-  }
-  if (a > b) {
-    return 1;
-  }
-
-  return 0;
-}
-
-/**
- * Whether a concrete origin matches one of the project's preview patterns. A
- * `*` in a pattern matches one or more characters that are not a dot, as the
- * origin rule (#1582) defines it.
- */
-function matchesPreviewPattern(project: ProjectRecord, origin: string): boolean {
-  for (const entry of project.origins) {
-    if (entry.kind !== "preview") {
-      continue;
-    }
-    const pattern = entry.pattern
-      .replace(/[.*+?^${}()|[\]\\]/g, (ch) => (ch === "*" ? "\u0000" : `\\${ch}`))
-      .replaceAll("\u0000", "[^.]+");
-    if (new RegExp(`^${pattern}$`).test(origin)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** The store key for a preview: unique per `(project, origin)`. */
-function previewKey(projectId: string, origin: string): string {
-  return `${projectId}\u0000${origin}`;
-}
-
-/** Whether a preview is still live: it exists and has not passed its expiry. */
-function previewIsLive(preview: PreviewRecord | undefined): preview is PreviewRecord {
-  return preview !== undefined && new Date(preview.expiresAt).getTime() > Date.now();
-}
-
-/**
- * The newest deployment to an origin, whatever it went there as and whether or
- * not it still serves it. The server's newest-per-origin read answers the
- * `expected_deployment_id` guard this way, which the contract words as "the
- * newest deployment to any of the preview URLs": a preview that was removed or
- * has expired is still the deployment a new one replaces. What serves the
- * origin now is a different question, which {@link servedOrigins} answers.
- *
- * @param projectId - The project.
- * @param origin - The origin.
- * @returns The newest deployment of the project that names the origin, if any.
- */
-function newestDeploymentForOrigin(
-  projectId: string,
-  origin: string,
-): DeploymentRecord | undefined {
-  return projectDeployments(projectId).find((deployment) => {
-    return deployment.targets.some((target) => {
-      return target.origin === origin;
-    });
-  });
-}
-
-/**
- * An origin a deployment serves now.
- */
-type ServedOrigin = {
-  /**
-   * The origin's URL.
-   */
-  origin: string;
-  /**
-   * The deployment that serves it.
-   */
-  deployment: DeploymentRecord;
-  /**
-   * Whether the deployment serves it as a primary origin or as a preview.
-   */
-  kind: "primary" | "preview";
-  /**
-   * The expiry of the preview the deployment serves it as, null for a primary
-   * origin.
-   */
-  expiresAt: string | null;
-};
-
-/**
- * Where the deployments of a project are live now, one entry per origin a
- * deployment serves (a row of the server's deployment origins), newest
- * deployment first, decided row by row as the server's `RowServes` does.
- *
- * A primary row serves while its deployment is the project's newest primary
- * deployment, on every origin it names, whatever the project lists now. A
- * preview row serves while its deployment is the newest preview deployment to
- * that origin, the origin is not a primary origin of the project, and the
- * preview is live: removing the preview or letting it expire ends it without
- * rewriting the deployment, and a renewed preview is reported on the clock it
- * now runs on. One origin can be served by a primary row and a preview row at
- * once, as on the server. The live deployment list, the check that refuses to
- * revoke a served release and a deployment's status all read this.
- *
- * @param projectId - The project.
- * @param deployments - The project's deployments, newest first, which the
- * caller reads once.
- * @returns One entry for each origin of each deployment of the project that is
- * served.
- */
-function servedOrigins(
-  projectId: string,
-  deployments: readonly DeploymentRecord[],
-): ServedOrigin[] {
-  const primaries = listedPrimaries(projectId);
-  const previewed = new Set<string>();
-  const served: ServedOrigin[] = [];
-  const newestPrimary = firstPrimary(deployments);
-  for (const deployment of deployments) {
-    for (const { origin, expiresAt } of deployment.targets) {
-      if (expiresAt === null) {
-        if (deployment.id === newestPrimary?.id) {
-          served.push({ origin, deployment, kind: "primary", expiresAt });
-        }
-        continue;
-      }
-      if (previewed.has(origin)) {
-        continue;
-      }
-      previewed.add(origin);
-      const preview = store.previews.get(previewKey(projectId, origin));
-      if (previewIsLive(preview) && !primaries.includes(origin)) {
-        served.push({ origin, deployment, kind: "preview", expiresAt: preview.expiresAt });
-      }
-    }
-  }
-  return served;
-}
-
-/**
- * What serves one origin of a project, as the server answers a live list for
- * an origin. It decides that with `OriginRowServes` rather than `RowServes`: a
- * primary row counts only while the project still lists the origin as a
- * primary origin, and a preview row only while it does not, so at most one row
- * serves an origin.
- *
- * @param projectId - The project.
- * @param origin - The origin asked about.
- * @param served - What serves in the project now.
- * @returns The entries that serve the origin: none, or one.
- */
-function servedOn(
-  projectId: string,
-  origin: string,
-  served: readonly ServedOrigin[],
-): ServedOrigin[] {
-  const listed = listedPrimaries(projectId);
-
-  return served.filter((entry) => {
-    if (entry.origin !== origin) {
-      return false;
-    }
-
-    return entry.kind === "preview" || listed.includes(origin);
-  });
-}
-
-/** The release metadata block, nulls written explicitly as the server does. */
-function releaseMetadata(release: ReleaseRecord): Record<string, unknown> {
-  return {
-    message: release.message,
-    git_sha: release.gitSha,
-    git_dirty: release.gitDirty,
-    created_at: release.createdAt,
-    created_by: null,
-    created_by_type: "service",
-  };
-}
-
-/** The wire shape of a release, with its pointers. */
-function releaseResponse(release: ReleaseRecord): Record<string, unknown> {
-  return {
-    id: release.id,
-    project_id: release.projectId,
-    content_hash: `${RELEASE_CONTENT_HASH_PREFIX}${release.contentHash}`,
-    metadata: releaseMetadata(release),
-    revoked_at: release.revokedAt,
-    pointers: release.pointers,
-  };
 }
 
 /**
@@ -2173,187 +1766,33 @@ function newestPrimaryDeployment(projectId: string): DeploymentRecord | undefine
   return firstPrimary(projectDeployments(projectId));
 }
 
-/**
- * A live deployment with every origin it serves.
- */
-type LiveGroup = {
-  /**
-   * The deployment that serves the origins.
-   */
-  deployment: DeploymentRecord;
-  /**
-   * The origins it serves, with the expiry of each preview.
-   */
-  targets: DeploymentTargetRow[];
-};
-
-/**
- * The deployments that serve what a live list asked about, each with every
- * origin it serves, as the server attaches them.
- *
- * @param served - Everything that serves in the project now.
- * @param asked - The entries the live list asked about, all of them or the
- * ones for one origin.
- * @returns One group per matching deployment, newest first, as `served` is.
- */
-function liveGroups(served: readonly ServedOrigin[], asked: readonly ServedOrigin[]): LiveGroup[] {
-  const matched = new Set(
-    asked.map((entry) => {
-      return entry.deployment.id;
-    }),
-  );
-  const groups = new Map<string, LiveGroup>();
-  for (const entry of served) {
-    if (!matched.has(entry.deployment.id)) {
-      continue;
-    }
-    const group = groups.get(entry.deployment.id) ?? { deployment: entry.deployment, targets: [] };
-    group.targets.push({ origin: entry.origin, expiresAt: entry.expiresAt });
-    groups.set(entry.deployment.id, group);
-  }
-
-  return [...groups.values()];
-}
-
-/**
- * The ids of the deployments that serve at least one origin.
- *
- * @param served - What serves in a project now.
- * @returns The ids of the deployments in `served`.
- */
-function servingIds(served: readonly ServedOrigin[]): ReadonlySet<string> {
-  return new Set(
-    served.map((entry) => {
-      return entry.deployment.id;
-    }),
-  );
-}
-
-/** Whether a deployment has this release and exactly these origins. */
-function repeats(deployment: DeploymentRecord, releaseId: string, origins: string[]): boolean {
-  const named = deployment.targets.map((target) => target.origin).sort();
-  const wanted = [...origins].sort();
-  return (
-    deployment.releaseId === releaseId &&
-    named.length === wanted.length &&
-    named.every((origin, index) => origin === wanted[index])
-  );
-}
-
-/**
- * The wire shape of a deployment, optionally over a restricted target set.
- *
- * @param deployment - The deployment.
- * @param serving - The ids of the deployments that serve an origin of its
- * project now. It is `live` while it is among them, and `inactive` once a later
- * deployment, or its previews expiring or being removed, leaves it serving
- * nothing.
- * @param targets - The targets to report, all of them when not given.
- * @param expand - Whether to expand its release.
- * @returns The deployment as the API answers it.
- */
-function deploymentResponse(
-  deployment: DeploymentRecord,
-  serving: ReadonlySet<string>,
-  targets: DeploymentTargetRow[] = deployment.targets,
-  expand?: { release: boolean },
-): Record<string, unknown> {
-  const status = serving.has(deployment.id) ? "live" : "inactive";
-  const body: Record<string, unknown> = {
-    id: deployment.id,
-    project_id: deployment.projectId,
-    release_id: deployment.releaseId,
-    targets: targets.map((target) => ({ origin: target.origin })),
-    kind: deploymentKind(deployment),
-    status,
-    deployed_at: deployment.deployedAt,
-    metadata: {
-      reason: deployment.reason,
-      message: deployment.message,
-      rollback_to: deployment.rollbackTo,
-      deployed_by: null,
-      deployed_by_type: "service",
-    },
-  };
-  if (expand?.release) {
-    const release = store.releases.get(deployment.releaseId);
-    if (release) {
-      body.release = releaseResponse(release);
-    }
-  }
-  return body;
-}
-
-/**
- * The wire shape of a deployment a write answers with. The server reports the
- * deployment it wrote, or the one a refused write would have replaced, as live
- * without asking what serves (`toAPIDeployment(..., api.DeploymentStatusLive)`
- * in apps/api/internal/api/deployment.go), so this does too.
- *
- * @param deployment - The deployment the write answers with.
- * @returns The deployment as the API answers it, `live`.
- */
-function answeredLive(deployment: DeploymentRecord): Record<string, unknown> {
-  return deploymentResponse(deployment, new Set([deployment.id]));
-}
-
-/**
- * The refusal of a write whose `expected_deployment_id` is not the deployment
- * it replaces. It names that deployment, the newest to the targets whether or
- * not a removed or expired preview still serves them, as live.
- *
- * @param newest - The deployment the write replaces, if there is one.
- * @returns The `409 dep.conflict` answer, naming no deployment when there is none.
- */
-function guardConflict(newest: DeploymentRecord | undefined) {
-  let named: Record<string, unknown> | null = null;
-  if (newest !== undefined) {
-    named = answeredLive(newest);
-  }
-
-  return HttpResponse.json(
-    errorBody(
-      "dep.conflict",
-      "deployment: the newest deployment to the targets does not match expected_deployment_id",
-      { deployment: named },
-    ),
-    { status: 409 },
-  );
-}
-
-/**
- * Create-or-dedup a release: an existing release with the same content answers
- * 200 and allocates nothing; otherwise a new record is written and answers 201.
- * `makePointers` is deferred so a bundle only materialises revisions when the
- * release is new, not on a deduped resubmission.
- */
-function upsertRelease(
+/** The release live on the project's primary origins, and the deployment that made it live. */
+function liveLoginConfig(
   projectId: string,
-  digest: string,
-  makePointers: () => ReleasePointer[],
-  data: Record<string, unknown>,
-) {
-  const existing = [...store.releases.values()].find(
-    (release) => release.projectId === projectId && release.contentHash === digest,
-  );
-  if (existing) {
-    return HttpResponse.json(releaseResponse(existing), { status: 200 });
-  }
-  const id = `rel_${shortId()}`;
-  const record: ReleaseRecord = {
-    id,
-    projectId,
-    contentHash: digest,
-    pointers: makePointers(),
-    message: typeof data.message === "string" ? data.message : null,
-    gitSha: typeof data.git_sha === "string" ? data.git_sha : null,
-    gitDirty: data.git_dirty === true,
-    createdAt: nowIso(),
-    revokedAt: null,
-    seq: ++store.lastSeq,
+): { release: ReleaseRecord; deployment: DeploymentRecord } | undefined {
+  const deployment = newestPrimaryDeployment(projectId);
+  const release = deployment ? store.releases.get(deployment.releaseId) : undefined;
+  return deployment && release ? { release, deployment } : undefined;
+}
+
+/** A login config as getLoginConfig and applyLoginConfig answer it. */
+function loginConfigResponse(
+  project: ProjectRecord,
+  release: ReleaseRecord,
+  deployment: DeploymentRecord,
+): Record<string, unknown> {
+  return {
+    project_id: project.id,
+    version: release.id,
+    applied_at: deployment.deployedAt,
+    ...(release.message === null ? {} : { message: release.message }),
+    origins: deployment.targets.map((target) => target.origin),
+    resources: release.pointers.map((pointer) => ({
+      kind: pointer.kind,
+      handle: pointer.handle,
+      revision_id: pointer.revision_id,
+    })),
   };
-  store.releases.set(id, record);
-  return HttpResponse.json(releaseResponse(record), { status: 201 });
 }
 
 /** An invitation's status on read: a pending one past its expiry is `expired`. */
@@ -2999,15 +2438,37 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
-    // --- releases --------------------------------------------------------
-    // A release is assembled from a bundle (the CLI's form) or from pointers.
-    // The content digest dedupes a re-submission; revoke blocks it from ever
-    // being served again. The Go handlers are unimplemented stubs.
+    // --- login config ----------------------------------------------------
+    // The login config is the release live on the project's primary origins.
+    // applyLoginConfig builds one from the live config with the change made
+    // and serves it at once: there is no build or deploy step.
 
-    // `POST /releases/build` — the CLI's path: build a release from the
-    // `.zitadel/` bundle, reusing matching revisions and allocating the rest.
-    http.post("*/releases/build", async ({ request }) => {
-      const query = parse(BuildReleaseQueryParams, queryRecord(request));
+    http.get("*/login_config", ({ request }) => {
+      const query = parse(GetLoginConfigQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const project = store.projects.get(query.data.project_id);
+      if (!project) {
+        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), {
+          status: 404,
+        });
+      }
+      const live = liveLoginConfig(project.id);
+      if (!live) {
+        return HttpResponse.json(
+          errorBody(
+            "rel.no_default",
+            "the project has no login config yet: apply one with applyLoginConfig",
+          ),
+          { status: 409 },
+        );
+      }
+      return HttpResponse.json(loginConfigResponse(project, live.release, live.deployment));
+    }),
+
+    http.put("*/login_config", async ({ request }) => {
+      const query = parse(ApplyLoginConfigQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3015,7 +2476,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(buildReleaseRequestSchema, raw);
+      const body = parse(applyLoginConfigRequestSchema, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3026,18 +2487,8 @@ export function setupPlatformHandlers() {
         });
       }
       const data = body.data as Record<string, unknown>;
-      if (!isObject(data.bundle)) {
-        return HttpResponse.json(errorBody("rel.invalid", "release: a build carries a bundle"), {
-          status: 400,
-        });
-      }
-      const bundle = data.bundle;
-      // A connection's fixed fields are checked before anything is written, as
-      // the service checks them inside the build's transaction: a bundle that
-      // would change one is refused whole rather than revising it. The service
-      // also validates each policy against its template and refuses two for
-      // one operation. Every refused resource is reported at once under
-      // `rel.invalid`.
+      const bundle = isObject(data.set) ? data.set : {};
+      // Every refused resource is reported at once, and nothing is written.
       const refused = [...bundleIdpFailures(project.id, bundle), ...bundlePolicyFailures(bundle)];
       if (refused.length > 0) {
         return HttpResponse.json(
@@ -3047,576 +2498,78 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const entries = bundleDigestEntries(bundle);
-      const total = entries.length + asArray(bundle.policies).length;
-      if (total === 0 || total > 50) {
+      const live = liveLoginConfig(project.id);
+      if (typeof data.expected_version === "string" && data.expected_version !== live?.release.id) {
         return HttpResponse.json(
-          errorBody("rel.invalid", "release: a bundle carries between 1 and 50 resources"),
-          { status: 400 },
-        );
-      }
-      // Policies are published before the lookup, and the digest takes their
-      // revision ids: see publishBundlePolicies.
-      const policyPointers = publishBundlePolicies(project.id, bundle);
-      for (const pointer of policyPointers) {
-        entries.push({ kind: "policy", handle: pointer.handle, content: pointer.revision_id });
-      }
-      // `makePointers` is deferred so a bundle only materialises the other
-      // revisions when the release is new, not on a deduped resubmission.
-      return upsertRelease(
-        project.id,
-        contentDigest(entries),
-        () => materializeBundle(project.id, bundle, policyPointers),
-        data,
-      );
-    }),
-
-    // `POST /releases` — pin pre-existing revision ids. Not a CLI flow, kept for
-    // contract completeness.
-    http.post("*/releases", async ({ request }) => {
-      const query = parse(CreateReleaseQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(CreateReleaseBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const project = store.projects.get(query.data.project_id);
-      if (!project) {
-        return HttpResponse.json(errorBody("rel.project_not_found", "release: project not found"), {
-          status: 404,
-        });
-      }
-      // The body's zod requires `pointers`, so a create without them is
-      // refused above as malformed.
-      const data = body.data as Record<string, unknown>;
-      const pointers = body.data.pointers.map((item) => {
-        const pointer = item as { kind: string; revision_id: string };
-        return {
-          kind: pointer.kind,
-          handle: pointerHandle(pointer.kind, pointer.revision_id),
-          revision_id: pointer.revision_id,
-        };
-      });
-      const digest = contentDigest(
-        pointers.map((pointer) => ({
-          kind: pointer.kind,
-          handle: pointer.handle,
-          content: pointer.revision_id,
-        })),
-      );
-      return upsertRelease(project.id, digest, () => pointers, data);
-    }),
-
-    http.get("*/releases", ({ request }) => {
-      const query = parse(ListReleasesQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const contentHash = queryRecord(request).content_hash;
-      const releases = [...store.releases.values()]
-        .filter((release) => release.projectId === query.data.project_id)
-        .filter((release) =>
-          contentHash === undefined
-            ? true
-            : `${RELEASE_CONTENT_HASH_PREFIX}${release.contentHash}` === contentHash,
-        )
-        .sort((a, b) => b.seq - a.seq)
-        .map((release) => ({
-          id: release.id,
-          project_id: release.projectId,
-          content_hash: `${RELEASE_CONTENT_HASH_PREFIX}${release.contentHash}`,
-          metadata: releaseMetadata(release),
-          revoked_at: release.revokedAt,
-        }));
-      return HttpResponse.json({ releases });
-    }),
-
-    http.get("*/releases/:release_id", ({ params, request }) => {
-      const path = parse(GetReleaseParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(GetReleaseQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const release = store.releases.get(path.data.release_id);
-      if (!release || release.projectId !== query.data.project_id) {
-        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
-      }
-      return HttpResponse.json(releaseResponse(release));
-    }),
-
-    http.post("*/releases/:release_id/revoke", ({ params, request }) => {
-      const path = parse(RevokeReleaseParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(RevokeReleaseQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const release = store.releases.get(path.data.release_id);
-      if (!release || release.projectId !== query.data.project_id) {
-        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
-      }
-      if (release.revokedAt !== null) {
-        return HttpResponse.json(releaseResponse(release), { status: 200 });
-      }
-
-      // A release an origin still serves cannot be revoked: what is live on an
-      // origin must not pin it. Each origin names the deployment that pins the
-      // release there, and whether it is a primary origin or a preview.
-      const servedBy = servedOrigins(release.projectId, projectDeployments(release.projectId))
-        .filter((entry) => {
-          return entry.deployment.releaseId === release.id;
-        })
-        .map((entry) => {
-          return { origin: entry.origin, deployment_id: entry.deployment.id, kind: entry.kind };
-        });
-      if (servedBy.length > 0) {
-        return HttpResponse.json(
-          errorBody("rel.in_use", "release: still served by an origin", {
-            origins: servedBy.sort((a, b) => {
-              return byteOrder(a.origin, b.origin);
-            }),
-          }),
+          errorBody("rel.login_config_conflict", "login config: the live version changed"),
           { status: 409 },
         );
       }
-
-      release.revokedAt = nowIso();
-      return HttpResponse.json(releaseResponse(release), { status: 200 });
-    }),
-
-    // --- deployments -----------------------------------------------------
-    // A deployment makes a release live on a set of targets, expanding
-    // `primary` to the project's primary origins. It is idempotent on what is
-    // served and append-only; rollback re-applies an earlier one. Each one
-    // freezes the variables of its kind; a rollback reuses the restored set.
-
-    http.post("*/deployments", async ({ request }) => {
-      const query = parse(CreateDeploymentQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(CreateDeploymentBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const project = store.projects.get(query.data.project_id);
-      if (!project) {
-        return HttpResponse.json(errorBody("env.project_not_found", "project not found"), {
-          status: 404,
-        });
-      }
-
-      const data = body.data as Record<string, unknown>;
-      const hasReleaseId = typeof data.release_id === "string";
-      const hasContentHash = typeof data.content_hash === "string";
-      if (hasReleaseId === hasContentHash) {
-        return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: name the release by exactly one of id or digest"),
-          { status: 400 },
-        );
-      }
-      const release = hasReleaseId
-        ? store.releases.get(data.release_id as string)
-        : [...store.releases.values()].find(
-            // In this project: another project built from the same scaffold
-            // holds a release with the very same digest.
-            (candidate) =>
-              candidate.projectId === project.id &&
-              `${RELEASE_CONTENT_HASH_PREFIX}${candidate.contentHash}` === data.content_hash,
-          );
-      if (!release || release.projectId !== project.id) {
-        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
-      }
-      if (release.revokedAt !== null) {
-        return HttpResponse.json(errorBody("rel.revoked", "release: revoked"), { status: 409 });
-      }
-
-      const requested = data.targets as "primary" | string[];
-      const previewUrls = requested === "primary" ? [] : requested;
-      const sawPreview = requested !== "primary";
-      // The contract's preview URLs are unique items: a repeated one is a
-      // malformed request, not something to fold quietly.
-      if (new Set(previewUrls).size !== previewUrls.length) {
-        return HttpResponse.json(errorBody("req.invalid", "deployment: targets must be unique"), {
-          status: 400,
-        });
-      }
-      const primaries = primaryOrigins(project);
-      if (!sawPreview && primaries.length === 0) {
-        return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: the project has no primary origin"),
-          { status: 400 },
-        );
-      }
-      const resolved = new Set<string>(sawPreview ? [] : primaries);
-      for (const target of previewUrls) {
-        if (primaries.includes(target)) {
+      const key = (pointer: { kind: string; handle: string }) =>
+        `${pointer.kind}:${pointer.handle}`;
+      const livePointers = live?.release.pointers ?? [];
+      const removed = asArray(data.remove).filter(isObject) as { kind: string; handle: string }[];
+      for (const item of removed) {
+        if (!livePointers.some((pointer) => key(pointer) === key(item))) {
           return HttpResponse.json(
             errorBody(
-              "dep.invalid",
-              "deployment: deploy to primary origins with the primary target",
+              "rel.invalid",
+              `login config: remove: the live login config has no ${item.kind} "${item.handle}"`,
             ),
             { status: 400 },
           );
         }
-        if (matchesPreviewPattern(project, target)) {
-          resolved.add(target);
-          continue;
-        }
-        return HttpResponse.json(
-          errorBody(
-            "proj.origin_not_allowed",
-            `deployment: ${target} is neither a primary origin nor a preview URL of the project`,
-          ),
-          { status: 403 },
-        );
       }
-      const requestedTtl = typeof data.ttl === "string" ? data.ttl : undefined;
-      if (requestedTtl !== undefined && !sawPreview) {
+      const changed = materializeBundle(
+        project.id,
+        bundle,
+        publishBundlePolicies(project.id, bundle),
+      );
+      const replaced = new Set([...changed, ...removed].map(key));
+      const pointers = [
+        ...livePointers.filter((pointer) => !replaced.has(key(pointer))),
+        ...changed,
+      ];
+      if (pointers.length === 0) {
         return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: ttl is only valid for preview URLs"),
+          errorBody("rel.invalid", "login config: a login config holds at least one resource"),
           { status: 400 },
         );
       }
-      // A preview URL expires, so a deployment to one always gets a ttl. An
-      // omitted ttl is not refused: the project's default applies, per
-      // create-deployment-request.yaml, so a caller (the CLI included) need not
-      // pin a lifetime of its own. A primary-only deployment keeps none.
-      const ttl = sawPreview ? (requestedTtl ?? DEFAULT_PREVIEW_TTL) : undefined;
-      // Resolved up here: the preview rows are renewed from this ttl before the
-      // new deployment, which carries the same expiry, is written below.
-      const expiresAt = sawPreview && ttl ? ttlToExpiry(ttl) : null;
-
-      const targets = [...resolved].sort();
-      const expectedId =
-        typeof data.expected_deployment_id === "string" ? data.expected_deployment_id : undefined;
-      // The contract's guard: the newest primary deployment, or the newest
-      // deployment to any of the preview URLs. An id given where there is no
-      // such deployment does not match either, and the answer names none.
-      if (expectedId !== undefined) {
-        const newest = sawPreview
-          ? targets
-              .map((origin) => newestDeploymentForOrigin(project.id, origin))
-              .filter((deployment): deployment is DeploymentRecord => deployment !== undefined)
-              .sort((a, b) => b.seq - a.seq)[0]
-          : newestPrimaryDeployment(project.id);
-        if (newest?.id !== expectedId) {
-          return guardConflict(newest);
-        }
-      }
-
-      // A preview deploy always renews its targets' previews — writing a new one
-      // or extending the live one's expiry from this deploy's ttl — so
-      // re-deploying unchanged content keeps the preview URL alive rather than
-      // letting it expire on its old clock.
-      if (sawPreview && expiresAt !== null) {
-        for (const origin of targets) {
-          const key = previewKey(project.id, origin);
-          const existing = store.previews.get(key);
-          // Renew a still-live preview in place (keep its creation time and
-          // order); but an expired one is gone, so redeploying it is a new
-          // preview and gets a fresh createdAt/seq rather than resurrecting
-          // stale metadata that would missort it in `preview list`.
-          const live = previewIsLive(existing);
-          store.previews.set(key, {
-            projectId: project.id,
-            origin,
-            expiresAt,
-            createdAt: live ? existing.createdAt : nowIso(),
-            seq: live ? existing.seq : ++store.lastSeq,
-          });
-        }
-      }
-
-      // Idempotent on what is served: when the newest primary deployment has
-      // this release and these origins it is returned unchanged. Never for
-      // preview URLs: the contract has a preview deploy always write a new
-      // deployment (201), which is how its expiry is renewed.
-      const newestPrimary = newestPrimaryDeployment(project.id);
-      if (!sawPreview && newestPrimary && repeats(newestPrimary, release.id, targets)) {
-        return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
-      }
-
-      const id = `dep_${shortId()}`;
-      const createdAt = nowIso();
-      const record: DeploymentRecord = {
-        id,
+      const message = typeof data.message === "string" ? data.message : null;
+      const release: ReleaseRecord = {
+        id: `rel_${shortId()}`,
+        projectId: project.id,
+        contentHash: contentDigest(
+          pointers.map((pointer) => ({
+            kind: pointer.kind,
+            handle: pointer.handle,
+            content: pointer.revision_id,
+          })),
+        ),
+        pointers,
+        message,
+        gitSha: null,
+        gitDirty: false,
+        createdAt: nowIso(),
+        revokedAt: null,
+        seq: ++store.lastSeq,
+      };
+      store.releases.set(release.id, release);
+      const deployment: DeploymentRecord = {
+        id: `dep_${shortId()}`,
         projectId: project.id,
         releaseId: release.id,
-        targets: targets.map((origin) => ({ origin, expiresAt: sawPreview ? expiresAt : null })),
-        reason: data.reason === "rollback" ? "rollback" : "deploy",
-        message: typeof data.message === "string" ? data.message : null,
+        targets: primaryOrigins(project).map((origin) => ({ origin, expiresAt: null })),
+        reason: "deploy",
+        message,
         rollbackTo: null,
-        deployedAt: createdAt,
+        deployedAt: release.createdAt,
         seq: ++store.lastSeq,
-        variables: frozenVariables(store.variables, project.id, sawPreview ? "preview" : "primary"),
+        variables: frozenVariables(store.variables, project.id, "primary"),
       };
-      store.deployments.set(id, record);
-      return HttpResponse.json(answeredLive(record), { status: 201 });
-    }),
-
-    http.get("*/deployments", ({ request }) => {
-      // URLs carry strings and the generated zod does not coerce: `live` is a
-      // boolean, `limit` an int and `expand` an array, so build those before
-      // validating, the way the schemas list handler coerces `limit`.
-      const record = queryRecord(request);
-      const expandRelease = (request.url.match(/[?&]expand=release\b/) ?? []).length > 0;
-      const { live: liveRaw, limit, expand: _expand, ...rest } = record;
-      const query = parse(ListDeploymentsQueryParams, {
-        ...rest,
-        ...(liveRaw === undefined ? {} : { live: liveRaw === "true" }),
-        ...(limit === undefined ? {} : { limit: Number(limit) }),
-        ...(expandRelease ? { expand: ["release"] } : {}),
-      });
-      if (!query.ok) {
-        return query.response;
-      }
-      const origin = record.origin;
-      const releaseId = query.data.release_id;
-      const live = liveRaw === "true";
-      const ofRelease = (deployment: DeploymentRecord): boolean => {
-        return releaseId === undefined || deployment.releaseId === releaseId;
-      };
-
-      const deployments = projectDeployments(query.data.project_id);
-      const served = servedOrigins(query.data.project_id, deployments);
-      const serving = servingIds(served);
-      let items: Record<string, unknown>[];
-      if (live) {
-        let asked = served;
-        if (origin !== undefined) {
-          asked = servedOn(query.data.project_id, origin, served);
-        }
-        const groups = liveGroups(served, asked).filter((group) => {
-          return ofRelease(group.deployment);
-        });
-        items = groups.map((group) => {
-          return deploymentResponse(group.deployment, serving, group.targets, {
-            release: expandRelease,
-          });
-        });
-      } else {
-        let named = deployments.filter(ofRelease);
-        if (origin !== undefined) {
-          named = named.filter((deployment) => {
-            return deployment.targets.some((target) => {
-              return target.origin === origin;
-            });
-          });
-        }
-        items = named.map((deployment) => {
-          return deploymentResponse(deployment, serving, deployment.targets, {
-            release: expandRelease,
-          });
-        });
-      }
-      // The real cursor is opaque; the mock's is the next start index, like the
-      // schemas list. A target beyond the first page is only reachable by
-      // following the cursor, so a caller that needs the whole history pages
-      // through it rather than reading the first page alone.
-      const start = query.data.page_token === undefined ? 0 : Number(query.data.page_token);
-      if (!Number.isInteger(start) || start < 0) {
-        return HttpResponse.json(errorBody("req.invalid", "invalid page token"), { status: 400 });
-      }
-      const page = items.slice(start, start + query.data.limit);
-      const next =
-        start + query.data.limit < items.length ? String(start + query.data.limit) : undefined;
-      return HttpResponse.json({ deployments: page, next_page_token: next });
-    }),
-
-    http.get("*/deployments/:deployment_id", ({ params, request }) => {
-      const path = parse(GetDeploymentParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(GetDeploymentQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const deployment = store.deployments.get(path.data.deployment_id);
-      if (!deployment || deployment.projectId !== query.data.project_id) {
-        return HttpResponse.json(errorBody("dep.not_found", "deployment: not found"), {
-          status: 404,
-        });
-      }
-      const deployments = projectDeployments(deployment.projectId);
-      const serving = servingIds(servedOrigins(deployment.projectId, deployments));
-
-      return HttpResponse.json(deploymentResponse(deployment, serving));
-    }),
-
-    http.post("*/deployments/:deployment_id/rollback", async ({ params, request }) => {
-      const path = parse(RollbackDeploymentParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(RollbackDeploymentQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const raw = (await readJson(request)) ?? {};
-      const body = parse(RollbackDeploymentBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      // As on the server, project access is checked first: a write to a
-      // project it does not hold is env.project_not_found.
-      const project = store.projects.get(query.data.project_id);
-      if (!project) {
-        return HttpResponse.json(errorBody("env.project_not_found", "project not found"), {
-          status: 404,
-        });
-      }
-      const target = store.deployments.get(path.data.deployment_id);
-      if (!target || target.projectId !== project.id) {
-        return HttpResponse.json(errorBody("dep.not_found", "deployment: not found"), {
-          status: 404,
-        });
-      }
-
-      // Only a deployment to primary origins can be rolled back. It restores
-      // the origins it froze, listed or not.
-      if (target.targets.some((row) => row.expiresAt !== null)) {
-        return HttpResponse.json(
-          errorBody(
-            "dep.invalid",
-            "deployment: a deployment to preview URLs cannot be rolled back",
-          ),
-          { status: 400 },
-        );
-      }
-      const release = store.releases.get(target.releaseId);
-      if (release?.revokedAt) {
-        return HttpResponse.json(errorBody("rel.revoked", "release: revoked"), { status: 409 });
-      }
-
-      const origins = target.targets.map((row) => row.origin);
-      // The optimistic guard: the deployment the caller believes is the newest
-      // primary one. A mismatch is a deploy that raced in.
-      const rollbackData = body.data as Record<string, unknown>;
-      const expectedRollbackId =
-        typeof rollbackData.expected_deployment_id === "string"
-          ? rollbackData.expected_deployment_id
-          : undefined;
-      const newestPrimary = newestPrimaryDeployment(project.id);
-      if (expectedRollbackId !== undefined && newestPrimary?.id !== expectedRollbackId) {
-        return guardConflict(newestPrimary);
-      }
-      if (newestPrimary && repeats(newestPrimary, target.releaseId, origins)) {
-        return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
-      }
-
-      const id = `dep_${shortId()}`;
-      const record: DeploymentRecord = {
-        id,
-        projectId: project.id,
-        releaseId: target.releaseId,
-        targets: origins.sort().map((origin) => ({ origin, expiresAt: null })),
-        reason: "rollback",
-        message:
-          typeof (body.data as Record<string, unknown>).message === "string"
-            ? ((body.data as Record<string, unknown>).message as string)
-            : null,
-        rollbackTo: target.id,
-        deployedAt: nowIso(),
-        seq: ++store.lastSeq,
-        variables: target.variables,
-      };
-      store.deployments.set(id, record);
-      return HttpResponse.json(answeredLive(record), { status: 201 });
-    }),
-
-    // --- previews --------------------------------------------------------
-    // A preview is written by a preview deployment above and lives until it
-    // expires or is removed here. There is no create endpoint. Kept in its own
-    // block so parallel PRs do not collide. Auth matches the deployments
-    // endpoints: no bearer check, so the narrower preview token the CLI uses
-    // works — the Go handlers are unimplemented stubs regardless.
-
-    http.get("*/projects/:project_id/previews", ({ params, request }) => {
-      const path = parse(ListProjectPreviewsParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      // `limit` arrives as a string on the URL and the generated zod does not
-      // coerce, so build it before validating, as the deployments list does.
-      const record = queryRecord(request);
-      const { limit, ...rest } = record;
-      const query = parse(ListProjectPreviewsQueryParams, {
-        ...rest,
-        ...(limit === undefined ? {} : { limit: Number(limit) }),
-      });
-      if (!query.ok) {
-        return query.response;
-      }
-
-      const live = [...store.previews.values()]
-        .filter((preview) => preview.projectId === path.data.project_id && previewIsLive(preview))
-        .sort(compareNewestFirst)
-        .map((preview) => ({
-          origin: preview.origin,
-          expires_at: preview.expiresAt,
-          created_at: preview.createdAt,
-        }));
-
-      // Offset paging, like the schemas list: the opaque real cursor is the next
-      // start index here, a page is `limit` rows from it, and a token the mock
-      // never minted is rejected with req.invalid. `next_page_token` is the next
-      // start when more rows remain, else null.
-      const start = query.data.page_token === undefined ? 0 : Number(query.data.page_token);
-      if (!Number.isInteger(start) || start < 0) {
-        return HttpResponse.json(errorBody("req.invalid", "invalid page token"), { status: 400 });
-      }
-      const previews = live.slice(start, start + query.data.limit);
-      const nextPageToken =
-        start + query.data.limit < live.length ? String(start + query.data.limit) : null;
-      const out = parseOut(ListProjectPreviewsResponse, {
-        previews,
-        next_page_token: nextPageToken,
-      });
-      if (!out.ok) {
-        return out.response;
-      }
-      return HttpResponse.json(out.data);
-    }),
-
-    http.post("*/projects/:project_id/previews/remove", async ({ params, request }) => {
-      const path = parse(RemoveProjectPreviewParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(RemoveProjectPreviewBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-
-      // Idempotent: a URL with no live preview answers 204 too. The preview row
-      // is what admits the URL, so deleting it is the whole removal: the live
-      // previews list and the live deployments view both stop showing the URL
-      // because its preview is gone. The deployments that served it keep their
-      // real target timestamps — removing a preview ends it, it does not rewrite
-      // the history of what ran where and when.
-      store.previews.delete(previewKey(path.data.project_id, body.data.origin));
-      return new HttpResponse(null, { status: 204 });
+      store.deployments.set(deployment.id, deployment);
+      return HttpResponse.json(loginConfigResponse(project, release, deployment));
     }),
 
     // POST /projects/:project_id/claim/init — mint a claim challenge. Auth
@@ -3912,43 +2865,6 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
-    http.post("*/schemas", async ({ request }) => {
-      const query = parse(PublishSchemaQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const issues = schemaFileIssues(raw);
-      if (issues.length > 0) {
-        return HttpResponse.json(
-          errorBody("sch.invalid_request", "request does not conform to spec", { issues }),
-          { status: 400 },
-        );
-      }
-
-      const schemaBody = raw as unknown as GetSchema200Schema;
-      const id = `sch_${shortId()}`;
-      const createdAt = nowIso();
-      store.schemas.set(id, {
-        id,
-        projectId: query.data.project_id,
-        objectType: schemaObjectType(schemaBody),
-        createdAt,
-        seq: ++store.lastSeq,
-        body: schemaBody,
-      });
-      const responseBody: PublishSchema201 = {
-        id,
-        schema: schemaBody,
-        metadata: { created_at: createdAt },
-      };
-      return HttpResponse.json(responseBody, { status: 201 });
-    }),
-
     http.get("*/schemas", ({ request }) => {
       // `expand` repeats (`expand=in_use&expand=…`) and is an array in the
       // spec; queryRecord keeps only its last value.
@@ -4017,40 +2933,6 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(responseBody);
     }),
 
-    http.post("*/flow_definitions", async ({ request }) => {
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(createFlowDefinitionRequestSchema, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const flowDefinition = body.data.flow_definition as unknown as Record<string, unknown>;
-      const schema = resolveUserSchema(body.data.project_id, flowDefinition.user_schema);
-      const invalid = invalidFlowDefinitionResponse(flowDefinition, schema);
-      if (invalid) {
-        return invalid;
-      }
-
-      const id = `flowdef_${shortId()}`;
-      const now = nowIso();
-      const record: FlowDefinitionRecord = {
-        id,
-        projectId: body.data.project_id,
-        createdAt: now,
-        updatedAt: now,
-        seq: ++store.lastSeq,
-        // Stored as the `objectType` it names, like the server.
-        body: schema?.objectType
-          ? { ...flowDefinition, user_schema: schema.objectType }
-          : flowDefinition,
-      };
-      store.flowDefinitions.set(id, record);
-      const responseBody: PublishFlowDefinition201 = flowResponse(record);
-      return HttpResponse.json(responseBody, { status: 201 });
-    }),
-
     http.get("*/flow_definitions", ({ request }) => {
       const query = parse(ListFlowDefinitionsQueryParams, queryRecord(request));
       if (!query.ok) {
@@ -4111,80 +2993,6 @@ export function setupPlatformHandlers() {
     // stand in for the Go service in the CLI specs and the SSO journey, so
     // they mirror its refusals: a CLI check the mock skipped would pass a test
     // the real service fails.
-
-    http.post("*/idps", async ({ request }) => {
-      const query = parse(PublishIdpQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(PublishIdpBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-
-      const definition = body.data.idp as unknown as Record<string, unknown>;
-      // An oidc block names no endpoint or every one it needs. The server
-      // refuses anything in between before it looks the slug up, and nests
-      // the missing endpoints under details like any domain error's details.
-      const missing = missingEndpoints(definition.oidc);
-      if (missing.length > 0) {
-        return HttpResponse.json(
-          errorBody(
-            "idp.endpoints_partial",
-            "identity provider connection: the endpoints are partially set",
-            { details: { missing } },
-          ),
-          { status: 400 },
-        );
-      }
-      const slug = definition.slug as string;
-      const now = nowIso();
-      // A slug that already exists is revised under its own id, so everything
-      // referencing the slug — the user schema, every flow step — keeps
-      // pointing at the same connection.
-      const existing = [...store.idps.values()].find(
-        (record) => record.projectId === query.data.project_id && record.slug === slug,
-      );
-      if (existing) {
-        const fields = immutableFieldsChanged(existing.body, definition);
-        if (fields.length > 0) {
-          return HttpResponse.json(
-            errorBody("idp.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
-            { status: 400 },
-          );
-        }
-      }
-      const record: IdpConnectionRecord = existing
-        ? {
-            ...existing,
-            revisionId: `idprev_${shortId()}`,
-            updatedAt: now,
-            seq: ++store.lastSeq,
-            body: definition,
-          }
-        : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
-            projectId: query.data.project_id,
-            slug,
-            createdAt: now,
-            updatedAt: now,
-            seq: ++store.lastSeq,
-            body: definition,
-          };
-      store.idps.set(record.id, record);
-
-      const responseBody = idpResponse(record);
-      const out = parseOut(PublishIdpResponse, responseBody);
-      if (!out.ok) {
-        return out.response;
-      }
-      return HttpResponse.json(out.data, { status: existing ? 200 : 201 });
-    }),
 
     http.post("*/idps/query", async ({ request }) => {
       const query = parse(QueryIdpsQueryParams, queryRecord(request));
@@ -4248,39 +3056,6 @@ export function setupPlatformHandlers() {
     // `policy list|get` read them back. They mirror the server's answers: an
     // unknown setting is malformed (`req.invalid` there), and a minimum above
     // the maximum fails the template's config rule (`pol.invalid`).
-
-    http.post("*/policies", async ({ request }) => {
-      const query = parse(PublishPolicyQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      // Like the server's decoder: unknown settings are refused, while an
-      // extra top-level key (the file's `$schema`) is ignored.
-      const body = parse(PublishPolicyLooseBody, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const { policy, config } = body.data;
-      if (policyRuleViolated(config)) {
-        return HttpResponse.json(
-          errorBody("pol.invalid", "policy: invalid", {
-            details: { violations: [MIN_ABOVE_MAX_VIOLATION] },
-          }),
-          { status: 400 },
-        );
-      }
-      const { record, revision } = publishPolicyRevision(query.data.project_id, policy, config);
-
-      const out = parseOut(PublishPolicyResponse, policyResponse(record, revision));
-      if (!out.ok) {
-        return out.response;
-      }
-      return HttpResponse.json(out.data, { status: 201 });
-    }),
 
     // A dry run: nothing is read or stored. The config is checked as a
     // publish checks it, then evaluated as the server's password set would.
@@ -4456,25 +3231,6 @@ export function setupPlatformHandlers() {
     // Where a connection's `${{ NAME }}` references resolve from. The CLI
     // publishes the client id and secret here, so without them a scaffolded
     // provider has no credentials and sign-in fails at the token endpoint.
-
-    // Registered ahead of `*/variables`, which would otherwise match it.
-    http.get("*/deployments/:deployment_id/variables", ({ params, request }) => {
-      const path = parse(ListDeploymentVariablesParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-      const query = parse(ListDeploymentVariablesQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-      const deployment = store.deployments.get(path.data.deployment_id);
-      if (!deployment || deployment.projectId !== query.data.project_id) {
-        return HttpResponse.json(errorBody("dep.not_found", "deployment: not found"), {
-          status: 404,
-        });
-      }
-      return HttpResponse.json(deployment.variables);
-    }),
 
     http.get("*/variables", ({ request }) => {
       const query = parse(ListVariablesQueryParams, queryRecord(request));

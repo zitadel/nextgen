@@ -1,6 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
--- A team's own sign-in; see the postgres migration (000072_team_connections.sql).
+-- A team's own sign-in; see the postgres migration (000073_team_connections.sql).
 -- Times are unix nanos set in Go.
 CREATE TABLE team_connections (
     project_id      TEXT    NOT NULL,

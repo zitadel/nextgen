@@ -1,10 +1,15 @@
 /**
- * Helpers the unit tests share: a signing key the stand-in verifies against,
- * and a fake Zitadel that answers the token, JWKS and decision endpoints.
+ * Helpers the unit tests share: a signing key, and a fake Zitadel that
+ * answers the issuer metadata, JWKS, token and decision endpoints.
  */
 export const ISSUER = "http://shop.test/__nextgen/oauth/proj_1";
 export const RESOURCE = "http://shop.test/mcp";
 export const API = "http://zitadel.test/api/v1";
+/** The project's back-channel issuer: where the JWKS is, and what a client credentials token names. */
+export const BACK_CHANNEL = "http://zitadel.test/oauth/proj_1";
+/** Where the issuer's metadata is served (RFC 8414 §3.1). */
+export const ISSUER_METADATA =
+  "http://shop.test/.well-known/oauth-authorization-server/__nextgen/oauth/proj_1";
 
 const encode = (value: unknown): string =>
   Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");

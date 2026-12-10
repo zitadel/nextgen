@@ -2,51 +2,16 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
 // idpEndpointsPartialCode is read once: building a domain.Error captures its
 // origin.
 var idpEndpointsPartialCode = domain.ErrIDPEndpointsPartial(nil).Code
-
-func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, params api.PublishIdpParams) (api.PublishIdpRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), idpAccess, opWrite); err != nil {
-		return nil, err
-	}
-	// The stored document is the decoded request written back out, so the
-	// defaults the decoder filled in are part of the revision.
-	document, err := req.Idp.MarshalJSON()
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
-	}
-	result, err := h.idpConnectionService.CreateOrRevise(ctx, string(params.ProjectID), document)
-	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == idpEndpointsPartialCode {
-		// The engine refuses this at sign-in too, where it is the server's
-		// fault. Only here is it the author's, so only here is it a 400.
-		errlog.Log(ctx, de)
-		refused := api.PublishIdpBadRequest(domainErrorDetails(de))
-		return &refused, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	resp, err := toAPIIdpResponse(result.Connection)
-	if err != nil {
-		return nil, err
-	}
-	if result.Created {
-		created := api.PublishIdpCreated(resp)
-		return &created, nil
-	}
-	revised := api.PublishIdpOK(resp)
-	return &revised, nil
-}
 
 // Connection reads resolve the path id through the resource scope index in
 // the named project, so a grant scoped to one connection reaches that

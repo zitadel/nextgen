@@ -1,11 +1,12 @@
-import { RefundError } from "./store";
 import {
   ZitadelApprovalPending,
   type ZitadelCaller,
   ZitadelDenied,
   type ZitadelResource,
   ZitadelUnauthorized,
-} from "./sdk-resource";
+} from "@zitadel/sdk-resource";
+
+import { RefundError } from "./store";
 
 /**
  * Run a handler for a caller Zitadel vouches for, and answer every way it can
