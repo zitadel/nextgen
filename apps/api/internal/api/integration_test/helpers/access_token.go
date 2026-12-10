@@ -52,3 +52,32 @@ func (h *Harness) AccessToken(t testing.TB, session *domain.Session, audience st
 	require.NoError(t, err)
 	return token
 }
+
+// ProjectAccessToken signs an access token of a project's issuer for the
+// person signed in to session, as the project's token endpoint does for
+// clientID: with the project's token signing key, for audience.
+func (h *Harness) ProjectAccessToken(t testing.TB, session *domain.Session, issuer, clientID, audience string, scopes ...string) string {
+	t.Helper()
+	require.NotNil(t, session.UserID)
+	signer, err := h.EnsureKeyService(t).GetProjectSigner(t.Context(), session.ProjectID, domain.SigningKeyPurposeToken,
+		(&jose.SignerOptions{}).WithType(service.AccessTokenType))
+	require.NoError(t, err)
+	now := time.Now()
+	claims, err := json.Marshal(map[string]any{
+		"iss":                           issuer,
+		"sub":                           *session.UserID,
+		"aud":                           []string{audience},
+		"client_id":                     clientID,
+		"iat":                           now.Unix(),
+		"exp":                           now.Add(5 * time.Minute).Unix(),
+		"jti":                           "token_" + RandString(12),
+		"scope":                         strings.Join(scopes, " "),
+		service.AccessTokenSessionClaim: session.ID,
+	})
+	require.NoError(t, err)
+	signed, err := signer.Sign(claims)
+	require.NoError(t, err)
+	token, err := signed.CompactSerialize()
+	require.NoError(t, err)
+	return token
+}
