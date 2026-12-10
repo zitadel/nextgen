@@ -42,7 +42,10 @@ type TeamConnection struct {
 	TeamID    string
 	// ConnectionID is the [IDPConnection] holding the document.
 	ConnectionID string
-	Enabled      bool
+	// Issuer is the document's OIDC issuer, which never changes: a token
+	// endpoint that trusts the connection's assertions finds it by it.
+	Issuer  string
+	Enabled bool
 	// Domains are the email domains, lowercase, the connection answers for:
 	// sign-in finds the connection by them, and it creates only users whose
 	// email is in one of them. Each domain belongs to one team of a project.
@@ -93,6 +96,21 @@ func ErrTeamConnectionNotFound() Error {
 // domain can lead to one team only. details names the domain.
 func ErrTeamConnectionDomainTaken(details any) Error {
 	return newError(PrefixTeam.ErrorCodePrefix("connection_domain_taken"), "another team's connection already answers for this email domain", details, nil)
+}
+
+// ErrTeamConnectionIssuerTaken refuses an issuer another team's connection
+// in the project has: a token endpoint that trusts an issuer's assertions
+// finds the team by it, so one issuer leads to one team only.
+func ErrTeamConnectionIssuerTaken() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("connection_issuer_taken"), "another team's connection already has this issuer", nil, nil)
+}
+
+// ErrTeamConnectionCreationRefused refuses to create the user a team
+// connection's provider asserted outside a sign-in: the email is not
+// verified, not of the connection's domains, or the user schema needs more
+// than it. The person signs in through the login instead.
+func ErrTeamConnectionCreationRefused() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("connection_creation_refused"), "the team connection may not create this user", nil, nil)
 }
 
 // ErrTeamConnectionSecretRequired refuses the first write of a team's

@@ -159,6 +159,17 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 				return domain.ErrTeamConnectionDomainTaken(map[string]string{"domain": d})
 			}
 		}
+		holders, err := stmts.ListTeamConnectionsByIssuer(ctx, in.ProjectID, in.Issuer)
+		if err != nil {
+			return err
+		}
+		for _, holder := range holders {
+			if holder.TeamID != in.TeamID {
+				return domain.ErrTeamConnectionIssuerTaken()
+			}
+		}
+		// TODO(delegation): refuse an issuer the project trusts as a team's
+		// trusted issuer (setTeamTrustedIssuer), with the same 409.
 		idp, written, err := s.writeDocument(ctx, stmts, in.ProjectID, existing, domain.TeamConnectionSlug(in.TeamID), document)
 		if err != nil {
 			return err
@@ -166,7 +177,7 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 		// Nothing changed (the document, whether it is on, its domains):
 		// no write and no event. A secret sent again is a change: its
 		// ciphertext differs.
-		if existing != nil && !written && existing.ConnectionID == idp.ID && encrypted == "" &&
+		if existing != nil && !written && existing.ConnectionID == idp.ID && existing.Issuer == in.Issuer && encrypted == "" &&
 			existing.Enabled == in.Enabled && slices.Equal(existing.Domains, domains) {
 			view, err = teamConnectionView(existing, idp)
 			return err
@@ -175,6 +186,7 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 			ProjectID:    in.ProjectID,
 			TeamID:       in.TeamID,
 			ConnectionID: idp.ID,
+			Issuer:       in.Issuer,
 			Enabled:      in.Enabled,
 			Domains:      domains,
 			ClientSecret: secret,
@@ -186,6 +198,9 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 			}
 			return err
 		}
+		// TODO(delegation): when this write turns the connection off, revoke
+		// the active id_jag delegations of its issuer (reason
+		// issuer_disabled) through Delegation's revoke-by-issuer service.
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeTeamConnectionUpdated,
 			Category:   domain.EventCategoryAdmin,
@@ -512,6 +527,30 @@ func (s *TeamConnectionService) LiveConnection(ctx context.Context, projectID, s
 
 // ByConnectionID returns the team connection whose document is connection
 // connectionID, or nil when it belongs to no team.
+// ByIssuer returns the live team connection of the project whose document
+// has issuer: [domain.ErrTeamConnectionNotFound] when none is live. An
+// issuer belongs to one team's connection of a project.
+func (s *TeamConnectionService) ByIssuer(ctx context.Context, projectID, issuer string) (_ *domain.TeamConnection, err error) {
+	ctx, end := startSpan(ctx, "TeamConnectionService.ByIssuer")
+	defer end(&err)
+
+	stmts := s.db.Statements()
+	connections, err := stmts.ListTeamConnectionsByIssuer(ctx, projectID, issuer)
+	if err != nil {
+		return nil, fmt.Errorf("read team connections by issuer: %w", err)
+	}
+	for _, connection := range connections {
+		live, err := s.live(ctx, stmts, connection)
+		if err != nil {
+			return nil, err
+		}
+		if live {
+			return connection, nil
+		}
+	}
+	return nil, domain.ErrTeamConnectionNotFound()
+}
+
 func (s *TeamConnectionService) ByConnectionID(ctx context.Context, projectID, connectionID string) (_ *domain.TeamConnection, err error) {
 	ctx, end := startSpan(ctx, "TeamConnectionService.ByConnectionID")
 	defer end(&err)

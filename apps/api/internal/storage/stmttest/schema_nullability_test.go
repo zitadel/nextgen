@@ -44,6 +44,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "project_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "team_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "connection_id"})
+	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "issuer"})
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "enabled"})
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "client_secret"})
 	cols = append(cols, schematest.ColumnNullability{Table: "team_connections", Column: "created_at"})

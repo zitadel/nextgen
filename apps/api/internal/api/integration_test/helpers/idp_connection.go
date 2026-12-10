@@ -55,3 +55,17 @@ func OIDCConnection(slug string) api.IdpConnection {
 		}),
 	}
 }
+
+// TeamSubjectService finds or creates the user a team connection's
+// provider asserts, as an identity assertion grant asks it to.
+func (h *Harness) TeamSubjectService(t testing.TB) *service.TeamSubjectService {
+	t.Helper()
+	return service.NewTeamSubjectService(
+		h.EnsureServiceDB(t),
+		h.EnsureTeamConnectionService(t),
+		h.EnsureFlowService(t),
+		h.EnsureUserService(t),
+		h.EnsureSchemaStore(t),
+		BuiltinSchemaBases(),
+	)
+}

@@ -398,6 +398,9 @@ type TeamConnectionStatements interface {
 	// GetTeamConnectionByDomain returns the team connection that answers for
 	// the email domain, or *database.NoRowFoundError.
 	GetTeamConnectionByDomain(ctx context.Context, projectID, emailDomain string) (*domain.TeamConnection, error)
+	// ListTeamConnectionsByIssuer lists the project's team connections whose
+	// document has issuer, ordered by team; none is an empty list.
+	ListTeamConnectionsByIssuer(ctx context.Context, projectID, issuer string) ([]*domain.TeamConnection, error)
 	// PutTeamConnection inserts the connection of its team, or updates its
 	// enabled, client secret and updated_at, keeping created_at, and replaces
 	// its domains, in one transaction. It sets CreatedAt and UpdatedAt. A

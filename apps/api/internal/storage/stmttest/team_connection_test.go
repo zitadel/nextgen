@@ -3,6 +3,7 @@
 package stmttest
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -128,6 +129,32 @@ func TestTeamConnectionStatements(t *testing.T) {
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 			_, err = d.stmts.GetTeamConnection(t.Context(), other, teamID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+
+		t.Run("list by issuer finds the project's teams that name it, in team order", func(t *testing.T) {
+			projectID := ensureProject(t, d.stmts)
+			other := ensureProject(t, d.stmts)
+			const issuer = "https://acme.okta.example"
+			var teams []string
+			for range 2 {
+				teamID, connectionID := teamWithConnectionDocument(t, d.stmts, projectID)
+				require.NoError(t, d.stmts.PutTeamConnection(t.Context(), &domain.TeamConnection{
+					ProjectID: projectID, TeamID: teamID, ConnectionID: connectionID, Issuer: issuer,
+					Enabled: true, Domains: []string{teamID + ".example"}, ClientSecret: "jwe", UpdatedAt: time.Now().UTC(),
+				}))
+				teams = append(teams, teamID)
+			}
+			slices.Sort(teams)
+
+			found, err := d.stmts.ListTeamConnectionsByIssuer(t.Context(), projectID, issuer)
+			require.NoError(t, err)
+			require.Len(t, found, 2)
+			assert.Equal(t, teams, []string{found[0].TeamID, found[1].TeamID})
+			assert.Equal(t, issuer, found[0].Issuer)
+
+			none, err := d.stmts.ListTeamConnectionsByIssuer(t.Context(), other, issuer)
+			require.NoError(t, err)
+			assert.Empty(t, none, "another project's issuer is not listed")
 		})
 
 		t.Run("an empty secret is refused", func(t *testing.T) {

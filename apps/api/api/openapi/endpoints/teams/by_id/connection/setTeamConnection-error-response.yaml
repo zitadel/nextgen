@@ -26,6 +26,7 @@ content:
         - $ref: '../../../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../../../components/schemas/errors/team-connection_domain_taken.yaml'
         - $ref: '../../../../components/schemas/errors/team-connection_invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/team-connection_issuer_taken.yaml'
         - $ref: '../../../../components/schemas/errors/team-connection_secret_required.yaml'
         - $ref: '../../../../components/schemas/errors/team-team_not_found.yaml'
         - $ref: '../../../../components/schemas/errors/team-permission_denied.yaml'
@@ -56,6 +57,7 @@ content:
           enc_key.unknown_alg: '../../../../components/schemas/errors/enc_key-unknown_alg.yaml'
           team.connection_domain_taken: '../../../../components/schemas/errors/team-connection_domain_taken.yaml'
           team.connection_invalid: '../../../../components/schemas/errors/team-connection_invalid.yaml'
+          team.connection_issuer_taken: '../../../../components/schemas/errors/team-connection_issuer_taken.yaml'
           team.connection_secret_required: '../../../../components/schemas/errors/team-connection_secret_required.yaml'
           team.team_not_found: '../../../../components/schemas/errors/team-team_not_found.yaml'
           team.permission_denied: '../../../../components/schemas/errors/team-permission_denied.yaml'
@@ -106,6 +108,8 @@ content:
         $ref: '../../../../components/examples/errors/team-connection_domain_taken.yaml'
       team.connection_invalid:
         $ref: '../../../../components/examples/errors/team-connection_invalid.yaml'
+      team.connection_issuer_taken:
+        $ref: '../../../../components/examples/errors/team-connection_issuer_taken.yaml'
       team.connection_secret_required:
         $ref: '../../../../components/examples/errors/team-connection_secret_required.yaml'
       team.team_not_found:

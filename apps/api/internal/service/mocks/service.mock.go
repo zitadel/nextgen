@@ -8338,6 +8338,45 @@ func (c *MockAllStatementsListSigningKeysCall) DoAndReturn(f func(context.Contex
 	return c
 }
 
+// ListTeamConnectionsByIssuer mocks base method.
+func (m *MockAllStatements) ListTeamConnectionsByIssuer(ctx context.Context, projectID, issuer string) ([]*domain.TeamConnection, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamConnectionsByIssuer", ctx, projectID, issuer)
+	ret0, _ := ret[0].([]*domain.TeamConnection)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamConnectionsByIssuer indicates an expected call of ListTeamConnectionsByIssuer.
+func (mr *MockAllStatementsMockRecorder) ListTeamConnectionsByIssuer(ctx, projectID, issuer any) *MockAllStatementsListTeamConnectionsByIssuerCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamConnectionsByIssuer", reflect.TypeOf((*MockAllStatements)(nil).ListTeamConnectionsByIssuer), ctx, projectID, issuer)
+	return &MockAllStatementsListTeamConnectionsByIssuerCall{Call: call}
+}
+
+// MockAllStatementsListTeamConnectionsByIssuerCall wrap *gomock.Call
+type MockAllStatementsListTeamConnectionsByIssuerCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListTeamConnectionsByIssuerCall) Return(arg0 []*domain.TeamConnection, arg1 error) *MockAllStatementsListTeamConnectionsByIssuerCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListTeamConnectionsByIssuerCall) Do(f func(context.Context, string, string) ([]*domain.TeamConnection, error)) *MockAllStatementsListTeamConnectionsByIssuerCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListTeamConnectionsByIssuerCall) DoAndReturn(f func(context.Context, string, string) ([]*domain.TeamConnection, error)) *MockAllStatementsListTeamConnectionsByIssuerCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListTeamMemberships mocks base method.
 func (m *MockAllStatements) ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error) {
 	m.ctrl.T.Helper()
