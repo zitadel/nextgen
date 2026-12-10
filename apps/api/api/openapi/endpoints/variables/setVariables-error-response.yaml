@@ -19,6 +19,7 @@ content:
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../components/schemas/errors/var-in_use.yaml'
         - $ref: '../../components/schemas/errors/var-limit_exceeded.yaml'
         - $ref: '../../components/schemas/errors/var-not_found.yaml'
         - $ref: '../../components/schemas/errors/var-permission_denied.yaml'
@@ -40,6 +41,7 @@ content:
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
+          var.in_use: '../../components/schemas/errors/var-in_use.yaml'
           var.limit_exceeded: '../../components/schemas/errors/var-limit_exceeded.yaml'
           var.not_found: '../../components/schemas/errors/var-not_found.yaml'
           var.permission_denied: '../../components/schemas/errors/var-permission_denied.yaml'
@@ -74,6 +76,8 @@ content:
         $ref: '../../components/examples/errors/enc_key-unknown_alg.yaml'
       unavailable:
         $ref: '../../components/examples/errors/unavailable.yaml'
+      var.in_use:
+        $ref: '../../components/examples/errors/var-in_use.yaml'
       var.limit_exceeded:
         $ref: '../../components/examples/errors/var-limit_exceeded.yaml'
       var.not_found:

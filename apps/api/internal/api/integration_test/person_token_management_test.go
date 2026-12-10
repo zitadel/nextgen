@@ -74,8 +74,8 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		t.Parallel()
 		session, _ := personWithPersonalTeam(t)
 		bearer := harness.AccessToken(t, session, helpers.EndpointAudience,
-			"variable.write", "schema.write", "session.read", "session.delete", "idp.write", "application.write", "release.write", "user.set_password", "team.delete",
-			"project.write", "release.read", "deployment.write", "flow_definition.write", "branding.write", "policy.write", "oauth_settings.write")
+			"variable.write", "schema.write", "session.read", "session.delete", "idp.write", "application.write", "login_config.write", "user.set_password", "team.delete",
+			"project.write", "login_config.read", "flow_definition.write", "branding.write", "policy.write", "oauth_settings.write")
 		client, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
 			&sdk.StreamableClientTransport{
 				Endpoint:   newMCPServer(t).URL,

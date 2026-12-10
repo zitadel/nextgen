@@ -83,10 +83,9 @@ type Invoker interface {
 	// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 	// (`POST /login_config/undo`).
 	//
-	// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-	// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-	// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-	// `oauth_settings.write`.
+	// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+	// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+	// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
@@ -612,8 +611,12 @@ type Invoker interface {
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
 	// DeleteVariable invokes deleteVariable operation.
 	//
-	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-	// keep the values they froze. Each kind removed records a `variable.removed` event.
+	// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+	// records a `variable.removed` event.
+	//
+	// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+	// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+	// without the reference first.
 	//
 	// A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 	// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -1798,7 +1801,12 @@ type Invoker interface {
 	// SetVariables invokes setVariables operation.
 	//
 	// Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-	// in the body are untouched. Existing deployments keep the values they froze.
+	// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+	// read where a request uses it, so a new secret value applies at once.
+	//
+	// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+	// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+	// them. Apply a login config without the reference first.
 	//
 	// A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 	// under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -1889,9 +1897,9 @@ type Invoker interface {
 	//
 	// Pass `expected_version` to undo only while the version you read is live.
 	//
-	// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-	// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+	// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+	// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+	// `application.write`, `policy.write` and `oauth_settings.write`.
 	//
 	// POST /login_config/undo
 	UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)
@@ -2362,10 +2370,9 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).
 //
-// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
-// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
-// `oauth_settings.write`.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // PUT /login_config
 func (c *Client) ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error) {
@@ -6279,8 +6286,12 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 
 // DeleteVariable invokes deleteVariable operation.
 //
-// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-// keep the values they froze. Each kind removed records a `variable.removed` event.
+// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+// records a `variable.removed` event.
+//
+// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+// without the reference first.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -20132,7 +20143,12 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 // SetVariables invokes setVariables operation.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-// in the body are untouched. Existing deployments keep the values they froze.
+// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+// read where a request uses it, so a new secret value applies at once.
+//
+// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+// them. Apply a login config without the reference first.
 //
 // A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 // under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -20502,9 +20518,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 //
 // Pass `expected_version` to undo only while the version you read is live.
 //
-// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
-// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`.
 //
 // POST /login_config/undo
 func (c *Client) UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error) {

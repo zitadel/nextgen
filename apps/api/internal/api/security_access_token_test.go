@@ -110,7 +110,7 @@ func TestHandleOAuth2RefusesAScopeTheTokenLacks(t *testing.T) {
 		wantScope string
 	}{
 		{name: "the one scope", granted: []string{"user.read"}, needed: []string{"user.write"}, wantScope: "user.write"},
-		{name: "one of two", granted: []string{"release.write"}, needed: []string{"release.write", "deployment.write"}, wantScope: "deployment.write"},
+		{name: "one of two", granted: []string{"login_config.write"}, needed: []string{"login_config.write", "schema.write"}, wantScope: "schema.write"},
 		{name: "no scope at all", needed: []string{"user.read"}, wantScope: "user.read"},
 		// For a project secret project.write stands for every scope. For a
 		// person it is one scope among the others.
