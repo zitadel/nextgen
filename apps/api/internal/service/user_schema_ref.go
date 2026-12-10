@@ -10,6 +10,10 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
+// errUserSchemaNotPinned is the parent of the error for a schema the running
+// release does not pin, so a caller can answer it as the caller's mistake.
+var errUserSchemaNotPinned = errors.New("release does not pin the user schema")
+
 type userSchemaReader interface {
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
 }
@@ -36,7 +40,7 @@ func resolveUserSchema(ctx context.Context, stmts userSchemaStatements, bases do
 	}
 	pin, ok := pins[handle]
 	if !ok {
-		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("release does not pin user schema %q", handle))
+		return nil, domain.ErrInternal(errUserSchemaNotPinned).WithMessage(fmt.Sprintf("release does not pin user schema %q", handle))
 	}
 	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {

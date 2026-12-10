@@ -813,6 +813,17 @@ func (s *releaseService) autoPinReferences(
 			needSchema[flow.UserSchema] = struct{}{}
 		}
 	}
+	// An application's vouch.schema is the schema a vouched user is created
+	// with, so the release pins it as it pins a flow's.
+	for _, application := range content.Applications {
+		doc, err := domain.ParseApplicationDocument(application.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse application")
+		}
+		if doc.Vouch != nil && doc.Vouch.Schema != "" && !included[key{domain.ReleasePointerKindSchema, doc.Vouch.Schema}] {
+			needSchema[doc.Vouch.Schema] = struct{}{}
+		}
+	}
 
 	// Sorted: ValidateRelease reports the first failing schema.
 	for _, handle := range slices.Sorted(maps.Keys(needSchema)) {
