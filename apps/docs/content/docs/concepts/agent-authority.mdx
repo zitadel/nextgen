@@ -58,7 +58,7 @@ Zitadel's own operations that let someone in or lock someone out, such as making
 
 Every grant, decision, approval and revocation is an [event](/docs/guides/investigate-with-events) in the project.
 
-- A destination sends the events to your own systems as they happen, as signed webhooks or OpenTelemetry logs.
+- A [destination](/docs/guides/destinations-and-undo) sends the events to your own systems as they happen, as signed webhooks or OpenTelemetry logs.
 - From any event, the chain leads back to the person. It names the agent, the delegation, the person it acted for, the decision with its rule, and who approved.
 - Revoking the delegation ends the agent's access at once.
 - Undoing a [login config](/docs/guides/login-config) change ends what that change let in: the sessions, tokens and delegations issued under it.
@@ -67,4 +67,5 @@ Every grant, decision, approval and revocation is an [event](/docs/guides/invest
 
 - [Connect an AI agent](/docs/guides/connect-an-agent) to Zitadel's own MCP server, to set all of this up by asking.
 - [Access and memberships](/docs/concepts/access-and-memberships): who may manage a project.
+- [Send events to your systems and undo a change](/docs/guides/destinations-and-undo): destinations, the 2 a.m. trace from an act to the person who allowed it, and what undo ends.
 - [Personal access tokens](/docs/guides/personal-access-tokens), for an agent that works while nobody is at the keyboard.
