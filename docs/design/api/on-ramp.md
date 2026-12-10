@@ -234,8 +234,10 @@ gains the field).
 
 **What a vouched session may do.** It signs in. It does not count as a
 passkey or a second factor: an approval (agent-authority.md section 4) still
-needs a fresh passkey or SSO step-up, and a login config that requires MFA
-refuses a vouch-only session with the usual step-up.
+needs a fresh passkey or SSO step-up. A vouch stands for one credential:
+a flow definition that asks for a second one lands on that step instead of
+completing. Only sign-in and registration flows take a vouch; any other
+flow (reauthentication, recovery) answers `404` `flow.not_found`.
 
 **SDK.** The server SDKs that serve the sign-in proxy take a `vouch`
 callback and the credentials of a client in `vouch.clients`
@@ -258,7 +260,14 @@ only (the `Sec-Fetch-Site` rule of the handoff exchange): when the callback
 returns a user, it calls `vouchFlow` with the new flow's cookie and hands the
 browser the vouched answer. `null`, `404` `vouch.user_unknown` or `409`
 `vouch.email_taken` hand back the original `createFlow` answer, so the person
-signs in as usual.
+signs in as usual; so do `403` `vouch.user_inactive` and any other failure.
+The callback gets a copy of the browser's request without its body and
+returns `{ id, email?, emailVerified?, name? }` or `null`. All six server
+SDKs take it, through sdk-core. The Nuxt module cannot carry a function in
+runtime config, so a Nuxt app answers the `zitadel:vouch` Nitro hook
+(`answer.user = ...`) and sets the client with `NUXT_ZITADEL_CLIENT_ID` and
+`NUXT_ZITADEL_CLIENT_SECRET`; `createZitadelMiddleware` built by hand still
+takes the option.
 
 **Events.** `auth.check.succeeded` with `check_type: "Vouch"` and the
 vouching `client_id`, as the other check types are recorded; `user.created` with `source: "vouch"` when one was created;
