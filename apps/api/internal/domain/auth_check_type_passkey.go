@@ -18,12 +18,10 @@ func (a *AuthChallengePasskey) Payload() any {
 func SetAuthChallengePasskey(id string, lastChallengedAt, lastFailedAt time.Time, failureCount uint16) *AuthChallengePasskey {
 	return &AuthChallengePasskey{
 		PasskeyChallenge: new(PasskeyChallenge),
-		authChallenge: authChallenge{
-			ID:               id,
-			LastChallengedAt: lastChallengedAt,
-			LastFailedAt:     lastFailedAt,
-			FailureCount:     failureCount,
-		},
+		ID:               id,
+		LastChallengedAt: lastChallengedAt,
+		LastFailedAt:     lastFailedAt,
+		FailureCount:     failureCount,
 	}
 }
 
@@ -38,9 +36,7 @@ type AuthFactorPasskey struct {
 
 func SetAuthFactorPasskey(lastVerifiedAt time.Time) *AuthFactorPasskey {
 	return &AuthFactorPasskey{
-		authFactor: authFactor{
-			LastVerifiedAt: lastVerifiedAt,
-		},
+		LastVerifiedAt: lastVerifiedAt,
 	}
 }
 
@@ -72,12 +68,10 @@ func (a *AuthChallengePasskeyRegistration) Payload() any {
 func SetAuthChallengePasskeyRegistration(id string, lastChallengedAt, lastFailedAt time.Time, failureCount uint16) *AuthChallengePasskeyRegistration {
 	return &AuthChallengePasskeyRegistration{
 		PasskeyRegistrationChallenge: new(PasskeyRegistrationChallenge),
-		authChallenge: authChallenge{
-			ID:               id,
-			LastChallengedAt: lastChallengedAt,
-			LastFailedAt:     lastFailedAt,
-			FailureCount:     failureCount,
-		},
+		ID:                           id,
+		LastChallengedAt:             lastChallengedAt,
+		LastFailedAt:                 lastFailedAt,
+		FailureCount:                 failureCount,
 	}
 }
 
@@ -102,9 +96,7 @@ type AuthFactorPasskeyRegistration struct {
 
 func SetAuthFactorPasskeyRegistration(lastVerifiedAt time.Time) *AuthFactorPasskeyRegistration {
 	return &AuthFactorPasskeyRegistration{
-		authFactor: authFactor{
-			LastVerifiedAt: lastVerifiedAt,
-		},
+		LastVerifiedAt: lastVerifiedAt,
 	}
 }
 

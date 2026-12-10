@@ -15,6 +15,11 @@ import {
 import { writeRuntimeMetadata } from "@/lib/server/local";
 import { it } from "@tests/fixtures";
 
+/** Whether a record's server runs, for the tests about which record names the server: every one does. */
+async function running(): Promise<boolean> {
+  return true;
+}
+
 /** What `zitadel start` records beside the local admin: which server it started. */
 async function recordStartedServer(dir: string, serverUrl: string): Promise<void> {
   await writeRuntimeMetadata(dir, {
@@ -64,8 +69,8 @@ describe("local admin", () => {
     const app = join(cwd, "my-app");
     await mkdir(app);
 
-    expect(await findLocalAdminFor(app, "http://localhost:8081")).toEqual(admin);
-    expect(await findLocalAdminFor(app, "http://127.0.0.1:8081")).toEqual(admin);
+    expect(await findLocalAdminFor(app, "http://localhost:8081", running)).toEqual(admin);
+    expect(await findLocalAdminFor(app, "http://127.0.0.1:8081", running)).toEqual(admin);
   });
 
   it("gives a server no admin that another server's start created", async ({ dir: cwd }) => {
@@ -74,7 +79,7 @@ describe("local admin", () => {
     await ensureLocalAdmin(cwd);
     await recordStartedServer(cwd, "http://localhost:8081");
 
-    expect(await findLocalAdminFor(cwd, "http://localhost:9000")).toBeUndefined();
+    expect(await findLocalAdminFor(cwd, "http://localhost:9000", running)).toBeUndefined();
   });
 
   it("looks past another server's admin to the right one further up", async ({ dir: outer }) => {
@@ -85,7 +90,7 @@ describe("local admin", () => {
     await ensureLocalAdmin(inner);
     await recordStartedServer(inner, "http://localhost:9000");
 
-    expect(await findLocalAdminFor(inner, "http://localhost:8081")).toEqual(admin);
+    expect(await findLocalAdminFor(inner, "http://localhost:8081", running)).toEqual(admin);
   });
 
   it("creates the credential and its bootstrap user document", async ({ dir: cwd }) => {

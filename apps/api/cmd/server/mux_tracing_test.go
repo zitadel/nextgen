@@ -265,7 +265,7 @@ func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
 			// The request line names the route too, unless it is the
 			// catch-all, whose pattern is a subtree.
 			var lineRoute any
-			for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+			for raw := range bytes.SplitSeq(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
 				var line map[string]any
 				require.NoError(t, json.Unmarshal(raw, &line), "%q", raw)
 				if msg, _ := line["msg"].(string); strings.HasPrefix(msg, tt.method+" "+tt.path+" ") {
@@ -307,7 +307,7 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 			require.Len(t, spans, 1)
 			server := spans[0].SpanContext
 			var messages []string
-			for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+			for raw := range bytes.SplitSeq(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
 				var line map[string]any
 				require.NoError(t, json.Unmarshal(raw, &line), "%q", raw)
 				assert.Equal(t, server.TraceID().String(), line[slogotel.DefaultKeyTraceID], "%s", raw)

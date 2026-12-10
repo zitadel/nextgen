@@ -1,6 +1,6 @@
-import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
+import { File } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -51,13 +51,21 @@ async function detectSrcDir(cwd: string): Promise<string> {
   return "app";
 }
 
+/**
+ * Whether `path` is a folder.
+ *
+ * @param path - The path to look at.
+ * @returns Whether a folder is there.
+ */
 async function dirExists(path: string): Promise<boolean> {
-  return stat(path).then(
-    (s) => {
-      return s.isDirectory();
-    },
-    () => {
-      return false;
-    },
-  );
+  return File.of(path)
+    .stat()
+    .then(
+      (entry) => {
+        return entry?.isDirectory === true;
+      },
+      () => {
+        return false;
+      },
+    );
 }

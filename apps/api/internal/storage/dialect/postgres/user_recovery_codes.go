@@ -26,9 +26,7 @@ type userRecoveryCodesStatements struct{ statement }
 
 func newUserRecoveryCodesStatements(client queryExecutor) userRecoveryCodesStatements {
 	return userRecoveryCodesStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

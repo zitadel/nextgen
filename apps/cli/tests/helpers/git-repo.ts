@@ -233,7 +233,7 @@ class FakeGit extends Git {
   }
 
   /** Whether `path` is one of the existing ones. */
-  override exists(path: string): boolean {
+  override async exists(path: string): Promise<boolean> {
     return this.existing.includes(path);
   }
 }

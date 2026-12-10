@@ -7,6 +7,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -41,6 +42,11 @@ func (s opServer) Keys(ctx context.Context, _ *op.Request[struct{}]) (_ *op.Resp
 	if len(keys) == 0 {
 		return nil, noMetadata()
 	}
+	// A back-channel request derives no issuer, so the project that holds the
+	// keys is what names its request.api. Binding only after a non-empty set
+	// keeps a made-up project ID from writing an event for a project that
+	// does not exist.
+	audit.BindPublicRequest(ctx, projectID, "", "")
 	response := op.NewResponse(jose.JSONWebKeySet{Keys: keys})
 	response.Header.Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int(s.jwksMaxAge.Seconds())))
 	return response, nil

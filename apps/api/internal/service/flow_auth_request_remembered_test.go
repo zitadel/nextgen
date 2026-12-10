@@ -110,6 +110,34 @@ func TestFlowAuthRequests_AnswerRemembersTheConsent(t *testing.T) {
 	assert.WithinDuration(t, before.Add(domain.ConsentTTL), consent.ExpiresAt, time.Minute)
 }
 
+// The remembered answer is recorded, with the scopes it grants and those it
+// declines, so a person's consents to an app leave a trail.
+func TestFlowAuthRequests_AnswerRecordsTheConsent(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("https://client.example.test/callback")
+	shown := asks(t, webClient, request, nil)
+	w := answers(t, webClient, request, shown.Digest, "user.read", "offline_access")
+
+	require.Len(t, w.events, 1)
+	granted := w.events[0]
+	assert.Equal(t, domain.EventTypeAuthConsentGranted, granted.EventType)
+	assert.Equal(t, domain.EventCategoryAuth, granted.Category)
+	assert.Equal(t, "proj_1", granted.ProjectID)
+	assert.Equal(t, "client_1", granted.ClientID)
+	assert.Equal(t, "user_1", *granted.UserID)
+	assert.Equal(t, "sess_1", *granted.SessionID)
+	assert.JSONEq(t, `{"scopes":["offline_access","user.read"],"declined":["project.read","user.write"]}`, string(granted.Payload))
+}
+
+// An answer that is not remembered records no consent.
+func TestFlowAuthRequests_AnAnswerNotRememberedRecordsNoConsent(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("https://client.example.test/callback")
+	w := answers(t, webClient, request, "", "user.read")
+	assert.Nil(t, w.put)
+	assert.Empty(t, w.events)
+}
+
 // An answer changes the answers to the scopes the step offered, and keeps
 // the others.
 func TestFlowAuthRequests_AnswerKeepsWhatTheStepDidNotOffer(t *testing.T) {

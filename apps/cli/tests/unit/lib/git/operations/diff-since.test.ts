@@ -50,20 +50,16 @@ describe("DiffSince", () => {
     );
   });
 
-  it.each([
-    ["colour", { color: true }, "--color=always"],
-    ["no colour", { color: false }, "--no-color"],
-    ["nothing about colour", {}, "--no-color"],
-  ])("diffs with the right colour flag when asked for %s", async (_, options, flag) => {
+  it("diffs without colour, so a concealing sequence in a file cannot hide a line", async () => {
     const calls: string[][] = [];
 
-    await new DiffSince(SHA, ["."], options).run(gitDiffing("", calls));
+    await new DiffSince(SHA, ["."], {}).run(gitDiffing("", calls));
 
     expect(calls.find((args) => args[0] === "diff")).toEqual([
       "diff",
       "--no-ext-diff",
       "--relative",
-      flag,
+      "--no-color",
       SHA,
       "--",
       ":(literal).",
