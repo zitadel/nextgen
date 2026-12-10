@@ -908,9 +908,14 @@ func TestTeamService_AddMember(t *testing.T) {
 	userWithStatus := func(status domain.UserStatus) *domain.User {
 		return &domain.User{ProjectID: "proj_1", ID: "user_1", Metadata: domain.UserMetadata{Status: status}}
 	}
-	expectTeamAndUser := func(s *servicemocks.MockAllStatements) {
-		s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-		s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(domain.UserStatusActive), nil)
+	// expectTeamAndUser locks the team before the user, in the order a
+	// deactivation of the team that owns the user locks them.
+	expectTeamAndUser := func(s *servicemocks.MockAllStatements, status domain.UserStatus) {
+		gomock.InOrder(
+			s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil),
+			s.EXPECT().LockUser(gomock.Any(), "proj_1", "user_1").Return(nil),
+			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(status), nil),
+		)
 	}
 	membershipUpdated := []domain.EventType{domain.EventTypeTeamMembershipUpdated}
 
@@ -924,7 +929,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a new member is inserted active",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().CreateTeamMembership(gomock.Any(), testMembership(domain.MembershipStatusActive, time.Time{})).DoAndReturn(
 					func(_ context.Context, m *domain.TeamMembership) error {
@@ -938,7 +943,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "an active member is returned without an event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusActive, created), nil)
 			},
 			want: testMembership(domain.MembershipStatusActive, created),
@@ -946,7 +951,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a removed member is made active again and keeps created_at",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				reactivated := testMembership(domain.MembershipStatusActive, created)
 				reactivated.UpdatedAt = readded
 				gomock.InOrder(
@@ -965,7 +970,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a concurrent re-add that changed it first is read back without an event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				reactivated := testMembership(domain.MembershipStatusActive, created)
 				reactivated.UpdatedAt = readded
 				gomock.InOrder(
@@ -983,7 +988,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a user deleted between the read and the reactivation is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				gomock.InOrder(
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
 					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(false, nil),
@@ -995,30 +1000,31 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "an unknown or deactivated team is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrTeamNotFound(),
 		},
 		{
 			name: "an unknown user is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+				gomock.InOrder(
+					s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil),
+					s.EXPECT().LockUser(gomock.Any(), "proj_1", "user_1").Return(database.NewNoRowFoundError(nil)),
+				)
 			},
 			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name: "a user who is not active is refused",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ProjectID: "proj_1", ID: "team_1", Status: domain.TeamStatusActive}, nil)
-				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(userWithStatus(domain.UserStatusSuspended), nil)
+				expectTeamAndUser(s, domain.UserStatusSuspended)
 			},
 			wantErr: domain.ErrTeamUserNotActive(),
 		},
 		{
 			name: "a concurrent add that inserted first is read back without an event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				gomock.InOrder(
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil)),
 					s.EXPECT().CreateTeamMembership(gomock.Any(), gomock.Any()).Return(database.NewUniqueError("team_memberships", "", nil)),
@@ -1030,7 +1036,7 @@ func TestTeamService_AddMember(t *testing.T) {
 		{
 			name: "a storage failure is internal",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectTeamAndUser(s)
+				expectTeamAndUser(s, domain.UserStatusActive)
 				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),

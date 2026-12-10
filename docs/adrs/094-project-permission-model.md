@@ -510,9 +510,9 @@ anyone an admin of a customer's project.
   configuration's answer, the root of trust, not whether an operator's grant
   is live: an operator who is listed but not yet seeded, or whose account
   was deleted, does not make the admins stand in (second review of step 4).
-  A server the configuration never told counts one as named. One write
-  takes no stand-in: deactivating a team that owns accounts' lifecycles
-  (below).
+  A server the configuration never told counts one as named. Two writes
+  take no stand-in: deactivating a team that owns accounts' lifecycles, and
+  creating an account such a team owns (below).
 - `deactivateTeam` takes a person's credential once this rule lands, under
   the same check, since deactivating an owning team ends its owners' access.
 - **A recovery is for a team that became ownerless without anyone's write.**
@@ -527,17 +527,26 @@ anyone an admin of a customer's project.
   - On the platform project, deactivating a team that owns the lifecycle of
     an active account is an operator's alone: it deactivates customer
     accounts, a lockout the cover check would have to judge account by
-    account. No production code sets a lifecycle owner yet.
+    account. Creating an account a team owns is an operator's there too,
+    for the same reason: it makes the team one only an operator deactivates.
+    Amended on 2026-12-09: `POST /users` sets a lifecycle owner with
+    `lifecycle_owner_team_id` (ADR 024), the first code that does. On any
+    other project the team is that project's to manage, and whoever may
+    create a user there may create one a team owns.
   - **Open:** when lifecycle owners ship on the platform project, whether
     admins may deactivate such a team under a cover check of each account it
     deactivates, and at what bound.
   - **Conditions for shipping lifecycle owners.** The review of step 4's
-    pull request found these; none is reachable while nothing sets a
-    lifecycle owner, so none is built:
-    - Where no operator is named, nobody deactivates such a team: its
-      admins do not stand in, unlike every other operator's write here.
-      That is meant, as the stricter answer, until the open question is
-      decided.
+    pull request found these while nothing set a lifecycle owner. Since
+    `lifecycle_owner_team_id` they are reachable and still open: the two
+    about the cascade on any project but the platform project, by whoever
+    may create a user there, and the last on the platform project once an
+    operator has created an owned user.
+    - Where no operator is named, nobody deactivates such a team on the
+      platform project, and nobody creates an account it owns: its admins do
+      not stand in, unlike every other operator's write here. That is meant,
+      as the stricter answer, until the open question is decided. Both
+      refusals say to list an operator in `platform.operators`.
     - `owningTeamsOfLifecycleUsers` runs on every team deactivation and
       reads a page per 100 lifecycle users, a statement per such user and
       one per team found, in one transaction. It needs a bound or one
