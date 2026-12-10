@@ -46,10 +46,11 @@ Other skills of this server:
 - **Letting someone in or locking someone out waits for a person.** Signed
   in through a client (an OAuth token), creating a grant, invitation, team
   membership, personal access token, destination or client secret, deleting
-  a grant or destination, setting a password or passkey, revoking a
-  delegation, setting a team's connection or trusted issuer, and changing the
-  platform project's origins answer `403 auth.approval_required` with an
-  `approval_url`. Give the user that link (a client that opens links shows
+  a grant or destination, setting a password or passkey, importing users,
+  revoking a delegation, setting a team's connection or trusted issuer, and
+  changing the platform project's origins answer `403
+  auth.approval_required` with an `approval_url`. Give the user that link (a
+  client that opens links shows
   it to them itself); they, signed in afresh, or an admin of the project
   approve it. Then send the **same call with the same arguments** again: it
   goes through once, and a changed argument asks anew. The approval lasts

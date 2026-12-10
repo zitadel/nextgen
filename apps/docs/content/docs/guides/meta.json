@@ -16,6 +16,7 @@
     "connect-website-backend",
     "test-your-app",
     "---Users and access---",
+    "existing-users",
     "manage-project-access",
     "personal-access-tokens",
     "team-sso",

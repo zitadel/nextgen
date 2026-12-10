@@ -61,7 +61,7 @@ stages:
         args:
           user_id: ${vouched_user_id}
           event_type: [auth.check.succeeded]
-          fields: [event_type, payload.method]
-        path: ["events.*.payload.method", "items.*.payload.method"]
+          fields: [event_type, payload.check_type, payload.client_id]
+        path: ["events.*.payload.check_type", "items.*.payload.check_type"]
         op: includes
-        value: vouch
+        value: Vouch

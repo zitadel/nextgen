@@ -85,7 +85,12 @@ type UserCreatedPayload struct {
 	// LifecycleOwnerTeamID is the team the user was created under the
 	// lifecycle of (ADR 024), absent for a self-owned user.
 	LifecycleOwnerTeamID string `json:"lifecycle_owner_team_id,omitempty"`
+	// Source is EventSourceImport when importUsers created the user.
+	Source string `json:"source,omitempty"`
 }
+
+// EventSourceImport marks the events importUsers writes.
+const EventSourceImport = "import"
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.
 // SchemaID is set only when the update moved the user to another schema.
@@ -93,6 +98,8 @@ type UserUpdatedPayload struct {
 	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
+	// Source is EventSourceImport when importUsers updated the user.
+	Source string `json:"source,omitempty"`
 }
 
 type UserCreateFailedPayload struct {
@@ -556,6 +563,9 @@ type InvitationCancelledPayload struct {
 type AuthFactorPayload struct {
 	UserID   string `json:"user_id"`
 	FactorID string `json:"factor_id,omitempty"`
+	// Source is EventSourceImport when importUsers set the password from an
+	// encoded hash; the hash is never part of an event.
+	Source string `json:"source,omitempty"`
 }
 
 // IDPConnectionPayload is shared by idp.created (snapshot) and idp.updated
@@ -578,8 +588,11 @@ type IDPConnectionPayload struct {
 // connection and user ids are secondary ids. The provider's subject is never
 // included: it identifies the person at the provider.
 type IDPIdentityLinkCreatedPayload struct {
-	ConnectionID string `json:"connection_id"`
-	UserID       string `json:"user_id"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	// Source is the link's source, "app:<application slug>", for an
+	// application's link; empty for a provider's.
+	Source string `json:"source,omitempty"`
+	UserID string `json:"user_id"`
 }
 
 // IDPConnectionPayloadSnapshot is the allowlisted create snapshot for idp.created.

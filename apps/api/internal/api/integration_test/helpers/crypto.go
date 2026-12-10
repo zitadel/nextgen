@@ -119,7 +119,13 @@ func (h *Harness) EnsureHasherFactory(t testing.TB) *crypto.HasherFactory {
 
 func createNewHasherFactory(t testing.TB) *crypto.HasherFactory {
 	cfg := crypto.HashConfig{
-		Verifiers: []crypto.HashName{crypto.HashNameBcrypt, crypto.HashNameArgon2},
+		// Every format an import may bring (docs/design/api/on-ramp.md §3).
+		Verifiers: []crypto.HashName{
+			crypto.HashNameBcrypt, crypto.HashNameArgon2, crypto.HashNameScrypt,
+			crypto.HashNamePBKDF2, crypto.HashNameSha2, crypto.HashNameMd5,
+			crypto.HashNameMd5Salted, crypto.HashNamePHPass, crypto.HashNameDrupal7,
+			crypto.HashNameFirebaseScrypt,
+		},
 		Hasher: crypto.HasherConfig{
 			Algorithm: crypto.HashNameBcrypt,
 			Params: map[string]any{
@@ -135,6 +141,12 @@ func createNewHasherFactory(t testing.TB) *crypto.HasherFactory {
 				MinTime: 1, MaxTime: 8,
 				MinMemory: 8 * 1024, MaxMemory: 128 * 1024,
 				MinThreads: 1, MaxThreads: 8,
+			},
+			Scrypt: crypto.ScryptLimitsConfig{MinLN: 12, MaxLN: 16, MinR: 8, MaxR: 8, MinP: 1, MaxP: 2},
+			PBKDF2: crypto.PBKDF2LimitsConfig{MinRounds: 100_000, MaxRounds: 1_000_000},
+			Sha2: crypto.Sha2LimitsConfig{
+				MinSha256Rounds: 5_000, MaxSha256Rounds: 100_000,
+				MinSha512Rounds: 5_000, MaxSha512Rounds: 100_000,
 			},
 		},
 	}

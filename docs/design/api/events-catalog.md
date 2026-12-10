@@ -235,9 +235,9 @@ tracked below.
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
-| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only) |
+| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only), `source: "import"` (made by `importUsers`) |
 | Unique violation on create | `user.create.failed` | `entity` | `user` | `key_name` |
-| `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `schema_id` (only when the patch moved the user to another schema), `attribute_keys[]`, `attributes` (`x-audit` values only) |
+| `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `schema_id` (only when the patch moved the user to another schema), `attribute_keys[]`, `attributes` (`x-audit` values only), `source: "import"` (made by `importUsers`) |
 | `DeleteUserByID` | `user.deleted` | `entity` | `user` | _(empty)_ |
 | `DeactivateTeam` deactivated a user whose lifecycle the team owns (one event per user it deactivated) | `user.deactivated` | `entity` | `user` | `reason` (`team_deactivated`) |
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
@@ -301,7 +301,7 @@ tracked below.
 | ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated), and `rotateApplicationClientSecret` (one client) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest), `previous_secrets_end_at` |
-| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
+| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX; or `importUsers` links an imported user) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id` for an identity provider, or `source` (`app:<slug>`) for an application's own user ID; `user_id` (secondary; never the subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
@@ -317,7 +317,7 @@ tracked below.
 | InvitationService cancel of a pending invitation, and the original a replace deletes | `invitation.cancelled` | `admin` | `invitation` | `journey_id`, `reason` (`cancelled` or `replaced`), `replaced_by_invitation_id` |
 | InvitationService accept, sharing its `request_id` with the grant service's `authz.granted` and `authz.revoked` when it writes any (none when the user already holds an identical active grant) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
-| Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
+| Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id`, `source: "import"` (a hash `importUsers` brought in; never the hash) |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | DecisionService `requestDecision` (`POST /decisions`), in the transaction of the decision row; `correlation_id` = decision id, `delegation_id` and `grantor` from the token | `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked` | `authz` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`; `reason` on denied (`rule`, `no_rule`, `scope`, `delegation`); `approval_id`, `required` on asked |
 | ApprovalService approve or decline (`entity_id` = approval id) | `authz.approval.answered` | `authz` | `approval` | `decision_id`, `answer`, `approver_id`, `method` |
