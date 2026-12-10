@@ -115,6 +115,11 @@ export async function signUp(shop: RunningShop, email: string, password: string)
   const { page } = shop;
   await page.goto(`${shop.url}/signin`);
   await page.waitForURL(/\/login\?/);
+  // The widget renders after the page loads: wait for its first field before looking for the sign-up link.
+  await page
+    .getByLabel(/e-?mail/i)
+    .first()
+    .waitFor({ timeout: 30_000 });
   const signUpLink = page
     .getByRole("link", { name: /sign up|register|create/i })
     .or(page.getByRole("button", { name: /sign up|register|create/i }));
@@ -139,7 +144,11 @@ export async function signUp(shop: RunningShop, email: string, password: string)
     .getByRole("button", { name: /continue|next|sign up|register|create/i })
     .first()
     .click();
-  for (const field of await page.getByLabel(/password/i).all()) {
+  // The password step renders once the first one is sent.
+  // Only the inputs: the eye button that shows the password is labelled "password" too.
+  const passwords = page.locator("input").and(page.getByLabel(/password/i));
+  await passwords.first().waitFor({ timeout: 30_000 });
+  for (const field of await passwords.all()) {
     await field.fill(password);
   }
   await page
@@ -216,14 +225,17 @@ export async function signInThroughZitadel(
   return landed ? signedIn(page) : undefined;
 }
 
-/** Press "Ask support for a refund" on an order and read what the support agent answered. */
+/** Press "Ask support for a refund" on the user's nth order (from 1) and read what the support agent answered. */
 export async function askSupport(
   shop: RunningShop,
-  orderId: string,
+  position: number,
 ): Promise<{ status: string; text: string }> {
   const { page } = shop;
   await page.goto(`${shop.url}/orders`);
-  await page.getByTestId(`refund-${orderId}`).click();
+  // Order ids are unique per user (`ord_8812_2`); the story knows its orders by their place on the page.
+  const button = page.locator('[data-testid^="refund-ord_"]').nth(position - 1);
+  const orderId = ((await button.getAttribute("data-testid")) ?? "").slice("refund-".length);
+  await button.click();
   const note = page.getByTestId(`note-${orderId}`);
   await note.waitFor({ timeout: 60_000 });
   return {

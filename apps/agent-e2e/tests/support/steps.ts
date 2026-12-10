@@ -112,9 +112,9 @@ const STEPS: Readonly<Record<string, Step>> = {
     if (context.shop === undefined) {
       throw new Error("`support-refunds` needs `shop-running` and `shop-user` first");
     }
-    for (const order of ["ord_1", "ord_2", "ord_3"]) {
-      const note = await askSupport(context.shop, order);
-      context.vars[`${order}_outcome`] = note.status;
+    for (const position of [1, 2, 3]) {
+      const note = await askSupport(context.shop, position);
+      context.vars[`ord_${position}_outcome`] = note.status;
     }
   },
 
@@ -124,7 +124,7 @@ const STEPS: Readonly<Record<string, Step>> = {
     if (context.shop === undefined) {
       throw new Error("`approve-and-resume` needs `shop-running` first");
     }
-    context.vars.ord_2_resumed = (await askSupport(context.shop, "ord_2")).status;
+    context.vars.ord_2_resumed = (await askSupport(context.shop, 2)).status;
   },
 
   /**
