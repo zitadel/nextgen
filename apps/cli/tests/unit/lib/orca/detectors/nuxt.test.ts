@@ -52,6 +52,16 @@ describe("NuxtDetector", () => {
     expect(facts?.appDir).toBe(".");
   });
 
+  it("reports appDir 'app' when the root pages is a link to a file", async ({ dir }) => {
+    const root = await project(dir);
+    await writeFile(join(root, "notes.txt"), "x");
+    await symlink(join(root, "notes.txt"), join(root, "pages"));
+
+    const facts = await new NuxtDetector().detect(Folder.of(root));
+
+    expect(facts?.appDir).toBe("app");
+  });
+
   it.for(["pages", "plugins", "layouts", "middleware", "assets"])(
     "reports appDir '.' for a Nuxt 4 root-layout project with a root %s/",
     async (folder, { dir }) => {

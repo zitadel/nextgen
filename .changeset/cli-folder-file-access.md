@@ -2,4 +2,4 @@
 "@zitadel/cli": patch
 ---
 
-The local server's start lock is now written with a private file mode, so only you can read it.
+The CLI now saves every file in one step, so an interrupted run never leaves a file half written.

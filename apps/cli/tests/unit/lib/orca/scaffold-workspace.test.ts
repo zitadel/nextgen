@@ -130,7 +130,10 @@ describe("ScaffoldWorkspace", () => {
       await rejectionOf(() => {
         return workspace?.moveInto();
       }),
-    ).toMatchObject({ code: "E_NOT_FOUND" });
+    ).toMatchObject({
+      code: "E_NOT_FOUND",
+      message: `The scaffold removed the folder it ran in: ${workspace?.work.rootDir}`,
+    });
   });
 
   it.skipIf(process.platform === "win32")("keeps the backup to its owner", async ({ dir }) => {

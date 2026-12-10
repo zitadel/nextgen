@@ -43,6 +43,15 @@ describe("NextDetector", () => {
     expect((await detector.detect(Folder.of(dir)))?.appDir).toBe("app");
   });
 
+  it("passes over a top-level app that is a link to a file", async ({ dir }) => {
+    await writeNextPackageJson(dir);
+    await writeFile(join(dir, "notes.txt"), "x");
+    await symlink(join(dir, "notes.txt"), join(dir, "app"));
+    await mkdir(join(dir, "src", "app"), { recursive: true });
+
+    expect((await detector.detect(Folder.of(dir)))?.appDir).toBe("src/app");
+  });
+
   it("detects a top-level app/ project with default port and issuer", async ({ dir }) => {
     await writeNextPackageJson(dir);
     await mkdir(join(dir, "app"));

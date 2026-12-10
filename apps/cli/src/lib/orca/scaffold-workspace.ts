@@ -88,7 +88,7 @@ export class ScaffoldWorkspace {
     if (made === undefined) {
       throw new ZitadelError(
         "E_NOT_FOUND",
-        `The scaffold removed the folder it ran in: ${this.work}`,
+        `The scaffold removed the folder it ran in: ${this.work.rootDir}`,
       );
     }
     await this.parent.mkdir(this.backup, { private: true });
