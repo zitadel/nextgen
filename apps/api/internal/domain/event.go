@@ -112,6 +112,9 @@ const (
 	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
 	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
 
+	// A client was given a user's authority: an identity assertion was
+	// exchanged for a token.
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
 	// A delegation ended before it expired.
 	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 

@@ -510,6 +510,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, for an issuer a team trusts only, within the bounds of those
+	// documents.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -732,7 +742,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// An identity assertion (ID-JAG) of a team's trusted issuer
+				// gets a token for the MCP endpoint alone, with read scopes.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.AssertionScopes,
 			},
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued

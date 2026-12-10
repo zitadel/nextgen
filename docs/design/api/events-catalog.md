@@ -169,7 +169,8 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
-- A delegation of a user's authority: `authz.delegation.revoked`.
+- A delegation of a user's authority: `authz.delegation.created`,
+  `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -237,6 +238,7 @@ tracked below.
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
 | `setTeamTrustedIssuer`: a team's trusted issuer of identity assertions was set, replaced, turned on or off | `team.trusted_issuer.updated` | `admin` | `team` | `issuer`, `enabled`, `previous_issuer` (absent on the first) |
+| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of a team's trusted issuer | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `team_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
 | `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `team_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
 | `setTeamTrustedIssuer` turning off or replacing an issuer (one event per delegation of the team not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `issuer_disabled` |
 | `deactivateTeam` (one event per delegation of the team not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `team_deactivated` |

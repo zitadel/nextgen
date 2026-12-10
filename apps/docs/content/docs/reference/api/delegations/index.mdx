@@ -7,8 +7,11 @@ A delegation is one client's authority to act for one user of a project. Each
 token issued under it names it in `delegation_id`, and it ends when it expires
 or is revoked. Type `id_jag` comes from an identity assertion of an issuer a
 team trusts: see the team's trusted issuer under
-[Teams](/docs/reference/api/teams). This server does not answer the JWT bearer
-grant that creates them yet.
+[Teams](/docs/reference/api/teams). The platform's token endpoint creates one
+when it trades an assertion for a read-only token for Zitadel's MCP endpoint
+([Let your team use Zitadel from Claude](/docs/guides/claude-for-your-team)).
+The token stands only while its delegation, its user and the user's
+membership of the trusting team do.
 
 A delegation is revoked by `revokeDelegation` (reason `admin_revoked`), when
 its team turns the issuer off or replaces it (`issuer_disabled`), when the team
