@@ -382,8 +382,10 @@ while it tests a flow.
 `email_verified` that `vouchFlow` and `importUsers` accept is stored there
 too.
 
-Events: `email.sent` and `email.failed` (provider, template, recipient's user
-id; never the code or the address).
+Events: `email_settings.created` when a login config sets how the project
+sends mail (provider and variable references, never a secret), and
+`email.sent` and `email.failed` (provider, template, recipient's user id;
+never the code or the address).
 
 ## 5. Customer authorization models
 
