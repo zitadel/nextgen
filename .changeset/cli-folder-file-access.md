@@ -2,4 +2,4 @@
 "@zitadel/cli": patch
 ---
 
-The CLI now saves your app's files in one step, so an interrupted run does not leave one half written.
+An interrupted CLI run no longer leaves an app file half written. The CLI now stops on a read-only file instead of replacing it.
