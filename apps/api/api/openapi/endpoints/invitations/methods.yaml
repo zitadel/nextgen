@@ -1,6 +1,5 @@
 post:
   operationId: createInvitation
-  x-zitadel-cli: invitation create
   x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
@@ -121,7 +120,6 @@ post:
 
 get:
   operationId: listInvitations
-  x-zitadel-cli: invitation list
   summary: List invitations
   description: |
     Lists a project's invitations, newest first, in any status, paginated with

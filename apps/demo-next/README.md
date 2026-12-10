@@ -59,13 +59,13 @@ full flow engine.
 From the repo root:
 
 ```bash
-pnpm run cli -- start
+pnpm run server
 ```
 
-This builds the embedded console and login UIs, then starts the Go server on
-`http://localhost:8080` with SQLite at
-`.zitadel/local/nextgen-data/zitadel.db`. The server is ready when you see
-`Local Zitadel server is ready.`
+This builds the embedded console, then starts the Go server on
+`http://localhost:8080` with SQLite under
+`dist/server/dev/<branch>/nextgen-data/` (see
+[CONTRIBUTING.md](../../CONTRIBUTING.md#starting-the-server-from-source)).
 
 #### 2. Create a project
 

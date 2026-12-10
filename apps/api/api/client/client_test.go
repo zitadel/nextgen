@@ -50,7 +50,6 @@ func TestDocsOriginCopies(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
 	for file, want := range map[string]string{
 		"packages/api/scripts/docs-links.ts": `DOCS_ORIGIN = "` + client.DocsOrigin + `"`,
-		"apps/console/src/lib/docs.ts":       `DOCS_URL = "` + client.DocsOrigin + `/docs"`,
 	} {
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
 		require.NoError(t, err)

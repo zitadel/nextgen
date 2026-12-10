@@ -142,8 +142,8 @@ properties:
     type: array
     description: |
       Slugs of the identity providers (external sign-ins such as Google) this
-      step offers, in display order. Each names the `slug` of a connection
-      document under `.zitadel/idps/`; the document carries the display name
+      step offers, in display order. Each names the `slug` of an identity
+      provider in the login config's `idps`; the connection carries the display name
       and template, so a rename there reaches every step without editing the
       flow. The rendered step the client receives carries the resolved
       `{id, name, template}` objects instead. A step offers at most 20
@@ -213,9 +213,9 @@ properties:
 
       Each action needs its transition, and a step that offers
       `sso_providers` needs `sso_authenticated`; the server requires no
-      other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-      `user_already_exists` on a step that offers a provider that creates
-      users, since a provider's sign-in can raise both. An outcome the step
+      other outcome. Give a step that offers a provider that creates users
+      `sso_user_not_found` and `user_already_exists` as well, since a
+      provider's sign-in can raise both. An outcome the step
       has no transition for leaves the user on the step with that outcome's
       error (for example `error.user_not_found`), so a flow that leaves out
       `user_not_found` signs in only users that already exist.

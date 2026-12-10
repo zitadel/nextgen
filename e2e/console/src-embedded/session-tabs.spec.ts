@@ -114,5 +114,5 @@ test("a write after someone else signed in in another tab reloads instead of wri
   expect(writes.map((response) => response.status())).toEqual([403]);
   expect(await sameDocument()).toBe(false);
   // The new document starts as the colleague.
-  await expect(page.getByText(colleague.email, { exact: true })).toBeVisible();
+  await expect(page.getByText(colleague.email, { exact: true }).first()).toBeVisible();
 });

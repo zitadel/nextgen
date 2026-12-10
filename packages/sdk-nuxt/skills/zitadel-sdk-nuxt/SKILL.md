@@ -3,8 +3,7 @@ name: zitadel-sdk-nuxt
 description: >-
   Integrate Zitadel authentication into an existing or custom Nuxt app with
   @zitadel/sdk-nuxt. Use when the user wants login, logout, session handling,
-  or protected routes in a Nuxt 4 app and is wiring the SDK by hand rather than
-  letting the CLI scaffold a fresh project — registering the Nuxt module,
+  or protected routes in a Nuxt 4 app — registering the Nuxt module,
   reading auth state, or rendering the `<zitadel-login>` / `<zitadel-logout>`
   components.
 ---
@@ -18,11 +17,10 @@ into SSR and hydrates it on the client, and gates protected routes.
 
 ## When to use
 
-The `zitadel` CLI (`npx @zitadel/cli@latest setup --framework nuxt`) scaffolds the module,
-plugin, login page, and `.env.local` into a fresh or detected Nuxt project —
-prefer it for greenfield work. Reach for **this skill** when you are adding auth
-to an **existing or custom** Nuxt app by hand, adjusting a scaffolded wiring, or
-wiring the middleware without the module.
+Use this skill to add auth to a Nuxt app: registering the module, or wiring
+the middleware without it. The project, the origins it allows and how its users sign in come from the
+Zitadel MCP server (start with its `zitadel-project` skill); this skill covers
+the app side only.
 
 ## Install
 

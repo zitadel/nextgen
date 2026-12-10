@@ -3,9 +3,9 @@ post:
   operationId: deploymentCreated
   summary: deployment.created
   description: |
-    A release was deployed, or a deployment rolled back. One event per
-    deployment, however many targets it has. A deployment makes a release
-    live on a set of origins.
+    A login config version went live on the project's origins:
+    `applyLoginConfig` applied it, or `undoLoginConfig` went back to it. One
+    event per change.
 
     The body is the event as `GET /events` returns it.
   tags:

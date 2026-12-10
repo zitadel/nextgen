@@ -1,6 +1,5 @@
 post:
   operationId: removeProjectOrigin
-  x-zitadel-cli: origin rm
   x-zitadel-destructive: true
   summary: Remove an origin pattern
   description: |

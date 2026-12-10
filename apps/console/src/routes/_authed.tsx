@@ -2,6 +2,7 @@ import { Link, Outlet, createFileRoute, redirect, useRouter } from "@tanstack/re
 
 import { fetchSession, signOut } from "@/auth/session";
 import { Button } from "@/components/ui/button";
+import type {} from "@/nav";
 import { clearInvitationToken } from "@/features/invitations/token";
 import { routerRelativeHref } from "@/lib/base-path";
 

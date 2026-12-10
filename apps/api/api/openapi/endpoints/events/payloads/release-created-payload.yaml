@@ -3,8 +3,8 @@ type: object
 description: |
   Payload for `release.created`. The release ID is the event's `entity_id`.
   The payload repeats the pinned set, the revisions the
-  [release](/docs/concepts/repo-config) freezes, so the event stream shows
-  what a release contained without reading the release itself.
+  [login config version](/docs/guides/login-config) freezes, so the event
+  stream shows what a version contained without reading it.
 properties:
   content_hash:
     type: string

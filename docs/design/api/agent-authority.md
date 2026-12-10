@@ -112,10 +112,25 @@ Rules the server enforces:
 grant type gets a token for one API (`resource` required) with
 `sub = client_id`, no `act`, and the API's scopes it asks for. It is the
 agent acting as itself. Its `iss` is the issuer the request derives when it
-came through an admitted origin; otherwise, the usual case at the back
-channel, it is the project's back-channel issuer
+came through an admitted origin; otherwise, when a backend calls the server
+directly, it is the project's back-channel issuer
 `<public base>/oauth/<project_id>`, the base the `jwks_uri` of every one of
 the project's issuers sits under. That issuer serves no metadata of its own.
+
+**Endpoints.** A customer project's issuer on an admitted origin names
+every endpoint a client calls under the issuer itself, served through the
+app proxy: `authorization_endpoint`, `token_endpoint`,
+`revocation_endpoint`, `userinfo_endpoint` and `end_session_endpoint` are
+all `<issuer>/<path>`. Clients such as Claude refuse a token endpoint on
+another domain than the issuer (`token_endpoint_cross_domain`), and a
+token request that goes through the issuer's origin derives that issuer,
+which an ID-JAG's `aud` must then equal. Only `jwks_uri` stays on the back
+channel, `<public base>/oauth/<project_id>/jwks`: no client calls it during
+a grant, and verifiers read the back-channel issuer off it (section 8). The
+server keeps answering the same paths on the back channel for backends that
+call it directly, and a token issued there carries the back-channel issuer.
+The platform project's issuer is on the server's own origin, so nothing
+changes for it.
 
 **Token exchange** (RFC 8693) at the token endpoint, for a confidential
 client with the grant type

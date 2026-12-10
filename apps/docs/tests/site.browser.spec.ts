@@ -21,9 +21,9 @@ test("a page renders, navigates client-side and logs no errors", async ({ page }
   await expect(page.getByRole("heading", { level: 1, name: "Quickstart" })).toBeVisible();
 
   // The sidebar is the page tree; following it is a client-side navigation.
-  await page.getByRole("link", { name: "Agent setup" }).first().click();
-  await expect(page).toHaveURL(/\/docs\/get-started\/agents$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Agent setup" })).toBeVisible();
+  await page.getByRole("link", { name: "Run Zitadel yourself" }).first().click();
+  await expect(page).toHaveURL(/\/docs\/get-started\/self-host$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Run Zitadel yourself" })).toBeVisible();
 
   expect(errors).toEqual([]);
   expect(violations, "policy violations").toEqual([]);
@@ -221,8 +221,8 @@ test("an unsent rating stays on its page when the reader moves on", async ({ pag
   await page.getByRole("textbox", { name: "Your feedback" }).fill("Meant for the quickstart.");
 
   // A sidebar link is a client-side navigation: the card must start over.
-  await page.getByRole("link", { name: "Agent setup" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Agent setup" })).toBeVisible();
+  await page.getByRole("link", { name: "Run Zitadel yourself" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Run Zitadel yourself" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Very helpful", exact: true })).toHaveAttribute(
     "aria-pressed",
     "false",

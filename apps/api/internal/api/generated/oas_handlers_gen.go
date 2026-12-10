@@ -3337,8 +3337,8 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 // credential here: a secret names no person whose team could own the project.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
-// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
-// from `.zitadel/`.
+// project starts with a default user schema and flow. Set it to `false` to start empty and set the
+// project's own with `applyLoginConfig` (`PUT /login_config`).
 //
 // POST /projects
 func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3533,8 +3533,8 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 // mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
 // signs in and completes the claim in the browser; see `completeProjectClaim`
 // (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
-// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`, as `zitadel claim`
-// does. The response's `expires_at` carries the exact expiry.
+// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
+// response's `expires_at` carries the exact expiry.
 //
 // Authenticate with the project secret that `createProject` (`POST /projects`) returns as
 // `project_secret`.
@@ -4407,10 +4407,10 @@ func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped b
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
-// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
-// another user already holds is refused with `409`; send a different value.
+// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as `listSchemas`
+// (`GET /schemas`) lists it. With `team_id`, the user also becomes an active member of that team. A
+// value the schema marks unique that another user already holds is refused with `409`; send a
+// different value.
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
@@ -6825,8 +6825,8 @@ func (s *Server) handleExchangeHandoffRequest(args [0]string, argsEscaped bool, 
 // handleGetApplicationRequest handles getApplication operation.
 //
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
-// each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
-// (`POST /applications`) shows one once, when it creates the client.
+// each client's `client_id` in `definition`. It never returns a client secret: a confidential client's
+// secret is a secret variable the login config names.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -7636,8 +7636,8 @@ func (s *Server) handleGetAuthAttemptRequest(args [1]string, argsEscaped bool, w
 
 // handleGetBrandingRequest handles getBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns one branding revision, including its stored configuration. Pass the `id` that `listBranding`
+// (`GET /branding`) returns.
 //
 // GET /branding/{branding_id}
 func (s *Server) handleGetBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8655,8 +8655,8 @@ func (s *Server) handleGetEventRequest(args [1]string, argsEscaped bool, w http.
 
 // handleGetFlowDefinitionRequest handles getFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// Returns one flow definition revision. Pass the `id` that `listFlowDefinitions`
+// (`GET /flow_definitions`) returns.
 //
 // GET /flow_definitions/{flow_definition_id}
 func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11246,11 +11246,10 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 // handleGetOAuthSettingsRequest handles getOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// OAuth settings that `getLoginConfig` (`GET /login_config`) returns.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// The login config is the only writer of OAuth settings: set `oauth` with `applyLoginConfig`
+// (`PUT /login_config`).
 //
 // GET /oauth_settings/{oauth_settings_id}
 func (s *Server) handleGetOAuthSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11458,7 +11457,7 @@ func (s *Server) handleGetOAuthSettingsRequest(args [1]string, argsEscaped bool,
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
 // A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+// `listPolicies` (`GET /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -11672,8 +11671,7 @@ func (s *Server) handleGetPolicyRequest(args [1]string, argsEscaped bool, w http
 //
 // Returns one revision of a policy, the newest or an older one.
 //
-// Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions`
-// (`GET /policies/{policy_id}/revisions`) returns.
+// Pass the `revision_id` that `listPolicyRevisions` (`GET /policies/{policy_id}/revisions`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
@@ -12096,10 +12094,9 @@ func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w htt
 // Returns the status of a claim challenge, `pending` or `completed`, while a browser completes the
 // claim.
 //
-// A [claim attaches a project to a team]. `zitadel claim` polls this operation after
-// `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project
-// is claimed, the response is `completed` with the owning team, the claim timestamp and the dashboard
-// URL.
+// A [claim attaches a project to a team]. A client polls this operation after `createProjectClaim`
+// (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project is claimed, the
+// response is `completed` with the owning team, the claim timestamp and the dashboard URL.
 //
 // The claim itself, not the polled challenge, decides the status. A project claimed through another
 // concurrent challenge also reports `completed`. A completed claim keeps reporting `completed` past
@@ -17674,7 +17671,7 @@ func (s *Server) handleListPoliciesRequest(args [0]string, argsEscaped bool, w h
 // is no `sorting`.
 //
 // Each publish of a policy adds a revision. Pass the policy `id` that `listPolicies` (`GET /policies`)
-// or `publishPolicy` (`POST /policies`) returns.
+// returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -19453,14 +19450,11 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 // Returns the applications of a project, paginated with a cursor. Each application appears once, at
 // its newest revision, with each client's `client_id` in `definition`.
 //
-// The list holds both the applications a release declares and the ones registered through
-// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
-// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
-// is registered: to change it, call `publishApplication`.
+// An entry with `declared: true` comes from the login config: to change it, set it with
+// `applyLoginConfig` (`PUT /login_config`).
 //
-// It never returns a client secret. A registered client's secret is only in the response of the
-// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
-// reference from its file, which names the variable holding the secret.
+// It never returns a client secret. A declared client's `secret` is the `${{ NAME }}` reference the
+// login config holds, which names the secret variable holding the secret.
 //
 // POST /applications/query
 func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -25794,8 +25788,8 @@ func (s *Server) handleUpdateTeamRequest(args [1]string, argsEscaped bool, w htt
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `id` of a registered schema, as `listSchemas`
+// (`GET /schemas`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no

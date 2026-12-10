@@ -1,8 +1,8 @@
 type: object
 description: |
   A stored branding revision. `branding` echoes the canonical stored
-  configuration, so a client such as the CLI can reconcile local files with
-  the server's stored state.
+  configuration, so a client can compare what it applied with the server's
+  stored state.
 required:
   - id
   - created_at

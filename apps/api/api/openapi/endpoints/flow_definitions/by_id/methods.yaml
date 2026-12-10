@@ -1,10 +1,9 @@
 get:
   operationId: getFlowDefinition
-  x-zitadel-cli: flow-definition get
   summary: Get a flow definition by ID
   description: |
     Returns one flow definition revision. Pass the `id` that
-    `publishFlowDefinition` (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+    `listFlowDefinitions` (`GET /flow_definitions`) returns.
   tags:
     - Flow Definitions
   security:

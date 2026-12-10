@@ -17,5 +17,5 @@ properties:
     default: true
     description: |
       Whether the server creates a default user schema and flow for the project.
-      CLI-managed projects set this to `false` and upload their local `.zitadel/`
-      files through the schema and flow APIs.
+      Set it to `false` to start empty and set the project's own with
+      `applyLoginConfig` (`PUT /login_config`).

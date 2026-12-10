@@ -1,0 +1,62 @@
+---
+title: Change how users sign in
+description: The login config holds everything sign-in is made of. Read it, change it and undo a change, live on every origin as soon as it is applied.
+---
+
+A project's login config is every resource its sign-in is made of, as one document: the user schema, the login flow, the policies, the identity providers, the applications that sign in through OAuth, the branding and the OAuth server's settings. It is live on every primary origin of the project. There is no build, release or deploy step.
+
+Usually you ask your agent for a change, and it reads the server's `zitadel-login-config` skill, which holds each resource's shape and worked changes. This page shows what the agent does, so you can check its work or call the API yourself.
+
+## Read, change and undo
+
+| Operation | What it does |
+| --- | --- |
+| `getLoginConfig` (`GET /login_config`) | The version live, and each resource by kind and handle with the revision it serves. |
+| `applyLoginConfig` (`PUT /login_config`) | Sets and removes resources in one change, checked as a whole. Live when the call returns. |
+| `undoLoginConfig` (`POST /login_config/undo`) | Goes back one change, and ends the sessions the undone version started. |
+
+An apply sends the version it read as `expected_version`, the resources it changes, each whole, under `set`, and the ones it drops under `remove`:
+
+```json
+{
+  "expected_version": "rel_…",
+  "message": "passwords of 20 or more",
+  "set": {
+    "policies": [{ "policy": "password", "config": { "min_length": 20 } }]
+  }
+}
+```
+
+A resource you leave out stays as it is live. The whole config is checked before any of it serves: a flow that asks for a field its schema lacks, or names an identity provider that does not exist, is refused with `rel.invalid` and a list of each resource and field that failed, and nothing changes. A `409` (`rel.login_config_conflict`) means someone else changed it in between: read it again and apply on top. A login config always holds something, so an apply that would remove its last resource is refused.
+
+The project's credentials need the `login_config.read` and `login_config.write` scopes. Every change is an event, with who made it and its `message` ([Find out what happened with events](/docs/guides/investigate-with-events)).
+
+## What it holds
+
+| Kind (`set` key) | Handle | What it is |
+| --- | --- | --- |
+| `schemas` | `objectType` | What a user is made of: a JSON Schema with the property a user signs in with (`x-identifier`), the sign-in methods it allows (`x-auth-methods`), and its properties. |
+| `flow_definitions` | `name` | The steps of sign-in and sign-up, what each step asks for, and where each action leads ([Flows and schemas](/docs/concepts/flows-and-schemas)). |
+| `policies` | `policy` | The rules checked before an operation runs: `password`, `sign_up`, `client_admission` ([Policies](/docs/concepts/policies)). |
+| `idps` | `slug` | An identity provider your users sign in with, such as Google or a customer's OpenID Connect provider. |
+| `applications` | `slug` | An app that signs users in through OAuth, its clients, and the APIs and MCP servers it serves. |
+| `branding` | one per project | The login's design. |
+| `oauth` | one per project | `{"enabled": true}` turns on the project's OAuth server. |
+
+Resources name each other by handle: a flow names its schema by `objectType`, and a schema and a flow step name identity providers by `slug`.
+
+## Secrets are variables
+
+A login config never holds a secret. An identity provider's client secret, or an application client's, is a secret variable: store it with `setVariables` (`"secret": true`), and write `${{ NAME }}` in its place. A secret is read live, so rotating it is one `setVariables`, and undoing a login config change never brings back an old secret. While the live login config names a secret, deleting it, emptying it or making it plain is refused with `409` (`var.in_use`), and the answer lists the clients that use it.
+
+## Examples
+
+Ask for a field at sign-up: add the property to the schema, and its name to `fields` of the flow's register step, both in one apply, since each is checked against the other.
+
+Sign in with a passkey first: enable `passkey` in the schema's `x-auth-methods`, give the login step a `passkey` action, and the register step a `passkey_register` action.
+
+No sign-up: drop `register` from the flow's `purposes`, and the register action and steps. The project's users are then only those you create with `createUser`.
+
+Sign in with Google or a company's identity provider: register a web app with the provider whose redirect URI is `<app origin>/__nextgen/idp/<slug>/callback`, store its client ID and secret with `setVariables`, then in one apply add the connection under `idps`, enable `sso` with the provider in the schema, and offer it on the flow's sign-in steps.
+
+Turn on OAuth for an app that signs in by redirect, or for an MCP server: set `oauth` to `{"enabled": true}` and add the app under `applications`, with its clients and, for an API or MCP server, its `apis` and their scopes.
