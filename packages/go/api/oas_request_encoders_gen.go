@@ -304,6 +304,20 @@ func encodeExchangeHandoffRequest(
 	return nil
 }
 
+func encodeListDelegationsRequest(
+	req *QueryDelegationsRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeLookupInvitationRequest(
 	req *InvitationTokenRequest,
 	r *http.Request,
@@ -578,6 +592,20 @@ func encodeRotateApplicationClientSecretRequest(
 
 func encodeSearchRequest(
 	req *SearchRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeSetTeamTrustedIssuerRequest(
+	req *SetTeamTrustedIssuerRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

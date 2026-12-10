@@ -44,10 +44,13 @@ var payloadByEventType = map[string]string{
 	"user.deleted":       "empty-event-payload.yaml",
 	"user.deactivated":   "user-deactivated-payload.yaml",
 
-	"team.created":            "team-payload.yaml",
-	"team.updated":            "team-payload.yaml",
-	"team.deactivated":        "empty-event-payload.yaml",
-	"team.membership.updated": "team-membership-updated-payload.yaml",
+	"team.created":                "team-payload.yaml",
+	"team.updated":                "team-payload.yaml",
+	"team.deactivated":            "empty-event-payload.yaml",
+	"team.membership.updated":     "team-membership-updated-payload.yaml",
+	"team.trusted_issuer.updated": "team-trusted-issuer-updated-payload.yaml",
+
+	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
@@ -176,6 +179,11 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.deactivated": {description: "A team was deactivated."},
 	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
 		"The payload's `status` is the membership's new state."},
+	"team.trusted_issuer.updated": {description: "A team's trusted issuer of identity assertions was set: trusted, " +
+		"replaced, or turned on or off. Turning one off or replacing it revokes the delegations granted on its " +
+		"assertions, each with its own `authz.delegation.revoked`."},
+	"authz.delegation.revoked": {description: "A delegation ended before it expired, with the token issued under it. " +
+		"The payload says why."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +

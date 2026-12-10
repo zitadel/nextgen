@@ -263,6 +263,17 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetDelegationParams is parameters of getDelegation operation.
+type GetDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -513,6 +524,13 @@ type GetTeamParams struct {
 	TeamID TeamID
 }
 
+// GetTeamTrustedIssuerParams is parameters of getTeamTrustedIssuer operation.
+type GetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
+}
+
 // GetUserParams is parameters of getUser operation.
 type GetUserParams struct {
 	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
@@ -565,6 +583,14 @@ type ListBrandingParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListDelegationsParams is parameters of listDelegations operation.
+type ListDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }
 
 // ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
@@ -1151,6 +1177,17 @@ type RemoveProjectPreviewParams struct {
 	ProjectID ProjectID
 }
 
+// RevokeDelegationParams is parameters of revokeDelegation operation.
+type RevokeDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // RevokeMyConsentParams is parameters of revokeMyConsent operation.
 type RevokeMyConsentParams struct {
 	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents` (`GET /users/me/consents`)
@@ -1258,6 +1295,13 @@ type SearchParams struct {
 	// search the credential's own project with a project secret, or the projects the person can act on
 	// with a session.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// SetTeamTrustedIssuerParams is parameters of setTeamTrustedIssuer operation.
+type SetTeamTrustedIssuerParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
+	// returns.
+	TeamID TeamID
 }
 
 // SetUserPasswordParams is parameters of setUserPassword operation.

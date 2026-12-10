@@ -1,0 +1,16 @@
+title: AuthzDelegationRevokedPayload
+type: object
+description: |
+  Payload for `authz.delegation.revoked` events: why the delegation ended.
+required:
+  - reason
+properties:
+  reason:
+    type: string
+    enum:
+      - admin_revoked
+      - issuer_disabled
+    description: |
+      `admin_revoked` when an administrator ended it (`revokeDelegation`).
+      `issuer_disabled` when the trusted issuer whose assertion it was
+      granted on was turned off or replaced.

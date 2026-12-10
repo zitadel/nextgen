@@ -42,6 +42,8 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	TrustedIssuerStatements
+	DelegationStatements
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
@@ -68,6 +70,47 @@ type AllStatements interface {
 	EventStatements
 	JobStatements
 	Statements
+}
+
+// TrustedIssuerStatements store the teams' trusted issuers of identity
+// assertions (ID-JAG).
+type TrustedIssuerStatements interface {
+	Statements
+	// GetTeamTrustedIssuer returns the trusted issuer of teamID, or
+	// *database.NoRowFoundError.
+	GetTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (*domain.TeamTrustedIssuer, error)
+	// GetTeamTrustedIssuerByIssuer returns the team's trusted issuer whose
+	// issuer is issuer, or *database.NoRowFoundError.
+	GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error)
+	// PutTeamTrustedIssuer inserts the team's trusted issuer, or updates its
+	// issuer, enabled and updated_at, keeping created_at. It sets CreatedAt
+	// and UpdatedAt. An issuer another team trusts returns
+	// *database.UniqueError.
+	PutTeamTrustedIssuer(ctx context.Context, trusted *domain.TeamTrustedIssuer) error
+}
+
+// DelegationStatements persists delegations: which client acts for which
+// user, on which identity assertion.
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns at most limit delegations of the project that
+	// match filter, in id order, starting after the id afterID ("" for the
+	// first page).
+	ListDelegations(ctx context.Context, filter domain.DelegationFilter, afterID string, limit int) ([]*domain.Delegation, error)
+	// RevokeDelegation revokes the delegation at now with reason and returns
+	// it as it is afterwards, and whether this call revoked it: one already
+	// revoked keeps its revocation. One the project does not have returns a
+	// [database.NoRowFoundError].
+	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
+	// RevokeIssuerDelegations revokes every delegation from issuer that is
+	// not revoked yet, at now with reason, and returns them.
+	RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // SignupProtectionStatements are infrastructure state for the signup gate.

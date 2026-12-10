@@ -880,6 +880,18 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetDelegation implements getDelegation operation.
+//
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDeployment implements getDeployment operation.
 //
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
@@ -1285,6 +1297,17 @@ func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (
 	return r, ht.ErrNotImplemented
 }
 
+// GetTeamTrustedIssuer implements getTeamTrustedIssuer operation.
+//
+// Returns the issuer of identity assertions the team trusts.
+//
+// A team without one answers `404 team.trusted_issuer_not_found`.
+//
+// GET /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (r GetTeamTrustedIssuerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetUser implements getUser operation.
 //
 // Returns a user by ID, with the attributes its schema defines.
@@ -1333,6 +1356,22 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 //
 // GET /branding
 func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandingParams) (r ListBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDelegations implements listDelegations operation.
+//
+// Returns a page of a project's delegations: which client acts for which user, on an identity
+// assertion of an issuer the project trusts.
+//
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come in the order they were created. Filter by `user_id`, `client_id`, `resource`,
+// `type`, `issuer` or `active`, each with `equals`.
+//
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (UnimplementedHandler) ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (r ListDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2081,6 +2120,20 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 	return r, ht.ErrNotImplemented
 }
 
+// RevokeDelegation implements revokeDelegation operation.
+//
+// Revokes a delegation and the token issued under it: the token is refused from its next call. It
+// writes `authz.delegation.revoked` with `reason` `admin_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RevokeMyConsent implements revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
@@ -2352,6 +2405,26 @@ func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, r
 //
 // POST /search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
+//
+// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`. An agent of that issuer can then trade an assertion
+// (ID-JAG) for a token for one of the team's members, by the JWT bearer grant at the project's token
+// endpoint, with no consent screen and no refresh token. The member is the one active member of the
+// team whose `email` equals the assertion's `email`, case ignored; nobody is ever created.
+//
+// One per team. An issuer is trusted once in a project: one another team trusts answers
+// `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the active delegations
+// granted on its assertions (reason `issuer_disabled`).
+//
+// It lets people in, so the caller needs to write identity providers on the team's project
+// (`idp.write`).
+//
+// PUT /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (r SetTeamTrustedIssuerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
