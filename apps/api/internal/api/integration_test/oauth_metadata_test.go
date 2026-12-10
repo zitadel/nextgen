@@ -106,7 +106,10 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	require.NoError(t, json.Unmarshal(body, &doc), string(body))
 	assert.Equal(t, issuer, doc["issuer"])
 	assert.Equal(t, issuer+"/authorize", doc["authorization_endpoint"])
-	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
+	// A client calls the token endpoint on the issuer's own domain, as
+	// Claude requires; a resource server reads the keys from the server.
+	assert.Equal(t, issuer+"/token", doc["token_endpoint"])
+	assert.Equal(t, issuer+"/revoke", doc["revocation_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
 	grantTypes := []any{"authorization_code", "refresh_token"}
