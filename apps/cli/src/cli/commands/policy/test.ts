@@ -1,7 +1,7 @@
 import { Args } from "@oclif/core";
 
-import { type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
-import { ZitadelError } from "@/lib/errors";
+import { BackendError, type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
+import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
@@ -434,7 +434,8 @@ The server evaluates every case, so the command needs a connection to it. By def
    * @param tests - The test files, each sound.
    * @param policies - The policy each operation is evaluated against.
    * @returns Each test file's outcome, in file and case order.
-   * @throws {@link ZitadelError} When the server cannot evaluate a case.
+   * @throws {@link ZitadelError} When the server cannot evaluate a case. A case
+   *   it refuses as invalid is named in the message.
    */
   protected async runPolicyTests(
     service: PolicyService,
@@ -448,7 +449,17 @@ The server evaluates every case, so the command needs a connection to it. By def
       runs,
       EVALUATE_CONCURRENCY,
       async (run): Promise<{ readonly suite: number; readonly result: PolicyCaseResult }> => {
-        const actual = await service.evaluate(run.request);
+        const actual = await service.evaluate(run.request).catch((error: unknown) => {
+          // req.invalid is about this case alone, and the server's message does not name it.
+          if (error instanceof BackendError && error.serverCode === "req.invalid") {
+            throw new ZitadelError(
+              "E_VALIDATION",
+              `The server refused the case "${run.testCase.name}" of the ${run.request.policy} policy: ${error.message}`,
+              { details: toZitadelError(error).details },
+            );
+          }
+          throw error;
+        });
         return {
           suite: run.suite,
           result: PolicyTest.resultOf(run.testCase, actual),

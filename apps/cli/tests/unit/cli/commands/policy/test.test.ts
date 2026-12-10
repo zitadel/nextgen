@@ -18,7 +18,9 @@ import {
   SignupPolicy,
 } from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
-import { answering } from "@tests/helpers/api-answers";
+import { ZitadelError } from "@/lib/errors";
+import { answering, refusal } from "@tests/helpers/api-answers";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 import { it } from "@tests/fixtures";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { PROJECT_ID } from "@tests/helpers/records";
@@ -266,6 +268,27 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       );
 
       expect(results[0]?.policy).toEqual(POLICY_FILE);
+    });
+  });
+
+  describe("when the server refuses a case as invalid", () => {
+    it("names the case and its policy", async ({ server, client }) => {
+      answering(server, "evaluatePolicy", ({ body }) => {
+        return "input" in body && "password" in body.input && body.input.password === "bb"
+          ? refusal(400, "req.invalid", "the server's reason")
+          : { allowed: true };
+      });
+      const service = new PolicyService(client, PROJECT_ID);
+
+      const thrown = await rejectionOf(() => {
+        return aCommand().runCases(service, TWO_FILES, POLICIES);
+      });
+
+      expect(thrown).toBeInstanceOf(ZitadelError);
+      expect(thrown).toMatchObject({
+        code: "E_VALIDATION",
+        message: `The server refused the case "bb" of the ${PASSWORD_POLICY} policy: the server's reason`,
+      });
     });
   });
 

@@ -1352,6 +1352,8 @@ handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
 (naming one policy limits that to its own files).
+A case the server refuses as invalid ends the run with `E_VALIDATION` and no
+results; the message names the case and its policy.
 A third policy is one `setup` does not write: `client_admission`,
 whose `document_hosts` lists the hosts an authorization server admits OAuth
 clients from by their client ID metadata document. A case of its test file

@@ -118,7 +118,7 @@ A case in `.zitadel/policies/authentication.test.json` has no `input`. It names 
 ```
 
 - The checks must prove two factor types. A password is one type and a passkey is the other. A passkey with `"user_verified": true` counts as both.
-- The `identifier` and `sso` checks count as no factor type.
+- The `identifier` and `sso` checks count as no factor type. A passkey that is enrolled during the sign-in is stated as a `passkey` check.
 - A `passkey` check needs its `payload`. A `payload` names the same `method` as its check. Every check needs `verified_at`, which the rule does not read.
 - A refusal has the violation `mfa` and no `code`.
 
