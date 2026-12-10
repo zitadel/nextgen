@@ -407,13 +407,25 @@ func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token stri
 	ctx, end := startSpan(ctx, "ProjectTokenVerifier.Verify")
 	defer end(&err)
 
-	claims, err := parseAccessToken(ctx, v.keys, projectID, token)
+	verified, _, err := v.verify(ctx, projectID, token)
 	if err != nil {
 		return nil, err
 	}
+	return verified, nil
+}
+
+// verify is Verify that also answers the session the token stands in, nil
+// for a client's own token and for a grant's token whose session ended. When
+// only the token's delegation has ended, it answers the token and its
+// session with the error, so a decision can still name who asked.
+func (v *projectTokenVerifier) verify(ctx context.Context, projectID, token string) (*ProjectAccessToken, *domain.Session, error) {
+	claims, err := parseAccessToken(ctx, v.keys, projectID, token)
+	if err != nil {
+		return nil, nil, err
+	}
 	now := v.now()
 	if claims.Subject == "" || claims.ClientID == "" || claims.Expiry == nil || !now.Before(claims.Expiry.Time()) {
-		return nil, domain.ErrInvalidToken()
+		return nil, nil, domain.ErrInvalidToken()
 	}
 	verified := &ProjectAccessToken{
 		ProjectID:    projectID,
@@ -431,28 +443,32 @@ func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token stri
 	// A client's own token names no session; it acts for nobody.
 	if claims.SessionID == "" {
 		if claims.Subject != claims.ClientID || claims.GrantID != "" || claims.DelegationID != "" || claims.Actor != nil {
-			return nil, domain.ErrInvalidToken()
+			return nil, nil, domain.ErrInvalidToken()
 		}
-		return verified, nil
+		return verified, nil, nil
 	}
 	verified.UserID = claims.Subject
 	checker := &accessTokenVerifier{keys: v.keys, db: v.db, projectID: projectID, now: v.now}
+	var session *domain.Session
 	if claims.GrantID != "" {
-		_, err = checker.grantSession(ctx, claims, now)
+		session, err = checker.grantSession(ctx, claims, now)
 	} else {
-		_, err = checker.session(ctx, claims, now)
+		session, err = checker.session(ctx, claims, now)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	delegation, err := liveDelegation(ctx, v.db, projectID, claims, now)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, domain.ErrDelegationNotActive()) {
+			return verified, session, err
+		}
+		return nil, nil, err
 	}
 	if delegation != nil {
 		verified.Grantor = delegation.Grantor
 	}
-	return verified, nil
+	return verified, session, nil
 }
 
 var _ ProjectTokenVerifier = (*projectTokenVerifier)(nil)

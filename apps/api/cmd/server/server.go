@@ -607,6 +607,22 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		PublicBase: cfg.Server.PublicBase,
 	}
 	pinger := serviceping.New(cfg.ServicePing, facts)
+	// Decisions and approvals (docs/design/api/agent-authority.md §3, §4):
+	// an API asks about an action with its own client's secret and the
+	// caller's token, both read from the project's live login config; the
+	// people who hold approver on the API answer on the approval page,
+	// served under the server's public base.
+	approvalBase, err := url.Parse(cfg.Server.PublicBase)
+	if err != nil {
+		return fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	decisionDirectory := service.NewDecisionDirectory(clientDirectory)
+	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
+		service.NewProjectDecisionTokens(keyService, serviceDBPool))
+	approvalService := service.NewApprovalService(serviceDBPool,
+		service.NewProjectApprovers(keyService, serviceDBPool, approvalPageClients(approvalBase)),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }))
+
 	pinger.Start()
 	defer pinger.Close()
 
@@ -657,6 +673,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
+			WithDecisionService(decisionService, approvalBase).
+			WithApprovalService(approvalService).
 			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -1816,4 +1834,12 @@ func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
 		ProtocolVersion: call.ProtocolVersion,
 		Confirmed:       call.Confirmed,
 	})
+}
+
+// approvalPageClients names the client whose tokens may answer an approval:
+// the approval page's, the same for every project's issuer
+// (docs/design/api/agent-authority.md §4).
+func approvalPageClients(publicBase *url.URL) func(projectID string) []string {
+	clientID := publicBase.JoinPath("approvals", "client").String()
+	return func(string) []string { return []string{clientID} }
 }

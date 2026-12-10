@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -229,9 +231,42 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithTeamConnections(h.EnsureTeamConnectionService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
-			WithLiveConfig(h.EnsureLiveConfigService(t))
+			WithLiveConfig(h.EnsureLiveConfigService(t)).
+			WithDecisionService(h.decisionService(t), ApprovalBase()).
+			WithApprovalService(h.approvalService(t))
 	}
 	return h.handler.value
+}
+
+// ApprovalBase is where the server under test serves the approval page, as
+// the production server's public base: the console origin.
+func ApprovalBase() *url.URL {
+	return &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://")}
+}
+
+// ApprovalPageClientID is the client whose tokens may answer an approval on
+// the server under test.
+func ApprovalPageClientID() string {
+	return ApprovalBase().JoinPath("approvals", "client").String()
+}
+
+// decisionService is the production server's: the API and its clients read
+// from the project's live login config, the caller's token from its issuers.
+func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	directory := service.NewDecisionDirectory(h.EnsureClientDirectory(t))
+	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db))
+}
+
+// approvalService is the production server's, with the approval page's
+// client as the only one whose tokens answer.
+func (h *Harness) approvalService(t testing.TB) *service.ApprovalService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	return service.NewApprovalService(db,
+		service.NewProjectApprovers(h.EnsureKeyService(t), db, func(string) []string { return []string{ApprovalPageClientID()} }),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }))
 }
 
 func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
