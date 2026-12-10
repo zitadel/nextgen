@@ -18,18 +18,18 @@ export class ScaffoldWorkspace {
    * Makes the workspace beside the project. The project folder is resolved first, so a project
    * folder that is a link to somewhere else gets its workspace beside the folder it reaches.
    *
-   * @param cwd - The project directory.
+   * @param folder - The project folder.
    * @param names - What the project holds. With nothing, the scaffold runs in the project itself.
    * @returns The workspace, or `undefined` when the project is empty.
    */
   static async open(
-    cwd: string,
+    folder: Folder,
     names: ReadonlyArray<string>,
   ): Promise<ScaffoldWorkspace | undefined> {
     if (names.length === 0) {
       return undefined;
     }
-    const project = await realpath(cwd);
+    const project = await realpath(folder.rootDir);
     const dir = join(
       dirname(project),
       `.${basename(project).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
@@ -41,8 +41,8 @@ export class ScaffoldWorkspace {
     return new ScaffoldWorkspace(dir, work, basename(project));
   }
 
-  /** The empty directory the scaffold runs in, named as the project is. */
-  readonly work: string;
+  /** The empty folder the scaffold runs in, named as the project is. */
+  readonly work: Folder;
 
   /**
    * The folder beside the project that holds the workspace, the only root this class uses.
@@ -65,7 +65,7 @@ export class ScaffoldWorkspace {
    * @param project - The project folder's own name, inside the parent.
    */
   private constructor(dir: string, work: string, project: string) {
-    this.work = work;
+    this.work = Folder.of(work);
     this.parent = Folder.of(dirname(dir));
     this.name = basename(dir);
     this.project = project;
@@ -88,7 +88,7 @@ export class ScaffoldWorkspace {
     if (made === undefined) {
       throw new ZitadelError(
         "E_NOT_FOUND",
-        `The scaffold removed the folder it ran in: ${this.work}`,
+        `The scaffold removed the folder it ran in: ${this.work.rootDir}`,
       );
     }
     await this.parent.mkdir(this.backup, { private: true });

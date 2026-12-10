@@ -481,7 +481,7 @@ export default class Deploy extends Telemetered(
     if (origins.primary.length > 0) {
       return;
     }
-    const setupProject = await Project.at(this.cwd)
+    const setupProject = await Project.at(this.folder)
       .secret()
       .then(
         (secret) => {

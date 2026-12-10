@@ -7,6 +7,7 @@ import { it } from "@tests/fixtures";
 
 import { AppendGitignoreOp } from "@/lib/orca/patchers/rule/file-writer/ops/append-gitignore";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 /** A rule whose entry is its path, so the text a test finds is the rule it gave. */
 const ENV = { path: ".env", ignored: true, entry: ".env" } as const;
@@ -15,7 +16,7 @@ const ENV = { path: ".env", ignored: true, entry: ".env" } as const;
 const NODE_MODULES = { path: "node_modules/x", ignored: true, entry: "node_modules" } as const;
 
 function workspaceIn(cwd: string) {
-  return new Workspace({ cwd, dryRun: false, force: false });
+  return new Workspace({ folder: Folder.of(cwd), dryRun: false, force: false });
 }
 
 describe("AppendGitignoreOp", () => {

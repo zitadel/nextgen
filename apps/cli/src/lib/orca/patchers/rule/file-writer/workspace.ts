@@ -1,6 +1,6 @@
 import { join, relative, sep } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
 import { Project } from "@/lib/project";
@@ -10,8 +10,8 @@ import { SecretFile } from "@/lib/project/secret-file";
  * How a run is executed.
  */
 export type WorkspaceOptions = Readonly<{
-  /** The directory every path in the plan is resolved against. */
-  cwd: string;
+  /** The folder every path in the plan is resolved against. */
+  folder: Folder;
   /** Report what would change without changing anything. */
   dryRun: boolean;
   /** Replace files the plan would otherwise refuse to overwrite. */
@@ -56,10 +56,10 @@ export class Workspace {
    * @param options - Where and how plans are applied.
    */
   constructor(options: WorkspaceOptions) {
-    this.cwd = options.cwd;
+    this.cwd = options.folder.rootDir;
     this.dryRun = options.dryRun;
     this.force = options.force;
-    this.files = Folder.of(options.cwd);
+    this.files = options.folder;
 
     Object.freeze(this);
   }
@@ -176,7 +176,7 @@ export class Workspace {
     const reported = isUnchanged ? undefined : dependency;
 
     if (isHealing && !this.dryRun) {
-      await SecretFile.enforceMode(path, mode, { credential: this.isSecret(path) });
+      await SecretFile.enforceMode(path, mode, { sensitive: this.isSecret(path) });
     }
     if (!isUnchanged && !this.dryRun) {
       await this.store(change);
@@ -194,11 +194,15 @@ export class Workspace {
    * Writes the file, and the directories above it that do not exist yet.
    */
   private async store(change: FileChange): Promise<void> {
-    const { path, next, mode, atomic = false } = change;
-    const credential = this.isSecret(path);
-    await this.files.writeText(relative(this.cwd, path), next, { mode, atomic, credential });
+    const { path, next, mode } = change;
+    const sensitive = this.isSecret(path);
+    await this.files.writeText(
+      relative(this.cwd, path),
+      next,
+      sensitive ? { sensitive: true } : { mode },
+    );
     if (mode !== undefined) {
-      await SecretFile.enforceMode(path, mode, { credential });
+      await SecretFile.enforceMode(path, mode, { sensitive });
     }
   }
 

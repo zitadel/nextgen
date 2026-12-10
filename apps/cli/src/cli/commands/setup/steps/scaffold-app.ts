@@ -12,7 +12,7 @@ type Needs = Fact<"orca" | "found" | "app" | "answers" | "issuer">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "env" | "force" | "ui">;
+type Deps = Pick<SetupServices, "cwd" | "folder" | "dryRun" | "env" | "force" | "ui">;
 
 /**
  * Creates the new app, when the run makes one, now that every answer is in
@@ -68,7 +68,7 @@ export class ScaffoldApp extends WizardStep<"scaffold", Fact<"newApp" | "framewo
       : undefined;
     const newApp = scaffolding
       ? await orca
-          .scaffoldUndoably(this.deps.cwd, app.framework, this.deps.force)
+          .scaffoldUndoably(this.deps.folder, app.framework, this.deps.force)
           .catch((error) => {
             current?.fail();
             throw error;

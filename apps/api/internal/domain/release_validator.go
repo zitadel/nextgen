@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/ianlancetaylor/jsonschema"
 )
@@ -115,8 +114,7 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 // mfa_enabled in its authentication policy (ADR 097 §2): the
 // factor_enrollment policy must set first_enrollment, and every schema whose
 // users sign in must enable passkey, the only method that meets mfa_enabled
-// so far. Users also sign in when a flow definition of the schema offers an
-// SSO provider: the flow engine does not read x-auth-methods.sso.
+// so far.
 func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
 	var authentication struct {
 		MFAEnabled bool `json:"mfa_enabled"`
@@ -151,12 +149,8 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 		if err != nil {
 			return ErrInternal(err).WithMessage("failed to read user schema auth methods")
 		}
-		offersSSO := slices.ContainsFunc(content.FlowDefinitions, func(flow *FlowDefinition) bool {
-			return flow.UserSchema == objectType &&
-				slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool { return len(step.SSOProviders) > 0 })
-		})
 		// A schema whose users cannot start a sign-in has no requirement to meet.
-		if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") && !offersSSO {
+		if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") {
 			continue
 		}
 		if !authMethods.IsEnabled("passkey") {

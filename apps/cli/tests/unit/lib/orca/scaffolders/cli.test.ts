@@ -7,6 +7,7 @@ import { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import type { NodeEngines } from "@/lib/orca/scaffolders/node-engines";
 import { it } from "@tests/fixtures";
 import { SUPPORTED_NODE } from "@tests/helpers/node-engines";
+import { Folder } from "@/lib/folder";
 
 vi.mock("execa", () => ({ execaSync: vi.fn(() => ({ failed: true, stdout: "" })) }));
 
@@ -22,7 +23,8 @@ class RecordingScaffolder extends AbstractCLIScaffolder {
   };
   readonly ranIn: string[] = [];
 
-  protected async create(cwd: string): Promise<void> {
+  protected async create(folder: Folder): Promise<void> {
+    const cwd = folder.rootDir;
     this.ranIn.push(cwd);
     await mkdir(join(cwd, "app"));
     await writeFile(join(cwd, "app", "page.tsx"), "page\n");
@@ -54,7 +56,7 @@ describe("AbstractCLIScaffolder", () => {
       const cwd = await folderNamed(dir, "my-app");
       const scaffolder = new RecordingScaffolder(SUPPORTED_NODE);
 
-      await scaffolder.scaffold(cwd, "recording");
+      await scaffolder.scaffold(Folder.of(cwd), "recording");
 
       expect(scaffolder.ranIn).toEqual([cwd]);
       expect((await readdir(cwd)).sort()).toEqual(["app", "package.json"]);
@@ -66,7 +68,7 @@ describe("AbstractCLIScaffolder", () => {
       const cwd = await folderNamed(dir, "tmp.w4SK1wDYDb");
       const scaffolder = new RecordingScaffolder(SUPPORTED_NODE);
 
-      await scaffolder.scaffold(cwd, "recording");
+      await scaffolder.scaffold(Folder.of(cwd), "recording");
 
       expect(scaffolder.ranIn.map((ran) => basename(ran))).toEqual(["tmp-w4sk1wdydb"]);
     });
@@ -74,7 +76,7 @@ describe("AbstractCLIScaffolder", () => {
     it("moves what the framework CLI created up into the folder", async ({ dir }) => {
       const cwd = await folderNamed(dir, "tmp.w4SK1wDYDb");
 
-      await new RecordingScaffolder(SUPPORTED_NODE).scaffold(cwd, "recording");
+      await new RecordingScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "recording");
 
       expect((await readdir(cwd)).sort()).toEqual(["app", "package.json"]);
       expect(await readFile(join(cwd, "app", "page.tsx"), "utf8")).toBe("page\n");
@@ -84,7 +86,7 @@ describe("AbstractCLIScaffolder", () => {
       const cwd = await folderNamed(dir, `${"a".repeat(215)}.`);
       const scaffolder = new RecordingScaffolder(SUPPORTED_NODE);
 
-      await scaffolder.scaffold(cwd, "recording");
+      await scaffolder.scaffold(Folder.of(cwd), "recording");
 
       expect(scaffolder.ranIn.map((ran) => basename(ran))).toEqual(["a".repeat(214)]);
     });
@@ -93,7 +95,7 @@ describe("AbstractCLIScaffolder", () => {
       const cwd = await folderNamed(dir, "__");
       const scaffolder = new RecordingScaffolder(SUPPORTED_NODE);
 
-      await scaffolder.scaffold(cwd, "recording");
+      await scaffolder.scaffold(Folder.of(cwd), "recording");
 
       expect(scaffolder.ranIn.map((ran) => basename(ran))).toEqual(["app"]);
     });
@@ -102,7 +104,7 @@ describe("AbstractCLIScaffolder", () => {
       const cwd = await folderNamed(dir, "tmp.w4SK1wDYDb");
       const scaffolder = new AnyFolderScaffolder(SUPPORTED_NODE);
 
-      await scaffolder.scaffold(cwd, "recording");
+      await scaffolder.scaffold(Folder.of(cwd), "recording");
 
       expect(scaffolder.ranIn).toEqual([cwd]);
     });

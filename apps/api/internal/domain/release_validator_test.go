@@ -201,9 +201,6 @@ func TestValidateReleaseMFA(t *testing.T) {
   "x-auth-methods": {"sso": {"enabled": false}},
   "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
 }`))
-	ssoFlow := loginFlow()
-	ssoFlow.Steps[0].SSOProviders = []string{"google"}
-	ssoFlow.Steps[0].Transitions["sso_authenticated"] = domain.FlowStepTransition{Target: "done"}
 
 	const (
 		enrollmentInvalid = "policy factor_enrollment: invalid"
@@ -286,31 +283,10 @@ func TestValidateReleaseMFA(t *testing.T) {
 			schemas:  []*domain.JSONSchema{withPasskey, schema("service-user", `{"otp": {"enabled": true}}`)},
 		},
 		{
-			name:     "row 9: a schema with no sign-in method and a flow without SSO is not checked",
+			name:     "row 9: a schema with no sign-in method is not checked",
 			policies: mfa,
 			schemas:  []*domain.JSONSchema{withoutMethod},
 			flows:    []*domain.FlowDefinition{loginFlow()},
-		},
-		{
-			name:     "a schema with no sign-in method whose flow offers SSO",
-			policies: mfa,
-			schemas:  []*domain.JSONSchema{withoutMethod},
-			flows:    []*domain.FlowDefinition{ssoFlow},
-			message:  schemaInvalid, details: "passkey",
-		},
-		{
-			name:     "another schema's flow that offers SSO does not count",
-			policies: mfa,
-			schemas: []*domain.JSONSchema{
-				humanUser([]byte(`{
-  "type": "object",
-  "x-identifier": "email",
-  "x-auth-methods": {"passkey": {"enabled": true}},
-  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
-}`)),
-				schema("service-user", `{"otp": {"enabled": true}}`),
-			},
-			flows: []*domain.FlowDefinition{ssoFlow},
 		},
 		{
 			name:     "row 17: first_enrollment without an authentication policy checks no schema",

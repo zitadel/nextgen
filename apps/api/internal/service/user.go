@@ -34,6 +34,9 @@ const (
 type CreateUserInput struct {
 	ProjectID string
 	TeamID    *string
+	// LifecycleOwnerTeamID makes that team the owner of the user's lifecycle
+	// and the user a member of it (ADR 024); nil creates a self-owned user.
+	LifecycleOwnerTeamID *string
 	// SchemaURL names the schema Attributes is validated against.
 	SchemaURL string
 	// Attributes is the schema-defined content only, without envelope fields.
@@ -323,15 +326,6 @@ func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ 
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
-		// The project's access check ran first, so the one reference a
-		// create can miss is the team: a membership's team is one of the
-		// user's own project, which the cover check relies on (ADR 094 §7).
-		// Spanner can report it at commit, so it is read here, not at the
-		// insert.
-		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok && input.TeamID != nil {
-			return nil, domain.ErrUserInvalid().WithParent(err).
-				WithMessage("team_id names no team of this project. Use the id of a team of the project the user is created in.")
-		}
 		unique, ok := errors.AsType[*database.UniqueError](err)
 		if !ok {
 			return nil, err
@@ -1274,9 +1268,10 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 
 	o.schemaJSON = schemaEntity.Schema
 	o.CreateUser, err = domain.NewCreateUser(domain.CreateUserParams{
-		ProjectID: o.ProjectID,
-		TeamID:    o.TeamID,
-		ID:        o.ID,
+		ProjectID:            o.ProjectID,
+		TeamID:               o.TeamID,
+		LifecycleOwnerTeamID: o.LifecycleOwnerTeamID,
+		ID:                   o.ID,
 		// The row that was found, which can sit under another built-in base
 		// than the one the caller named (domain.BuiltinSchemaBases).
 		SchemaURL:  schemaEntity.URL,
@@ -1291,6 +1286,29 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 }
 
 func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	// A deactivated team has already deactivated the users it owned and
+	// removed its members (ADR 024), so it takes on no new one. The lock keeps
+	// the team active until this user is committed: a deactivation that
+	// overlaps either waits and then reaches this user too, or is waited for
+	// and refuses the create. The owning team is always the membership team
+	// ([domain.NewCreateUser]), so one lock covers both.
+	ownerTeamID := ""
+	if owner := o.CreateUser.LifecycleOwnerTeamID; owner != nil {
+		ownerTeamID = *owner
+	}
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		if err := stmts.LockActiveTeam(ctx, o.CreateUser.ProjectID, *team); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+				return err
+			}
+			if ownerTeamID != "" {
+				return domain.ErrUserInvalid().
+					WithMessage("lifecycle_owner_team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+			}
+			return domain.ErrUserInvalid().
+				WithMessage("team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+		}
+	}
 	if err := applyCreateUser(ctx, stmts, o.CreateUser); err != nil {
 		return err
 	}
@@ -1303,9 +1321,10 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.CreateUser.ID,
 		UserID:     o.CreateUser.ID,
 		Payload: domain.UserCreatedPayload{
-			SchemaID:      o.CreateUser.SchemaURL,
-			AttributeKeys: attrKeys,
-			Attributes:    attrValues,
+			SchemaID:             o.CreateUser.SchemaURL,
+			AttributeKeys:        attrKeys,
+			Attributes:           attrValues,
+			LifecycleOwnerTeamID: ownerTeamID,
 		},
 	}); err != nil {
 		return err

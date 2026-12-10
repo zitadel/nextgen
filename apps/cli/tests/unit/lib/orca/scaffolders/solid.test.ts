@@ -30,7 +30,7 @@ describe("SolidScaffolder", () => {
     const cwd = await projectIn(dir, { "src/App.tsx": "starter", "src/App.css": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new SolidScaffolder(SUPPORTED_NODE).scaffold(cwd, "solid");
+    await new SolidScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "solid");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npm");

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { parseJsonOrUndefined } from "@/lib/json";
 
 import type { MetaSchemaState, ProjectMetaSchema } from "./types";
@@ -25,21 +25,21 @@ export class SchemaState {
     "g",
   );
 
-  /** The project root. */
-  readonly cwd: string;
+  /** The project folder. */
+  readonly folder: Folder;
 
-  private constructor(cwd: string) {
-    this.cwd = cwd;
+  private constructor(folder: Folder) {
+    this.folder = folder;
   }
 
   /**
    * How a project's meta-schemas compare, read from its root.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @returns The project's state.
    */
-  static at(cwd: string): SchemaState {
-    return new SchemaState(cwd);
+  static at(folder: Folder): SchemaState {
+    return new SchemaState(folder);
   }
 
   /**
@@ -126,7 +126,7 @@ export class SchemaState {
     });
     for (const prefix of prefixes) {
       try {
-        const stats = await lstat(join(this.cwd, prefix));
+        const stats = await lstat(join(this.folder.rootDir, prefix));
         if (stats.isSymbolicLink()) {
           return prefix;
         }
@@ -148,7 +148,7 @@ export class SchemaState {
    * @throws Any read error other than a missing file.
    */
   private async content(file: ProjectMetaSchema): Promise<ContentState> {
-    const text = await Folder.of(this.cwd).readIfExists(file.path);
+    const text = await this.folder.readIfExists(file.path);
     if (text === undefined) {
       return "missing";
     }

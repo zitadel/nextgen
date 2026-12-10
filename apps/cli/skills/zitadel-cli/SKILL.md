@@ -389,6 +389,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
   `E_VALIDATION` with `details.original.code` `ENOTFILE`.
+  A command does not replace a read-only project file: it fails as `E_AUTH`. `setup` can
+  hit this after it created the project, so make the file writable before you run it.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;
@@ -1367,8 +1369,7 @@ With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and
-the schema's object type). A schema that enables none of the three is checked
-only when one of its flow definitions has a step with `sso_providers`. Set the setting or enable `passkey` in the
+the schema's object type). Set the setting or enable `passkey` in the
 schema's `x-auth-methods`, then deploy again.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain

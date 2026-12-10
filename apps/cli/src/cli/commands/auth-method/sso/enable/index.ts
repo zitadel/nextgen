@@ -177,7 +177,7 @@ export default class AuthMethodSsoEnable extends AuthMethodCommand {
       )
       .step(
         new ReadIssuer({
-          cwd: this.cwd,
+          folder: this.folder,
           env: this.env,
         }),
       )

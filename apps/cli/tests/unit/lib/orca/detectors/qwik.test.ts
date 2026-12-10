@@ -5,6 +5,7 @@ import { describe, expect } from "vitest";
 
 import { QwikDetector } from "@/lib/orca/detectors/qwik";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /**
  * Writes a `package.json` with the given dependencies into a directory.
@@ -21,7 +22,7 @@ async function project(cwd: string, deps: Record<string, string>): Promise<strin
 describe("QwikDetector", () => {
   it("recognises a Vite + Qwik 2 app and reports appDir 'src'", async ({ dir }) => {
     const facts = await new QwikDetector().detect(
-      await project(dir, { "@qwik.dev/core": "^2.0.0-beta.45", vite: "^8" }),
+      Folder.of(await project(dir, { "@qwik.dev/core": "^2.0.0-beta.45", vite: "^8" })),
     );
     expect(facts?.id).toBe("qwik");
     expect(facts?.appDir).toBe("src");
@@ -30,7 +31,9 @@ describe("QwikDetector", () => {
   it("excludes the Qwik router meta-framework (which ships Qwik)", async ({ dir }) => {
     expect(
       await new QwikDetector().detect(
-        await project(dir, { "@qwik.dev/router": "^2", "@qwik.dev/core": "^2", vite: "^8" }),
+        Folder.of(
+          await project(dir, { "@qwik.dev/router": "^2", "@qwik.dev/core": "^2", vite: "^8" }),
+        ),
       ),
     ).toBeNull();
   });
@@ -39,25 +42,31 @@ describe("QwikDetector", () => {
     dir,
   }) => {
     expect(
-      await new QwikDetector().detect(await project(dir, { "@builder.io/qwik": "^1", vite: "^8" })),
+      await new QwikDetector().detect(
+        Folder.of(await project(dir, { "@builder.io/qwik": "^1", vite: "^8" })),
+      ),
     ).toBeNull();
   });
 
   it("returns null without vite", async ({ dir }) => {
     expect(
-      await new QwikDetector().detect(await project(dir, { "@qwik.dev/core": "^2" })),
+      await new QwikDetector().detect(Folder.of(await project(dir, { "@qwik.dev/core": "^2" }))),
     ).toBeNull();
   });
 
   it("returns null without @qwik.dev/core", async ({ dir }) => {
-    expect(await new QwikDetector().detect(await project(dir, { vite: "^8" }))).toBeNull();
+    expect(
+      await new QwikDetector().detect(Folder.of(await project(dir, { vite: "^8" }))),
+    ).toBeNull();
   });
 
   it.for(["2.0.0-beta.1", "2.0.0-beta.44", "1.9.0"])(
     "refuses @qwik.dev/core %s, below the peer range of the SDK",
     async (spec, { dir }) => {
       await expect(
-        new QwikDetector().detect(await project(dir, { "@qwik.dev/core": spec, vite: "^8" })),
+        new QwikDetector().detect(
+          Folder.of(await project(dir, { "@qwik.dev/core": spec, vite: "^8" })),
+        ),
       ).rejects.toMatchObject({ code: "E_UNSUPPORTED_PROJECT_SHAPE" });
     },
   );
@@ -66,7 +75,7 @@ describe("QwikDetector", () => {
     "accepts @qwik.dev/core %s",
     async (spec, { dir }) => {
       const facts = await new QwikDetector().detect(
-        await project(dir, { "@qwik.dev/core": spec, vite: "^8" }),
+        Folder.of(await project(dir, { "@qwik.dev/core": spec, vite: "^8" })),
       );
       expect(facts?.id).toBe("qwik");
     },
@@ -80,6 +89,8 @@ describe("QwikDetector", () => {
       JSON.stringify({ version: "2.0.0-beta.12" }),
     );
 
-    await expect(new QwikDetector().detect(cwd)).rejects.toThrow("2.0.0-beta.12 is installed");
+    await expect(new QwikDetector().detect(Folder.of(cwd))).rejects.toThrow(
+      "2.0.0-beta.12 is installed",
+    );
   });
 });

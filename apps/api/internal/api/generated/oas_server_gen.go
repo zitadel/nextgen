@@ -540,6 +540,12 @@ type Handler interface {
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 	// it.
 	//
+	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+	// the rule above applies. In the deployment's platform project only an operator creates a user a team
+	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `operators_only`.
+	//
 	// POST /users
 	CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
 	// CreateUserPasskeyRegistration implements createUserPasskeyRegistration operation.

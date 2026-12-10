@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCliVersion } from "./framework-clis";
 import type { NodeEngines } from "./node-engines";
@@ -34,7 +35,7 @@ export class NextScaffolder extends AbstractCLIScaffolder {
    * runs unattended, and `--skip-install` leaves dependency installation to the
    * setup command's explicit next step after Zitadel patches package.json.
    */
-  protected async create(cwd: string, _framework: string): Promise<void> {
+  protected async create(folder: Folder, _framework: string): Promise<void> {
     this.runCommand(
       "npx",
       [
@@ -48,7 +49,7 @@ export class NextScaffolder extends AbstractCLIScaffolder {
         "--yes",
         "--skip-install",
       ],
-      cwd,
+      folder.rootDir,
     );
   }
 }

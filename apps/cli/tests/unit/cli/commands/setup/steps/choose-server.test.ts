@@ -18,6 +18,7 @@ import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { aSuggest } from "@tests/helpers/suggestions";
 import { aPromptDeps } from "@tests/helpers/setup";
+import { Folder } from "@/lib/folder";
 
 /**
  * The framework setup detected.
@@ -111,7 +112,7 @@ function setupAnswers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
  */
 async function startedLocally(dir: string, serverVersion: string): Promise<void> {
   await LocalRuntime.write(
-    dir,
+    Folder.of(dir),
     aBinaryRecord({ port: 8080, server_url: LOCAL, server_version: serverVersion }),
   );
 }
