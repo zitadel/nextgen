@@ -1,42 +1,35 @@
 # Agent Instructions — `e2e/journey`
 
-The customer's local setup journey, for every CLI framework: a fresh app
-directory runs `doctor`, `start` and `setup --server local`, then starts the
-generated app. Never test the checked-in demo apps here. Paths below are from
-the repo root.
+The customer's local journey, for every SDK framework: the framework's
+conformance app (`conformance/fixtures/<id>`), copied outside the repo and
+installed from the journey registry, runs `doctor`, `start`,
+`project create --server local` and `deploy`, as an agent does with the
+`zitadel-add-login` skill, then starts. Never test the checked-in demo apps
+here. Paths below are from the repo root.
 
 ## The journey
 
 - CI runs `npx @zitadel/cli@latest doctor --runtime binary`,
-  `start --runtime binary` and `setup --framework <id> --server local`, each
-  with `--non-interactive --json`, for every id in `ciFrameworkIds`
-  (`e2e/journey/scripts/frameworks.mjs`). The ids in `ciExcludedFrameworkIds`
-  run only by hand (`--framework <id>`).
-- The fresh directory starts empty (page posture) or from
-  `e2e/journey/fixtures/preexisting/<framework>` (`--preexisting-app`, widget
-  posture, ADR 044); both run the same CLI path and browser journeys.
-- Keep each pre-existing fixture minimal but real: detectable by the CLI,
-  bootable with `npm run dev`, with a distinctive shell and homepage the specs
-  assert survive setup. Only route-based frameworks (Next, Nuxt) get one; the
-  SPA families keep the page posture.
-- Use `npm` in the generated app, as the documented path does.
-- Keep generated apps and temporary registries outside the worktree, and the
-  app on `localhost`: WebAuthn rejects IP relying-party IDs.
+  `start --runtime binary`, `project create --origin <app url> --server local`
+  and `deploy --message …`, each with `--non-interactive --json`, for every
+  id in `ciFrameworkIds` (`e2e/journey/scripts/frameworks.mjs`). The ids in
+  `ciExcludedFrameworkIds` run only by hand (`--framework <id>`).
+- The app is the conformance app, never a copy kept here: `copyFixtureApp`
+  (`e2e/journey/scripts/prepare-app.mjs`) leaves out the lane's files, takes
+  `@zitadel/*` at `latest` from the registry and spells out `catalog:` from
+  `pnpm-workspace.yaml`. A framework's `publicPrefix` (`frameworks.mjs`) is
+  the `--public-prefix` its SDK skill names.
+- Use `npm` in the app, as the documented path does.
+- Keep the apps and temporary registries outside the worktree, and the app on
+  `localhost`: WebAuthn rejects IP relying-party IDs.
 - The remote https lane (`--remote`) is the one exception to `--server local`:
-  setup points at `e2e/journey/scripts/https-edge.mjs`, a local https edge for
+  project create points at `e2e/journey/scripts/https-edge.mjs`, a local https edge for
   `zitadel.test` that, like Vercel's, completes TLS only for its own name,
   routes by `Host` and overwrites `X-Forwarded-*`.
 - Docker fallback coverage opts in with `--runtime docker --image <tag>`.
 - Passkey coverage is required in CI and rides the `passkey-first` preset
   lane, because the shipped `password-first` flow offers no passkey.
   `JOURNEY_ENABLE_PASSKEY=0` is a local debugging escape hatch only.
-- The testkit suite (`turbo run journey --filter=@zitadel/e2e -- --suite testkit`) runs
-  `zitadel tests add` in one fresh Next app, which installs `@zitadel/testing`
-  from the journey registry, and runs the suite it wrote with `npm run test:e2e`.
-  The starter suite lives only in the CLI (`apps/cli/src/lib/test-kit/test-kit.ts`);
-  a framework joins `tests add` once this lane runs it. It never sets
-  `ZITADEL_SERVER_BINARY` or `NEXTGEN_*`: proving the published binary works
-  unconfigured is the point.
 - Skip a spec that needs the mock OIDC provider when `JOURNEY_OIDC_MOCK_URL`
   is unset: lanes on `--runtime docker` or without a built mock start none.
 
@@ -63,9 +56,8 @@ the repo root.
   enforces the set: the full one for `@zitadel/release#pack`, the journey's
   own with `--packages`.
 - The `journey:<id>` tasks are cached, so run nothing whose version the repo
-  does not fix: the CLI runs each framework CLI at its pin
-  ([cli](../../apps/cli/AGENTS.md)); only the npm ranges those write resolve
-  at run time.
+  does not fix: the conformance apps and the catalog are in their key; only
+  the npm ranges those name resolve at run time.
 
 ## The runner
 
@@ -87,5 +79,5 @@ the repo root.
 - Time every step that takes seconds with `timePhase` and add its phase to
   `PHASES` (`e2e/journey/scripts/timings.mjs`): the lane × phase table in the
   job summary is how a slow lane is found.
-- Upload logs, setup JSON, lockfiles, Playwright traces and reports and
-  metadata; never generated `node_modules` or `.next` directories.
+- Upload logs, the CLI steps' JSON, lockfiles, Playwright traces and reports
+  and metadata; never the app's `node_modules` or `.next` directories.

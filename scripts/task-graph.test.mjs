@@ -540,7 +540,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
       ({ taskId, resolvedTaskDefinition }) =>
         resolvedTaskDefinition.cache && taskId.startsWith("@zitadel/e2e#journey:"),
     );
-    expect(journeys.length).toBeGreaterThanOrEqual(13);
+    expect(journeys.length).toBeGreaterThanOrEqual(10);
     const docker = dry({ JOURNEY_RUNTIME: "docker" });
     const ci = dry({
       JOURNEY_WORK_DIR: "/home/runner/work/_temp/ci-journey",
