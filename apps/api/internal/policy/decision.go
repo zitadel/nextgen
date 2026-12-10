@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/ext"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -41,6 +43,10 @@ const (
 	// static estimate assumes strings of [Limits.MaxListSize]; the runtime
 	// cost limit still bounds a rule over a longer one.
 	MaxDecisionStringLength = 1024
+	// MaxDecisionRelationChecks caps the different relations the rules of
+	// one decision may check with allowed(). A repeated question is
+	// answered once.
+	MaxDecisionRelationChecks = 8
 )
 
 var (
@@ -51,10 +57,46 @@ var (
 
 // The variables a rule sees.
 const (
-	decisionContextVar = "context"
-	decisionCallerVar  = "caller"
-	decisionActionVar  = "action"
+	decisionContextVar  = "context"
+	decisionCallerVar   = "caller"
+	decisionActionVar   = "action"
+	decisionResourceVar = "resource"
+	// decisionAllowedFunc is allowed(relation, object): whether the caller
+	// holds relation on object in the project's authorization model
+	// (on-ramp.md §5). Its answer depends on stored relations, so it is
+	// bound per decision.
+	decisionAllowedFunc = "allowed"
 )
+
+// ErrDecisionRelation is returned when a rule's allowed() cannot be answered:
+// the project has no authorization model, the question does not fit it, the
+// object is malformed, or the rules check too many relations. It fails the
+// decision rather than answering false, so a rule such as !allowed(...)
+// never matches by mistake.
+var ErrDecisionRelation = errors.New("policy: allowed() cannot be answered")
+
+// AllowedFunc answers allowed(relation, object) for the caller of one
+// decision. An error it returns that wraps [ErrDecisionRelation] is the
+// caller's or the rule's fault; any other is a server fault.
+type AllowedFunc func(ctx context.Context, relation, object string) (bool, error)
+
+// RelationCheck is one allowed() a decision's rules asked, with its answer.
+type RelationCheck struct {
+	Relation string
+	Object   string
+	Allowed  bool
+}
+
+// DecisionInput is what one decision runs its rules over.
+type DecisionInput struct {
+	Caller DecisionCaller
+	// Context is what [DecisionRules.CheckContext] returned.
+	Context map[string]any
+	// Resource is the call's resource; empty when it sent none.
+	Resource string
+	// Allowed answers allowed(); nil fails a rule that calls it.
+	Allowed AllowedFunc
+}
 
 // DecisionCaller is who asks, as Zitadel verified it from the token.
 type DecisionCaller struct {
@@ -75,6 +117,9 @@ type DecisionMatch struct {
 	Decide string
 	// Approvals is how many people must approve an ask.
 	Approvals int
+	// Relations are the relations the rules checked with allowed(), in the
+	// order they were first asked, each once.
+	Relations []RelationCheck
 }
 
 // DecisionRules is one action compiled, ready to decide calls.
@@ -91,6 +136,8 @@ type compiledDecisionRule struct {
 	program cel.Program
 	// contextReads are the context keys the rule reads, sorted.
 	contextReads []string
+	// readsResource is true when the rule reads resource.
+	readsResource bool
 }
 
 // CompileDecisionActions checks every action of one API: unique, valid
@@ -134,6 +181,10 @@ func CompileDecisionAction(api string, action domain.DecisionAction) (*DecisionR
 		cel.Variable(decisionCallerVar+".scopes", cel.ListType(cel.StringType)),
 		cel.Variable(decisionActionVar+".name", cel.StringType),
 		cel.Variable(decisionActionVar+".api", cel.StringType),
+		cel.Variable(decisionResourceVar, cel.StringType),
+		cel.Function(decisionAllowedFunc,
+			cel.Overload("allowed_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.BoolType,
+				cel.LateFunctionBinding())),
 	}
 	keys := make([]string, 0, len(action.Context))
 	for key := range action.Context {
@@ -195,6 +246,9 @@ func CompileDecisionAction(api string, action domain.DecisionAction) (*DecisionR
 			for _, ref := range cr.contextReads {
 				if key, ok := strings.CutPrefix(ref, decisionContextVar+"."); ok {
 					compiled.contextReads = append(compiled.contextReads, key)
+				}
+				if ref == decisionResourceVar {
+					compiled.readsResource = true
 				}
 			}
 		}
@@ -280,12 +334,15 @@ func toFloat64(value any) (float64, bool) {
 
 // Decide runs the rules in order over a context [DecisionRules.CheckContext]
 // returned. The first rule that matches decides; when none does, the answer
-// is deny with no rule. A rule that reads a key the call did not send is
-// [ErrDecisionContext]: it fails closed rather than being skipped.
-func (d *DecisionRules) Decide(ctx context.Context, caller DecisionCaller, callContext map[string]any) (DecisionMatch, error) {
+// is deny with no rule. A rule that reads a key the call did not send, or
+// resource when it sent none, is [ErrDecisionContext]: it fails closed
+// rather than being skipped. A rule whose allowed() cannot be answered is
+// [ErrDecisionRelation].
+func (d *DecisionRules) Decide(ctx context.Context, in DecisionInput) (DecisionMatch, error) {
 	if d == nil {
 		return DecisionMatch{}, errors.New("policy: decision rules not compiled")
 	}
+	caller := in.Caller
 	vars := map[string]any{
 		decisionCallerVar + ".user_id":   caller.UserID,
 		decisionCallerVar + ".client_id": caller.ClientID,
@@ -293,18 +350,32 @@ func (d *DecisionRules) Decide(ctx context.Context, caller DecisionCaller, callC
 		decisionCallerVar + ".scopes":    append([]string{}, caller.Scopes...),
 		decisionActionVar + ".name":      d.action,
 		decisionActionVar + ".api":       d.api,
+		decisionResourceVar:              in.Resource,
 	}
-	for key, value := range callContext {
+	for key, value := range in.Context {
 		vars[decisionContextVar+"."+key] = value
+	}
+	checks := &relationChecks{ctx: ctx, allowed: in.Allowed}
+	activation, err := cel.FunctionVars(vars, map[string]cel.LateBoundFunction{
+		decisionAllowedFunc: checks.call,
+	})
+	if err != nil {
+		return DecisionMatch{}, fmt.Errorf("policy: decision activation: %w", err)
 	}
 	for _, rule := range d.rules {
 		if rule.program != nil {
 			for _, key := range rule.contextReads {
-				if _, ok := callContext[key]; !ok {
+				if _, ok := in.Context[key]; !ok {
 					return DecisionMatch{}, fmt.Errorf("%w: rule %q reads %q, which the call did not send", ErrDecisionContext, rule.Name, key)
 				}
 			}
-			out, _, err := rule.program.ContextEval(ctx, vars)
+			if rule.readsResource && in.Resource == "" {
+				return DecisionMatch{}, fmt.Errorf("%w: rule %q reads resource, which the call did not send", ErrDecisionContext, rule.Name)
+			}
+			out, _, err := rule.program.ContextEval(ctx, activation)
+			if checks.err != nil {
+				return DecisionMatch{}, fmt.Errorf("rule %q: %w", rule.Name, checks.err)
+			}
 			if err != nil {
 				return DecisionMatch{}, fmt.Errorf("policy: rule %q: %w", rule.Name, err)
 			}
@@ -316,13 +387,54 @@ func (d *DecisionRules) Decide(ctx context.Context, caller DecisionCaller, callC
 				continue
 			}
 		}
-		match := DecisionMatch{Rule: rule.Name, Decide: rule.Decide}
+		match := DecisionMatch{Rule: rule.Name, Decide: rule.Decide, Relations: checks.asked}
 		if rule.Decide == domain.DecideAsk {
 			match.Approvals = rule.RequiredApprovals()
 		}
 		return match, nil
 	}
-	return DecisionMatch{Decide: domain.DecideDeny}, nil
+	return DecisionMatch{Decide: domain.DecideDeny, Relations: checks.asked}, nil
+}
+
+// relationChecks answers the allowed() calls of one decision, each question
+// once, and keeps the first error, which fails the decision.
+type relationChecks struct {
+	ctx     context.Context
+	allowed AllowedFunc
+	asked   []RelationCheck
+	err     error
+}
+
+func (c *relationChecks) call(_ string, args ...ref.Val) ref.Val {
+	if c.err != nil {
+		return types.NewErr("%v", c.err)
+	}
+	relation, okRelation := args[0].Value().(string)
+	object, okObject := args[1].Value().(string)
+	if !okRelation || !okObject {
+		return types.NewErr("allowed() takes two strings")
+	}
+	for _, check := range c.asked {
+		if check.Relation == relation && check.Object == object {
+			return types.Bool(check.Allowed)
+		}
+	}
+	fail := func(err error) ref.Val {
+		c.err = err
+		return types.NewErr("%v", err)
+	}
+	if c.allowed == nil {
+		return fail(fmt.Errorf("%w: this decision cannot check relations", ErrDecisionRelation))
+	}
+	if len(c.asked) >= MaxDecisionRelationChecks {
+		return fail(fmt.Errorf("%w: the rules check more than %d relations", ErrDecisionRelation, MaxDecisionRelationChecks))
+	}
+	allowed, err := c.allowed(c.ctx, relation, object)
+	if err != nil {
+		return fail(err)
+	}
+	c.asked = append(c.asked, RelationCheck{Relation: relation, Object: object, Allowed: allowed})
+	return types.Bool(allowed)
 }
 
 // Action is the name of the compiled action.

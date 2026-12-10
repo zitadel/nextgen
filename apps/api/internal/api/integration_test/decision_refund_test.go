@@ -37,6 +37,17 @@ const (
 // asks, and its support agent, which acts, to what the project serves.
 func deployRefundShop(t *testing.T, projectID string) {
 	t.Helper()
+	deployRefundShopWith(t, projectID, []any{
+		map[string]any{"name": "small", "when": "context.amount <= 500", "decide": "allow"},
+		map[string]any{"name": "medium", "when": "context.amount <= 5000", "decide": "ask", "approvals": 1},
+		map[string]any{"name": "large", "decide": "deny"},
+	})
+}
+
+// deployRefundShopWith deploys the refund shop with rules of its own for
+// refund.create.
+func deployRefundShopWith(t *testing.T, projectID string, rules []any) {
+	t.Helper()
 	shop, err := json.Marshal(map[string]any{
 		"slug": "shop", "name": "Shop",
 		"clients": []any{
@@ -57,11 +68,7 @@ func deployRefundShop(t *testing.T, projectID string) {
 			"actions": []any{map[string]any{
 				"name": "refund.create", "description": "Refund an order", "scope": "refunds.write",
 				"context": map[string]string{"amount": "number", "order_id": "string"},
-				"rules": []any{
-					map[string]any{"name": "small", "when": "context.amount <= 500", "decide": "allow"},
-					map[string]any{"name": "medium", "when": "context.amount <= 5000", "decide": "ask", "approvals": 1},
-					map[string]any{"name": "large", "decide": "deny"},
-				},
+				"rules":   rules,
 			}},
 		}},
 	})
