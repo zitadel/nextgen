@@ -3,7 +3,7 @@
  *
  * Configures the engine per the security pipeline in
  * `docs/design/flowengine/template-security.md` and registers the
- * `| t` filter and `{% mandatory_gates %}` tag from
+ * `| t` filter and the `{% mandatory_gates %}` and `{% atom %}` tags from
  * `docs/design/branding/templates.md`.
  *
  * Hard rules:

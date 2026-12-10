@@ -65,37 +65,30 @@ The bundled default is the reference: `packages/components/src/orchestrator/temp
     <h1 slot="header" class="zl-card-title">{{ step.texts.title_key | t: identity.display_name }}</h1>
 
     {% for f in fields %}
-      {% assign field_err = f.name | fieldError: errors %}
       {% case f.type %}
       {% when 'checkbox' %}
-        <zl-checkbox name="{{ f.name }}" label="{{ f.text_key | t }}" value="true"></zl-checkbox>
+        {% atom tag: "zl-checkbox", from: f.props %}
       {% when 'select' %}
-        <zl-select name="{{ f.name }}" label="{{ f.text_key | t }}"
-          options='{{ f.validation.enum | selectOptions | json }}'></zl-select>
+        {% atom tag: "zl-select", from: f.props %}
       {% else %}
-        <zl-field name="{{ f.name }}" label="{{ f.text_key | t }}" type="{{ f.type }}"
-          value="{{ f.value }}" {% if f.required %}required{% endif %}
-          {% if f.read_only %}readonly{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}></zl-field>
+        {% atom tag: "zl-field", from: f.props %}
       {% endcase %}
     {% endfor %}
 
     {% for err in errors %}
       {% if err | formLevelError %}
-        <zl-alert data-zl-step-error>{{ err.text_key | t }}</zl-alert>
+        {% atom tag: "zl-alert", from: err.props %}
       {% endif %}
     {% endfor %}
 
     {% for a in actions %}
       {% if a.primary %}
-        <zl-button hierarchy="primary" type="submit" block action="{{ a.name }}"
-          label="{{ a.text_key | t }}" {% if loading %}loading{% endif %}></zl-button>
+        {% atom tag: "zl-button", from: a.props %}
       {% endif %}
     {% endfor %}
 
     {% if challenge %}
-      <zl-passkey challenge-id="{{ challenge.challenge_id }}"
-        options='{{ challenge.options | json }}'></zl-passkey>
+      {% atom tag: "zl-passkey", from: challenge.props %}
     {% endif %}
 
     {% mandatory_gates %}
@@ -108,7 +101,7 @@ Notes:
 - The `typography.font_url` stylesheet is injected by the orchestrator when the element runs as `variant="page"`; the template does not emit the `<link>` tag itself.
 - `actions` is an ordered array of entries carrying `name` and a `primary: true` flag on the primary entry ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md)); look an action up with `{% assign submit = actions | where: "name", "submit" | first %}`. There is no `actions.primary` alias.
 - `register` and `sign_in` render as links carrying `data-action`. `recover` is passed to the password `<zl-field>` as `forgot-password-action`, and renders as a `data-action` link only on a step with no password field. Other secondary actions render as `<zl-button hierarchy="secondary">`.
-- `{% atom tag: "zl-consent", from: consent.props %}` writes one atom from the step's data: the consent summary, or a field as `zl-field`, `zl-checkbox` or `zl-select` (`from: f.props`). The engine prepares `props` for each field, action, identifier, consent, challenge and message, and `sso_props` for the identity providers. Write an attribute after `from:` to override it, named with dashes as in HTML. A filter does not work there, so `{% assign %}` the value first. `nil` leaves it off (and removes one the atom would set), `true` writes it bare, and a string, `""` included, sets it. An attribute the atom's manifest does not list is dropped. Writing the atom's tag by hand still works.
+- `{% atom tag: "zl-consent", from: consent.props %}` writes one atom from the step's data: the consent summary, or a field as `zl-field`, `zl-checkbox` or `zl-select` (`from: f.props`). The engine prepares `props` for each field, action, identifier, consent, challenge, message and error, and `sso_props` for the identity providers. Write an attribute after `from:` to override it, named with dashes as in HTML. A filter does not work there, so `{% assign %}` the value first. `nil` leaves it off (and removes one the atom would set), `true` writes it bare, and a string, `""` included, sets it. An attribute the atom's manifest does not list is dropped with a console warning, except the ones the sanitiser keeps on every element (`id`, `class`, `title`, `hidden`, `data-*`, `aria-*` and the like). Writing the atom's tag by hand still works.
 - `{% mandatory_gates %}` appends any required field and the primary action the template left out. The authoring validator requires the tag ([`validator.md`](validator.md)).
 
 ## Built-in set and the design catalog
@@ -180,7 +173,7 @@ Every template should render:
 - A `<zl-alert>` outlet for step-level errors.
 - A single trailing `{% mandatory_gates %}` tag.
 
-Of these, the authoring validator enforces the last one only. At render time `{% mandatory_gates %}` appends any required field and the primary action a template left out; nothing else on the list is checked or repaired. No atom renders `gates` (`captcha`) or `sso_providers` yet, so a template has nothing to place for them. See [`validator.md`](validator.md) for what ships and for the structural validation design, and [`../flowengine/template-security.md`](../flowengine/template-security.md) for the security rules.
+Of these, the authoring validator enforces the last one only. At render time `{% mandatory_gates %}` appends any required field and the primary action a template left out; nothing else on the list is checked or repaired. No atom renders `gates` (`captcha`) yet, so a template has nothing to place for it. See [`validator.md`](validator.md) for what ships and for the structural validation design, and [`../flowengine/template-security.md`](../flowengine/template-security.md) for the security rules.
 
 A template renders no identifier control for a password-only step. A step that collects a password without the identifier carries one in `step.identifier` for the surrounding form to hold, so a manager can save the pair — but that is the widget's to place, not the template's: the template context exposes `step` as `name`, `complete` and `texts` only, and the sanitiser drops a raw `<input>` or `<form>` regardless (they are not in its allowlist, `packages/components/src/orchestrator/sanitiser/allowlist.ts`). An ejected template keeps the behaviour by leaving it alone.
 

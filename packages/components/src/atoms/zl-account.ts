@@ -24,7 +24,7 @@ import "./zl-icon.js";
  *   border      1px `--zl-border`; `--zl-accent` behind it on hover
  *   font        `--zl-text-sm-*`, the identifier at `--zl-font-weight-medium`
  *
- * The template decides what it shows, per step:
+ * The engine decides what it shows, per step:
  *
  *   identifier  what the visitor typed; never a user id, so the chip
  *               confirms no account

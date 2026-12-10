@@ -60,7 +60,7 @@ export const en: Record<string, string> = {
   "collect-credentials.field.email": "Email",
   "collect-credentials.field.email.placeholder": "you@example.com",
   "collect-credentials.field.password": "Password",
-  // No static password rule hint: the template builds it from the field's own
+  // No static password rule hint: `prepareContext` builds it from the field's own
   // `validation.min_length` (`fieldRuleHint`, "hint.field_min_length"), which
   // the server sets from the project's password policy.
   "collect-credentials.action.submit": "Sign up",
