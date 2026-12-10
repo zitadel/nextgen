@@ -101803,6 +101803,52 @@ func (o OptTeamConnectionInvalidDetails) Or(d TeamConnectionInvalidDetails) Team
 	return d
 }
 
+// NewOptTeamConnectionIssuerTakenDetails returns new OptTeamConnectionIssuerTakenDetails with value set to v.
+func NewOptTeamConnectionIssuerTakenDetails(v TeamConnectionIssuerTakenDetails) OptTeamConnectionIssuerTakenDetails {
+	return OptTeamConnectionIssuerTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamConnectionIssuerTakenDetails is optional TeamConnectionIssuerTakenDetails.
+type OptTeamConnectionIssuerTakenDetails struct {
+	Value TeamConnectionIssuerTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamConnectionIssuerTakenDetails was set.
+func (o OptTeamConnectionIssuerTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamConnectionIssuerTakenDetails) Reset() {
+	var v TeamConnectionIssuerTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamConnectionIssuerTakenDetails) SetTo(v TeamConnectionIssuerTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamConnectionIssuerTakenDetails) Get() (v TeamConnectionIssuerTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamConnectionIssuerTakenDetails) Or(d TeamConnectionIssuerTakenDetails) TeamConnectionIssuerTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTeamConnectionNotFoundDetails returns new OptTeamConnectionNotFoundDetails with value set to v.
 func NewOptTeamConnectionNotFoundDetails(v TeamConnectionNotFoundDetails) OptTeamConnectionNotFoundDetails {
 	return OptTeamConnectionNotFoundDetails{
@@ -131727,6 +131773,7 @@ type SetTeamConnectionErrorResponse struct {
 	EncKeyUnknownAlg             EncKeyUnknownAlg
 	TeamConnectionDomainTaken    TeamConnectionDomainTaken
 	TeamConnectionInvalid        TeamConnectionInvalid
+	TeamConnectionIssuerTaken    TeamConnectionIssuerTaken
 	TeamConnectionSecretRequired TeamConnectionSecretRequired
 	TeamTeamNotFound             TeamTeamNotFound
 	TeamPermissionDenied         TeamPermissionDenied
@@ -131761,6 +131808,7 @@ const (
 	EncKeyUnknownAlgSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "enc_key.unknown_alg"
 	TeamConnectionDomainTakenSetTeamConnectionErrorResponse    SetTeamConnectionErrorResponseType = "team.connection_domain_taken"
 	TeamConnectionInvalidSetTeamConnectionErrorResponse        SetTeamConnectionErrorResponseType = "team.connection_invalid"
+	TeamConnectionIssuerTakenSetTeamConnectionErrorResponse    SetTeamConnectionErrorResponseType = "team.connection_issuer_taken"
 	TeamConnectionSecretRequiredSetTeamConnectionErrorResponse SetTeamConnectionErrorResponseType = "team.connection_secret_required"
 	TeamTeamNotFoundSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "team.team_not_found"
 	TeamPermissionDeniedSetTeamConnectionErrorResponse         SetTeamConnectionErrorResponseType = "team.permission_denied"
@@ -131876,6 +131924,11 @@ func (s SetTeamConnectionErrorResponse) IsTeamConnectionDomainTaken() bool {
 // IsTeamConnectionInvalid reports whether SetTeamConnectionErrorResponse is TeamConnectionInvalid.
 func (s SetTeamConnectionErrorResponse) IsTeamConnectionInvalid() bool {
 	return s.Type == TeamConnectionInvalidSetTeamConnectionErrorResponse
+}
+
+// IsTeamConnectionIssuerTaken reports whether SetTeamConnectionErrorResponse is TeamConnectionIssuerTaken.
+func (s SetTeamConnectionErrorResponse) IsTeamConnectionIssuerTaken() bool {
+	return s.Type == TeamConnectionIssuerTakenSetTeamConnectionErrorResponse
 }
 
 // IsTeamConnectionSecretRequired reports whether SetTeamConnectionErrorResponse is TeamConnectionSecretRequired.
@@ -132365,6 +132418,27 @@ func NewTeamConnectionInvalidSetTeamConnectionErrorResponse(v TeamConnectionInva
 	return s
 }
 
+// SetTeamConnectionIssuerTaken sets SetTeamConnectionErrorResponse to TeamConnectionIssuerTaken.
+func (s *SetTeamConnectionErrorResponse) SetTeamConnectionIssuerTaken(v TeamConnectionIssuerTaken) {
+	s.Type = TeamConnectionIssuerTakenSetTeamConnectionErrorResponse
+	s.TeamConnectionIssuerTaken = v
+}
+
+// GetTeamConnectionIssuerTaken returns TeamConnectionIssuerTaken and true boolean if SetTeamConnectionErrorResponse is TeamConnectionIssuerTaken.
+func (s SetTeamConnectionErrorResponse) GetTeamConnectionIssuerTaken() (v TeamConnectionIssuerTaken, ok bool) {
+	if !s.IsTeamConnectionIssuerTaken() {
+		return v, false
+	}
+	return s.TeamConnectionIssuerTaken, true
+}
+
+// NewTeamConnectionIssuerTakenSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamConnectionIssuerTaken.
+func NewTeamConnectionIssuerTakenSetTeamConnectionErrorResponse(v TeamConnectionIssuerTaken) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamConnectionIssuerTaken(v)
+	return s
+}
+
 // SetTeamConnectionSecretRequired sets SetTeamConnectionErrorResponse to TeamConnectionSecretRequired.
 func (s *SetTeamConnectionErrorResponse) SetTeamConnectionSecretRequired(v TeamConnectionSecretRequired) {
 	s.Type = TeamConnectionSecretRequiredSetTeamConnectionErrorResponse
@@ -132518,7 +132592,9 @@ type SetTeamConnectionRequest struct {
 	// The provider's issuer, whose discovery document names its endpoints, such as
 	// `https://acme.okta.com`. Fixed for the life of the connection: a change is refused with
 	// `idp.field_immutable`, since it would point the people already linked at another provider's
-	// accounts.
+	// accounts. One team's connection of a project has an issuer: another team's answers
+	// `409 team.connection_issuer_taken`, since assertions of the issuer (identity assertion grants) find
+	// the team by it.
 	Issuer string `json:"issuer"`
 	// The client id of the application registered at the provider.
 	ClientID string `json:"client_id"`
@@ -136216,6 +136292,59 @@ func (s *TeamConnectionInvalid) SetDetails(val OptTeamConnectionInvalidDetails) 
 type TeamConnectionInvalidDetails map[string]jx.Raw
 
 func (s *TeamConnectionInvalidDetails) init() TeamConnectionInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamConnectionIssuerTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamConnectionIssuerTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamConnectionIssuerTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamConnectionIssuerTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamConnectionIssuerTaken) GetDetails() OptTeamConnectionIssuerTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamConnectionIssuerTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamConnectionIssuerTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamConnectionIssuerTaken) SetDetails(val OptTeamConnectionIssuerTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamConnectionIssuerTakenDetails map[string]jx.Raw
+
+func (s *TeamConnectionIssuerTakenDetails) init() TeamConnectionIssuerTakenDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

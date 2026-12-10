@@ -10,22 +10,24 @@ import (
 )
 
 const (
-	teamConnectionColumns = `c.project_id, c.team_id, c.connection_id, c.enabled, c.client_secret, c.created_at, c.updated_at,` +
+	teamConnectionColumns = `c.project_id, c.team_id, c.connection_id, c.issuer, c.enabled, c.client_secret, c.created_at, c.updated_at,` +
 		` ARRAY(SELECT d.domain FROM zitadel_nextgen.team_connection_domains d` +
 		` WHERE d.project_id = c.project_id AND d.team_id = c.team_id ORDER BY d.domain)`
 	teamConnectionByTeamStmt = `SELECT ` + teamConnectionColumns + ` FROM zitadel_nextgen.team_connections c` +
 		` WHERE c.project_id = $1 AND c.team_id = $2`
 	teamConnectionByConnectionStmt = `SELECT ` + teamConnectionColumns + ` FROM zitadel_nextgen.team_connections c` +
 		` WHERE c.project_id = $1 AND c.connection_id = $2`
+	teamConnectionsByIssuerStmt = `SELECT ` + teamConnectionColumns + ` FROM zitadel_nextgen.team_connections c` +
+		` WHERE c.project_id = $1 AND c.issuer = $2 ORDER BY c.team_id`
 	teamConnectionByDomainStmt = `SELECT ` + teamConnectionColumns + ` FROM zitadel_nextgen.team_connections c` +
 		` JOIN zitadel_nextgen.team_connection_domains x ON x.project_id = c.project_id AND x.team_id = c.team_id` +
 		` WHERE c.project_id = $1 AND x.domain = $2`
 	// putTeamConnectionStmt keeps created_at and the connection of the row there is.
 	putTeamConnectionStmt = `INSERT INTO zitadel_nextgen.team_connections` +
-		` (project_id, team_id, connection_id, enabled, client_secret, created_at, updated_at)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $6)` +
+		` (project_id, team_id, connection_id, enabled, client_secret, created_at, updated_at, issuer)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $6, $7)` +
 		` ON CONFLICT (project_id, team_id) DO UPDATE SET` +
-		` enabled = EXCLUDED.enabled, client_secret = EXCLUDED.client_secret, updated_at = EXCLUDED.updated_at` +
+		` issuer = EXCLUDED.issuer, enabled = EXCLUDED.enabled, client_secret = EXCLUDED.client_secret, updated_at = EXCLUDED.updated_at` +
 		` RETURNING created_at, updated_at`
 	deleteTeamConnectionDomainsStmt = `DELETE FROM zitadel_nextgen.team_connection_domains WHERE project_id = $1 AND team_id = $2`
 	deleteTeamConnectionStmt        = `DELETE FROM zitadel_nextgen.team_connections WHERE project_id = $1 AND team_id = $2`
@@ -54,6 +56,19 @@ func (s teamConnectionStatements) GetTeamConnectionByDomain(ctx context.Context,
 	return s.getOne(ctx, teamConnectionByDomainStmt, projectID, emailDomain)
 }
 
+// ListTeamConnectionsByIssuer implements [service.TeamConnectionStatements].
+func (s teamConnectionStatements) ListTeamConnectionsByIssuer(ctx context.Context, projectID, issuer string) ([]*domain.TeamConnection, error) {
+	rows, err := s.client.Query(ctx, teamConnectionsByIssuerStmt, projectID, issuer)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	connections, err := pgx.CollectRows(rows, scanTeamConnection)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return connections, nil
+}
+
 func (s teamConnectionStatements) getOne(ctx context.Context, stmt, projectID, key string) (*domain.TeamConnection, error) {
 	rows, err := s.client.Query(ctx, stmt, projectID, key)
 	if err != nil {
@@ -76,6 +91,7 @@ func (s teamConnectionStatements) PutTeamConnection(ctx context.Context, connect
 			connection.Enabled,
 			connection.ClientSecret,
 			connection.UpdatedAt,
+			connection.Issuer,
 		).Scan(&connection.CreatedAt, &connection.UpdatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -96,6 +112,7 @@ func scanTeamConnection(row pgx.CollectableRow) (*domain.TeamConnection, error) 
 		&connection.ProjectID,
 		&connection.TeamID,
 		&connection.ConnectionID,
+		&connection.Issuer,
 		&connection.Enabled,
 		&connection.ClientSecret,
 		&connection.CreatedAt,

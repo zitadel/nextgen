@@ -23197,7 +23197,7 @@
             "type": "string",
             "pattern": "^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)(/[^\\s?#]*)?$",
             "x-zitadel-pattern-message": "must be an https URL (http is allowed for localhost only)",
-            "description": "The provider's issuer, whose discovery document names its endpoints,\nsuch as `https://acme.okta.com`. Fixed for the life of the connection:\na change is refused with `idp.field_immutable`, since it would point\nthe people already linked at another provider's accounts.\n",
+            "description": "The provider's issuer, whose discovery document names its endpoints,\nsuch as `https://acme.okta.com`. Fixed for the life of the connection:\na change is refused with `idp.field_immutable`, since it would point\nthe people already linked at another provider's accounts. One team's\nconnection of a project has an issuer: another team's answers\n`409 team.connection_issuer_taken`, since assertions of the issuer\n(identity assertion grants) find the team by it.\n",
             "example": "https://acme.okta.com"
           },
           "client_id": {
@@ -23315,6 +23315,26 @@
               "code": {
                 "type": "string",
                 "const": "team.connection_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection_issuer_taken": {
+        "description": "Another team's connection already has this issuer\n\nError code: team.connection_issuer_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.connection_issuer_taken"
               }
             },
             "required": [
@@ -33144,6 +33164,13 @@
           "message": "the team connection is invalid"
         }
       },
+      "team-connection_issuer_taken": {
+        "summary": "team.connection_issuer_taken",
+        "value": {
+          "code": "team.connection_issuer_taken",
+          "message": "another team's connection already has this issuer"
+        }
+      },
       "team-connection_secret_required": {
         "summary": "team.connection_secret_required",
         "value": {
@@ -41098,6 +41125,9 @@
                   "$ref": "#/components/schemas/team-connection_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/team-connection_issuer_taken"
+                },
+                {
                   "$ref": "#/components/schemas/team-connection_secret_required"
                 },
                 {
@@ -41138,6 +41168,7 @@
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "team.connection_domain_taken": "#/components/schemas/team-connection_domain_taken",
                   "team.connection_invalid": "#/components/schemas/team-connection_invalid",
+                  "team.connection_issuer_taken": "#/components/schemas/team-connection_issuer_taken",
                   "team.connection_secret_required": "#/components/schemas/team-connection_secret_required",
                   "team.team_not_found": "#/components/schemas/team-team_not_found",
                   "team.permission_denied": "#/components/schemas/team-permission_denied",
@@ -41212,6 +41243,9 @@
               },
               "team.connection_invalid": {
                 "$ref": "#/components/examples/team-connection_invalid"
+              },
+              "team.connection_issuer_taken": {
+                "$ref": "#/components/examples/team-connection_issuer_taken"
               },
               "team.connection_secret_required": {
                 "$ref": "#/components/examples/team-connection_secret_required"

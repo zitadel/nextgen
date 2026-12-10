@@ -21,7 +21,8 @@ against it.
 | `/api/orders`, `/api/refunds` | The same, over HTTP, for a user's token or a client acting for the user. |
 | `/api/support/users/{id}/orders` | Any user's orders, for the support agent acting as itself. |
 | [`src/lib/support-agent.ts`](src/lib/support-agent.ts) | The scripted support agent: client credentials to look the order up, token exchange to refund for the user, resume by `decision_id` after an approval. |
-| [`src/lib/sdk-resource.ts`](src/lib/sdk-resource.ts) | A stand-in for `@zitadel/sdk-resource` ([§8](../../docs/design/api/agent-authority.md#8-the-typescript-server-sdk)), with its exact shape. [`zitadel.ts`](src/lib/zitadel.ts) switches to the package when it lands. |
+| [`src/lib/zitadel.ts`](src/lib/zitadel.ts) | Shop's API as [`@zitadel/sdk-resource`](../../packages/sdk-resource) protects it: token verification, the 401 and the metadata, and the MCP glue of `@zitadel/sdk-resource/mcp`. |
+| [`src/lib/decisions.ts`](src/lib/decisions.ts) | Asks Zitadel's decision API ([§3](../../docs/design/api/agent-authority.md#3-decisions-at-use)) and throws the package's errors. It stands in for the package's `decided` until the Decisions lane fills that in. |
 
 Orders live in memory; every user starts with three: $120, $600 and $6,000,
 one for each refund rule.
@@ -52,5 +53,5 @@ The story harness does steps 2 to 4 itself.
 turbo run typecheck lint test --filter=@zitadel/demo-shop
 ```
 
-The unit tests cover the stand-in SDK, the refund path, the support agent and
-the MCP server against a fake Zitadel. The live behaviour is the harness's job.
+The unit tests cover the decisions client, the refund path, the support agent
+and the MCP server against a fake Zitadel. The live behaviour is the harness's job.

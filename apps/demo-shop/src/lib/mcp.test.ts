@@ -1,30 +1,53 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { createZitadelResource } from "@zitadel/sdk-resource";
+import { zitadelMcp } from "@zitadel/sdk-resource/mcp";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createDecisions } from "./decisions";
 import { mcpRoute } from "./mcp";
-import { createZitadelResource } from "./sdk-resource";
 import { resetStore } from "./store";
-import { API, claims, fakeFetch, ISSUER, RESOURCE, signer } from "./testing";
+import {
+  API,
+  BACK_CHANNEL,
+  claims,
+  fakeFetch,
+  ISSUER,
+  ISSUER_METADATA,
+  RESOURCE,
+  type Signer,
+  signer,
+} from "./testing";
 
 beforeEach(resetStore);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-async function setup(decision: Record<string, unknown>) {
-  const keys = await signer();
+// One key for the file: the SDK caches the JWKS by its URL.
+let keys: Signer | undefined;
+
+async function setup(decision: Record<string, unknown>, tokenClaims: Record<string, unknown> = {}) {
+  keys ??= await signer();
+  const served = keys;
   const fake = fakeFetch({
-    [`GET ${ISSUER}/jwks`]: () => Response.json(keys.jwks),
+    [`GET ${ISSUER_METADATA}`]: () =>
+      Response.json({ issuer: ISSUER, jwks_uri: `${BACK_CHANNEL}/jwks` }),
+    [`GET ${BACK_CHANNEL}/jwks`]: () => Response.json(served.jwks),
     [`POST ${API}/decisions`]: () => Response.json(decision),
     [`POST ${API}/decisions/dec_1/outcome`]: () => Response.json({}),
   });
-  const zitadel = createZitadelResource({
-    issuer: ISSUER,
-    resource: RESOURCE,
+  // The SDK reads the issuer's metadata and keys with the global fetch.
+  vi.stubGlobal("fetch", fake.fetch);
+  const zitadel = createZitadelResource({ issuer: ISSUER, resource: RESOURCE });
+  const decisions = createDecisions({
+    apiUrl: API,
     clientId: "c",
     clientSecret: "s",
-    apiUrl: API,
+    resource: RESOURCE,
     fetch: fake.fetch,
   });
   return {
-    serve: mcpRoute(zitadel),
-    token: await keys.sign(claims({ client_id: "client_claude" })),
+    serve: mcpRoute(zitadelMcp(zitadel), decisions),
+    token: await served.sign(claims({ client_id: "client_claude", ...tokenClaims })),
   };
 }
 
@@ -105,5 +128,24 @@ describe("Shop's MCP server", () => {
       await serve(callTool(token, "refund_order", { order_id: "ord_3" })),
     );
     expect(result.isError).toBe(true);
+  });
+
+  it("accepts a client credentials token that names the back-channel issuer", async () => {
+    const { serve, token } = await setup({}, { iss: BACK_CHANNEL });
+    const result = await resultOf(await serve(callTool(token, "list_orders", {})));
+    expect(result.isError).toBeUndefined();
+  });
+
+  it("refuses a refund to a connection without refunds.write, and names the scope", async () => {
+    const { serve, token } = await setup(
+      { decision_id: "dec_1", decision: "allow" },
+      { scope: "orders.read" },
+    );
+    const result = await resultOf(
+      await serve(callTool(token, "refund_order", { order_id: "ord_1" })),
+    );
+    const content = result.content as Array<{ text: string }>;
+    expect(result.isError).toBe(true);
+    expect(content[0]?.text).toContain("refunds.write");
   });
 });
