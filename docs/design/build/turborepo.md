@@ -334,6 +334,12 @@ Never set a `TURBO_EXPERIMENTAL_OTEL_*` variable where a checkout without
 variable: turbo then refuses to start (exit 1) on every such branch. Set them
 in the same commit as the flag, as `ci.yml` does.
 
+A malformed value stops turbo too: the headers must be comma-separated
+`key=value` pairs, so a token with a comma in it fails every CI run. Strict
+mode passes every `TURBO_*` variable to every task, so each task (and each
+package script it installs) can read the token: `AXIOM_CI_TOKEN` must be an
+ingest-only token limited to `ci-turbo-metrics` and `ci-github-traces`.
+
 Each variable replaces its whole field in `turbo.json`, so the headers carry
 the dataset as well as the token, and `turbo.json` sets no headers or
 resource. Turbo names the service `turborepo`. A failed export is logged and

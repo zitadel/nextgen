@@ -10,7 +10,7 @@ name: ci-traces
 # `workflow_run` runs this file as it is on main, in this repository, with its
 # secrets, also for a fork's pull request; that is why it checks out nothing and
 # runs no code of the run it exports. A skipped run, such as most of
-# production-checks', has no jobs and is left out. Without the AXIOM_CI_TOKEN
+# production-checks', ran none of its jobs and is left out. Without the AXIOM_CI_TOKEN
 # secret the job skips.
 
 on:
