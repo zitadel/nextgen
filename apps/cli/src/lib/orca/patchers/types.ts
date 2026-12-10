@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { FrameworkFacts } from "@/lib/orca/detectors/types";
 import type { CreatedProject } from "@/lib/backend";
 import type { ScaffoldFileClass, ScaffoldPosture } from "@/lib/sync/types";
@@ -71,7 +72,8 @@ export type PatchContext = PatchView &
 
 /** Where and how a patch is applied. Family-neutral (no file-op coupling). */
 export type PatchExecOptions = Readonly<{
-  cwd: string;
+  /** The project folder every path in the patch is resolved against. */
+  folder: Folder;
   dryRun: boolean;
   force: boolean;
   /**
@@ -232,5 +234,5 @@ export interface Patcher {
    * Probe whether the integration's managed config wirings are still applied
    * to the user's config files, without mutating anything. Read-only.
    */
-  verify(ctx: PatchContext, opts: { cwd: string }): Promise<ReadonlyArray<ConfigWiringStatus>>;
+  verify(ctx: PatchContext, opts: { folder: Folder }): Promise<ReadonlyArray<ConfigWiringStatus>>;
 }

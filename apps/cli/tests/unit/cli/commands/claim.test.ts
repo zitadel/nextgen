@@ -22,6 +22,7 @@ import { asTerminal } from "@tests/fixtures/terminal";
 
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { aServerOf } from "@tests/helpers/local-server";
+import { Folder } from "@/lib/folder";
 
 /**
  * `zitadel claim` against the api-mock, which is the only working claim
@@ -775,7 +776,7 @@ describe("claim", () => {
     // handlers match any origin, so they would otherwise swallow the stub's
     // claim routes and `onUnhandledRequest: "error"` would reject `/readyz`.
     beforeEach(() => {
-      server.use(http.all(/^http:\/\/localhost:\d+\//, () => passthrough()));
+      server.use(http.all(/^http:\/\/127\.0\.0\.1:\d+\//, () => passthrough()));
     });
 
     it("points at `zitadel start` when no local runtime is reachable", async ({
@@ -784,7 +785,7 @@ describe("claim", () => {
     }) => {
       await makeProject(cwd);
       await LocalRuntime.write(
-        cwd,
+        Folder.of(cwd),
         runtimeFor(cwd, "http://localhost:9", (await aServerOf(daemon, cwd)).pid),
       );
 
@@ -799,7 +800,10 @@ describe("claim", () => {
     it("claims against the resolved local server", async ({ serve, daemon, dir: cwd }) => {
       await makeProject(cwd);
       const serverUrl = await startClaimServer(serve);
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest([
         "claim",
@@ -831,7 +835,10 @@ describe("claim", () => {
         serve,
         "https://preview.zitadel.com/ui/console/claim?challenge_id=ch_localstub",
       );
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 
@@ -849,7 +856,10 @@ describe("claim", () => {
         serve,
         "http://localhost/claim/ch_localstub\u001b[2Jwiped",
       );
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 
@@ -865,7 +875,10 @@ describe("claim", () => {
     }) => {
       await makeProject(cwd);
       const serverUrl = await startClaimServer(serve);
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 

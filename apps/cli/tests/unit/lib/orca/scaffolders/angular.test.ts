@@ -36,7 +36,7 @@ describe("AngularScaffolder", () => {
       "src/app/app.css": "starter",
     });
 
-    await new AngularScaffolder(SUPPORTED_NODE).scaffold(cwd, "angular");
+    await new AngularScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "angular");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");

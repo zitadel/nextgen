@@ -640,7 +640,7 @@ export default class ApplicationCreate extends Telemetered(
    */
   protected async preview({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
     await refuseOutsideProject(
-      this.cwd,
+      this.folder,
       "declared applications live under .zitadel/applications/.",
     );
     const intended = await this.intended(flags);
@@ -672,7 +672,7 @@ export default class ApplicationCreate extends Telemetered(
    */
   protected async apply({ flags }: Admitted<typeof ApplicationCreate>): Promise<CommandResult> {
     await refuseOutsideProject(
-      this.cwd,
+      this.folder,
       "declared applications live under .zitadel/applications/.",
     );
     const intended = await this.intended(flags);
@@ -714,7 +714,7 @@ export default class ApplicationCreate extends Telemetered(
         file.path === `${META_SCHEMA_DIR}/oauth-settings.json`
       );
     });
-    const metaWrites = await meta.write(this.cwd, { dryRun: false });
+    const metaWrites = await meta.write(this.folder, { dryRun: false });
     for (const artifact of metaWrites.written) {
       if (artifact.kind === "file") {
         written.push(artifact.path);

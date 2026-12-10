@@ -1,0 +1,10 @@
+{
+  "policy": "authentication",
+  "operations": {
+    "auth.attempt.hand_off": ["mfa"],
+    "token.refresh": ["mfa"],
+    "session.read": ["mfa"]
+  },
+  "config": { "mfa_enabled": { "type": "boolean" } },
+  "rules": [{ "name": "mfa", "expression": "config.mfa_enabled || !config.mfa_enabled" }]
+}

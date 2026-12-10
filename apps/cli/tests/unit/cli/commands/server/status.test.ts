@@ -13,6 +13,7 @@ import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpe
 import { asTerminal } from "@tests/fixtures/terminal";
 import { asOneLine } from "@tests/helpers/one-line";
 import { stripAnsi } from "@tests/helpers/run-cli";
+import { Folder } from "@/lib/folder";
 
 // The platform is unreachable unless a test says otherwise — a network error,
 // not an HTTP status — so the user-presence probe reads as "unknown" and
@@ -423,7 +424,7 @@ describe("status command", () => {
     other: binDir,
   }) => {
     await makeProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
 
     // The docker-backend fixture makes status spawn `docker inspect`; a fake
     // on PATH keeps the test hermetic — with a wedged Docker daemon the real
@@ -554,7 +555,7 @@ describe("status command", () => {
     other: binDir,
   }) => {
     await configuredProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
     await writeFile(join(binDir, "docker"), "#!/usr/bin/env node\nprocess.exit(1);\n");
     await chmod(join(binDir, "docker"), 0o755);
     server.use(
@@ -709,7 +710,7 @@ describe("status command", () => {
 
   it("says in text where a stopped local server last ran", async ({ dir: cwd, other: binDir }) => {
     await configuredProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
     await writeFile(join(binDir, "docker"), "#!/usr/bin/env node\nprocess.exit(1);\n");
     await chmod(join(binDir, "docker"), 0o755);
 
@@ -719,7 +720,7 @@ describe("status command", () => {
     );
 
     expect(stripAnsi(res.stdout)).toContain(
-      "The local server is stopped, and last ran at http://localhost:9 (docker).",
+      "The local server is stopped, and last ran at http://127.0.0.1:9 (docker).",
     );
   });
 
@@ -728,7 +729,7 @@ describe("status command", () => {
     other: noDocker,
   }) => {
     await configuredProject(cwd);
-    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await LocalRuntime.write(Folder.of(cwd), runtimeFor(cwd, "http://localhost:9"));
 
     const res = await runCliForTest(
       ["status", "--cwd", cwd, "--server", "https://preview.zitadel.com"],

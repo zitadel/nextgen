@@ -20,7 +20,7 @@ export default defineConfig({
           throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
         }
         return new URL(url).origin;
-      })(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8315"),
+      })(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://127.0.0.1:8315"),
 
         changeOrigin: true,
         xfwd: true,
@@ -34,7 +34,7 @@ export default defineConfig({
           throw new Error(`ZITADEL_URL is not an http(s) URL: ${url}`);
         }
         return new URL(url).origin;
-      })(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8315"),
+      })(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://127.0.0.1:8315"),
 
         changeOrigin: true,
         xfwd: true,

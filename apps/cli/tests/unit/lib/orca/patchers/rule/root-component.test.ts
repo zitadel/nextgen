@@ -9,6 +9,7 @@ import {
   type RootMount,
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
+import { Folder } from "@/lib/folder";
 import { it } from "@tests/fixtures";
 
 /** A React root, as the React patcher writes and mounts it. */
@@ -58,7 +59,7 @@ describe("viteEntry", () => {
         '    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n',
     });
 
-    expect(await viteEntry(cwd)).toBe("src/main.tsx");
+    expect(await viteEntry(Folder.of(cwd))).toBe("src/main.tsx");
   });
 
   it("passes over commented-out, classic and remote scripts", async ({ dir }) => {
@@ -70,11 +71,11 @@ describe("viteEntry", () => {
         "<script src='./src/index.jsx' type=module></script>\n",
     });
 
-    expect(await viteEntry(cwd)).toBe("src/index.jsx");
+    expect(await viteEntry(Folder.of(cwd))).toBe("src/index.jsx");
   });
 
   it("finds none without an index.html", async ({ dir }) => {
-    expect(await viteEntry(await project(dir, {}))).toBeUndefined();
+    expect(await viteEntry(Folder.of(await project(dir, {})))).toBeUndefined();
   });
 });
 
@@ -86,7 +87,7 @@ describe("angularEntry", () => {
       }),
     });
 
-    expect(await angularEntry(cwd)).toBe("src/boot.ts");
+    expect(await angularEntry(Folder.of(cwd))).toBe("src/boot.ts");
   });
 
   it("reads the browser builder's main entry of the default project", async ({ dir }) => {
@@ -100,14 +101,14 @@ describe("angularEntry", () => {
       }),
     });
 
-    expect(await angularEntry(cwd)).toBe("apps/web/main.ts");
+    expect(await angularEntry(Folder.of(cwd))).toBe("apps/web/main.ts");
   });
 
   it("falls back to the Angular CLI's src/main.ts", async ({ dir, other }) => {
-    expect(await angularEntry(await project(dir, {}))).toBe("src/main.ts");
-    expect(await angularEntry(await project(other, { "angular.json": "{ not json" }))).toBe(
-      "src/main.ts",
-    );
+    expect(await angularEntry(Folder.of(await project(dir, {})))).toBe("src/main.ts");
+    expect(
+      await angularEntry(Folder.of(await project(other, { "angular.json": "{ not json" }))),
+    ).toBe("src/main.ts");
   });
 });
 
@@ -116,9 +117,9 @@ describe("assertMountsRootComponent", () => {
     // create-vite's react-ts template once setup's scaffolder removed its demo App.tsx.
     const cwd = await project(dir, { "src/main.tsx": reactMain("./App.tsx") });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.tsx", REACT_ROOT)).resolves.toBe(
-      undefined,
-    );
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.tsx", REACT_ROOT),
+    ).resolves.toBe(undefined);
   });
 
   it("refuses an entry that mounts a root component at another path", async ({ dir }) => {
@@ -128,7 +129,9 @@ describe("assertMountsRootComponent", () => {
       "src/App.jsx": "export default function App() { return <h1>Mine</h1> }\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.jsx", REACT_ROOT)).rejects.toMatchObject({
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.jsx", REACT_ROOT),
+    ).rejects.toMatchObject({
       code: "E_CONFLICT",
       message: "src/main.jsx mounts src/App.jsx, not the src/App.tsx setup writes",
       hint: expect.stringContaining('import App from "./App.tsx"'),
@@ -142,7 +145,9 @@ describe("assertMountsRootComponent", () => {
       "src/App.jsx": "export default function App() {}\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.jsx", REACT_ROOT)).rejects.toMatchObject({
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.jsx", REACT_ROOT),
+    ).rejects.toMatchObject({
       hint: expect.stringContaining("--force can't fix this"),
     });
   });
@@ -155,7 +160,9 @@ describe("assertMountsRootComponent", () => {
       "src/App.jsx": "export default function App() {}\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.jsx", REACT_ROOT)).rejects.toMatchObject({
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.jsx", REACT_ROOT),
+    ).rejects.toMatchObject({
       details: { path: "src/App.jsx" },
     });
   });
@@ -174,10 +181,10 @@ describe("assertMountsRootComponent", () => {
     });
 
     await expect(
-      assertMountsRootComponent(rootRelative, "src/main.jsx", REACT_ROOT),
+      assertMountsRootComponent(Folder.of(rootRelative), "src/main.jsx", REACT_ROOT),
     ).rejects.toMatchObject({ details: { path: "src/Root.jsx" } });
     await expect(
-      assertMountsRootComponent(aliased, "src/main.jsx", REACT_ROOT),
+      assertMountsRootComponent(Folder.of(aliased), "src/main.jsx", REACT_ROOT),
     ).rejects.toMatchObject({ details: { path: "src/shell/Root.jsx" } });
   });
 
@@ -185,9 +192,9 @@ describe("assertMountsRootComponent", () => {
   it("resolves a .js specifier to the TypeScript file it names", async ({ dir }) => {
     const cwd = await project(dir, { "src/main.tsx": reactMain("./App.js") });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.tsx", REACT_ROOT)).resolves.toBe(
-      undefined,
-    );
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.tsx", REACT_ROOT),
+    ).resolves.toBe(undefined);
   });
 
   it("names the root among the components a render call mounts side by side", async ({ dir }) => {
@@ -202,7 +209,9 @@ createRoot(document.getElementById("root")).render(<><Toaster /><App /></>);
       "src/App.jsx": "export default function App() {}\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.jsx", REACT_ROOT)).rejects.toMatchObject({
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.jsx", REACT_ROOT),
+    ).rejects.toMatchObject({
       details: { path: "src/App.jsx" },
     });
   });
@@ -223,9 +232,9 @@ createRoot(document.getElementById("root")!).render(
       "src/theme.tsx": "export function ThemeProvider() {}\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.tsx", REACT_ROOT)).resolves.toBe(
-      undefined,
-    );
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.tsx", REACT_ROOT),
+    ).resolves.toBe(undefined);
   });
 
   it("lets setup go ahead where it cannot see the root", async ({ dir }) => {
@@ -252,7 +261,9 @@ createRoot(el).render(<App />);
     });
 
     for (const entry of [...Object.keys(cases), "src/missing.jsx", undefined]) {
-      await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBe(undefined);
+      await expect(assertMountsRootComponent(Folder.of(cwd), entry, REACT_ROOT)).resolves.toBe(
+        undefined,
+      );
     }
   });
 
@@ -280,7 +291,9 @@ bootstrapApplication(AppComponent, appConfig)
       "src/app/app.component.ts": "export class AppComponent {}\n",
     });
 
-    await expect(assertMountsRootComponent(cwd, "src/main.ts", angular)).rejects.toMatchObject({
+    await expect(
+      assertMountsRootComponent(Folder.of(cwd), "src/main.ts", angular),
+    ).rejects.toMatchObject({
       message: "src/main.ts mounts src/app/app.component.ts, not the src/app/app.ts setup writes",
       hint: expect.stringContaining('import { App } from "./app/app"'),
     });
@@ -315,10 +328,10 @@ export default app
     });
 
     await expect(
-      assertMountsRootComponent(constructed, "src/main.js", svelte),
+      assertMountsRootComponent(Folder.of(constructed), "src/main.js", svelte),
     ).rejects.toMatchObject({ details: { path: "src/Shell.svelte" } });
-    await expect(assertMountsRootComponent(unrelated, "src/main.js", svelte)).resolves.toBe(
-      undefined,
-    );
+    await expect(
+      assertMountsRootComponent(Folder.of(unrelated), "src/main.js", svelte),
+    ).resolves.toBe(undefined);
   });
 });

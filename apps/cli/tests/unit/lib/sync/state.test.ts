@@ -7,6 +7,7 @@ import { ZitadelError } from "@/lib/errors";
 import { publishedIds, readState, updateScaffold, type ZitadelState } from "@/lib/sync/state";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * The directory the state file lives in.
@@ -44,7 +45,7 @@ describe("readState", () => {
     const state: ZitadelState = { framework: "next", scaffold: { files: {}, dev_port: 3000 } };
     await writeState(dir, JSON.stringify(state));
 
-    const result = await readState(dir);
+    const result = await readState(Folder.of(dir));
 
     expect(result).toEqual(state);
   });
@@ -52,7 +53,7 @@ describe("readState", () => {
   describe("when the state file is missing", () => {
     it("refuses with the file system's error", async ({ dir }) => {
       const error = await rejectionOf(() => {
-        return readState(dir);
+        return readState(Folder.of(dir));
       });
 
       expect(error).toBeInstanceOf(Error);
@@ -65,7 +66,7 @@ describe("readState", () => {
       await writeState(dir, "{ not json");
 
       const error = await rejectionOf(() => {
-        return readState(dir);
+        return readState(Folder.of(dir));
       });
 
       expect(error).toBeInstanceOf(SyntaxError);
@@ -77,9 +78,9 @@ describe("updateScaffold", () => {
   it("records the manifest", async ({ dir }) => {
     await writeState(dir, JSON.stringify({ framework: "next" }));
 
-    await updateScaffold(dir, { files: {} });
+    await updateScaffold(Folder.of(dir), { files: {} });
 
-    expect(await readState(dir)).toEqual({ framework: "next", scaffold: { files: {} } });
+    expect(await readState(Folder.of(dir))).toEqual({ framework: "next", scaffold: { files: {} } });
   });
 
   it("keeps the rest of the file", async ({ dir }) => {
@@ -88,9 +89,11 @@ describe("updateScaffold", () => {
       JSON.stringify({ framework: "next", resources: { [CUSTOMERS]: { id: "sch_1" } } }),
     );
 
-    await updateScaffold(dir, { files: {} });
+    await updateScaffold(Folder.of(dir), { files: {} });
 
-    expect(await publishedIds(dir, [CUSTOMERS])).toEqual(new Map([[CUSTOMERS, ["sch_1"]]]));
+    expect(await publishedIds(Folder.of(dir), [CUSTOMERS])).toEqual(
+      new Map([[CUSTOMERS, ["sch_1"]]]),
+    );
   });
 });
 
@@ -98,7 +101,7 @@ describe("publishedIds", () => {
   it("is the id a file was synced as", async ({ dir }) => {
     await writeState(dir, JSON.stringify({ resources: { [CUSTOMERS]: { id: "sch_1" } } }));
 
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.get(CUSTOMERS)).toEqual(["sch_1"]);
   });
@@ -109,7 +112,7 @@ describe("publishedIds", () => {
       JSON.stringify({ resources: { [CUSTOMERS]: { id: "sch_NEW", previousId: "sch_OLD" } } }),
     );
 
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.get(CUSTOMERS)).toEqual(["sch_NEW", "sch_OLD"]);
   });
@@ -117,13 +120,13 @@ describe("publishedIds", () => {
   it("leaves out a file that was never synced", async ({ dir }) => {
     await writeState(dir, JSON.stringify({ resources: {} }));
 
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.has(CUSTOMERS)).toBe(false);
   });
 
   it("is empty for a project that was never synced", async ({ dir }) => {
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.size).toBe(0);
   });
@@ -131,7 +134,7 @@ describe("publishedIds", () => {
   it("is empty for a state file with no resources section", async ({ dir }) => {
     await writeState(dir, JSON.stringify({ framework: "next" }));
 
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.size).toBe(0);
   });
@@ -139,7 +142,7 @@ describe("publishedIds", () => {
   it("does not judge an entry it was not asked about", async ({ dir }) => {
     await writeState(dir, JSON.stringify({ resources: { [LOGIN_FLOW]: { id: 7 } } }));
 
-    const ids = await publishedIds(dir, [CUSTOMERS]);
+    const ids = await publishedIds(Folder.of(dir), [CUSTOMERS]);
 
     expect(ids.size).toBe(0);
   });
@@ -163,7 +166,7 @@ describe("publishedIds", () => {
       await writeState(dir, text);
 
       const error = await rejectionOf(() => {
-        return publishedIds(dir, [CUSTOMERS]);
+        return publishedIds(Folder.of(dir), [CUSTOMERS]);
       });
 
       expect(error).toBeInstanceOf(ZitadelError);

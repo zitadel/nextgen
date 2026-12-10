@@ -33,7 +33,7 @@ describe("SvelteScaffolder", () => {
     });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new SvelteScaffolder(SUPPORTED_NODE).scaffold(cwd, "svelte");
+    await new SvelteScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "svelte");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npm");

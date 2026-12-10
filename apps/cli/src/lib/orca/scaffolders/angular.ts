@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
 import type { NodeEngines } from "./node-engines";
@@ -48,14 +48,14 @@ export class AngularScaffolder extends AbstractCLIScaffolder {
   };
   override readonly pinnedPackages: ReadonlyArray<string> = [ANGULAR_CLI];
 
-  protected async create(cwd: string, _framework: string): Promise<void> {
+  protected async create(folder: Folder, _framework: string): Promise<void> {
     this.runCommand(
       "npx",
       [
         "-y",
         ANGULAR_CLI,
         "new",
-        angularProjectName(cwd),
+        angularProjectName(folder.rootDir),
         "--directory",
         ".",
         "--defaults",
@@ -66,10 +66,10 @@ export class AngularScaffolder extends AbstractCLIScaffolder {
         // under --skip-install; an install here would ignore that flag.
         "--skip-install",
       ],
-      cwd,
+      folder.rootDir,
     );
-    await Folder.of(cwd).remove("src/app/app.ts", { force: true });
-    await Folder.of(cwd).remove("src/app/app.html", { force: true });
-    await Folder.of(cwd).remove("src/app/app.css", { force: true });
+    await folder.remove("src/app/app.ts", { force: true });
+    await folder.remove("src/app/app.html", { force: true });
+    await folder.remove("src/app/app.css", { force: true });
   }
 }

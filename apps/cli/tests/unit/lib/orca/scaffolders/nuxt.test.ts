@@ -32,7 +32,7 @@ describe("NuxtScaffolder", () => {
     const cwd = await projectIn(dir, { "app/app.vue": "starter", "app.vue": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new NuxtScaffolder(SUPPORTED_NODE).scaffold(cwd, "nuxt");
+    await new NuxtScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "nuxt");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");

@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { Parsed } from "@zitadel/config/idp";
 
 import type { Questions } from "@/lib/ui";
@@ -56,7 +57,8 @@ export interface ServerAddresses {
 
 /** What {@link Environment.resolve} reads. */
 export type ResolveEnvironmentInput = Readonly<{
-  cwd: string;
+  /** The project folder the environment is read from. */
+  folder: Folder;
   env: NodeJS.ProcessEnv;
   serverFlag?: string;
   /** How a server address is told from what was given; the command's. */
@@ -90,7 +92,6 @@ export type InitialReleaseInput = {
   cwd: string;
   env: Record<string, string | undefined>;
   json?: boolean;
-  color?: boolean;
   message: string;
   narrate: (notices: readonly string[]) => void;
 };

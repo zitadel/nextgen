@@ -44,7 +44,7 @@ SELECT EXISTS (
 type resourceScopeStatements struct{ statement }
 
 func newResourceScopeStatements(client queryExecutor) resourceScopeStatements {
-	return resourceScopeStatements{statement: statement{client: client}}
+	return resourceScopeStatements{client: client}
 }
 
 // UpsertResourceScope implements [service.ResourceScopeStatements].

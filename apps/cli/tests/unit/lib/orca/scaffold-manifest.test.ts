@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 import { Orca } from "@/lib/orca";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 describe("Orca.scaffoldHash", () => {
   it("hashes the raw text, so the same bytes give the same hash", () => {
@@ -16,7 +17,7 @@ describe("Orca.scaffoldHash", () => {
 
 describe("Orca.readManifest", () => {
   it("is undefined when the project has no state", async ({ dir }) => {
-    expect(await Orca.readManifest(dir)).toBeUndefined();
+    expect(await Orca.readManifest(Folder.of(dir))).toBeUndefined();
   });
 
   it("reads the files setup recorded", async ({ dir }) => {
@@ -28,7 +29,7 @@ describe("Orca.readManifest", () => {
       }),
     );
 
-    expect((await Orca.readManifest(dir))?.files).toEqual({
+    expect((await Orca.readManifest(Folder.of(dir)))?.files).toEqual({
       "app/page.tsx": { hash: "abc", class: "presentation" },
     });
   });
@@ -57,7 +58,7 @@ describe("Orca.readManifest", () => {
       await mkdir(join(dir, ".zitadel"), { recursive: true });
       await writeFile(join(dir, ".zitadel/state.json"), JSON.stringify(state));
 
-      expect(await Orca.readManifest(dir)).toBeUndefined();
+      expect(await Orca.readManifest(Folder.of(dir))).toBeUndefined();
     });
   }
 });
@@ -79,9 +80,13 @@ describe("Orca.writeManifest", () => {
     await writeFile(join(dir, ".zitadel/state.json"), "{}");
     await writeFile(join(dir, "app/pages/login.vue"), `<!-- ${ManagedFile.MARKER} -->\n`);
 
-    await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/pages/login.vue"] });
+    await Orca.writeManifest({
+      folder: Folder.of(dir),
+      actions: ACTIONS,
+      written: ["app/pages/login.vue"],
+    });
 
-    expect(Object.keys((await Orca.readManifest(dir))?.files ?? {})).toEqual([
+    expect(Object.keys((await Orca.readManifest(Folder.of(dir)))?.files ?? {})).toEqual([
       "app/pages/login.vue",
     ]);
   });
@@ -92,8 +97,12 @@ describe("Orca.writeManifest", () => {
     await writeFile(join(dir, ".zitadel/state.json"), "{}");
     await writeFile(join(dir, "app/app.vue"), "<template><NuxtPage /></template>\n");
 
-    await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/app.vue"] });
+    await Orca.writeManifest({
+      folder: Folder.of(dir),
+      actions: ACTIONS,
+      written: ["app/app.vue"],
+    });
 
-    expect((await Orca.readManifest(dir))?.files).toEqual({});
+    expect((await Orca.readManifest(Folder.of(dir)))?.files).toEqual({});
   });
 });

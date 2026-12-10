@@ -77,13 +77,12 @@ export class Skills {
    * does. A `.claude` that is a link counts too: {@link Skills.add} follows it,
    * wherever it leads, as the user's own folder.
    *
-   * @param projectDir - The project's directory.
+   * @param folder - The project's folder.
    * @returns The folders, relative to it.
    */
-  static async dirs(projectDir: string): Promise<string[]> {
+  static async dirs(folder: Folder): Promise<string[]> {
     const claude =
-      (await Folder.of(projectDir).stat(".claude")) !== undefined ||
-      (await Skills.claudeCodeInstalled());
+      (await folder.stat(".claude")) !== undefined || (await Skills.claudeCodeInstalled());
     return claude ? [Skills.SHARED_DIR, Skills.CLAUDE_DIR] : [Skills.SHARED_DIR];
   }
 
@@ -104,20 +103,20 @@ export class Skills {
    *
    * @param options - What to add and where.
    * @param options.packageRoot - The CLI package's directory.
-   * @param options.projectDir - The project's directory.
+   * @param options.folder - The project's folder.
    * @param options.skills - The skills to add.
    * @param options.dirs - The folders, relative to the project, to add them to.
    * @throws When a file is in the way of a skills folder.
    */
   static async add(options: {
     packageRoot: string;
-    projectDir: string;
+    folder: Folder;
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
     const bundle = Folder.of(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
-      const skills = await Folder.create(join(options.projectDir, dir));
+      const skills = await Folder.create(join(options.folder.rootDir, dir));
       for (const skill of options.skills) {
         await skills.copyTreeFrom(bundle, skill, skill);
       }

@@ -40,7 +40,7 @@ export default class EnvList extends Telemetered(ReadCommand) {
   protected async execute({ flags }: Admitted<typeof EnvList>): Promise<CommandResult> {
     const { name, values } = this.environment;
 
-    const bound = await Environment.bound(this.cwd);
+    const bound = await Environment.bound(this.folder);
     const items = [
       ...bound.map((entry) => {
         return {

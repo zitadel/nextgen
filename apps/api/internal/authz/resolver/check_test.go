@@ -204,28 +204,24 @@ func TestListObjects_Orchestration(t *testing.T) {
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 	stmts.EXPECT().ListAuthzObjectIDs(gomock.Any(), domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
-			ProjectID:              "proj_1",
-			PrincipalHomeProjectID: "proj_1",
-			PrincipalType:          domain.AuthzPrincipalTypeUser,
-			PrincipalID:            "user_a",
-			ObjectType:             "project",
-			Relation:               "viewer",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		CatalogID:              domain.SystemCatalogID,
+		ProjectID:              "proj_1",
+		PrincipalHomeProjectID: "proj_1",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_a",
+		ObjectType:             "project",
+		Relation:               "viewer",
+		ResourceKind:           domain.ResourceKindUser,
 	}).Return([]string{"u1", "u2"}, nil)
 
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeUser,
-			PrincipalID:   "user_a",
-			ProjectID:     "proj_1",
-			HomeProjectID: "proj_1",
-			ObjectType:    "project",
-			Relation:      "viewer",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_a",
+		ProjectID:     "proj_1",
+		HomeProjectID: "proj_1",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"u1", "u2"}, ids)
@@ -235,15 +231,13 @@ func TestListObjects_SKTeamDeny(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:   "sk",
-			ProjectID:     "proj_1",
-			ObjectType:    "project",
-			Relation:      "viewer",
-			TeamID:        "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:   "sk",
+		ProjectID:     "proj_1",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		TeamID:        "team_1",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, ids)
@@ -292,30 +286,26 @@ func TestListObjects_SKTeamTeamBoundDoesNotRequireResourceID(t *testing.T) {
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 	stmts.EXPECT().ListAuthzObjectIDs(gomock.Any(), domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
-			ProjectID:              "proj_1",
-			PrincipalHomeProjectID: "proj_1",
-			PrincipalType:          domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:            "sk",
-			ObjectType:             "user",
-			Relation:               "read",
-			ConstraintTeamID:       "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		CatalogID:              domain.SystemCatalogID,
+		ProjectID:              "proj_1",
+		PrincipalHomeProjectID: "proj_1",
+		PrincipalType:          domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:            "sk",
+		ObjectType:             "user",
+		Relation:               "read",
+		ConstraintTeamID:       "team_1",
+		ResourceKind:           domain.ResourceKindUser,
 	}).Return([]string{"usr_in"}, nil)
 
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:   "sk",
-			ProjectID:     "proj_1",
-			HomeProjectID: "proj_1",
-			ObjectType:    "user",
-			Relation:      "read",
-			TeamID:        "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:   "sk",
+		ProjectID:     "proj_1",
+		HomeProjectID: "proj_1",
+		ObjectType:    "user",
+		Relation:      "read",
+		TeamID:        "team_1",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"usr_in"}, ids)

@@ -14,6 +14,7 @@ import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import { Folder } from "@/lib/folder";
 
 /** How a directory with no local admin, and no parent holding one, is refused. */
 const NO_LOCAL_ADMIN_REFUSAL = {
@@ -62,7 +63,7 @@ export default class Console extends Telemetered(
     if (found === undefined) {
       const environment = await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd,
+        folder: Folder.of(cwd),
         env: process.env,
         serverFlag: typeof flags.server === "string" ? flags.server : undefined,
       });
