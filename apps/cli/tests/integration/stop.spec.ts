@@ -28,7 +28,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -53,7 +53,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -78,7 +78,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -113,7 +113,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server stopped",
             runtime: {
@@ -144,7 +144,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -166,7 +166,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -200,7 +200,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server was not running",
             runtime: {
@@ -230,7 +230,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             dry_run: true,
             verb: "stop",
@@ -267,7 +267,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             dry_run: true,
             verb: "stop",
@@ -293,7 +293,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             dry_run: true,
             verb: "stop",
@@ -324,7 +324,7 @@ describe("stop", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "stop",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           data: {
             title: "No host-wide managed local runtime processes found",
             sweep: { supported: true, scope: "host", count: 0, results: [] },

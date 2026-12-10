@@ -62,6 +62,22 @@ describe("openInBrowser", () => {
     expect(opened).toEqual([{ url: URL, app: "firefox" }]);
   });
 
+  it.for([
+    { name: "a Windows program", target: "C:\\Windows\\System32\\calc.exe" },
+    { name: "a UNC path", target: "\\\\attacker.test\\share\\run.exe" },
+    { name: "a file URL", target: "file:///Applications/Calculator.app" },
+    { name: "another scheme", target: "ms-settings:privacy" },
+    { name: "a relative path", target: "claim/ch_abc" },
+  ])("refuses $name, without opening anything", async ({ target }) => {
+    const { deps, opened } = harness({ platform: "win32" });
+
+    await expect(openInBrowser(target, deps)).resolves.toEqual({
+      opened: false,
+      reason: "refused",
+    });
+    expect(opened).toEqual([]);
+  });
+
   it("opens nothing when BROWSER=none", async () => {
     const { deps, opened } = harness({ platform: "darwin", env: { BROWSER: "none" } });
 

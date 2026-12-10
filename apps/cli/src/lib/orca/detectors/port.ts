@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { File } from "@/lib/folder";
 import type { PackageJson } from "./package-json";
 
 /**
@@ -29,10 +29,16 @@ export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<numb
   return DEFAULT_DEV_PORT;
 }
 
+/**
+ * The `PORT` a project sets in `.env.local`, or else in `.env`.
+ *
+ * @param cwd - The project folder.
+ * @returns The port, or `undefined` when neither file sets one.
+ */
 async function portFromEnvFile(cwd: string): Promise<number | undefined> {
   for (const candidate of [".env.local", ".env"]) {
     try {
-      const contents = await readFile(join(cwd, candidate), "utf8");
+      const contents = (await File.of(join(cwd, candidate)).readIfExists()) ?? "";
       const match = contents.match(/^\s*PORT\s*=\s*(\d+)/m);
       const rawPort = match?.[1];
       if (rawPort) {

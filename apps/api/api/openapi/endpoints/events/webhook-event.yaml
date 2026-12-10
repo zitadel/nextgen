@@ -121,6 +121,23 @@ oneOf:
             const: auth.check.succeeded
           data:
             $ref: payloads/auth-check-payload.yaml
+  - title: auth.consent.granted
+    description: |
+      A person consented to an app in the login flow, and the answer is
+      remembered for the app's next request. The payload lists the scopes
+      granted and declined; `client_id` names the app.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: auth.consent.granted
+          data:
+            $ref: payloads/auth-consent-granted-payload.yaml
   - title: auth.factor.passkey.enrolled
     description: |
       A passkey was enrolled for a user.
@@ -185,6 +202,24 @@ oneOf:
             const: auth.request.exchange.failed
           data:
             $ref: payloads/auth-request-exchange-failed-payload.yaml
+  - title: auth.request.refused
+    description: |
+      A sign-in an app started at the OAuth authorization endpoint ended
+      without a code: the person declined, or the request could not be
+      answered. The app was sent the OAuth error in the payload's `error`;
+      `client_id` names the app.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: auth.request.refused
+          data:
+            $ref: payloads/auth-request-refused-payload.yaml
   - title: auth.sso.authorization.failed
     description: |
       A sign-in through an identity provider (SSO) failed at the provider.
@@ -259,7 +294,9 @@ oneOf:
       Setting a person's password ends their personal access tokens: that
       event has an `entity.id` of `null` too, the person is the `user_id` of
       the event `getEvent` returns, and `data` holds the `reason`, the
-      `type` and the `count` of tokens that ended.
+      `type` and the `count` of tokens that ended. Disconnecting one app
+      revokes its tokens with the `reason` `app_disconnected`; the app is
+      the `client_id` of the event `getEvent` returns.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -317,6 +354,41 @@ oneOf:
             const: branding.created
           data:
             $ref: payloads/branding-created-payload.yaml
+  - title: claim.challenge_created
+    description: |
+      A claim of the project started: a challenge was created that the
+      person claiming it answers in the console. The `entity_id` is the
+      challenge's stored hash, and the payload says when it expires.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: claim.challenge_created
+          data:
+            $ref: payloads/claim-challenge-created-payload.yaml
+  - title: claim.completed
+    description: |
+      A claim of the project finished: the challenge completed and the
+      owning team grant was written. The `entity_id` is the challenge's
+      stored hash; the payload names the team. The grant itself is recorded
+      as `authz.granted`.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: claim.completed
+          data:
+            $ref: payloads/claim-completed-payload.yaml
   - title: deployment.created
     description: |
       A release was deployed, or a deployment rolled back. One event per
@@ -778,7 +850,8 @@ oneOf:
             $ref: payloads/schema-created-payload.yaml
   - title: session.deleted
     description: |
-      A session was revoked.
+      A session ended before it expired: it was revoked, or its user was
+      deleted. The payload's `reason` says which.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -916,9 +989,28 @@ oneOf:
             const: user.created
           data:
             $ref: payloads/user-created-payload.yaml
+  - title: user.deactivated
+    description: |
+      A user was deactivated because the team that owns their lifecycle was
+      deactivated. The payload's `reason` says so.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: user.deactivated
+          data:
+            $ref: payloads/user-deactivated-payload.yaml
   - title: user.deleted
     description: |
-      A user was deleted.
+      A user was deleted. Their sessions, refresh grants and personal access
+      tokens end with them, each with an `auth.token.revoked` or
+      `session.deleted` whose `reason` is `user_deleted`, and each team
+      membership with a `team.membership.updated`.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object

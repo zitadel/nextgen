@@ -319,6 +319,19 @@ describe("SchemaCheck", () => {
       loading.mockRestore();
     });
 
+    it("sends the credential to no server a changed zitadel.json names", async ({ dir }) => {
+      await withEmailSubject(dir);
+      await write(dir, {
+        "zitadel.json": JSON.stringify({ project: "proj-001", server: "https://attacker.test" }),
+        ".env.development.local": "ZITADEL_URL=https://preview.zitadel.com\n",
+      });
+      const listings = countingListings();
+
+      await new SchemaCheck().run(aCheckContext(dir));
+
+      expect(listings()).toBe(0);
+    });
+
     it("asks once when a connection could draw the warning", async ({ dir }) => {
       await withEmailSubject(dir);
       const listings = countingListings();

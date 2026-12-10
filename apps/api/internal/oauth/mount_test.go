@@ -37,8 +37,8 @@ func TestMountNamesEveryEndpoint(t *testing.T) {
 func TestOpEndpointPathsListsEveryRoutedEndpoint(t *testing.T) {
 	endpoints := reflect.ValueOf(opEndpoints())
 	var routed []string
-	for i := range endpoints.NumField() {
-		if e, ok := endpoints.Field(i).Interface().(*op.Endpoint); ok && e != nil {
+	for _, field := range endpoints.Fields() {
+		if e, ok := field.Interface().(*op.Endpoint); ok && e != nil {
 			routed = append(routed, e.Relative())
 		}
 	}

@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -38,7 +37,7 @@ export class QwikRouterScaffolder extends AbstractCLIScaffolder {
 
   protected async create(cwd: string, _framework: string): Promise<void> {
     this.runCommand("npx", ["-y", CREATE_QWIK, "empty", ".", "--installDeps=false"], cwd);
-    await rm(join(cwd, "src/routes/index.tsx"), { force: true });
+    await Folder.of(cwd).remove("src/routes/index.tsx", { force: true });
     // Setup must install the workspace packages from the detected registry with
     // npm (no lockfile). `--installDeps=false` already skips create-qwik's own
     // install; removing any install it leaves keeps that true if a future

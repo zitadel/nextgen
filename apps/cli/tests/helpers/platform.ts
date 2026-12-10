@@ -1,6 +1,8 @@
 import {
   acceptInvitation,
   expireInvitation,
+  ownProject,
+  deactivateUser,
   rejectInvitation,
   completeClaimChallenge,
   resetPlatformStore,
@@ -285,6 +287,22 @@ export interface PlatformMock {
    * @param invitationId - The invitation to expire.
    */
   expiresInvitation(invitationId: string): void;
+
+  /**
+   * Makes the team own a project, as claiming one would, so the server
+   * refuses to remove its last active member.
+   *
+   * @param teamId - The team to make an owner.
+   */
+  teamOwnsAProject(teamId: string): void;
+
+  /**
+   * Deactivates the user, as deactivating the team that owns their lifecycle
+   * would, so the server refuses to add them to a team.
+   *
+   * @param userId - The user to deactivate.
+   */
+  userIsDeactivated(userId: string): void;
 
   /** Drops any arranged failure, so the platform answers normally again. */
   recovers(): void;
@@ -832,6 +850,14 @@ export function usePlatformMock(): PlatformMock {
 
     expiresInvitation(invitationId) {
       expireInvitation(invitationId);
+    },
+
+    teamOwnsAProject(teamId) {
+      ownProject(teamId);
+    },
+
+    userIsDeactivated(userId) {
+      deactivateUser(userId);
     },
 
     recovers() {

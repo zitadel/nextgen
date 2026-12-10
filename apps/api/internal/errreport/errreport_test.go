@@ -43,8 +43,8 @@ func TestCapture_inheritsDeepestParentMetadata(t *testing.T) {
 	deepStack := []byte("deepest-stack")
 
 	parent := stubChained{
-		stubReportLocation: stubReportLocation{loc: deepLoc},
-		stubStackTrace:     stubStackTrace{trace: deepStack},
+		loc:   deepLoc,
+		trace: deepStack,
 	}
 
 	errreport.EnableLocation(false)

@@ -164,9 +164,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   removeProjectOrigin:
     "not yet exposed — `zitadel origin remove` lands with the origins CLI surface (#1578)",
   listProjectMembers: "not yet exposed; a project sub-resource listing, no command reads it yet",
-  createTeamMembership: "not yet exposed; a team sub-resource write, no command adds a member yet",
-  deleteTeamMembership:
-    "not yet exposed; a team sub-resource write, no command removes a member yet",
   // Redeeming a link is the invitee's, in the browser, on their own session.
   lookupInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   acceptInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
@@ -248,6 +245,9 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/list",
     "personal-access-token/revoke",
   ],
+  // A membership has a team and a user for its key and no list or get of its
+  // own, so it is added and removed by these rather than by the registry.
+  teamMemberships: ["team/member/add", "team/member/rm"],
 };
 
 /**
@@ -325,6 +325,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
+    teamMemberships: ["services/team.ts", "services/user.ts"],
   };
   return new Map(
     await Promise.all(
