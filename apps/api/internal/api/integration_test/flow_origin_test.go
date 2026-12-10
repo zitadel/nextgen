@@ -32,16 +32,9 @@ func TestFlowOrigins(t *testing.T) {
 	t.Parallel()
 
 	const appOrigin = "https://app.example.test"
-	unauth, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	created, err := unauth.CreateProject(t.Context(), &api.CreateProjectRequest{
-		Name:    helpers.ProjectName(),
-		Origins: []api.ProjectOrigin{{Pattern: appOrigin, Kind: api.ProjectOriginKindPrimary}},
-	})
-	require.NoError(t, err)
-	project, ok := created.(*api.CreateProjectResponse)
-	require.True(t, ok, helpers.MustMarshal(t, created))
-	harness.CleanupProject(t, project.ID)
+	// A project with a public origin, as a claimed one has: created
+	// without an account it would take loopback origins only.
+	project := projectWithPrimaryOrigin(t, appOrigin)
 	deployPrimary(t, string(project.ID))
 
 	t.Run("an origin the project does not list cannot open a flow", func(t *testing.T) {

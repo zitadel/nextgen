@@ -238,3 +238,14 @@ func TestClaimsLapseDeletesStoppedProject(t *testing.T) {
 	require.Len(t, deleted.Items, 1)
 	assert.JSONEq(t, `{"reason":"claim_window_lapsed"}`, string(deleted.Items[0].Payload))
 }
+
+// projectWithPrimaryOrigin creates a project that serves origin, for tests
+// about something else than the claim: an anonymous createProject would
+// refuse a public origin.
+func projectWithPrimaryOrigin(t *testing.T, origin string) *domain.Project {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(),
+		[]domain.Origin{{Pattern: origin, Kind: domain.OriginKindPrimary}}, true)
+	require.NoError(t, err)
+	return project
+}

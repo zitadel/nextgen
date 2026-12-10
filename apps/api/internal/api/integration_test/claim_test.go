@@ -535,64 +535,49 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 	assert.Equal(t, 1, losers)
 }
 
-// TestCompleteClaimCrossChallengeRace races two completes of two DIFFERENT
-// pending challenges on one project: exactly one wins and the loser gets the
-// 409 with the winning team, on both dialects. Postgres decides it at the
-// authz_assignments_one_owning_team unique index (ADR 054 §2); Spanner's
-// serializable read-write transaction aborts and replays the loser, which then
-// sees the winner's grant in the claimed-check.
-func TestCompleteClaimCrossChallengeRace(t *testing.T) {
+// TestInitClaimConcurrent races two inits of one project: a project has one
+// open challenge (on-ramp.md §1), so both answer the same claim link. The
+// loser of the insert hits the one-open-challenge index and reads the
+// winner's challenge back. Two different pending challenges, whose completes
+// could race each other, can no longer exist.
+func TestInitClaimConcurrent(t *testing.T) {
 	t.Parallel()
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
+	secret := harness.ProjectSecret(t, project)
 
-	initClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, initClient, project)
-	challenges := []api.ChallengeID{
-		mustInitClaim(t, initClient, project.ID).ChallengeID,
-		mustInitClaim(t, initClient, project.ID).ChallengeID,
-	}
-
-	userID := harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
-	cookie := platformSessionCookie(t, userID)
-
-	results := make([]api.CompleteProjectClaimRes, len(challenges))
-	errs := make([]error, len(challenges))
+	const racers = 2
+	results := make([]api.CreateProjectClaimRes, racers)
+	errs := make([]error, racers)
 	start := make(chan struct{})
 	var wg sync.WaitGroup
-	for i := range challenges {
+	for i := range racers {
+		// One client per goroutine: the fake security source is mutable state.
 		c, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
-		c.SetSessionToken(cookie.Value)
+		c.SetToken(secret)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			<-start // release together so the completes genuinely overlap
-			results[i], errs[i] = c.CompleteProjectClaim(t.Context(),
-				&api.CompleteClaimRequest{ChallengeID: challenges[i]},
-				api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
+			<-start // release together so the inits genuinely overlap
+			results[i], errs[i] = c.CreateProjectClaim(t.Context(),
+				api.CreateProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
 		}()
 	}
 	close(start)
 	wg.Wait()
 
-	var winners, losers int
+	inits := make([]*api.InitClaimResponse, racers)
 	for i := range results {
 		require.NoError(t, errs[i])
-		switch res := results[i].(type) {
-		case *api.CompleteClaimResponse:
-			winners++
-		case *api.AlreadyClaimedResponse:
-			losers++
-			assert.NotEmpty(t, res.Details.TeamID, "the 409 must name the winning team")
-		default:
-			t.Fatalf("unexpected complete result: %T %s", results[i], helpers.MustMarshal(t, results[i]))
-		}
+		init, ok := results[i].(*api.InitClaimResponse)
+		require.True(t, ok, helpers.MustMarshal(t, results[i]))
+		inits[i] = init
 	}
-	assert.Equal(t, 1, winners, "exactly one concurrent complete must win")
-	assert.Equal(t, 1, losers)
+	assert.Equal(t, inits[0].ChallengeID, inits[1].ChallengeID)
+	assert.Equal(t, inits[0].ClaimURL, inits[1].ClaimURL)
+	assert.True(t, inits[0].ExpiresAt.Equal(inits[1].ExpiresAt))
 }
 
 // TestClaimAuthNegatives sends raw requests without credentials (the generated
