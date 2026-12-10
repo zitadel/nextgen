@@ -3,6 +3,8 @@
 OpenTofu for where the hosted cloud's data lives: the Aurora PostgreSQL
 databases on AWS and their Datadog monitoring. The app itself still deploys
 from Vercel; Vercel's env vars point at the endpoints these roots output.
+AWS staging, the app on ECS beside the preview databases, is the first step
+of running the cloud on AWS ([below](#aws-staging)).
 
 ## Accounts
 
@@ -28,6 +30,8 @@ infra/
     modules/aurora        one Aurora cluster (global primary, secondary, or regional)
     modules/environment   cp global database + cells eu1 and us1, composed from the above
     modules/log-forwarder CloudWatch Logs groups -> Firehose -> Datadog logs, per region
+    modules/app           the app beside the databases: zone, app secret, deploy role and parameter, per region:
+    modules/app-region      subnets, regional NAT gateway, ECR, ECS cluster and service, load balancer, WAF, DNS
     bootstrap/            once per member account, by a person: state bucket, GitHub OIDC roles
     org/                  management account: organization CloudTrail trail -> S3 + Datadog,
                           CUR 2.0 export of the whole organization -> S3 (cost.tf)
@@ -67,6 +71,46 @@ account and region) goes to S3 for a year and the same way to Datadog.
 
 Regional resilience is added later by raising `cp_instance_count` and
 `cell_instance_count` (prod starts at 2) and adding in-residency secondaries.
+
+## AWS staging
+
+`aws/preview` runs the cloud's server on ECS Fargate beside the preview
+databases when `staging` is set: one service per cell (`eu1` with the
+control plane in eu-central-1, `us1` in us-east-1), the console built into
+the image. Its databases are its own, on the same clusters. A Route 53
+latency record sends its host to the nearer region's load balancer; the
+cells reach each other at `eu1.<domain>` and `us1.<domain>`. Tasks leave
+through a regional NAT gateway with two Elastic IPs per region.
+
+OpenTofu owns the long-lived parts; the deploy workflow on the cells branch
+(`aws-staging.yml`) owns the images and task definitions, and reads where
+everything is from the SSM parameter `/nextgen/staging/deploy`.
+
+First setup, in order:
+
+1. Set `staging = { domain = "<host>" }` (the variable's default in
+   `aws/preview/main.tf`) and merge. The apply makes the zone, the network,
+   the registries, the clusters, the roles and the empty app secret
+   `nextgen-staging/app`.
+2. Delegate the host to the zone's name servers (output `staging`) in its
+   parent zone. Set `dns_ready = true` and merge: certificates, load
+   balancers, WAF and records.
+3. Create the GitHub environment `aws-staging` (deployments from the cells
+   branch only) with the secret `AWS_DEPLOY_ROLE_ARN` (output `staging`).
+4. Write the app secret, one JSON object with the keys the task definition
+   template names (`apps/cloud/aws/task-definition.json` on the cells
+   branch): a new master key and hop secret, the database URLs (the
+   preview's roles, as in the cloud runbook's Aurora table), the bootstrap
+   admin and the Datadog API key.
+5. Push to the cells branch, or re-run its last `aws-staging` run: the
+   deploy pushes the images, registers the task definitions, migrates and
+   seeds. Set `running = true` and merge: the services start. Every later
+   push to the cells branch deploys
+   ([cloud runbook](../docs/runbooks/cloud.md), "AWS staging").
+
+Who may reach the host: everyone, unless the repository variable
+`STAGING_ALLOWED_CIDRS` (a JSON list) names sources; the NAT addresses of
+both regions are always let through, since hops come from there.
 
 ## CI
 
