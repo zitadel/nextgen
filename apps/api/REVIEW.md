@@ -8,15 +8,15 @@ concern.
 
 ## Events
 
-Every change in state the server makes is an event
-(`docs/adrs/048-wide-events-internal-audit-primitive.md`). A missing event is a
-hole in a customer's audit trail and webhooks, and no test fails on it, so
-check every change for one.
+Semantic state changes require their cataloged events
+(`docs/adrs/048-wide-events-internal-audit-primitive.md`). A missing required
+event is a hole in a customer's audit trail and webhooks. Tests do not catch
+every missing emitter, so check every change against the catalog.
 
-- Writes: every new or changed write (a storage insert, update or delete, or a
-  state flip, in a service, a bootstrap step or a job handler) emits its Path B
-  event in the same transaction: `audit.Emit`, or `audit.EmitSystem` when no
-  caller acts. Rules:
+- Writes: every new or changed semantic mutation in a service, a bootstrap
+  step or a job handler emits its Path B event in the same transaction:
+  `audit.Emit`, or `audit.EmitSystem` when no caller acts. Respect the explicit
+  no-event cases in `docs/design/api/events-catalog.md`. Rules:
   `apps/api/internal/service/AGENTS.md#events-stay-in-sync-with-mutations`.
 - Outcomes: a write path that refuses, denies or fails emits the failure type
   the catalog lists for it (`docs/design/api/events-catalog.md`).
