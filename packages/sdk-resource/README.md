@@ -156,3 +156,25 @@ await zitadel.decided(caller, "refund.create", context, (receipt) =>
 
 const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.context });
 ```
+
+### When an approval is decided
+
+Point a webhook destination of the project at your server (`createDestination`), and Zitadel
+delivers its events there, `authz.approval.closed` among them, when an approval is granted,
+declined or expires. `zitadel.verifyEvents(request, { secret })` checks the delivery's
+`Zitadel-Signature` and returns the events; it throws `ZitadelInvalidSignature` for one that is not
+signed with the destination's secret or is older than five minutes. A failed delivery comes again,
+so do each event's work once, by its `id`. Delivery runs every few seconds on a long-running server
+and about once a minute on the cloud, and a granted approval allows its action for five minutes.
+
+```ts
+export async function POST(request: Request): Promise<Response> {
+  const events = await zitadel.verifyEvents(request, { secret: process.env.ZITADEL_EVENTS_SECRET! });
+  for (const event of events) {
+    if (event.type === "authz.approval.closed") {
+      await notify(String(event.payload.decision_id), String(event.payload.status));
+    }
+  }
+  return new Response(null, { status: 204 });
+}
+```

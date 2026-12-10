@@ -1,7 +1,7 @@
 /**
  * The errors `@zitadel/sdk-resource` throws, so a server can tell a caller who is not let in from
- * a call that Zitadel's rules refused or that waits for a person, and a receipt that does not
- * verify.
+ * a call that Zitadel's rules refused or that waits for a person, and a receipt or a webhook
+ * delivery that does not verify.
  *
  * @packageDocumentation
  */
@@ -239,4 +239,30 @@ export interface ZitadelApprovalDetails {
    * When the approval runs out, as an RFC 3339 time.
    */
   readonly expiresAt?: string;
+}
+
+/**
+ * Thrown by {@link ZitadelResource.verifyEvents} when a webhook delivery is not signed with the
+ * destination's secret, or was signed too long ago. Answer it with `401`, and act on nothing in
+ * it.
+ *
+ * @example
+ * ```ts
+ * import { ZitadelInvalidSignature } from "@zitadel/sdk-resource";
+ *
+ * try {
+ *   const events = await zitadel.verifyEvents(request, { secret });
+ * } catch (error) {
+ *   if (error instanceof ZitadelInvalidSignature) {
+ *     return new Response(null, { status: 401 });
+ *   }
+ *   throw error;
+ * }
+ * ```
+ */
+export class ZitadelInvalidSignature extends Error {
+  /**
+   * Always `"ZitadelInvalidSignature"`, so the error keeps its name in logs and across bundlers.
+   */
+  override readonly name = "ZitadelInvalidSignature";
 }

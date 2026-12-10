@@ -104,7 +104,10 @@ It runs `run(receipt)` once on allow and reports the outcome, throws
 `ZitadelDenied` (with `receipt`) on deny, and `ZitadelApprovalPending` (`url`,
 `decisionId`) on ask. Store the receipt with what the action did;
 `zitadel.verifyReceipt(receipt, { context })` checks it later without calling
-Zitadel. In an MCP
+Zitadel. To learn when an approval is decided without the person telling
+the agent, point a webhook destination at the server: `authz.approval.closed`
+(`decision_id`, `status` granted, declined or expired) arrives there, and
+`zitadel.verifyEvents(request, { secret })` checks the delivery's signature. In an MCP
 server, wrap the tool in `mcp.tool({ scope }, ...)` and give it an optional
 `decision_id` input, so the agent can resume after the approval.
 
