@@ -124,7 +124,7 @@ WHERE project_id = $1 AND id = $2 AND lease_holder = $3`
 type webhookStatements struct{ statement }
 
 func newWebhookStatements(client queryExecutor) webhookStatements {
-	return webhookStatements{statement: statement{client: client}}
+	return webhookStatements{client: client}
 }
 
 // CreateWebhook implements [service.WebhookStatements].
