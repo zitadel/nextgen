@@ -1,6 +1,6 @@
 -- +goose Up
 -- A client's authority to act for a user; see the postgres migration
--- (000073_delegations.sql). scopes is a JSON array; times are unix nanos set
+-- (000074_delegations.sql). scopes is a JSON array; times are unix nanos set
 -- in Go, revoked_at NULL while the delegation is not revoked.
 
 -- +goose StatementBegin

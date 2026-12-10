@@ -42,6 +42,7 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	TeamConnectionStatements
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
@@ -382,6 +383,27 @@ type ApplicationStatements interface {
 }
 
 // IDPIdentityLinkStatements stores which user a provider subject resolves to.
+// TeamConnectionStatements store what changes in place on a team's own
+// connection: whether it is on, its email domains and its encrypted client
+// secret. The connection's document is an [IDPConnectionStatements] row.
+type TeamConnectionStatements interface {
+	Statements
+	// GetTeamConnection returns the connection of teamID with its domains, or
+	// *database.NoRowFoundError.
+	GetTeamConnection(ctx context.Context, projectID, teamID string) (*domain.TeamConnection, error)
+	// GetTeamConnectionByConnectionID returns the team connection whose
+	// document is connection connectionID, or *database.NoRowFoundError.
+	GetTeamConnectionByConnectionID(ctx context.Context, projectID, connectionID string) (*domain.TeamConnection, error)
+	// GetTeamConnectionByDomain returns the team connection that answers for
+	// the email domain, or *database.NoRowFoundError.
+	GetTeamConnectionByDomain(ctx context.Context, projectID, emailDomain string) (*domain.TeamConnection, error)
+	// PutTeamConnection inserts the connection of its team, or updates its
+	// enabled, client secret and updated_at, keeping created_at, and replaces
+	// its domains, in one transaction. It sets CreatedAt and UpdatedAt. A
+	// domain another team's connection holds returns *database.UniqueError.
+	PutTeamConnection(ctx context.Context, connection *domain.TeamConnection) error
+}
+
 type IDPIdentityLinkStatements interface {
 	Statements
 	// CreateIDPIdentityLink inserts one link and sets its id and CreatedAt. It

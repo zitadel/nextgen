@@ -6455,6 +6455,193 @@
         }
       }
     },
+    "/teams/{team_id}/connection": {
+      "get": {
+        "operationId": "getTeamConnection",
+        "x-zitadel-cli": "team connection get",
+        "summary": "Get a team's connection",
+        "description": "Returns the team's own OIDC sign-in, without its client secret, and the\nredirect URIs to register at the provider.\n\nA team without one answers `404 team.connection_not_found`.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The team's connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-connection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown, or has no connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getTeamConnection-error-response"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setTeamConnection",
+        "x-zitadel-cli": "team connection set",
+        "x-zitadel-takes-secret": true,
+        "x-zitadel-agent-note": "Connects a business customer's OIDC provider (Okta, Entra, Google) to its team at runtime; no login config change. Register the answer's redirect_uris at the provider. Read skill://zitadel-team-sso/SKILL.md first.",
+        "summary": "Set a team's connection",
+        "description": "Connects the team to its own OIDC identity provider, such as a business\ncustomer's Okta, or changes that connection. It is live when the call\nreturns: no login config change and no release.\n\nA flow step that sets `team_connections` offers the team's connection to\nthe people of the team: to a sign-in whose page hints the team\n(`hint.team_id` on createFlow), and to one that knows an email in one of\nthe connection's `domains`. A person new to the project gets an account\nowned by the team and becomes an active member of it, only when their\nemail is in one of the `domains`. An existing account with the same email\nis never linked by the match: the person proves the account another way\nfirst. A returning person reaches the account linked to their subject at\nthe provider.\n\nThe connection's document is an identity provider connection (`idp_id`)\nwith the slug `team.<team_id>`: every change appends a revision, and\n`issuer` is fixed for its life (`idp.field_immutable`). The client secret\nis write-only and stored encrypted: required the first time, kept when\nleft out after that.\n\nAdding or changing a connection lets people in, so the caller needs to\nwrite identity providers on the team's project (`idp.write`).\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "idp.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-team-connection-request"
+              },
+              "examples": {
+                "okta": {
+                  "summary": "A customer's Okta",
+                  "value": {
+                    "template": "okta",
+                    "display_name": "Acme",
+                    "issuer": "https://acme.okta.com",
+                    "client_id": "0oa1b2c3d4e5f6g7h8i9",
+                    "client_secret": "s3cr3t-from-okta",
+                    "domains": [
+                      "acme.com"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The team's connection, as it is now live.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-connection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The connection is invalid: a field fails its pattern, the first write\nhas no client secret, or the issuer of an existing connection\nchanges.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The team is unknown or deactivated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another team's connection answers for one of the domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/setTeamConnection-error-response"
+          }
+        }
+      }
+    },
     "/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
@@ -14326,6 +14513,35 @@
         }
       }
     },
+    "team.connection.updated": {
+      "post": {
+        "operationId": "teamConnectionUpdated",
+        "summary": "team.connection.updated",
+        "description": "A team's own identity provider connection was set: created, revised,\nturned on or off, or given other email domains. The payload names the\nconnection's revision, its domains, whether it is on, and whether the\nclient secret was replaced; never the secret.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/team-connection-updated-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "team.created": {
       "post": {
         "operationId": "teamCreated",
@@ -17369,7 +17585,8 @@
           },
           "team_id": {
             "type": "string",
-            "description": "Scopes flow resolution to a team."
+            "maxLength": 64,
+            "description": "The team the sign-in is for. A step with `team_connections` offers\nthis team's own connection (`setTeamConnection`), whatever email the\nperson types.\n"
           },
           "user_schema_id": {
             "type": "string",
@@ -21647,6 +21864,36 @@
             },
             {
               "required": [
+                "team_connections"
+              ],
+              "properties": {
+                "team_connections": {
+                  "const": true
+                }
+              },
+              "anyOf": [
+                {
+                  "not": {
+                    "required": [
+                      "transitions"
+                    ]
+                  }
+                },
+                {
+                  "properties": {
+                    "transitions": {
+                      "not": {
+                        "required": [
+                          "sso_authenticated"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "required": [
                 "complete"
               ],
               "anyOf": [
@@ -21687,6 +21934,16 @@
                   "properties": {
                     "gates": {
                       "minProperties": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "team_connections"
+                  ],
+                  "properties": {
+                    "team_connections": {
+                      "const": true
                     }
                   }
                 },
@@ -21881,6 +22138,10 @@
             "example": [
               "google"
             ]
+          },
+          "team_connections": {
+            "type": "boolean",
+            "description": "Offers, beside `sso_providers`, the sign-in of the team the flow is\nfor: the enabled connection of the team the page hints\n(`hint.team_id` on createFlow), else of the team whose connection\nanswers for the domain of the email the flow knows (the request's\n`login_hint`, or the email typed on an earlier step). Teams' connections\nare written at runtime (setTeamConnection), so the flow names none: it\nopts in once, and each new customer's connection is offered without a\nchange to the login config. A step that sets it routes\n`sso_authenticated`, as one with `sso_providers` does. Absent means\nfalse.\n"
           },
           "on_success": {
             "type": "string",
@@ -22486,6 +22747,317 @@
             "maxLength": 200
           }
         }
+      },
+      "idp-permission_denied": {
+        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: idp.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection_not_found": {
+        "description": "The team has no connection\n\nError code: team.connection_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.connection_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection": {
+        "type": "object",
+        "description": "A team's own OIDC sign-in. The client secret is never returned.",
+        "required": [
+          "team_id",
+          "idp_id",
+          "revision_id",
+          "slug",
+          "template",
+          "display_name",
+          "issuer",
+          "client_id",
+          "client_secret_set",
+          "domains",
+          "enabled",
+          "scopes",
+          "redirect_uris",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "The team the connection belongs to."
+          },
+          "idp_id": {
+            "type": "string",
+            "description": "The identity provider connection that holds the connection's document;\n`getIdp` reads it and `listIdpRevisions` its history.\n"
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The connection's newest revision, the one new sign-ins use."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The connection's slug, `team.` followed by the team's id. Sign-in names the provider by it."
+          },
+          "template": {
+            "type": "string",
+            "description": "The kind of provider."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Shown on the sign-in button."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The provider's issuer."
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client id registered at the provider."
+          },
+          "client_secret_set": {
+            "type": "boolean",
+            "description": "Whether a client secret is stored. Always true for a stored connection."
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The email domains the connection answers for, lowercase and sorted."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether people sign in through the connection."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes asked of the provider."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The redirect URIs to register at the provider, one per primary origin\nof the project. Empty while the project has no primary origin.\n"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the team's connection was first set."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last set."
+          }
+        }
+      },
+      "set-team-connection-request": {
+        "type": "object",
+        "description": "A team's own OIDC sign-in, such as a business customer's Okta. The whole\nconnection is sent each time, except `client_secret`, which is kept when it\nis left out.\n",
+        "required": [
+          "issuer",
+          "client_id",
+          "domains"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "template": {
+            "type": "string",
+            "enum": [
+              "okta",
+              "entra",
+              "google",
+              "oidc"
+            ],
+            "default": "oidc",
+            "description": "The kind of provider. It fills `claim_mapping` and `verified_claims`\nwith the provider's standard claims when they are left out, and is a\nhint for rendering the sign-in button.\n"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Shown on the sign-in button. Defaults to the team's name."
+          },
+          "issuer": {
+            "type": "string",
+            "pattern": "^(https://[^\\s/?#]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)(/[^\\s?#]*)?$",
+            "x-zitadel-pattern-message": "must be an https URL (http is allowed for localhost only)",
+            "description": "The provider's issuer, whose discovery document names its endpoints,\nsuch as `https://acme.okta.com`. Fixed for the life of the connection:\na change is refused with `idp.field_immutable`, since it would point\nthe people already linked at another provider's accounts.\n",
+            "example": "https://acme.okta.com"
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The client id of the application registered at the provider."
+          },
+          "client_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "writeOnly": true,
+            "description": "The client secret of that application. It is stored encrypted and never\nreturned. Required the first time; left out, the stored one is kept.\n"
+          },
+          "domains": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253,
+              "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+              "x-zitadel-pattern-message": "must be a domain name such as acme.com"
+            },
+            "description": "The email domains the connection answers for, such as `acme.com`. A\nsign-in that knows the person's email is offered this team's\nconnection when its domain is one of these, and the connection creates\nan account only for an email in one of them. A domain belongs to one\nteam of the project; another team's domain is refused with\n`409 team.connection_domain_taken`. Domains are not proven by DNS yet:\nonly a caller who may write identity providers sets them.\n",
+            "example": [
+              "acme.com"
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether people sign in through the connection. Turned off, it is offered\nto no one, and neither new nor returning people sign in through it;\ntheir accounts and team memberships stay.\n"
+          },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Scopes asked of the provider; must contain `openid`. Defaults to `openid`, `profile` and `email`."
+          },
+          "claim_mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Maps user schema properties to the provider's claims, as an identity\nprovider's `claim_mapping` does. The template's mapping is used when\nleft out (`email` from `email`).\n"
+          },
+          "verified_claims": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Maps a verifiable user schema property to the claim that says it is\nverified. The template's is used when left out: `email` from\n`email_verified`, or from `xms_edov` for `entra`, whose tokens carry\nno `email_verified` (the app registration adds `xms_edov` as an\noptional claim). A connection whose email is never verified creates\nno one.\n"
+          }
+        }
+      },
+      "idp-revision_conflict": {
+        "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: idp.revision_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection_domain_taken": {
+        "description": "Another team's connection already answers for this email domain\n\nError code: team.connection_domain_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.connection_domain_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection_invalid": {
+        "description": "The team connection is invalid\n\nError code: team.connection_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.connection_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-connection_secret_required": {
+        "description": "A new team connection needs its client_secret\n\nError code: team.connection_secret_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.connection_secret_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "create-team-membership-request": {
         "type": "object",
@@ -23170,46 +23742,6 @@
             "description": "The connection document, in the shape of a `.zitadel/idps/<slug>.json`\nfile. If its slug does not already exist, a new identity provider is\ncreated. If one with that slug already exists, this becomes a new\nrevision of it. The document is validated against the\n`idp-connection.json` schema, and returned as the `definition` in the\nresponse.\n"
           }
         }
-      },
-      "idp-permission_denied": {
-        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: idp.permission_denied\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.permission_denied"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "idp-revision_conflict": {
-        "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: idp.revision_conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.revision_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "idp-response": {
         "type": "object",
@@ -29382,6 +29914,71 @@
           }
         ]
       },
+      "team-connection-updated-payload": {
+        "title": "TeamConnectionUpdatedPayload",
+        "type": "object",
+        "description": "Payload for `team.connection.updated` events. It never holds the client secret.",
+        "required": [
+          "team_id",
+          "idp_id",
+          "revision_id",
+          "enabled",
+          "domains",
+          "client_secret_changed"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string"
+          },
+          "idp_id": {
+            "type": "string",
+            "description": "The identity provider connection the team's people sign in through."
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The connection's newest revision after the write."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The email domains whose people this connection signs in and may create."
+          },
+          "client_secret_changed": {
+            "type": "boolean",
+            "description": "True when the write replaced the client secret."
+          }
+        }
+      },
+      "team-connection-updated-event": {
+        "title": "TeamConnectionUpdatedEvent",
+        "description": "An event of type team.connection.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "team.connection.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/team-connection-updated-payload"
+              }
+            }
+          }
+        ]
+      },
       "team-payload": {
         "title": "TeamPayload",
         "type": "object",
@@ -29967,6 +30564,9 @@
             "$ref": "#/components/schemas/session-expired-event"
           },
           {
+            "$ref": "#/components/schemas/team-connection-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/team-created-event"
           },
           {
@@ -30059,6 +30659,7 @@
             "session.deleted": "#/components/schemas/session-deleted-event",
             "session.established": "#/components/schemas/session-established-event",
             "session.expired": "#/components/schemas/session-expired-event",
+            "team.connection.updated": "#/components/schemas/team-connection-updated-event",
             "team.created": "#/components/schemas/team-created-event",
             "team.deactivated": "#/components/schemas/team-deactivated-event",
             "team.membership.updated": "#/components/schemas/team-membership-updated-event",
@@ -31851,6 +32452,48 @@
           "message": "the team still owns a project and cannot be deactivated while it does"
         }
       },
+      "idp-permission_denied": {
+        "summary": "idp.permission_denied",
+        "value": {
+          "code": "idp.permission_denied",
+          "message": "identity provider connection: the caller's project role does not allow this operation"
+        }
+      },
+      "team-connection_not_found": {
+        "summary": "team.connection_not_found",
+        "value": {
+          "code": "team.connection_not_found",
+          "message": "the team has no connection"
+        }
+      },
+      "idp-revision_conflict": {
+        "summary": "idp.revision_conflict",
+        "value": {
+          "code": "idp.revision_conflict",
+          "message": "identity provider connection: another revision of the same connection was created at the same instant"
+        }
+      },
+      "team-connection_domain_taken": {
+        "summary": "team.connection_domain_taken",
+        "value": {
+          "code": "team.connection_domain_taken",
+          "message": "another team's connection already answers for this email domain"
+        }
+      },
+      "team-connection_invalid": {
+        "summary": "team.connection_invalid",
+        "value": {
+          "code": "team.connection_invalid",
+          "message": "the team connection is invalid"
+        }
+      },
+      "team-connection_secret_required": {
+        "summary": "team.connection_secret_required",
+        "value": {
+          "code": "team.connection_secret_required",
+          "message": "a new team connection needs its client_secret"
+        }
+      },
       "team-user_not_active": {
         "summary": "team.user_not_active",
         "value": {
@@ -31905,20 +32548,6 @@
         "value": {
           "code": "oauthset.permission_denied",
           "message": "oauth settings: requires an operator-grade token bound to the project (project.write or an oauth_settings.* scope)"
-        }
-      },
-      "idp-permission_denied": {
-        "summary": "idp.permission_denied",
-        "value": {
-          "code": "idp.permission_denied",
-          "message": "identity provider connection: the caller's project role does not allow this operation"
-        }
-      },
-      "idp-revision_conflict": {
-        "summary": "idp.revision_conflict",
-        "value": {
-          "code": "idp.revision_conflict",
-          "message": "identity provider connection: another revision of the same connection was created at the same instant"
         }
       },
       "app-client_id_taken": {
@@ -39571,6 +40200,308 @@
               },
               "team.name_invalid": {
                 "$ref": "#/components/examples/team-name_invalid"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "team.project_not_found": {
+                "$ref": "#/components/examples/team-project_not_found"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getTeamConnection-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-connection_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "team.connection_not_found": "#/components/schemas/team-connection_not_found",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "team.connection_not_found": {
+                "$ref": "#/components/examples/team-connection_not_found"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "setTeamConnection-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-endpoint_cleartext"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-endpoints_partial"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-protocol_block_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-scopes_missing_openid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/team-connection_domain_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/team-connection_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/team-connection_secret_required"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/team-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.permission_denied": "#/components/schemas/idp-permission_denied",
+                  "idp.revision_conflict": "#/components/schemas/idp-revision_conflict",
+                  "idp.endpoint_cleartext": "#/components/schemas/idp-endpoint_cleartext",
+                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
+                  "idp.protocol_block_missing": "#/components/schemas/idp-protocol_block_missing",
+                  "idp.scopes_missing_openid": "#/components/schemas/idp-scopes_missing_openid",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "team.connection_domain_taken": "#/components/schemas/team-connection_domain_taken",
+                  "team.connection_invalid": "#/components/schemas/team-connection_invalid",
+                  "team.connection_secret_required": "#/components/schemas/team-connection_secret_required",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied",
+                  "team.project_not_found": "#/components/schemas/team-project_not_found",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.permission_denied": {
+                "$ref": "#/components/examples/idp-permission_denied"
+              },
+              "idp.revision_conflict": {
+                "$ref": "#/components/examples/idp-revision_conflict"
+              },
+              "idp.endpoint_cleartext": {
+                "$ref": "#/components/examples/idp-endpoint_cleartext"
+              },
+              "idp.endpoints_partial": {
+                "$ref": "#/components/examples/idp-endpoints_partial"
+              },
+              "idp.protocol_block_missing": {
+                "$ref": "#/components/examples/idp-protocol_block_missing"
+              },
+              "idp.scopes_missing_openid": {
+                "$ref": "#/components/examples/idp-scopes_missing_openid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "team.connection_domain_taken": {
+                "$ref": "#/components/examples/team-connection_domain_taken"
+              },
+              "team.connection_invalid": {
+                "$ref": "#/components/examples/team-connection_invalid"
+              },
+              "team.connection_secret_required": {
+                "$ref": "#/components/examples/team-connection_secret_required"
               },
               "team.team_not_found": {
                 "$ref": "#/components/examples/team-team_not_found"

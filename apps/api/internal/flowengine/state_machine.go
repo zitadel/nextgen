@@ -161,6 +161,9 @@ type StartInput struct {
 	CorrelationID string
 	// LoginHint is the identifier the flow pre-fills, empty for none.
 	LoginHint string
+	// TeamHint is the team the flow was started for, empty for none: a
+	// step with team_connections offers that team's connection.
+	TeamHint string
 }
 
 // SubmitInput carries a single client submission.
@@ -369,6 +372,7 @@ type Runtime struct {
 	userCreater   OnSuccessHandler
 	authAttempts  AuthAttemptService
 	ssoProviders  SSOProviderResolver
+	teams         TeamConnectionResolver
 	ssoIdentities SSOIdentityService
 	ssoRedirects  SSORedirectIssuer
 	passwords     PasswordPolicy
@@ -380,15 +384,18 @@ type Runtime struct {
 // so tests can produce deterministic [State.IssuedAt] values; nil
 // means [time.Now].
 type Deps struct {
-	Schemas       domain.SchemaResolver
-	SchemaStore   domain.JSONSchemaStore
-	Fields        domain.FlowFieldResolver
-	CreateUser    OnSuccessHandler
-	AuthAttempts  AuthAttemptService
-	SSOProviders  SSOProviderResolver
-	SSOIdentities SSOIdentityService
-	SSORedirects  SSORedirectIssuer
-	Passwords     PasswordPolicy
+	Schemas      domain.SchemaResolver
+	SchemaStore  domain.JSONSchemaStore
+	Fields       domain.FlowFieldResolver
+	CreateUser   OnSuccessHandler
+	AuthAttempts AuthAttemptService
+	SSOProviders SSOProviderResolver
+	// TeamConnections answers steps with team_connections. Nil, such a step
+	// offers no team connection.
+	TeamConnections TeamConnectionResolver
+	SSOIdentities   SSOIdentityService
+	SSORedirects    SSORedirectIssuer
+	Passwords       PasswordPolicy
 	// AuthRequests answers the authorization request a flow was started
 	// for. Nil, such a flow cannot complete.
 	AuthRequests AuthRequestService
@@ -408,6 +415,7 @@ func New(deps Deps) *Runtime {
 		userCreater:   deps.CreateUser,
 		authAttempts:  deps.AuthAttempts,
 		ssoProviders:  deps.SSOProviders,
+		teams:         deps.TeamConnections,
 		ssoIdentities: deps.SSOIdentities,
 		ssoRedirects:  deps.SSORedirects,
 		passwords:     deps.Passwords,
@@ -473,6 +481,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		SessionID:      in.Session.ID,
 		SessionVersion: in.Session.Version,
 		LoginHint:      in.LoginHint,
+		TeamHint:       in.TeamHint,
 	}
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID

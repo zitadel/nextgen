@@ -75,6 +75,8 @@ type StartFlowRequest struct {
 	AuthRequest *AdmittedAuthRequest
 	// LoginHint is the identifier the flow pre-fills, empty for none.
 	LoginHint string
+	// TeamHint is the team the flow is for (`hint.team_id`), empty for none.
+	TeamHint string
 	// BrowserSession is the session the browser's session cookie holds, nil
 	// for none. Read only with AuthRequest: when it may answer the request,
 	// the flow ends at once.
@@ -287,6 +289,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		UserSchemaURL: userSchema.URL,
 		CorrelationID: correlationID,
 		LoginHint:     req.LoginHint,
+		TeamHint:      req.TeamHint,
 	}
 	if req.AuthRequest != nil {
 		in.AuthRequest = &flowengine.AuthRequestRef{

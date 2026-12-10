@@ -48,6 +48,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	startReq := service.StartFlowRequest{}
 	if hint, ok := req.Hint.Get(); ok {
 		startReq.LoginHint = hint.LoginName.Or("")
+		startReq.TeamHint = hint.TeamID.Or("")
 	}
 	if id, ok := req.AuthRequestID.Get(); ok {
 		// The request is answered only from the browser that started it, on

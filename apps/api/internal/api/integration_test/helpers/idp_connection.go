@@ -23,6 +23,23 @@ func (h *Harness) EnsureIDPConnectionService(t testing.TB) service.IDPConnection
 	return h.idpConnectionService.value
 }
 
+// EnsureTeamConnectionService is the service of teams' own connections,
+// shared by the API handler, the flow engine and the SSO callback.
+func (h *Harness) EnsureTeamConnectionService(t testing.TB) *service.TeamConnectionService {
+	t.Helper()
+	h.teamConnections.mutex.Lock()
+	defer h.teamConnections.mutex.Unlock()
+
+	if h.teamConnections.value == nil {
+		h.teamConnections.value = service.NewTeamConnectionService(
+			h.EnsureServiceDB(t),
+			h.EnsureSchemaValidator(t),
+			h.EnsureKeyService(t),
+		)
+	}
+	return h.teamConnections.value
+}
+
 // OIDCConnection is a minimal valid OIDC connection document. Tests change the
 // fields they are about on the returned value.
 func OIDCConnection(slug string) api.IdpConnection {

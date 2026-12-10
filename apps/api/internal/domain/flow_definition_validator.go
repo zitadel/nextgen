@@ -232,9 +232,9 @@ func validateSteps(steps []FlowDefinitionStep) error {
 		// a terminal step must have no fields/actions/transitions/gates/sso_providers
 		if isTerminalStep {
 			if len(step.Fields) > 0 || len(step.Actions) > 0 || len(step.Transitions) > 0 ||
-				len(step.Gates) > 0 || len(step.SSOProviders) > 0 {
+				len(step.Gates) > 0 || len(step.SSOProviders) > 0 || step.TeamConnections {
 				return ErrFlowDefinitionInvalid(fmt.Sprintf(
-					"step %q is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers", step.Name), nil)
+					"step %q is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or team_connections", step.Name), nil)
 			}
 			continue
 		}
@@ -287,6 +287,10 @@ func validateSteps(steps []FlowDefinitionStep) error {
 		}
 
 		// when sso_providers is non-empty, transitions.sso_authenticated must be defined
+		if step.TeamConnections && !hasSSOAuthenticated {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				"step %q: has team_connections but is missing transitions.sso_authenticated", step.Name), nil)
+		}
 		if len(step.SSOProviders) > 0 {
 			if !hasSSOAuthenticated {
 				return ErrFlowDefinitionInvalid(fmt.Sprintf(
