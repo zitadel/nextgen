@@ -383,6 +383,36 @@ up, it is not silence.
 Every decision records the application revision whose rules decided it, so
 "which rule allowed this, and what did it say then" has one answer.
 
+**Receipts** (Florian, 10 Dec 2026). A decision that is answered carries
+`receipt`: a compact JWS the API can store with what it did, or hand to an
+auditor or another service, who checks it without calling Zitadel.
+
+- `requestDecision` and `getDecision` include it once the decision is
+  `allow` or `deny`, and on every later status (an ask that became
+  allowed, declined or expired; succeeded, failed, unknown). An open ask
+  has none.
+- It is signed with the project's token signing key, `kid` in the
+  project's JWKS, header `typ` `decision-receipt+jwt`. Every access token
+  verifier (the SDK's `verify`, the server's token verifier, the token
+  exchange's subject check, introspection) already demands `typ` `at+jwt`,
+  so a receipt is never taken as a token; a test proves that for each.
+- Claims: `iss` (the project's back-channel issuer, as client tokens),
+  `aud` (the API identifier), `jti` (the `decision_id`), `action`,
+  `decision` (`allow` or `deny`, the answer it records), `rule`, `reason`,
+  `caller` (`user_id`, `client_id`, `act`, `delegation_id`), `resource`,
+  `context_sha256` (SHA-256, base64url, of the context as RFC 8785
+  canonical JSON, so the context never travels in the receipt), `approvals`
+  (`approver_id`, `answer`, `method`, `answered_at`), `iat` (when the
+  decision was answered, so every read of one decision carries the same
+  claims), and for an allow `valid_until` (the decision's `expires_at`).
+  It has no `exp`, `sub` or `scope`: a receipt is a record that stays
+  verifiable after the decision lapses, not a credential.
+- It is signed when answered and never stored; the `authz` events stay the
+  record. A receipt verifies while its key is in the project's JWKS;
+  keeping old keys for verification is part of proof (Not in the MVP).
+- One test vector, a context and its hash, is shared by the Go and
+  TypeScript tests, so both canonicalize the same way.
+
 **Free and paid.** The MVP builds all of it. The line, enforced later by
 entitlement: an action without any `when` and with `approvals` of at most 1
 is free; `when` conditions and `approvals` of 2 or more are paid (rules).
@@ -548,7 +578,10 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
   On `ask` it throws `ZitadelApprovalPending` with the `decisionId` and the
   approval `url`; `decided(caller, action, context, run, { decisionId })`
   resumes it: it reads the decision, runs `run` once it is allowed, and
-  throws the same error while it is still pending.
+  throws the same error while it is still pending. `run` receives the receipt
+  (`run(receipt)`), and `ZitadelDenied` carries it. `verifyReceipt(receipt,
+  { context })` checks the signature against the JWKS `verify` uses, `typ`,
+  `iss`, `aud` and, given the context, its hash; it returns the claims.
 - `./mcp` exports `zitadelMcp(zitadel)`: the auth glue for the
   TypeScript MCP SDK, which serves the metadata, answers `401` with the
   right header, and turns `ZitadelApprovalPending` into a tool result that
