@@ -207,3 +207,56 @@ func (a *teamSubjectLinkAction) Apply(ctx context.Context, stmts AllStatements) 
 }
 
 var _ UserAction = (*teamSubjectLinkAction)(nil)
+
+// ResolveTeamMemberInput is an assertion from a team's trusted issuer, whose
+// subject means nothing here: only its email names the person.
+type ResolveTeamMemberInput struct {
+	ProjectID string
+	TeamID    string
+	Email     string
+}
+
+// ResolveMember returns the one member of the team whose email is the
+// address, whole and with case ignored. It never creates a user and never
+// links one. The address must be a unique claim of the user's (its schema
+// marks email x-unique), so no second account holds it; with no match, or
+// with more than one through claims of different scopes, it answers
+// [domain.ErrUserNotFound]. Only an active user with an active membership
+// counts: the team vouches for its members, not for anyone with the
+// address.
+func (s *TeamSubjectService) ResolveMember(ctx context.Context, in ResolveTeamMemberInput) (_ *ResolvedTeamSubject, err error) {
+	ctx, end := startSpan(ctx, "TeamSubjectService.ResolveMember")
+	defer end(&err)
+
+	if in.ProjectID == "" || in.TeamID == "" || in.Email == "" {
+		return nil, domain.ErrRequestInvalid().WithMessage("an assertion names its project, team and email")
+	}
+	teamID := in.TeamID
+	// Limit 2: one is the answer, a second makes it ambiguous. The grant
+	// resolves for the assertion, not for a caller's view of the users.
+	listed, err := s.db.Statements().ListUsers(WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), in.ProjectID),
+			database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+		),
+		Pagination: database.Page[domain.UserField]{
+			Limit: 2,
+			OrderBy: database.OrderBy[domain.UserField]{
+				Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	}, UserQueryOptions{
+		AttributeKeys:        []string{"email"},
+		Attributes:           []domain.Attribute{{Key: "email", Value: in.Email}},
+		UniqueAttributesOnly: true,
+		MembershipTeamID:     &teamID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("resolve team member: list users: %w", err)
+	}
+	if len(listed.Items) != 1 {
+		return nil, domain.ErrUserNotFound()
+	}
+	return &ResolvedTeamSubject{UserID: listed.Items[0].ID, TeamID: in.TeamID}, nil
+}

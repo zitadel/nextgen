@@ -107,3 +107,73 @@ func TestSetTeamConnectionRefusesAnotherTeamsIssuer(t *testing.T) {
 	require.IsType(t, &api.SetTeamConnectionConflict{}, resp, helpers.MustMarshal(t, resp))
 	assert.Contains(t, helpers.MustMarshal(t, resp), "team.connection_issuer_taken")
 }
+
+// A trusted issuer's subject means nothing here: its email names the one
+// member of the team that holds the address as a unique claim, and nobody
+// is created or linked.
+func TestTeamSubjectResolveMember(t *testing.T) {
+	f := newTeamSSOFixture(t)
+	subjects := harness.TeamSubjectService(t)
+	member := func(t *testing.T, email string) (*service.ResolvedTeamSubject, error) {
+		t.Helper()
+		return subjects.ResolveMember(t.Context(), service.ResolveTeamMemberInput{
+			ProjectID: f.project.ID, TeamID: f.team.ID, Email: email,
+		})
+	}
+	other, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+		ProjectID: f.project.ID,
+		Name:      "Other " + helpers.RandString(8),
+	})
+	require.NoError(t, err)
+
+	hana := "user_" + helpers.RandString(8)
+	createAttemptUser(t, f.project, f.team, defaultSchemaURL(), hana, map[string]string{"email": "Hana@Acme.example"})
+	outsider := "user_" + helpers.RandString(8)
+	createAttemptUser(t, f.project, other, defaultSchemaURL(), outsider, map[string]string{"email": "out@acme.example"})
+	plain := "user_" + helpers.RandString(8)
+	notUnique, err := domain.NewCreateAttribute("email", "plain@acme.example", domain.AttributeUniquenessUnspecified)
+	require.NoError(t, err)
+	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+		ProjectID: f.project.ID, SchemaURL: defaultSchemaURL(), ID: plain,
+		InitialMembershipTeamID: &f.team.ID, Attributes: domain.CreateAttributes{*notUnique},
+	}))
+
+	t.Run("the member with the address, case ignored", func(t *testing.T) {
+		found, err := member(t, "hana@acme.EXAMPLE")
+		require.NoError(t, err)
+		assert.Equal(t, hana, found.UserID)
+		assert.Equal(t, f.team.ID, found.TeamID)
+		assert.False(t, found.Created)
+		assert.Empty(t, found.ConnectionID)
+	})
+
+	t.Run("a part of the address is not the address", func(t *testing.T) {
+		_, err := member(t, "hana@acme")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("a user of another team is not a member", func(t *testing.T) {
+		_, err := member(t, "out@acme.example")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("an address that is not a unique claim names no one", func(t *testing.T) {
+		_, err := member(t, "plain@acme.example")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("an unknown address creates no one", func(t *testing.T) {
+		_, err := member(t, "new@acme.example")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+		_, err = f.userByEmail(t, "new@acme.example")
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+
+	t.Run("a member who left is not found", func(t *testing.T) {
+		resp, err := f.client.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(f.team.ID), UserID: api.UserID(hana)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteTeamMembershipNoContent{}, resp, helpers.MustMarshal(t, resp))
+		_, err = member(t, "hana@acme.example")
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+}
