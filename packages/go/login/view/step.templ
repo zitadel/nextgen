@@ -1,7 +1,6 @@
 package view
 
 import (
-	"strings"
 
 	"go.zitadel.com/zitadel/v5/api"
 )
@@ -55,17 +54,9 @@ templ Step(step api.FlowStep, t Texts, action string) {
 			</button>
 		}
 	</form>
-	if len(step.SSOProviders) > 0 {
-		<p class="divider">{ t.Text("sso.divider") }</p>
-		for _, p := range step.SSOProviders {
-			// A form of its own: the step's form carries the fields, and a
-			// provider needs only its id.
-			<form method="post" action={ templ.SafeURL(action) } class="sso">
-				<input type="hidden" name="action" value="sso"/>
-				<button type="submit" name="sso_provider_id" value={ p.ID } class="action" data-testid={ "zitadel-sso-" + p.ID }>
-					{ strings.Replace(t.Text("sso.continue_with"), "{name}", p.Name, 1) }
-				</button>
-			</form>
-		}
-	}
+	// A step's sign-in providers are deliberately not rendered. The redirect
+	// to the provider works, but the provider sends the browser back to a
+	// callback path this host does not serve, so the visible end of a
+	// successful external sign-in is a 404. Render them with the same-origin
+	// callback proxy, not before.
 }

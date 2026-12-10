@@ -111,7 +111,10 @@ func TestStep(t *testing.T) {
 	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-button-submit">PASSWORD.ACTION.SIGNIN</button>`)
 	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-button-back">BACK</button>`)
 	assert.Contains(t, html, `<button type="submit" name="action" value="passkey" class="action" data-testid="zitadel-button-passkey">PASSKEY</button>`, "a passkey action posts like any other")
-	assert.Contains(t, html, `<p class="divider">SSO.DIVIDER</p>`)
-	assert.Contains(t, html, `<form method="post" action="?flow=flow_1" class="sso"><input type="hidden" name="action" value="sso">`)
-	assert.Contains(t, html, `<button type="submit" name="sso_provider_id" value="idp_1" class="action" data-testid="zitadel-sso-idp_1">SSO.CONTINUE_WITH</button></form>`)
+	// The step offers a provider and the page offers nothing: external
+	// sign-in ends on a callback path this host does not serve, so a button
+	// would send the visitor to a 404 after a successful provider login.
+	assert.NotContains(t, html, "sso_provider_id", "no provider button until the callback proxy exists")
+	assert.NotContains(t, html, `class="sso"`)
+	assert.NotContains(t, html, "SSO.DIVIDER")
 }
