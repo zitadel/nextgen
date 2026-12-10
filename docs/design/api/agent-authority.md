@@ -475,8 +475,9 @@ decision. The operations are `createGrant` and `deleteGrant` (project
 admin, approver of an API, section 3), `createInvitation`,
 `revokeDelegation`, `createMyPersonalAccessToken`, `setTeamConnection`,
 `setTeamTrustedIssuer` and `createTeamMembership` (section 10),
-`setUserPassword`, `createUserPasskeyRegistration`,
-`rotateApplicationClientSecret`, `createDestination` and
+`setUserPassword`, `createUserPasskeyRegistration`, `importUsers`
+(imported users sign in at once with their password hashes or identity
+links), `rotateApplicationClientSecret`, `createDestination` and
 `deleteDestination` (silencing a project's destinations is how a hijacked
 agent would hide what it does), and `addProjectOrigin` and
 `removeProjectOrigin` on the platform project, or on any project for a
