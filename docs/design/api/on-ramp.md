@@ -368,12 +368,19 @@ while it tests a flow.
 
 **What sends mail in this round.**
 
-- **Email verification:** a challenge method `email_code` (6 digits, 10
-  minutes, 5 tries) that a flow step can ask for after sign-up, and that sets
-  the user's email as verified.
-- **Password reset:** a forgotten password is recovered with an `email_code`
-  check and a new password, under ADR 097's recovery rules (a user with TOTP
-  also needs it).
+- **Email verification:** a flow action `email_code` (6 digits, 10 minutes,
+  5 tries, resend after 30 seconds) mails the code as the flow enters the
+  step, answers a step `challenge` with `method: "email_code"`, takes
+  `{"code": "..."}` as proof, and marks the user's email verified. A sign-up
+  flow asks for it in a step after `create_user`. A flow action `totp` checks
+  an authenticator app code the same way.
+- **Password reset:** a `recovery` flow mails the code only to a verified
+  address; an unknown or unverified address sees the same step and nothing is
+  mailed. A user with TOTP is routed by the implicit outcome `totp_required`
+  (ADR 097). The `on_success` `set_password` sets the new password once the
+  checks passed and signs the user in. Step errors: `error.code_invalid`,
+  `error.code_expired`, `error.totp_required`, `error.recovery_required`.
+  Auth checks `EmailCode` and `TOTP`; attempts store only hashes.
 - **Invitations:** `createInvitation` takes an optional invitee `email` and
   sends the link to it, and still returns the link. The answer gains
   `email_delivery`: `sent`, `dev_inbox` or `failed`. A failed mail still
