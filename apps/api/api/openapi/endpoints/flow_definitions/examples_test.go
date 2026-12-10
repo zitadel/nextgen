@@ -3,6 +3,7 @@ package flow_definitions
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -173,4 +174,46 @@ func TestDefaultLoginFlowDefinition(t *testing.T) {
 
 	require.NotNil(t, registerStep.Transitions["sign_in"].Purpose, "register->sign_in transition must preserve purpose")
 	require.Equal(t, domain.FlowDefinitionPurposeLogin, *registerStep.Transitions["sign_in"].Purpose)
+}
+
+// TestShippedFlowsUnderMFA releases the shipped flows with mfa_enabled: the
+// passkey-first preset passes, and the default login flow is refused because
+// its login purpose reaches no passkey action.
+func TestShippedFlowsUnderMFA(t *testing.T) {
+	t.Parallel()
+
+	const defaults = "../../../../../../packages/config/defaults"
+	policies := []*domain.Policy{
+		{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enabled": true}`)},
+		{RevisionID: "polrev_2", Name: domain.PolicyFactorEnrollment, Config: []byte(`{"first_enrollment": "none"}`)},
+	}
+	release := func(t *testing.T, flowPath, schemaPath string) error {
+		t.Helper()
+		document, err := os.ReadFile(filepath.Join(defaults, flowPath))
+		require.NoError(t, err)
+		definition, err := fromDocument(document, "https://example.com", "proj_mfa_round_trip")
+		require.NoError(t, err)
+		definition.ID = "flowdef_1"
+		schema, err := os.ReadFile(filepath.Join(defaults, schemaPath))
+		require.NoError(t, err)
+		return domain.ValidateRelease(domain.ReleaseContent{
+			Policies:        policies,
+			Schemas:         []*domain.JSONSchema{{URL: "sch_1", ObjectType: new(definition.UserSchema), Schema: schema}},
+			FlowDefinitions: []*domain.FlowDefinition{definition},
+		})
+	}
+
+	t.Run("row 12: the passkey-first preset is accepted", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, release(t, "presets/passkey-first/login.json", "presets/passkey-first/human-user.json"))
+	})
+	t.Run("row 13: the default login flow is refused", func(t *testing.T) {
+		t.Parallel()
+		err := release(t, "default-login.json", "default-human-user.json")
+		require.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))
+		domErr, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok)
+		require.Equal(t, "flow_definition default-login: invalid", domErr.Message)
+		require.Equal(t, "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enabled: true needs it", domErr.Details)
+	})
 }

@@ -501,6 +501,14 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // every reference against what it names. A failure answers `400` with `rel.invalid` and changes
 // nothing that serves; `details.resources` lists each resource that failed.
 //
+// With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+// `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+// `x-auth-methods`. Each flow of such a schema must reach a step with a `passkey` action under its
+// `login` purpose and a step with a `passkey_register` action under its `register` purpose; the
+// default login flow does not. This check runs on the whole config: it answers `rel.invalid` with one
+// message, such as `policy factor_enrollment: invalid`, `schema <object type>: invalid` or
+// `flow_definition <name>: invalid`, the fix in `details.details` and no `details.resources`.
+//
 // Pass `expected_version` to apply only on top of the version you read. A config identical to the live
 // one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
 // (`POST /login_config/undo`).

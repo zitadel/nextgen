@@ -87,6 +87,12 @@ optional and `{}` switching every rule off:
 - `factor_enrollment`: `first_enrollment` (`none`) and
   `factor_enrollment_link_seconds`, how long an enrollment link holds.
   Zitadel takes both policies but does not evaluate them yet.
+  With `mfa_enabled: true` the apply is refused (`rel.invalid`, the fix in
+  `details.details`) unless `factor_enrollment` sets `first_enrollment`,
+  every schema users sign in with enables `passkey`, and each of its flows
+  reaches a `passkey` action under `login` and a `passkey_register` action
+  under `register`. The default login flow has neither: add them in the
+  same apply.
 
 **Identity provider** (`idps`): `slug`, `protocol: "oidc"`,
 `display_name`, `template` (a logo hint such as `google`), `oidc` with
