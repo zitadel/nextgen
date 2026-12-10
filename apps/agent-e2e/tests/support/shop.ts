@@ -109,9 +109,15 @@ export async function startShop(env: ShopEnv, results: string): Promise<RunningS
  * Sign a new user up through Shop's sign-in: `/signin` starts the code flow,
  * the issuer sends the browser to Shop's `/login`, where the sdk-next widget
  * registers the user, and `/callback` lands on `/orders`. The widget's
- * fields are found by their labels, as a person finds them.
+ * fields are found by their labels, as a person finds them. When sign-up
+ * verifies the email, `codeOf` reads the mailed code.
  */
-export async function signUp(shop: RunningShop, email: string, password: string): Promise<void> {
+export async function signUp(
+  shop: RunningShop,
+  email: string,
+  password: string,
+  codeOf: () => Promise<string | undefined> = async () => undefined,
+): Promise<void> {
   const { page } = shop;
   await page.goto(`${shop.url}/signin`);
   await page.waitForURL(/\/login\?/);
@@ -155,7 +161,22 @@ export async function signUp(shop: RunningShop, email: string, password: string)
     .getByRole("button", { name: /continue|next|sign up|register|create|submit/i })
     .first()
     .click();
-  await page.waitForURL(/\/orders/, { timeout: 60_000 });
+  // A project whose sign-up verifies the email asks for the mailed code next.
+  const box = page.getByTestId("zitadel-code-code");
+  const landed = page.waitForURL(/\/orders/, { timeout: 60_000 }).then(() => "orders" as const);
+  const asked = box.waitFor({ timeout: 60_000 }).then(
+    () => "code" as const,
+    () => "none" as const,
+  );
+  if ((await Promise.race([landed, asked]).catch(() => "orders" as const)) === "code") {
+    const code = await codeOf();
+    if (code === undefined) {
+      throw new Error(`sign-up asked ${email} for an email code, and none arrived`);
+    }
+    await box.fill(code);
+    await box.press("Enter");
+  }
+  await landed;
 }
 
 /** Who Shop's orders page says is signed in, and how: `shop` (its own password) or `zitadel`. */
