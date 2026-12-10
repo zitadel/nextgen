@@ -27,6 +27,7 @@ import { Runtime } from "@/lib/runtime";
 import { Promptable } from "@/cli/core/promptable";
 import { Destructive } from "@/cli/core/destructive";
 import { ChangeCommand } from "@/cli/commands/bases";
+import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** The HTTP methods `zitadel api` sends. */
@@ -59,8 +60,15 @@ const UNCALLABLE_REFUSAL = {
 const NOT_SIGNED_IN_REFUSAL = {
   code: "E_CREDENTIAL_MISSING",
   message: "{operation} reads the person who calls it, and you are not signed in to {server}",
-  hint: "Run `zitadel login --server {server}` in a terminal first. A project secret is no person.",
+  hint: "Sign in at {server} in a terminal first. A project secret is no person.",
   next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/** How `--project` is refused on a call that reads the person who makes it, which names no project. */
+const PROJECT_FOR_PERSON_REFUSAL = {
+  message:
+    "{operation} reads the person who calls it, not a project, so --project has nothing to name",
+  hint: "Leave out --project.",
 } as const satisfies Refusal;
 
 const NOTHING_TO_PAGE_REFUSAL = {
@@ -224,12 +232,12 @@ function quote(value: string): string {
  */
 export default class Api extends Telemetered(
   Destructive(
-    Promptable(ChangeCommand),
+    Promptable(OnAProject(ChangeCommand)),
     "Call an operation that deletes, revokes or rolls back without the confirmation prompt. Required when non-interactive.",
   ),
 ) {
   static override description =
-    "Call any operation of the Zitadel API, with this project's server and project secret, or as you once signed in with login.";
+    "Call any operation of the Zitadel API, with this project's server and project secret, or as you, after login.";
   static override group = CommandGroups.apiAndEvents;
   static override readonly headline = "operation";
   static override groupOrder = 2;
@@ -274,6 +282,9 @@ export default class Api extends Telemetered(
         "Follow next_page_token to the last page, and answer with every page's items in one list.",
     }),
   };
+
+  /** The operation this run calls, once it is known; whether it reads or changes decides how it may act as you. */
+  private calling: Operation | undefined;
 
   /**
    * No operation is called help, so the word asks for this command's help as
@@ -428,7 +439,7 @@ export default class Api extends Telemetered(
     ).catch((error: unknown) => {
       if (error instanceof UnauthorizedError && asYou) {
         throw new ZitadelError("E_AUTH", error.message, {
-          hint: `${server} did not accept your sign-in. Sign in again.`,
+          hint: `${server} did not accept your sign-in for ${operation.id}. Either the sign-in ended, and signing in again fixes it, or the operation takes only a project secret, ${CREDENTIALS.project}, which no sign-in stands in for.`,
           details: {
             server,
           },
@@ -524,16 +535,17 @@ export default class Api extends Telemetered(
 
   /**
    * The server, project and client a call to `operation` uses. One that needs
-   * the project secret connects as every other project command does: with
-   * the folder's secret for its own project, else as you, signed in with
-   * `zitadel login`, on the project `--project` names, the folder's, or your
-   * home project. It is refused, naming the variable, when neither is there:
-   * the secret is never sent to a server its project did not name. One that
-   * reads the person signed in goes as you to the server the environment
-   * names, else the cloud, and is refused when nobody signed in there. One
-   * that needs no credential runs anywhere:
-   * against the project's server when the environment names one, else
-   * against the cloud, with no project to fill in.
+   * the project secret connects as every project command that takes
+   * `--project` does: with the folder's secret for its own project, else as
+   * you, signed in with `zitadel login`, on the project `--project` names
+   * or, for a read, the folder's or your home project. It is refused, naming
+   * the variable, when neither is there: the secret is never sent to a server
+   * its project did not name. One that reads the person signed in goes as you
+   * to the server the environment names, else the cloud, and is refused when
+   * nobody signed in there or `--project` names a project. One that needs no
+   * credential runs anywhere: against the project's server when the
+   * environment names one, else against the cloud, on the project
+   * `--project` names, else the folder's, else none.
    */
   private async reach(operation: Operation): Promise<
     Readonly<{
@@ -543,19 +555,20 @@ export default class Api extends Telemetered(
       asYou: boolean;
     }>
   > {
+    this.calling = operation;
     if (operation.auth === "secret") {
       const { server, projectId, client, asYou } = await this.connect();
       return { server, projectId, client, asYou: asYou === true };
+    }
+    if (operation.auth === "person" && this.projectFlag !== undefined) {
+      throw refusalError(PROJECT_FOR_PERSON_REFUSAL, { operation: operation.id });
     }
     const { values } = this.environment;
     const named = values.ZITADEL_URL?.value;
     const server = await LocalRuntime.addressFor(this.cwd, named ?? ZitadelRuntime.DEFAULT);
     const token =
       operation.auth === "person"
-        ? await SignIn.at(named ?? ZitadelRuntime.DEFAULT, {
-            env: this.env,
-            signal: this.signal,
-          }).accessToken()
+        ? await this.personToken(named ?? ZitadelRuntime.DEFAULT)
         : undefined;
     if (operation.auth === "person" && token === undefined) {
       throw refusalError(NOT_SIGNED_IN_REFUSAL, {
@@ -563,10 +576,14 @@ export default class Api extends Telemetered(
         server: named ?? ZitadelRuntime.DEFAULT,
       });
     }
+    if (token !== undefined) {
+      this.meta.source ||= named ?? ZitadelRuntime.DEFAULT;
+    }
     const projectId =
-      named === undefined || operation.auth === "person"
+      operation.auth === "person"
         ? undefined
-        : values.ZITADEL_PROJECT_ID?.value;
+        : (this.projectFlag ??
+          (named === undefined ? undefined : values.ZITADEL_PROJECT_ID?.value));
     this.ui.ranAgainst(projectId, server);
     return {
       server,
@@ -579,6 +596,17 @@ export default class Api extends Telemetered(
       }),
       asYou: token !== undefined,
     };
+  }
+
+  /**
+   * Whether this call changes the project: what the operation it calls does,
+   * so a read may act as you on the folder's or your home project, and a
+   * change only on the one `--project` names.
+   *
+   * @returns Whether the operation changes anything.
+   */
+  protected override changesProject(): boolean {
+    return this.calling?.readOnly !== true;
   }
 
   /**
@@ -686,7 +714,7 @@ export default class Api extends Telemetered(
    */
   private async signedIn(): Promise<boolean> {
     const named = this.environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
-    const stored = await SignIn.at(named, { env: this.env, signal: this.signal }).stored();
+    const stored = await SignIn.findAt(named, { env: this.env, signal: this.signal })?.stored();
     return stored !== undefined;
   }
 }

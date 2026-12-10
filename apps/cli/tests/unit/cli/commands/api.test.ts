@@ -170,6 +170,69 @@ describe("zitadel api as the person signed in", () => {
       data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_platform" },
     });
   });
+
+  it("changes your home project only once --project names it", async ({ dir }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir);
+
+    expect(await failed(cwd, "deleteVariable", "FOO", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      message:
+        "Nothing names the project to change on http://localhost:8080, and a change acts as you only on a project you name",
+    });
+    expect(
+      await apiIn(cwd, "deleteVariable", "FOO", "--project", "proj_platform", "--dry-run"),
+    ).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/variables/FOO?project_id=proj_platform" },
+    });
+  });
+
+  it("refuses --project on an operation that reads the person, which names no project", async ({
+    dir,
+  }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+      status: "error",
+      message:
+        "getMyUser reads the person who calls it, not a project, so --project has nothing to name",
+    });
+  });
+});
+
+/** Run `zitadel api` in `cwd` as a script does, and read the envelope it answers with. */
+async function failed(cwd: string, ...argv: string[]): Promise<unknown> {
+  const { stdout } = await runCliForTest([
+    "api",
+    ...argv,
+    "--cwd",
+    cwd,
+    "--no-telemetry",
+    "--server",
+    "http://localhost:8080",
+    "--json",
+  ]);
+  return JSON.parse(stdout) as unknown;
+}
+
+describe("zitadel api --project on an operation that needs no credential", () => {
+  it("fills the project --project names", async ({ dir }) => {
+    const envelope = await api(
+      dir,
+      "getProjectClaimWindow",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/projects/proj_other/claim/window" },
+    });
+  });
 });
 
 describe("zitadel api, rendered for a terminal", () => {

@@ -20,12 +20,13 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
  * signs in (RFC 8252). The browser signs in through the server's own login and
  * asks you which scopes to grant, so the CLI never sees a password. The tokens
  * are kept in the CLI's config directory and refreshed as they expire; the
- * commands that act as you use them: `personal-access-token`, and a project
- * command the folder's secret does not reach (`EnvironmentCommand`).
+ * commands that act as you use them: `personal-access-token`, and `api` and
+ * the resource commands where the folder's secret does not reach the project
+ * (`EnvironmentCommand`).
  */
 export default class Login extends Telemetered(PersonChangeCommand) {
   static override description =
-    "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, a command that names another project with --project, and one in a folder that holds no project secret, which acts on your home project where nothing names one.";
+    "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that holds no project secret acts as you too, on the folder's project, else your home project.";
   static override group = CommandGroups.usersAndAccess;
   static override groupOrder = 10;
 

@@ -3,17 +3,18 @@ import { Destructive } from "@/cli/core/destructive";
 import { Previewable } from "@/cli/core/previewable";
 import { Tabulatable } from "@/cli/core/tabulatable";
 
-import { OnAProject } from "./on-a-project";
 import { ServerCommand } from "./server-command";
 import { SignedIn } from "./signed-in";
 
 /**
- * A command about one project on one server: the server comes from `--server`
- * or the environment, the project from `--project`, else the environment, else
- * the signed-in person's home project. Every command in a topic that talks to
- * a project starts here, so none composes the three itself.
+ * A command about the folder's project on one server: the server comes from
+ * `--server` or the environment, the project and its secret from the
+ * environment. Every command in a topic that talks to a project starts here,
+ * so none composes them itself. Only the generated resource commands and
+ * `api` take `--project` (`OnAProject`), because they act on nothing but the
+ * project they connect to.
  */
-export const ProjectCommand = OnAProject(ServerCommand(EnvironmentCommand));
+export const ProjectCommand = ServerCommand(EnvironmentCommand);
 
 /**
  * A command that reads from the project and shows what it read: a record or a

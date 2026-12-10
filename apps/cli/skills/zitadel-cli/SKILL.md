@@ -185,19 +185,25 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
-- **Acting as the person signed in.** A project command (every resource
-  command, `api`, and the commands that talk to a project) also takes
-  `--project <id>`. It sends the folder's `ZITADEL_PROJECT_SECRET` only to the
-  folder's own project. It acts as the person who signed in with `zitadel login`
-  at that server, with their access token and the scopes they granted:
-  on the project `--project` names when it is not the folder's; on the folder's
-  project when the folder holds no secret; and, where nothing names a project,
-  on their home project, the platform project (`proj_platform`) their account
-  lives in. Where nothing names a server, that is the cloud. A project only
+- **Acting as the person signed in.** Every resource command and `api` take
+  `--project <id>`; no other command does. They send the folder's
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else they
+  act as the person who signed in with `zitadel login` at that server, with
+  their access token and the scopes they granted: on the project `--project`
+  names when it is not the folder's; and, for a read only, on the folder's
+  project when the folder holds no secret, else on their home project, the
+  platform project (`proj_platform`) their account lives in. A change (create,
+  update, delete, or an `api` operation that is not a read) acts as the person
+  only on a project `--project` names: without it, a folder that names its
+  project asks for its secret as before, and one that names none fails with
+  `E_VALIDATION`, so pass `--project proj_platform` to change the home project
+  on purpose. Where nothing names a server, that is the cloud. A project only
   `--project` names, with nobody signed in, fails with `E_CREDENTIAL_MISSING`
-  and is never asked for its secret; otherwise a missing secret is asked for as
-  before. `zitadel login` needs a browser: a person runs it in a terminal, and
-  you never do. Telemetry's `credential` dimension says `person` for such a run.
+  and is never asked for its secret. Some operations take only a project
+  secret (claim, `queryProjects`): as the person they fail with `E_AUTH`, and
+  signing in again does not help. `zitadel login` needs a browser: a person
+  runs it in a terminal, and you never do. Telemetry's `credential` dimension
+  says `person` for such a run.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `setup` made has
@@ -371,7 +377,9 @@ nothing; `data.skills` and `data.directories` say what it added where.
   cookie authenticates is refused with `E_VALIDATION`. One that reads the person
   who calls it (`auth` `person` in `api ls`, such as `getMyUser`) goes as the
   person signed in at the server, and fails with `E_CREDENTIAL_MISSING` when
-  nobody is: a project secret is no person. Prefer a resource
+  nobody is: a project secret is no person. `--project` is refused for such
+  an operation; for one that needs no credential it fills the `project_id`.
+  Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a
