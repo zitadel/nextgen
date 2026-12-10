@@ -1,6 +1,6 @@
 ---
 title: Protect your API or MCP server
-description: Declare your API or MCP server in the login config so Zitadel issues access tokens for it, then verify them with @zitadel/sdk-resource before a tool or route runs.
+description: Declare your API or MCP server in the login config so Zitadel issues tokens for it, and verify them with @zitadel/sdk-resource on every call.
 ---
 
 An API or MCP server you protect with Zitadel only answers calls that carry an access token Zitadel issued for it. In OAuth terms it is a **protected resource**. A client, such as Claude calling your MCP server, signs a person in through your project, asks for the API's scopes, and the person approves them on a consent screen. Zitadel then issues a token whose audience (`aud`) is your API's URL, and `@zitadel/sdk-resource` checks that token on every call.
