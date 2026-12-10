@@ -8,3 +8,9 @@ properties:
     type: string
   factor_id:
     type: string
+  source:
+    type: string
+    enum: [import]
+    description: |
+      `import` when `importUsers` (`POST /users/import`) set the password from
+      an encoded hash. Absent otherwise. The hash is never included.

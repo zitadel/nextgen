@@ -14408,6 +14408,242 @@ func (s *Server) handleGetVariableRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleImportUsersRequest handles importUsers operation.
+//
+// Imports up to 500 users from another system, with their password hashes, so they sign in with the
+// password they already have.
+//
+// `source` is the slug of an application of the project, the one whose users these are. Each user is
+// linked to it by `id`, the source's own id for the user, as an identity link with `source`
+// `app:<slug>`. The import is idempotent by that link: a user already linked with the same `id` is
+// updated, its attributes replaced by the ones sent, and answers `updated`, or `unchanged` when
+// nothing differs.
+//
+// Each user is written in a transaction of its own, so one user's failure leaves the others in place.
+// The call answers `200` even when some users failed; each entry of `users`, in the order sent, says
+// what happened, and a failed one carries the error's `code` and `message`. Fix the failed users and
+// send them again.
+//
+// `password.encoded_hash` takes a hash in any format the server verifies: argon2, bcrypt, scrypt,
+// pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7 and Firebase's scrypt (`$firebase-scrypt$...`;
+// the `zitadel-bring-users` skill says how to write one). A format the server does not verify fails
+// the user with `user.password_hash_unsupported`, and a hash it cannot read, or whose cost is outside
+// the deployment's limits, with `user.password_hash_invalid`. A hash is not held to the password
+// policy; the policy applies when the user next sets a password. On the user's first sign-in with it,
+// the password is hashed again with the project's own method ([ADR 038]). An update sets a password
+// only for a user who has none: it never replaces one.
+//
+// `identity_links` link the user to the project's identity providers, so the user signs in through one
+// at once; `idp_id` is an `id` that `queryIdps` (`POST /idps/query`) lists.
+//
+// Every change is recorded as `createUser`, `updateUser` and `setUserPassword` record theirs, with
+// `source` `import` (`user.created`, `user.updated`, `auth.factor.password.set`), and each new link
+// with `idp.identity_link.created`. No event holds a hash.
+//
+// Who may call it: a project secret, or an admin of the project. Updating a user who already exists
+// also passes the check `setUserPassword` makes for another user's sign-in, and fails that user with
+// `user.permission_denied` when it does not pass.
+//
+// POST /users/import
+//
+// [ADR 038]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md
+func (s *Server) handleImportUsersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("importUsers"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/users/import"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ImportUsersOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ImportUsersOperation,
+			ID:   "importUsers",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, ImportUsersOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeImportUsersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeImportUsersRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ImportUsersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ImportUsersOperation,
+			OperationSummary: "Import users",
+			OperationID:      "importUsers",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ImportUsersRequest
+			Params   = ImportUsersParams
+			Response = ImportUsersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackImportUsersParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ImportUsers(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ImportUsers(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeImportUsersResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListBrandingRequest handles listBranding operation.
 //
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the

@@ -557,9 +557,14 @@ func TestHasher_ValidateEncodedHash(t *testing.T) {
 			wantErr: ErrBoundsError,
 		},
 		{
-			name:    "invalid hash, invalid error",
-			hash:    "$unknown$hash",
+			name:    "known format, broken hash, invalid error",
+			hash:    "$2a$10$tooshort",
 			wantErr: ErrInvalidHash,
+		},
+		{
+			name:    "unknown format, not supported",
+			hash:    "$unknown$hash",
+			wantErr: ErrAlgorithmNotSupported,
 		},
 	}
 	for _, tt := range tests {

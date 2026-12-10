@@ -201,6 +201,9 @@ func (s *stubQueryUsersService) ApplyActions(context.Context, ...service.UserAct
 func (s *stubQueryUsersService) CreateUser(context.Context, service.CreateUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected CreateUser")
 }
+func (s *stubQueryUsersService) ImportUsers(context.Context, service.ImportUsersInput) ([]service.ImportUserResult, error) {
+	return nil, errors.New("unexpected ImportUsers")
+}
 func (s *stubQueryUsersService) DeleteUser(context.Context, service.DeleteUserInput) error {
 	return errors.New("unexpected DeleteUser")
 }

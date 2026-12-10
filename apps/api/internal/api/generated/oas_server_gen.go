@@ -1130,6 +1130,46 @@ type Handler interface {
 	//
 	// GET /variables/{variable_name}
 	GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error)
+	// ImportUsers implements importUsers operation.
+	//
+	// Imports up to 500 users from another system, with their password hashes, so they sign in with the
+	// password they already have.
+	//
+	// `source` is the slug of an application of the project, the one whose users these are. Each user is
+	// linked to it by `id`, the source's own id for the user, as an identity link with `source`
+	// `app:<slug>`. The import is idempotent by that link: a user already linked with the same `id` is
+	// updated, its attributes replaced by the ones sent, and answers `updated`, or `unchanged` when
+	// nothing differs.
+	//
+	// Each user is written in a transaction of its own, so one user's failure leaves the others in place.
+	// The call answers `200` even when some users failed; each entry of `users`, in the order sent, says
+	// what happened, and a failed one carries the error's `code` and `message`. Fix the failed users and
+	// send them again.
+	//
+	// `password.encoded_hash` takes a hash in any format the server verifies: argon2, bcrypt, scrypt,
+	// pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7 and Firebase's scrypt (`$firebase-scrypt$...`;
+	// the `zitadel-bring-users` skill says how to write one). A format the server does not verify fails
+	// the user with `user.password_hash_unsupported`, and a hash it cannot read, or whose cost is outside
+	// the deployment's limits, with `user.password_hash_invalid`. A hash is not held to the password
+	// policy; the policy applies when the user next sets a password. On the user's first sign-in with it,
+	// the password is hashed again with the project's own method ([ADR 038]). An update sets a password
+	// only for a user who has none: it never replaces one.
+	//
+	// `identity_links` link the user to the project's identity providers, so the user signs in through one
+	// at once; `idp_id` is an `id` that `queryIdps` (`POST /idps/query`) lists.
+	//
+	// Every change is recorded as `createUser`, `updateUser` and `setUserPassword` record theirs, with
+	// `source` `import` (`user.created`, `user.updated`, `auth.factor.password.set`), and each new link
+	// with `idp.identity_link.created`. No event holds a hash.
+	//
+	// Who may call it: a project secret, or an admin of the project. Updating a user who already exists
+	// also passes the check `setUserPassword` makes for another user's sign-in, and fails that user with
+	// `user.permission_denied` when it does not pass.
+	//
+	// [ADR 038]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md
+	//
+	// POST /users/import
+	ImportUsers(ctx context.Context, req *ImportUsersRequest, params ImportUsersParams) (ImportUsersRes, error)
 	// ListBranding implements listBranding operation.
 	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
