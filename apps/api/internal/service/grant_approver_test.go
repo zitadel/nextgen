@@ -129,6 +129,9 @@ func TestGrantService_CreateApprover(t *testing.T) {
 		"a relative api":           {Relation: "approver", API: "/mcp"},
 		"an api with a fragment":   {Relation: "approver", API: approverAPI + "#x"},
 		"an api with a space":      {Relation: "approver", API: "https://shop.example/m cp"},
+		"an api over plain http":   {Relation: "approver", API: "http://shop.example/mcp"},
+		"an api with a query":      {Relation: "approver", API: approverAPI + "?x=1"},
+		"an api not canonical":     {Relation: "approver", API: "https://Shop.example/mcp"},
 		"an api past the max size": {Relation: "approver", API: "https://shop.example/" + string(make([]byte, 2048))},
 	} {
 		t.Run(name, func(t *testing.T) {

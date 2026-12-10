@@ -22356,7 +22356,7 @@
           "api": {
             "type": "string",
             "maxLength": 2048,
-            "description": "The identifier of the API, an absolute URI, for relation `approver`.\nThe approver is one of the project's own users or teams, not a platform\nprincipal.\n"
+            "description": "The identifier of the API for relation `approver`, as an application's\n`apis` declare it: an https URL (or http on a loopback host) with no\nquery or fragment, in canonical form.\nThe approver is one of the project's own users or teams, not a platform\nprincipal.\n"
           },
           "expires_at": {
             "type": "string",

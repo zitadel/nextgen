@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"net/url"
 	"strings"
 	"time"
 
@@ -375,15 +374,14 @@ func validateCreateGrant(input CreateGrantInput) error {
 	return nil
 }
 
-// maxGrantAPILength bounds an approver grant's API identifier, the same bound
-// as an OAuth resource indicator Zitadel keeps.
+// maxGrantAPILength bounds an approver grant's API identifier.
 const maxGrantAPILength = 2048
 
-// validateGrantAPI checks the shape of an approver grant's API identifier: an
-// absolute URI (RFC 8707 resource indicator) without a fragment. Whether an
+// validateGrantAPI checks an approver grant's API identifier with the rule an
+// application's apis follow (domain.ValidateAPIIdentifier). Whether an
 // application of the project declares it is not checked: a grant may name an
-// API before the application that serves it exists, and holds nothing until
-// a decision names that API.
+// API before the login config that serves it is applied, and holds nothing
+// until a decision names that API.
 func validateGrantAPI(identifier string) error {
 	if identifier == "" {
 		return domain.ErrGrantInvalid().WithDetails("api is required with relation approver")
@@ -391,9 +389,8 @@ func validateGrantAPI(identifier string) error {
 	if len(identifier) > maxGrantAPILength {
 		return domain.ErrGrantInvalid().WithDetails("api is too long")
 	}
-	u, err := url.Parse(identifier)
-	if err != nil || !u.IsAbs() || u.Fragment != "" || strings.ContainsAny(identifier, " \t\r\n") {
-		return domain.ErrGrantInvalid().WithDetails("api must be an absolute URI without a fragment")
+	if err := domain.ValidateAPIIdentifier(identifier); err != nil {
+		return domain.ErrGrantInvalid().WithDetails("api: " + err.Error())
 	}
 	return nil
 }

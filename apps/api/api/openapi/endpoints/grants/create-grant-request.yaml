@@ -24,7 +24,9 @@ properties:
     type: string
     maxLength: 2048
     description: |
-      The identifier of the API, an absolute URI, for relation `approver`.
+      The identifier of the API for relation `approver`, as an application's
+      `apis` declare it: an https URL (or http on a loopback host) with no
+      query or fragment, in canonical form.
       The approver is one of the project's own users or teams, not a platform
       principal.
   expires_at:

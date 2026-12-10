@@ -30475,8 +30475,9 @@ type CreateGrantRequest struct {
 	// answers approvals for the API named in `api` (`object_type` `api`). `team` (owning-team) is not
 	// allowed.
 	Relation CreateGrantRequestRelation `json:"relation"`
-	// The identifier of the API, an absolute URI, for relation `approver`. The approver is one of the
-	// project's own users or teams, not a platform principal.
+	// The identifier of the API for relation `approver`, as an application's `apis` declare it: an https
+	// URL (or http on a loopback host) with no query or fragment, in canonical form. The approver is one
+	// of the project's own users or teams, not a platform principal.
 	API OptString `json:"api"`
 	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
 	// binding: delete the grant before creating the same principal and relation again.
