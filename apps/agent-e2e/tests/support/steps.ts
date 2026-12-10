@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 
 import { SHOP_CLIENTS, shopApplication } from "../../src/shop-application.ts";
 import { codeFlow, tokenRequest } from "./flows.ts";
-import { ON_RAMP_STEPS } from "./on-ramp-steps.ts";
+import { devInboxCode, ON_RAMP_STEPS } from "./on-ramp-steps.ts";
 import { settings } from "./settings.ts";
 import { askSupport, signUp, startShop } from "./shop.ts";
 import { apply, liveVersion, must, needs, type Step, type StoryContext } from "./story.ts";
@@ -98,7 +98,9 @@ const STEPS: Readonly<Record<string, Step>> = {
       throw new Error("`shop-user` needs `shop-running` first");
     }
     const email = `story-${randomBytes(4).toString("hex")}@example.com`;
-    await signUp(context.shop, email, `Story-${randomBytes(12).toString("hex")}`);
+    await signUp(context.shop, email, `Story-${randomBytes(12).toString("hex")}`, () =>
+      devInboxCode(context, email, "email_verification"),
+    );
     context.vars.user_email = email;
     const users = (await must(context, "queryUsers", {
       body: { filters: [{ field: "email", operation: "equals", value: email }] },
