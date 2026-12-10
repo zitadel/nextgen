@@ -13,6 +13,8 @@ export interface StoryContext {
   readonly origins: ReadonlyArray<string>;
   /** Folder for this run's results and screenshots. */
   readonly results: string;
+  /** The host folder the coding agent works in (the container's `/ws/work`). */
+  readonly workspace: string;
   shop?: RunningShop;
 }
 
@@ -53,3 +55,23 @@ export const needs = (context: StoryContext, ...capabilities: ReadonlyArray<stri
     );
   }
 };
+
+/** A host step, with the text after `:` in its name as its argument (`shop-application:no-rules`). */
+export type Step = (context: StoryContext, argument: string) => Promise<void>;
+
+/** The live login config's version. */
+export async function liveVersion(context: StoryContext): Promise<string> {
+  return String(((await must(context, "getLoginConfig")) as { version?: string }).version ?? "");
+}
+
+/** Apply a change to the login config on top of what is live; answers the new version. */
+export async function apply(
+  context: StoryContext,
+  set: Record<string, unknown>,
+  message: string,
+): Promise<string> {
+  await must(context, "applyLoginConfig", {
+    body: { expected_version: await liveVersion(context), message, set },
+  });
+  return liveVersion(context);
+}

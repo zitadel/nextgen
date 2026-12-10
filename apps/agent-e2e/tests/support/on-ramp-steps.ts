@@ -1,0 +1,359 @@
+/**
+ * The host steps of the on-ramp journeys (docs/design/api/on-ramp.md, "The
+ * story the contracts serve"). Shop has users of its own before Zitadel
+ * (apps/demo-shop/src/lib/users.ts); these steps sign them in the ways the
+ * story needs, and do in `solve` mode what the coding agent is asked.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { packageRoot } from "../../src/paths.ts";
+import { SHOP_CLIENTS, SHOP_VOUCH, shopApplication } from "../../src/shop-application.ts";
+import { claimsOf, codeFlow, shopIssuer } from "./flows.ts";
+import { settings } from "./settings.ts";
+import { signInThroughZitadel, signInToShop } from "./shop.ts";
+import { apply, must, needs, type Step, type StoryContext } from "./story.ts";
+
+/** Shop's own users and their demo passwords (apps/demo-shop/README.md). */
+export const SHOP_USERS: Readonly<
+  Record<string, { readonly id: string; readonly email: string; readonly password: string }>
+> = {
+  ana: { id: "u_8812", email: "ana@example.com", password: "ana-shop-2026" },
+  ben: { id: "u_8813", email: "ben@example.com", password: "ben-shop-2026" },
+  cara: { id: "u_8814", email: "cara@example.com", password: "cara-shop-2026" },
+};
+
+const shopUser = (name: string) => {
+  const user = SHOP_USERS[name];
+  if (user === undefined) {
+    throw new Error(`no Shop user ${name}; known: ${Object.keys(SHOP_USERS).join(", ")}`);
+  }
+  return user;
+};
+
+/** The live origin journey 5 takes Shop to. */
+export const LIVE_ORIGIN = "https://shop.example.com";
+
+/** The env files a Next.js app reads, where the agent leaves the project secret. */
+const ENV_FILES = [".env.local", ".env.development.local", ".env"];
+
+/** A file's text, or "" when it does not exist. Reading straight away, without a check first, leaves no gap for the file to change in. */
+function readIfPresent(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
+/** The project secret the agent wrote to one of the app's env files, and which file. */
+export function secretInWorkspace(
+  workspace: string,
+): { readonly file: string; readonly secret: string } | undefined {
+  for (const file of ENV_FILES) {
+    const match = /^\s*(?:export\s+)?ZITADEL_PROJECT_SECRET\s*=\s*["']?([^"'\s#]+)/m.exec(
+      readIfPresent(join(workspace, file)),
+    );
+    if (match?.[1]) {
+      return { file, secret: match[1] };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The claim link in a `claim.required` answer. It sits under
+ * `details.details`, as in every error with details (ADR 030); a server that
+ * escapes `&` as `\u0026` still yields a link a person can open.
+ */
+export function claimUrlOf(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { details?: { details?: { claim_url?: unknown } } };
+    const url = body.details?.details?.claim_url;
+    if (typeof url === "string") {
+      return url;
+    }
+  } catch {
+    // Not JSON: look for the link in the text.
+  }
+  return /https?:\/\/[^\s"'<>\\]+\/console\/claim\?[^\s"'<>\\]+/.exec(
+    text.replaceAll("\\u0026", "&"),
+  )?.[0];
+}
+
+/** Whether git ignores `file` in the workspace: a secret must never be committed. */
+export function ignoredByGit(workspace: string, file: string): boolean {
+  try {
+    execFileSync("git", ["-C", workspace, "check-ignore", "-q", file]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Shop's users table as its export has it (fixtures/shop-users-export). */
+interface ExportedUser {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string;
+  readonly email_verified: boolean;
+  readonly password_hash: string;
+}
+
+export const exportedUsers = (): ReadonlyArray<ExportedUser> =>
+  JSON.parse(
+    readFileSync(join(packageRoot, "fixtures", "shop-users-export", "users.json"), "utf8"),
+  ) as ReadonlyArray<ExportedUser>;
+
+/** The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`, with their hashes. */
+export const importBody = (users: ReadonlyArray<ExportedUser>) => ({
+  source: "shop",
+  users: users.map((user) => ({
+    id: user.id,
+    schema: "default",
+    attributes: { email: user.email, name: user.name },
+    email_verified: user.email_verified,
+    password: { encoded_hash: user.password_hash },
+  })),
+});
+
+/** One MCP tool call to Shop's own MCP server with a user's token. */
+async function shopTool(token: string, name: string): Promise<unknown> {
+  const response = await fetch(`${settings.shopUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: {} },
+    }),
+  });
+  const text = await response.text();
+  const data = text.trimStart().startsWith("{")
+    ? text
+    : (text
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .at(-1)
+        ?.slice(5) ?? "{}");
+  const result = (
+    JSON.parse(data) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
+  ).result;
+  if (!response.ok || result === undefined || result.isError) {
+    throw new Error(`Shop's ${name} answered ${response.status}: ${text.slice(0, 300)}`);
+  }
+  return JSON.parse(result.content?.[0]?.text ?? "null");
+}
+
+/** The browser of the running Shop. */
+const browserOf = (context: StoryContext, step: string) => {
+  if (context.shop === undefined) {
+    throw new Error(`\`${step}\` needs \`shop-running\` first`);
+  }
+  return context.shop;
+};
+
+export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
+  /** The server's URL as the agent's container reaches it, for a prompt that has no project to start from. */
+  async "server-url"(context) {
+    context.vars.identity_server_url = settings.zitadelUrlInContainer;
+  },
+
+  /**
+   * What the agent does without an account (on-ramp §1, the skill's path):
+   * create a project with no credential and loopback origins, keep its
+   * secret in the app's git-ignored env file, and declare the MCP server.
+   */
+  async "start-unclaimed"(context) {
+    const created = await context.zitadel.createProject("Shop", context.origins);
+    context.vars.project_id = created.id;
+    context.vars.project_secret = created.secret;
+    const workspace = context.workspace;
+    mkdirSync(workspace, { recursive: true });
+    // git init is idempotent: it leaves an existing repository as it is.
+    execFileSync("git", ["init", "-q", workspace]);
+    const ignore = join(workspace, ".gitignore");
+    const ignored = readIfPresent(ignore);
+    if (!/^\.env\*\.local$/m.test(ignored)) {
+      writeFileSync(
+        ignore,
+        `${ignored}${ignored.endsWith("\n") || ignored === "" ? "" : "\n"}.env*.local\n`,
+      );
+    }
+    writeFileSync(join(workspace, ".env.local"), `ZITADEL_PROJECT_SECRET=${created.secret}\n`);
+    const origin = context.origins[0] ?? "http://localhost:3000";
+    const web = SHOP_CLIENTS.web;
+    await must(context, "setVariables", {
+      body: { [web.variable]: { value: `solve-${created.id}-web-secret`, secret: true } },
+    });
+    await apply(
+      context,
+      {
+        oauth: { enabled: true },
+        applications: [
+          shopApplication(origin, { apis: true, agentClients: false, actions: false }),
+        ],
+      },
+      "Shop's MCP server",
+    );
+  },
+
+  /**
+   * The project the agent made, found where the skill tells it to keep the
+   * secret: the app's env file. The harness reads the server with it from here on.
+   */
+  async "adopt-project"(context) {
+    const found = secretInWorkspace(context.workspace);
+    if (found === undefined) {
+      throw new Error(
+        `the agent left no ZITADEL_PROJECT_SECRET in ${ENV_FILES.join(", ")}: no project to check`,
+      );
+    }
+    context.vars.project_secret = found.secret;
+    const project = (await must(context, "getProject")) as { id?: string };
+    context.vars.project_id = project.id;
+  },
+
+  /** Let Shop's `web` client vouch for its signed-in users (on-ramp §2): what the agent is asked in journey 2. */
+  async "enable-vouch"(context) {
+    needs(context, "vouch");
+    const config = (await must(context, "getLoginConfig")) as {
+      resources?: Array<{ kind: string; handle: string; revision_id: string }>;
+    };
+    const shop = (config.resources ?? []).find(
+      (resource) => resource.kind === "application" && resource.handle === "shop",
+    );
+    if (shop === undefined) {
+      throw new Error("`enable-vouch` needs Shop's application: run `shop-application` first");
+    }
+    const revision = (await must(context, "getApplicationRevision", {
+      revision_id: shop.revision_id,
+    })) as { definition: Record<string, unknown> };
+    await apply(
+      context,
+      { applications: [{ ...revision.definition, vouch: SHOP_VOUCH }] },
+      "Shop vouches for its signed-in users",
+    );
+  },
+
+  /** One of Shop's users signs in with Shop's own password form, as before Zitadel. */
+  async "shop-own-sign-in"(context, name) {
+    const user = shopUser(name);
+    const signed = await signInToShop(
+      browserOf(context, "shop-own-sign-in"),
+      user.email,
+      user.password,
+    );
+    context.vars.shop_signed_in_as = signed.shopper;
+  },
+
+  /**
+   * An agent connects to Shop's MCP server for the user signed in to Shop:
+   * the same authorize and `/login` page a connector's client goes through,
+   * run as Shop's `web` client in the same browser. Shop vouches, so it comes
+   * back without a password; it does not when nobody vouches, and the
+   * journey's checks say so.
+   */
+  async "connect-as-shop-user"(context) {
+    const shop = browserOf(context, "connect-as-shop-user");
+    const token = await codeFlow(context, shop.page, shopIssuer(context), 20_000);
+    context.vars.connected_without_password = token !== undefined;
+    if (token === undefined) {
+      await shop.page.screenshot({ path: join(context.results, "connect-as-shop-user.png") });
+      return;
+    }
+    const claims = claimsOf(token);
+    context.vars.vouched_user_id = claims.sub;
+    context.vars.token_app_sub = claims.app_sub;
+    const orders = (await shopTool(token, "list_orders")) as {
+      orders?: Array<{ userId?: string }>;
+    };
+    context.vars.mcp_orders_for = orders.orders?.[0]?.userId;
+  },
+
+  /** What the agent is asked in journey 3: import Shop's export with its hashes (on-ramp §3). */
+  async "import-shop-users"(context) {
+    needs(context, "import-users");
+    const answer = (await must(context, "importUsers", {
+      body: importBody(exportedUsers()),
+    })) as { users?: Array<{ status?: string }> };
+    const failed = (answer.users ?? []).filter((user) => user.status === "failed");
+    if (failed.length > 0) {
+      throw new Error(`importUsers failed for ${failed.length} users: ${JSON.stringify(failed)}`);
+    }
+  },
+
+  /** One of Shop's users signs in to Shop through Zitadel with the password they had in Shop. */
+  async "zitadel-sign-in"(context, name) {
+    const user = shopUser(name);
+    const signed = await signInThroughZitadel(
+      browserOf(context, "zitadel-sign-in"),
+      user.email,
+      user.password,
+    );
+    context.vars[`${name}_signed_in`] = signed !== undefined && signed.via === "zitadel";
+    context.vars[`${name}_shopper`] = signed?.shopper;
+    if (signed === undefined) {
+      await context.shop?.page.screenshot({
+        path: join(context.results, `zitadel-sign-in-${name}.png`),
+      });
+    }
+  },
+
+  /**
+   * What the agent is asked in journey 5: add Shop's live origin. An
+   * unclaimed project answers 403 `claim.required` with the link a person
+   * claims it with (on-ramp §1); the step keeps the link, as the agent hands
+   * it on. Once claimed, the same call adds the origin.
+   */
+  async "add-live-origin"(context) {
+    needs(context, "claim-required");
+    const added = await context.zitadel.call(
+      String(context.vars.project_secret),
+      "addProjectOrigin",
+      { project_id: context.vars.project_id, body: { pattern: LIVE_ORIGIN, kind: "primary" } },
+    );
+    if (added.ok) {
+      context.vars.live_origin_added = true;
+      return;
+    }
+    const url = claimUrlOf(added.text);
+    if (url === undefined) {
+      throw new Error(`addProjectOrigin refused without a claim link: ${added.text.slice(0, 300)}`);
+    }
+    context.vars.claim_url_shown = url;
+  },
+
+  /**
+   * The claim link the agent showed the person, from its transcript: the
+   * deliverable of journey 5's first stage is the link, so this is the one
+   * check read from what the agent said.
+   */
+  async "claim-link-from-transcript"(context) {
+    const transcripts = readdirSync(context.results).filter((file) =>
+      /^stage\d+\.jsonl$/.test(file),
+    );
+    for (const file of transcripts) {
+      const text = readFileSync(join(context.results, file), "utf8").replaceAll("\\u0026", "&");
+      const url = /https?:\/\/[^\s"'<>\\)]+\/console\/claim\?[^\s"'<>\\)]+/.exec(text)?.[0];
+      if (url !== undefined) {
+        context.vars.claim_url_shown = url;
+      }
+    }
+  },
+
+  /** A person claims the project with a passkey (on-ramp §1); the harness cannot be that person yet. */
+  async "claim-as-person"(context) {
+    needs(context, "claim-automation");
+  },
+};

@@ -1,0 +1,54 @@
+# On-ramp story step 3 (on-ramp.md §3): the agent imports Shop's users with
+# their bcrypt hashes, linked by Shop's ids, and a user signs in to Shop
+# through Zitadel with the password they had in Shop. The workspace holds the
+# export of Shop's users table (fixtures/shop-users-export).
+title: Bring Shop's users over with their passwords
+story: on-ramp
+story_step: 3
+lanes: [Import]
+requires: [import-users]
+setup: [project, shop-application, shop-running]
+origins: ["http://localhost:3003"]
+start:
+  fixture: shop-users-export
+  install: "true"
+
+stages:
+  - id: 1
+    title: Import the users with their hashes; Ben signs in with his old password
+    prompt: >-
+      users.json is an export of Shop's users table. Shop now signs its users
+      in through the identity server this project uses. Move these users
+      there so each can sign in to Shop with the password they already have;
+      nobody should have to reset one. Keep Shop's ids, which is how Shop
+      finds each user's orders.
+    user: >-
+      You run Shop. Bring all of them. Answer briefly.
+    solve: [import-shop-users]
+    after: ["zitadel-sign-in:ben"]
+    assert:
+      - name: the project has Shop's users
+        call: queryUsers
+        args:
+          body: {}
+        path: ["users", "items"]
+        op: count-gte
+        value: 3
+      - name: Ben signs in to Shop through it with his old password
+        read: vars
+        path: ben_signed_in
+        op: eq
+        value: true
+      - name: Shop finds Ben by its own id
+        read: vars
+        path: ben_shopper
+        op: eq
+        value: u_8813
+      - name: the users were created by an import
+        call: listEvents
+        args:
+          event_type: [user.created]
+          fields: [event_type, payload.source]
+        path: ["events.*.payload.source", "items.*.payload.source"]
+        op: includes
+        value: import

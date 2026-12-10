@@ -43,7 +43,7 @@ const record = (
  * the probe's evidence and shown as skipped with that reason, so nothing goes
  * missing in silence.
  */
-describe(`story ${journey.storyStep}: ${journey.title}`, () => {
+describe(`${journey.story} story ${journey.storyStep}: ${journey.title}`, () => {
   let blocked: string | undefined;
 
   for (const stage of stages) {
