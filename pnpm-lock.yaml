@@ -281,6 +281,9 @@ catalogs:
     '@redocly/openapi-core':
       specifier: 2.76.0
       version: 2.76.0
+    '@sentry/browser':
+      specifier: ^11.26.0
+      version: 11.26.0
     '@sindresorhus/slugify':
       specifier: ^4.0.1
       version: 4.0.1
@@ -928,6 +931,9 @@ importers:
 
   apps/cloud-console:
     dependencies:
+      '@sentry/browser':
+        specifier: 'catalog:'
+        version: 11.26.0
       '@vercel/analytics':
         specifier: 'catalog:'
         version: 2.0.1(next@16.4.6(@babel/core@8.0.5)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.104.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.59.3))(vue@3.5.47(typescript@6.0.3))
@@ -8883,6 +8889,34 @@ packages:
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
+
+  '@sentry/browser-utils@11.26.0':
+    resolution: {integrity: sha512-ml5RueSRXNr6srq3fXOZSLeeuSm+GaZCq0ojMpKak3WaEinmJpMf8N3CJUgFpUlwyDqn9WOPT26cjeOGSbpLcQ==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/browser@11.26.0':
+    resolution: {integrity: sha512-d5ExN9siriPAXjpxT6tmzLrXN8WeJpcytMDBzmv9szBqBh6G9eOtFL44J5nzdJChh20fKDmnSkx9lxiQrCxHwg==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/conventions@0.38.0':
+    resolution: {integrity: sha512-JMjECG8vRRZUffebxoqx9BVorVd0J0u4t9xJGY3E2VAGce47v/C6JutV+5muoEXHgDrx68OnMFaQA8qNeD/0tw==}
+    engines: {node: '>=14'}
+
+  '@sentry/core@11.26.0':
+    resolution: {integrity: sha512-YB9NFkO4hbw4CR7Jprwu15xykTN8y4xVK8qKPfax6EVx5uq4r8A92NHomGr+beUuw8/UoJ04X6G/VzdHjkBErA==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/feedback@11.26.0':
+    resolution: {integrity: sha512-Nrgxv7Zqc2CKcJasJCdo1//Ke2DibsbzqJtgezXRj91WTVno1zuSbdJlQid3aETNjziWQq9GJ8rzIVCCtcMMBA==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/replay-canvas@11.26.0':
+    resolution: {integrity: sha512-MWG/2dSV6sUfrOWFUXkvGbM5bBjw95VWsNF1huQyqYXcK0fCBO/jJRjB3paL+gbWCbnzkZ+R5Gv6e9MePppQ8Q==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/replay@11.26.0':
+    resolution: {integrity: sha512-0Yq7dHr8vKdR+wWN1/fEVD6bu9idL/aU1b+Rm6sRDe6DgFPMRc9fEq90SlHf5PXMxCC0QonLqllUBlYFdFusKA==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@shikijs/core@4.6.0':
     resolution: {integrity: sha512-bfd4OKgvoyXYiYmMRuleA656P4V7M/Du9lcTl38Ngm6KszMj7bq4J1IGZwSYR4c95Tv5UQALtYNWUwaI9UT3xw==}
@@ -18168,6 +18202,9 @@ packages:
   web-namespaces@2.0.1:
     resolution: {integrity: sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ==}
 
+  web-vitals@6.2.3:
+    resolution: {integrity: sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A==}
+
   web-worker@1.5.0:
     resolution: {integrity: sha512-RiMReJrTAiA+mBjGONMnjVDP2u3p9R1vkcGz6gDIrOMT3oGuYwX2WRMYI9ipkphSuE5XKEhydbhNEJh4NY9mlw==}
 
@@ -25624,6 +25661,42 @@ snapshots:
       - chokidar
 
   '@sec-ant/readable-stream@0.4.1': {}
+
+  '@sentry/browser-utils@11.26.0':
+    dependencies:
+      '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.26.0
+      web-vitals: 6.2.3
+
+  '@sentry/browser@11.26.0':
+    dependencies:
+      '@sentry/browser-utils': 11.26.0
+      '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.26.0
+      '@sentry/feedback': 11.26.0
+      '@sentry/replay': 11.26.0
+      '@sentry/replay-canvas': 11.26.0
+
+  '@sentry/conventions@0.38.0': {}
+
+  '@sentry/core@11.26.0':
+    dependencies:
+      '@sentry/conventions': 0.38.0
+
+  '@sentry/feedback@11.26.0':
+    dependencies:
+      '@sentry/core': 11.26.0
+
+  '@sentry/replay-canvas@11.26.0':
+    dependencies:
+      '@sentry/browser-utils': 11.26.0
+      '@sentry/core': 11.26.0
+      '@sentry/replay': 11.26.0
+
+  '@sentry/replay@11.26.0':
+    dependencies:
+      '@sentry/browser-utils': 11.26.0
+      '@sentry/core': 11.26.0
 
   '@shikijs/core@4.6.0':
     dependencies:
@@ -38533,6 +38606,8 @@ snapshots:
       yargs: 17.7.2
 
   web-namespaces@2.0.1: {}
+
+  web-vitals@6.2.3: {}
 
   web-worker@1.5.0:
     optional: true

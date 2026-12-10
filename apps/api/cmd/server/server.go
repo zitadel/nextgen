@@ -55,6 +55,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/instrumentation/zsentry"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
@@ -233,7 +234,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(telemetry.Shutdown)
 
-	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
+	// Errors carry the version spans carry: the commit on a deployment, the
+	// release the binary was built as otherwise.
+	release := cfg.Instrumentation.ServiceVersion
+	if release == "" {
+		release = build.Version()
+	}
+	reporter, err := zsentry.New(cfg.Instrumentation.Sentry, release, cfg.Instrumentation.ServiceName,
+		zsentry.AttributeReplacer(cfg.Instrumentation.Log.Mask.AttributeReplacer()))
+	if err != nil {
+		return fmt.Errorf("failed to create error reporter: %w", err)
+	}
+	sfs.Add(reporter.Shutdown)
+	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider(), reporter)
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -756,7 +769,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
-	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
+	flush := func(ctx context.Context) error {
+		return errors.Join(telemetry.ForceFlush(ctx), reporter.Flush(ctx))
+	}
+	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, flush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
@@ -1207,6 +1223,10 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Zero: no request waits for an export. The cloud launcher sets it on
 	// Vercel, which pauses an idle instance.
 	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
+	// Empty: no error reaches Sentry. The cloud launcher sets it from
+	// SENTRY_DSN.
+	v.SetDefault("instrumentation.sentry.dsn", "")
+	v.SetDefault("instrumentation.sentry.environment", "")
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
@@ -1742,7 +1762,7 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider) {
+func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider, reporter *zsentry.Reporter) {
 	cfg := instr.Log
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
@@ -1754,13 +1774,15 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider)
 	)
 
 	stdErrHandler := cfg.Format.ErrorHandler(cfg.SlogHandlerOptions())
+	sinks := []slog.Handler{otelHandler, stdErrHandler}
+	if reporter != nil {
+		// Error lines become Sentry issues as well (zsentry).
+		sinks = append(sinks, reporter.Handler())
+	}
 	handler := zlog.NewHandler(
 		cfg.Level,
 		cfg.Streams,
-		slog.NewMultiHandler(
-			otelHandler,
-			stdErrHandler,
-		),
+		slog.NewMultiHandler(sinks...),
 	)
 	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)

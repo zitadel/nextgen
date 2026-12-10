@@ -8,7 +8,8 @@
     // Builds into the server's embed directory, outside the package. The
     // hosted cloud's build bakes its base path, its add-on, and what the
     // add-on's plugin reads (the sample rate, the commit its events report,
-    // and the Vercel environment; apps/cloud-console/vite.ts), so the variables
+    // the Sentry DSN and the Vercel environment; apps/cloud-console/vite.ts),
+    // so the variables
     // are part of the cache key and visible to the build. The
     // commit makes that build miss on every deployment, which costs its own
     // two-second `vite build`, never its dependencies'; it is also why the
@@ -30,6 +31,7 @@
       "env": [
         "CONSOLE_BASE_PATH",
         "CONSOLE_ADDON",
+        "CONSOLE_SENTRY_DSN",
         "CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE",
         "VERCEL_ENV",
         "VERCEL_GIT_COMMIT_SHA"

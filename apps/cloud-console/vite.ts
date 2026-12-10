@@ -28,6 +28,8 @@ export default function cloudConsole(): Plugin {
           // be inputs of the console's build.
           "import.meta.env.CONSOLE_VERSION": JSON.stringify(env.VERCEL_GIT_COMMIT_SHA ?? ""),
           "import.meta.env.CLOUD_STAGE": JSON.stringify(env.VERCEL_ENV ?? ""),
+          // A DSN's key is public by design: it ships in the page.
+          "import.meta.env.CONSOLE_SENTRY_DSN": JSON.stringify(env.CONSOLE_SENTRY_DSN ?? ""),
         },
         server:
           command === "serve" && !isPreview
