@@ -434,9 +434,11 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// user: its subject is the client, and it names no session.
 	subject := grant.UserID
 	private := map[string]any{}
+	// A token issued on an identity assertion (ID-JAG) has a user and no
+	// session: its delegation is what ends it.
 	if subject == "" {
 		subject = grant.ClientID
-	} else {
+	} else if grant.SessionID != "" {
 		private[AccessTokenSessionClaim] = grant.SessionID
 	}
 	if grant.GrantID != "" {

@@ -44,11 +44,12 @@ var payloadByEventType = map[string]string{
 	"user.deleted":       "empty-event-payload.yaml",
 	"user.deactivated":   "user-deactivated-payload.yaml",
 
-	"team.created":            "team-payload.yaml",
-	"team.updated":            "team-payload.yaml",
-	"team.deactivated":        "empty-event-payload.yaml",
-	"team.membership.updated": "team-membership-updated-payload.yaml",
-	"team.connection.updated": "team-connection-updated-payload.yaml",
+	"team.created":                "team-payload.yaml",
+	"team.updated":                "team-payload.yaml",
+	"team.deactivated":            "empty-event-payload.yaml",
+	"team.membership.updated":     "team-membership-updated-payload.yaml",
+	"team.connection.updated":     "team-connection-updated-payload.yaml",
+	"team.trusted_issuer.updated": "team-trusted-issuer-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
@@ -194,6 +195,9 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.connection.updated": {description: "A team's own identity provider connection was set: created, revised, " +
 		"turned on or off, or given other email domains. The payload names the connection's revision, its domains, " +
 		"whether it is on, and whether the client secret was replaced; never the secret."},
+	"team.trusted_issuer.updated": {description: "A team's trusted issuer of identity assertions was set: trusted, " +
+		"replaced, or turned on or off. Turning one off revokes the delegations granted on its assertions, each with " +
+		"its own `authz.delegation.revoked`."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +

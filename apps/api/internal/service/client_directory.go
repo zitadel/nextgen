@@ -20,6 +20,7 @@ type applicationClients interface {
 	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
 	ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*ServedApplicationClient, error)
 	ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error)
+	ServedAPIs(ctx context.Context, projectID, deploymentID string) ([]*ServedAPI, error)
 }
 
 // clientDocumentReader reads the document a client presents as its ID.
@@ -385,6 +386,12 @@ func clientDocumentHost(clientID string) string {
 // deployment serves, the live login config when deploymentID is empty.
 func (d *ClientDirectory) API(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error) {
 	return d.applications.ServedAPI(ctx, projectID, deploymentID, identifier)
+}
+
+// APIs lists the APIs the deployment serves, the live login config's when
+// deploymentID is empty.
+func (d *ClientDirectory) APIs(ctx context.Context, projectID, deploymentID string) ([]*ServedAPI, error) {
+	return d.applications.ServedAPIs(ctx, projectID, deploymentID)
 }
 
 // ApplicationOf is the application the client belongs to, empty for a

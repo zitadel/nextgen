@@ -168,8 +168,13 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 				return domain.ErrTeamConnectionIssuerTaken()
 			}
 		}
-		// TODO(delegation): refuse an issuer the project trusts as a team's
-		// trusted issuer (setTeamTrustedIssuer), with the same 409.
+		// An issuer leads to one team: one a team trusts as its trusted
+		// issuer is taken too.
+		if _, err := stmts.GetTeamTrustedIssuerByIssuer(ctx, in.ProjectID, in.Issuer); err == nil {
+			return domain.ErrTeamConnectionIssuerTaken()
+		} else if _, missing := errors.AsType[*database.NoRowFoundError](err); !missing {
+			return err
+		}
 		idp, written, err := s.writeDocument(ctx, stmts, in.ProjectID, existing, domain.TeamConnectionSlug(in.TeamID), document)
 		if err != nil {
 			return err
@@ -198,9 +203,12 @@ func (s *TeamConnectionService) Set(ctx context.Context, in SetTeamConnectionInp
 			}
 			return err
 		}
-		// TODO(delegation): when this write turns the connection off, revoke
-		// the active id_jag delegations of its issuer (reason
-		// issuer_disabled) through Delegation's revoke-by-issuer service.
+		// Turning the connection off ends what its assertions granted.
+		if existing != nil && existing.Enabled && !in.Enabled {
+			if err := revokeIssuerDelegations(ctx, stmts, in.ProjectID, existing.Issuer, s.now()); err != nil {
+				return err
+			}
+		}
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeTeamConnectionUpdated,
 			Category:   domain.EventCategoryAdmin,

@@ -248,6 +248,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetTeamConnectionOperation: []string{
 		"idp.read",
 	},
+	GetTeamTrustedIssuerOperation: []string{
+		"idp.read",
+	},
 	GetUserOperation: []string{
 		"user.read",
 	},
@@ -375,6 +378,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetTeamConnectionOperation: []string{
 		"idp.write",
 	},
+	SetTeamTrustedIssuerOperation: []string{
+		"idp.write",
+	},
 	SetUserPasswordOperation: []string{
 		"user.set_password",
 	},
@@ -492,6 +498,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetSchemaOperation:                   []string{},
 	GetTeamOperation:                     []string{},
 	GetTeamConnectionOperation:           []string{},
+	GetTeamTrustedIssuerOperation:        []string{},
 	GetUserOperation:                     []string{},
 	GetUserPasswordStateOperation:        []string{},
 	GetVariableOperation:                 []string{},
@@ -529,6 +536,7 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeMySessionOperation:             []string{},
 	SearchOperation:                      []string{},
 	SetTeamConnectionOperation:           []string{},
+	SetTeamTrustedIssuerOperation:        []string{},
 	UpdateMyUserOperation:                []string{},
 	UpdateProjectOperation:               []string{},
 	UpdateTeamOperation:                  []string{},

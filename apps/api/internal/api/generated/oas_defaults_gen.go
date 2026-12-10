@@ -236,6 +236,14 @@ func (s *SetTeamConnectionRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *SetTeamTrustedIssuerRequest) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *StepAction) setDefaults() {
 	{
 		val := bool(false)

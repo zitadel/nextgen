@@ -455,6 +455,9 @@ type APIResolver interface {
 	// ApplicationOf is the application the client belongs to, empty for a
 	// client that belongs to none.
 	ApplicationOf(ctx context.Context, projectID, deploymentID, clientID string) (string, error)
+	// APIs lists the APIs the deployment serves, the live login config's
+	// when deploymentID is empty.
+	APIs(ctx context.Context, projectID, deploymentID string) ([]*service.ServedAPI, error)
 }
 
 // namedAPI is what a request's resource names: the scopes its API defines,
@@ -462,6 +465,8 @@ type APIResolver interface {
 type namedAPI struct {
 	scopes   []string
 	lifetime time.Duration
+	// thirdParty is whether the API is open to any client.
+	thirdParty bool
 }
 
 // apiFor is the API resource names on projectID's issuer, for client c: on
@@ -502,7 +507,7 @@ func (s opServer) apiFor(ctx context.Context, projectID, deploymentID, resource 
 	if !domain.APIAdmitsClient(served.API, served.Application.ID, applicationID, c.firstParty) {
 		return namedAPI{}, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the API is not open to this client")
 	}
-	return namedAPI{scopes: served.API.ScopeNames(), lifetime: served.API.Lifetime()}, nil
+	return namedAPI{scopes: served.API.ScopeNames(), lifetime: served.API.Lifetime(), thirdParty: served.API.ThirdParty}, nil
 }
 
 // apiLookupError answers a failed read of the project's APIs.

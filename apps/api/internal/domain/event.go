@@ -107,11 +107,12 @@ const (
 	// deactivated (ADR 024).
 	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated           EventType = "team.created"
-	EventTypeTeamUpdated           EventType = "team.updated"
-	EventTypeTeamDeactivated       EventType = "team.deactivated"
-	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
-	EventTypeTeamConnectionUpdated EventType = "team.connection.updated"
+	EventTypeTeamCreated              EventType = "team.created"
+	EventTypeTeamUpdated              EventType = "team.updated"
+	EventTypeTeamDeactivated          EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
+	EventTypeTeamConnectionUpdated    EventType = "team.connection.updated"
+	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"

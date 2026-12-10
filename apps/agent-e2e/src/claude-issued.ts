@@ -118,8 +118,8 @@ async function must(
 
 /**
  * A project created with a project secret alone is nobody's: its events are
- * not shown, and nobody can approve what asks a project admin first. Its
- * owner claims it in the browser; this waits until they have.
+ * not shown until its owner claims it in the browser, which `watch` needs.
+ * Setup does not wait for it.
  */
 async function claim(zitadel: Zitadel, secret: string, projectId: string): Promise<void> {
   const started = await zitadel.http(secret, "POST", `/projects/${projectId}/claim/init`, {});
@@ -129,17 +129,17 @@ async function claim(zitadel: Zitadel, secret: string, projectId: string): Promi
       `createProjectClaim answered ${started.status}: ${JSON.stringify(started.json)}`,
     );
   }
-  console.log(`Claim the project, signed in as its owner: ${url}`);
-  const deadline = Date.now() + 15 * 60_000;
-  while (Date.now() < deadline) {
-    const status = await zitadel.http(secret, "GET", `/projects/${projectId}/claim/status`);
-    if ((status.json as { status?: string }).status === "completed") {
-      console.log("project claimed");
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
-  }
-  throw new Error("the project was not claimed within 15 minutes");
+  console.log(`Claim the project before \`watch\`, signed in as its owner: ${url}`);
+}
+
+/** Whether the project is claimed; `watch` sees no events before. */
+async function claimed(zitadel: Zitadel, state: ClaudeIssuedState): Promise<boolean> {
+  const status = await zitadel.http(
+    state.projectSecret,
+    "GET",
+    `/projects/${state.projectId}/claim/status`,
+  );
+  return (status.json as { status?: string }).status === "completed";
 }
 
 async function setup(): Promise<void> {
@@ -252,7 +252,8 @@ async function setup(): Promise<void> {
           "preview",
           branch,
           "--force",
-          "--sensitive",
+          // A NEXT_PUBLIC_ value ships to every visitor, so Vercel refuses it as sensitive.
+          ...(name.endsWith("_SECRET") ? ["--sensitive"] : []),
           "--project",
           vercelProject,
           "--scope",
@@ -301,6 +302,12 @@ async function watch(): Promise<void> {
   const zitadel = createZitadel(state.zitadelUrl);
   const seen = new Set<string>();
   let after = new Date(Date.now() - 60_000).toISOString();
+  if (!(await claimed(zitadel, state))) {
+    await claim(zitadel, state.projectSecret, state.projectId);
+    throw new Error(
+      "the project is not claimed yet, so its events are hidden: claim it, then watch again",
+    );
+  }
   console.log(`watching ${state.projectId} for Claude's first call (Ctrl-C ends it)`);
   for (;;) {
     const page = await zitadel.http(

@@ -35,9 +35,11 @@ const (
 
 // rfc8414Fields are the metadata names RFC 8414 §2 defines, and those
 // registered for it since: RFC 8628's device_authorization_endpoint, RFC
-// 9207's authorization_response_iss_parameter_supported and the client ID
-// metadata document draft's client_id_metadata_document_supported. Every
-// field the server emits must be one of them.
+// 9207's authorization_response_iss_parameter_supported, the client ID
+// metadata document draft's client_id_metadata_document_supported and the
+// identity assertion authorization grant draft's
+// authorization_grant_profiles_supported. Every field the server emits must
+// be one of them.
 var rfc8414Fields = map[string]bool{
 	"issuer": true, "authorization_endpoint": true, "token_endpoint": true, "jwks_uri": true,
 	"registration_endpoint": true, "scopes_supported": true, "response_types_supported": true,
@@ -51,6 +53,7 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	"authorization_grant_profiles_supported":         true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -108,8 +111,10 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
 	grantTypes := []any{"authorization_code", "refresh_token"}
 	if issuer != backChannel {
-		// A customer project's agents get tokens too (agent-authority.md §2).
-		grantTypes = append(grantTypes, "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange")
+		// A customer project's agents get tokens too, and trade identity
+		// assertions for them (agent-authority.md §2, §10).
+		grantTypes = append(grantTypes, "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
 	}
 	assert.Equal(t, grantTypes, doc["grant_types_supported"])
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
