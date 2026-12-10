@@ -262,7 +262,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(7);
+    expect(checked.length).toBe(8);
   });
 });
 
