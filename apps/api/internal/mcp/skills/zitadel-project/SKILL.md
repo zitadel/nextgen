@@ -103,6 +103,13 @@ every primary origin of the project.
    Fix them and send it again.
 3. It is live when the call returns. If sign-in breaks, `undoLoginConfig`
    goes back one change. It asks the user first.
+4. An undo of a change that let more in (an identity provider, a client,
+   an API, a scope, a grant type or redirect URI of a client, or any change
+   to a flow definition) also ends the sessions and refresh grants signed in
+   under that change, and the sign-ins still running under it. Each ends with
+   `session.deleted` or `auth.token.revoked`, reason `config_undone`; tell
+   the user those people sign in again. An undo of anything else signs
+   nobody out.
 
 A secret an identity provider or application needs is a variable:
 `setVariables` with `secret: true`. A resource names it as `${{ NAME }}` and

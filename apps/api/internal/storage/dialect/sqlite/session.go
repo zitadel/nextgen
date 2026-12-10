@@ -272,8 +272,8 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 
 	var createdNano, updatedNano, expiresNano int64
 	err := ss.client.QueryRow(ctx,
-		`INSERT INTO sessions (project_id, id, user_agent_id, time_to_live, token_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at, expires_at`,
-		session.ProjectID, session.ID, userAgentID, session.TimeToLive.Nanoseconds(), nil, now, now,
+		`INSERT INTO sessions (project_id, id, user_agent_id, time_to_live, token_id, created_at, updated_at, login_config_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at, expires_at`,
+		session.ProjectID, session.ID, userAgentID, session.TimeToLive.Nanoseconds(), nil, now, now, nullIfEmpty(session.LoginConfigVersion),
 	).Scan(&createdNano, &updatedNano, &expiresNano)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
@@ -324,7 +324,7 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 }
 
 // UpdateSessionAfterExchange updates user_id and/or time_to_live on a session.
-func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error {
+func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration, loginConfigVersion string) error {
 	var c statementCompiler
 	c.WriteString(`UPDATE sessions SET updated_at = `)
 	c.WriteArg(nowUnixNano())
@@ -335,6 +335,10 @@ func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, proj
 	if ttl > 0 {
 		c.WriteString(", time_to_live = ")
 		c.WriteArg(ttl.Nanoseconds())
+	}
+	if loginConfigVersion != "" {
+		c.WriteString(", login_config_version = ")
+		c.WriteArg(loginConfigVersion)
 	}
 	c.WriteString(" WHERE project_id = ")
 	c.WriteArg(projectID)

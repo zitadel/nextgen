@@ -657,7 +657,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
-			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase)).
+			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),

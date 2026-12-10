@@ -43,6 +43,21 @@ const READERS: Readonly<Record<string, Reader>> = {
     return tool(context, "getTeamConnection", { team_id: acme.id });
   },
 
+  /** Every flow definition of the live login config, each as its revision holds it. */
+  async flows(context) {
+    const config = (await tool(context, "getLoginConfig")) as {
+      resources?: Array<{ kind: string; revision_id: string }>;
+    };
+    const revisions = (config.resources ?? []).filter(
+      (resource) => resource.kind === "flow_definition",
+    );
+    return Promise.all(
+      revisions.map((resource) =>
+        tool(context, "getFlowDefinition", { flow_definition_id: resource.revision_id }),
+      ),
+    );
+  },
+
   /** Every application of the live login config, each as its revision holds it. */
   async applications(context) {
     const config = (await tool(context, "getLoginConfig")) as {
