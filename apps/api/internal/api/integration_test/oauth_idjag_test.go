@@ -105,6 +105,10 @@ func TestOAuthIDJAG(t *testing.T) {
 	require.IsType(t, &api.Delegation{}, delegation, "%#v", delegation)
 	assert.Equal(t, "id_jag", string(delegation.(*api.Delegation).Type))
 	assert.Equal(t, issuer, delegation.(*api.Delegation).Issuer.Or(""))
+	stored, err := harness.DB.Statements().GetDelegation(t.Context(), f.project.ID, got.DelegationID)
+	require.NoError(t, err)
+	live := service.NewLiveConfigService(harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t), helpers.BuiltinSchemaBaseURL, service.NewUndoneVersionEnder(harness.DB))
+	assert.Equal(t, liveNow(t, live, f.project.ID).Release.ID, stored.LoginConfigVersion, "undoing the version it was granted under ends it")
 
 	t.Run("an assertion is used once", func(t *testing.T) {
 		resp, body := agentToken(t, f, agentShopAgent, grant(assertion, nil))

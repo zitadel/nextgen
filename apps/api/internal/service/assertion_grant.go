@@ -114,6 +114,9 @@ type AssertionGrantInput struct {
 	Resource string
 	Scopes   []string
 	Lifetime time.Duration
+	// LoginConfigVersion is the login config version live at the issuer
+	// when the assertion was taken: undoing it ends the delegation.
+	LoginConfigVersion string
 }
 
 // ErrAssertionReplayed refuses an assertion whose jti its issuer used before.
@@ -166,6 +169,8 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 		ExpiresAt: now.Add(cmp.Or(input.Lifetime, domain.AccessTokenTTL)),
 		Issuer:    input.Trusted.Issuer,
 		IDPID:     input.Trusted.ConnectionID,
+
+		LoginConfigVersion: input.LoginConfigVersion,
 	}
 	issued := IssuedTokens{Scopes: scopes}
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {

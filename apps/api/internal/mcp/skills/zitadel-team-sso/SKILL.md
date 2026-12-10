@@ -125,6 +125,8 @@ its `grant_types`.
 `"enabled": false` on either turns the issuer off: its assertions are
 refused at once and every delegation it granted is revoked (reason
 `issuer_disabled`), which ends the tokens issued under them.
+`undoLoginConfig` ends them too when it undoes the version that was live
+when they were granted (reason `config_undone`), as it does for sign-ins.
 
 ## What it never does
 

@@ -74,11 +74,14 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 		return nil, err
 	}
 	// The issuer the assertion is for serves the client: its deployment,
-	// none when its authorization server is off.
-	deploymentID, err := s.issuerDeployment(ctx, issuer)
+	// none when its authorization server is off. The login config version
+	// it serves is the one the delegation stands under, so undoing that
+	// version ends it.
+	settings, err := s.issuerSettings(ctx, issuer)
 	if err != nil {
 		return nil, err
 	}
+	deploymentID := settings.DeploymentID
 	if deploymentID == "" {
 		return nil, oidc.ErrInvalidGrant().WithDescription("the assertion's audience serves no tokens")
 	}
@@ -130,6 +133,8 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 		Resource:      resource,
 		Scopes:        scopes,
 		Lifetime:      api.lifetime,
+
+		LoginConfigVersion: settings.ReleaseID,
 	})
 	if err != nil {
 		return nil, assertionGrantError(err)
