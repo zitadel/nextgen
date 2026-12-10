@@ -1,0 +1,9 @@
+name: destination_id
+in: path
+required: true
+description: |
+  The destination ID (`dst_<opaque>`): the `id` that `createDestination`
+  (`POST /destinations`) returns or `listDestinations` (`GET /destinations`) lists.
+schema:
+  $ref: '../schemas/destination-id.yaml'
+example: dst_01JD3B7K2M9P4R6T8V0X2Z4C6E

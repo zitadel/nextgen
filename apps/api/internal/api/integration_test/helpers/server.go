@@ -228,6 +228,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithDestinationService(service.NewDestinationService(db, h.EnsureKeyService(t))).
 			WithTeamConnections(h.EnsureTeamConnectionService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).

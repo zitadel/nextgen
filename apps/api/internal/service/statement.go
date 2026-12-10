@@ -45,6 +45,7 @@ type AllStatements interface {
 	TeamConnectionStatements
 	TokenStatements
 	SessionStatements
+	DestinationStatements
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
@@ -1423,4 +1424,25 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// DestinationStatements store a project's event destinations
+// (agent-authority.md §6) and their delivery cursor.
+type DestinationStatements interface {
+	// CreateDestination stores d, minting its ID when empty, and sets
+	// CreatedAt and the delivery cursor to the time of creation: a new
+	// destination receives the events that happen after it exists.
+	CreateDestination(ctx context.Context, d *domain.Destination) error
+	// GetDestination returns the destination, or a not-found error.
+	GetDestination(ctx context.Context, projectID, id string) (*domain.Destination, error)
+	// ListDestinations returns the project's destinations, oldest first.
+	ListDestinations(ctx context.Context, projectID string) ([]*domain.Destination, error)
+	// ListDueDestinations returns up to limit destinations of any project
+	// that are not paused and whose next attempt is due at now.
+	ListDueDestinations(ctx context.Context, now time.Time, limit int) ([]*domain.Destination, error)
+	// DeleteDestination deletes it and reports whether it existed.
+	DeleteDestination(ctx context.Context, projectID, id string) (bool, error)
+	// UpdateDestinationDelivery stores the delivery state and reports
+	// whether the destination still exists.
+	UpdateDestinationDelivery(ctx context.Context, projectID, id string, d domain.DestinationDelivery) (bool, error)
 }

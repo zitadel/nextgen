@@ -136,6 +136,11 @@ tags:
       The approval page on Zitadel signs an approver in through the project's
       issuer and calls these operations; an approver reads exactly what is
       asked, then approves or declines it once.
+  - name: Destinations
+    description: |
+      Destinations send a project's events to your own systems, as signed
+      webhooks or over OTLP/HTTP. These operations create, list, read and
+      delete them; reading one says where its delivery stands.
   - name: Events
     description: |
       Events are the project's audit trail: identity, session, admin and entity
@@ -333,6 +338,10 @@ paths:
     $ref: endpoints/decisions/by_id/methods.yaml
   /decisions/{decision_id}/outcome:
     $ref: endpoints/decisions/by_id/outcome/methods.yaml
+  /destinations:
+    $ref: endpoints/destinations/methods.yaml
+  /destinations/{destination_id}:
+    $ref: endpoints/destinations/by_id/methods.yaml
   /invitations:
     $ref: endpoints/invitations/methods.yaml
   /invitations/lookup:
@@ -431,6 +440,10 @@ webhooks:
     $ref: endpoints/events/webhooks/claim-completed.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
+  destination.created:
+    $ref: endpoints/events/webhooks/destination-created.yaml
+  destination.deleted:
+    $ref: endpoints/events/webhooks/destination-deleted.yaml
   flowdef.created:
     $ref: endpoints/events/webhooks/flowdef-created.yaml
   flowdef.deleted:
