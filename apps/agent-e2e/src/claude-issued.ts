@@ -252,7 +252,8 @@ async function setup(): Promise<void> {
           "preview",
           branch,
           "--force",
-          "--sensitive",
+          // A NEXT_PUBLIC_ value ships to every visitor, so Vercel refuses it as sensitive.
+          ...(name.endsWith("_SECRET") ? ["--sensitive"] : []),
           "--project",
           vercelProject,
           "--scope",
