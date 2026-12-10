@@ -56,12 +56,7 @@ func TestListEventsByUser(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), passwordLoginFlowDefinition(schemaURL))
 	deployPrimary(t, project.ID)
 
 	// signIn runs the login flow for email, submitting each password in turn,

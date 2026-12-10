@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -73,13 +74,13 @@ func TestFlowOrigins(t *testing.T) {
 	})
 }
 
-// TestNoOriginServesNewestPrimaryDeployment serves a caller with no Origin, and
-// one from a console origin the project does not list, from the newest primary
-// deployment.
-func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
+// TestNoOriginServesTheLiveLoginConfig serves a caller with no Origin, and
+// one from a console origin the project does not list, from the login config
+// that is live on the project's primary origins.
+func TestNoOriginServesTheLiveLoginConfig(t *testing.T) {
 	t.Parallel()
 
-	fixture := newDeploymentFixture(t)
+	fixture := newOriginFixture(t)
 	assertFlowCode(t, fixture.project, "", domain.ErrReleaseNoDefault().Code)
 	assertFlowCode(t, fixture.project, helpers.ConsoleOrigin, domain.ErrReleaseNoDefault().Code)
 	assertFlowCode(t, fixture.project, appOrigin, domain.ErrReleaseNotDeployed(nil).Code)
@@ -99,32 +100,79 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 	require.IsType(t, &api.CreateAuthAttemptErrorResponseStatusCode{}, attempt, helpers.MustMarshal(t, attempt))
 	assert.Equal(t, http.StatusConflict, attempt.(*api.CreateAuthAttemptErrorResponseStatusCode).StatusCode)
 
-	listResp, err := fixture.client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
-		ProjectID: api.ProjectID(fixture.project),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionListResponse{}, listResp, helpers.MustMarshal(t, listResp))
-	pointers := fixture.pointers()
-	pinned := map[string]bool{fixture.flowdefID: true}
-	for _, definition := range listResp.(*api.FlowDefinitionListResponse).FlowDefinitions {
-		if pinned[definition.ID] {
-			continue
-		}
-		pointers = append(pointers, api.CreateReleasePointer{
-			Kind:       api.ReleasePointerKindFlowDefinition,
-			RevisionID: definition.ID,
-		})
-		pinned[definition.ID] = true
-	}
-	created := fixture.create(t, &api.CreateReleaseRequest{Pointers: pointers})
-	deployed := fixture.deploy(t, releaseID(t, created))
-	require.IsType(t, &api.CreateDeploymentCreated{}, deployed, helpers.MustMarshal(t, deployed))
-	assert.Equal(t, []string{appOrigin, wwwOrigin}, origins(deployed.(*api.CreateDeploymentCreated).Targets))
+	fixture.applySeeded(t)
 
-	for _, origin := range []string{"", helpers.ConsoleOrigin, appOrigin} {
+	for _, origin := range []string{"", helpers.ConsoleOrigin, appOrigin, wwwOrigin} {
 		resp, body := openFlow(t, fixture.project, origin)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, "Origin %q: %s", origin, body)
 	}
+}
+
+const (
+	appOrigin     = "https://app.acme.com"
+	wwwOrigin     = "https://www.acme.com"
+	previewOrigin = "https://acme-git-sso-acmeinc.vercel.app"
+)
+
+// originFixture is a project that lists two primary origins and a preview
+// pattern, with no login config yet.
+type originFixture struct {
+	project string
+	client  *helpers.ApiClient
+}
+
+func newOriginFixture(t *testing.T) originFixture {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	fixture := originFixture{project: project.ID, client: client}
+	for _, origin := range []domain.Origin{
+		{Pattern: appOrigin, Kind: domain.OriginKindPrimary},
+		{Pattern: wwwOrigin, Kind: domain.OriginKindPrimary},
+		{Pattern: "https://*-acmeinc.vercel.app", Kind: domain.OriginKindPreview},
+	} {
+		fixture.addOrigin(t, origin)
+	}
+	return fixture
+}
+
+func (f originFixture) addOrigin(t *testing.T, origin domain.Origin) {
+	t.Helper()
+	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), f.project, origin)
+	require.NoError(t, err)
+}
+
+// applySeeded makes the project's seeded flow definitions its login config
+// and answers the version that is live.
+func (f originFixture) applySeeded(t *testing.T) api.ReleaseID {
+	t.Helper()
+	listResp, err := f.client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(f.project)})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowDefinitionListResponse{}, listResp, helpers.MustMarshal(t, listResp))
+	var definitions []api.FlowDefinition
+	for _, definition := range listResp.(*api.FlowDefinitionListResponse).FlowDefinitions {
+		definitions = append(definitions, definition.FlowDefinition)
+	}
+	require.NotEmpty(t, definitions, "a seeded project should hold at least one flow definition")
+	return helpers.ApplyLoginConfig(t, f.client, api.ProjectID(f.project), api.ConfigurationBundle{FlowDefinitions: definitions}).Version
+}
+
+// deployPreview serves the release on previewOrigin through the service:
+// no operation does.
+func (f originFixture) deployPreview(t *testing.T, releaseID api.ReleaseID) {
+	t.Helper()
+	_, err := service.NewDeploymentService(harness.EnsureServiceDB(t), harness.EnsureVariableService(t)).Create(t.Context(), service.CreateDeploymentInput{
+		ProjectID:  f.project,
+		ReleaseID:  string(releaseID),
+		OriginKind: domain.DeploymentOriginKindPreview,
+		Origins:    []string{previewOrigin},
+		Reason:     domain.DeploymentReasonDeploy,
+		PreviewTTL: time.Hour,
+	})
+	require.NoError(t, err)
 }
 
 // TestDeploymentFreezesOrigins serves a primary origin only while the newest
@@ -140,7 +188,7 @@ func TestDeploymentFreezesOrigins(t *testing.T) {
 		resp, body := openFlow(t, projectID, origin)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, "Origin %q: %s", origin, body)
 	}
-	fixture := newDeploymentFixture(t)
+	fixture := newOriginFixture(t)
 	deployPrimary(t, fixture.project)
 	assertOpens(t, fixture.project, appOrigin)
 
@@ -159,21 +207,6 @@ func TestDeploymentFreezesOrigins(t *testing.T) {
 	assertFlowCode(t, fixture.project, appOrigin, domain.ErrReleaseNotDeployed(nil).Code)
 }
 
-// releaseID is the id of a created release. The same pointer set answers 200
-// with the release that already pins it.
-func releaseID(t *testing.T, resp api.CreateReleaseRes) api.ReleaseID {
-	t.Helper()
-	switch created := resp.(type) {
-	case *api.CreateReleaseCreated:
-		return created.ID
-	case *api.CreateReleaseOK:
-		return created.ID
-	default:
-		require.FailNow(t, "create release refused", helpers.MustMarshal(t, resp))
-		return ""
-	}
-}
-
 func assertFlowCode(t *testing.T, projectID, origin, code string) {
 	t.Helper()
 	resp, body := openFlow(t, projectID, origin)
@@ -187,8 +220,8 @@ func assertFlowCode(t *testing.T, projectID, origin, code string) {
 func TestFlowSubmitFromLivePreview(t *testing.T) {
 	t.Parallel()
 
-	fixture := newDeploymentFixture(t)
-	fixture.deployPreview(t, fixture.release.ID)
+	fixture := newOriginFixture(t)
+	fixture.deployPreview(t, fixture.applySeeded(t))
 
 	resp, body := openFlow(t, fixture.project, previewOrigin)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
@@ -220,7 +253,7 @@ func TestOriginlessFlowContinues(t *testing.T) {
 	t.Cleanup(server.Close)
 	base := server.URL + client.PathPrefix
 	const host = "auth.acme.test"
-	fixture := newDeploymentFixture(t)
+	fixture := newOriginFixture(t)
 	deployPrimary(t, fixture.project)
 
 	body, err := json.Marshal(map[string]string{"project_id": fixture.project, "purpose": "login"})

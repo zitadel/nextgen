@@ -382,12 +382,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 	definition.Steps[0].Actions = append(definition.Steps[0].Actions,
 		api.StepAction{Name: "passkey", Kind: api.StepActionKindPasskey})
 	definition.Steps[0].Transitions.Value["passkey"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")}
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: definition,
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), definition)
 	f.definitionName = definition.Name
 
 	// --- The user, with every kind of identity ---------------------------------

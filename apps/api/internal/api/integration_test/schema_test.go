@@ -66,22 +66,17 @@ func TestCreateSchema(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
 
-				apiSchema := api.UserSchema{}
-				err := apiSchema.UnmarshalJSON([]byte(tc.schema))
+				// A login config refuses a schema that declares its own $id:
+				// the server names the revision.
+				var document map[string]any
+				require.NoError(t, json.Unmarshal([]byte(tc.schema), &document))
+				delete(document, "$id")
+				encoded, err := json.Marshal(document)
 				require.NoError(t, err)
+				apiSchema := api.UserSchema{}
+				require.NoError(t, apiSchema.UnmarshalJSON(encoded))
 
-				req := api.PublishSchemaReq{
-					Type:       api.UserSchemaPublishSchemaReq,
-					UserSchema: apiSchema,
-				}
-				params := api.PublishSchemaParams{
-					ProjectID: api.ProjectID(project.ID),
-				}
-
-				resp, err := client.PublishSchema(t.Context(), req, params)
-				assert.NoError(t, err)
-
-				assert.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
+				helpers.ApplySchema(t, client, api.ProjectID(project.ID), apiSchema)
 			})
 		}
 	})
@@ -110,28 +105,17 @@ func TestCreateSchema(t *testing.T) {
 			err = apiSchema.UnmarshalJSON(body)
 			require.NoError(t, err)
 
-			req := api.PublishSchemaReq{
-				Type:       api.UserSchemaPublishSchemaReq,
-				UserSchema: apiSchema,
-			}
-			params := api.PublishSchemaParams{
-				ProjectID: api.ProjectID(project.ID),
-			}
-
-			resp, err := client.PublishSchema(t.Context(), req, params)
-			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			resp := applySchema(t, client, project.ID, apiSchema)
+			refusedSchema(t, resp)
 		})
 
-		t.Run("duplicates are not allowed", func(t *testing.T) {
+		t.Run("applying a schema the project holds reuses it", func(t *testing.T) {
 			t.Parallel()
 
 			schema := fmt.Sprintf(
 				`{
                   "title": "without id",
                   "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "$id": "duplicate-id",
                   "objectType": "duplicate-id",
                   "metaSchema": "%s/user-schema.json",
                   "kind": "user-schema",
@@ -157,19 +141,17 @@ func TestCreateSchema(t *testing.T) {
 			require.NoError(t, err)
 			harness.SetProjectSecretOnApiClient(t, client, project)
 
-			req := api.PublishSchemaReq{
-				Type:       api.UserSchemaPublishSchemaReq,
-				UserSchema: apiSchema,
+			applied := helpers.ApplySchema(t, client, api.ProjectID(project.ID), apiSchema)
+			listed, err := client.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			require.IsType(t, &api.ListSchemasResponse{}, listed, helpers.MustMarshal(t, listed))
+			var same int
+			for _, schema := range listed.(*api.ListSchemasResponse).Schemas {
+				if schema.ID == applied.ID {
+					same++
+				}
 			}
-			params := api.PublishSchemaParams{
-				ProjectID: api.ProjectID(project.ID),
-			}
-
-			resp, err := client.PublishSchema(t.Context(), req, params)
-			assert.NoError(t, err)
-
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusConflict, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			assert.Equal(t, 1, same, "the project holds the schema once: %s", helpers.MustMarshal(t, listed))
 		})
 
 		t.Run("password without a designated identifier is rejected with the rule named", func(t *testing.T) {
@@ -178,7 +160,6 @@ func TestCreateSchema(t *testing.T) {
 			schema := fmt.Sprintf(`{
                   "title": "password without identifier",
                   "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "$id": "https://example.com/schemas/pw-no-identifier.json",
                   "objectType": "pw-no-identifier",
                   "metaSchema": "%s/user-schema.json",
                   "kind": "user-schema",
@@ -194,13 +175,8 @@ func TestCreateSchema(t *testing.T) {
 			apiSchema := api.UserSchema{}
 			require.NoError(t, apiSchema.UnmarshalJSON([]byte(schema)))
 
-			resp, err := client.PublishSchema(t.Context(), api.PublishSchemaReq{
-				Type:       api.UserSchemaPublishSchemaReq,
-				UserSchema: apiSchema,
-			}, api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)})
-			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			resp := applySchema(t, client, project.ID, apiSchema)
+			refusedSchema(t, resp)
 			// The rule text must reach the client, not vanish into an
 			// unserialized Parent.
 			assert.Contains(t, helpers.MustMarshal(t, resp), "x-identifier")
@@ -367,7 +343,7 @@ func TestSchemaRevisions(t *testing.T) {
                     "passkey": { "enabled": true }
                   },
                   "properties": {
-                    "givenName": { "type": "string" }
+                    "surname": { "type": "string" }
                   }
                 }
                 `, helpers.BuiltinSchemaBaseURL),
@@ -385,12 +361,7 @@ func TestSchemaRevisions(t *testing.T) {
 				err := sch.UnmarshalJSON([]byte(rev))
 				require.NoError(t, err)
 
-				resp, err := client.PublishSchema(
-					t.Context(),
-					api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-					api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-				)
-				require.NoError(t, err)
+				resp := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 				if assert.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp)) {
 					lastCreatedID = resp.(*api.Schema).ID
 				}
@@ -459,12 +430,7 @@ func TestSchemaKindFilter(t *testing.T) {
           }
         }`, objectType, helpers.BuiltinSchemaBaseURL))))
 
-	created, err := client.PublishSchema(
-		t.Context(),
-		api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-		api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-	)
-	require.NoError(t, err)
+	created := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 	require.IsType(t, &api.Schema{}, created, helpers.MustMarshal(t, created))
 	createdID := created.(*api.Schema).ID
 
@@ -522,12 +488,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
           }
         }`, "published-"+strings.ToLower(helpers.ProjectName()), helpers.BuiltinSchemaBaseURL))))
 
-	published, err := client.PublishSchema(
-		t.Context(),
-		api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-		api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-	)
-	require.NoError(t, err)
+	published := any(helpers.ApplySchema(t, client, api.ProjectID(project.ID), sch))
 	require.IsType(t, &api.Schema{}, published, helpers.MustMarshal(t, published))
 	created := published.(*api.Schema)
 	assert.NotEmpty(t, created.ID)
@@ -537,4 +498,27 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))
+}
+
+// applySchema sets one user schema in the project's login config and answers
+// whatever applyLoginConfig answers, for the cases that expect a refusal.
+func applySchema(t *testing.T, client *helpers.ApiClient, projectID string, schema api.UserSchema) api.ApplyLoginConfigRes {
+	t.Helper()
+	resp, err := client.ApplyLoginConfig(t.Context(), &api.ApplyLoginConfigRequest{
+		Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{
+			Schemas: []api.ConfigurationBundleSchemasItem{{Type: api.UserSchemaConfigurationBundleSchemasItem, UserSchema: schema}},
+		}),
+	}, api.ApplyLoginConfigParams{ProjectID: api.ProjectID(projectID)})
+	require.NoError(t, err)
+	return resp
+}
+
+// refusedSchema is the schema's error in a refused login config set.
+func refusedSchema(t *testing.T, resp api.ApplyLoginConfigRes) api.BundleResourceError {
+	t.Helper()
+	require.IsType(t, &api.LoginConfigBadRequest{}, resp, helpers.MustMarshal(t, resp))
+	resources := resp.(*api.LoginConfigBadRequest).Details.Value.Resources
+	require.Len(t, resources, 1, helpers.MustMarshal(t, resp))
+	assert.Equal(t, api.ReleasePointerKindSchema, resources[0].Kind)
+	return resources[0]
 }

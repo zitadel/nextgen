@@ -133,27 +133,19 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	params := api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)}
 	issuerPath := "/oauth/" + project.ID
 	backChannel := helpers.ConsoleOrigin + issuerPath
 
-	// Nothing is deployed yet: the issuer does not exist.
+	// Nothing is live yet: the issuer does not exist.
 	resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
 
-	// Building a release with oauth pins a revision, and the revision reads
-	// back.
-	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle:  api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
-		Message: api.NewOptString("enable oauth"),
-	}, params)
-	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseCreated{}, built, helpers.MustMarshal(t, built))
-	release := api.Release(*built.(*api.BuildReleaseCreated))
-	require.Len(t, release.Pointers, 1)
-	assert.Equal(t, api.ReleasePointerKindOAuth, release.Pointers[0].Kind)
-	assert.Equal(t, domain.ReleaseOAuthHandle, release.Pointers[0].Handle)
-	revisionID := release.Pointers[0].RevisionID
+	// Setting oauth in the login config pins a revision, and the revision
+	// reads back. The project lists primary origins, so the change goes live.
+	applied := helpers.ApplyLoginConfig(t, client, api.ProjectID(project.ID), api.ConfigurationBundle{
+		OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
+	})
+	revisionID := helpers.LiveRevision(t, applied, api.ReleasePointerKindOAuth, domain.ReleaseOAuthHandle)
 	assert.True(t, domain.PrefixOAuthSettings.Matches(revisionID), revisionID)
 
 	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
@@ -163,13 +155,11 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, revisionID, revision.ID)
 	assert.True(t, revision.OAuth.Enabled)
 
-	// The same bundle again reuses the revision and the release.
-	again, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
-	}, params)
-	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
+	// The same settings again keep the revision.
+	again := helpers.ApplyLoginConfig(t, client, api.ProjectID(project.ID), api.ConfigurationBundle{
+		OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
+	})
+	assert.Equal(t, revisionID, helpers.LiveRevision(t, again, api.ReleasePointerKindOAuth, domain.ReleaseOAuthHandle))
 
 	// A revision of another project is not readable through this one.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
@@ -181,15 +171,6 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.ErrorDetails{}, denied, helpers.MustMarshal(t, denied))
 	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), denied.(*api.ErrorDetails).Code)
-
-	// Deploying the release to the primary origins turns the issuers on.
-	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
-		ProjectID: project.ID,
-		ReleaseID: string(release.ID),
-		To:        domain.DeployToPrimary(),
-		Reason:    domain.DeploymentReasonDeploy,
-	})
-	require.NoError(t, err)
 
 	t.Run("through the SDK proxy", func(t *testing.T) {
 		resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))

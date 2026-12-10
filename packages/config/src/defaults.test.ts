@@ -1,4 +1,6 @@
-import { PublishSchemaBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
+import { ApplyLoginConfigBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
+
+const PublishSchemaBody = ApplyLoginConfigBody.shape.set.unwrap().shape.schemas.unwrap().element;
 import { describe, expect, it } from "vitest";
 
 import {

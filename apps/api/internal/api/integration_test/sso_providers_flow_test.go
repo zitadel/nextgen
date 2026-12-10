@@ -20,13 +20,8 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	f := newIdpFixture(t)
 	f.create(t, helpers.OIDCConnection("google"))
 
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
-	definitionID := defResp.(*api.FlowDefinitionResponse).ID
+	defRespID := helpers.ApplyFlowDefinition(t, f.client, f.projectID(), ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)))
+	definitionID := defRespID
 
 	deployPrimary(t, string(f.projectID()))
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{

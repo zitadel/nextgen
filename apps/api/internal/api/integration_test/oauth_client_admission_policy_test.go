@@ -43,19 +43,18 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 			verifier:    helpers.RandString(48),
 		}, path
 	}
-	// deployPolicy publishes the policy that names hosts and deploys a
-	// release that pins it: a policy comes only from a release (ADR 066).
+	// deployPolicy sets the policy that names hosts in the login config and
+	// serves it with OAuth on: a policy comes only from the login config
+	// (ADR 066).
 	// No host is an empty list, which is not a list left out.
 	deployPolicy := func(t *testing.T, hosts ...string) api.ClientAdmitPolicy {
 		t.Helper()
 		config := api.ClientAdmitConfig{DocumentHosts: append([]string{}, hosts...)}
-		resp, err := f.client.PublishPolicy(t.Context(), api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
+		resp := helpers.ApplyPolicy(t, f.client, project, api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
 			Policy: api.ClientAdmissionPolicyNameClientAdmission,
 			Config: config,
-		}), api.PublishPolicyParams{ProjectID: project})
-		require.NoError(t, err)
-		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
-		published, ok := resp.(*api.Policy).GetClientAdmitPolicy()
+		}))
+		published, ok := resp.GetClientAdmitPolicy()
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, config, published.Config)
 		deployWithOAuth(t, f.project.ID)
@@ -147,12 +146,10 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(raw))
 	assert.Zero(t, host.Fetches(path))
 
-	resp2, err := f.client.PublishPolicy(t.Context(), api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
+	helpers.ApplyPolicy(t, f.client, project, api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
 		Policy: api.ClientAdmissionPolicyNameClientAdmission,
 		Config: api.ClientAdmitConfig{},
-	}), api.PublishPolicyParams{ProjectID: project})
-	require.NoError(t, err)
-	require.IsType(t, &api.Policy{}, resp2, helpers.MustMarshal(t, resp2))
+	}))
 	deployWithOAuth(t, f.project.ID)
 	resp, raw = unseen.authorize(t, nil)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))

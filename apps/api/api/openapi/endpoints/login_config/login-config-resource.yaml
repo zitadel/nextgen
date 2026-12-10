@@ -1,7 +1,8 @@
 type: object
+title: LoginConfigResource
 description: |
-  One entry of the set a release pins: the revision of a single resource that
-  this release includes.
+  One resource of the login config: the revision of a single resource that
+  is live.
 required:
   - kind
   - handle

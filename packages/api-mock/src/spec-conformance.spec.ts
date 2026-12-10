@@ -119,6 +119,45 @@ function validFlowDefinitionBody(): Record<string, unknown> {
   };
 }
 
+type AppliedResource = { kind: string; handle: string; revision_id: string };
+
+/**
+ * A project without the seeded defaults, and a way to set resources in its
+ * login config that answers the resources the config holds after it.
+ */
+async function configProject(
+  name: string,
+): Promise<{ id: string; apply: (set: Record<string, unknown>) => Promise<AppliedResource[]> }> {
+  const res = await fetch(`${API}/projects`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, seed_defaults: false }),
+  });
+  const project = (await res.json()) as { id: string; project_secret: string };
+  const apply = async (set: Record<string, unknown>): Promise<AppliedResource[]> => {
+    const applied = await fetch(`${API}/login_config?project_id=${project.id}`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${project.project_secret}`,
+      },
+      body: JSON.stringify({ set }),
+    });
+    expect(applied.status).toBe(200);
+    return ((await applied.json()) as { resources: AppliedResource[] }).resources;
+  };
+  return { id: project.id, apply };
+}
+
+/** The revision a login config holds of the resource of `kind` (and `handle`). */
+function revisionOf(resources: AppliedResource[], kind: string, handle?: string): string {
+  const resource = resources.find(
+    (candidate) => candidate.kind === kind && (handle === undefined || candidate.handle === handle),
+  );
+  expect(resource, `${kind} ${handle ?? ""}`).toBeDefined();
+  return resource?.revision_id ?? "";
+}
+
 describe("api-mock spec conformance — sessions, projects, schemas and flow definitions", () => {
   test("POST /sessions/exchange exchanges a handoff token", async () => {
     const handoff = await signHandoffToken({ sub: "proj_test", iss: BASE });
@@ -599,45 +638,23 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(typeof body.message).toBe("string");
   });
 
-  test("POST /schemas returns 201 with the stored schema", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance",
-        // Mirrors the server's designation rule (ADR 058 §1): password
-        // requires a designated project-unique identifier.
-        "x-identifier": "email",
-        "x-auth-methods": { password: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
-      }),
-    });
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(typeof body.id).toBe("string");
-    expect((body.id as string).startsWith("sch_")).toBe(true);
-    expect(body.schema).toMatchObject({ kind: "user-schema", objectType: "conformance" });
-    expect(typeof (body.metadata as Record<string, unknown>).created_at).toBe("string");
-  });
-
   test("GET /schemas/:schema_id looks up by id without project_id", async () => {
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_owner`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance",
-        // Mirrors the server's designation rule (ADR 058 §1): password
-        // requires a designated project-unique identifier.
-        "x-identifier": "email",
-        "x-auth-methods": { password: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
+    const project = await configProject("schema-owner");
+    const id = revisionOf(
+      await project.apply({
+        schemas: [
+          {
+            kind: "user-schema",
+            metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+            objectType: "conformance",
+            "x-identifier": "email",
+            "x-auth-methods": { password: { enabled: true } },
+            properties: { email: { type: "string", format: "email", "x-unique": "project" } },
+          },
+        ],
       }),
-    });
-    const { id } = (await create.json()) as { id: string };
+      "schema",
+    );
 
     // Flat-by-id: OpenAPI dropped the project_id query; ownership is an
     // authz concern on the real server (RSI + Check).
@@ -648,12 +665,11 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(ownerGet.status).toBe(200);
   });
 
-  test("GET /schemas/:schema_id round-trips the raw uploaded document inside the envelope (no zod re-shaping)", async () => {
-    // The real server persists the uploaded JSON Schema bytes verbatim, and
-    // schema documents legitimately carry fields the request zod strips
-    // (title, description). The mock must do the same,
-    // serving the document under `schema` in the {id, schema, metadata}
-    // envelope.
+  test("GET /schemas/:schema_id round-trips the raw set document inside the envelope (no zod re-shaping)", async () => {
+    // The real server persists the JSON Schema bytes verbatim, and schema
+    // documents legitimately carry fields the request zod strips (title,
+    // description). The mock must do the same, serving the document under
+    // `schema` in the {id, schema, metadata} envelope.
     const doc = {
       kind: "user-schema",
       metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
@@ -662,12 +678,8 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       title: "CustomTitle",
       description: "Kept verbatim",
     };
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_raw`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(doc),
-    });
-    const { id } = (await create.json()) as { id: string };
+    const project = await configProject("schema-raw");
+    const id = revisionOf(await project.apply({ schemas: [doc] }), "schema");
 
     const res = await fetch(`${API}/schemas/${id}`);
     expect(res.status).toBe(200);
@@ -688,14 +700,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       objectType: "conformance-list",
       "x-auth-methods": { password: { enabled: true } },
     };
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_list`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(doc),
-    });
-    const { id } = (await create.json()) as { id: string };
+    const project = await configProject("schema-list");
+    const id = revisionOf(await project.apply({ schemas: [doc] }), "schema");
 
-    const res = await fetch(`${API}/schemas?project_id=proj_schema_list`);
+    const res = await fetch(`${API}/schemas?project_id=${project.id}`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       schemas: Array<{ id: string; schema: unknown; metadata: { created_at: string } }>;
@@ -706,19 +714,22 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /schemas adds metadata.in_use only when expanded", async () => {
-    const create = await fetch(`${BASE}/schemas?project_id=proj_schema_in_use`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://nextgen.com/api/schemas/user-schema.json",
-        objectType: "conformance-in-use",
-        "x-auth-methods": { password: { enabled: true } },
+    const project = await configProject("schema-in-use");
+    const id = revisionOf(
+      await project.apply({
+        schemas: [
+          {
+            kind: "user-schema",
+            metaSchema: "https://nextgen.com/api/schemas/user-schema.json",
+            objectType: "conformance-in-use",
+            "x-auth-methods": { password: { enabled: true } },
+          },
+        ],
       }),
-    });
-    const { id } = (await create.json()) as { id: string };
+      "schema",
+    );
     const metadataOf = async (query: string) => {
-      const res = await fetch(`${BASE}/schemas?project_id=proj_schema_in_use${query}`);
+      const res = await fetch(`${BASE}/schemas?project_id=${project.id}${query}`);
       expect(res.status).toBe(200);
       const body = (await res.json()) as {
         schemas: Array<{ id: string; metadata: Record<string, unknown> }>;
@@ -735,22 +746,18 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     // The consumer suites replace this handler with local MSW handlers, so
     // the mock's own slicing, token emission and continuation are only
     // proven here.
-    for (let i = 0; i < 5; i += 1) {
-      const create = await fetch(`${API}/schemas?project_id=proj_schema_paging`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          kind: "user-schema",
-          metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-          objectType: `paging-${i}`,
-          "x-auth-methods": { password: { enabled: true } },
-        }),
-      });
-      expect(create.status).toBe(201);
-    }
+    const project = await configProject("schema-paging");
+    await project.apply({
+      schemas: [0, 1, 2, 3, 4].map((i) => ({
+        kind: "user-schema",
+        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+        objectType: `paging-${i}`,
+        "x-auth-methods": { password: { enabled: true } },
+      })),
+    });
 
     // The whole set fits in the default limit of 20: no token.
-    const full = await fetch(`${API}/schemas?project_id=proj_schema_paging`);
+    const full = await fetch(`${API}/schemas?project_id=${project.id}`);
     expect(full.status).toBe(200);
     const fullBody = (await full.json()) as {
       schemas: Array<{ id: string }>;
@@ -766,7 +773,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     let token: string | undefined;
     for (const wantSize of [2, 2, 1]) {
       const url = new URL(`${API}/schemas`);
-      url.searchParams.set("project_id", "proj_schema_paging");
+      url.searchParams.set("project_id", project.id);
       url.searchParams.set("limit", "2");
       if (token !== undefined) url.searchParams.set("page_token", token);
       const page = await fetch(url);
@@ -783,185 +790,59 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(gotIds).toEqual(wantIds);
 
     // A token the mock never minted is rejected, like the real server.
-    const bad = await fetch(`${API}/schemas?project_id=proj_schema_paging&page_token=not-a-cursor`);
+    const bad = await fetch(`${API}/schemas?project_id=${project.id}&page_token=not-a-cursor`);
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { code: string }).code).toBe("req.invalid");
 
     // An out-of-range limit is rejected by the generated query schema, not
     // silently clamped.
-    const oversized = await fetch(`${API}/schemas?project_id=proj_schema_paging&limit=101`);
+    const oversized = await fetch(`${API}/schemas?project_id=${project.id}&limit=101`);
     expect(oversized.status).toBe(400);
   });
 
-  test("POST /schemas refuses a key the user meta-schema does not allow, as the server does", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance",
-        "x-auth-methods": { password: { enabled: true } },
-        properties: { firstName: { type: "string", minimumLength: 3 } },
-      }),
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { code: string; details: { issues: unknown[] } };
-    expect(body.code).toBe("sch.invalid_request");
-    expect(body.details.issues).toContainEqual(
-      expect.objectContaining({ path: "properties.firstName", key: "minimumLength" }),
+  test("a flow definition set again with other content is a new revision", async () => {
+    const project = await configProject("flow-revisions");
+    const first = revisionOf(
+      await project.apply({ flow_definitions: [validFlowDefinitionBody()] }),
+      "flow_definition",
     );
-  });
-
-  test("POST /schemas with invalid kind returns spec-compliant 400 envelope", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "not-a-real-kind" }),
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body.code).toBe("sch.invalid_request");
-  });
-
-  test("POST /flow_definitions answers 201 with the flow-definition envelope", async () => {
-    const res = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: "proj_conformance",
-        flow_definition: validFlowDefinitionBody(),
+    const second = revisionOf(
+      await project.apply({
+        flow_definitions: [{ ...validFlowDefinitionBody(), audience: { team_ids: ["team_1"] } }],
       }),
-    });
-    expect(res.status).toBe(201);
-  });
-
-  test("POST /flow_definitions stores a schema id as the objectType it names", async () => {
-    const schema = await fetch(`${API}/schemas?project_id=proj_conformance_handle`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance-handle",
-        "x-auth-methods": { passkey: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
-      }),
-    });
-    const { id } = (await schema.json()) as { id: string };
-
-    const res = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: "proj_conformance_handle",
-        flow_definition: { ...validFlowDefinitionBody(), user_schema: id },
-      }),
-    });
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as { flow_definition: { user_schema: string } };
-    expect(body.flow_definition.user_schema).toBe("conformance-handle");
-  });
-
-  test("POST /flow_definitions rejects an invalid definition with the server's flowdef.invalid envelope", async () => {
-    const flowDefinition = validFlowDefinitionBody();
-    // A transition to a step the definition does not have — the exact class
-    // of definition the real server rejects at apply time.
-    flowDefinition.steps = [
-      {
-        name: "identifier",
-        fields: ["email"],
-        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
-        transitions: { submit: { target: "missing" } },
-      },
-      { name: "done", complete: "show" },
-    ];
-    const res = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: "proj_conformance", flow_definition: flowDefinition }),
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as {
-      code: string;
-      message: string;
-      details: { details: string };
-    };
-    expect(body.code).toBe("flowdef.invalid");
-    expect(body.message).toBe("flow definition: invalid");
-    expect(body.details.details).toContain('targets unknown step "missing"');
-  });
-
-  test("POST /flow_definitions refuses a key the definition does not have, as the server does", async () => {
-    const res = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: "proj_conformance",
-        flow_definition: { ...validFlowDefinitionBody(), status: "active" },
-      }),
-    });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
-  });
-
-  test("POST /flow_definitions with a repeated name publishes a new revision", async () => {
-    const publish = async () => {
-      const res = await fetch(`${API}/flow_definitions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: "proj_conformance_revisions",
-          flow_definition: validFlowDefinitionBody(),
-        }),
-      });
-      expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
-    };
-    const first = await publish();
-    const second = await publish();
+      "flow_definition",
+    );
     expect(second).not.toBe(first);
     // The server mints flow definition ids under the `flowdef` prefix (ADR 047).
     expect([first, second].every((id) => id.startsWith("flowdef_"))).toBe(true);
 
     // The name filter lists that flow's revisions, newest first.
-    const res = await fetch(
-      `${API}/flow_definitions?project_id=proj_conformance_revisions&name=login-flow`,
-    );
+    const res = await fetch(`${API}/flow_definitions?project_id=${project.id}&name=login-flow`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { flow_definitions: { id: string }[] };
     expect(body.flow_definitions.map((entry) => entry.id)).toEqual([second, first]);
 
-    const none = await fetch(
-      `${API}/flow_definitions?project_id=proj_conformance_revisions&name=no-such-flow`,
-    );
+    const none = await fetch(`${API}/flow_definitions?project_id=${project.id}&name=no-such-flow`);
     expect(((await none.json()) as { flow_definitions: unknown[] }).flow_definitions).toEqual([]);
   });
 
   test("GET /flow_definitions?revisions=latest keeps one revision per name and honours purpose", async () => {
-    const publish = async (overrides: Record<string, unknown>) => {
-      const res = await fetch(`${API}/flow_definitions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: "proj_conformance_latest",
-          flow_definition: { ...validFlowDefinitionBody(), ...overrides },
-        }),
-      });
-      expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
-    };
-    const loginV1 = await publish({ name: "latest-login" });
-    const loginV2 = await publish({ name: "latest-login" });
-    const registerV1 = await publish({
+    const project = await configProject("flow-latest");
+    const set = async (overrides: Record<string, unknown>) =>
+      revisionOf(
+        await project.apply({ flow_definitions: [{ ...validFlowDefinitionBody(), ...overrides }] }),
+        "flow_definition",
+        overrides.name as string,
+      );
+    const loginV1 = await set({ name: "latest-login" });
+    const loginV2 = await set({ name: "latest-login", audience: { team_ids: ["team_1"] } });
+    const registerV1 = await set({
       name: "latest-register",
       purposes: { register: "identifier" },
     });
 
     const list = async (params: string) => {
-      const res = await fetch(
-        `${API}/flow_definitions?project_id=proj_conformance_latest${params}`,
-      );
+      const res = await fetch(`${API}/flow_definitions?project_id=${project.id}${params}`);
       expect(res.status).toBe(200);
       const body = (await res.json()) as { flow_definitions: { id: string }[] };
       return body.flow_definitions.map((entry) => entry.id);
@@ -977,18 +858,13 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /flow_definitions lists the project's definitions", async () => {
-    // Ensure at least one entry exists so the list is non-trivial.
-    const create = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: "proj_conformance_list",
-        flow_definition: validFlowDefinitionBody(),
-      }),
-    });
-    const { id } = (await create.json()) as { id: string };
+    const project = await configProject("flow-list");
+    const id = revisionOf(
+      await project.apply({ flow_definitions: [validFlowDefinitionBody()] }),
+      "flow_definition",
+    );
     // Spec: `ListFlowDefinitionsQueryParams` requires `project_id`.
-    const res = await fetch(`${API}/flow_definitions?project_id=proj_conformance_list`);
+    const res = await fetch(`${API}/flow_definitions?project_id=${project.id}`);
     expect(res.status).toBe(200);
     const body = await res.json();
 
@@ -999,20 +875,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     );
     const detail = await (await fetch(`${API}/flow_definitions/${id}`)).json();
     expect(row).toEqual(detail);
-  });
-
-  test("GET /flow_definitions/:flow_definition_id reads a definition back", async () => {
-    const create = await fetch(`${API}/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: "proj_conformance_get",
-        flow_definition: validFlowDefinitionBody(),
-      }),
-    });
-    const { id } = (await create.json()) as { id: string };
-    const res = await fetch(`${API}/flow_definitions/${id}`);
-    expect(res.status).toBe(200);
+    expect((await fetch(`${API}/flow_definitions/flowdef_missing`)).status).toBe(404);
   });
 });
 
@@ -1413,6 +1276,42 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
  * needs. The Go service does not exist yet (#1003), so this mock is the only
  * place `auth-method sso enable` / `plan` / `apply` can be driven end to end.
  */
+const projectSecrets = new Map<string, string>();
+
+/**
+ * Sets one connection in a project's login config, answering as the old
+ * connection write did: the stored connection on success, or the
+ * connection's own refusal when the change is refused for it alone.
+ */
+async function setIdp(projectId: string, idp: object): Promise<Response> {
+  const secret = projectSecrets.get(projectId);
+  const headers = { "content-type": "application/json", authorization: `Bearer ${secret}` };
+  const applied = await fetch(`${BASE}/login_config?project_id=${projectId}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ set: { idps: [idp] } }),
+  });
+  const body = (await applied.json()) as {
+    details?: { resources?: object[] };
+  };
+  if (applied.status !== 200) {
+    const resources = body.details?.resources ?? [];
+    return Response.json(resources.length === 1 ? resources[0] : body, { status: applied.status });
+  }
+  const slug = (idp as { slug: string }).slug;
+  const listed = (await (
+    await fetch(`${BASE}/idps/query?project_id=${projectId}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ filter: [{ field: "slug", operation: "equals", value: slug }] }),
+    })
+  ).json()) as { idps: { id: string }[] };
+  const read = await fetch(`${BASE}/idps/${listed.idps[0]?.id}?project_id=${projectId}`, {
+    headers,
+  });
+  return Response.json(await read.json(), { status: read.status });
+}
+
 describe("api-mock idp connections and variables", () => {
   const connection = (over: Record<string, unknown> = {}) => ({
     slug: "google",
@@ -1436,23 +1335,17 @@ describe("api-mock idp connections and variables", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    return ((await res.json()) as { id: string }).id;
-  }
-
-  async function putIdp(projectId: string, idp: object): Promise<Response> {
-    return fetch(`${BASE}/idps?project_id=${projectId}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
-    });
+    const body = (await res.json()) as { id: string; project_secret: string };
+    projectSecrets.set(body.id, body.project_secret);
+    return body.id;
   }
 
   test("creates a connection and answers the generated response shape", async () => {
     const projectId = await newProject("idp-create");
 
-    const res = await putIdp(projectId, connection());
+    const res = await setIdp(projectId, connection());
 
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.slug).toBe("google");
     expect(String(body.id)).toMatch(/^idp_/);
@@ -1463,9 +1356,9 @@ describe("api-mock idp connections and variables", () => {
     // This is what keeps `apply` idempotent: the schema and every flow step
     // reference the slug, so a second connection for it would orphan them.
     const projectId = await newProject("idp-revise");
-    const first = (await (await putIdp(projectId, connection())).json()) as Record<string, unknown>;
+    const first = (await (await setIdp(projectId, connection())).json()) as Record<string, unknown>;
 
-    const second = await putIdp(projectId, connection({ display_name: "Google Workspace" }));
+    const second = await setIdp(projectId, connection({ display_name: "Google Workspace" }));
 
     expect(second.status).toBe(200);
     const body = (await second.json()) as Record<string, unknown>;
@@ -1511,10 +1404,10 @@ describe("api-mock idp connections and variables", () => {
       async (_case, over, missing) => {
         const projectId = await newProject("idp-endpoints-partial");
 
-        const res = await putIdp(projectId, withOidc(over));
+        const res = await setIdp(projectId, withOidc(over));
 
         expect(res.status).toBe(400);
-        expect(await res.json()).toEqual({
+        expect(await res.json()).toMatchObject({
           code: "idp.endpoints_partial",
           message: "identity provider connection: the endpoints are partially set",
           details: { details: { missing } },
@@ -1524,9 +1417,9 @@ describe("api-mock idp connections and variables", () => {
 
     test("refuses a revision too, before the slug is looked up", async () => {
       const projectId = await newProject("idp-endpoints-partial-revise");
-      expect((await putIdp(projectId, connection())).status).toBe(201);
+      expect((await setIdp(projectId, connection())).status).toBe(200);
 
-      const res = await putIdp(projectId, withOidc({ jwks_uri: endpoints.jwks_uri }));
+      const res = await setIdp(projectId, withOidc({ jwks_uri: endpoints.jwks_uri }));
 
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code: string }).code).toBe("idp.endpoints_partial");
@@ -1541,14 +1434,14 @@ describe("api-mock idp connections and variables", () => {
     ])("accepts %s", async (_case, over) => {
       const projectId = await newProject("idp-endpoints-full");
 
-      expect((await putIdp(projectId, withOidc(over))).status).toBe(201);
+      expect((await setIdp(projectId, withOidc(over))).status).toBe(200);
     });
   });
 
   test("reads one back by id, and 404s an id the project does not own", async () => {
     const mine = await newProject("idp-read-mine");
     const other = await newProject("idp-read-other");
-    const created = (await (await putIdp(mine, connection())).json()) as { id: string };
+    const created = (await (await setIdp(mine, connection())).json()) as { id: string };
 
     const ok = await fetch(`${BASE}/idps/${created.id}?project_id=${mine}`);
     expect(ok.status).toBe(200);
@@ -1561,8 +1454,8 @@ describe("api-mock idp connections and variables", () => {
   test("lists only the project's own connections", async () => {
     const mine = await newProject("idp-list-mine");
     const other = await newProject("idp-list-other");
-    await putIdp(mine, connection());
-    await putIdp(other, connection({ slug: "github", template: "github" }));
+    await setIdp(mine, connection());
+    await setIdp(other, connection({ slug: "github", template: "github" }));
 
     const res = await fetch(`${BASE}/idps/query?project_id=${mine}`, { method: "POST" });
 
@@ -1713,15 +1606,10 @@ describe("api-mock idp and variable contract details", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    return ((await res.json()) as { id: string }).id;
+    const body = (await res.json()) as { id: string; project_secret: string };
+    projectSecrets.set(body.id, body.project_secret);
+    return body.id;
   }
-
-  const putIdp = (projectId: string, idp: object) =>
-    fetch(`${BASE}/idps?project_id=${projectId}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
-    });
 
   const queryIdps = (projectId: string, body: object) =>
     fetch(`${BASE}/idps/query?project_id=${projectId}`, {
@@ -1735,9 +1623,9 @@ describe("api-mock idp and variable contract details", () => {
     // stored subject belongs to, so changing one repoints existing identities
     // rather than reconfiguring them.
     const projectId = await newProject("idp-immutable");
-    await putIdp(projectId, base);
+    await setIdp(projectId, base);
 
-    const repointed = await putIdp(projectId, {
+    const repointed = await setIdp(projectId, {
       ...base,
       oidc: { ...base.oidc, issuer: "https://login.microsoftonline.com/common/v2.0" },
     });
@@ -1750,11 +1638,11 @@ describe("api-mock idp and variable contract details", () => {
 
     // An absent subject_claim reads as `sub`, so dropping an explicit one is no
     // change, while naming another claim is.
-    const implicitSub = await putIdp(projectId, { ...base, subject_claim: undefined });
+    const implicitSub = await setIdp(projectId, { ...base, subject_claim: undefined });
 
     expect(implicitSub.status).toBe(200);
 
-    const otherClaim = await putIdp(projectId, { ...base, subject_claim: "oid" });
+    const otherClaim = await setIdp(projectId, { ...base, subject_claim: "oid" });
 
     expect(otherClaim.status).toBe(400);
     expect(await otherClaim.json()).toMatchObject({
@@ -1764,9 +1652,9 @@ describe("api-mock idp and variable contract details", () => {
 
   test("accepts a revision that changes something mutable", async () => {
     const projectId = await newProject("idp-mutable");
-    await putIdp(projectId, base);
+    await setIdp(projectId, base);
 
-    const revised = await putIdp(projectId, {
+    const revised = await setIdp(projectId, {
       ...base,
       oidc: { ...base.oidc, scopes: ["openid", "profile"] },
     });
@@ -1776,8 +1664,8 @@ describe("api-mock idp and variable contract details", () => {
 
   test("applies a slug filter instead of returning every connection", async () => {
     const projectId = await newProject("idp-filter");
-    await putIdp(projectId, base);
-    await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
+    await setIdp(projectId, base);
+    await setIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
     const res = await queryIdps(projectId, {
       filter: [{ field: "slug", operation: "equals", value: "acme" }],
@@ -1789,8 +1677,8 @@ describe("api-mock idp and variable contract details", () => {
 
   test("honours limit and sort direction", async () => {
     const projectId = await newProject("idp-sort");
-    await putIdp(projectId, base);
-    await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
+    await setIdp(projectId, base);
+    await setIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
     const res = await queryIdps(projectId, {
       limit: 1,
@@ -1859,17 +1747,6 @@ describe("api-mock idp and variable contract details", () => {
     });
   });
 
-  test("answers not found for the variables of a deployment the project does not hold", async () => {
-    const projectId = await newProject("vars-deployment");
-
-    const res = await fetch(
-      `${BASE}/deployments/dep_01KX5N7C9D2E7F0N9WD3P2E4YM6/variables?project_id=${projectId}`,
-    );
-
-    expect(res.status).toBe(404);
-    expect(((await res.json()) as { code?: string }).code).toBe("dep.not_found");
-  });
-
   test("reads back what the write did not touch", async () => {
     const projectId = await newProject("vars-readback");
     const url = `${BASE}/variables?project_id=${projectId}`;
@@ -1890,7 +1767,7 @@ describe("api-mock idp and variable contract details", () => {
     });
   });
 });
-describe("api-mock releases and deployments", () => {
+describe("api-mock login config", () => {
   async function newProject(name: string): Promise<{ id: string; secret: string }> {
     const res = await fetch(`${API}/projects`, {
       method: "POST",
@@ -1901,177 +1778,59 @@ describe("api-mock releases and deployments", () => {
     return { id: body.id, secret: body.project_secret };
   }
 
-  const addPrimary = (id: string, secret: string, pattern: string) =>
-    fetch(`${API}/projects/${id}/origins`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify({ pattern, kind: "primary" }),
-    });
-
-  const addPreview = (id: string, secret: string, pattern: string) =>
-    fetch(`${BASE}/projects/${id}/origins`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify({ pattern, kind: "preview" }),
-    });
-
-  const rel1 = { pointers: [{ kind: "schema", revision_id: "sch_a" }] };
-  const rel2 = { pointers: [{ kind: "schema", revision_id: "sch_b" }] };
-
-  const createRelease = (id: string, secret: string, body: object) =>
-    fetch(`${BASE}/releases?project_id=${id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(body),
-    });
-
-  const createDeployment = (id: string, secret: string, body: object) =>
-    fetch(`${BASE}/deployments?project_id=${id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(body),
-    });
-
-  /**
-   * The primary origin the projects of the revoke, guard and status tests list.
-   */
-  const PRIMARY_URL = "https://app.acme.com";
-
-  /**
-   * The preview pattern the projects of the revoke and status tests list.
-   */
-  const PREVIEW_PATTERN = "https://*-acmeinc.vercel.app";
-
-  /**
-   * Builds a release of the project as its operator.
-   *
-   * @param project - The project's id and secret.
-   * @param bundle - What the release pins.
-   * @returns The release, as the platform answered the create.
-   */
-  async function released(project: { id: string; secret: string }, bundle: object) {
-    const created = await createRelease(project.id, project.secret, bundle);
-
-    return (await created.json()) as { id: string };
-  }
-
-  /**
-   * Deploys a release of the project as its operator.
-   *
-   * @param project - The project's id and secret.
-   * @param body - What to deploy and where, as the API takes it.
-   * @returns The deployment, as the platform answered the create.
-   */
-  async function deployed(project: { id: string; secret: string }, body: object) {
-    const created = await createDeployment(project.id, project.secret, body);
-
-    return (await created.json()) as { id: string };
-  }
-
-  /**
-   * Removes a live preview as the project's operator.
-   *
-   * @param project - The project's id and secret.
-   * @param origin - The preview URL to remove.
-   * @returns The platform's answer.
-   */
-  function removeLivePreview(
-    project: { id: string; secret: string },
-    origin: string,
-  ): Promise<Response> {
-    return fetch(`${BASE}/projects/${project.id}/previews/remove`, {
+  test("applies a change that is live at once, and removes a resource", async () => {
+    const project = await newProject("login-config-apply");
+    await fetch(`${API}/projects/${project.id}/origins`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ origin }),
+      body: JSON.stringify({ pattern: "https://app.acme.com", kind: "primary" }),
     });
-  }
-
-  test("freezes the variables of the deployment's kind, untouched by later writes", async () => {
-    const project = await newProject("deployment-frozen-variables");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const variables = `${BASE}/variables?project_id=${project.id}`;
-    const write = (kind: string, payload: object) =>
-      fetch(`${variables}&kind=${kind}`, {
-        method: "PATCH",
+    const url = `${BASE}/login_config?project_id=${project.id}`;
+    const apply = (body: object) =>
+      fetch(url, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       });
-    await write("primary", { HOST: "app.acme.com", TOKEN: { value: "s3cr3t", secret: true } });
-    await write("preview", { HOST: "preview.acme.com" });
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
+    const read = () => fetch(url, { headers: { authorization: `Bearer ${project.secret}` } });
+
+    expect((await read()).status).toBe(409);
+
+    const applied = await apply({ set: { policies: [{ policy: "password", config: {} }] } });
+    expect(applied.status).toBe(200);
+    const config = (await applied.json()) as {
+      version: string;
+      origins: string[];
+      resources: { kind: string; handle: string }[];
     };
-    const deployment = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: release.id,
-        targets: "primary",
-      })
-    ).json()) as { id: string };
-    await write("primary", { HOST: "changed.acme.com" });
+    expect(config.origins).toEqual(["https://app.acme.com"]);
+    expect(config.resources).toEqual([
+      expect.objectContaining({ kind: "policy", handle: "password" }),
+    ]);
+    expect(await (await read()).json()).toMatchObject({ version: config.version });
 
-    const res = await fetch(
-      `${BASE}/deployments/${deployment.id}/variables?project_id=${project.id}`,
-      { headers: { authorization: `Bearer ${project.secret}` } },
-    );
+    const stale = await apply({ expected_version: "rel_stale", remove: [] });
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { code: string }).code).toBe("rel.login_config_conflict");
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ HOST: "app.acme.com", TOKEN: { secret: true } });
+    const missing = await apply({ remove: [{ kind: "idp", handle: "google" }] });
+    expect(missing.status).toBe(400);
   });
 
-  test("reuses the restored deployment's frozen variables on rollback", async () => {
-    const project = await newProject("rollback-frozen-variables");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const write = (payload: object) =>
-      fetch(`${BASE}/variables?project_id=${project.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify(payload),
-      });
-    const deploy = async (body: object) => {
-      const release = (await (await createRelease(project.id, project.secret, body)).json()) as {
-        id: string;
-      };
-      return (await (
-        await createDeployment(project.id, project.secret, {
-          release_id: release.id,
-          targets: "primary",
-        })
-      ).json()) as { id: string };
-    };
-    await write({ HOST: "first.acme.com" });
-    const first = await deploy(rel1);
-    await write({ HOST: "second.acme.com" });
-    await deploy(rel2);
-    const rolledBack = (await (
-      await fetch(`${BASE}/deployments/${first.id}/rollback?project_id=${project.id}`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({}),
-      })
-    ).json()) as { id: string };
-
-    const res = await fetch(
-      `${BASE}/deployments/${rolledBack.id}/variables?project_id=${project.id}`,
-      { headers: { authorization: `Bearer ${project.secret}` } },
-    );
-
-    expect(await res.json()).toEqual({ HOST: "first.acme.com" });
-  });
-
-  test("refuses a bundled flow definition with a key the definition does not have", async () => {
+  test("refuses a flow definition with a key the definition does not have", async () => {
     const project = await newProject("release-build-flow-key");
-    const res = await fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-      method: "POST",
+    const res = await fetch(`${BASE}/login_config?project_id=${project.id}`, {
+      method: "PUT",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({
-        bundle: { flow_definitions: [{ ...validFlowDefinitionBody(), status: "active" }] },
+        set: { flow_definitions: [{ ...validFlowDefinitionBody(), status: "active" }] },
       }),
     });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
   });
 
-  test("builds a release whose bundle carries a connection, resolving it by slug", async () => {
+  test("sets a connection in the login config, resolving it by slug", async () => {
     const project = await newProject("release-build-idps");
     const connection = (secret: string) => ({
       slug: "google",
@@ -2086,23 +1845,22 @@ describe("api-mock releases and deployments", () => {
       },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-        method: "POST",
+      fetch(`${BASE}/login_config?project_id=${project.id}`, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
       });
 
     const first = await build({
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ A }}")] },
+      set: { schemas: [], flow_definitions: [], idps: [connection("${{ A }}")] },
     });
 
-    expect(first.status).toBe(201);
-    const pointers = ((await first.json()) as { pointers: { kind: string; handle: string }[] })
-      .pointers;
+    expect(first.status).toBe(200);
+    const pointers = ((await first.json()) as { resources: { kind: string; handle: string }[] })
+      .resources;
     expect(pointers).toContainEqual(expect.objectContaining({ kind: "idp", handle: "google" }));
 
-    // The connection is the project's now, created by the build rather than by
-    // a separate write before it.
+    // The connection is the project's now, created by the apply.
     const listed = (await (
       await fetch(`${BASE}/idps/query?project_id=${project.id}`, {
         method: "POST",
@@ -2115,7 +1873,7 @@ describe("api-mock releases and deployments", () => {
     // A changed document revises the same connection, so the slug keeps
     // pointing at it rather than a second one appearing.
     await build({
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
+      set: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
     });
     const again = (await (
       await fetch(`${BASE}/idps/query?project_id=${project.id}`, {
@@ -2127,7 +1885,7 @@ describe("api-mock releases and deployments", () => {
     expect(again.idps).toHaveLength(1);
   });
 
-  test("pins a bundled application and serves the revision it pins", async () => {
+  test("sets an application in the login config and serves the revision it pins", async () => {
     const project = await newProject("release-build-application");
     const application = (redirect: string) => ({
       slug: "shop",
@@ -2144,17 +1902,17 @@ describe("api-mock releases and deployments", () => {
       ],
     });
     const build = async (redirect: string) => {
-      const res = await fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-        method: "POST",
+      const res = await fetch(`${BASE}/login_config?project_id=${project.id}`, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ bundle: { applications: [application(redirect)] } }),
+        body: JSON.stringify({ set: { applications: [application(redirect)] } }),
       });
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(200);
       const pointers = (
         (await res.json()) as {
-          pointers: { kind: string; handle: string; revision_id: string }[];
+          resources: { kind: string; handle: string; revision_id: string }[];
         }
-      ).pointers;
+      ).resources;
       const pointer = pointers.find((candidate) => candidate.kind === "application");
       expect(pointer).toMatchObject({ handle: "shop" });
       return pointer?.revision_id as string;
@@ -2164,7 +1922,7 @@ describe("api-mock releases and deployments", () => {
         headers: { authorization: `Bearer ${project.secret}` },
       });
 
-    // A bundle of only an application is a release, as on the server.
+    // A set of only an application is a change, as on the server.
     const first = await build("https://shop.example.com/callback");
     const second = await build("https://shop.example.com/cb");
 
@@ -2180,7 +1938,7 @@ describe("api-mock releases and deployments", () => {
     expect((await read("apprev_missing")).status).toBe(404);
   });
 
-  test("refuses a build that would change a connection's fixed field", async () => {
+  test("refuses a change that would change a connection's fixed field", async () => {
     const project = await newProject("release-build-idp-immutable");
     const connection = (issuer: string) => ({
       slug: "google",
@@ -2195,13 +1953,13 @@ describe("api-mock releases and deployments", () => {
       },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-        method: "POST",
+      fetch(`${BASE}/login_config?project_id=${project.id}`, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
       });
     await build({
-      bundle: {
+      set: {
         schemas: [],
         flow_definitions: [],
         idps: [connection("https://accounts.google.com")],
@@ -2209,7 +1967,7 @@ describe("api-mock releases and deployments", () => {
     });
 
     const res = await build({
-      bundle: {
+      set: {
         schemas: [],
         flow_definitions: [],
         idps: [connection("https://login.microsoftonline.com")],
@@ -2390,15 +2148,15 @@ describe("api-mock releases and deployments", () => {
     }
   });
 
-  test("builds a release whose bundle carries a policy, revising it only when it changes", async () => {
+  test("sets a policy in the login config, revising it only when it changes", async () => {
     const project = await newProject("release-build-policies");
     const policy = (min_length: number) => ({
       policy: "password",
       config: { min_length },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-        method: "POST",
+      fetch(`${BASE}/login_config?project_id=${project.id}`, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
       });
@@ -2411,42 +2169,42 @@ describe("api-mock releases and deployments", () => {
         ).json()) as { policies: { id: string; revision_id: string; config: object }[] }
       ).policies;
 
-    const first = await build({ bundle: { policies: [policy(12)] } });
-    expect(first.status).toBe(201);
-    const pointers = ((await first.json()) as { pointers: { kind: string; handle: string }[] })
-      .pointers;
+    const first = await build({ set: { policies: [policy(12)] } });
+    expect(first.status).toBe(200);
+    const pointers = ((await first.json()) as { resources: { kind: string; handle: string }[] })
+      .resources;
     expect(pointers).toContainEqual(
       expect.objectContaining({ kind: "policy", handle: "password" }),
     );
     const [published] = await listed();
     expect(published?.config).toEqual({ min_length: 12 });
 
-    await build({ bundle: { policies: [policy(14)] } });
+    await build({ set: { policies: [policy(14)] } });
     const [revised] = await listed();
     expect(revised?.id).toBe(published?.id);
     expect(revised?.revision_id).not.toBe(published?.revision_id);
     expect(revised?.config).toEqual({ min_length: 14 });
 
     // Going back adds a revision, as the service does, so the earlier config
-    // applies again and the build is a new release rather than the first one.
-    const back = await build({ bundle: { policies: [policy(12)] } });
-    expect(back.status).toBe(201);
+    // applies again.
+    const back = await build({ set: { policies: [policy(12)] } });
+    expect(back.status).toBe(200);
     const [again] = await listed();
     expect(again?.config).toEqual({ min_length: 12 });
     expect(again?.revision_id).not.toBe(published?.revision_id);
   });
 
-  test("refuses a bundle whose policy breaks its template's rule, or carries one twice", async () => {
+  test("refuses a set whose policy breaks its template's rule, or carries one twice", async () => {
     const project = await newProject("release-build-policy-invalid");
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
-        method: "POST",
+      fetch(`${BASE}/login_config?project_id=${project.id}`, {
+        method: "PUT",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
       });
 
     const contradicting = await build({
-      bundle: {
+      set: {
         policies: [{ policy: "password", config: { min_length: 20, max_length: 10 } }],
       },
     });
@@ -2461,1100 +2219,11 @@ describe("api-mock releases and deployments", () => {
     ]);
 
     const once = { policy: "password", config: {} };
-    const twice = await build({ bundle: { policies: [once, once] } });
+    const twice = await build({ set: { policies: [once, once] } });
     expect(twice.status).toBe(400);
     expect(
       ((await twice.json()) as { details: { resources: unknown[] } }).details.resources,
     ).toHaveLength(2);
-  });
-
-  test("creates a release and dedupes a resubmission on content", async () => {
-    const project = await newProject("release-create");
-
-    const first = await createRelease(project.id, project.secret, { ...rel1, message: "one" });
-    expect(first.status).toBe(201);
-    const created = (await first.json()) as { id: string; content_hash: string; revoked_at: null };
-    expect(created.content_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(created.revoked_at).toBeNull();
-
-    const again = await createRelease(project.id, project.secret, { ...rel1, message: "two" });
-    expect(again.status).toBe(200);
-    expect(((await again.json()) as { id: string }).id).toBe(created.id);
-  });
-
-  test("filters the release list by content hash", async () => {
-    const project = await newProject("release-filter");
-    const created = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      content_hash: string;
-    };
-
-    const match = await fetch(
-      `${BASE}/releases?project_id=${project.id}&content_hash=${encodeURIComponent(created.content_hash)}`,
-    );
-    expect(((await match.json()) as { releases: unknown[] }).releases).toHaveLength(1);
-
-    const miss = await fetch(
-      `${BASE}/releases?project_id=${project.id}&content_hash=sha256:${"0".repeat(64)}`,
-    );
-    expect(((await miss.json()) as { releases: unknown[] }).releases).toHaveLength(0);
-  });
-
-  test("deploys a release to every primary origin and is idempotent", async () => {
-    const project = await newProject("deploy-primary");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    const first = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-    });
-    expect(first.status).toBe(201);
-    const deployment = (await first.json()) as {
-      targets: { origin: string }[];
-      release_id: string;
-    };
-    expect(deployment.targets).toEqual([{ origin: "https://app.acme.com" }]);
-
-    const again = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-    });
-    expect(again.status).toBe(200);
-  });
-
-  test("rejects primary with no primary origin, and an unknown origin", async () => {
-    const project = await newProject("deploy-no-primary");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    const noPrimary = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-    });
-    expect(noPrimary.status).toBe(400);
-    expect(((await noPrimary.json()) as { code: string }).code).toBe("dep.invalid");
-
-    const unknown = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: ["https://not-allowed.example.com"],
-    });
-    expect(unknown.status).toBe(403);
-    expect(((await unknown.json()) as { code: string }).code).toBe("proj.origin_not_allowed");
-  });
-
-  test("carries the deployment kind, and turns a replaced one inactive", async () => {
-    const project = await newProject("deploy-kind-status");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const first = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const second = (await (await createRelease(project.id, project.secret, rel2)).json()) as {
-      id: string;
-    };
-
-    const live = await createDeployment(project.id, project.secret, {
-      release_id: first.id,
-      targets: "primary",
-    });
-    expect(await live.json()).toMatchObject({ kind: "primary", status: "live" });
-
-    await createDeployment(project.id, project.secret, {
-      release_id: second.id,
-      targets: "primary",
-    });
-
-    const history = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}`, {
-        headers: { authorization: `Bearer ${project.secret}` },
-      })
-    ).json()) as { deployments: { release_id: string; status: string }[] };
-    expect(history.deployments.find((entry) => entry.release_id === first.id)?.status).toBe(
-      "inactive",
-    );
-  });
-
-  test("refuses a primary origin named one by one", async () => {
-    const project = await newProject("deploy-exact-primary");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    const res = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: ["https://app.acme.com"],
-    });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({
-      code: "dep.invalid",
-      message: "deployment: deploy to primary origins with the primary target",
-    });
-  });
-
-  test("refuses a rollback whose expected deployment is no longer the newest", async () => {
-    const project = await newProject("deploy-rollback-guard");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const first = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const firstDeploy = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: first.id,
-        targets: "primary",
-      })
-    ).json()) as { id: string };
-    const second = (await (await createRelease(project.id, project.secret, rel2)).json()) as {
-      id: string;
-    };
-    await createDeployment(project.id, project.secret, {
-      release_id: second.id,
-      targets: "primary",
-    });
-
-    const rollback = await fetch(
-      `${BASE}/deployments/${firstDeploy.id}/rollback?project_id=${project.id}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ expected_deployment_id: firstDeploy.id }),
-      },
-    );
-
-    expect(rollback.status).toBe(409);
-    expect(((await rollback.json()) as { code: string }).code).toBe("dep.conflict");
-  });
-
-  test("refuses a deploy that names an expected deployment where nothing is deployed", async () => {
-    const project = await newProject("deploy-guard-nothing-deployed");
-    await addPrimary(project.id, project.secret, PRIMARY_URL);
-    const release = await released(project, rel1);
-
-    const refused = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-      expected_deployment_id: "dep_none",
-    });
-
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({
-      code: "dep.conflict",
-      details: { deployment: null },
-    });
-  });
-
-  test("names a removed preview as the live deployment a new one to its URL replaces", async () => {
-    const previewUrl = "https://x-acmeinc.vercel.app";
-    const project = await newProject("deploy-guard-removed-preview");
-    await addPrimary(project.id, project.secret, PRIMARY_URL);
-    await addPreview(project.id, project.secret, PREVIEW_PATTERN);
-    const release = await released(project, rel1);
-    const primary = await deployed(project, { release_id: release.id, targets: "primary" });
-    const preview = await deployed(project, {
-      release_id: release.id,
-      targets: [previewUrl],
-      ttl: "PT1H",
-    });
-    await removeLivePreview(project, previewUrl);
-
-    const refused = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [previewUrl],
-      expected_deployment_id: primary.id,
-    });
-
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({
-      code: "dep.conflict",
-      details: { deployment: { id: preview.id, status: "live" } },
-    });
-  });
-
-  test("deploys by digest the release of this project, not another's with the same digest", async () => {
-    const first = await newProject("deploy-digest-a");
-    const second = await newProject("deploy-digest-b");
-    await addPrimary(second.id, second.secret, "https://app.acme.com");
-    await createRelease(first.id, first.secret, rel1);
-    const own = (await (await createRelease(second.id, second.secret, rel1)).json()) as {
-      content_hash: string;
-    };
-
-    const deployed = await createDeployment(second.id, second.secret, {
-      content_hash: own.content_hash,
-      targets: "primary",
-    });
-
-    expect(deployed.status).toBe(201);
-  });
-
-  test("writes a new preview deployment for a release the URL already serves", async () => {
-    const project = await newProject("deploy-preview-renewal");
-    await fetch(`${API}/projects/${project.id}/origins`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ pattern: "https://*-acme.vercel.app", kind: "preview" }),
-    });
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const body = { release_id: release.id, targets: ["https://x-acme.vercel.app"], ttl: "PT1H" };
-    await createDeployment(project.id, project.secret, body);
-
-    const renewed = await createDeployment(project.id, project.secret, { ...body, ttl: "P30D" });
-
-    expect(renewed.status).toBe(201);
-  });
-
-  test("gives a preview deployment without a ttl the project's default expiry", async () => {
-    const project = await newProject("deploy-preview-default-ttl");
-    await fetch(`${API}/projects/${project.id}/origins`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ pattern: "https://*-acme.vercel.app", kind: "preview" }),
-    });
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: ["https://x-acme.vercel.app"],
-    });
-
-    const listed = (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
-      previews: { expires_at: string }[];
-    };
-    expect(new Date(listed.previews[0]?.expires_at as string).getTime()).toBeGreaterThan(
-      Date.now(),
-    );
-  });
-
-  test("a rollback keeps the origins it froze when one is no longer primary", async () => {
-    const project = await newProject("deploy-rollback-removed");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    await addPrimary(project.id, project.secret, "https://www.acme.com");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const deployment = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: release.id,
-        targets: "primary",
-      })
-    ).json()) as { id: string };
-    await fetch(`${API}/projects/${project.id}/origins/remove`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ pattern: "https://www.acme.com" }),
-    });
-
-    const rollback = await fetch(
-      `${BASE}/deployments/${deployment.id}/rollback?project_id=${project.id}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ message: "revert" }),
-      },
-    );
-
-    expect(rollback.status).toBe(200);
-    const restored = (await rollback.json()) as { targets: { origin: string }[] };
-    expect(restored.targets.map((target) => target.origin)).toEqual([
-      "https://app.acme.com",
-      "https://www.acme.com",
-    ]);
-  });
-
-  test("a live read leaves out an origin the newest primary deployment does not name", async () => {
-    const project = await newProject("deploy-rollback-narrower");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const narrow = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: release.id,
-        targets: "primary",
-      })
-    ).json()) as { id: string };
-    await addPrimary(project.id, project.secret, "https://www.acme.com");
-    await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-    });
-    await fetch(`${BASE}/deployments/${narrow.id}/rollback?project_id=${project.id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ message: "revert" }),
-    });
-
-    const live = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`, {
-        headers: { authorization: `Bearer ${project.secret}` },
-      })
-    ).json()) as { deployments: { targets: { origin: string }[] }[] };
-
-    expect(
-      live.deployments.flatMap((deployment) => deployment.targets.map((target) => target.origin)),
-    ).toEqual(["https://app.acme.com"]);
-  });
-
-  test("rolls back to an earlier deployment, reversing the live release", async () => {
-    const project = await newProject("deploy-rollback");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const first = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const firstDeploy = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: first.id,
-        targets: "primary",
-      })
-    ).json()) as { id: string };
-
-    const second = (await (await createRelease(project.id, project.secret, rel2)).json()) as {
-      id: string;
-    };
-    await createDeployment(project.id, project.secret, {
-      release_id: second.id,
-      targets: "primary",
-    });
-
-    const rollback = await fetch(
-      `${BASE}/deployments/${firstDeploy.id}/rollback?project_id=${project.id}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ message: "revert" }),
-      },
-    );
-    expect(rollback.status).toBe(201);
-    const rolled = (await rollback.json()) as {
-      release_id: string;
-      metadata: { reason: string; rollback_to: string };
-    };
-    expect(rolled.release_id).toBe(first.id);
-    expect(rolled.metadata.reason).toBe("rollback");
-    expect(rolled.metadata.rollback_to).toBe(firstDeploy.id);
-
-    const live = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`)
-    ).json()) as { deployments: { release_id: string }[] };
-    expect(live.deployments).toHaveLength(1);
-    expect(live.deployments[0]?.release_id).toBe(first.id);
-  });
-
-  test("a preview deployment defaults an omitted ttl and writes one preview per URL", async () => {
-    const project = await newProject("deploy-preview");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const url = "https://acme-git-sso-acmeinc.vercel.app";
-
-    // An omitted ttl is accepted: the project's default applies, so the preview
-    // is written with a future expiry rather than being refused.
-    const deployed = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [url],
-    });
-    expect(deployed.status).toBe(201);
-    const body = (await deployed.json()) as { targets: { origin: string }[] };
-    expect(body.targets).toEqual([{ origin: url }]);
-
-    const listed = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
-      previews: { origin: string; expires_at: string }[];
-    };
-    expect(listed.previews.map((preview) => preview.origin)).toEqual([url]);
-    expect(new Date(listed.previews[0]?.expires_at as string).getTime()).toBeGreaterThan(
-      Date.now(),
-    );
-  });
-
-  test("refuses a deployment that mixes preview URLs with primary origins", async () => {
-    const project = await newProject("deploy-mixed");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    const mixed = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: ["https://app.acme.com", "https://acme-git-sso-acmeinc.vercel.app"],
-      ttl: "PT168H",
-    });
-    expect(mixed.status).toBe(400);
-    expect(((await mixed.json()) as { code: string }).code).toBe("dep.invalid");
-  });
-
-  test("refuses a ttl on a primary-origin deployment", async () => {
-    const project = await newProject("deploy-primary-ttl");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-
-    // ttl is only meaningful for previews: a primary-origin deployment that
-    // carries one is refused, even though an omitted ttl on a preview defaults.
-    const withTtl = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: "primary",
-      ttl: "PT168H",
-    });
-    expect(withTtl.status).toBe(400);
-    expect(((await withTtl.json()) as { code: string }).code).toBe("dep.invalid");
-  });
-
-  test("removes a preview idempotently and stops listing it", async () => {
-    const project = await newProject("preview-remove");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const url = "https://acme-git-sso-acmeinc.vercel.app";
-    await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [url],
-      ttl: "PT168H",
-    });
-
-    const removeProjectPreview = () =>
-      fetch(`${BASE}/projects/${project.id}/previews/remove`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ origin: url }),
-      });
-
-    expect((await removeProjectPreview()).status).toBe(204);
-    const afterFirst = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
-      previews: unknown[];
-    };
-    expect(afterFirst.previews).toHaveLength(0);
-
-    // Idempotent: removing an already-gone preview still answers 204.
-    expect((await removeProjectPreview()).status).toBe(204);
-  });
-
-  test("lets a release whose only preview was removed be revoked", async () => {
-    const project = await newProject("preview-remove-revoke");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const url = "https://acme-git-sso-acmeinc.vercel.app";
-    await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [url],
-      ttl: "PT168H",
-    });
-    await fetch(`${BASE}/projects/${project.id}/previews/remove`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ origin: url }),
-    });
-
-    const revoked = await fetch(`${BASE}/releases/${release.id}/revoke?project_id=${project.id}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${project.secret}` },
-    });
-
-    expect(revoked.status).toBe(200);
-  });
-
-  test("renews a preview's expiry on a re-deploy of unchanged content", async () => {
-    const project = await newProject("preview-renew");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const url = "https://acme-git-sso-acmeinc.vercel.app";
-
-    const first = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [url],
-      ttl: "PT60M",
-    });
-    expect(first.status).toBe(201);
-    const expiresFirst = (
-      (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
-        previews: { expires_at: string }[];
-      }
-    ).previews[0]?.expires_at as string;
-
-    // Re-deploying the same release and variables writes a new deployment
-    // (201), the renewal, whose ttl pushes the preview's expiry later.
-    const again = await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: [url],
-      ttl: "PT168H",
-    });
-    expect(again.status).toBe(201);
-    const expiresAgain = (
-      (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
-        previews: { expires_at: string }[];
-      }
-    ).previews[0]?.expires_at as string;
-    expect(new Date(expiresAgain).getTime()).toBeGreaterThan(new Date(expiresFirst).getTime());
-  });
-
-  test("pages the previews list with limit and next_page_token", async () => {
-    const project = await newProject("preview-paging");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const urls = [
-      "https://a-acmeinc.vercel.app",
-      "https://b-acmeinc.vercel.app",
-      "https://c-acmeinc.vercel.app",
-    ];
-    await createDeployment(project.id, project.secret, {
-      release_id: release.id,
-      targets: urls,
-      ttl: "PT168H",
-    });
-
-    const first = (await (
-      await fetch(`${BASE}/projects/${project.id}/previews?limit=2`)
-    ).json()) as { previews: { origin: string }[]; next_page_token?: string | null };
-    expect(first.previews).toHaveLength(2);
-    const token = first.next_page_token;
-    expect(typeof token).toBe("string");
-
-    const second = (await (
-      await fetch(`${BASE}/projects/${project.id}/previews?limit=2&page_token=${token}`)
-    ).json()) as { previews: { origin: string }[]; next_page_token?: string | null };
-    expect(second.previews).toHaveLength(1);
-    expect(second.next_page_token ?? null).toBeNull();
-
-    // Every URL appears exactly once across the two pages.
-    const seen = [...first.previews, ...second.previews].map((preview) => preview.origin).sort();
-    expect(seen).toEqual([...urls].sort());
-
-    // A token the mock never minted is rejected, like the real server.
-    const bad = await fetch(`${BASE}/projects/${project.id}/previews?page_token=not-a-cursor`);
-    expect(bad.status).toBe(400);
-  });
-
-  test("a preview removal leaves deployment history untouched", async () => {
-    const project = await newProject("preview-remove-history");
-    await addPreview(project.id, project.secret, "https://*-acmeinc.vercel.app");
-    const release = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    const url = "https://acme-git-sso-acmeinc.vercel.app";
-    const deployed = (await (
-      await createDeployment(project.id, project.secret, {
-        release_id: release.id,
-        targets: [url],
-        ttl: "PT168H",
-      })
-    ).json()) as { id: string };
-    const historyBefore = (await (
-      await fetch(`${BASE}/deployments/${deployed.id}?project_id=${project.id}`)
-    ).json()) as { deployed_at: string; targets: { origin: string }[] };
-
-    const removed = await fetch(`${BASE}/projects/${project.id}/previews/remove`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({ origin: url }),
-    });
-    expect(removed.status).toBe(204);
-
-    // The live preview list no longer admits the URL — its preview is gone.
-    const listed = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
-      previews: unknown[];
-    };
-    expect(listed.previews).toHaveLength(0);
-    // Nor does the live deployments view.
-    const liveDeployments = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`)
-    ).json()) as { deployments: unknown[] };
-    expect(liveDeployments.deployments).toHaveLength(0);
-
-    // But the deployment that served it keeps its real timestamps — removal
-    // ends the preview, it does not rewrite history.
-    const historyAfter = (await (
-      await fetch(`${BASE}/deployments/${deployed.id}?project_id=${project.id}`)
-    ).json()) as { deployed_at: string; targets: { origin: string }[] };
-    expect(historyAfter.deployed_at).toBe(historyBefore.deployed_at);
-    expect(historyAfter.targets).toEqual(historyBefore.targets);
-  });
-
-  test("refuses to revoke a release an origin still serves, then allows it", async () => {
-    const project = await newProject("release-revoke");
-    await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const served = (await (await createRelease(project.id, project.secret, rel1)).json()) as {
-      id: string;
-    };
-    await createDeployment(project.id, project.secret, {
-      release_id: served.id,
-      targets: "primary",
-    });
-
-    const inUse = await fetch(`${BASE}/releases/${served.id}/revoke?project_id=${project.id}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${project.secret}` },
-    });
-    expect(inUse.status).toBe(409);
-    expect(((await inUse.json()) as { code: string }).code).toBe("rel.in_use");
-
-    const next = (await (await createRelease(project.id, project.secret, rel2)).json()) as {
-      id: string;
-    };
-    await createDeployment(project.id, project.secret, {
-      release_id: next.id,
-      targets: "primary",
-    });
-
-    const ok = await fetch(`${BASE}/releases/${served.id}/revoke?project_id=${project.id}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${project.secret}` },
-    });
-    expect(ok.status).toBe(200);
-    expect(((await ok.json()) as { revoked_at: string }).revoked_at).not.toBeNull();
-  });
-
-  describe("a release a primary origin and a preview serve", () => {
-    /**
-     * A preview URL that {@link PREVIEW_PATTERN} admits.
-     */
-    const PREVIEW_URL = "https://acme-git-sso-acmeinc.vercel.app";
-
-    /**
-     * A project serving one release on its primary origin and on a preview URL.
-     *
-     * @param name - The project's name.
-     * @returns The project, the release, and the deployments that serve it on
-     * the primary origin and on the preview.
-     */
-    async function aReleaseServedTwice(name: string) {
-      const project = await newProject(name);
-      await addPrimary(project.id, project.secret, PRIMARY_URL);
-      await addPreview(project.id, project.secret, PREVIEW_PATTERN);
-      const release = await released(project, rel1);
-      const primary = await deployed(project, { release_id: release.id, targets: "primary" });
-      const preview = await deployed(project, {
-        release_id: release.id,
-        targets: [PREVIEW_URL],
-        ttl: "PT168H",
-      });
-
-      return { project, release, primary, preview };
-    }
-
-    /**
-     * Puts a second release live on the project's primary origins, as a deploy
-     * would.
-     *
-     * @param project - The project's id and secret.
-     * @returns The second release and the deployment that made it live.
-     */
-    async function aReplacementLive(project: { id: string; secret: string }) {
-      const release = await released(project, rel2);
-      const deployment = await deployed(project, { release_id: release.id, targets: "primary" });
-
-      return { release, deployment };
-    }
-
-    /**
-     * Revokes a release as the project's operator.
-     *
-     * @param project - The project's id and secret.
-     * @param releaseId - The release to revoke.
-     * @returns The platform's answer.
-     */
-    function revoke(project: { id: string; secret: string }, releaseId: string): Promise<Response> {
-      return fetch(`${BASE}/releases/${releaseId}/revoke?project_id=${project.id}`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${project.secret}` },
-      });
-    }
-
-    /**
-     * Drops an origin from the project's origins as its operator.
-     *
-     * @param project - The project's id and secret.
-     * @param pattern - The origin to drop.
-     * @returns The platform's answer.
-     */
-    function removeOrigin(
-      project: { id: string; secret: string },
-      pattern: string,
-    ): Promise<Response> {
-      return fetch(`${BASE}/projects/${project.id}/origins/remove`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ pattern }),
-      });
-    }
-
-    /**
-     * What the live deployments view shows: each deployment with its release and
-     * the origins it serves.
-     *
-     * @param projectId - The project.
-     * @param origin - Ask only about this origin, as the API allows.
-     * @returns One entry per live deployment: its id, its release and its origins.
-     */
-    async function liveView(projectId: string, origin?: string) {
-      const filter = origin === undefined ? "" : `&origin=${encodeURIComponent(origin)}`;
-      const live = (await (
-        await fetch(`${BASE}/deployments?project_id=${projectId}&live=true${filter}`)
-      ).json()) as {
-        deployments: { id: string; release_id: string; targets: { origin: string }[] }[];
-      };
-
-      return live.deployments.map((deployment) => {
-        return [
-          deployment.id,
-          deployment.release_id,
-          deployment.targets.map((target) => {
-            return target.origin;
-          }),
-        ];
-      });
-    }
-
-    /**
-     * A project whose primary origin was dropped while its newest primary
-     * deployment still names it, and whose live preview then reused that URL.
-     *
-     * @param name - The project's name.
-     * @returns The project, its release, the URL and the deployments naming it.
-     */
-    async function aPrimaryUrlReusedByAPreview(name: string) {
-      const project = await newProject(name);
-      const reused = "https://app-acmeinc.vercel.app";
-      await addPrimary(project.id, project.secret, reused);
-      await addPreview(project.id, project.secret, PREVIEW_PATTERN);
-      const release = await released(project, rel1);
-      const primary = await deployed(project, { release_id: release.id, targets: "primary" });
-      await removeOrigin(project, reused);
-      const preview = await deployed(project, {
-        release_id: release.id,
-        targets: [reused],
-        ttl: "PT168H",
-      });
-
-      return { project, release, reused, primary, preview };
-    }
-
-    /**
-     * The status a deployment is read with by its ID.
-     *
-     * @param projectId - The project.
-     * @param deploymentId - The deployment.
-     * @returns Its status, `live` or `inactive`.
-     */
-    async function statusOf(projectId: string, deploymentId: string): Promise<string> {
-      const response = await fetch(`${BASE}/deployments/${deploymentId}?project_id=${projectId}`);
-      const deployment = (await response.json()) as { status: string };
-
-      return deployment.status;
-    }
-
-    /**
-     * The status of every deployment the history lists.
-     *
-     * @param projectId - The project.
-     * @returns Each deployment's id and status, newest first.
-     */
-    async function historyStatuses(projectId: string) {
-      const response = await fetch(`${BASE}/deployments?project_id=${projectId}`);
-      const history = (await response.json()) as {
-        deployments: { id: string; status: string }[];
-      };
-
-      return history.deployments.map((deployment) => {
-        return [deployment.id, deployment.status];
-      });
-    }
-
-    describe("revoking it", () => {
-      test("names each origin with its kind and the deployment that pins the release there", async () => {
-        const { project, release, primary, preview } = await aReleaseServedTwice("revoke-both");
-
-        const refused = await revoke(project, release.id);
-
-        expect(refused.status).toBe(409);
-        expect(await refused.json()).toEqual({
-          code: "rel.in_use",
-          message: "release: still served by an origin",
-          details: {
-            origins: [
-              { origin: PREVIEW_URL, deployment_id: preview.id, kind: "preview" },
-              { origin: PRIMARY_URL, deployment_id: primary.id, kind: "primary" },
-            ],
-          },
-        });
-      });
-
-      test("lists the origins in byte order, as the server does", async () => {
-        const project = await newProject("revoke-byte-order");
-        await addPrimary(project.id, project.secret, "https://app.test:3000");
-        await addPrimary(project.id, project.secret, "https://app.test.dev");
-        const release = await released(project, rel1);
-        await deployed(project, { release_id: release.id, targets: "primary" });
-
-        const refused = await revoke(project, release.id);
-
-        const body = (await refused.json()) as { details: { origins: { origin: string }[] } };
-        expect(
-          body.details.origins.map((entry) => {
-            return entry.origin;
-          }),
-        ).toEqual(["https://app.test.dev", "https://app.test:3000"]);
-      });
-
-      test("still names the primary origin once the preview is removed", async () => {
-        const { project, release, primary } = await aReleaseServedTwice("revoke-preview-removed");
-        await removeLivePreview(project, PREVIEW_URL);
-
-        const refused = await revoke(project, release.id);
-
-        expect(refused.status).toBe(409);
-        expect(((await refused.json()) as { details: unknown }).details).toEqual({
-          origins: [{ origin: PRIMARY_URL, deployment_id: primary.id, kind: "primary" }],
-        });
-      });
-
-      test("still names the preview once another release is live on the primary origin", async () => {
-        const { project, release, preview } = await aReleaseServedTwice("revoke-primary-replaced");
-        await aReplacementLive(project);
-
-        const refused = await revoke(project, release.id);
-
-        expect(refused.status).toBe(409);
-        expect(((await refused.json()) as { details: unknown }).details).toEqual({
-          origins: [{ origin: PREVIEW_URL, deployment_id: preview.id, kind: "preview" }],
-        });
-      });
-
-      test("allows the revoke once the preview is removed and another release is live", async () => {
-        const { project, release } = await aReleaseServedTwice("revoke-freed");
-        await removeLivePreview(project, PREVIEW_URL);
-        await aReplacementLive(project);
-
-        const revoked = await revoke(project, release.id);
-
-        expect(revoked.status).toBe(200);
-      });
-
-      test("allows the revoke of a release only an older primary deployment named once a newer one names fewer origins", async () => {
-        const project = await newProject("revoke-older-primary");
-        await addPrimary(project.id, project.secret, PRIMARY_URL);
-        await addPrimary(project.id, project.secret, "https://app2.acme.com");
-        const older = await released(project, rel1);
-        await deployed(project, { release_id: older.id, targets: "primary" });
-        await removeOrigin(project, "https://app2.acme.com");
-        await aReplacementLive(project);
-
-        const revoked = await revoke(project, older.id);
-
-        expect(revoked.status).toBe(200);
-      });
-
-      test("is not held by a preview that has expired", async () => {
-        const { project, release } = await aReleaseServedTwice("revoke-preview-expired");
-        await aReplacementLive(project);
-        vi.useFakeTimers({ toFake: ["Date"] });
-        try {
-          vi.setSystemTime(Date.now() + 8 * 24 * 3_600_000);
-
-          const revoked = await revoke(project, release.id);
-
-          expect(revoked.status).toBe(200);
-        } finally {
-          vi.useRealTimers();
-        }
-      });
-
-      test("still names a primary origin the project stopped listing once the preview that reused its URL ended", async () => {
-        const { project, release, reused, primary } =
-          await aPrimaryUrlReusedByAPreview("revoke-unlisted-primary");
-        await removeLivePreview(project, reused);
-
-        const refused = await revoke(project, release.id);
-
-        expect(refused.status).toBe(409);
-        expect(((await refused.json()) as { details: unknown }).details).toEqual({
-          origins: [{ origin: reused, deployment_id: primary.id, kind: "primary" }],
-        });
-      });
-    });
-
-    describe("the live deployments view", () => {
-      test("shows both deployments in the live view when a preview reused a primary URL the project stopped listing", async () => {
-        const { project, release, reused, primary, preview } =
-          await aPrimaryUrlReusedByAPreview("revoke-live-reused");
-
-        const live = await liveView(project.id);
-
-        expect(live).toEqual([
-          [preview.id, release.id, [reused]],
-          [primary.id, release.id, [reused]],
-        ]);
-      });
-
-      test("shows only the preview for that URL in the live view when asked about the origin", async () => {
-        const { project, release, reused, preview } =
-          await aPrimaryUrlReusedByAPreview("revoke-live-origin");
-
-        const live = await liveView(project.id, reused);
-
-        expect(live).toEqual([[preview.id, release.id, [reused]]]);
-      });
-
-      test("shows nothing for that URL in the live view when asked about the origin once the preview ended", async () => {
-        const { project, reused } = await aPrimaryUrlReusedByAPreview("revoke-live-origin-ended");
-        await removeLivePreview(project, reused);
-
-        const live = await liveView(project.id, reused);
-
-        expect(live).toEqual([]);
-      });
-
-      test("reports every origin a deployment serves in the live view when asked about one of them", async () => {
-        const project = await newProject("revoke-live-all-origins");
-        await addPrimary(project.id, project.secret, PRIMARY_URL);
-        await addPrimary(project.id, project.secret, "https://app2.acme.com");
-        const release = await released(project, rel1);
-        const deployment = await deployed(project, { release_id: release.id, targets: "primary" });
-
-        const live = await liveView(project.id, PRIMARY_URL);
-
-        expect(live).toEqual([[deployment.id, release.id, [PRIMARY_URL, "https://app2.acme.com"]]]);
-      });
-
-      test("shows the primary deployment for a listed primary origin in the live view when asked about the origin", async () => {
-        const { project, release, primary } = await aReleaseServedTwice("revoke-live-listed");
-
-        const live = await liveView(project.id, PRIMARY_URL);
-
-        expect(live).toEqual([[primary.id, release.id, [PRIMARY_URL]]]);
-      });
-
-      test("shows the primary deployment and the preview that serve the release in the live view", async () => {
-        const { project, release, primary, preview } =
-          await aReleaseServedTwice("revoke-live-view");
-
-        const live = await liveView(project.id);
-
-        expect(live).toEqual([
-          [preview.id, release.id, [PREVIEW_URL]],
-          [primary.id, release.id, [PRIMARY_URL]],
-        ]);
-      });
-
-      test("stops showing a primary deployment another release replaced in the live view", async () => {
-        const { project, release, preview } = await aReleaseServedTwice("revoke-live-replaced");
-        const replacement = await aReplacementLive(project);
-
-        const live = await liveView(project.id);
-
-        expect(live).toEqual([
-          [replacement.deployment.id, replacement.release.id, [PRIMARY_URL]],
-          [preview.id, release.id, [PREVIEW_URL]],
-        ]);
-      });
-    });
-
-    describe("the deployments of one release", () => {
-      /**
-       * The ids of the deployments a list narrowed to one release answers.
-       *
-       * @param projectId - The project.
-       * @param releaseId - The release to narrow the list to.
-       * @param live - List the live view instead of the history.
-       * @returns The deployment ids, newest first.
-       */
-      async function ofRelease(projectId: string, releaseId: string, live = false) {
-        const view = live ? "&live=true" : "";
-        const response = await fetch(
-          `${BASE}/deployments?project_id=${projectId}&release_id=${releaseId}${view}`,
-        );
-        const listed = (await response.json()) as { deployments: { id: string }[] };
-
-        return listed.deployments.map((deployment) => {
-          return deployment.id;
-        });
-      }
-
-      test("lists every deployment of the release in the history, superseded ones included", async () => {
-        const { project, release, primary, preview } = await aReleaseServedTwice("release-history");
-        const replacement = await aReplacementLive(project);
-
-        expect(await ofRelease(project.id, release.id)).toEqual([preview.id, primary.id]);
-        expect(await ofRelease(project.id, replacement.release.id)).toEqual([
-          replacement.deployment.id,
-        ]);
-      });
-
-      test("lists only the live deployments that serve the release in the live view", async () => {
-        const { project, release, preview } = await aReleaseServedTwice("release-live");
-        await aReplacementLive(project);
-
-        expect(await ofRelease(project.id, release.id, true)).toEqual([preview.id]);
-      });
-    });
-
-    describe("a deployment's status", () => {
-      test("is live for a preview deployment while its preview serves", async () => {
-        const { project, preview } = await aReleaseServedTwice("status-preview-live");
-
-        const status = await statusOf(project.id, preview.id);
-
-        expect(status).toBe("live");
-      });
-
-      test("turns inactive for a preview deployment once its preview is removed", async () => {
-        const { project, preview } = await aReleaseServedTwice("status-preview-removed");
-        await removeLivePreview(project, PREVIEW_URL);
-
-        const status = await statusOf(project.id, preview.id);
-
-        expect(status).toBe("inactive");
-      });
-
-      test("turns inactive for a preview deployment once its preview has expired", async () => {
-        const { project, preview } = await aReleaseServedTwice("status-preview-expired");
-        vi.useFakeTimers({ toFake: ["Date"] });
-        try {
-          vi.setSystemTime(Date.now() + 8 * 24 * 3_600_000);
-
-          const status = await statusOf(project.id, preview.id);
-
-          expect(status).toBe("inactive");
-        } finally {
-          vi.useRealTimers();
-        }
-      });
-
-      test("lists a removed preview's deployment inactive beside the live primary one", async () => {
-        const { project, primary, preview } = await aReleaseServedTwice("status-history");
-        await removeLivePreview(project, PREVIEW_URL);
-
-        const history = await historyStatuses(project.id);
-
-        expect(history).toEqual([
-          [preview.id, "inactive"],
-          [primary.id, "live"],
-        ]);
-      });
-
-      test("stays live for the newest primary deployment once the project stops listing its origin", async () => {
-        const { project, primary } = await aPrimaryUrlReusedByAPreview("status-unlisted");
-
-        const status = await statusOf(project.id, primary.id);
-
-        expect(status).toBe("live");
-      });
-    });
   });
 });
 
@@ -3594,16 +2263,14 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a body that is not JSON is req.invalid", async () => {
     const { id } = await newProject("error-paths-json");
-    for (const path of [
-      "/projects",
-      `/projects/${id}/origins`,
-      `/projects/${id}/origins/remove`,
-      `/projects/${id}/previews/remove`,
-      `/releases?project_id=${id}`,
-      `/policies?project_id=${id}`,
-    ]) {
+    for (const path of ["/projects", `/projects/${id}/origins`, `/projects/${id}/origins/remove`]) {
       await expectRefusal(await send("POST", path, "{not json"), 400, "req.invalid");
     }
+    await expectRefusal(
+      await send("PUT", `/login_config?project_id=${id}`, "{not json"),
+      400,
+      "req.invalid",
+    );
     await expectRefusal(
       await send("PATCH", `/variables?project_id=${id}`, "{not json"),
       400,
@@ -3627,162 +2294,19 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
-  test("a release of a project the mock does not hold is rel.project_not_found", async () => {
+  test("a login config of a project the mock does not hold is not found", async () => {
+    // As on the server: a read misses as rel.not_found, a write as the project.
     await expectRefusal(
-      await send("POST", `/releases?project_id=${UNKNOWN_PROJECT}`, {
-        pointers: [{ kind: "schema", revision_id: "sch_a" }],
+      await send("GET", `/login_config?project_id=${UNKNOWN_PROJECT}`),
+      404,
+      "rel.not_found",
+    );
+    await expectRefusal(
+      await send("PUT", `/login_config?project_id=${UNKNOWN_PROJECT}`, {
+        set: { policies: [{ policy: "password", config: {} }] },
       }),
       404,
       "rel.project_not_found",
-    );
-    await expectRefusal(
-      await send("POST", `/releases/build?project_id=${UNKNOWN_PROJECT}`, {
-        bundle: { schemas: [] },
-      }),
-      404,
-      "rel.project_not_found",
-    );
-  });
-
-  test("a release reads back by id, and an unknown one is rel.not_found", async () => {
-    const { id } = await newProject("error-paths-release");
-    const created = await send("POST", `/releases?project_id=${id}`, {
-      pointers: [{ kind: "schema", revision_id: "sch_a" }],
-    });
-    const release = (await created.json()) as { id: string };
-    expect((await send("GET", `/releases/${release.id}?project_id=${id}`)).status).toBe(200);
-    await expectRefusal(
-      await send("GET", `/releases/rel_missing?project_id=${id}`),
-      404,
-      "rel.not_found",
-    );
-    await expectRefusal(
-      await send("POST", `/releases/rel_missing/revoke?project_id=${id}`),
-      404,
-      "rel.not_found",
-    );
-  });
-
-  test("a deployment names a project, release and targets the mock holds", async () => {
-    const { id } = await newProject("error-paths-deploy");
-    await send("POST", `/projects/${id}/origins`, {
-      pattern: "https://app.acme.com",
-      kind: "primary",
-    });
-    await send("POST", `/projects/${id}/origins`, {
-      pattern: "https://*.preview.acme.com",
-      kind: "preview",
-    });
-    const release = async (revision: string) =>
-      (
-        (await (
-          await send("POST", `/releases?project_id=${id}`, {
-            pointers: [{ kind: "schema", revision_id: revision }],
-          })
-        ).json()) as { id: string }
-      ).id;
-    const first = await release("sch_first");
-    const second = await release("sch_second");
-
-    await expectRefusal(
-      await send("POST", `/deployments?project_id=${UNKNOWN_PROJECT}`, {
-        release_id: first,
-        targets: "primary",
-      }),
-      404,
-      "env.project_not_found",
-    );
-    await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
-        release_id: "rel_missing",
-        targets: "primary",
-      }),
-      404,
-      "rel.not_found",
-    );
-    const preview = "https://one.preview.acme.com";
-    await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
-        release_id: first,
-        targets: [preview, preview],
-      }),
-      400,
-      "req.invalid",
-    );
-
-    const deployFirst = await send("POST", `/deployments?project_id=${id}`, {
-      release_id: first,
-      targets: "primary",
-    });
-    const firstDeployment = (await deployFirst.json()) as { id: string };
-    await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
-        release_id: second,
-        targets: "primary",
-        expected_deployment_id: "dep_not_the_newest",
-      }),
-      409,
-      "dep.conflict",
-    );
-    expect(
-      (
-        await send("POST", `/deployments?project_id=${id}`, {
-          release_id: second,
-          targets: "primary",
-        })
-      ).status,
-    ).toBe(201);
-    const previewDeployment = (await (
-      await send("POST", `/deployments?project_id=${id}`, {
-        release_id: second,
-        targets: [preview],
-      })
-    ).json()) as { id: string };
-
-    // The first release is served nowhere now, so it can be revoked: neither
-    // a deploy nor a rollback may serve it again.
-    expect((await send("POST", `/releases/${first}/revoke?project_id=${id}`)).status).toBe(200);
-    await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
-        release_id: first,
-        targets: "primary",
-      }),
-      409,
-      "rel.revoked",
-    );
-    await expectRefusal(
-      await send("POST", `/deployments/${firstDeployment.id}/rollback?project_id=${id}`, {}),
-      409,
-      "rel.revoked",
-    );
-    await expectRefusal(
-      await send("POST", `/deployments/${previewDeployment.id}/rollback?project_id=${id}`, {}),
-      400,
-      "dep.invalid",
-    );
-    await expectRefusal(
-      await send("POST", `/deployments/dep_missing/rollback?project_id=${id}`, {}),
-      404,
-      "dep.not_found",
-    );
-    await expectRefusal(
-      await send(
-        "POST",
-        `/deployments/${firstDeployment.id}/rollback?project_id=${UNKNOWN_PROJECT}`,
-        {},
-      ),
-      404,
-      "env.project_not_found",
-    );
-    await expectRefusal(
-      await send("GET", `/deployments/dep_missing?project_id=${id}`),
-      404,
-      "dep.not_found",
-    );
-    await expectRefusal(
-      await send("GET", `/deployments?project_id=${id}&page_token=not-a-cursor`),
-      400,
-      "req.invalid",
     );
   });
 
@@ -3825,23 +2349,25 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
-  test("a policy publishes, reads back by id and revision, and refuses what it does not hold", async () => {
+  test("a policy set in the login config reads back by id and revision, and refuses what it does not hold", async () => {
     const { id } = await newProject("error-paths-policy");
     const name = "password";
     await expectRefusal(
-      await send("POST", `/policies?project_id=${id}`, {
-        policy: name,
-        config: { min_length: 20, max_length: 10 },
+      await send("PUT", `/login_config?project_id=${id}`, {
+        set: { policies: [{ policy: name, config: { min_length: 20, max_length: 10 } }] },
       }),
       400,
-      "pol.invalid",
+      "rel.invalid",
     );
-    const published = await send("POST", `/policies?project_id=${id}`, {
-      policy: name,
-      config: { min_length: 12 },
+    const applied = await send("PUT", `/login_config?project_id=${id}`, {
+      set: { policies: [{ policy: name, config: { min_length: 12 } }] },
     });
-    expect(published.status).toBe(201);
-    const policy = (await published.json()) as { id: string; revision_id: string };
+    expect(applied.status).toBe(200);
+    const [policy] = (
+      (await (await send("GET", `/policies?project_id=${id}`)).json()) as {
+        policies: { id: string; revision_id: string }[];
+      }
+    ).policies as [{ id: string; revision_id: string }];
     for (const path of [
       `/policies/${policy.id}`,
       `/policies/${policy.id}/revisions`,
@@ -4271,7 +2797,7 @@ describe("api-mock teams, users and grants", () => {
   type Project = { id: string; schemaId: string; auth: Record<string, string> };
 
   /**
-   * Create a project with a published user schema.
+   * Create a project with a user schema set in its login config.
    *
    * @param name - The project's name, also its schema's object type.
    * @returns The project's id, schema id and the bearer header its secret makes.
@@ -4283,17 +2809,29 @@ describe("api-mock teams, users and grants", () => {
       body: JSON.stringify({ name }),
     });
     const body = (await res.json()) as { id: string; project_secret: string };
-    const schema = await fetch(`${API}/schemas?project_id=${body.id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const applied = await fetch(`${API}/login_config?project_id=${body.id}`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${body.project_secret}`,
+      },
       body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: name,
-        "x-auth-methods": { password: { enabled: true } },
+        set: {
+          schemas: [
+            {
+              kind: "user-schema",
+              metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+              objectType: name,
+              "x-auth-methods": { password: { enabled: true } },
+            },
+          ],
+        },
       }),
     });
-    const { id: schemaId } = (await schema.json()) as { id: string };
+    const { resources } = (await applied.json()) as {
+      resources: { kind: string; revision_id: string }[];
+    };
+    const schemaId = resources.find((resource) => resource.kind === "schema")?.revision_id ?? "";
     return { id: body.id, schemaId, auth: { authorization: `Bearer ${body.project_secret}` } };
   }
 

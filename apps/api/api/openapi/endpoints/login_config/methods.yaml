@@ -100,6 +100,6 @@ put:
       content:
         application/json:
           schema:
-            $ref: ../releases/build/build-release-bad-request.yaml
+            $ref: login-config-bad-request.yaml
     default:
       $ref: applyLoginConfig-error-response.yaml

@@ -52,19 +52,19 @@ properties:
       fetches the document only for a URL it does not.
     items:
       oneOf:
-        - $ref: ../../schemas/user-schema.yaml
-        - $ref: ../../schemas/schema-url.yaml
+        - $ref: ../schemas/user-schema.yaml
+        - $ref: ../schemas/schema-url.yaml
       discriminator:
         propertyName: kind
         mapping:
-          user-schema: ../../schemas/user-schema.yaml
-          schema-url: ../../schemas/schema-url.yaml
+          user-schema: ../schemas/user-schema.yaml
+          schema-url: ../schemas/schema-url.yaml
   flow_definitions:
     type: array
     maxItems: 50
     description: Flow definitions, one per `.zitadel/flows/*.json`.
     items:
-      $ref: ../../../components/flows/flow-definition.yaml
+      $ref: ../../components/flows/flow-definition.yaml
   idps:
     type: array
     maxItems: 50
@@ -74,7 +74,7 @@ properties:
       as `${{ NAME }}` references to variables, never as values, so a bundle
       carries no credentials.
     items:
-      $ref: ../../idps/idp-connection.yaml
+      $ref: ../idps/idp-connection.yaml
   applications:
     type: array
     maxItems: 50
@@ -110,7 +110,7 @@ properties:
       A declared application's clients are first-party unless their
       `first_party` says otherwise.
     items:
-      $ref: ../../schemas/application.yaml
+      $ref: ../schemas/application.yaml
   policies:
     type: array
     maxItems: 50
@@ -128,15 +128,15 @@ properties:
       providers. That holds once the release pins a flow. A release that pins
       a flow and no policy for an operation means no policy for it.
     items:
-      $ref: ../../policies/publish-policy-request.yaml
+      $ref: ../policies/publish-policy-request.yaml
   branding:
-    $ref: ../../../components/flows/branding.yaml
+    $ref: ../../components/flows/branding.yaml
     description: |
       The descriptor from `.zitadel/branding/branding.json` with its template
       inlined, exactly as `POST /branding` takes it. A project has one
       branding, so this is a single object.
   oauth:
-    $ref: ../../../components/oauth/oauth-settings.yaml
+    $ref: ../../components/oauth/oauth-settings.yaml
     description: |
       The project's OAuth settings. A project has one set of them, so this is
       a single object, and the release is its only writer: there is no

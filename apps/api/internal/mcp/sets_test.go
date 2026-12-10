@@ -63,14 +63,11 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		return toolNames(t, e.connectTo(t, below, &person{}, testSecret))
 	}
 
-	t.Run("a plain URL lists every set, and no operation of the login config's engine", func(t *testing.T) {
+	t.Run("a plain URL lists every set", func(t *testing.T) {
 		t.Parallel()
 		all := names(t, "")
 		assert.Contains(t, all, "createUser")
 		assert.Contains(t, all, "applyLoginConfig")
-		assert.NotContains(t, all, "publishBranding")
-		assert.NotContains(t, all, "buildRelease")
-		assert.NotContains(t, all, "createDeployment")
 	})
 	t.Run("a URL that names sets lists theirs", func(t *testing.T) {
 		t.Parallel()

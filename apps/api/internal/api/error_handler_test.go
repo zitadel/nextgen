@@ -257,13 +257,7 @@ var dualSchemeRequests = []struct {
 	{"branding get", http.MethodGet, "/branding/brand_1?project_id=proj_1", ""},
 	{"idps query", http.MethodPost, "/idps/query?project_id=proj_1", `{}`},
 	{"idp get", http.MethodGet, "/idps/idp_1?project_id=proj_1", ""},
-	{"releases list", http.MethodGet, "/releases?project_id=proj_1", ""},
-	{"release get", http.MethodGet, "/releases/rel_1?project_id=proj_1", ""},
-	{"deployments list", http.MethodGet, "/deployments?project_id=proj_1", ""},
-	{"deployment get", http.MethodGet, "/deployments/dep_1?project_id=proj_1", ""},
-	{"deployment create", http.MethodPost, "/deployments?project_id=proj_1", `{"release_id":"rel_1","targets":["primary"]}`},
-	{"deployment rollback", http.MethodPost, "/deployments/dep_1/rollback?project_id=proj_1", `{}`},
-	{"release revoke", http.MethodPost, "/releases/rel_1/revoke?project_id=proj_1", ""},
+	{"login config get", http.MethodGet, "/login_config?project_id=proj_1", ""},
 }
 
 func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testing.T) {
@@ -293,13 +287,6 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.GetBrandingOperation,
 		api.QueryIdpsOperation,
 		api.GetIdpOperation,
-		api.ListReleasesOperation,
-		api.GetReleaseOperation,
-		api.ListDeploymentsOperation,
-		api.GetDeploymentOperation,
-		api.CreateDeploymentOperation,
-		api.RollbackDeploymentOperation,
-		api.RevokeReleaseOperation,
 	} {
 		require.False(t, sessionCookieOperations[op], "%s must stay off the session-only 401 rewrite", op)
 	}
@@ -472,19 +459,18 @@ func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
 		Decode(*jx.Decoder) error
 		Validate() error
 	} {
-		return &api.CreateApplicationRequest{}
+		return &api.ApplyLoginConfigRequest{}
 	}
 	for _, tt := range []struct {
 		name string
 		body string
 		want []string
 	}{
-		{name: "a value of the wrong type", body: `{"application":{"slug":"shop","name":5,"clients":[]}}`, want: []string{"application.name"}},
-		{name: "an object where a string goes", body: `{"application":{"slug":"shop","name":{"a":1},"clients":[]}}`, want: []string{"application.name"}},
-		{name: "a field missing below the top", body: `{"application":{"slug":"shop"}}`, want: []string{"application.name", "application.clients"}},
-		{name: "a field the body has no property for", body: `{"application":{"slug":"shop","name":"Shop","clients":[],"nmae":"Shop"}}`, want: []string{"application.nmae"}},
-		{name: "a wrong value inside a list", body: `{"application":{"slug":"shop","name":"Shop","clients":[{"slug":5}]}}`, want: []string{"application.clients.slug"}},
-		{name: "a field missing at the top", body: `{}`, want: []string{"application"}},
+		{name: "a value of the wrong type", body: `{"set":{"applications":[{"slug":"shop","name":5,"clients":[]}]}}`, want: []string{"set.applications.name"}},
+		{name: "an object where a string goes", body: `{"set":{"applications":[{"slug":"shop","name":{"a":1},"clients":[]}]}}`, want: []string{"set.applications.name"}},
+		{name: "a field missing below the top", body: `{"set":{"applications":[{"slug":"shop"}]}}`, want: []string{"set.applications.name", "set.applications.clients"}},
+		{name: "a field the body has no property for", body: `{"set":{"applications":[{"slug":"shop","name":"Shop","clients":[],"nmae":"Shop"}]}}`, want: []string{"set.applications.nmae"}},
+		{name: "a wrong value inside a list", body: `{"set":{"applications":[{"slug":"shop","name":"Shop","clients":[{"slug":5}]}]}}`, want: []string{"set.applications.clients.slug"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -492,6 +478,10 @@ func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
 		})
 	}
 
+	t.Run("a field missing at the top", func(t *testing.T) {
+		t.Parallel()
+		require.Equal(t, []string{"name"}, bodyFieldPaths("", asOgenDecodes(t, `{}`, &api.CreateProjectRequest{})))
+	})
 	t.Run("a value of the wrong type at the top", func(t *testing.T) {
 		t.Parallel()
 		require.Equal(t, []string{"limit"}, bodyFieldPaths("", asOgenDecodes(t, `{"limit":"ten"}`, &api.QueryUsersRequest{})))
@@ -502,19 +492,19 @@ func TestBodyFieldPathsNameWhatABodyGotWrong(t *testing.T) {
 	})
 	t.Run("nothing, for a body that is no JSON", func(t *testing.T) {
 		t.Parallel()
-		require.Nil(t, bodyFieldPaths("", asOgenDecodes(t, `{"application":`, application())))
+		require.Nil(t, bodyFieldPaths("", asOgenDecodes(t, `{"set"`, application())))
 	})
 	t.Run("a name and never a value", func(t *testing.T) {
 		t.Parallel()
-		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":["s3cr3t-value-xyz"],"clients":[]}}`, application())
+		err := asOgenDecodes(t, `{"set":{"applications":[{"slug":"shop","name":["s3cr3t-value-xyz"],"clients":[]}]}}`, application())
 		require.Contains(t, err.Error(), "decode field", "ogen's own text says where it failed")
-		require.Equal(t, []string{"application.name"}, bodyFieldPaths("", err))
+		require.Equal(t, []string{"set.applications.name"}, bodyFieldPaths("", err))
 	})
 	t.Run("not a key too long to be a name", func(t *testing.T) {
 		t.Parallel()
 		key := strings.Repeat("k", maxFieldName+1)
-		err := asOgenDecodes(t, `{"application":{"slug":"shop","name":"Shop","clients":[],"`+key+`":1}}`, application())
-		require.Equal(t, []string{"application"}, bodyFieldPaths("", err))
+		err := asOgenDecodes(t, `{"set":{"applications":[{"slug":"shop","name":"Shop","clients":[],"`+key+`":1}]}}`, application())
+		require.Equal(t, []string{"set.applications"}, bodyFieldPaths("", err))
 	})
 }
 
@@ -537,10 +527,10 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 		{name: "no variant's value", operation: "evaluatePolicy", body: `{"policy":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"policy":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
-		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
+		{name: "a discriminator below the top, in a list", operation: "applyLoginConfig", body: `{"set":{"schemas":[{"title":"x"}]}}`, into: &api.ApplyLoginConfigRequest{}, want: []string{"set.schemas.kind"}},
 		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
 		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"policy":"sign_up","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
-		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
+		{name: "not the discriminator of a body cut short below the top", operation: "applyLoginConfig", body: `{"set":{"schemas":[{"kind":"user","title":`, into: &api.ApplyLoginConfigRequest{}, want: []string{"set.schemas"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -559,10 +549,8 @@ func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	t.Parallel()
 	found := bodyDiscriminators()
 	require.Equal(t, map[string]string{"": "policy"}, found["evaluatePolicy"])
-	require.Equal(t, map[string]string{"": "policy"}, found["publishPolicy"])
-	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
 	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
-	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["buildRelease"])
+	require.Equal(t, map[string]string{"set.schemas": "kind", "set.policies": "policy"}, found["applyLoginConfig"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because
