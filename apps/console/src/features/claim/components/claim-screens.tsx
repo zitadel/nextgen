@@ -24,7 +24,8 @@ export function ClaimShell({ children }: { children: ReactNode }) {
  * project can be claimed for 14 days after it is created (ADR 046), while the
  * link itself lapses in minutes. Both can therefore be true at once — an
  * expired link with eleven days still on the window — so it renders beside a
- * failed outcome rather than instead of one. A claimed project is the
+ * failed outcome rather than instead of one, and its text names the project:
+ * "Expires in 14 days" under "Claim link expired" read as the link's expiry. A claimed project is the
  * exception: nothing is left to count down, and `CompleteClaim` drops it.
  *
  * Days, not a ticking clock: the window is two weeks long, so a
@@ -38,10 +39,10 @@ function ClaimWindowBadge({ window, slot }: { window: ClaimWindow; slot?: string
   return (
     <Badge variant="secondary" slot={slot}>
       {window.expired
-        ? "Claim window expired"
+        ? "Claim window closed"
         : days === 0
-          ? "Expires today"
-          : `Expires in ${days} ${days === 1 ? "day" : "days"}`}
+          ? "Project claimable until today"
+          : `Project claimable for ${days} more ${days === 1 ? "day" : "days"}`}
     </Badge>
   );
 }
@@ -63,8 +64,8 @@ function daysUntil(at: Date): number {
  * see that file for why attributes would lose to the app-wide
  * `configureZitadel()`).
  *
- * `purpose="register"`, not `"login"`: a developer arriving from `zitadel
- * claim` in their terminal has, in the normal case, no account on this
+ * `purpose="register"`, not `"login"`: a developer arriving from a claim
+ * link their agent made has, in the normal case, no account on this
  * deployment yet, so the sign-in step is a dead end they have to notice a
  * link to escape. The default flow's `register` purpose enters at the
  * `register` step (`packages/config/defaults/default-login.json`), whose

@@ -13,8 +13,8 @@ import { ClaimLogin, ClaimShell, CompleteClaim } from "@/features/claim/componen
  * signs in or registers against the **platform project** — the console's own
  * identity project (ADR 0004), not the project being claimed — and the page
  * spends the challenge via `claim/complete`, authenticated by the
- * session cookie. The CLI meanwhile polls `claim/status`, so
- * success here is what unblocks the terminal.
+ * session cookie. The agent that made the link meanwhile polls
+ * `claim/status`, so success here is what it waits for.
  *
  * A top-level route outside `_authed` on purpose: an unauthenticated visitor
  * is the normal case, and bouncing them to `/login` would lose the claim
@@ -73,8 +73,8 @@ function ClaimScreen() {
       <ClaimShell>
         <StandaloneMessage title="This claim link is not valid">
           <p className={STANDALONE_BODY}>
-            The link is missing its claim parameters. Copy the URL from your terminal again, or
-            re-run the claim to mint a fresh one.
+            The link is missing its claim parameters. Copy the whole link again, or ask the agent
+            that set up your project for a new one.
           </p>
         </StandaloneMessage>
       </ClaimShell>
