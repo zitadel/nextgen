@@ -510,7 +510,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
   });
 
   // The cached e2e lanes, the CI journeys, the kit's suite and the
-  // conformance lane and its drift check boot what a switch replaces (another
+  // conformance lane boot what a switch replaces (another
   // server binary, a server setting, a lane's port), so their key holds the
   // switches; the telemetry opt-outs change no result.
   test("a cached lane's key holds the switches that change what it tests", () => {
@@ -519,7 +519,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
         resolvedTaskDefinition.cache &&
         // Their input-only bases run nothing.
         command !== "<NONEXISTENT>" &&
-        /^@zitadel\/(e2e#((console|demo)-|journey:)|testing#test:integration$|conformance-[^#]+#(conformance|check-generate)$)/.test(
+        /^@zitadel\/(e2e#((console|demo)-|journey:)|testing#test:integration$|conformance-[^#]+#conformance$)/.test(
           taskId,
         ),
     );

@@ -109,10 +109,7 @@
       ]
     },
     {
-      "includes": [
-        "**/apps/cli/src/**",
-        "**/apps/cli/tests/**"
-      ],
+      "includes": ["**/apps/cli/src/**", "**/apps/cli/tests/**"],
       "plugins": ["./biome-plugins/no-let.grit"]
     },
     {
